@@ -48,6 +48,8 @@ function setup(over: Partial<React.ComponentProps<typeof HistoryDialog>> = {}) {
     onOpenChange: vi.fn(),
     sessions,
     loading: false,
+    system: "metric",
+    activeId: "a",
     selectedId: "a",
     onSelect: vi.fn(),
     onDelete: vi.fn(),
@@ -73,12 +75,29 @@ describe("HistoryDialog", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Nov 22, 2026");
     expect(rows[0]).toHaveTextContent(
-      "Scan · 2 measurements · shoulder 38.1 · bust 92.7",
+      "Scan · 2 measurements · shoulder 38.1 cm · bust 92.7 cm",
     );
     expect(rows[0]).toHaveAttribute("aria-checked", "true");
     expect(rows[1]).toHaveTextContent("Manual · 2 measurements");
     expect(rows[1]).toHaveAttribute("aria-checked", "false");
     expect(rows[0]).toHaveTextContent("Active");
+  });
+
+  it("only the session the vault uses carries Active, whichever is chosen", () => {
+    setup({ selectedId: "b" });
+    const rows = within(screen.getByTestId("history-list")).getAllByRole(
+      "radio",
+    );
+    expect(screen.getAllByTestId("history-active")).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Active");
+    expect(rows[1]).not.toHaveTextContent("Active");
+  });
+
+  it("the headline values read in the page's unit", () => {
+    setup({ system: "imperial" });
+    expect(screen.getAllByRole("radio")[0]).toHaveTextContent(
+      "Scan · 2 measurements · shoulder 15.0 in · bust 36.5 in",
+    );
   });
 
   it("choosing a row selects that session", () => {

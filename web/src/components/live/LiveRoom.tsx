@@ -2,7 +2,10 @@
 
 // The dark room of a live (LV2 and LV4): a card centred on the immersive
 // ground (the whole screen on a phone) with the host's still or video, the
-// header, the chat and a bottom bar. Both themes draw the same.
+// header, the chat and a bottom bar. Both themes draw the same. From 744 the
+// picture fills the card under the header and chat fades, and the chat and
+// bar sit on the card's foot, as on a phone.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
@@ -10,6 +13,8 @@ import { Flag, Radio } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveComment } from "@/models/entities/live";
 import { useNativeHls } from "@/components/reels/use-media-query";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** Full-screen dialog on the immersive ground; Escape and `onClose` leave. */
 export function RoomDialog({
@@ -91,7 +96,7 @@ export function RoomMedia({
   const native = useNativeHls();
   return (
     <>
-      <div className="absolute inset-x-0 top-[72px] bottom-[210px]">
+      <div className="absolute inset-x-0 top-[72px] bottom-[210px] md:inset-y-0">
         {manifest && native ? (
           <video
             src={manifest}
@@ -107,7 +112,7 @@ export function RoomMedia({
             alt=""
             fill
             priority
-            sizes="(max-width: 768px) 100vw, 462px"
+            sizes="(max-width: 743px) 100vw, 462px"
             className="object-cover"
           />
         ) : null}
@@ -119,7 +124,7 @@ export function RoomMedia({
       />
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[330px] bg-gradient-to-t from-immersive-card from-35% via-immersive-card/70 to-transparent"
+        className="absolute inset-x-0 bottom-0 h-[330px] bg-gradient-to-t from-immersive-card from-35% via-immersive-card/70 to-transparent md:h-[460px] md:from-0% md:via-immersive-card/85 md:via-45%"
       />
       {dim ? (
         <div aria-hidden className="absolute inset-0 bg-immersive/60" />
@@ -155,6 +160,7 @@ export function RoomComments({
   onReport?: (comment: LiveComment) => (() => void) | undefined;
   className?: string;
 }) {
+  const t = useT();
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
@@ -162,11 +168,11 @@ export function RoomComments({
   return (
     <ul
       ref={ref}
-      aria-label="Live chat"
+      aria-label={t("Live chat")}
       aria-live="polite"
       data-testid="live-comments"
       className={clsx(
-        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto md:right-auto md:w-[284px] [scrollbar-width:none]",
+        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto md:end-auto md:w-[284px] md:[text-shadow:0_1px_2px_rgb(0_0_0/0.45)] [scrollbar-width:none]",
         className,
       )}
     >
@@ -191,21 +197,23 @@ export function RoomComments({
                 {c.author.display_name}
                 {c.author.username === hostUsername ? (
                   <span className="rounded-pill bg-accent px-2 text-micro font-semibold text-on-accent">
-                    Host
+                    {t("Host")}
                   </span>
                 ) : null}
               </p>
               <p className="text-body text-on-media">{c.body}</p>
             </div>
             {report ? (
-              <button
+              <Pressable
                 type="button"
-                aria-label={`Report ${c.author.display_name}'s comment`}
+                aria-label={t("Report {displayName}'s comment", {
+                  displayName: c.author.display_name,
+                })}
                 onClick={report}
-                className="ml-auto grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100"
+                className="ms-auto grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100"
               >
                 <Flag size={14} aria-hidden />
-              </button>
+              </Pressable>
             ) : null}
           </li>
         );
@@ -215,9 +223,9 @@ export function RoomComments({
 }
 
 export const REACTIONS = [
-  { kind: "heart", glyph: "\u{1F49C}", label: "Send a heart" },
-  { kind: "applause", glyph: "\u{1F44F}", label: "Send applause" },
-  { kind: "fire", glyph: "\u{1F525}", label: "Send fire" },
+  { kind: "heart", glyph: "\u{1F49C}", label: N_("Send a heart") },
+  { kind: "applause", glyph: "\u{1F44F}", label: N_("Send applause") },
+  { kind: "fire", glyph: "\u{1F525}", label: N_("Send fire") },
 ] as const;
 
 export function useHearts() {
@@ -240,6 +248,7 @@ export function CameraVideo({
   stream: MediaStream | null;
   className?: string;
 }) {
+  const t = useT();
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.srcObject = stream;
@@ -250,7 +259,7 @@ export function CameraVideo({
       autoPlay
       playsInline
       muted
-      aria-label="Your camera"
+      aria-label={t("Your camera")}
       className={className}
     />
   );

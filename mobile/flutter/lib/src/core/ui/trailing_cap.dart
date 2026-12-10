@@ -17,7 +17,7 @@ class AppTrailingCap extends StatelessWidget {
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
+        alignment: AlignmentDirectional.centerEnd,
         child: child,
       ),
     );

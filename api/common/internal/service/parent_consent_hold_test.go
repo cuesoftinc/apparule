@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -59,7 +61,8 @@ func TestAHeldTeenIsShownToNobody(t *testing.T) {
 		return seen
 	}
 	for what, ok := range visible() {
-		if !ok {
+		// A 13 to 17 account is private: its permalink needs a sign-in.
+		if !ok && what != "permalink" {
 			t.Fatalf("an approved teen's %s should show", what)
 		}
 	}
@@ -88,7 +91,7 @@ func TestAHeldTeenIsShownToNobody(t *testing.T) {
 	}
 	g.exec(t, `UPDATE account SET parent_consent_state = 'approved' WHERE id = $1`, kemi.AccountID)
 	for what, ok := range visible() {
-		if !ok {
+		if !ok && what != "permalink" {
 			t.Errorf("approved again, the teen's %s should show", what)
 		}
 	}
@@ -334,5 +337,18 @@ func TestALinkDecidesNothingOnceTheBandChanged(t *testing.T) {
 	}
 	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": tokB, "decision": "approve"}); st != 410 {
 		t.Fatalf("a closed link after the adult answer: %d %v", st, body)
+	}
+}
+
+// A 13 to 17 account starts private, and cannot go live.
+func TestATeenAccountIsPrivateFromTheAnswer(t *testing.T) {
+	g := glueSetup(t)
+	kemi := g.teen(t, "tiwa", "tiwa-mum@example.com")
+	var private bool
+	g.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT is_private FROM account WHERE id = $1`, kemi.AccountID).Scan(&private)
+	})
+	if !private {
+		t.Fatal("a 13 to 17 account was not private")
 	}
 }

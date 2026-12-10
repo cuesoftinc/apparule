@@ -37,11 +37,11 @@ class AdaptiveMediaPage extends StatelessWidget {
     super.key,
   }) : assert(
          itemCount == 1 || controller != null,
-         'a pager needs its controller',
+         'a pager needs its controller', // l10n-ok
        ),
        assert(
          itemCount == 1 || actionsPlacement == MediaPageActions.atEnd,
-         'a pager keeps its actions still at the end',
+         'a pager keeps its actions still at the end', // l10n-ok
        );
 
   /// The media of page `index`, laid out to fill its box.

@@ -11,7 +11,6 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -84,40 +83,76 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   }
 }
 
-/// Figma Orders · Loading (563:34250): the 60 px filter row as three chip
-/// blocks, then three Order Card rows (112 px).
+/// The Orders loading list in the loaded list's layout: the same side and
+/// top padding, the same 12 px between cards, and cards of the loaded
+/// card's surface, 56 px thumbnail, lines, status pill and action.
 class _OrdersSkeleton extends StatelessWidget {
   const _OrdersSkeleton();
 
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: ListView(
+      child: ListView.separated(
         physics: const NeverScrollableScrollPhysics(),
-        padding: appScrollPadding(context, EdgeInsets.zero),
-        children: const <Widget>[
-          SizedBox(
-            height: _filterRowHeight,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
+        padding: appScrollPadding(context, _listPadding),
+        itemCount: 3,
+        separatorBuilder: (context, index) => const SizedBox(height: _cardGap),
+        itemBuilder: (context, index) => const _OrderCardSkeleton(
+          key: ValueKey<String>('orders-skeleton-card'),
+        ),
+      ),
+    );
+  }
+}
+
+/// The order list's padding and the gap between its cards: the loaded list
+/// and its skeleton share them.
+const EdgeInsets _listPadding = EdgeInsets.fromLTRB(
+  AppSpaceTokens.s20,
+  AppSpaceTokens.s12,
+  AppSpaceTokens.s20,
+  AppSpaceTokens.s24,
+);
+const double _cardGap = AppSpaceTokens.s12;
+
+/// One order card before it loads: [_OrderCard]'s surface, padding and
+/// spacing around a 56 px thumbnail, two lines, the status pill and the
+/// action.
+class _OrderCardSkeleton extends StatelessWidget {
+  const _OrderCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final radii = Theme.of(context).extension<AppRadii>()!;
+    return AppSurface(
+      padding: const EdgeInsets.all(AppSpaceTokens.s12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Skeleton.block(width: 56, height: 56, radius: radii.md),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Skeleton.block(width: 180, height: 14),
+                    Skeleton.block(width: 120, height: 12),
+                    Skeleton.block(width: 80, height: 14),
+                  ],
+                ),
               ),
-              child: Row(
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  Skeleton.block(width: 44, height: 44, round: true),
-                  Skeleton.block(width: 91, height: 44, round: true),
-                  Skeleton.block(width: 93, height: 44, round: true),
-                ],
-              ),
-            ),
+              Skeleton.block(width: 64, height: 24, radius: radii.pill),
+            ],
           ),
-          SkeletonRow(kind: SkeletonRowKind.orderCard),
-          SkeletonRow(kind: SkeletonRowKind.orderCard),
-          SkeletonRow(kind: SkeletonRowKind.orderCard),
+          const Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Skeleton.block(width: 96, height: 32, radius: 16),
+          ),
         ],
       ),
     );
@@ -191,7 +226,7 @@ class _OrdersBody extends ConsumerWidget {
               // Large text scales or a narrow width shrink the switch
               // instead of overflowing it.
               fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: AppSegmentedControl<OrderRole>(
                 segments: <(OrderRole, String)>[
                   (OrderRole.customer, l10n.ordersAsCustomer),
@@ -215,18 +250,10 @@ class _OrdersBody extends ConsumerWidget {
               : RefreshIndicator(
                   onRefresh: ref.read(ordersViewModelProvider.notifier).refresh,
                   child: ListView.separated(
-                    padding: appScrollPadding(
-                      context,
-                      const EdgeInsets.fromLTRB(
-                        AppSpaceTokens.s20,
-                        AppSpaceTokens.s12,
-                        AppSpaceTokens.s20,
-                        AppSpaceTokens.s24,
-                      ),
-                    ),
+                    padding: appScrollPadding(context, _listPadding),
                     itemCount: visible.length,
                     separatorBuilder: (context, index) =>
-                        const SizedBox(height: AppSpaceTokens.s12),
+                        const SizedBox(height: _cardGap),
                     itemBuilder: (context, index) => _OrderCard(
                       order: visible[index],
                       disambiguate: disambiguate,
@@ -356,7 +383,7 @@ class _OrderCard extends StatelessWidget {
           ),
           if (action != null)
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: Button(
                 label: action.$1,
                 kind: action.$2,

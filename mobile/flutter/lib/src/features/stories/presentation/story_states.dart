@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -49,8 +50,34 @@ class StoryCard {
   double get neighbourWidth => width * neighbourScale;
   double get gap => WindowClass.of(window).isExpanded ? 24 : 67;
 
+  /// How much wider than the window the row of cards is laid out, so the
+  /// people past either edge are drawn when the row moves (see
+  /// [stripShift]).
+  static const double stripWidthFactor = 2;
+
   /// The distance between two neighbouring cards' centres.
   double get pitch => gap + (width + neighbourWidth) / 2;
+
+  /// How far the row of [count] cards moves sideways at [page] so that its
+  /// ends stop at the window's margins; a row narrower than the window is
+  /// centred in it.
+  static double stripShift(StoryCard card, double page, int count) {
+    if (count < 1) return 0;
+    final w = card.window.width;
+    final margin = AdaptiveMetrics.pageMargin(w);
+    double half(int i) {
+      final away = (page - i).abs().clamp(0.0, 1.0);
+      return card.width * (1 - (1 - neighbourScale) * away) / 2;
+    }
+
+    final left = w / 2 - page * card.pitch - half(0);
+    final right = w / 2 + (count - 1 - page) * card.pitch + half(count - 1);
+    // A row narrower than the window sits centred in it.
+    if (right - left <= w - 2 * margin) return w / 2 - (left + right) / 2;
+    if (left > margin) return margin - left;
+    if (right < w - margin) return w - margin - right;
+    return 0;
+  }
 }
 
 /// The [StoryCard] a story lays itself out in, read by [StoryMetrics].
@@ -69,19 +96,10 @@ class StoryCardScope extends InheritedWidget {
 /// The card's slate, rounded body with [child] (a story, a loading or an
 /// error view) laid out in it by [StoryMetrics].
 class StoryCardFrame extends StatelessWidget {
-  const StoryCardFrame({
-    required this.card,
-    required this.child,
-    this.scrim = true,
-    super.key,
-  });
+  const StoryCardFrame({required this.card, required this.child, super.key});
 
   final StoryCard card;
   final Widget child;
-
-  /// False for an error or no access card: the body shows no slate and its
-  /// [StoryStateCard] may stand wider than the card.
-  final bool scrim;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -90,21 +108,19 @@ class StoryCardFrame extends StatelessWidget {
     child: StoryCardScope(
       card: card,
       child: Stack(
-        clipBehavior: scrim ? Clip.hardEdge : Clip.none,
         children: <Widget>[
-          if (scrim)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: card.height,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: context.appColors.overlayScrim,
-                  borderRadius: BorderRadius.circular(StoryCard.radius),
-                ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: card.height,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.appColors.overlayScrim,
+                borderRadius: BorderRadius.circular(StoryCard.radius),
               ),
             ),
+          ),
           Positioned.fill(child: child),
         ],
       ),
@@ -226,18 +242,18 @@ class StoryLoadingView extends StatelessWidget {
           top: m.progressTop,
           child: const StoryProgressBar(count: 5, current: 2),
         ),
-        Positioned(
-          left: 16,
+        PositionedDirectional(
+          start: 16,
           top: m.headerTop + 2,
           child: const Skeleton.block(width: 44, height: 44, round: true),
         ),
-        Positioned(
-          left: 68,
+        PositionedDirectional(
+          start: 68,
           top: m.headerTop + 8,
           child: const Skeleton.block(width: 120, height: 12),
         ),
-        Positioned(
-          left: 68,
+        PositionedDirectional(
+          start: 68,
           top: m.headerTop + 26,
           child: const Skeleton.block(width: 80, height: 12),
         ),
@@ -247,43 +263,31 @@ class StoryLoadingView extends StatelessWidget {
 }
 
 /// The iPad State Card: a 409 wide surface card, every corner 20, 24 around
-/// the message, centred on the whole window over the dark ground.
+/// the message, centred on the story card's slate.
 class StoryStateCard extends StatelessWidget {
-  const StoryStateCard({required this.child, super.key});
+  const StoryStateCard({
+    required this.child,
+    this.maxWidth = double.infinity,
+    super.key,
+  });
 
   static const double width = 409;
 
   final Widget child;
 
+  /// The widest the card may be: a window's viewfinder card narrower than
+  /// [width] takes the card 16 in from each side.
+  final double maxWidth;
+
   @override
   Widget build(BuildContext context) => Container(
-    width: width,
-    padding: const EdgeInsets.all(24),
+    width: maxWidth < width ? maxWidth : width,
+    padding: const EdgeInsets.all(AppSpaceTokens.s24),
     decoration: BoxDecoration(
       color: context.appColors.bgSurface,
       borderRadius: BorderRadius.circular(StoryCard.radius),
     ),
     child: Center(widthFactor: 1, heightFactor: 1, child: child),
-  );
-}
-
-/// [child] centred on the window's centre from inside a [StoryCard] frame,
-/// which sits [StoryCard.blockTop] down the window.
-class StoryWindowCentre extends StatelessWidget {
-  const StoryWindowCentre({required this.card, required this.child, super.key});
-
-  final StoryCard card;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-    left: (card.width - StoryStateCard.width) / 2,
-    width: StoryStateCard.width,
-    top: card.window.height / 2 - card.blockTop,
-    child: FractionalTranslation(
-      translation: const Offset(0, -0.5),
-      child: child,
-    ),
   );
 }
 
@@ -330,8 +334,8 @@ class StoryProblemView extends StatelessWidget {
             child: const StoryProgressBar(count: 5, current: 2),
           ),
         if (!gone && onClose != null)
-          Positioned(
-            right: 8,
+          PositionedDirectional(
+            end: 8,
             top: m.card != null ? 18 : m.headerTop + 4,
             child: MediaAction(
               kind: MediaActionKind.close,
@@ -341,9 +345,22 @@ class StoryProblemView extends StatelessWidget {
             ),
           ),
         if (m.card != null)
-          StoryWindowCentre(
-            card: m.card!,
-            child: StoryStateCard(child: message),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: m.card!.height,
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpaceTokens.s16,
+                ),
+                child: StoryStateCard(
+                  maxWidth: m.card!.width - 32,
+                  child: message,
+                ),
+              ),
+            ),
           )
         else
           Positioned(

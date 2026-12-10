@@ -1,0 +1,417 @@
+package service_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
+)
+
+// garmentPost publishes a two-picture photo post as who through the route.
+func (e *srEnv) garmentPost(t *testing.T, who *service.Principal, caption string) string {
+	t.Helper()
+	r := e.call(t, who, "POST", "/api/v1/posts", map[string]any{"caption": caption, "media": []any{
+		map[string]any{"media_id": e.upload2(t, who), "alt_text": "front"}, map[string]any{"media_id": e.upload2(t, who), "alt_text": "back"}}})
+	if r.Status != 201 {
+		t.Fatalf("post: %d %s", r.Status, r.Raw)
+	}
+	return r.json(t)["id"].(string)
+}
+
+func garmentReady(postID, jobID string) map[string]any {
+	base := "apparule/test/tryon/garments/" + postID + "/"
+	return map[string]any{"job_id": jobID, "post_id": postID, "sketch_id": nil, "status": "ready", "glb_key": base + "garment.glb",
+		"preview_key": base + "preview.jpg", "design_key": base + "design.json", "wearer": "female", "base_colour": "#3b4f7a", "reason": nil}
+}
+
+func (e *srEnv) adults(t *testing.T, who ...*service.Principal) {
+	t.Helper()
+	for _, p := range who {
+		e.adult(t, p)
+	}
+}
+
+// jobOf is the job id of the garment request queued for a post.
+func (e *srEnv) jobOf(t *testing.T, table, idCol, id string) string {
+	t.Helper()
+	var job string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT job_id FROM `+table+` WHERE `+idCol+` = $1`, id).Scan(&job)
+	})
+	return job
+}
+
+func TestPublishingAPhotoPostQueuesItFor3DAndAResultTurnsTryOnOn(t *testing.T) {
+	e := srSetup(t)
+	ada, viewer := e.designer(t, "ada"), e.user(t, "viewer")
+	e.adults(t, ada, viewer)
+
+	post := e.garmentPost(t, ada, "Ankara mermaid dress\nhand beaded")
+	events := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(events) != 1 {
+		t.Fatalf("garment requests after one post: %d", len(events))
+	}
+	req := events[0]
+	images, _ := req["images"].([]any)
+	if req["post_id"] != post || req["sketch_id"] != nil || req["source"] != "post" || req["wearer_hint"] != nil ||
+		req["title"] != "Ankara mermaid dress" || len(images) != 2 || !strings.HasPrefix(images[0].(string), "apparule/test/media/"+post+"/0") {
+		t.Fatalf("request: %v", req)
+	}
+	job := req["job_id"].(string)
+
+	// Queued: the look answers with the status and no files, the post is not try-on ready.
+	r := e.call(t, viewer, "GET", "/api/v1/posts/"+post+"/try-on", nil)
+	g, _ := r.json(t)["garment_3d"].(map[string]any)
+	if r.Status != 200 || g["status"] != "queued" || g["kind"] != "post" || g["glb_url"] != nil || g["preview_url"] != nil {
+		t.Fatalf("queued look: %d %s", r.Status, r.Raw)
+	}
+	if got := e.call(t, viewer, "GET", "/api/v1/posts/"+post, nil).json(t); got["try_on_ready"] != false {
+		t.Fatalf("queued post: %v", got["try_on_ready"])
+	}
+
+	// A result for another job, or naming files outside this environment, never turns it on.
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, "other-1", garmentReady(post, "00000000-0000-4000-8000-00000000dead"), e.s.OnGarmentResult)
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'queued'`, post); n != 1 {
+		t.Fatalf("a stale job's result changed the row: %d", n)
+	}
+
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, garmentReady(post, job), e.s.OnGarmentResult)
+	r = e.call(t, viewer, "GET", "/api/v1/posts/"+post+"/try-on", nil)
+	g, _ = r.json(t)["garment_3d"].(map[string]any)
+	if g["status"] != "ready" || g["wearer"] != "female" || g["base_colour"] != "#3b4f7a" ||
+		!strings.Contains(g["glb_url"].(string), "garment.glb") || !strings.Contains(g["preview_url"].(string), "preview.jpg") {
+		t.Fatalf("ready look: %s", r.Raw)
+	}
+	// No fabrics or colours were described: Try On still answers, with empty options.
+	if body := r.json(t); len(body["fabrics"].([]any)) != 0 || len(body["colours"].([]any)) != 0 {
+		t.Fatalf("options: %v", body)
+	}
+	for _, path := range []string{"/api/v1/posts/" + post, "/api/v1/explore", "/api/v1/profiles/" + ada.Username + "/posts"} {
+		body := e.call(t, viewer, "GET", path, nil).json(t)
+		var posts []map[string]any
+		if items, ok := body["items"].([]any); ok {
+			for _, it := range items {
+				posts = append(posts, it.(map[string]any))
+			}
+		} else {
+			posts = append(posts, body)
+		}
+		found := false
+		for _, p := range posts {
+			if p["id"] == post {
+				found = true
+				if p["try_on_ready"] != true {
+					t.Errorf("%s: try_on_ready = %v", path, p["try_on_ready"])
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s did not list the post", path)
+		}
+	}
+
+	// A later failed result for the same job changes nothing.
+	failed := map[string]any{"job_id": job, "post_id": post, "status": "failed", "reason": "late"}
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, "late-1", failed, e.s.OnGarmentResult)
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'ready'`, post); n != 1 {
+		t.Fatalf("a repeated result changed a ready garment: %d", n)
+	}
+}
+
+func TestAResultNamingForeignFilesFailsTheGarment(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	post := e.garmentPost(t, ada, "Linen set")
+	job := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	bad := garmentReady(post, job)
+	bad["glb_key"] = "someone-else/garment.glb"
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, bad, e.s.OnGarmentResult)
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'failed' AND reason = 'result_rejected' AND glb_key IS NULL`, post); n != 1 {
+		t.Fatalf("foreign key kept: %d", n)
+	}
+	// A worker's own failure is stored with its reason and no files.
+	post2 := e.garmentPost(t, ada, "Wrap dress")
+	job2 := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job2, map[string]any{"job_id": job2, "post_id": post2, "status": "failed", "reason": "No garment found"}, e.s.OnGarmentResult)
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'failed' AND reason = 'No garment found'`, post2); n != 1 {
+		t.Fatalf("failure not stored: %d", n)
+	}
+	// A result that could not be applied fails the open job.
+	post3 := e.garmentPost(t, ada, "Kaftan")
+	job3 := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	if err := e.s.OnGarmentResultFailed(context.Background(), []byte(`{"job_id":"`+job3+`"}`), errors.New("boom")); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'failed'`, post3); n != 1 {
+		t.Fatalf("unapplied result left the job open: %d", n)
+	}
+}
+
+func TestBackfillQueuesEveryPublishedPhotoPostOnceAndNothingElse(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	has := e.garmentPost(t, ada, "Already queued")
+	e.outbox(t, kafka.EventTryOnGarmentRequested)
+
+	// Three older posts with pictures but no garment row, one hidden, one with no pictures, one Reel.
+	var old [3]string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		for i := range old {
+			if err := tx.QueryRow(ctx, `INSERT INTO post (designer_id, caption, turnaround_days) VALUES ($1, $2, 7) RETURNING id`, *ada.DesignerID, "old look").Scan(&old[i]); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO post_media (post_id, position, object_key, alt_text, width, height) VALUES ($1, 0, $2, 'x', 10, 10), ($1, 1, $3, 'x', 10, 10)`,
+				old[i], "apparule/test/media/"+old[i]+"/0.jpg", "apparule/test/media/"+old[i]+"/1.jpg"); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(ctx, `UPDATE post SET hidden_at = now() WHERE id = $1`, old[2])
+		return err
+	})
+	e.exec(t, `INSERT INTO post (designer_id, caption, turnaround_days) VALUES ($1, 'no pictures', 7)`, *ada.DesignerID)
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(got) != 2 {
+		t.Fatalf("backfill queued %d, want the 2 visible old posts", len(got))
+	}
+	for _, g := range got {
+		if g["post_id"] == has || g["post_id"] == old[2] || len(g["images"].([]any)) != 2 {
+			t.Fatalf("backfilled %v", g)
+		}
+	}
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if again := e.outbox(t, kafka.EventTryOnGarmentRequested); len(again) != 0 {
+		t.Fatalf("a second pass queued %d", len(again))
+	}
+}
+
+func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) {
+	e := srSetup(t)
+	ada, viewer := e.designer(t, "ada"), e.user(t, "viewer")
+	e.adults(t, ada, viewer)
+	fake := &tryon.Fake{}
+	e.s.TryOnFitter = fake
+	post := e.garmentPost(t, ada, "Ankara mermaid dress")
+	job := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+
+	fit := func(who *service.Principal) srReply {
+		return e.call(t, who, "POST", "/api/v1/posts/"+post+"/try-on/fit", nil)
+	}
+	if r := fit(viewer); r.Status != 404 {
+		t.Fatalf("a post with no ready garment: %d %s", r.Status, r.Raw)
+	}
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, garmentReady(post, job), e.s.OnGarmentResult)
+	if r := fit(viewer); r.Status != 409 || r.errCode(t) != "no_measurements" {
+		t.Fatalf("no measurements: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, nil, "POST", "/api/v1/posts/"+post+"/try-on/fit", nil); r.Status != 401 {
+		t.Fatalf("signed out: %d", r.Status)
+	}
+
+	ready(e.env, t, viewer)
+	measure := func(bust float64) {
+		if _, err := e.s.CreateManualSession(context.Background(), viewer, []service.ManualInput{{Name: "bust", ValueCM: bust}, {Name: "waist", ValueCM: 74}}, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	measure(92)
+	r := fit(viewer)
+	body := r.json(t)
+	if r.Status != 200 || body["status"] != "ready" || body["body_included"] != true || !strings.HasPrefix(body["glb_url"].(string), "https://signed.test/fit/") {
+		t.Fatalf("first fit: %d %s", r.Status, r.Raw)
+	}
+	calls := fake.Calls()
+	if len(calls) != 1 || calls[0].PostID != post || calls[0].GarmentGLBKey != "apparule/test/tryon/garments/"+post+"/garment.glb" ||
+		calls[0].Wearer != "female" || calls[0].Measures["bust"] != 92 || calls[0].Measures["waist"] != 74 || len(calls[0].MeasuresHash) < 32 {
+		t.Fatalf("worker call: %+v", calls)
+	}
+	// The same measurements come from the cache.
+	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 1 || e.scalar(t, `SELECT count(*) FROM garment_fit WHERE post_id = $1 AND account_id = $2`, post, viewer.AccountID) != 1 {
+		t.Fatalf("cached fit: %d %s, %d calls", r.Status, r.Raw, len(fake.Calls()))
+	}
+	// New measurements are a new fit.
+	measure(95)
+	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 2 || fake.Calls()[1].MeasuresHash == calls[0].MeasuresHash {
+		t.Fatalf("new measurements: %d, %d calls", r.Status, len(fake.Calls()))
+	}
+	// The worker still working answers 202 and caches nothing; a failing worker 503.
+	measure(99)
+	fake.Answer = func(tryon.FitRequest) (*tryon.FitResult, error) { return &tryon.FitResult{Status: "processing"}, nil }
+	if r := fit(viewer); r.Status != 202 || r.json(t)["status"] != "processing" || e.scalar(t, `SELECT count(*) FROM garment_fit WHERE account_id = $1`, viewer.AccountID) != 2 {
+		t.Fatalf("processing: %d %s", r.Status, r.Raw)
+	}
+	fake.Answer = func(tryon.FitRequest) (*tryon.FitResult, error) { return nil, tryon.ErrUnavailable }
+	if r := fit(viewer); r.Status != 503 || r.errCode(t) != "tryon_unavailable" {
+		t.Fatalf("worker down: %d %s", r.Status, r.Raw)
+	}
+	// Each account's fits are its own.
+	if e.scalar(t, `SELECT count(*) FROM garment_fit WHERE account_id <> $1`, viewer.AccountID) != 0 {
+		t.Fatal("a fit belongs to someone else")
+	}
+	// Where the worker is not deployed the capability is off.
+	off := capability.All()
+	off.TryOn3D = false
+	e.s.Capabilities = &off
+	if r := fit(viewer); r.Status != 503 || r.errCode(t) != "capability_unavailable" {
+		t.Fatalf("capability off: %d %s", r.Status, r.Raw)
+	}
+	e.s.Capabilities = nil
+	// A blocked designer's post has no fit.
+	e.block(t, viewer, ada)
+	if r := fit(viewer); r.Status != 404 {
+		t.Fatalf("blocked designer: %d", r.Status)
+	}
+}
+
+func TestSketchToGarmentAttachesToAPost(t *testing.T) {
+	e := srSetup(t)
+	ada, bola, viewer := e.designer(t, "ada"), e.designer(t, "bola"), e.user(t, "viewer")
+	e.adults(t, ada, bola, viewer)
+	post := e.garmentPost(t, ada, "Wrap dress")
+	postJob := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+
+	if r := e.call(t, viewer, "POST", "/api/v1/media/tickets", map[string]any{"kind": "sketch", "count": 1}); r.Status != 403 {
+		t.Fatalf("a customer's sketch ticket: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, ada, "POST", "/api/v1/media/tickets", map[string]any{"kind": "sketch", "count": 2}); r.Status != 422 {
+		t.Fatalf("two sketches in one ticket: %d", r.Status)
+	}
+	media := e.upload(t, ada, "sketch", 0)
+	create := func(who *service.Principal, body map[string]any) srReply {
+		return e.call(t, who, "POST", "/api/v1/designer/garment-sketches", body)
+	}
+
+	if r := create(viewer, map[string]any{"image_key": media}); r.Status != 403 {
+		t.Fatalf("a customer sketches: %d", r.Status)
+	}
+	if r := create(bola, map[string]any{"image_key": media}); r.Status != 422 {
+		t.Fatalf("another designer's upload: %d %s", r.Status, r.Raw)
+	}
+	if r := create(ada, map[string]any{"image_key": media, "wearer_hint": "child"}); r.Status != 422 {
+		t.Fatalf("bad wearer_hint: %d", r.Status)
+	}
+	if r := create(ada, map[string]any{"image_key": "not-an-upload"}); r.Status != 422 {
+		t.Fatalf("unknown upload: %d", r.Status)
+	}
+	if r := create(ada, map[string]any{"image_key": media, "title": strings.Repeat("x", 81)}); r.Status != 422 {
+		t.Fatalf("long title: %d", r.Status)
+	}
+	r := create(ada, map[string]any{"image_key": media, "title": "Wrap dress sketch", "wearer_hint": "female"})
+	sketch := r.json(t)
+	if r.Status != 201 || sketch["status"] != "queued" || sketch["title"] != "Wrap dress sketch" || sketch["wearer_hint"] != "female" || sketch["glb_url"] != nil {
+		t.Fatalf("sketch: %d %s", r.Status, r.Raw)
+	}
+	sketchID := sketch["id"].(string)
+	ev := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(ev) != 1 || ev[0]["sketch_id"] != sketchID || ev[0]["post_id"] != nil || ev[0]["source"] != "sketch" || ev[0]["wearer_hint"] != "female" ||
+		ev[0]["images"].([]any)[0] != "apparule/test/media/sketch/"+sketchID+"/source.jpg" {
+		t.Fatalf("sketch request: %v", ev)
+	}
+	if r := create(ada, map[string]any{"image_key": media}); r.Status != 422 {
+		t.Fatalf("an upload used twice: %d", r.Status)
+	}
+	// An upload can also be named by its stored key.
+	second := e.upload(t, ada, "sketch", 0)
+	var key string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT object_key FROM media WHERE id = $1`, second).Scan(&key)
+	})
+	if r := create(ada, map[string]any{"image_key": key}); r.Status != 201 {
+		t.Fatalf("by key: %d %s", r.Status, r.Raw)
+	}
+	e.outbox(t, kafka.EventTryOnGarmentRequested)
+
+	attach := func(who *service.Principal, sketch string) srReply {
+		return e.call(t, who, "POST", "/api/v1/posts/"+post+"/garment-3d", map[string]any{"sketch_id": sketch})
+	}
+	if r := attach(ada, sketchID); r.Status != 409 || r.errCode(t) != "sketch_not_ready" {
+		t.Fatalf("attach before ready: %d %s", r.Status, r.Raw)
+	}
+	job := e.jobOf(t, "designer_garment_sketch", "id", sketchID)
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, map[string]any{"job_id": job, "post_id": nil, "sketch_id": sketchID, "status": "ready",
+		"glb_key": "apparule/test/tryon/garments/s/garment.glb", "preview_key": "apparule/test/tryon/garments/s/preview.jpg", "design_key": nil,
+		"wearer": "female", "base_colour": "#aa5500", "reason": nil}, e.s.OnGarmentResult)
+
+	list := e.call(t, ada, "GET", "/api/v1/designer/garment-sketches", nil).items(t)
+	if len(list) != 2 {
+		t.Fatalf("sketches: %v", list)
+	}
+	var ready map[string]any
+	for _, it := range list {
+		if it["id"] == sketchID {
+			ready = it
+		}
+	}
+	if ready["status"] != "ready" || ready["base_colour"] != "#aa5500" || !strings.Contains(ready["glb_url"].(string), "garment.glb") || !strings.Contains(ready["preview_url"].(string), "preview.jpg") {
+		t.Fatalf("ready sketch: %v", ready)
+	}
+	if r := e.call(t, viewer, "GET", "/api/v1/designer/garment-sketches", nil); r.Status != 403 {
+		t.Fatalf("a customer lists sketches: %d", r.Status)
+	}
+	if got := e.call(t, bola, "GET", "/api/v1/designer/garment-sketches", nil).items(t); len(got) != 0 {
+		t.Fatalf("another designer's sketches: %v", got)
+	}
+
+	if r := attach(bola, sketchID); r.Status != 403 {
+		t.Fatalf("another designer attaches: %d %s", r.Status, r.Raw)
+	}
+	if r := attach(ada, "00000000-0000-4000-8000-00000000beef"); r.Status != 422 {
+		t.Fatalf("unknown sketch: %d", r.Status)
+	}
+	r = attach(ada, sketchID)
+	g := r.json(t)
+	if r.Status != 200 || g["status"] != "ready" || g["kind"] != "sketch" || g["wearer"] != "female" || !strings.Contains(g["glb_url"].(string), "garment.glb") {
+		t.Fatalf("attach: %d %s", r.Status, r.Raw)
+	}
+	look := e.call(t, viewer, "GET", "/api/v1/posts/"+post+"/try-on", nil).json(t)["garment_3d"].(map[string]any)
+	if look["kind"] != "sketch" || look["status"] != "ready" {
+		t.Fatalf("look after attach: %v", look)
+	}
+	if e.call(t, viewer, "GET", "/api/v1/posts/"+post, nil).json(t)["try_on_ready"] != true {
+		t.Fatal("post not try-on ready after attach")
+	}
+	// The conversion made from the post's pictures arriving late does not undo the choice.
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, postJob, garmentReady(post, postJob), e.s.OnGarmentResult)
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND source = 'sketch' AND glb_key LIKE '%/s/garment.glb'`, post); n != 1 {
+		t.Fatalf("a late post result replaced the attached sketch: %d", n)
+	}
+}
+
+func TestReelsCarryTryOnReadyToo(t *testing.T) {
+	e := srSetup(t)
+	ada, viewer := e.designer(t, "ada"), e.user(t, "viewer")
+	e.adults(t, ada, viewer)
+	reel := e.reel(t, ada, "Runway", 12_000)
+	e.transcoded(t, reel, "ready", "tr-1")
+	if n := len(e.outbox(t, kafka.EventTryOnGarmentRequested)); n != 0 {
+		t.Fatalf("a Reel was queued for 3D: %d", n)
+	}
+	find := func() map[string]any {
+		for _, it := range e.call(t, viewer, "GET", "/api/v1/reels", nil).items(t) {
+			if it["id"] == reel {
+				return it
+			}
+		}
+		t.Fatal("the Reel is not listed")
+		return nil
+	}
+	if v := find()["try_on_ready"]; v != false {
+		t.Fatalf("a Reel with no garment: try_on_ready = %v", v)
+	}
+	e.exec(t, `INSERT INTO post_garment3d (post_id, source, status, job_id, glb_key, preview_key, wearer, ready_at)
+		VALUES ($1, 'sketch', 'ready', 'j', 'apparule/test/g.glb', 'apparule/test/p.jpg', 'male', now())`, reel)
+	if v := find()["try_on_ready"]; v != true {
+		t.Fatalf("a Reel with a ready garment: try_on_ready = %v", v)
+	}
+}

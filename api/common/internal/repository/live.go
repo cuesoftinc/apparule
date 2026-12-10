@@ -51,7 +51,7 @@ func (l *LiveRow) EncoderConnected() bool {
 	return l.IngestConnectedAt != nil && (l.IngestLostAt == nil || l.IngestConnectedAt.After(*l.IngestLostAt))
 }
 
-const liveCols = `l.id, l.host_id, ha.id, ha.username, ha.display_name, ha.avatar_url, coalesce(d.verified, false),
+const liveCols = `l.id, coalesce(l.host_id::text, ''), ha.id, ha.username, ha.display_name, ha.avatar_url, coalesce(d.verified, false),
 	l.title, l.status, cm.object_key, l.event_id, l.scheduled_at, l.started_at, l.comments_slow_mode_s,
 	l.playback_manifest, l.ingest_sealed, l.stream_key_hash, l.ingest_connected_at, l.ingest_lost_at,
 	l.ended_at, l.ended_reason, l.peak_viewers, l.unique_viewers, l.comment_count, l.heart_count,
@@ -59,7 +59,7 @@ const liveCols = `l.id, l.host_id, ha.id, ha.username, ha.display_name, ha.avata
 	l.look_post_id, l.comments_enabled,
 	EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = l.host_id) AS followed`
 
-const liveHostJoin = ` JOIN designer_profile d ON d.id = l.host_id JOIN account ha ON ha.id = d.account_id`
+const liveHostJoin = ` LEFT JOIN designer_profile d ON d.id = l.host_id JOIN account ha ON ha.id = coalesce(d.account_id, l.organiser_id)`
 
 const liveFrom = ` FROM live_stream l` + liveHostJoin + `
 	LEFT JOIN media cm ON cm.id = l.cover_media_id`
@@ -77,7 +77,7 @@ func scanLive(r pgx.Row) (*LiveRow, error) {
 		return nil, translate(err)
 	}
 	l.HostAccountID = l.Host.ID
-	l.Host.IsDesigner = true
+	l.Host.IsDesigner = l.HostDesignerID != ""
 	l.CommentsSlowModeS = int(slow)
 	return &l, nil
 }
@@ -93,21 +93,22 @@ func LiveByID(ctx context.Context, tx pgx.Tx, viewerID, id string, forUpdate boo
 }
 
 type NewLive struct {
-	HostDesignerID string
-	Title          string
-	EventID        *string
-	CoverMediaID   *string
-	ScheduledAt    *time.Time
-	Status         string
-	LookPostID     *string
-	CommentsOff    bool
+	HostDesignerID  string
+	HostOrganiserID string
+	Title           string
+	EventID         *string
+	CoverMediaID    *string
+	ScheduledAt     *time.Time
+	Status          string
+	LookPostID      *string
+	CommentsOff     bool
 }
 
 func InsertLive(ctx context.Context, tx pgx.Tx, n NewLive) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO live_stream (host_id, event_id, title, cover_media_id, scheduled_at, status, look_post_id, comments_enabled)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, n.HostDesignerID, n.EventID, n.Title, n.CoverMediaID, n.ScheduledAt, n.Status,
-		n.LookPostID, !n.CommentsOff).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO live_stream (host_id, event_id, title, cover_media_id, scheduled_at, status, look_post_id, comments_enabled, organiser_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, nullIfEmpty(n.HostDesignerID), n.EventID, n.Title, n.CoverMediaID, n.ScheduledAt, n.Status,
+		n.LookPostID, !n.CommentsOff, nullIfEmpty(n.HostOrganiserID)).Scan(&id)
 	return id, translate(err)
 }
 
@@ -125,16 +126,18 @@ func LiveNewFollowers(ctx context.Context, tx pgx.Tx, designerID string, from, t
 	return n, err
 }
 
-// LiveOpenFor returns the host's preparing or live stream id, if any.
-func LiveOpenFor(ctx context.Context, tx pgx.Tx, designerID string) (string, error) {
+// LiveOpenFor returns the host account's preparing or live stream id, if any.
+func LiveOpenFor(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `SELECT id FROM live_stream WHERE host_id = $1 AND status IN ('preparing', 'live')`, designerID).Scan(&id)
+	err := tx.QueryRow(ctx, `SELECT l.id FROM live_stream l LEFT JOIN designer_profile d ON d.id = l.host_id
+		WHERE coalesce(d.account_id, l.organiser_id) = $1 AND l.status IN ('preparing', 'live')`, accountID).Scan(&id)
 	return id, translate(err)
 }
 
-func CountLiveCreatedSince(ctx context.Context, tx pgx.Tx, designerID string, since time.Time) (int, error) {
+func CountLiveCreatedSince(ctx context.Context, tx pgx.Tx, accountID string, since time.Time) (int, error) {
 	var n int
-	err := tx.QueryRow(ctx, `SELECT count(*) FROM live_stream WHERE host_id = $1 AND created_at > $2`, designerID, since).Scan(&n)
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM live_stream l LEFT JOIN designer_profile d ON d.id = l.host_id
+		WHERE coalesce(d.account_id, l.organiser_id) = $1 AND l.created_at > $2`, accountID, since).Scan(&n)
 	return n, err
 }
 
@@ -269,7 +272,7 @@ func LiveFollowerAccounts(ctx context.Context, tx pgx.Tx, designerID, hostAccoun
 // LiveStaleScheduled lists scheduled streams whose channel should open (30 minutes before they start).
 func LiveStaleScheduled(ctx context.Context, tx pgx.Tx, now time.Time) ([]string, error) {
 	return ids(ctx, tx, `SELECT l.id::text FROM live_stream l WHERE l.status = 'scheduled' AND l.scheduled_at <= $1
-		AND NOT EXISTS (SELECT 1 FROM live_stream o WHERE o.host_id = l.host_id AND o.status IN ('preparing', 'live'))
+		AND NOT EXISTS (SELECT 1 FROM live_stream o WHERE o.host_id IS NOT DISTINCT FROM l.host_id AND o.organiser_id IS NOT DISTINCT FROM l.organiser_id AND o.status IN ('preparing', 'live'))
 		ORDER BY l.scheduled_at`, now.Add(30*time.Minute))
 }
 
@@ -347,7 +350,7 @@ func LiveCommentsLastMinute(ctx context.Context, tx pgx.Tx, streamID, authorID s
 // LiveCommentByID reads one comment with its author.
 func LiveCommentByID(ctx context.Context, tx pgx.Tx, id string) (*model.LiveComment, error) {
 	var c model.LiveComment
-	err := tx.QueryRow(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false), c.body, c.pinned, c.created_at
+	err := tx.QueryRow(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false), c.body, c.pinned, c.created_at
 		FROM live_comment c JOIN account a ON a.id = c.author_id LEFT JOIN designer_profile d ON d.account_id = a.id WHERE c.id = $1`, id).
 		Scan(&c.ID, &c.Author.ID, &c.Author.Username, &c.Author.DisplayName, &c.Author.AvatarURL, &c.Author.IsDesigner, &c.Author.Verified, &c.Body, &c.Pinned, &c.CreatedAt)
 	return &c, translate(err)
@@ -356,7 +359,7 @@ func LiveCommentByID(ctx context.Context, tx pgx.Tx, id string) (*model.LiveComm
 // LiveComments lists comments after the one named, oldest first, without
 // hidden comments or authors in a block with the viewer.
 func LiveComments(ctx context.Context, tx pgx.Tx, viewerID, streamID, after string, limit int) ([]model.LiveComment, error) {
-	rows, err := tx.Query(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false),
+	rows, err := tx.Query(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false),
 			c.body, c.pinned, c.created_at
 		FROM live_comment c JOIN account a ON a.id = c.author_id LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE c.stream_id = $2 AND NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)
@@ -511,13 +514,13 @@ func scanReplay(r pgx.Row) (*model.ReplayReel, error) {
 
 // LiveReplayByID reads one replay post; a post that is not ready is for its author only.
 func LiveReplayByID(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*model.ReplayReel, error) {
-	return scanReplay(tx.QueryRow(ctx, `SELECT `+replayCols+replayFrom+` WHERE p.id = $2 AND p.kind = 'replay'`, liveViewerArg(viewerID), postID))
+	return scanReplay(tx.QueryRow(ctx, `SELECT `+replayCols+replayFrom+` WHERE p.id = $2 AND p.kind = 'replay'`+pressHeld, liveViewerArg(viewerID), postID))
 }
 
 // LiveReplays lists ready replays, newest first, without blocked or suspended hosts.
 func LiveReplays(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.ReplayReel, error) {
 	rows, err := tx.Query(ctx, `SELECT `+replayCols+replayFrom+` WHERE p.kind = 'replay' AND p.playback_state = 'ready' AND p.hidden_at IS NULL
-			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)
+			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)`+pressHeld+ticketedReplayGate+`
 		ORDER BY p.created_at DESC, p.id OFFSET $2 LIMIT $3`, liveViewerArg(viewerID), offset, limit)
 	if err != nil {
 		return nil, err
@@ -534,6 +537,6 @@ func LiveReplayState(ctx context.Context, tx pgx.Tx, postID string) (string, err
 
 // LiveOpenOfHost lists a host's streams that are scheduled, preparing or live, by account.
 func LiveOpenOfHost(ctx context.Context, tx pgx.Tx, hostAccountID string) ([]string, error) {
-	return ids(ctx, tx, `SELECT l.id::text FROM live_stream l JOIN designer_profile d ON d.id = l.host_id
-		WHERE d.account_id = $1 AND l.status IN ('scheduled', 'preparing', 'live') ORDER BY l.created_at`, hostAccountID)
+	return ids(ctx, tx, `SELECT l.id::text FROM live_stream l LEFT JOIN designer_profile d ON d.id = l.host_id
+		WHERE coalesce(d.account_id, l.organiser_id) = $1 AND l.status IN ('scheduled', 'preparing', 'live') ORDER BY l.created_at`, hostAccountID)
 }

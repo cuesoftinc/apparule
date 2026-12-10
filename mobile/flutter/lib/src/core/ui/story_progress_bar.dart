@@ -1,3 +1,6 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,24 +24,24 @@ class StoryProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Semantics(
-      label: 'Story ${current + 1} of $count',
+      label: context.l10n.uiBStoryProgress(current + 1, count),
       excludeSemantics: true,
       child: SizedBox(
         height: 15,
         child: Row(
           children: <Widget>[
             for (var i = 0; i < count; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: 4),
+              if (i > 0) const SizedBox(width: AppSpaceTokens.s4),
               Expanded(
                 child: Container(
                   height: 2,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: colors.overlayMediaTrack,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(AppRadiusTokens.full),
                   ),
                   child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     widthFactor: i < current
                         ? 1
                         : i == current

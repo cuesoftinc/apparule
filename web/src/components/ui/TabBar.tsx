@@ -15,6 +15,8 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface TabBarItemSpec {
   key: string;
@@ -26,16 +28,26 @@ export interface TabBarItemSpec {
 // Figma master (49:384): explore uses the search glyph; create renders the
 // 40px gradient FAB.
 export const DEFAULT_TAB_ITEMS: TabBarItemSpec[] = [
-  { key: "home", label: "Home", href: "/dashboard", icon: Home },
+  { key: "home", label: N_("Home"), href: "/dashboard", icon: Home },
   {
     key: "explore",
-    label: "Explore",
+    label: N_("Explore"),
     href: "/dashboard/explore",
     icon: Search,
   },
-  { key: "create", label: "Create", href: "/dashboard/create", icon: Plus },
-  { key: "orders", label: "Orders", href: "/dashboard/orders", icon: Package },
-  { key: "profile", label: "Profile", href: "/dashboard/profile", icon: User },
+  { key: "create", label: N_("Create"), href: "/dashboard/create", icon: Plus },
+  {
+    key: "orders",
+    label: N_("Orders"),
+    href: "/dashboard/orders",
+    icon: Package,
+  },
+  {
+    key: "profile",
+    label: N_("Profile"),
+    href: "/dashboard/profile",
+    icon: User,
+  },
 ];
 
 export interface TabBarProps {
@@ -53,9 +65,10 @@ export function TabBar({
   items = DEFAULT_TAB_ITEMS,
   activeKey,
   ordersBadge,
-  ariaLabel = "Tabs",
+  ariaLabel = N_("Tabs"),
   className,
 }: TabBarProps) {
+  const t = useT();
   return (
     <nav
       aria-label={ariaLabel}
@@ -66,6 +79,7 @@ export function TabBar({
     >
       {items.map((item) => {
         const Icon = item.icon;
+        const label = t(item.label);
         const active = item.key === activeKey;
         const badge = item.key === "orders" ? ordersBadge : undefined;
         return (
@@ -75,7 +89,7 @@ export function TabBar({
             // Same rationale as NavRail: decorative home-page thumbs must
             // not viewport-prefetch /dashboard/* (W2.1 live-QA).
             prefetch={false}
-            aria-label={item.label}
+            aria-label={label}
             aria-current={active ? "page" : undefined}
             data-state={active ? "active" : "default"}
             className={clsx(
@@ -84,7 +98,7 @@ export function TabBar({
               active ? "text-text" : "text-text-2 hover:text-text",
             )}
           >
-            <span className="relative flex flex-col items-center gap-[3px]">
+            <span className="relative flex flex-col items-center gap-1">
               {item.key === "create" ? (
                 // Figma master: 40px accent-gradient FAB with a white plus
                 // and the pink glow shadow.
@@ -99,7 +113,7 @@ export function TabBar({
                   key={badge}
                   data-testid="tab-badge"
                   className={clsx(
-                    "tnum absolute -top-2.5 left-1/2 ml-[5.5px] grid min-w-4 -translate-x-1/2 place-items-center rounded-pill bg-like px-1 text-[10px] font-semibold leading-4 text-on-accent",
+                    "tnum absolute -top-2.5 start-1/2 ms-1 grid min-w-4 -translate-x-1/2 place-items-center rounded-pill bg-like px-1 text-micro font-semibold leading-4 text-on-accent",
                     "animate-[pop-in_300ms_var(--ap-ease-standard)] motion-reduce:animate-none",
                   )}
                 >

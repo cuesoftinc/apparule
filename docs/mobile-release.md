@@ -11,18 +11,32 @@
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | App id       | `io.cuesoft.apparule` on both platforms (the `prod` flavor)                                                                     |
 | Apple team   | `NRV8VYHXC8` (ruling C79), set in `ios/Flutter/prod.xcconfig`                                                                   |
-| Backend      | `API_URL` in `env/prod.json`, `https://apparule.cuesoft.io` until the commercial site exists                                    |
+| Backend      | `API_URL` in `env/prod.json`, `https://api.apparule.com`                                    |
 | Version      | `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`)                                                                              |
 | Build number | the commit count of the checkout (`git rev-list --count HEAD`), one rising number for both stores; `BUILD_NUMBER=` overrides it |
 
-`make mobile-store-env` writes `env/prod.json` with exactly two keys,
-`API_URL` and `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`.
+`make mobile-store-env` writes `env/prod.json` with `API_URL` and
+`APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, and the Datadog RUM pair
+`DD_APPLICATION_ID` and `DD_CLIENT_TOKEN` when both are known. The pair lives in
+the Doppler project `apparule-mobile` (configs `stg` and `prd`), which holds only
+public values (`DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`, `DD_ENV`, `DD_SITE`) and no
+server secret; cuesoft-iac writes it. The script reads each key by name with
+`doppler secrets get <KEY> --project apparule-mobile --config prd --plain`
+(`APPARULE_MOBILE_DOPPLER_CONFIG` picks the config; exported values win). A store
+build never runs `doppler secrets download` or `doppler run`, and never reads
+the `apparule` project, whose configs carry server secrets; a bundled secret in a
+public app cannot be taken back. The app takes its environment from the flavor and
+the default site, so only the id and token reach `env/prod.json`.
 `make mobile-store-preflight` (run first by every build target) refuses, with
 exit 3:
 
-- an env file carrying any other key, a dev-phone switch (`SOCIAL_FAKE`,
+- an env file carrying a key outside the allowlist (the defines the app reads,
+  classified in `tool/store/prod_env_policy.dart`: `DATABASE_URL`, `JWT_SECRET`
+  or `DD_API_KEY` fail it), a dev-phone switch (`SOCIAL_FAKE`,
   `CAPTURE_PHOTOS`, `HIDE_SIGN_IN_PROVIDERS`, any `SAMPLE_*`), or a backend
   that is not an https origin (`tool/store/prod_env_policy.dart`);
+- a store script that downloads or runs a whole Doppler config
+  (`doppler secrets download`, `doppler run`);
 - a screen, shell or route that imports `core/sample/`, or an API repository
   that answers a call from its fake (`tool/store/check_sample_reach.dart`).
 

@@ -40,6 +40,35 @@ void main() {
       expect(find.byType(BodyFigureSkeleton), findsOneWidget);
     });
 
+    testWidgets('its controls stay on one line inside the card on a phone', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(360, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final surface = _RecordingSurface();
+      await tester.pumpApp(
+        BodyViewer3D(
+          modelSource: 'a.glb',
+          ringsModelSource: 'b.glb',
+          surfaceBuilder: surface.build,
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      final card = tester.getRect(find.byType(BodyViewer3D));
+      for (final label in <String>['Front', 'Reset View']) {
+        final rect = tester.getRect(find.text(label));
+        expect(rect.bottom, lessThanOrEqualTo(card.bottom), reason: label);
+        expect(rect.right, lessThanOrEqualTo(card.right), reason: label);
+      }
+      expect(
+        tester.getRect(find.text('Reset View')).center.dy,
+        closeTo(tester.getRect(find.text('Front')).center.dy, 2),
+      );
+    });
+
     testWidgets('the Side and Back presets re-aim the camera', (tester) async {
       final surface = _RecordingSurface();
       await tester.pumpApp(
@@ -73,6 +102,24 @@ void main() {
       await tester.tap(find.text('Measurement Rings'));
       await tester.pump();
       expect(surface.specs.last.modelSource, 'plain.glb');
+    });
+
+    testWidgets('Reset View frames the front again and re-aims the camera', (
+      tester,
+    ) async {
+      final surface = _RecordingSurface();
+      await tester.pumpApp(
+        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
+      );
+      await tester.tap(find.text('Back'));
+      await tester.pump();
+      await tester.tap(find.text('Reset View'));
+      await tester.pump();
+      expect(surface.specs.last.angle, BodyViewAngle.front);
+      expect(surface.specs.last.resetCount, 1);
+      await tester.tap(find.text('Reset View'));
+      await tester.pump();
+      expect(surface.specs.last.resetCount, 2);
     });
 
     testWidgets('no rings toggle without a rings model', (tester) async {
@@ -196,10 +243,11 @@ void main() {
           surfaceBuilder: _RecordingSurface().build,
         ),
       );
-      expect(tester.widget<AppChip>(find.byType(AppChip)).selected, isFalse);
+      final rings = find.widgetWithText(AppChip, 'Measurement Rings');
+      expect(tester.widget<AppChip>(rings).selected, isFalse);
       await tester.tap(find.text('Measurement Rings'));
       await tester.pump();
-      expect(tester.widget<AppChip>(find.byType(AppChip)).selected, isTrue);
+      expect(tester.widget<AppChip>(rings).selected, isTrue);
     });
   });
 }

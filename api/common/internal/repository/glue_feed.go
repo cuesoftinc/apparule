@@ -12,7 +12,7 @@ import (
 // visiblePost is the one rule every feed, tab and repost list applies to a post
 // (data-model.md §7.1, §7.9): not held, a Reel ready, its author live and not
 // blocked either way. p is the post, a its author's account, $1 the viewer.
-const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)`
+const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)` + pressHeld
 
 // FollowingIDs ranks the Following tab: posts and Reels by followed designers,
 // plus those followed accounts reposted, each once, newest first. A repost of a
@@ -184,7 +184,7 @@ func RepostedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, aft
 
 // BlockedBy lists the caller's blocked accounts, newest block first.
 func BlockedBy(ctx context.Context, tx pgx.Tx, blockerID string, offset, limit int) ([]model.BlockedAccount, error) {
-	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false), b.created_at
+	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false), b.created_at
 		FROM block b JOIN account a ON a.id = b.blocked_id LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE b.blocker_id = $1 ORDER BY b.created_at DESC, a.id OFFSET $2 LIMIT $3`, blockerID, offset, limit)
 	if err != nil {
@@ -212,7 +212,7 @@ func AgeBandOf(ctx context.Context, tx pgx.Tx, accountID string) (string, error)
 }
 
 func SetAgeBand(ctx context.Context, tx pgx.Tx, accountID, band string) error {
-	_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2, age_checked_at = now() WHERE id = $1`, accountID, band)
+	_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2, age_checked_at = now(), is_private = is_private OR $2 = '13_17' WHERE id = $1`, accountID, band)
 	return err
 }
 
@@ -235,14 +235,23 @@ func UntagSelf(ctx context.Context, tx pgx.Tx, postID, account string) (bool, er
 // TaggedIDs lists the posts an account is tagged in that the viewer may see,
 // newest tag first, after the cursor.
 func TaggedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, after *RepostCursor, limit int) ([]string, []time.Time, error) {
+	return taggedIDs(ctx, tx, viewerID, accountID, after, limit, false)
+}
+
+// TaggedModelIDs is TaggedIDs for the looks that tag the account as a model.
+func TaggedModelIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, after *RepostCursor, limit int) ([]string, []time.Time, error) {
+	return taggedIDs(ctx, tx, viewerID, accountID, after, limit, true)
+}
+
+func taggedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, after *RepostCursor, limit int, modelOnly bool) ([]string, []time.Time, error) {
 	at, id := time.Now().Add(24*time.Hour), "ffffffff-ffff-ffff-ffff-ffffffffffff"
 	if after != nil {
 		at, id = after.At, after.PostID
 	}
 	rows, err := tx.Query(ctx, `SELECT p.id::text, t.created_at FROM post_tag t
 		JOIN post p ON p.id = t.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE t.account_id = $2 AND `+visiblePost+` AND ($2::uuid = $1::uuid OR`+discoverable+`) AND (t.created_at, p.id) < ($3, $4::uuid)
-		ORDER BY t.created_at DESC, p.id DESC LIMIT $5`, viewerID, accountID, at, id, limit)
+		WHERE t.account_id = $2 AND ($6 OR t.model) AND `+visiblePost+` AND ($2::uuid = $1::uuid OR`+discoverable+`) AND (t.created_at, p.id) < ($3, $4::uuid)
+		ORDER BY t.created_at DESC, p.id DESC LIMIT $5`, viewerID, accountID, at, id, limit, !modelOnly)
 	if err != nil {
 		return nil, nil, err
 	}

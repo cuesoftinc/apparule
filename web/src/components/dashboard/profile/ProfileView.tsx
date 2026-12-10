@@ -18,12 +18,14 @@ import {
   Settings,
   Share2,
   Shirt,
+  Image as ImageIcon,
   Wallet,
 } from "lucide-react";
 import type { Post, ProfileTab, ProfileTileData } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import {
   postTile,
+  useHasShop,
   useProfileTiles,
   usePublicProfile,
 } from "@/controllers/use-public-profile";
@@ -35,6 +37,7 @@ import {
   type ProfileAction,
 } from "@/components/ui/ProfileHeader";
 import { ProfileTabs } from "@/components/ui/ProfileTabs";
+import { AppPage, PageState } from "@/components/dashboard/page-scaffold";
 import { PostDialog } from "../post/PostDialog";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import { useShellChrome } from "../shell-chrome";
@@ -45,13 +48,21 @@ import {
 import { useToasts } from "../toast-context";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
+import { ReviewsLink } from "../reviews/ReviewsDialog";
+import { useUnderReview } from "@/controllers/use-under-review";
+import { UnderReviewBanner } from "./UnderReviewBanner";
+import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
 import { ReportDialog } from "../safety/ReportDialog";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export function ProfileView({ username }: { username: string }) {
+  const t = useT();
   const { account } = useAuth();
   const router = useRouter();
   const { openCreate } = useShellChrome();
@@ -80,11 +91,13 @@ export function ProfileView({ username }: { username: string }) {
   const [blocking, setBlocking] = useState(false);
 
   const self = profile?.viewer_is_self ?? account?.username === username;
+  const held = useUnderReview(self);
   const isPrivate = profile?.is_private === true && !self;
   const designer = profile?.kind === "designer" ? profile : null;
   // A shopper's own Looks tab lists what they saved.
   const looksAreSaved = profile?.kind === "user" && self;
   const looks: Post[] = looksAreSaved ? saved : posts;
+  const hasShop = useHasShop(username);
   const tiles = useProfileTiles(username, tab, profile !== null && !isPrivate);
 
   const gridState: ProfileGridState = useMemo(() => {
@@ -99,6 +112,10 @@ export function ProfileView({ username }: { username: string }) {
   }, [isPrivate, loading, tab, looks, looksFailed, tiles.state]);
 
   function openTile(tile: ProfileTileData) {
+    if (tile.href) {
+      window.open(tile.href, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (tile.kind === "reel") {
       router.push("/dashboard/reels");
       return;
@@ -114,7 +131,7 @@ export function ProfileView({ username }: { username: string }) {
         return;
       }
       await copyText(url);
-      showToast({ message: "Link copied" });
+      showToast({ message: N_("Link copied") });
     } catch {
       // a dismissed share sheet is not an error
     }
@@ -125,7 +142,7 @@ export function ProfileView({ username }: { username: string }) {
     const tilesLoading = tab !== "looks" && tiles.state.status === "loading";
     const following = designer.viewer_follows;
     return {
-      label: following ? "Following" : "Follow",
+      label: following ? tNow("Following") : tNow("Follow"),
       tone: following || tilesLoading ? "soft" : "accent",
       disabled: loading || tilesLoading,
       onClick: () => {
@@ -134,7 +151,10 @@ export function ProfileView({ username }: { username: string }) {
           return;
         }
         void toggleFollow().catch(() =>
-          showToast({ kind: "error", message: `Couldn’t follow ${username}` }),
+          showToast({
+            kind: "error",
+            message: tNow("Couldn’t follow {username}", { username: username }),
+          }),
         );
       },
     };
@@ -163,65 +183,79 @@ export function ProfileView({ username }: { username: string }) {
   const menu: ProfileMenuEntry[] = self
     ? [
         {
-          label: "Measurement Vault",
+          label: N_("Measurement Vault"),
           icon: Ruler,
           onSelect: () => router.push("/dashboard/vault"),
         },
         {
-          label: "Notifications",
+          label: N_("Notifications"),
           icon: Bell,
           onSelect: () => router.push("/dashboard/notifications"),
         },
         {
-          label: "Orders",
+          label: N_("Orders"),
           icon: Package,
           onSelect: () => router.push("/dashboard/orders"),
         },
         ...(designer
           ? [
               {
-                label: "Earnings",
+                label: N_("Earnings"),
                 icon: Wallet,
                 onSelect: () => router.push("/dashboard/earnings"),
               },
             ]
           : []),
         {
-          label: "Settings",
+          label: N_("Settings"),
           icon: Settings,
           onSelect: () => router.push("/dashboard/settings"),
         },
       ]
     : [
         {
-          label: "Share Profile",
+          label: N_("Share Profile"),
           icon: Share2,
           onSelect: () => void shareProfile(),
         },
         ...(designer && posts.length > 0
           ? [
               {
-                label: "Request an Outfit",
+                label: N_("Request an Outfit"),
                 icon: Shirt,
                 onSelect: () => setRequestPost(posts[0]),
               },
             ]
           : []),
+        ...(designer
+          ? [
+              {
+                label: N_("Press Kit"),
+                icon: ImageIcon,
+                onSelect: () =>
+                  router.push(
+                    `/dashboard/designers/${encodeURIComponent(username)}/press-kit`,
+                  ),
+              },
+            ]
+          : []),
         {
-          label: "Report Profile",
+          label: N_("Report Profile"),
           icon: Flag,
           onSelect: () => setReporting(true),
         },
         {
-          label: `Block @${username}`,
+          label: tNow("Block @{username}", { username: username }),
           icon: Ban,
           destructive: true,
           onSelect: () => setBlocking(true),
         },
       ];
 
+  // The desktop page scaffold: from 744 the profile uses the content column
+  // (the header beside a 120 px avatar, the tile grid across the width).
   const shell = (children: React.ReactNode) => (
-    <div className="mx-auto flex min-h-[calc(100dvh-6rem)] w-full max-w-[760px] flex-col md:min-h-screen min-[1264px]:max-w-[935px]">
+    <AppPage>
       <ProfileBar
         handle={username}
         own={self}
@@ -232,28 +266,32 @@ export function ProfileView({ username }: { username: string }) {
         onMore={profile ? () => setMenuOpen(true) : undefined}
       />
       {children}
-    </div>
+    </AppPage>
   );
 
   if (error === "not_found") {
     return shell(
-      <div className="flex flex-1 items-center justify-center">
+      <PageState>
         <EmptyState
           context="profile"
           icon={Lock}
-          title="This profile isn’t available"
-          line="It may have been removed or made private."
-          ctaLabel="Back to Home"
+          title={t("This profile isn’t available")}
+          line={t("It may have been removed or made private.")}
+          ctaLabel={t("Back to Home")}
           onCta={() => router.push("/dashboard")}
         />
-      </div>,
+      </PageState>,
     );
   }
   if (error === "failed") {
     return shell(
-      <div className="flex flex-1 items-center justify-center">
-        <ErrorState master title="Couldn’t load this profile" onRetry={retry} />
-      </div>,
+      <PageState>
+        <ErrorState
+          master
+          title={t("Couldn’t load this profile")}
+          onRetry={retry}
+        />
+      </PageState>,
     );
   }
 
@@ -268,14 +306,14 @@ export function ProfileView({ username }: { username: string }) {
           ring={self ? "own-add" : "seen"}
           onAvatar={self ? openCreate : undefined}
           stats={[
-            { label: "Looks", figure: looksAreSaved ? saved.length : 0 },
+            { label: N_("Looks"), figure: looksAreSaved ? saved.length : 0 },
             {
-              label: "Followers",
+              label: N_("Followers"),
               figure: a.followers_count ?? 0,
               onClick: () => setDialog("followers"),
             },
             {
-              label: "Following",
+              label: N_("Following"),
               figure: a.following_count ?? 0,
               onClick: () => setDialog("following"),
             },
@@ -284,16 +322,19 @@ export function ProfileView({ username }: { username: string }) {
           primary={
             self
               ? {
-                  label: "Edit Profile",
+                  label: N_("Edit Profile"),
                   onClick: () => router.push("/dashboard/settings/profile"),
                 }
               : undefined
           }
           secondary={
             self
-              ? { label: "Share Profile", onClick: () => void shareProfile() }
+              ? {
+                  label: N_("Share Profile"),
+                  onClick: () => void shareProfile(),
+                }
               : {
-                  label: "Message",
+                  label: N_("Message"),
                   onClick: () =>
                     router.push(`/dashboard/messages?with=${username}`),
                 }
@@ -319,14 +360,14 @@ export function ProfileView({ username }: { username: string }) {
         ring={self ? "own-add" : "unseen"}
         onAvatar={self ? openCreate : undefined}
         stats={[
-          { label: "Looks", figure: d.posts_count },
+          { label: N_("Looks"), figure: d.posts_count },
           {
-            label: "Followers",
+            label: N_("Followers"),
             figure: d.followers_count,
             onClick: () => setDialog("followers"),
           },
           {
-            label: "Following",
+            label: N_("Following"),
             figure: d.following_count,
             onClick: () => setDialog("following"),
           },
@@ -336,16 +377,16 @@ export function ProfileView({ username }: { username: string }) {
         primary={
           self
             ? {
-                label: "Edit Profile",
+                label: N_("Edit Profile"),
                 onClick: () => router.push("/dashboard/settings/profile"),
               }
             : followAction()
         }
         secondary={
           self
-            ? { label: "Share Profile", onClick: () => void shareProfile() }
+            ? { label: N_("Share Profile"), onClick: () => void shareProfile() }
             : {
-                label: "Message",
+                label: N_("Message"),
                 onClick: () =>
                   router.push(`/dashboard/messages?with=${username}`),
               }
@@ -358,8 +399,31 @@ export function ProfileView({ username }: { username: string }) {
     <>
       {shell(
         <>
-          {header}
-          <ProfileTabs selected={tab} onSelect={setTab} />
+          <div className="flex flex-col md:mt-6">{header}</div>
+          {profile?.kind === "designer" ? (
+            <ReviewsLink
+              scope={{ kind: "designer", username }}
+              designerName={profile.designer.username}
+              className="mx-4 mb-1 w-fit"
+            />
+          ) : null}
+          {self ? <UnderReviewBanner items={held} /> : null}
+          {self ? (
+            profile ? (
+              <YouShortcuts
+                designer={Boolean(designer)}
+                onSaved={() => setTab("looks")}
+              />
+            ) : (
+              <YouShortcutsSkeleton />
+            )
+          ) : null}
+          <ProfileTabs
+            selected={tab}
+            onSelect={setTab}
+            showShop={hasShop}
+            className="md:border-t md:border-border"
+          />
           <ProfileGrid
             tab={tab}
             state={gridState}
@@ -381,7 +445,7 @@ export function ProfileView({ username }: { username: string }) {
       />
       <ProfileMenuSheet
         open={menuOpen}
-        title={self ? "Your Profile" : `@${username}`}
+        title={self ? t("Your Profile") : `@${username}`}
         entries={menu}
         onClose={() => setMenuOpen(false)}
       />

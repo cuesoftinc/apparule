@@ -640,7 +640,7 @@ func legacy(t *testing.T, db *repository.DB, store *memStore, customer string) (
 		if err := repository.UpsertPayout(ctx, tx, request, did, "NGN", "pending", price, nil); err != nil {
 			return err
 		}
-		if _, _, err := repository.InsertMessage(ctx, tx, request, customer, false, "old message", nil); err != nil {
+		if _, _, err := repository.InsertMessage(ctx, tx, repository.NewThreadMessage{RequestID: request, AuthorAccountID: customer, Body: "old message"}); err != nil {
 			return err
 		}
 		_, _, err = repository.InsertNotification(ctx, tx, repository.NewNotification{AccountID: customer, Kind: "quote", PayloadRef: request, Text: "old quote"})

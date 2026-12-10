@@ -1,6 +1,8 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// TypingBubble — the MI-17 responding pulse (design.md §4: "request
@@ -52,23 +54,26 @@ class _TypingBubbleState extends State<TypingBubble>
     final radii = theme.extension<AppRadii>()!;
 
     return Semantics(
-      label: 'Responding',
+      label: context.l10n.copy007,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s14,
+          vertical: AppSpaceTokens.s12,
+        ),
         decoration: BoxDecoration(
           color: colors.lineHairline,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(radii.xl),
-            topRight: Radius.circular(radii.xl),
-            bottomRight: Radius.circular(radii.xl),
-            bottomLeft: Radius.circular(radii.xs),
+          borderRadius: BorderRadiusDirectional.only(
+            topStart: Radius.circular(radii.xl),
+            topEnd: Radius.circular(radii.xl),
+            bottomEnd: Radius.circular(radii.xl),
+            bottomStart: Radius.circular(radii.xs),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             for (var dot = 0; dot < 3; dot++) ...<Widget>[
-              if (dot > 0) const SizedBox(width: 4),
+              if (dot > 0) const SizedBox(width: AppSpaceTokens.s4),
               _PulsingDot(wave: _wave, index: dot, color: colors.accentDefault),
             ],
           ],
@@ -104,7 +109,10 @@ class _PulsingDot extends StatelessWidget {
       ]).animate(animation),
       child: DecoratedBox(
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        child: const SizedBox(width: 6, height: 6),
+        child: const SizedBox(
+          width: AppSpaceTokens.s6,
+          height: AppSpaceTokens.s6,
+        ),
       ),
     );
   }

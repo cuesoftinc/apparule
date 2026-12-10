@@ -20,7 +20,10 @@ import 'package:material_ui/material_ui.dart';
 /// the same for any address, so the next step never says whether an account
 /// exists, and there is never a password (X-1).
 class EmailRequestScreen extends ConsumerStatefulWidget {
-  const EmailRequestScreen({this.platform, super.key});
+  const EmailRequestScreen({this.platform, this.phone = false, super.key});
+
+  /// Ask for a number and text the code, not email it.
+  final bool phone;
 
   /// Override the platform drawing; the theme platform when null.
   final AppPlatform? platform;
@@ -31,6 +34,7 @@ class EmailRequestScreen extends ConsumerStatefulWidget {
 
 class _EmailRequestScreenState extends ConsumerState<EmailRequestScreen> {
   static final RegExp _emailShape = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+  static final RegExp _phoneShape = RegExp(r'^\+[1-9][\d\s().-]{7,20}$');
 
   final TextEditingController _email = TextEditingController();
   String? _formatError;
@@ -45,14 +49,22 @@ class _EmailRequestScreenState extends ConsumerState<EmailRequestScreen> {
 
   Future<void> _send() async {
     final l10n = context.l10n;
-    if (_address.length > 254 || !_emailShape.hasMatch(_address)) {
-      setState(() => _formatError = l10n.signInErrorEmailFormat);
+    final phone = widget.phone;
+    final shaped = phone
+        ? _phoneShape.hasMatch(_address)
+        : _address.length <= 254 && _emailShape.hasMatch(_address);
+    if (!shaped) {
+      setState(
+        () => _formatError = phone
+            ? l10n.signInErrorPhoneFormat
+            : l10n.signInErrorEmailFormat,
+      );
       return;
     }
     setState(() => _formatError = null);
     final sent = await ref
         .read(emailSignInViewModelProvider.notifier)
-        .requestCode(_address);
+        .requestCode(_address, phone: widget.phone);
     if (sent && mounted) await const EmailCodeRoute().push<void>(context);
   }
 
@@ -74,7 +86,12 @@ class _EmailRequestScreenState extends ConsumerState<EmailRequestScreen> {
         apiError is AuthException &&
         apiError.code == AuthErrorCode.invalidEmail;
     final fieldError =
-        _formatError ?? (invalidAddress ? l10n.signInErrorEmailFormat : null);
+        _formatError ??
+        (invalidAddress
+            ? (widget.phone
+                  ? l10n.signInErrorPhoneFormat
+                  : l10n.signInErrorEmailFormat)
+            : null);
     final notice = apiError != null && !invalidAddress
         ? authErrorCopy(l10n, apiError)
         : null;
@@ -82,27 +99,44 @@ class _EmailRequestScreenState extends ConsumerState<EmailRequestScreen> {
     return AuthStepScaffold(
       header: AppHeader(
         platform: platform,
-        title: l10n.emailRequestHeading,
+        title: widget.phone
+            ? l10n.phoneRequestHeading
+            : l10n.emailRequestHeading,
         backLabel: l10n.signInBack,
         onBack: () => context.pop(),
       ),
       lead: AppPageLead(
         eyebrow: l10n.emailRequestEyebrow,
-        subtitle: l10n.emailRequestSubtitle,
+        subtitle: widget.phone
+            ? l10n.phoneRequestSubtitle
+            : l10n.emailRequestSubtitle,
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           AppTextField(
-            label: l10n.emailRequestLabel,
+            label: widget.phone
+                ? l10n.phoneRequestLabel
+                : l10n.emailRequestLabel,
             controller: _email,
-            hintText: l10n.emailRequestHint,
-            helperText: l10n.emailRequestHelper,
+            hintText: widget.phone
+                ? l10n.phoneRequestHint
+                : l10n.emailRequestHint,
+            helperText: widget.phone
+                ? l10n.phoneRequestHelper
+                : l10n.emailRequestHelper,
             errorText: fieldError,
             autofocus: true,
-            keyboardType: TextInputType.emailAddress,
+            keyboardType: widget.phone
+                ? TextInputType.phone
+                : TextInputType.emailAddress,
             textInputAction: TextInputAction.send,
-            autofillHints: const <String>[AutofillHints.email],
+            autofillHints: <String>[
+              if (widget.phone)
+                AutofillHints.telephoneNumber
+              else
+                AutofillHints.email,
+            ],
             onChanged: _onChanged,
             onSubmitted: (_) => _send(),
           ),

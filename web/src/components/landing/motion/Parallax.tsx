@@ -4,8 +4,9 @@ import { useRef, type HTMLAttributes, type ReactNode } from "react";
 import { useParallax, type ParallaxOptions } from "./useParallax";
 import "./motion.css";
 
-// A layer that drifts against the scroll while its section is on screen
-// (transform only). Place it where the layer should sit: it moves from there.
+// A layer that drifts a little against the scroll while its section is on
+// screen (transform only, text is never put in one). Put it where the layer
+// should sit: it moves from there, and at rest it is exactly there.
 export function Parallax({
   amplitude,
   origin,

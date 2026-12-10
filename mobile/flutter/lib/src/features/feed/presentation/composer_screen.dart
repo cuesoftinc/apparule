@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -8,6 +10,8 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/creator_layouts.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show photoGridDelegate;
@@ -20,6 +24,10 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/composer_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
+import 'package:apparule/src/features/models/data/models_repository.dart';
+import 'package:apparule/src/features/models/domain/model_models.dart';
+import 'package:apparule/src/features/models/presentation/model_tag_step.dart';
+import 'package:apparule/src/features/models/presentation/models_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -100,6 +108,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   final Map<PickedMedia, _Refused> _refusals = <PickedMedia, _Refused>{};
   bool _attachSnapshot = true;
   bool _posting = false;
+  List<ModelRef> _taggedModels = const <ModelRef>[];
 
   @override
   void initState() {
@@ -169,7 +178,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       final name = composerContext.designerDisplayName.trim();
       final altText = name.isEmpty ? '' : l10n.composerAltTextDefault(name);
       try {
-        await ref
+        final created = await ref
             .read(engagementActionsProvider.notifier)
             .createPost(
               caption: _caption.text.trim(),
@@ -183,6 +192,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                   ? composerContext.latestSnapshotSessionId
                   : null,
             );
+        await _tagModels(created.id);
       } on MediaRefusedException catch (error) {
         refused = error;
       }
@@ -207,6 +217,24 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       // author on the Following tab, where it leads.
       ref.read(feedLandingTabProvider.notifier).request(FeedTab.following);
       const HomeRoute().go(context);
+    }
+  }
+
+  /// Saves the tagged models on the published look; a failed save leaves the
+  /// post published and says so.
+  Future<void> _tagModels(String postId) async {
+    if (_taggedModels.isEmpty) return;
+    final failed = context.l10n.modelTagsFailed;
+    try {
+      final saved = await ref.read(modelsRepositoryProvider).setPostModelTags(
+        postId,
+        <String>[for (final model in _taggedModels) model.username],
+      );
+      ref
+          .read(modelTagOverridesProvider.notifier)
+          .set(postId, saved.isEmpty ? _taggedModels : saved);
+    } on Object {
+      if (mounted) showAppToast(context, failed, kind: ToastKind.error);
     }
   }
 
@@ -253,19 +281,205 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           borderSide: BorderSide(color: color, width: width),
         );
 
+    void back() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        // Deep-linked with an empty stack: back to the home feed.
+        const HomeRoute().go(context);
+      }
+    }
+
+    final photosLabel = Text(
+      l10n.composerPhotosLabel(_media.length),
+      style: typography.label.copyWith(color: colors.textSecondary),
+    );
+    // The picture grid: the tile shape and gap of every grid of pictures
+    // (C86), three across, so on an iPad the tiles fill the photos pane.
+    Widget grid() => GridView(
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: photoGridDelegate(columns: 3),
+      children: <Widget>[
+        for (final (index, item) in _media.indexed)
+          _MediaTile(
+            image: seedMediaImage(item.url),
+            stripLabel: _posting
+                ? l10n.composerUploading
+                : (_refusals.containsKey(item)
+                      ? l10n.composerNotAccepted
+                      : null),
+            removeLabel: l10n.composerRemovePhoto(index + 1),
+            // Null handler while the publish is in flight: the dot stays
+            // painted (frame parity), taps are ignored.
+            onRemove: _posting
+                ? null
+                : () => setState(() {
+                    _refusals.remove(item);
+                    _media.removeAt(index);
+                  }),
+          ),
+        if (_media.length < ComposerScreen.maxPhotos)
+          _AddTile(
+            label: l10n.composerAddPhotos,
+            onTap: _posting ? null : _addPhotos,
+          ),
+      ],
+    );
+    final refusalCards = <Widget>[
+      for (final (index, item) in _media.indexed)
+        if (_refusals[item] case final refused?)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+            child: _RefusalCard(
+              position: index + 1,
+              refused: refused,
+              onAskForReview: () => unawaited(_askForReview(item)),
+            ),
+          ),
+    ];
+    final limits = Text(
+      l10n.composerLimitsHelper,
+      style: typography.caption.copyWith(color: colors.textSecondary),
+    );
+    final captionLabel = Text(
+      l10n.composerCaptionLabel,
+      style: typography.label.copyWith(color: colors.textPrimary),
+    );
+    Widget captionField({
+      int? minLines = 2,
+      int? maxLines = 5,
+      bool expands = false,
+    }) => TextField(
+      controller: _caption,
+      readOnly: _posting,
+      minLines: expands ? null : minLines,
+      maxLines: expands ? null : maxLines,
+      expands: expands,
+      textAlignVertical: TextAlignVertical.top,
+      maxLength: 500,
+      style: typography.body.copyWith(color: colors.textPrimary),
+      cursorColor: colors.accentDefault,
+      decoration: InputDecoration(
+        hintText: l10n.composerCaptionHint,
+        hintStyle: typography.body.copyWith(color: colors.textSecondary),
+        isDense: true,
+        filled: true,
+        fillColor: colors.bgSurface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s12,
+          vertical: AppSpaceTokens.s12,
+        ),
+        border: inputBorder(colors.lineStrong),
+        enabledBorder: inputBorder(colors.lineStrong),
+        focusedBorder: inputBorder(colors.accentDefault, width: 2),
+        // The DS textarea's 0/500 counter is cropped out of the C15
+        // frames — the limit holds, the counter stays hidden.
+        counterText: '',
+      ),
+    );
+    final modelTags = ModelTagStep(
+      tagged: _taggedModels,
+      enabled: !_posting,
+      onChanged: (models) => setState(() => _taggedModels = models),
+    );
+    final snapshot = _SnapshotToggleCard(
+      title: l10n.composerSnapshotTitle,
+      helper: l10n.composerSnapshotHelper,
+      value: _attachSnapshot,
+      // Locked while in flight: the payload was read at submit — a
+      // mid-upload flip would silently not apply.
+      onChanged: _posting
+          ? null
+          : (value) => setState(() => _attachSnapshot = value),
+    );
+    final postButton = Button(
+      label: l10n.composerPost,
+      loading: _posting,
+      expand: true,
+      onPressed: canPost ? _post : null,
+    );
+
+    if (!context.windowClass.isCompact) {
+      // C84: the photos fill the preview pane (a large add area, then a
+      // wide grid), the caption and the snapshot beside or under them.
+      final photos = LayoutBuilder(
+        builder: (context, box) {
+          final margin = AdaptiveMetrics.pageMargin(context.windowSize.width);
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              margin,
+              AppSpaceTokens.s24,
+              margin,
+              AppSpaceTokens.s24,
+            ),
+            children: <Widget>[
+              photosLabel,
+              const SizedBox(height: AppSpaceTokens.s8),
+              if (_media.isEmpty) ...<Widget>[
+                _AddZone(
+                  label: l10n.composerAddPhotos,
+                  height: math.max(120, box.maxHeight - 140),
+                  fill: colors.bgRaised,
+                  onTap: _posting ? null : _addPhotos,
+                ),
+                const SizedBox(height: AppSpaceTokens.s12),
+                limits,
+              ] else
+                grid(),
+              ...refusalCards,
+            ],
+          );
+        },
+      );
+      return CreatorFormPage(
+        header: AppHeader(
+          title: l10n.composerTitle,
+          backLabel: l10n.storyBackLabel,
+          onBack: back,
+        ),
+        preview: photos,
+        previewGround: colors.bgGround,
+        // The photos are the post: they take most of a tall window.
+        portraitPreviewShare: 0.58,
+        primary: <Widget>[
+          if (AdaptiveMetrics.isLandscape(context.windowSize))
+            // Landscape: the caption takes the pane's rows above the
+            // snapshot and Post.
+            CreatorGrow(
+              minHeight: 180,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  captionLabel,
+                  Expanded(child: captionField(expands: true)),
+                ],
+              ),
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                captionLabel,
+                captionField(minLines: 6, maxLines: 10),
+              ],
+            ),
+          modelTags,
+        ],
+        secondary: <Widget>[if (snapshotOffered) snapshot],
+        actions: postButton,
+      );
+    }
+
     return Scaffold(
       backgroundColor: context.pageGround,
       appBar: AppTopBar(
         kind: AppTopBarKind.sub,
         title: l10n.composerTitle,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            // Deep-linked with an empty stack: back to the home feed.
-            const HomeRoute().go(context);
-          }
-        },
+        onBack: back,
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -275,10 +489,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           AppSpaceTokens.s24,
         ),
         children: <Widget>[
-          Text(
-            l10n.composerPhotosLabel(_media.length),
-            style: typography.label.copyWith(color: colors.textSecondary),
-          ),
+          photosLabel,
           const SizedBox(height: AppSpaceTokens.s8),
           if (_media.isEmpty) ...<Widget>[
             _AddZone(
@@ -286,103 +497,20 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               onTap: _posting ? null : _addPhotos,
             ),
             const SizedBox(height: AppSpaceTokens.s12),
-            Text(
-              l10n.composerLimitsHelper,
-              style: typography.caption.copyWith(color: colors.textSecondary),
-            ),
+            limits,
           ] else
-            // The picture grid, three across: the tile shape and gap of
-            // every grid of pictures.
-            GridView.builder(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: photoGridDelegate(columns: 3),
-              itemCount:
-                  _media.length +
-                  (_media.length < ComposerScreen.maxPhotos ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == _media.length) {
-                  return _AddTile(
-                    label: l10n.composerAddPhotos,
-                    onTap: _posting ? null : _addPhotos,
-                  );
-                }
-                final item = _media[index];
-                return _MediaTile(
-                  image: seedMediaImage(item.url),
-                  stripLabel: _posting
-                      ? l10n.composerUploading
-                      : (_refusals.containsKey(item)
-                            ? l10n.composerNotAccepted
-                            : null),
-                  removeLabel: l10n.composerRemovePhoto(index + 1),
-                  // Null handler while the publish is in flight: the dot
-                  // stays painted (frame parity), taps are ignored.
-                  onRemove: _posting
-                      ? null
-                      : () => setState(() {
-                          _refusals.remove(item);
-                          _media.removeAt(index);
-                        }),
-                );
-              },
-            ),
-          for (final (index, item) in _media.indexed)
-            if (_refusals[item] case final refused?)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
-                child: _RefusalCard(
-                  position: index + 1,
-                  refused: refused,
-                  onAskForReview: () => unawaited(_askForReview(item)),
-                ),
-              ),
+            grid(),
+          ...refusalCards,
           const SizedBox(height: AppSpaceTokens.s24),
-          Text(
-            l10n.composerCaptionLabel,
-            style: typography.label.copyWith(color: colors.textPrimary),
-          ),
+          captionLabel,
           const SizedBox(height: AppSpaceTokens.s8),
-          TextField(
-            controller: _caption,
-            readOnly: _posting,
-            minLines: 2,
-            maxLines: 5,
-            maxLength: 500,
-            style: typography.body.copyWith(color: colors.textPrimary),
-            cursorColor: colors.accentDefault,
-            decoration: InputDecoration(
-              hintText: l10n.composerCaptionHint,
-              hintStyle: typography.body.copyWith(color: colors.textSecondary),
-              isDense: true,
-              filled: true,
-              fillColor: colors.bgSurface,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s12,
-                vertical: AppSpaceTokens.s12,
-              ),
-              border: inputBorder(colors.lineStrong),
-              enabledBorder: inputBorder(colors.lineStrong),
-              focusedBorder: inputBorder(colors.accentDefault, width: 2),
-              // The DS textarea's 0/500 counter is cropped out of the
-              // C15 frames — the limit holds, the counter stays hidden.
-              counterText: '',
-            ),
-          ),
+          captionField(),
           if (snapshotOffered) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s24),
-            _SnapshotToggleCard(
-              title: l10n.composerSnapshotTitle,
-              helper: l10n.composerSnapshotHelper,
-              value: _attachSnapshot,
-              // Locked while in flight: the payload was read at submit —
-              // a mid-upload flip would silently not apply.
-              onChanged: _posting
-                  ? null
-                  : (value) => setState(() => _attachSnapshot = value),
-            ),
+            snapshot,
           ],
+          const SizedBox(height: AppSpaceTokens.s24),
+          modelTags,
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -392,12 +520,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           AppSpaceTokens.s16,
           AppSpaceTokens.s16,
         ),
-        child: Button(
-          label: l10n.composerPost,
-          loading: _posting,
-          expand: true,
-          onPressed: canPost ? _post : null,
-        ),
+        child: postButton,
       ),
     );
   }
@@ -405,14 +528,25 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
 
 /// The remove dot / uploading strip scrim: an over-media surface, so it
 /// stays dark ink in both themes (tokens would invert it off the photo).
-const Color _onMediaScrim = Color(0xCC111111);
+const Color _onMediaScrim = AppFixedColors.onMediaScrim;
 
 /// The empty-state dashed add-zone: full width, 120 tall, centred plus and
 /// label, with the pressed, hover and focus states of every control.
 class _AddZone extends StatelessWidget {
-  const _AddZone({required this.label, required this.onTap});
+  const _AddZone({
+    required this.label,
+    required this.onTap,
+    this.height = 120,
+    this.fill,
+  });
 
   final String label;
+
+  /// 120 on a phone; the wide photos pane makes it the pane's drop area.
+  final double height;
+
+  /// The drop area's fill on the wide photos pane; none on a phone.
+  final Color? fill;
 
   /// Null while the publish is in flight: painted the same, taps ignored.
   final VoidCallback? onTap;
@@ -436,9 +570,15 @@ class _AddZone extends StatelessWidget {
               color: colors.lineStrong,
               radius: radii.md,
             ),
-            child: SizedBox(
-              height: 120,
+            child: Container(
+              height: height,
               width: double.infinity,
+              decoration: fill == null
+                  ? null
+                  : BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(radii.md),
+                    ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
@@ -563,9 +703,9 @@ class _MediaTile extends StatelessWidget {
               ],
             ),
           ),
-          Positioned(
+          PositionedDirectional(
             top: 0,
-            right: 0,
+            end: 0,
             child: AppPressable(
               onPressed: onRemove,
               semanticLabel: removeLabel,

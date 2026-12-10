@@ -8,6 +8,9 @@
 // repost control; Following-tab reposts add a "Reposted by" line. MI-1:
 // double-tap / double-click media → 96px heart burst + like.
 // Entity-navigation rule: surfaces pass authorHref so names are real links.
+import { ButtonLink } from "./Button";
+import { Button } from "./Button";
+import { Pressable } from "./Pressable";
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
@@ -19,15 +22,19 @@ import {
   Heart,
   Megaphone,
   Repeat2,
+  Shirt,
 } from "lucide-react";
 import type { Post } from "@/models";
 import { useFxRates } from "@/controllers/use-fx-rates";
+import { ModelChips } from "@/components/models/ModelChips";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { approxIn, formatAgoPhrase, formatMoney } from "@/lib/format";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { ActionRow } from "./ActionRow";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export interface PostCardProps {
   post?: Post;
@@ -51,9 +58,13 @@ export interface PostCardProps {
   onToggleSave?: () => void;
   onToggleRepost?: () => void;
   onRequest?: () => void;
+  /** Try On route for the post; the action shows only when the post is try_on_ready (R16). */
+  tryOnHref?: string;
   onComment?: () => void;
   onShare?: () => void;
   onOverflow?: () => void;
+  /** A single tap or click on the picture (opens the post). */
+  onOpen?: () => void;
   className?: string;
 }
 
@@ -61,22 +72,26 @@ export function PostCard({
   post,
   skeleton = false,
   mediaPriority = false,
-  mediaSizes = "(max-width: 768px) 100vw, 630px",
+  mediaSizes = "(max-width: 743px) 100vw, 630px",
   authorHref,
   storyRing = false,
   onToggleLike,
   onToggleSave,
   onToggleRepost,
   onRequest,
+  tryOnHref,
   onComment,
   onShare,
   onOverflow,
+  onOpen,
   className,
 }: PostCardProps) {
+  const t = useT();
   const [slide, setSlide] = useState(0);
   const [bigHeart, setBigHeart] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
   const lastTap = useRef(0);
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewerCurrency = useViewerCurrency();
   const rates = useFxRates();
 
@@ -101,11 +116,15 @@ export function PostCard({
   // MI-1 double-tap to like (double-click on desktop): heart burst + fill.
   const handleMediaTap = () => {
     const now = Date.now();
+    if (openTimer.current) {
+      clearTimeout(openTimer.current);
+      openTimer.current = null;
+    }
     if (now - lastTap.current < 300) {
       if (!post.liked) onToggleLike?.();
       setBigHeart(true);
       setTimeout(() => setBigHeart(false), 700);
-    }
+    } else if (onOpen) openTimer.current = setTimeout(onOpen, 300);
     lastTap.current = now;
   };
 
@@ -131,13 +150,18 @@ export function PostCard({
           className="flex items-center gap-1.5 px-4 pb-1 pt-2 text-micro text-text-2"
         >
           <Repeat2 size={14} aria-hidden />
-          Reposted by {post.reposted_by.account.display_name}
+          {t("Reposted by")} {post.reposted_by.account.display_name}
           {post.reposted_by.others > 0
-            ? ` and ${post.reposted_by.others} other${post.reposted_by.others === 1 ? "" : "s"}`
+            ? ` ${t(
+                post.reposted_by.others === 1
+                  ? "and 1 other"
+                  : "and {count} others",
+                { count: post.reposted_by.others },
+              )}`
             : ""}
         </p>
       ) : null}
-      <header className="flex items-center gap-2 py-0.5 pl-3 pr-1">
+      <header className="flex items-center gap-2 py-0.5 ps-3 pe-1">
         {authorHref ? (
           <Link
             href={authorHref}
@@ -163,14 +187,14 @@ export function PostCard({
             </span>
           </div>
         )}
-        <button
+        <Pressable
           type="button"
-          aria-label="More options"
+          aria-label={t("More options")}
           onClick={onOverflow}
           className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           <MenuGlyph />
-        </button>
+        </Pressable>
       </header>
 
       {/* The onClick is the MI-1 double-tap GESTURE zone, not a control: the
@@ -201,45 +225,46 @@ export function PostCard({
         {sponsored ? (
           <span
             data-testid="sponsored-chip"
-            className="absolute bottom-4 left-4 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media"
+            className="absolute bottom-4 start-4 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media"
           >
             <Megaphone size={14} aria-hidden />
-            Sponsored
+
+            {t("Sponsored")}
           </span>
         ) : null}
         {media.length > 1 ? (
           <>
             <span
               data-testid="carousel-count"
-              className="tnum absolute right-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
+              className="tnum absolute end-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
             >
               {slide + 1}/{media.length}
             </span>
             {slide > 0 ? (
-              <button
+              <Pressable
                 type="button"
-                aria-label="Previous image"
+                aria-label={t("Previous image")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSlide((s) => s - 1);
                 }}
-                className="absolute left-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                className="absolute start-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronLeft size={16} />
-              </button>
+              </Pressable>
             ) : null}
             {slide < media.length - 1 ? (
-              <button
+              <Pressable
                 type="button"
-                aria-label="Next image"
+                aria-label={t("Next image")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSlide((s) => s + 1);
                 }}
-                className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronRight size={16} />
-              </button>
+              </Pressable>
             ) : null}
           </>
         ) : null}
@@ -279,11 +304,11 @@ export function PostCard({
         className="px-1.5"
       />
 
-      <div className="flex items-center gap-2 px-4 pb-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-1">
         <span className="tnum font-display text-body-lg font-bold text-text">
           {post.base_price_cents !== null
             ? formatMoney(post.base_price_cents, post.currency)
-            : "Quote on request"}
+            : t("Quote on request")}
         </span>
         {approx ? (
           <span className="text-micro text-text-2">{approx}</span>
@@ -294,17 +319,33 @@ export function PostCard({
             className="flex items-center gap-1.5 rounded-pill bg-fits-tint px-3 py-1 text-micro font-semibold text-fits"
           >
             <Check size={14} aria-hidden />
-            Fits You
+
+            {t("Fits You")}
           </span>
         ) : null}
+        {post.try_on_ready && tryOnHref ? (
+          <ButtonLink
+            kind="secondary"
+            size="sm"
+            href={tryOnHref}
+            data-testid="try-on-action"
+            className="ms-auto gap-1.5"
+          >
+            <Shirt size={14} aria-hidden />
+
+            {tNow("Try On")}
+          </ButtonLink>
+        ) : null}
         {onRequest ? (
-          <button
+          <Button
+            kind="secondary"
+            size="sm"
             type="button"
             onClick={onRequest}
-            className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className={clsx(post.try_on_ready && tryOnHref ? "" : "ms-auto")}
           >
-            Request this outfit
-          </button>
+            {t("Request This Outfit")}
+          </Button>
         ) : null}
       </div>
 
@@ -320,26 +361,27 @@ export function PostCard({
           {!captionOpen && post.caption.length > 80 ? (
             <>
               {" "}
-              <button
+              <Pressable
                 type="button"
                 onClick={() => setCaptionOpen(true)}
                 className="cursor-pointer text-text-2"
               >
-                more
-              </button>
+                {t("more")}
+              </Pressable>
             </>
           ) : null}
         </p>
       </div>
+      <ModelChips models={post.model_tags} className="px-4 pt-1" />
       {post.comment_count > 0 ? (
         <div className="flex min-h-11 items-center px-4">
-          <button
+          <Pressable
             type="button"
             onClick={onComment}
             className="cursor-pointer text-micro text-text-2"
           >
-            View all {post.comment_count} comments
-          </button>
+            {t("View all")} {post.comment_count} {t("comments")}
+          </Pressable>
         </div>
       ) : null}
       <div className="px-4 pb-4">

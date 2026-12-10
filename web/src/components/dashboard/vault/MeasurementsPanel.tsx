@@ -3,9 +3,14 @@
 // Right column of the vault (Figma file A, Web pages 07 "Your Measurements"):
 // the confidence banner, the Women and Men sets, the in and cm switch, one
 // row per field, Save to Vault, the privacy line with Download My Data and
-// Delete All, and the Help link.
+// Delete All. From 744 a left-aligned section title; Help sits on the page
+// header there and on the phone header below 744.
+import { Chip } from "@/components/ui/Chip";
+import { ButtonLink } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import type { UnitSystem } from "@/lib/height";
 import {
@@ -14,47 +19,17 @@ import {
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
-import { DialogAction } from "./DialogAction";
+import { SectionTitle } from "@/components/dashboard/page-scaffold";
+import { Button } from "@/components/ui/Button";
 import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
+import { useT } from "@/i18n/I18nProvider";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
 
-const PILL =
-  "h-9 min-w-12 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none";
-
-function Pill({
-  selected,
-  onClick,
-  children,
-  label,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: string;
-  label?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      aria-label={label}
-      onClick={onClick}
-      className={clsx(
-        PILL,
-        selected
-          ? "bg-accent-start/14 text-text"
-          : "text-text-2 hover:bg-border/40 active:bg-border/70",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** Back arrow, title and Help; the phone shows it above the summary card. */
+/** The phone header: back arrow, title and Help, above the summary card. */
 export function MeasurementsHeader({
   onBack,
   className,
@@ -62,28 +37,41 @@ export function MeasurementsHeader({
   onBack: () => void;
   className: string;
 }) {
+  const t = useT();
   return (
     <header className={clsx("-mb-3 h-[54px] items-center", className)}>
-      <button
+      <IconButton
+        size="sm"
         type="button"
         onClick={onBack}
-        aria-label="Back"
-        className="-ml-1 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
+        aria-label={t("Back")}
+        className="-ms-1"
       >
         <ChevronLeft size={24} aria-hidden />
-      </button>
+      </IconButton>
       <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
-        Your Measurements
+        {t("Your Measurements")}
       </h1>
-      <a
-        href={HELP_HREF}
-        target="_blank"
-        rel="noreferrer"
-        className="cursor-pointer text-body font-semibold text-accent-text max-sm:invisible transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
-      >
-        Help
-      </a>
+      <VaultHelpLink className="max-sm:invisible" />
     </header>
+  );
+}
+
+/** Help, on the phone header and on the page header from 744. */
+export function VaultHelpLink({ className }: { className?: string }) {
+  const t = useT();
+  return (
+    <a
+      href={HELP_HREF}
+      target="_blank"
+      rel="noreferrer"
+      className={clsx(
+        "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover hover:underline active:bg-pressed motion-reduce:transition-none",
+        className,
+      )}
+    >
+      {t("Help")}
+    </a>
   );
 }
 
@@ -95,11 +83,12 @@ export interface MeasurementsPanelProps {
   values: Map<string, Measurement>;
   /** Confidence read of the scan on show, null for tape values. */
   confidence: { lowCount: number } | null;
+  /** R38: the scan on show was measured without a weight. */
+  lessAccurate?: boolean;
   onRowClick: () => void;
   canSave: boolean;
   saving: boolean;
   onSave: () => void;
-  onBack: () => void;
 }
 
 export function MeasurementsPanel({
@@ -109,20 +98,23 @@ export function MeasurementsPanel({
   onSystemChange,
   values,
   confidence,
+  lessAccurate = false,
   onRowClick,
   canSave,
   saving,
   onSave,
-  onBack,
 }: MeasurementsPanelProps) {
+  const t = useT();
   const metrics = MANUAL_TEMPLATES[template];
   return (
     <section
-      aria-label="Your measurements"
+      aria-label={t("Your measurements")}
       className="flex min-w-0 flex-col gap-4"
       data-testid="measurements-panel"
     >
-      <MeasurementsHeader onBack={onBack} className="hidden min-[900px]:flex" />
+      <SectionTitle className="hidden md:flex">
+        {t("Your Measurements")}
+      </SectionTitle>
 
       {confidence ? (
         <div
@@ -131,14 +123,20 @@ export function MeasurementsPanel({
         >
           <span
             aria-hidden
+            data-testid="confidence-glyph"
+            data-glyph={confidence.lowCount > 0 ? "alert" : "check"}
             className={clsx(
               "grid size-9 shrink-0 place-items-center rounded-pill",
               confidence.lowCount > 0
-                ? "bg-warn/14 text-warn"
+                ? "bg-tight-tint text-tight"
                 : "bg-fits-tint text-success",
             )}
           >
-            <Check size={18} />
+            {confidence.lowCount > 0 ? (
+              <CircleAlert size={18} />
+            ) : (
+              <Check size={18} />
+            )}
           </span>
           <div className="flex min-w-0 flex-col">
             <span
@@ -150,56 +148,72 @@ export function MeasurementsPanel({
               )}
             >
               {confidence.lowCount === 0
-                ? "High Confidence"
+                ? t("High Confidence")
                 : confidence.lowCount === 1
-                  ? "1 Field to Verify"
-                  : `${confidence.lowCount} Fields to Verify`}
+                  ? t("1 Field to Verify")
+                  : t("{lowCount} Fields to Verify", {
+                      lowCount: confidence.lowCount,
+                    })}
             </span>
             <span className="text-caption text-text-2">
               {confidence.lowCount === 0
-                ? `Most fields are within ${accuracyText(system)}. Check the sleeve with a tape for best accuracy.`
-                : "Check these with a tape for best accuracy."}
+                ? t(
+                    "Most fields are within {accuracy}. Check the sleeve with a tape for best accuracy.",
+                    { accuracy: accuracyText(system) },
+                  )
+                : t("Check these with a tape for best accuracy.")}
             </span>
           </div>
         </div>
       ) : null}
 
+      {lessAccurate ? (
+        <p
+          data-testid="less-accurate"
+          className="rounded-card border border-border bg-bg-elev px-3 py-2 text-caption text-text-2"
+        >
+          {t("Less accurate without weight")}
+        </p>
+      ) : null}
+
       <div className="flex items-center justify-between gap-2">
-        <div role="group" aria-label="Measurement set" className="flex gap-1">
-          <Pill
-            selected={template === "women"}
+        <div
+          role="group"
+          aria-label={t("Measurement set")}
+          className="flex gap-1"
+        >
+          <Chip
+            kind={template === "women" ? "selected" : "default"}
             onClick={() => onTemplateChange("women")}
-          >
-            Women
-          </Pill>
-          <Pill
-            selected={template === "men"}
+            label={t("Women")}
+          />
+          <Chip
+            kind={template === "men" ? "selected" : "default"}
             onClick={() => onTemplateChange("men")}
-          >
-            Men
-          </Pill>
+            label={t("Men")}
+          />
         </div>
-        <div role="group" aria-label="Unit" className="flex gap-1">
-          <Pill
-            selected={system === "imperial"}
+        <div role="group" aria-label={t("Unit")} className="flex gap-1">
+          <Chip
+            kind={system === "imperial" ? "selected" : "default"}
             onClick={() => onSystemChange("imperial")}
-            label="Inches"
-          >
-            in
-          </Pill>
-          <Pill
-            selected={system === "metric"}
+            aria-label={t("Inches")}
+            label={t("in")}
+          />
+          <Chip
+            kind={system === "metric" ? "selected" : "default"}
             onClick={() => onSystemChange("metric")}
-            label="Centimetres"
-          >
-            cm
-          </Pill>
+            aria-label={t("Centimetres")}
+            label={t("cm")}
+          />
         </div>
       </div>
 
       <ul
         data-testid="vault-grid"
-        className="flex flex-col min-[900px]:max-h-[min(460px,calc(100dvh-440px))] min-[900px]:min-h-[220px] min-[900px]:overflow-y-auto"
+        // every row in the page's own scroll: no inner scroll box that hides
+        // rows with nothing to show they are there
+        className="flex flex-col"
       >
         {metrics.map((metric) => {
           const m = values.get(metric.name);
@@ -211,12 +225,19 @@ export function MeasurementsPanel({
           const text = valueText(m?.value_cm, system);
           return (
             <li key={metric.name} className="border-b border-border">
-              <button
+              <Pressable
                 type="button"
                 onClick={onRowClick}
                 data-testid={`measure-row-${metric.name}`}
-                aria-label={`${name} ${text}${low ? ", verify with a tape" : ""}, view history`}
-                className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+                aria-label={t(
+                  low
+                    ? "{name} {text}, verify with a tape, view history"
+                    : "{name} {text}, view history",
+                  { name, text },
+                )}
+                // from 744 the names start on the column's edge; the hover
+                // band keeps its 4 px past it
+                className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none md:-mx-1 md:w-[calc(100%+0.5rem)]"
               >
                 <span className="text-body text-text">{name}</span>
                 {low ? (
@@ -235,41 +256,44 @@ export function MeasurementsPanel({
                   aria-hidden
                   className="shrink-0 text-text-2"
                 />
-              </button>
+              </Pressable>
             </li>
           );
         })}
       </ul>
 
-      <DialogAction
+      <Button
         kind="primary"
         disabled={!canSave}
         loading={saving}
         onClick={onSave}
         data-testid="save-to-vault"
-        size="lg"
         className="w-full"
       >
-        Save to Vault
-      </DialogAction>
+        {t("Save to Vault")}
+      </Button>
 
       <p className="text-caption text-text-2">
-        Your measurements are private. Only a designer you send a request to
-        sees a snapshot. {CAPTURE_PHOTOS_NOTE}
+        {t(
+          "Your measurements are private. Only a designer you send a request to sees a snapshot.",
+        )}{" "}
+        {CAPTURE_PHOTOS_NOTE}
       </p>
       <div className="flex flex-wrap items-center gap-4">
         <Link
           href={ACCOUNT_DATA_HREF}
-          className="cursor-pointer px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
+          className="cursor-pointer px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none md:-ms-3"
         >
-          Download My Data
+          {t("Download My Data")}
         </Link>
-        <Link
+        <ButtonLink
+          kind="destructive"
+          size="md"
           href={ACCOUNT_DATA_HREF}
-          className="inline-flex h-10 cursor-pointer items-center rounded-card bg-error px-5 text-body font-semibold text-on-accent transition-[filter] duration-120 ease-standard hover:brightness-95 active:brightness-90 motion-reduce:transition-none"
+          className="hover:brightness-95 active:brightness-90"
         >
-          Delete All
-        </Link>
+          {t("Delete All")}
+        </ButtonLink>
       </div>
     </section>
   );

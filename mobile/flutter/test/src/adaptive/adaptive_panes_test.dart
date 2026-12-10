@@ -2,11 +2,14 @@ import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show sheetCardWidth;
+import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
+import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
@@ -20,6 +23,10 @@ import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
 const String _post = '/post/post-iyabo-agbada-royal';
+
+/// The rail's right edge, where a region page starts.
+double _railRight(WidgetTester tester) =>
+    tester.getRect(find.byType(AppSideRail)).right;
 
 Future<void> _open(
   WidgetTester tester,
@@ -102,14 +109,24 @@ void main() {
 
         testWidgets('post: media beside details and comments', (tester) async {
           await _open(tester, size.size, _post, scale: scale);
+          // C84: every iPad window shows the media and the details with the
+          // comments on the page (in portrait under them, in the page's one
+          // scroll); the phone keeps its single card.
+          if (!phone && find.byType(CommentsPanel).evaluate().isEmpty) {
+            await tester.dragUntilVisible(
+              find.byType(CommentsPanel),
+              find.byType(Scrollable).first,
+              const Offset(0, -300),
+            );
+          }
           expect(
             find.byType(CommentsPanel),
-            expanded ? findsOneWidget : findsNothing,
+            phone ? findsNothing : findsOneWidget,
           );
           final media = find.byWidgetPredicate(
             (w) => w is FeedPost && w.part == FeedPostPart.media,
           );
-          expect(media, expanded ? findsOneWidget : findsNothing);
+          expect(media, phone ? findsNothing : findsOneWidget);
         });
 
         testWidgets('post: comments open as a card', (tester) async {
@@ -171,7 +188,11 @@ void main() {
           if (phone) {
             expect(box.width, size.size.width);
           } else {
-            expect(box.width / box.height, closeTo(9 / 16, 0.01));
+            // A 9:16 clip covers a player up to 12% wider in portrait.
+            expect(
+              box.width / box.height,
+              inInclusiveRange(9 / 16 - 0.01, 9 / 16 * 1.12 + 0.01),
+            );
           }
           expect(
             find.byType(ReelCommentsSheet),
@@ -179,16 +200,28 @@ void main() {
           );
         });
 
-        testWidgets('discover: three columns, four when expanded', (
+        testWidgets('discover: as many columns as the page takes', (
           tester,
         ) async {
           await _open(tester, size.size, '/discover', scale: scale);
           final grids = find.byType(SliverGrid);
+          // The entries above the grid can fill a large-text window; scroll
+          // until the grid is built.
+          for (var i = 0; i < 6 && grids.evaluate().isEmpty; i++) {
+            await tester.drag(
+              find.byType(CustomScrollView).first,
+              const Offset(0, -300),
+            );
+            await tester.pump();
+          }
           expect(grids, findsWidgets);
           final grid = tester.widget<SliverGrid>(grids.first);
           final delegate =
               grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-          expect(delegate.crossAxisCount, expanded ? 4 : 3);
+          expect(
+            delegate.crossAxisCount,
+            phone ? 3 : AdaptiveMetrics.gridColumns(WindowClass.of(size.size)),
+          );
         });
 
         testWidgets('vault: 3D body beside the measurements', (tester) async {
@@ -197,20 +230,45 @@ void main() {
             find.byType(YourBodyScreen),
             expanded ? findsOneWidget : findsNothing,
           );
+          // One back in the window: beside the 3D body it is the body
+          // pane's, at the page's start. The stage's Back angle is no back.
+          final back = find.descendant(
+            of: find.byType(AppHeader),
+            matching: find.bySemanticsLabel('Back'),
+          );
+          expect(back, findsOneWidget);
+          if (expanded) {
+            expect(
+              find.descendant(of: find.byType(YourBodyScreen), matching: back),
+              findsOneWidget,
+            );
+          }
         });
 
-        testWidgets('home: one centred column', (tester) async {
+        testWidgets('home: one feed column at the web card width', (
+          tester,
+        ) async {
           await _open(tester, size.size, '/', scale: scale);
           final post = find.byType(FeedPost);
           expect(post, findsWidgets);
           final width = tester.getSize(post.first).width;
-          final column = phone
-              ? size.size.width
-              : AdaptiveMetrics.columnWidth(
-                  size.size.width,
-                  AdaptiveMetrics.railClearIos,
-                );
-          expect(width, closeTo(column, 1));
+          if (phone) {
+            expect(width, closeTo(size.size.width, 1));
+            return;
+          }
+          // From 1024 the side column stands beside the feed and the feed
+          // narrows to fit (R26, panes where they help).
+          final columns = FeedPageLayout.homeColumns(
+            windowWidth: size.size.width,
+            region: size.size.width - _railRight(tester),
+          );
+          expect(width, closeTo(columns.feed, 1));
+          // One column: every card in view starts at the same x.
+          final lefts = <double>{
+            for (final card in post.evaluate())
+              tester.getTopLeft(find.byWidget(card.widget)).dx.roundToDouble(),
+          };
+          expect(lefts, hasLength(1));
         });
       });
     }

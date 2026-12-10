@@ -16,7 +16,6 @@ export function DeleteAccountPage() {
       <Section tone="ground" labelledBy="delete-heading">
         <div className="flex flex-col gap-10">
           <SectionHeader
-            prose
             {...page.header}
             titleId="delete-heading"
             headingLevel="h1"
@@ -53,7 +52,6 @@ export function DeleteAccountPage() {
       <Section tone="surface" labelledBy="next-heading">
         <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
           <SectionHeader
-            prose
             eyebrow={page.next.eyebrow}
             title={page.next.title}
             titleId="next-heading"
@@ -72,7 +70,7 @@ export function DeleteAccountPage() {
             { id: KEPT_ANCHOR, mark: "neutral" as const, ...page.kept },
           ].map((group) => (
             <div key={group.id} className="flex min-w-0 flex-col gap-4">
-              <h2 id={group.id} className={ty("heading")}>
+              <h2 id={group.id} className={ty("item")}>
                 {group.title}
               </h2>
               <FactList

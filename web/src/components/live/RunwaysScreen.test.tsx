@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
 import { CapabilitiesProvider } from "@/controllers/use-capabilities";
 import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
+import { layoutOf, aspectOf, columnsOf } from "@/components/ui/test-layout";
 import { ade, liveHome, stream, week } from "./fixtures";
 
 const home = vi.fn();
@@ -11,6 +12,11 @@ const weeks = vi.fn();
 vi.mock("@/models/repositories/live-repo", () => ({
   liveRepo: { home: (...a: unknown[]) => home(...a) },
   fashionWeeksRepo: { list: (...a: unknown[]) => weeks(...a) },
+}));
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
 
 import { RunwaysScreen } from "./RunwaysScreen";
@@ -255,5 +261,46 @@ describe("RunwaysScreen", () => {
     render(<RunwaysScreen />);
     expect(await screen.findAllByTestId("live-tile")).toHaveLength(2);
     expect(screen.queryByTestId("fashion-week-card")).not.toBeInTheDocument();
+  });
+});
+
+describe("RunwaysScreen skeleton matches the loaded page (R35)", () => {
+  const tileList = (list: Element) => [
+    ...list.querySelectorAll('[role="listitem"]'),
+  ];
+
+  it("the tile grid, the tile shape and the week row are the loaded ones", async () => {
+    home.mockReturnValue(new Promise(() => undefined));
+    const view = render(<RunwaysScreen />);
+    const skeleton = screen.getByTestId("runways-skeleton");
+    const skeletonGrid = layoutOf(
+      skeleton.querySelector('[role="list"]'),
+      tileList,
+    );
+    const skeletonWeeks = skeleton.querySelector("ul");
+    const skeletonWeek = skeleton.querySelector(
+      '[data-testid="fashion-week-card-skeleton"]',
+    );
+    const skeletonCover = aspectOf(skeletonWeek!.firstElementChild);
+    view.unmount();
+
+    home
+      .mockReset()
+      .mockResolvedValue(
+        liveHome({ upcoming: [stream({ id: "up-1", status: "scheduled" })] }),
+      );
+    render(<RunwaysScreen />);
+    const tile = (await screen.findAllByTestId("live-tile"))[0]!;
+    const loadedGrid = layoutOf(tile.closest('[role="list"]'), tileList);
+    const card = (await screen.findAllByTestId("fashion-week-card"))[0]!;
+    const loadedWeeks = card.closest("ul");
+
+    expect(skeletonGrid.columns.length).toBeGreaterThan(0);
+    expect(skeletonGrid.columns).toEqual(loadedGrid.columns);
+    expect(skeletonGrid.aspect).toBe("aspect-[129.667/172]");
+    expect(aspectOf(tile)).toBe(skeletonGrid.aspect);
+    expect(columnsOf(skeletonWeeks)).toEqual(columnsOf(loadedWeeks));
+    expect(skeletonCover).toBe("aspect-[129.667/172]");
+    expect(aspectOf(card.querySelector("span"))).toBe(skeletonCover);
   });
 });

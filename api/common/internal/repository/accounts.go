@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -36,7 +37,15 @@ type Principal struct {
 	// ReviewAccount is the one account a store reviewer signs in with
 	// (account.review_account): never staff, never linked, never paid out.
 	ReviewAccount bool
+	// Roles are the extra roles the account holds: "organiser" and "model".
+	Roles []string
 }
+
+// IsOrganiser reports the organiser role.
+func (p *Principal) IsOrganiser() bool { return slices.Contains(p.Roles, RoleOrganiser) }
+
+// IsModel reports the model role.
+func (p *Principal) IsModel() bool { return slices.Contains(p.Roles, RoleModel) }
 
 // Minor reports whether the 13_17 rules apply: a declared minor and an account
 // that has not answered are held to them (D72).
@@ -63,6 +72,9 @@ func (p *Principal) LiveSuspended(now time.Time) bool {
 const (
 	AgeBand13to17 = "13_17"
 	AgeBand18Plus = "18_plus"
+
+	RoleOrganiser = "organiser"
+	RoleModel     = "model"
 )
 
 // FindAccountBySub returns the account id for a Google subject.
@@ -162,6 +174,7 @@ type NewAccount struct {
 	GoogleSub   string
 	AppleSub    string
 	Email       string
+	Phone       string
 	Username    string
 	DisplayName string
 	AvatarURL   *string
@@ -172,9 +185,9 @@ type NewAccount struct {
 // google_sub, apple_sub or email constraint and returns ErrConflict (flows/auth.md §6).
 func CreateAccount(ctx context.Context, tx pgx.Tx, a NewAccount) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO account (google_sub, apple_sub, email, username, display_name, avatar_url)
-		VALUES (nullif($1, ''), nullif($2, ''), nullif($3, ''), $4, $5, $6) RETURNING id`,
-		a.GoogleSub, a.AppleSub, a.Email, a.Username, a.DisplayName, a.AvatarURL).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO account (google_sub, apple_sub, email, phone, username, display_name, avatar_url)
+		VALUES (nullif($1, ''), nullif($2, ''), nullif($3, ''), nullif($7, ''), $4, $5, $6) RETURNING id`,
+		a.GoogleSub, a.AppleSub, a.Email, a.Username, a.DisplayName, a.AvatarURL, a.Phone).Scan(&id)
 	if err != nil {
 		return "", translate(err)
 	}
@@ -209,7 +222,7 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 			coalesce(a.age_band, ''), coalesce(a.parent_consent_state, ''), a.messaging_restricted_until, a.live_suspended_until, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
-		LEFT JOIN designer_profile d ON d.account_id = a.id
+		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
 		WHERE a.id = $1`, accountID).
 		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
 			&p.AgeBand, &p.ParentConsent, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil, &p.ReviewAccount)
@@ -218,7 +231,25 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 	}
 	p.Suspended = suspended != nil
 	p.DeletionPending = deletion == "deletion_pending"
+	if p.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
 	return p, nil
+}
+
+// RolesOf lists the account's organiser and model roles, sorted.
+func RolesOf(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
+	return ids(ctx, tx, `SELECT role FROM account_role WHERE account_id = $1 ORDER BY role`, accountID)
+}
+
+// SetRole adds or removes a role; adding one the account holds is fine.
+func SetRole(ctx context.Context, tx pgx.Tx, accountID, role string, on bool) error {
+	if on {
+		_, err := tx.Exec(ctx, `INSERT INTO account_role (account_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING`, accountID, role)
+		return err
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM account_role WHERE account_id = $1 AND role = $2`, accountID, role)
+	return err
 }
 
 // GetAccount reads the caller's own account (GET /me).
@@ -235,7 +266,7 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
-		LEFT JOIN designer_profile d ON d.account_id = a.id
+		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
 			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review)
@@ -255,6 +286,9 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 		return nil, err
 	}
 	a.Consent = consent
+	if a.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
 	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
 		if a.ParentConsent, err = parentConsentOf(ctx, tx, accountID); err != nil {
 			return nil, err

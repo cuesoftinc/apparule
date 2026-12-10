@@ -193,9 +193,9 @@ class _TopRow extends StatelessWidget {
     return SizedBox(
       height: 44,
       child: Padding(
-        padding: const EdgeInsets.only(
-          left: AppSpaceTokens.s20,
-          right: AppSpaceTokens.s12,
+        padding: const EdgeInsetsDirectional.only(
+          start: AppSpaceTokens.s20,
+          end: AppSpaceTokens.s12,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -324,8 +324,8 @@ class _PageBodyState extends State<_PageBody> {
                           excludeFromSemantics: true,
                         ),
                       if (pill != null)
-                        Positioned(
-                          left: AppSpaceTokens.s16,
+                        PositionedDirectional(
+                          start: AppSpaceTokens.s16,
                           bottom: AppSpaceTokens.s16,
                           child: pill,
                         ),

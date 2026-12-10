@@ -22,6 +22,14 @@ Keys the prod flavor file carries:
   `io.cuesoft.apparule` to. It is not a secret; without it Android sends no
   proof.
 
+- `DD_CLIENT_TOKEN` and `DD_APPLICATION_ID` (optional): the client token and
+  application id of the `apparule-mobile` RUM application, written by the IaC to
+  the Doppler project `apparule-mobile` (public values only; `make
+  mobile-store-env` reads each key with `doppler secrets get`). The client token is public by design. With either missing the app
+  sends no RUM, crash or trace data. The dev flavor reports as `staging`, prod
+  as `production`. Release builds upload their symbols with
+  `tool/upload_datadog_symbols.sh <version>`.
+
 The prod entrypoint (`lib/main.dart`) runs the real API auth repository, so a
 prod build made without `API_URL` cannot sign anyone in.
 

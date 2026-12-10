@@ -3,11 +3,12 @@
 // A one-of-several choice drawn as a card (the age step's bands), and a tick
 // box drawn the same way: the mobile Choice Row on the web, never a native
 // radio or checkbox.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 
 const frame = clsx(
-  "flex w-full cursor-pointer items-start gap-3 rounded-card border px-4 py-3.5 text-left",
+  "flex w-full cursor-pointer items-start gap-3 rounded-card border px-4 py-3.5 text-start",
   "transition-colors duration-120 ease-standard motion-reduce:transition-none",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
 );
@@ -24,7 +25,7 @@ export function ChoiceCard({
   onSelect: () => void;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       role="radio"
       aria-checked={selected}
@@ -51,7 +52,7 @@ export function ChoiceCard({
           <span className="text-caption text-text-2">{detail}</span>
         ) : null}
       </span>
-    </button>
+    </Pressable>
   );
 }
 
@@ -65,7 +66,7 @@ export function TickRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       role="checkbox"
       aria-checked={checked}
@@ -78,13 +79,13 @@ export function TickRow({
       <span
         aria-hidden
         className={clsx(
-          "grid size-5 shrink-0 place-items-center rounded-[6px] border-[1.5px]",
+          "grid size-5 shrink-0 place-items-center rounded-md border-[1.5px]",
           checked ? "border-accent bg-accent text-on-accent" : "border-text-2",
         )}
       >
         {checked ? <Check size={14} strokeWidth={3} /> : null}
       </span>
       <span className="text-body text-text">{label}</span>
-    </button>
+    </Pressable>
   );
 }

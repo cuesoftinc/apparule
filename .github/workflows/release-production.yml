@@ -3,7 +3,8 @@
 # Fires on a published GitHub release (never a draft or prerelease) whose tag is vX.Y.Z on a commit of main. It builds
 # nothing: it promotes the exact digests the newest staging release (release.yml) read back from its Cloud Run services
 # (artifact staging-digests), and refuses when api/ changed after that staging run. Every step runs main's scripts, never
-# the tag's, and no registry sign-in comes before the gate. Once the five services are verified it starts the App Hosting
+# the tag's, and no registry sign-in comes before the gate. media, realtime, live-provider and tryon are promoted too, but only
+# the ones staging ran and only into a project that declares them. Once the services are verified it starts the App Hosting
 # rollout of the release commit on the backend the stack keeps with rollouts disabled, and reads it back.
 name: release-production
 
@@ -40,6 +41,10 @@ jobs:
       uploads: ${{ steps.tested.outputs.uploads }}
       segmentation: ${{ steps.tested.outputs.segmentation }}
       commerce: ${{ steps.tested.outputs.commerce }}
+      media: ${{ steps.tested.outputs.media }}
+      realtime: ${{ steps.tested.outputs.realtime }}
+      live-provider: ${{ steps.tested.outputs.live-provider }}
+      tryon: ${{ steps.tested.outputs.tryon }}
     steps:
       # Main's scripts decide, never the tag's; the release commit is read as git objects only.
       - name: Checkout main
@@ -78,7 +83,17 @@ jobs:
           UPLOADS_DIGEST: ${{ steps.tested.outputs.uploads }}
           SEGMENTATION_DIGEST: ${{ steps.tested.outputs.segmentation }}
           COMMERCE_DIGEST: ${{ steps.tested.outputs.commerce }}
-        run: .github/scripts/confirm-staging-digests.sh "$TESTED" "common=$COMMON_DIGEST" "moderation=$MODERATION_DIGEST" "uploads=$UPLOADS_DIGEST" "segmentation=$SEGMENTATION_DIGEST" "commerce=$COMMERCE_DIGEST"
+          MEDIA_DIGEST: ${{ steps.tested.outputs.media }}
+          REALTIME_DIGEST: ${{ steps.tested.outputs.realtime }}
+          LIVE_PROVIDER_DIGEST: ${{ steps.tested.outputs.live-provider }}
+          TRYON_DIGEST: ${{ steps.tested.outputs.tryon }}
+        run: |
+          pairs=("common=$COMMON_DIGEST" "moderation=$MODERATION_DIGEST" "uploads=$UPLOADS_DIGEST" "segmentation=$SEGMENTATION_DIGEST" "commerce=$COMMERCE_DIGEST")
+          [ -z "$MEDIA_DIGEST" ] || pairs+=("media=$MEDIA_DIGEST")
+          [ -z "$REALTIME_DIGEST" ] || pairs+=("realtime=$REALTIME_DIGEST")
+          [ -z "$LIVE_PROVIDER_DIGEST" ] || pairs+=("live-provider=$LIVE_PROVIDER_DIGEST")
+          [ -z "$TRYON_DIGEST" ] || pairs+=("tryon=$TRYON_DIGEST")
+          .github/scripts/confirm-staging-digests.sh "$TESTED" "${pairs[@]}"
 
   deploy:
     name: deploy · Cloud Run (Production)
@@ -102,6 +117,14 @@ jobs:
       UPLOADS: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-uploads@${{ needs.promote.outputs.uploads }}
       SEGMENTATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-segmentation@${{ needs.promote.outputs.segmentation }}
       COMMERCE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-commerce@${{ needs.promote.outputs.commerce }}
+      # Empty digests (staging did not run the service) leave the image without a digest, which deploy-if-exists.sh skips.
+      MEDIA: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-media@${{ needs.promote.outputs.media }}
+      REALTIME: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-realtime@${{ needs.promote.outputs.realtime }}
+      LIVE_PROVIDER: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.promote.outputs.live-provider }}
+      TRYON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-tryon@${{ needs.promote.outputs.tryon }}
+      # Kept warm by design (a Kafka consumer with no request open), so the minimum-instances rule does not apply to it. The try on worker is not here:
+      # it scales to zero and common wakes it (WAKE_TRYON_URL).
+      WARM_SERVICES: apparule-api-live-provider
     steps:
       - name: Checkout main's deploy scripts
         uses: actions/checkout@v7
@@ -111,6 +134,11 @@ jobs:
             /.github/scripts/
             /web/.nvmrc
           sparse-checkout-cone-mode: false
+
+      - name: Start the list of optional services deployed
+        run: |
+          echo "DEPLOYED_FILE=${RUNNER_TEMP}/deployed-services.txt" >> "$GITHUB_ENV"
+          : > "${RUNNER_TEMP}/deployed-services.txt"
 
       - name: Check the release targets production
         run: .github/scripts/assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT" "$WEB_PROJECT" "$WEB_BACKEND"
@@ -146,45 +174,75 @@ jobs:
 
       # Tags are <version>-<digest12>; the registry keeps every v-prefixed tag, so each release stays restorable.
       - name: Copy the tested images to Artifact Registry
-        run: .github/scripts/copy-to-artifact-registry.sh "$VERSION" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE"
+        run: |
+          refs=("$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE")
+          for ref in "$MEDIA" "$REALTIME" "$LIVE_PROVIDER" "$TRYON"; do
+            if [[ "$ref" != *@ ]]; then refs+=("$ref"); fi
+          done
+          .github/scripts/copy-to-artifact-registry.sh "$VERSION" "${refs[@]}"
 
       # Deploy by digest from Artifact Registry; each service is read back before the next one starts.
       # common first: it runs the database migrations on start.
       - name: Deploy api-common
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --project "$PROJECT" --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --project "$PROJECT" --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
 
       - name: Read back api-common
         run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-common "$COMMON"
 
       # moderation before uploads: the gateway asks it before it stores anything.
       - name: Deploy api-moderation
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --project "$PROJECT" --region "$REGION" --image "$MODERATION" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --project "$PROJECT" --region "$REGION" --image "$MODERATION" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
 
       - name: Read back api-moderation
         run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-moderation "$MODERATION"
 
       - name: Deploy api-uploads
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --project "$PROJECT" --region "$REGION" --image "$UPLOADS" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --project "$PROJECT" --region "$REGION" --image "$UPLOADS" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
 
       - name: Read back api-uploads
         run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-uploads "$UPLOADS"
 
       - name: Deploy api-segmentation
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --project "$PROJECT" --region "$REGION" --image "$SEGMENTATION" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --project "$PROJECT" --region "$REGION" --image "$SEGMENTATION" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
 
       - name: Read back api-segmentation
         run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-segmentation "$SEGMENTATION"
 
       - name: Deploy api-commerce
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --project "$PROJECT" --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --project "$PROJECT" --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
 
       - name: Read back api-commerce
         run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-commerce "$COMMERCE"
 
-      # The release is proven only when all five still serve it together and common answers /ready.
+      # Each of these is deployed only when staging ran it and the stack declares the service in this project (deploy-if-exists.sh).
+      - name: Deploy api-media
+        run: .github/scripts/deploy-if-exists.sh apparule-api-media "$MEDIA" gcloud run services update apparule-api-media --project "$PROJECT" --region "$REGION" --image "$MEDIA" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
+
+      - name: Deploy api-realtime
+        run: .github/scripts/deploy-if-exists.sh apparule-api-realtime "$REALTIME" gcloud run services update apparule-api-realtime --project "$PROJECT" --region "$REGION" --image "$REALTIME" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
+
+      - name: Deploy api-tryon
+        run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
+
+      # The tryon image is also the image of the two Cloud Run jobs the worker starts; each is rolled to the same digest once the stack declares it.
+      - name: Deploy api-tryon jobs
+        env:
+          DEPLOY_KIND: jobs
+        run: |
+          for job in apparule-tryon-drape apparule-tryon-body; do
+            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
+          done
+
+      # The common image's /app/liveprovider, run under datadog-init because a command override replaces the image ENTRYPOINT; the command is set here because the stack's first revision is Google's hello image.
+      - name: Deploy api-live-provider
+        run: .github/scripts/deploy-if-exists.sh apparule-api-live-provider "$LIVE_PROVIDER" gcloud run services update apparule-api-live-provider --project "$PROJECT" --region "$REGION" --image "$LIVE_PROVIDER" --command /app/datadog-init --args /app/liveprovider --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production" --quiet
+
+      # The release is proven only when every deployed service still serves it together and common answers /ready.
       - name: Read back the release
         run: |
-          .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE"
+          optional=()
+          while read -r service image; do optional+=("$service" "$image"); done < "$DEPLOYED_FILE"
+          .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE" "${optional[@]}"
           url=$(gcloud run services describe apparule-api-common --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
           curl -fsS --max-time 30 --retry 5 --retry-all-errors "$url/ready" && echo
 
@@ -205,7 +263,9 @@ jobs:
         env:
           DATADOG_RELEASE_LOOKUP_API_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_API_KEY }}
           DATADOG_RELEASE_LOOKUP_APP_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_APP_KEY }}
-        run: .github/scripts/datadog-release-version.sh ready "$VERSION" "$PROJECT" apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce "$WEB_BACKEND"
+        run: |
+          mapfile -t optional < <(cut -d' ' -f1 "$DEPLOYED_FILE")
+          .github/scripts/datadog-release-version.sh ready "$VERSION" "$PROJECT" apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce "${optional[@]}" "$WEB_BACKEND"
 
       - name: Summarise the release
         env:
@@ -216,7 +276,7 @@ jobs:
             echo "### Production release ${VERSION}"
             echo ""
             echo "- Commit: \`${GITHUB_SHA}\`; images staging ran at \`${TESTED}\` (release run ${TESTED_RUN})"
-            echo "- Project: \`${PROJECT}\`; every service Ready on its new revision with DD_VERSION=${VERSION}"
+            echo "- Project: \`${PROJECT}\`; every service Ready on its new revision with DD_VERSION=${VERSION}; also deployed: $(cut -d' ' -f1 "$DEPLOYED_FILE" | tr '\n' ' ')"
             echo "- Web: backend \`${WEB_BACKEND}\` serves a rollout of \`${GITHUB_SHA}\`"
             echo "- Not done here: resuming the sweeps (docs/deploy-runbook.md §9.2)"
           } >> "$GITHUB_STEP_SUMMARY"

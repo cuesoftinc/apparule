@@ -1,0 +1,28 @@
+{
+ "id": "awa-boubou-homme",
+ "wearer": "male",
+ "colour": "#26355f",
+ "summary": "Navy long-sleeve boubou tunic with trousers",
+ "floor_param": "shirt.length",
+ "settings": {
+  "meta.upper": "Shirt",
+  "meta.wb": null,
+  "meta.bottom": null,
+  "collar.f_collar": "CircleNeckHalf",
+  "collar.b_collar": "CircleNeckHalf",
+  "collar.width": 0.2,
+  "sleeve.sleeveless": false,
+  "sleeve.sleeve_angle": 25,
+  "shirt.width": 1.25,
+  "shirt.flare": 1.2,
+  "shirt.length": 2.0,
+  "collar.fc_depth": 0.8,
+  "sleeve.length": 0.95,
+  "sleeve.end_width": 1.1,
+  "sleeve.connecting_width": 0.5
+ },
+ "floor_lo": 1.0,
+ "floor_hi": 3.5,
+ "hem_gap": 40.0,
+ "fabric": "linen"
+}

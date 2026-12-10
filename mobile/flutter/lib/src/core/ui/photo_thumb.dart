@@ -44,8 +44,8 @@ class AppPhotoThumb extends StatelessWidget {
           height: photoHeight,
           image: image,
           semanticLabel: semanticLabel,
-          child: Positioned(
-            left: AppSpaceTokens.s10,
+          child: PositionedDirectional(
+            start: AppSpaceTokens.s10,
             bottom: AppSpaceTokens.s10,
             child: AppBadge(label: photoLabel),
           ),

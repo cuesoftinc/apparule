@@ -22,7 +22,16 @@ log = logging.getLogger(__name__)
 
 SOCIAL = {"like", "follow", "comment"}
 SILENT = {"capture_result"}
-TITLES = {"quote": "New quote", "status_change": "Order update", "payout": "Payout released", "like": "New like", "follow": "New follower", "comment": "New comment"}
+TITLES = {
+    "quote": "New quote",
+    "status_change": "Order update",
+    "payout": "Payout released",
+    "payout_ready": "Payouts are on",
+    "like": "New like",
+    "follow": "New follower",
+    "comment": "New comment",
+}
+EMAILED = {"payout_ready"}  # emailed without an amount, besides every money event
 NOUNS = {"like": "likes", "follow": "followers", "comment": "comments"}
 
 # A redelivered message (a crash before the offset commit, or the outbox
@@ -74,7 +83,7 @@ class Notifier:
                 # push_text: the line a store build may show (no ad amount, no prompt to pay).
                 await self._fcm.send(tokens, title=TITLES.get(kind, "Apparule"), body=msg.get("push_text") or msg.get("text", ""), data=data)
         email = msg["recipient"].get("email")
-        if self._brevo and email and msg.get("money"):
+        if self._brevo and email and (msg.get("money") or kind in EMAILED):
             await self._brevo.send(email, msg["recipient"].get("display_name", ""), TITLES.get(kind, "Apparule"), msg.get("text", ""))
 
     def _coalesce(self, account: str, kind: str, tokens: list[str]) -> bool:

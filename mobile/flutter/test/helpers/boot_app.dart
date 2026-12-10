@@ -9,6 +9,7 @@ import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/body/data/portrait_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -18,13 +19,16 @@ import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/routing/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +69,8 @@ Future<void> pumpBootedApp(
   OrderRepository? orderRepository,
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
+  RolesRepository? rolesRepository,
+  ModelsRepository? modelsRepository,
   EarningsRepository? earningsRepository,
   ConversationRepository? conversationRepository,
   ReelRepository? reelRepository,
@@ -77,6 +83,8 @@ Future<void> pumpBootedApp(
   SignedInViewer? signedInViewer,
   AdsRepository? adsRepository,
   ReferenceRepository? referenceRepository,
+  TryOnRepository? tryOnRepository,
+  PortraitRepository? portraitRepository,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -108,6 +116,8 @@ Future<void> pumpBootedApp(
           orderRepository: orderRepository,
           notificationRepository: notificationRepository,
           profileRepository: profileRepository,
+          rolesRepository: rolesRepository,
+          modelsRepository: modelsRepository,
           earningsRepository: earningsRepository,
           conversationRepository: conversationRepository,
           reelRepository: reelRepository,
@@ -120,6 +130,8 @@ Future<void> pumpBootedApp(
           signedInViewer: signedInViewer,
           adsRepository: adsRepository,
           referenceRepository: referenceRepository,
+          tryOnRepository: tryOnRepository,
+          portraitRepository: portraitRepository,
         ),
         ...overrides,
       ],

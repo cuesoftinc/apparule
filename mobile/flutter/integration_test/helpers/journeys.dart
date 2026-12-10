@@ -29,14 +29,14 @@ const PatrolTesterConfig journeyConfig = PatrolTesterConfig(
 ///
 /// [signedIn] pre-seeds the persisted session marker, so the journey
 /// cold-starts through the REAL restore gate as a returning user;
-/// signed-out boots land on C1. [firstActionSeen] mirrors the C1b flag —
-/// false replays the first-ever sign-in. [measurementRepository] and
+/// signed-out boots land on C1. [ageAnswered] false replays the first-ever
+/// sign-in, which meets the age step. [measurementRepository] and
 /// [earningsRepository] are the §6 seams journeys re-seed (empty vault
 /// for the first capture, the designer ledger for C14).
 Future<void> bootJourneyApp(
   PatrolTester $, {
   bool signedIn = true,
-  bool firstActionSeen = true,
+  bool ageAnswered = true,
   MeasurementRepository? measurementRepository,
   EarningsRepository? earningsRepository,
 }) async {
@@ -53,11 +53,9 @@ Future<void> bootJourneyApp(
     measurementRepository: measurementRepository,
     earningsRepository: earningsRepository,
     preferences: <String, Object>{
-      if (firstActionSeen) 'first_action_seen': true,
       // A returning account has answered the age question.
-      if (signedIn || firstActionSeen)
-        AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
-            true,
+      AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
+          signedIn || ageAnswered,
     },
   );
   await $.pumpAndTrySettle();

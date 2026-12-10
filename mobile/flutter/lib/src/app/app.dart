@@ -4,11 +4,14 @@ import 'package:apparule/src/app/adaptive_host.dart';
 import 'package:apparule/src/app/boot_screen.dart';
 import 'package:apparule/src/app/parent_consent_listener.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/l10n/locale_controller.dart';
+import 'package:apparule/src/core/telemetry/telemetry_service.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
+import 'package:apparule/src/core/utils/format_locale.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -105,8 +108,14 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
   Widget build(BuildContext context) {
     final capabilities = ref.watch(capabilitiesProvider);
     final session = ref.watch(authSessionProvider);
+    ref.listen(
+      authSessionProvider,
+      (_, next) =>
+          ref.read(telemetryServiceProvider).setAccount(next.value?.uid),
+    );
     final onboardingSeen = ref.watch(onboardingSeenProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
+    final locale = ref.watch(localeControllerProvider);
     final uid = session.value?.uid;
     // The first read of the approval: settled once it has a value or an
     // error (offline: the router then holds any account not cleared here).
@@ -132,8 +141,10 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: themeMode,
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: _formatLocaleBuilder,
         home: BootScreen(
           restoring: restoring || !_capabilitiesReady,
           unreachable: unreachable && !restoring && _splashSettled,
@@ -148,11 +159,15 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: themeMode,
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
         builder: (context, child) => ParentConsentListener(
-          child: AdaptiveHost(router: router, child: child),
+          child: AdaptiveHost(
+            router: router,
+            child: _formatLocaleBuilder(context, child),
+          ),
         ),
       );
     }
@@ -169,4 +184,10 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
       ),
     );
   }
+}
+
+/// Points the date, number and money writers at the language the app shows.
+Widget _formatLocaleBuilder(BuildContext context, Widget? child) {
+  FormatLocale.language = Localizations.localeOf(context).languageCode;
+  return child ?? const SizedBox.shrink();
 }

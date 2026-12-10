@@ -3,6 +3,7 @@
 import { CM_PER_IN } from "@/lib/format";
 import type { UnitSystem } from "@/lib/height";
 import type { Measurement, MeasurementSession } from "@/models";
+import { tNow } from "@/i18n/marker";
 
 export const LOW_CONFIDENCE = 0.7;
 
@@ -34,8 +35,8 @@ export function latestByName(
 export function valueText(cm: number | undefined, system: UnitSystem): string {
   if (cm === undefined) return "—";
   return system === "metric"
-    ? `${cm.toFixed(1)} cm`
-    : `${(cm / CM_PER_IN).toFixed(1)} in`;
+    ? tNow("{cm} cm", { cm: cm.toFixed(1) })
+    : tNow("{value} in", { value: (cm / CM_PER_IN).toFixed(1) });
 }
 
 /** "Measured 12 days ago": whole days since the session was taken. */
@@ -44,11 +45,27 @@ export function measuredPhrase(iso: string, now: Date = new Date()): string {
     0,
     Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000),
   );
-  if (days === 0) return "Measured today";
-  return days === 1 ? "Measured 1 day ago" : `Measured ${days} days ago`;
+  if (days === 0) return tNow("Measured today");
+  return days === 1
+    ? tNow("Measured 1 day ago")
+    : tNow("Measured {days} days ago", { days: days });
+}
+
+/**
+ * R38: a scan measured without a weight reads its girths less accurately.
+ * The result's own flag wins; without one, a missing weight says it. A tape
+ * entry is never asked for a weight.
+ */
+export function weightMissing(session: MeasurementSession): boolean {
+  if (session.method === "manual") return false;
+  const flag = session.pipeline_meta?.weight_missing;
+  if (typeof flag === "boolean") return flag;
+  return (session.input_weight_kg ?? null) === null;
 }
 
 /** "Within 0.6 in" accuracy the confidence banner quotes. */
 export function accuracyText(system: UnitSystem): string {
-  return system === "metric" ? "1.5 cm" : "0.6 in";
+  return system === "metric"
+    ? tNow("{value} cm", { value: "1.5" })
+    : tNow("{value} in", { value: "0.6" });
 }

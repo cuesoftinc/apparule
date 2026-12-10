@@ -27,7 +27,7 @@ const emptyPage = { items: [], next_cursor: null };
 test.describe("desktop 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the rail carries the nine items and the three footer controls", async ({
+  test("the rail carries the eight items and the three footer controls", async ({
     page,
   }) => {
     await signIn(page);
@@ -36,14 +36,13 @@ test.describe("desktop 1440", () => {
     await rail.hover();
     for (const name of [
       "Home",
-      "Explore",
+      "Discover",
+      "Measure",
       "Reels",
       "Messages",
       "Notifications",
       "Create",
-      "Orders",
-      "Vault",
-      "Profile",
+      "You",
       "Settings",
       "Appearance",
       "Help and Support",
@@ -321,15 +320,15 @@ test.describe("desktop 1440", () => {
 test.describe("tablet 1024", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test("collapsed rail, no side column, feed column centred", async ({
-    page,
-  }) => {
+  // The side column shows from 1024 beside a 520 feed (7 Dec 2026); the
+  // widths are locked in feed-desktop.spec.ts.
+  test("collapsed rail, the side column beside the feed", async ({ page }) => {
     await signIn(page);
     const rail = page.locator('nav[aria-label^="Primary"]:visible');
     expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
     await expect(
       page.getByLabel("Your measurements and suggestions"),
-    ).toBeHidden();
+    ).toBeVisible();
     expect(
       await page.evaluate(
         () =>

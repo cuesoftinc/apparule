@@ -2,6 +2,7 @@
 
 // AD6 · Boost Sheet: promote one of your own looks with a budget and a
 // number of days. A centred dialog over the page it was opened from.
+import { RangeInput } from "@/components/ui/Input";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -21,11 +22,12 @@ import { adsRepo } from "@/models/repositories/ads-repo";
 import type { Post } from "@/models/entities/post";
 import type { AdAudience, AdRateCard } from "@/models/entities/ads";
 import { AdsStateMessage } from "./AdsStateMessage";
-import { Bone } from "./AdsSkeleton";
-import { ChoiceChip } from "./ChoiceChip";
+import { Bone } from "@/components/ui/Skeleton";
+import { Chip } from "@/components/ui/Chip";
 import { EstimateCard } from "./EstimateCard";
 import { currencyRowTitle } from "./ads-format";
 import styles from "./ads.module.css";
+import { useT } from "@/i18n/I18nProvider";
 
 const DURATIONS = [3, 7, 14] as const;
 const DAY = 86_400_000;
@@ -44,6 +46,7 @@ function boostAudience(country: string | null | undefined): AdAudience {
 }
 
 function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
+  const t = useT();
   const router = useRouter();
   const country = useAuth().account?.profile_location?.country;
   const audience = useMemo(() => boostAudience(country), [country]);
@@ -145,7 +148,8 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
             {post.caption}
           </span>
           <span className="tnum text-micro text-text-2">
-            {formatCount(post.like_count)} likes · {post.comment_count} comments
+            {formatCount(post.like_count)} {t("likes ·")} {post.comment_count}{" "}
+            {t("comments")}
           </span>
         </span>
       </div>
@@ -155,7 +159,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
             htmlFor="boost-budget"
             className="text-caption font-semibold text-text"
           >
-            Total Budget
+            {t("Total Budget")}
           </label>
           <output
             htmlFor="boost-budget"
@@ -164,10 +168,9 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
             {formatMoney(budget, rate.currency)}
           </output>
         </div>
-        <input
+        <RangeInput
           id="boost-budget"
-          type="range"
-          aria-label="Total budget"
+          aria-label={t("Total budget")}
           min={min}
           max={max}
           step={step}
@@ -177,16 +180,20 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
           style={{ "--fill": `${percent}%` } as CSSProperties}
         />
         <div className="flex justify-between text-caption text-text-2">
-          <span>Min {formatMoney(min, rate.currency)}</span>
-          <span>Max {formatMoney(max, rate.currency)}</span>
+          <span>
+            {t("Min")} {formatMoney(min, rate.currency)}
+          </span>
+          <span>
+            {t("Max")} {formatMoney(max, rate.currency)}
+          </span>
         </div>
       </div>
-      <div role="group" aria-label="Days to run" className="flex gap-2">
+      <div role="group" aria-label={t("Days to run")} className="flex gap-2">
         {DURATIONS.map((d) => (
-          <ChoiceChip
+          <Chip
             key={d}
-            label={`${d} Days`}
-            selected={days === d}
+            label={t("{d} Days", { d: d })}
+            kind={days === d ? "selected" : "default"}
             onClick={() => setDays(d)}
           />
         ))}
@@ -208,8 +215,10 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       ) : null}
       <Button loading={busy} onClick={() => void boost()}>
         {failure
-          ? "Try Again"
-          : `Boost for ${formatMoney(budget, rate.currency)}`}
+          ? t("Try Again")
+          : t("Boost for {amount}", {
+              amount: formatMoney(budget, rate.currency),
+            })}
       </Button>
     </div>
   );
@@ -225,14 +234,15 @@ function BoostCurrencyChoice({
   onPick: (currency: string) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   if (currencies.length === 0) {
     return (
       <div data-testid="boost-dialog" data-state="error">
         <AdsStateMessage
           kind="error"
-          title="Couldn’t load the price"
-          body="Ads can’t be paid for right now."
-          actionLabel="Close"
+          title={t("Couldn’t load the price")}
+          body={t("Ads can’t be paid for right now.")}
+          actionLabel={t("Close")}
           onAction={onClose}
         />
       </div>
@@ -244,13 +254,19 @@ function BoostCurrencyChoice({
       data-state="currency"
       className="flex flex-col gap-4"
     >
-      <p className="text-body font-semibold text-text">Choose a currency</p>
-      <div role="group" aria-label="Currency" className="flex flex-wrap gap-2">
+      <p className="text-body font-semibold text-text">
+        {t("Choose a currency")}
+      </p>
+      <div
+        role="group"
+        aria-label={t("Currency")}
+        className="flex flex-wrap gap-2"
+      >
         {currencies.map((code) => (
-          <ChoiceChip
+          <Chip
             key={code}
             label={currencyRowTitle(code)}
-            selected={false}
+            kind={false ? "selected" : "default"}
             onClick={() => onPick(code)}
           />
         ))}
@@ -260,11 +276,12 @@ function BoostCurrencyChoice({
 }
 
 function BoostSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading the price"
+      aria-label={t("Loading the price")}
       data-testid="boost-dialog"
       data-state="loading"
       className="flex flex-col gap-3"
@@ -295,6 +312,7 @@ export function BoostDialog({
   postId: string | null;
   onClose: () => void;
 }) {
+  const t = useT();
   const { account } = useAuth();
   const own = useAdPromotable(account?.username ?? "");
   const [rate, setRate] = useState<AdsLoad<AdRateCard>>({ status: "loading" });
@@ -336,9 +354,11 @@ export function BoostDialog({
       <div data-testid="boost-dialog" data-state="denied">
         <AdsStateMessage
           kind="denied"
-          title="Boost is for your own posts"
-          body="Switch to the designer account that made this post to boost it."
-          actionLabel="Close"
+          title={t("Boost is for your own posts")}
+          body={t(
+            "Switch to the designer account that made this post to boost it.",
+          )}
+          actionLabel={t("Close")}
           onAction={onClose}
         />
       </div>
@@ -348,9 +368,9 @@ export function BoostDialog({
       <div data-testid="boost-dialog" data-state="error">
         <AdsStateMessage
           kind="error"
-          title="Couldn’t load the price"
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          title={t("Couldn’t load the price")}
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={retry}
         />
       </div>
@@ -380,7 +400,7 @@ export function BoostDialog({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Boost Post"
+      title={t("Boost Post")}
       centered
     >
       {body}

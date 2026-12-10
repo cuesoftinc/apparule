@@ -97,6 +97,11 @@ spec:
     - service:apparule-api-moderation
     - service:apparule-api-segmentation
     - service:apparule-api-commerce
+    - service:apparule-api-media
+    - service:apparule-api-realtime
+    - service:apparule-api-tryon
+    - service:apparule-api-live-provider
+    - service:apparule-mobile
     - datastore:apparule-postgres
     - datastore:apparule-redis
     - datastore:apparule-storage
@@ -261,6 +266,163 @@ spec:
     - datastore:apparule-storage
     - datastore:cuelabs-kafka
     - service:apparule-api-common
+---
+apiVersion: v3
+kind: service
+metadata:
+  name: apparule-api-media
+  displayName: apparule-api-media
+  description: Python media pipeline that builds video and image ladders with Transcoder or ffmpeg
+  owner: cuesoft
+  tags:
+    - app:apparule
+    - component:worker
+  contacts:
+    - type: email
+      contact: cuelabs@cuesoft.io
+  additionalOwners:
+    - name: platform
+      type: SRE
+  links:
+    - name: Repository
+      type: repo
+      provider: github
+      url: https://github.com/cuesoftinc/apparule
+spec:
+  lifecycle: production
+  tier: "1"
+  type: web
+  languages:
+    - python
+  dependsOn:
+    - datastore:apparule-storage
+    - datastore:cuelabs-kafka
+    - service:apparule-api-common
+---
+apiVersion: v3
+kind: service
+metadata:
+  name: apparule-api-realtime
+  displayName: apparule-api-realtime
+  description: Node WebSocket gateway that forwards pointer-only pings from Redis pub/sub
+  owner: cuesoft
+  tags:
+    - app:apparule
+    - component:api
+  contacts:
+    - type: email
+      contact: cuelabs@cuesoft.io
+  additionalOwners:
+    - name: platform
+      type: SRE
+  links:
+    - name: Repository
+      type: repo
+      provider: github
+      url: https://github.com/cuesoftinc/apparule
+spec:
+  lifecycle: production
+  tier: "1"
+  type: web
+  languages:
+    - typescript
+  dependsOn:
+    - datastore:apparule-redis
+    - service:apparule-api-common
+---
+apiVersion: v3
+kind: service
+metadata:
+  name: apparule-api-tryon
+  displayName: apparule-api-tryon
+  description: Python Try On worker that builds the body, drape and render jobs
+  owner: cuesoft
+  tags:
+    - app:apparule
+    - component:worker
+  contacts:
+    - type: email
+      contact: cuelabs@cuesoft.io
+  additionalOwners:
+    - name: platform
+      type: SRE
+  links:
+    - name: Repository
+      type: repo
+      provider: github
+      url: https://github.com/cuesoftinc/apparule
+spec:
+  lifecycle: production
+  tier: "1"
+  type: web
+  languages:
+    - python
+  dependsOn:
+    - datastore:apparule-storage
+    - datastore:cuelabs-kafka
+    - service:apparule-api-common
+---
+apiVersion: v3
+kind: service
+metadata:
+  name: apparule-api-live-provider
+  displayName: apparule-api-live-provider
+  description: Go live channel provider that runs from the common image
+  owner: cuesoft
+  tags:
+    - app:apparule
+    - component:api
+  contacts:
+    - type: email
+      contact: cuelabs@cuesoft.io
+  additionalOwners:
+    - name: platform
+      type: SRE
+  links:
+    - name: Repository
+      type: repo
+      provider: github
+      url: https://github.com/cuesoftinc/apparule
+spec:
+  lifecycle: production
+  tier: "1"
+  type: web
+  languages:
+    - go
+  dependsOn:
+    - service:apparule-api-common
+---
+apiVersion: v3
+kind: service
+metadata:
+  name: apparule-mobile
+  displayName: apparule-mobile
+  description: Flutter app for iOS and Android
+  owner: cuesoft
+  tags:
+    - app:apparule
+    - component:mobile
+  contacts:
+    - type: email
+      contact: cuelabs@cuesoft.io
+  additionalOwners:
+    - name: platform
+      type: SRE
+  links:
+    - name: Repository
+      type: repo
+      provider: github
+      url: https://github.com/cuesoftinc/apparule
+spec:
+  lifecycle: production
+  tier: "1"
+  type: web
+  languages:
+    - dart
+  dependsOn:
+    - service:apparule-api-common
+    - service:apparule-api-uploads
+    - service:apparule-api-realtime
 ---
 apiVersion: v3
 kind: datastore

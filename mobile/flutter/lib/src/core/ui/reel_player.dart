@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -6,6 +8,7 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/try_on_pill.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,16 +46,18 @@ class ReelPlayer extends StatelessWidget {
     this.paused = false,
     this.progress = 0,
     this.smoothProgress = false,
-    this.moreLabel = 'more',
-    this.followLabel = 'Follow',
-    this.soundOffLabel = 'Sound off',
-    this.soundOnLabel = 'Sound on',
+    this.moreLabel,
+    this.followLabel,
+    this.soundOffLabel,
+    this.soundOnLabel,
     this.onTap,
     this.onDoubleTap,
     this.onHold,
     this.onAuthor,
     this.onFollow,
     this.onLook,
+    this.onTryOn,
+    this.tryOnLabel,
     this.onLike,
     this.onComment,
     this.onRepost,
@@ -88,10 +93,10 @@ class ReelPlayer extends StatelessWidget {
   /// The progress arrives in steps (a video reports twice a second): glide
   /// between them.
   final bool smoothProgress;
-  final String moreLabel;
-  final String followLabel;
-  final String soundOffLabel;
-  final String soundOnLabel;
+  final String? moreLabel;
+  final String? followLabel;
+  final String? soundOffLabel;
+  final String? soundOnLabel;
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
 
@@ -100,10 +105,18 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onAuthor;
   final VoidCallback? onFollow;
   final VoidCallback? onLook;
+
+  /// The Try On pill beside the look tag; null (the post's 3D garment is not
+  /// ready) draws none.
+  final VoidCallback? onTryOn;
+  final String? tryOnLabel;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
   final VoidCallback? onRepost;
-  final VoidCallback? onShare;
+
+  /// Share, with the Share button's own context so the iPad popover points
+  /// at it.
+  final ValueChanged<BuildContext>? onShare;
   final VoidCallback? onSave;
 
   /// The ⋯ on the rail; null draws no ⋯, since a menu with nothing in it
@@ -122,6 +135,12 @@ class ReelPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final moreLabel = this.moreLabel ?? l10n.homeCaptionMore;
+    final followLabel = this.followLabel ?? l10n.reelsFollow;
+    final soundOffLabel = this.soundOffLabel ?? l10n.reelsSoundOff;
+    final soundOnLabel = this.soundOnLabel ?? l10n.reelsSoundOn;
+    final tryOnLabel = this.tryOnLabel ?? l10n.tryOnPill;
     final colors = context.appColors;
     final type = context.appType;
     final ios = AppPlatform.resolve(context, platform).isIos;
@@ -193,8 +212,8 @@ class ReelPlayer extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             top: 260,
             bottom: 0,
             width: 190,
@@ -226,8 +245,8 @@ class ReelPlayer extends StatelessWidget {
                 ),
               ),
             ),
-          Positioned(
-            right: AppSpaceTokens.s4,
+          PositionedDirectional(
+            end: AppSpaceTokens.s4,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -248,14 +267,14 @@ class ReelPlayer extends StatelessWidget {
                   active: liked,
                   count: likeCount,
                   onPressed: onLike,
-                  semanticLabel: liked ? 'Unlike' : 'Like',
+                  semanticLabel: liked ? l10n.reelsUnlike : l10n.reelsLike,
                 ),
                 MediaAction(
                   kind: MediaActionKind.comment,
                   layout: MediaActionLayout.rail,
                   count: commentCount,
                   onPressed: onComment,
-                  semanticLabel: 'Comment',
+                  semanticLabel: context.l10n.reelsComment,
                 ),
                 MediaAction(
                   kind: MediaActionKind.repost,
@@ -263,14 +282,18 @@ class ReelPlayer extends StatelessWidget {
                   active: reposted,
                   count: repostCount,
                   onPressed: onRepost,
-                  semanticLabel: reposted ? 'Remove repost' : 'Repost',
+                  semanticLabel: reposted
+                      ? l10n.reelsRemoveRepost
+                      : l10n.reelsRepost,
                 ),
-                MediaAction(
-                  kind: MediaActionKind.share,
-                  layout: MediaActionLayout.rail,
-                  count: shareCount,
-                  onPressed: onShare,
-                  semanticLabel: 'Share',
+                Builder(
+                  builder: (button) => MediaAction(
+                    kind: MediaActionKind.share,
+                    layout: MediaActionLayout.rail,
+                    count: shareCount,
+                    onPressed: onShare == null ? null : () => onShare!(button),
+                    semanticLabel: context.l10n.vaultShare,
+                  ),
                 ),
                 MediaAction(
                   kind: MediaActionKind.save,
@@ -278,33 +301,46 @@ class ReelPlayer extends StatelessWidget {
                   active: saved,
                   count: saveCount,
                   onPressed: onSave,
-                  semanticLabel: saved ? 'Remove from saved' : 'Save',
+                  semanticLabel: saved ? l10n.reelsUnsave : l10n.reelsSave,
                 ),
                 if (onMenu != null)
                   MediaAction(
                     kind: MediaActionKind.menu,
                     layout: MediaActionLayout.rail,
                     onPressed: onMenu,
-                    semanticLabel: 'More options',
+                    semanticLabel: context.l10n.postOptionsLabel,
                   ),
               ],
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 56,
+          PositionedDirectional(
+            start: 0,
+            end: 56,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (lookLabel != null)
+                if (lookLabel != null || onTryOn != null)
                   Padding(
-                    padding: const EdgeInsets.only(left: AppSpaceTokens.s16),
-                    child: LookTagChip(label: lookLabel!, onPressed: onLook),
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpaceTokens.s16,
+                    ),
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        if (lookLabel != null)
+                          LookTagChip(label: lookLabel!, onPressed: onLook),
+                        if (onTryOn != null)
+                          TryOnPill(label: tryOnLabel, onPressed: onTryOn),
+                      ],
+                    ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.only(left: AppSpaceTokens.s12),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s12,
+                  ),
                   child: Row(
                     children: <Widget>[
                       StoryRing(
@@ -347,8 +383,8 @@ class ReelPlayer extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(
-                    left: AppSpaceTokens.s16,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s16,
                     top: AppSpaceTokens.s6,
                   ),
                   child: Row(
@@ -381,15 +417,15 @@ class ReelPlayer extends StatelessWidget {
             right: AppSpaceTokens.s16,
             bottom: trackBottom(ios: ios),
             child: Semantics(
-              label: 'Playback position',
-              value: '${(progress * 100).round()} percent',
+              label: context.l10n.reelsPlaybackPosition,
+              value: context.l10n.uiBPercentValue((progress * 100).round()),
               excludeSemantics: true,
               child: Container(
                 height: 2,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: colors.overlayMediaTrack,
-                  borderRadius: BorderRadius.circular(1),
+                  borderRadius: BorderRadius.circular(AppRadiusTokens.full),
                 ),
                 child: _Track(
                   progress: progress.clamp(0, 1),
@@ -436,7 +472,7 @@ class _TrackState extends State<_Track> {
       tween: Tween<double>(end: widget.progress),
       duration: glide ? const Duration(milliseconds: 500) : Duration.zero,
       builder: (context, value, _) => FractionallySizedBox(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         widthFactor: value,
         child: ColoredBox(color: widget.color),
       ),

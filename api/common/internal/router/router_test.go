@@ -143,7 +143,7 @@ func TestProvidersRouteIsPublic(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	if got := strings.TrimSpace(rec.Body.String()); got != `{"google":true,"apple":false,"email":true}` {
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"google":true,"apple":false,"email":true,"phone":false}` {
 		t.Fatalf("body = %s", got)
 	}
 }
@@ -160,7 +160,7 @@ func TestCapabilitiesRouteIsPublic(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":false,"realtime":false,"buy_promotion":false,"try_on_render":false,"body_views":false}`
+	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":false,"realtime":false,"buy_promotion":false,"try_on_render":false,"body_views":false,"try_on_3d":false}`
 	if got := strings.TrimSpace(rec.Body.String()); got != want {
 		t.Fatalf("body = %s", got)
 	}
@@ -180,6 +180,38 @@ func TestNativeAppleRoutesArePublic(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "apple_native_unavailable") {
 			t.Fatalf("%s: status = %d: %s", path, rec.Code, rec.Body)
+		}
+	}
+}
+
+// api/realtime asks who may see a typing frame; only its own account may, and a
+// settle invoker is refused.
+func TestInternalRealtimeAudienceRouteIsGuarded(t *testing.T) {
+	for _, tt := range []struct {
+		name, email, token string
+		want               int
+	}{
+		{"no token", "realtime@example.com", "", http.StatusUnauthorized},
+		{"a settle invoker", "uploads@example.com", "t", http.StatusForbidden},
+		{"the scheduler", "scheduler@example.com", "t", http.StatusForbidden},
+		{"realtime", "realtime@example.com", "t", http.StatusUnprocessableEntity},
+	} {
+		for _, path := range []string{"/internal/realtime/audience", "/internal/realtime/live-access"} {
+			t.Run(tt.name+" "+path, func(t *testing.T) {
+				settle := &handler.Settle{Verifier: asEmail(tt.email), Audience: "https://svc", Invokers: []string{"scheduler@example.com", "uploads@example.com"}}
+				h := New(&handler.Handlers{S: nil, RealtimeGuard: handler.InternalGuard(asEmail(tt.email), "https://svc", []string{"realtime@example.com"})},
+					nil, func(next http.Handler) http.Handler { return next }, nil,
+					func(context.Context) error { return nil }, &handler.Jobs{}, settle)
+				req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`not json`))
+				if tt.token != "" {
+					req.Header.Set("Authorization", "Bearer "+tt.token)
+				}
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				if rec.Code != tt.want {
+					t.Fatalf("status = %d, want %d", rec.Code, tt.want)
+				}
+			})
 		}
 	}
 }

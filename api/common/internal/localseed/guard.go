@@ -68,6 +68,8 @@ type Config struct {
 	// stream manifest URLs name, such as http://192.168.100.30:8333.
 	MediaBaseURL string
 	ImagesDir    string
+	// GarmentsDir is optional: finished 3D garments of the seed posts.
+	GarmentsDir string
 	// ReelsDir is optional: the seed Reels' ladders (make seed-reels).
 	ReelsDir string
 	// DetectAccounts also follows, orders and notifies for every account that
@@ -104,6 +106,7 @@ func FromEnv(getenv func(string) string) (*Config, error) {
 		StorageSecret:   getenv("STORAGE_SECRET_KEY"),
 		MediaBaseURL:    strings.TrimRight(getenv("SEED_MEDIA_BASE_URL"), "/"),
 		ImagesDir:       getenv("SEED_IMAGES_DIR"),
+		GarmentsDir:     getenv("SEED_GARMENTS_DIR"),
 		ReelsDir:        getenv("SEED_REELS_DIR"),
 		DetectAccounts:  getenv("SEED_DETECT_ACCOUNTS") != "0",
 	}
@@ -219,7 +222,8 @@ func sandboxFromEnv(getenv func(string) string) (*Config, error) {
 		Target: TargetSandbox, Action: getenv("SEED_ACTION"), Mode: getenv("SEED_MODE"),
 		DatabaseURL: getenv("DATABASE_URL"), StorageDriver: getenv("STORAGE_DRIVER"),
 		StorageBucket: getenv("STORAGE_BUCKET"), StoragePrefix: strings.TrimRight(getenv("STORAGE_PREFIX"), "/"),
-		ImagesDir: getenv("SEED_IMAGES_DIR"),
+		ImagesDir:   getenv("SEED_IMAGES_DIR"),
+		GarmentsDir: getenv("SEED_GARMENTS_DIR"),
 	}
 	switch cfg.Action {
 	case "":

@@ -1,5 +1,10 @@
 import 'dart:async';
 
+import 'package:apparule/l10n/generated/app_localizations.dart';
+import 'package:apparule/l10n/generated/app_localizations_en.dart';
+import 'package:apparule/l10n/generated/app_localizations_ar.dart';
+import 'package:apparule/src/core/l10n/locale_controller.dart';
+import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
@@ -32,6 +37,8 @@ import '../../../../helpers/pump_app.dart';
 
 /// Each surface a part reaches, driven with the part on and off: the test
 /// fails when the surface stops reading its gate.
+final AppLocalizations _en = AppLocalizationsEn();
+
 void main() {
   const noPhotos = Capabilities(uploadsImages: false);
   const noReelsOrLive = Capabilities(reels: false, live: false);
@@ -56,7 +63,6 @@ void main() {
       reducedMotion: true,
       preferences: <String, Object>{
         'capture_guide_seen': true,
-        'first_action_seen': true,
       },
       earningsRepository: EarningsRepositoryFake(
         viewer: persona.username,
@@ -109,9 +115,31 @@ void main() {
             Capabilities.fromJson(<String, dynamic>{capability.wire: false}),
           ),
         );
-        expect(find.text(capability.unavailableTitle), findsOneWidget);
+        expect(find.text(capability.unavailableTitle(_en)), findsOneWidget);
       });
     }
+  });
+
+  testWidgets('a part that is off says so in the chosen language', (
+    tester,
+  ) async {
+    await bootAt(
+      tester,
+      '/create/reel',
+      capabilitiesAre(
+        Capabilities.fromJson(<String, dynamic>{Capability.reels.wire: false}),
+      ),
+    );
+    ProviderScope.containerOf(
+      tester.element(find.byType(ApparuleApp)),
+    ).read(localeControllerProvider.notifier).set('ar');
+    await tester.pumpAndSettle();
+
+    expect(find.text(Capability.reels.unavailableTitle(_en)), findsNothing);
+    expect(
+      find.text(Capability.reels.unavailableTitle(AppLocalizationsAr())),
+      findsOneWidget,
+    );
   });
 
   group('Your Story and the profile avatar agree', () {
@@ -201,7 +229,7 @@ void main() {
       expect(find.byType(OwnStoryScreen), findsNothing);
       expect(find.byType(StoryCreatorScreen), findsNothing);
       expect(
-        find.text(Capability.uploadsImages.unavailableTitle),
+        find.text(Capability.uploadsImages.unavailableTitle(_en)),
         findsNothing,
       );
     });

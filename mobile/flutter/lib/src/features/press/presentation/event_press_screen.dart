@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/press/data/press_repository.dart';
+import 'package:apparule/src/features/press/domain/press_models.dart';
+import 'package:apparule/src/features/press/presentation/press_providers.dart';
+import 'package:apparule/src/features/press/presentation/press_screen.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The host's press page for an event: the requests for a pass, each with the
+/// outlet and badge, approved or declined here, and the event's press kit.
+class EventPressScreen extends ConsumerWidget {
+  const EventPressScreen({required this.eventId, super.key});
+
+  final String eventId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final requests = ref.watch(eventAccreditationsProvider(eventId));
+
+    Future<void> decide(Accreditation request, {required bool approve}) async {
+      final ok = await runAction(context, () async {
+        await ref
+            .read(pressRepositoryProvider)
+            .decideAccreditation(request.id, approve: approve);
+      });
+      if (ok) ref.invalidate(eventAccreditationsProvider(eventId));
+    }
+
+    return LivePage(
+      title: l10n.pressAccreditationsTitle,
+      body: ListView(
+        children: <Widget>[
+          AppFlatRow(
+            icon: AppIcons.image,
+            title: l10n.pressKitTitle,
+            onPressed: () =>
+                unawaited(EventPressKitRoute(id: eventId).push<void>(context)),
+          ),
+          AppSectionHead(l10n.pressAccreditationsTitle),
+          switch (requests) {
+            AsyncValue(:final value?) when value.isEmpty => Padding(
+              padding: const EdgeInsets.all(AppSpaceTokens.s16),
+              child: Text(
+                l10n.pressAccreditationsEmpty,
+                style: context.appType.body.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              ),
+            ),
+            AsyncValue(:final value?) => Column(
+              children: <Widget>[
+                for (final request in value)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s16,
+                      vertical: AppSpaceTokens.s8,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        Text(
+                          '${request.pressName} · ${request.outlet}',
+                          style: context.appType.bodyStrong,
+                        ),
+                        Text(
+                          request.pressBadge
+                              ? l10n.verificationVerified
+                              : l10n.verificationUnverified,
+                          style: context.appType.caption,
+                        ),
+                        if (request.note.isNotEmpty) Text(request.note),
+                        if (request.state == AccreditationState.requested)
+                          Row(
+                            spacing: AppSpaceTokens.s8,
+                            children: <Widget>[
+                              Button(
+                                label: l10n.pressApprove,
+                                size: ButtonSize.sm,
+                                onPressed: () =>
+                                    unawaited(decide(request, approve: true)),
+                              ),
+                              Button(
+                                label: l10n.pressDecline,
+                                kind: ButtonKind.secondary,
+                                size: ButtonSize.sm,
+                                onPressed: () =>
+                                    unawaited(decide(request, approve: false)),
+                              ),
+                            ],
+                          )
+                        else
+                          Text(
+                            accreditationLabel(context, request.state),
+                            style: context.appType.caption,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            AsyncError() => LiveLoadFailed(
+              title: l10n.pressLoadFailedTitle,
+              onRetry: () =>
+                  ref.invalidate(eventAccreditationsProvider(eventId)),
+            ),
+            _ => const LiveRowsSkeleton(),
+          },
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the request sheet of a journalist asking for a pass to [eventId].
+Future<void> requestPressPass(
+  BuildContext context,
+  WidgetRef ref,
+  String eventId,
+) async {
+  final note = await Sheet.show<String>(
+    context,
+    title: context.l10n.pressRequestPass,
+    child: const _PassForm(),
+  );
+  if (note == null || !context.mounted) return;
+  final ok = await runAction(context, () async {
+    await ref
+        .read(pressRepositoryProvider)
+        .requestAccreditation(eventId, note: note);
+  }, failureText: context.l10n.pressRequestFailed);
+  if (ok && context.mounted) {
+    ref.invalidate(myAccreditationsProvider);
+    showAppToast(
+      context,
+      context.l10n.pressRequestSent,
+      kind: ToastKind.success,
+    );
+  }
+}
+
+class _PassForm extends StatefulWidget {
+  const _PassForm();
+
+  @override
+  State<_PassForm> createState() => _PassFormState();
+}
+
+class _PassFormState extends State<_PassForm> {
+  final TextEditingController _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        AppTextField(
+          label: l10n.pressRequestNote,
+          controller: _note,
+          minLines: 3,
+          maxLines: 5,
+          maxLength: 500,
+        ),
+        Button(
+          label: l10n.pressRequestSend,
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(_note.text.trim()),
+        ),
+      ],
+    );
+  }
+}

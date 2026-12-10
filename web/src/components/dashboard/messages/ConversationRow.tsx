@@ -11,6 +11,8 @@ import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
 import type { InboxItem } from "@/models";
 import { Face, UnreadDot, formatInboxAge } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function inboxHref(item: InboxItem): string {
   return item.kind === "order"
@@ -37,7 +39,7 @@ function Lead({ item }: { item: InboxItem }) {
         </span>
         <span
           aria-hidden="true"
-          className="absolute left-[34px] top-[34px] grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-accent text-on-accent"
+          className="absolute start-[34px] top-[34px] grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-accent text-on-accent"
         >
           <ShoppingBag size={12} />
         </span>
@@ -48,14 +50,14 @@ function Lead({ item }: { item: InboxItem }) {
   if (item.kind === "group" && people.length >= 2) {
     return (
       <span data-lead="group" className="relative size-14 shrink-0">
-        <span className="absolute left-0 top-0">
+        <span className="absolute start-0 top-0">
           <Face
             src={people[0]!.avatar_url}
             name={people[0]!.display_name}
             size={38}
           />
         </span>
-        <span className="absolute left-[18px] top-[18px]">
+        <span className="absolute start-[18px] top-[18px]">
           <Face
             src={people[1]!.avatar_url}
             name={people[1]!.display_name}
@@ -89,8 +91,10 @@ export function ConversationRow({
   request = false,
   now,
 }: ConversationRowProps) {
+  const t = useT();
   const unread = item.unread > 0;
-  const tag = item.kind === "order" ? "Order" : request ? "Request" : null;
+  const tag =
+    item.kind === "order" ? tNow("Order") : request ? tNow("Request") : null;
   return (
     <Link
       href={inboxHref(item)}
@@ -99,7 +103,7 @@ export function ConversationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "flex h-[72px] w-full items-center gap-3 rounded-card px-4 py-2 text-left",
+        "flex h-[72px] w-full items-center gap-3 rounded-card px-4 py-2 text-start",
         "transition-colors duration-120 ease-standard motion-reduce:transition-none",
         selected ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
       )}
@@ -138,7 +142,7 @@ export function ConversationRow({
       {unread ? (
         <>
           <UnreadDot />
-          <span className="sr-only">Unread</span>
+          <span className="sr-only">{t("Unread")}</span>
         </>
       ) : null}
     </Link>

@@ -1,16 +1,20 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
+import 'package:apparule/src/core/ui/creator_layouts.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
@@ -22,7 +26,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 enum _CameraState { starting, ready, denied, failed }
 
@@ -214,13 +217,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     unawaited(const ReelDetailsRoute().push<void>(context));
   }
 
-  Future<void> _openSettings() async {
-    try {
-      await launchUrl(Uri.parse('app-settings:'));
-    } on Object {
-      return;
-    }
-  }
+  Future<void> _openSettings() => openAppSettings();
 
   static String _clock(Duration d) =>
       '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -232,14 +229,13 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     final status = ref.watch(designerStatusProvider);
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.black,
+      backgroundColor: AppFixedColors.mediaBlack,
       body: StoryGround(
         child: Builder(
           builder: (context) {
             final m = StoryMetrics(context);
             if (status case AsyncError() when !status.hasValue) {
               return _takeover(
-                card,
                 m,
                 StateMessage(
                   kind: StateMessageKind.error,
@@ -257,9 +253,20 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 ),
               );
             }
-            if (status.value case DesignerStatus(enabled: false)) {
+            // `GET /me` says the account is not a designer.
+            final notDesigner = status.value?.enabled == false;
+            if (notDesigner && card != null) {
+              return DesignerGatePage(
+                title: l10n.reelDesignersOnlyTitle,
+                body: l10n.reelDesignersOnlyCamera,
+                actionLabel: l10n.settingsBecomeDesigner,
+                onAction: () =>
+                    const DesignerOnboardingRoute().push<void>(context),
+                onClose: _close,
+              );
+            }
+            if (notDesigner) {
               return _takeover(
-                card,
                 m,
                 StateMessage(
                   kind: StateMessageKind.empty,
@@ -270,40 +277,39 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                   onAction: () =>
                       const DesignerOnboardingRoute().push<void>(context),
                 ),
-                close: card == null
-                    ? MediaAction(
-                        kind: MediaActionKind.close,
-                        layout: MediaActionLayout.rail,
-                        onPressed: _close,
-                        semanticLabel: l10n.storyCloseLabel,
-                      )
-                    : null,
+                close: MediaAction(
+                  kind: MediaActionKind.close,
+                  layout: MediaActionLayout.rail,
+                  onPressed: _close,
+                  semanticLabel: l10n.storyCloseLabel,
+                ),
               );
             }
             if (_camera == _CameraState.failed ||
                 _camera == _CameraState.denied) {
               final denied = _camera == _CameraState.denied;
+              final message = StateMessage(
+                kind: denied ? StateMessageKind.empty : StateMessageKind.error,
+                icon: denied ? LucideIcons.camera : LucideIcons.circleAlert,
+                title: denied
+                    ? l10n.storyCameraDeniedTitle
+                    : l10n.storyCameraErrorTitle,
+                body: denied
+                    ? l10n.storyCameraDeniedBody
+                    : l10n.storyCameraErrorBody,
+                actionLabel: denied
+                    ? l10n.storyOpenSettings
+                    : l10n.homeTryAgain,
+                onAction: denied
+                    ? () => unawaited(_openSettings())
+                    : () => unawaited(_start()),
+              );
+              // The camera keeps its window layout: the gallery and the
+              // Story mode still work without the camera.
+              if (card != null) return _window(context, message: message);
               return _takeover(
-                card,
                 m,
-                StateMessage(
-                  kind: denied
-                      ? StateMessageKind.empty
-                      : StateMessageKind.error,
-                  icon: denied ? LucideIcons.camera : LucideIcons.circleAlert,
-                  title: denied
-                      ? l10n.storyCameraDeniedTitle
-                      : l10n.storyCameraErrorTitle,
-                  body: denied
-                      ? l10n.storyCameraDeniedBody
-                      : l10n.storyCameraErrorBody,
-                  actionLabel: denied
-                      ? l10n.storyOpenSettings
-                      : l10n.homeTryAgain,
-                  onAction: denied
-                      ? () => unawaited(_openSettings())
-                      : () => unawaited(_start()),
-                ),
+                message,
                 close: MediaAction(
                   kind: MediaActionKind.close,
                   layout: MediaActionLayout.rail,
@@ -320,50 +326,90 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 bottomInset: m.ios ? 68 : 131,
               );
             }
-            return CameraCard(portraitWidth: card.width, builder: _stack);
+            return _window(context);
           },
         ),
       ),
     );
   }
 
-  /// The error and no access takeover: [message] on a State Card centred on
-  /// the window, [close] where the card's close sits.
-  Widget _takeover(
-    StoryCard? card,
-    StoryMetrics m,
-    Widget message, {
-    Widget? close,
-  }) {
-    if (card == null) {
-      return Stack(
-        children: <Widget>[
-          if (close != null) Positioned(left: 8, top: m.top + 4, child: close),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: m.stateTop,
-            child: Center(child: message),
-          ),
-        ],
-      );
-    }
+  /// The phone's error and no access takeover: [message] centred under the
+  /// status bar, [close] at the top left.
+  Widget _takeover(StoryMetrics m, Widget message, {Widget? close}) => Stack(
+    children: <Widget>[
+      if (close != null)
+        PositionedDirectional(start: 8, top: m.top + 4, child: close),
+      Positioned(
+        left: 0,
+        right: 0,
+        top: m.stateTop,
+        child: Center(child: message),
+      ),
+    ],
+  );
+
+  /// The camera on a medium or expanded window (C84): the 9:16 viewfinder
+  /// card as tall as the window allows, the controls around it; [message]
+  /// stands in the card when the camera cannot start.
+  Widget _window(BuildContext context, {Widget? message}) {
+    final layout = CameraWindowLayout.of(
+      MediaQuery.sizeOf(context),
+      MediaQuery.paddingOf(context),
+    );
+    final colors = context.appColors;
     return Stack(
-      clipBehavior: Clip.none,
       children: <Widget>[
-        if (close != null)
-          Positioned(
-            left: (card.window.width + card.width) / 2 - 52,
-            top: card.blockTop + 18,
-            child: close,
+        if (message == null && _camera == _CameraState.ready)
+          Positioned.fill(
+            child: CameraWindowBackdrop(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(context).width,
+                  child: _service.buildPreview(),
+                ),
+              ),
+            ),
           ),
-        Positioned(
-          left: (card.window.width - StoryStateCard.width) / 2,
-          top: 0,
-          bottom: 0,
-          width: StoryStateCard.width,
-          child: Center(child: StoryStateCard(child: message)),
+        Positioned.fromRect(
+          rect: layout.card,
+          child: ClipRRect(
+            key: CameraWindowLayout.cardKey,
+            borderRadius: BorderRadius.circular(CameraWindowLayout.radius),
+            child: ColoredBox(
+              color: colors.overlayScrim,
+              child: message != null
+                  ? Center(
+                      child: StoryStateCard(
+                        maxWidth: layout.card.width - 32,
+                        child: message,
+                      ),
+                    )
+                  // Landscape (Figma 1024:40666): the phone's chrome
+                  // inside the card, never around it at the window edges.
+                  : layout.landscape
+                  ? MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        size: layout.card.size,
+                        padding: EdgeInsets.zero,
+                        viewPadding: EdgeInsets.zero,
+                      ),
+                      child: Builder(
+                        builder: (inner) => _stack(
+                          inner,
+                          layout.card.size,
+                          AppSpaceTokens.s12,
+                          bottomInset: AppSpaceTokens.s24,
+                        ),
+                      ),
+                    )
+                  : _stack(context, layout.card.size, 0, window: layout),
+            ),
+          ),
         ),
+        if (message != null || !layout.landscape)
+          Positioned.fill(child: _chrome(context, 0, window: layout)),
       ],
     );
   }
@@ -373,6 +419,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     Size size,
     double topInset, {
     double bottomInset = 68,
+    CameraWindowLayout? window,
   }) {
     final l10n = context.l10n;
     final ready = _camera == _CameraState.ready;
@@ -407,64 +454,58 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
           Positioned(
             left: 0,
             right: 0,
-            top: 390,
+            top: window != null ? size.height / 2 - 40 : 390,
             child: LoadingState(
               label: l10n.storyCameraStarting,
               tone: LoadingTone.onMedia,
             ),
           ),
-        CameraChrome(
-          kind: CameraChromeKind.reel,
-          topInset: topInset,
-          bottomInset: bottomInset,
-          shutter: Listener(
-            onPointerDown: (_) => _hold(),
-            onPointerUp: (_) => unawaited(_release()),
-            onPointerCancel: (_) => unawaited(_release()),
-            child: AppShutterButton(
-              onMedia: true,
-              kind: ShutterKind.video,
-              recording: _recording,
-              progress: _elapsed.inMilliseconds / _limit.inMilliseconds,
-              onPressed: ready ? () {} : null,
-              semanticLabel: l10n.reelShutterLabel,
-            ),
-          ),
-          tools: const <CreatorToolSpec>[
-            CreatorToolSpec(
-              icon: AppIcons.flash,
-              label: 'Flash',
-              onPressed: null,
-            ),
-            CreatorToolSpec(
-              icon: AppIcons.timer,
-              label: 'Timer',
-              onPressed: null,
-            ),
-            CreatorToolSpec(
-              icon: AppIcons.sparkles,
-              label: 'Effects',
-              onPressed: null,
-            ),
-            CreatorToolSpec(
-              icon: AppIcons.shirt,
-              label: 'Look',
-              onPressed: null,
-            ),
-          ],
-          modes: <String>[l10n.storyModeStory, l10n.storyModeReel],
-          selectedMode: 1,
-          onMode: (i) {
-            if (i == 0) const StoryCreatorRoute().pushReplacement(context);
-          },
-          onClose: _close,
-          onFlip: null,
-          onGallery: () => unawaited(_pick()),
-          elapsedLabel: _clock(_elapsed),
-          limitLabel: _clock(_limit),
-          hint: l10n.reelCaptureHint,
-        ),
+        if (window == null)
+          _chrome(context, topInset, bottomInset: bottomInset),
       ],
+    );
+  }
+
+  /// The Reel camera's chrome: over the viewfinder, or around the card with
+  /// a [window] layout.
+  Widget _chrome(
+    BuildContext context,
+    double topInset, {
+    double bottomInset = 68,
+    CameraWindowLayout? window,
+  }) {
+    final l10n = context.l10n;
+    final ready = _camera == _CameraState.ready;
+    return CameraChrome(
+      kind: CameraChromeKind.reel,
+      window: window,
+      topInset: topInset,
+      bottomInset: bottomInset,
+      shutter: Listener(
+        onPointerDown: (_) => _hold(),
+        onPointerUp: (_) => unawaited(_release()),
+        onPointerCancel: (_) => unawaited(_release()),
+        child: AppShutterButton(
+          onMedia: true,
+          kind: ShutterKind.video,
+          recording: _recording,
+          progress: _elapsed.inMilliseconds / _limit.inMilliseconds,
+          onPressed: ready ? () {} : null,
+          semanticLabel: l10n.reelShutterLabel,
+        ),
+      ),
+      tools: const <CreatorToolSpec>[],
+      modes: <String>[l10n.storyModeStory, l10n.storyModeReel],
+      selectedMode: 1,
+      onMode: (i) {
+        if (i == 0) const StoryCreatorRoute().pushReplacement(context);
+      },
+      onClose: _close,
+      onFlip: null,
+      onGallery: () => unawaited(_pick()),
+      elapsedLabel: _clock(_elapsed),
+      limitLabel: _clock(_limit),
+      hint: l10n.reelCaptureHint,
     );
   }
 }

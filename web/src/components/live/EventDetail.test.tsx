@@ -13,7 +13,7 @@ import type { Load } from "@/controllers/use-load";
 import type { EventItem } from "@/models/entities/live";
 import { ToastProvider } from "@/components/dashboard/toast-context";
 import { EventDetail } from "./EventDetail";
-import { event } from "./fixtures";
+import { event, kola } from "./fixtures";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -26,6 +26,11 @@ vi.mock("@/models/repositories/moderation-repo", () => ({
     fileReport: (...a: unknown[]) => fileReport(...a),
     block: (...a: unknown[]) => block(...a),
   },
+}));
+
+const tiers = vi.fn();
+vi.mock("@/models/repositories/ticketing-repo", () => ({
+  ticketsRepo: { tiers: (...a: unknown[]) => tiers(...a) },
 }));
 
 const ready = (e: EventItem | null): Load<EventItem | null> => ({
@@ -55,9 +60,9 @@ const BEFORE = "2000-01-01T00:00:00Z";
 describe("EventDetail", () => {
   it("draws the upcoming event with its lines, the answer chips and Add to Calendar", () => {
     setup(ready(event({ starts_at: "2099-12-05T18:00:00Z" })));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Ankara Night Market",
-    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Ankara Night Market" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Hosted by Kola Studio")).toBeInTheDocument();
     expect(screen.getByText(/Sat 5 Dec 2099 · 7:00 PM/)).toBeInTheDocument();
     expect(screen.getByText("Landmark Centre, Lagos")).toBeInTheDocument();
@@ -243,5 +248,67 @@ describe("EventDetail", () => {
     const back = screen.getByRole("link", { name: "Back to events" });
     expect(back).toHaveAttribute("href", "/dashboard/events");
     fireEvent.focus(back);
+  });
+
+  it("an event on sale offers its tickets, an event without tiers does not", async () => {
+    tiers.mockResolvedValue({
+      items: [
+        {
+          id: "t1",
+          event_id: "evt-1",
+          name: "General",
+          price_minor: 1500,
+          currency: "GBP",
+          quantity: 10,
+          sold: 0,
+          remaining: 10,
+        },
+      ],
+    });
+    const { unmount } = render(
+      <ToastProvider>
+        <EventDetail
+          state={ready(
+            event({
+              ticketing: {
+                from_minor: 1500,
+                currency: "GBP",
+                sold_out: false,
+                has_tiers: true,
+              },
+            }),
+          )}
+          onRetry={vi.fn()}
+          onRsvp={vi.fn()}
+          onFollow={vi.fn()}
+          failure={null}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByTestId("ticket-panel")).toBeInTheDocument();
+    expect(screen.queryByTestId("test-mode-note")).toBeNull();
+    unmount();
+    setup(ready(event({ ticketing: null })));
+    expect(screen.queryByTestId("ticket-panel")).toBeNull();
+  });
+
+  it("shows the line-up, the host's tools to the host only, and the designer's invite", () => {
+    setup(
+      ready(
+        event({
+          lineup: [kola],
+          is_host: true,
+          my_invite: { id: "i1", state: "pending" },
+        }),
+      ),
+    );
+    expect(screen.getByTestId("lineup")).toHaveTextContent("Kola Studio");
+    expect(screen.getByTestId("host-tools")).toBeVisible();
+    expect(screen.getByTestId("invite-notice")).toBeVisible();
+  });
+
+  it("a visitor sees no host tools", () => {
+    setup(ready(event()));
+    expect(screen.queryByTestId("host-tools")).toBeNull();
   });
 });

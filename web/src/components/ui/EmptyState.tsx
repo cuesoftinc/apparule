@@ -2,6 +2,7 @@
 // CTA; contexts feed / vault / orders / explore / notifications (every list
 // defines one). The Afrocentric pattern asset (§2) is still a design-prep
 // item — until it ships, a low-opacity geometric line pattern stands in.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
 import {
   Bell,
@@ -14,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "./Button";
+import { N_ } from "@/i18n/marker";
 
 export type EmptyStateContext =
   | "feed"
@@ -33,52 +35,54 @@ const CONTEXT: Record<
     line: string;
     /** Absent: the context draws no button unless the screen passes one. */
     cta?: string;
-    ctaKind: "gradient-primary" | "quiet";
+    ctaKind: "primary" | "secondary";
     cta2?: string;
   }
 > = {
   feed: {
     icon: Home,
-    line: "Follow designers to fill your feed",
-    cta: "Explore outfits",
-    ctaKind: "gradient-primary",
+    line: N_("Follow designers to fill your feed"),
+    cta: N_("Explore Outfits"),
+    ctaKind: "primary",
   },
   vault: {
     icon: Ruler,
-    line: "No measurements yet — take your first scan",
-    cta: "Take measurement",
-    ctaKind: "gradient-primary",
+    line: N_("No measurements yet — take your first scan"),
+    cta: N_("Take Measurement"),
+    ctaKind: "primary",
   },
   orders: {
     icon: ShoppingBag,
-    line: "No orders yet",
-    cta: "Discover designers",
-    ctaKind: "quiet",
+    line: N_("No orders yet"),
+    cta: N_("Discover Designers"),
+    ctaKind: "secondary",
   },
   explore: {
     icon: Search,
-    line: "Nothing matches that search",
-    cta: "Clear search",
-    ctaKind: "quiet",
+    line: N_("Nothing matches that search"),
+    cta: N_("Clear Search"),
+    ctaKind: "secondary",
   },
   notifications: {
     icon: Bell,
-    line: "You're all caught up",
-    cta: "Back to feed",
-    ctaKind: "quiet",
+    line: N_("You're all caught up"),
+    cta: N_("Back to Feed"),
+    ctaKind: "secondary",
   },
   // Profile tabs, lists and dialogs: icon, title and one line, no button.
   profile: {
     icon: User,
-    line: "Nothing here yet",
-    ctaKind: "quiet",
+    line: N_("Nothing here yet"),
+    ctaKind: "secondary",
   },
   "camera-permission": {
     icon: Camera,
-    line: "Camera access is off — enable it in Settings to measure automatically",
-    cta: "Open Settings",
-    ctaKind: "gradient-primary",
-    cta2: "Enter manually instead",
+    line: N_(
+      "Camera access is off — enable it in Settings to measure automatically",
+    ),
+    cta: N_("Open Settings"),
+    ctaKind: "primary",
+    cta2: "Enter Manually Instead",
   },
 };
 
@@ -140,7 +144,7 @@ export function EmptyState({
           className={clsx(
             "font-display text-text",
             master
-              ? "text-[18px] font-medium leading-[22px]"
+              ? "text-body-lg font-medium leading-[22px]"
               : "text-body-lg font-bold",
           )}
         >
@@ -157,25 +161,24 @@ export function EmptyState({
       >
         {line ?? spec.line}
       </p>
-      {cta ? (
-        <Button
-          kind={
-            spec.ctaKind === "gradient-primary" && !tonal
-              ? "gradient-primary"
-              : "tonal"
-          }
-          size="sm"
-          onClick={onCta}
-          className="mt-2"
-        >
-          {cta}
-        </Button>
-      ) : null}
-      {spec.cta2 ? (
-        <Button kind="tonal" size="sm" onClick={onSecondaryCta}>
-          {spec.cta2}
-        </Button>
-      ) : null}
+      <ButtonGroup fill>
+        {cta ? (
+          <Button
+            kind={
+              spec.ctaKind === "primary" && !tonal ? "primary" : "secondary"
+            }
+            size="sm"
+            onClick={onCta}
+          >
+            {cta}
+          </Button>
+        ) : null}
+        {spec.cta2 ? (
+          <Button kind="secondary" size="sm" onClick={onSecondaryCta}>
+            {spec.cta2}
+          </Button>
+        ) : null}
+      </ButtonGroup>
     </div>
   );
 }

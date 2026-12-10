@@ -998,7 +998,7 @@ describe("session exports (F2-9 / PLAT-004)", () => {
     const body = Buffer.from(url.split(",")[1], "base64").toString("utf8");
     const lines = body.split("\n");
     expect(lines[0]).toBe("name,value_cm,source,confidence");
-    expect(lines).toHaveLength(1 + 8); // header + the tape session's 8 values
+    expect(lines).toHaveLength(1 + 9); // header + the tape session's 9 values (hip, C24)
     expect(body).toContain("shoulder,42.2,");
   });
 
@@ -1253,6 +1253,54 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     expect(store.messagesFor("req-apr-1042", "kiki.adeyemi").length).toBe(
       before + 3, // no second auto-reply
     );
+  });
+
+  it("an order thread message carries photos and replies to one of the same thread", () => {
+    const a = store.uploadMedia("aGk=", "image/jpeg");
+    const b = store.uploadMedia("aGk=", "image/jpeg");
+    const first = store.addMessage(
+      "req-apr-1042",
+      "kiki.adeyemi",
+      "See",
+      null,
+      {
+        mediaIds: [a.id, b.id],
+      },
+    );
+    expect(first.attachments?.map((p) => p.id)).toEqual([a.id, b.id]);
+    expect(first.image_url).toBe(a.url);
+    // Photos alone, each once, at most ten, and only ones that were uploaded.
+    expect(
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null, {
+        mediaIds: [b.id],
+      }).body,
+    ).toBe("");
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null, {
+        mediaIds: [a.id, a.id],
+      }),
+    ).toThrow(expect.objectContaining({ status: 422 }));
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null),
+    ).toThrow(expect.objectContaining({ status: 422 }));
+    const reply = store.addMessage(
+      "req-apr-1042",
+      "kiki.adeyemi",
+      "Thanks",
+      null,
+      { replyToId: first.id },
+    );
+    expect(reply.reply_to).toMatchObject({
+      id: first.id,
+      kind: "image",
+      preview: "See",
+    });
+    expect(reply.reply_to?.sender?.username).toBe("kiki.adeyemi");
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "x", null, {
+        replyToId: "msg-elsewhere",
+      }),
+    ).toThrow(expect.objectContaining({ status: 422 }));
   });
 
   it("exports data + flags deletion_pending", () => {
@@ -1682,5 +1730,144 @@ describe("staff actions on chat reports refuse what the API refuses", () => {
     expect(store.actOnReport(r.id, staffName(), "hide_post").action).toBe(
       "hide_post",
     );
+  });
+});
+
+describe("payment held until delivery and reviews (R48)", () => {
+  it("a dispute freezes the held payment and the shopper cannot release it", () => {
+    const before = store.earnings("amara.designs");
+    expect(before.pending_cents).toBe(4_050_000);
+    store.dispute("req-apr-1042", "kiki.adeyemi", "size_wrong");
+    const frozen = store.earnings("amara.designs");
+    expect(frozen.pending_cents).toBe(0);
+    expect(frozen.frozen_cents).toBe(4_050_000);
+    expect(frozen.transactions[0]?.kind).toBe("escrow_frozen");
+    expect(() => store.confirmDelivery("req-apr-1042", "kiki.adeyemi")).toThrow(
+      expect.objectContaining({ code: "under_dispute" }),
+    );
+  });
+
+  it("a shipped order reads when it releases itself", () => {
+    store.setStatus("req-apr-1042", "amara.designs", "shipped");
+    const order = store.order("req-apr-1042", "kiki.adeyemi");
+    expect(order.auto_release_at).not.toBeNull();
+    const days =
+      (new Date(order.auto_release_at!).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(13.9);
+    expect(days).toBeLessThanOrEqual(14);
+  });
+
+  it("only the shopper of a delivered order reviews it, once", () => {
+    const review = (rating: number, body = "Perfect fit") =>
+      store.createReview("req-apr-1058", "kiki.adeyemi", { rating, body });
+    expect(() => review(0)).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    expect(() => review(6)).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    expect(() => review(5, "  ")).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    expect(() =>
+      store.createReview("req-apr-1058", "amara.designs", {
+        rating: 5,
+        body: "x",
+      }),
+    ).toThrow(expect.objectContaining({ status: 404 }));
+    expect(() =>
+      store.createReview("req-apr-1042", "kiki.adeyemi", {
+        rating: 5,
+        body: "x",
+      }),
+    ).toThrow(expect.objectContaining({ code: "not_delivered" }));
+    const made = review(4);
+    expect(made).toMatchObject({ rating: 4, mine: true, can_reply: false });
+    expect(() => review(5)).toThrow(
+      expect.objectContaining({ code: "already_reviewed" }),
+    );
+    expect(store.order("req-apr-1058", "kiki.adeyemi").reviewed).toBe(true);
+  });
+
+  it("the designer replies once, and the profile and the look show the rating", () => {
+    const made = store.createReview("req-apr-1058", "kiki.adeyemi", {
+      rating: 3,
+      body: "Good, a little late",
+    });
+    expect(() =>
+      store.replyToReview(made.id, "kiki.adeyemi", "Thanks"),
+    ).toThrow(expect.objectContaining({ status: 404 }));
+    const replied = store.replyToReview(made.id, "maisonbisi", "Sorry!");
+    expect(replied.reply?.body).toBe("Sorry!");
+    expect(() => store.replyToReview(made.id, "maisonbisi", "Again")).toThrow(
+      expect.objectContaining({ code: "already_replied" }),
+    );
+    const profile = store.reviewsOf({ designer: "maisonbisi" }, "tunde.o");
+    expect(profile.summary.count).toBe(3);
+    expect(profile.summary.average).toBe(4);
+    expect(profile.items[0]?.can_reply).toBe(false);
+    const own = store.reviewsOf({ designer: "maisonbisi" }, "maisonbisi");
+    expect(own.items.some((r) => r.can_reply)).toBe(true);
+    const look = store.reviewsOf({ post: "post-asooke-set" }, "tunde.o");
+    expect(look.summary.count).toBe(1);
+  });
+
+  it("a report hides a review from every list and drops the rating", () => {
+    const report = store.fileReport("tunde.o", "review", "rev-seed-1", "spam");
+    expect(report.subject_preview.text).toContain("The fit was perfect");
+    expect(() =>
+      store.fileReport("amara.designs", "review", "rev-seed-1", "spam"),
+    ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    store.hideReview("rev-seed-1");
+    const page = store.reviewsOf({ designer: "maisonbisi" }, "tunde.o");
+    expect(page.summary.count).toBe(1);
+    expect(page.items.map((r) => r.id)).toEqual(["rev-seed-2"]);
+  });
+});
+
+describe("staff settle disputes (R48)", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+
+  it("lists the disputed orders for staff only", () => {
+    expect(() => store.disputedOrders("amara.designs")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    const list = store.disputedOrders(staff());
+    expect(list.map((d) => d.order_number)).toContain("APR-1018");
+    expect(list[0]?.amount_cents).toBeGreaterThan(0);
+  });
+
+  it("release pays the designer, refund returns it, partial splits it", () => {
+    const id = "req-apr-1018";
+    expect(() =>
+      store.resolveDispute(id, "amara.designs", "delivered"),
+    ).toThrow(expect.objectContaining({ status: 403 }));
+    for (const bad of [0, -5, 3_000_000, 4_000_000]) {
+      expect(() =>
+        store.resolveDispute(id, staff(), "partial_refund", bad),
+      ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    }
+    expect(() => store.resolveDispute(id, staff(), "delivered", 100)).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    const done = store.resolveDispute(id, staff(), "partial_refund", 1_000_000);
+    expect(done.status).toBe("delivered");
+    expect(done.payment).toMatchObject({
+      state: "released",
+      refunded_cents: 1_000_000,
+      platform_fee_cents: 200_000,
+    });
+    expect(store.disputedOrders(staff()).map((d) => d.order_id)).not.toContain(
+      id,
+    );
+    expect(() => store.resolveDispute(id, staff(), "refunded")).toThrow(
+      expect.objectContaining({ code: "invalid_transition" }),
+    );
+  });
+
+  it("a full refund marks the payment refunded", () => {
+    const done = store.resolveDispute("req-apr-1018", staff(), "refunded");
+    expect(done.status).toBe("refunded");
+    expect(done.payment?.state).toBe("refunded");
   });
 });

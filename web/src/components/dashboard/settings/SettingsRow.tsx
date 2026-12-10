@@ -4,10 +4,12 @@
 // value and chevron. A link, a button or (with neither) plain content. A
 // detail that must be read whole (an email address) wraps instead of
 // truncating, with an optional second line under it (note).
+import { Pressable } from "@/components/ui/Pressable";
 import Link from "next/link";
 import clsx from "clsx";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { SELECTED_ROW } from "@/components/ui/selected-row";
 
 export interface SettingsRowProps {
   icon?: LucideIcon;
@@ -87,23 +89,18 @@ export function SettingsRow({
       ) : null}
       {trailing}
       {showChevron ? (
-        <ChevronRight
-          size={20}
-          aria-hidden
-          className="shrink-0 text-text-2 rtl:rotate-180"
-        />
+        <ChevronRight size={20} aria-hidden className="shrink-0 text-text-2" />
       ) : null}
     </>
   );
   const classes = clsx(
-    "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left",
+    "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start",
     "transition-colors duration-120 ease-standard motion-reduce:transition-none",
     interactive &&
       !disabled &&
       "cursor-pointer hover:bg-text/5 active:bg-text/10",
     disabled && "cursor-not-allowed opacity-40",
-    selected &&
-      "min-[880px]:bg-accent-start/12 min-[880px]:hover:bg-accent-start/16",
+    selected && SELECTED_ROW,
   );
   if (href && !disabled) {
     return external ? (
@@ -129,7 +126,7 @@ export function SettingsRow({
   }
   if (onClick) {
     return (
-      <button
+      <Pressable
         type="button"
         onClick={onClick}
         disabled={disabled}
@@ -137,7 +134,7 @@ export function SettingsRow({
         data-testid={testId}
       >
         {body}
-      </button>
+      </Pressable>
     );
   }
   return (
@@ -148,7 +145,7 @@ export function SettingsRow({
 }
 
 /** Section title above a group of rows. */
-export function SectionHead({ children }: { children: ReactNode }) {
+export function GroupTitle({ children }: { children: ReactNode }) {
   return (
     <h2 className="px-4 pb-3 pt-4 text-body font-semibold text-text">
       {children}

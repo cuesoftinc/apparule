@@ -219,7 +219,7 @@ because two concerns have no owner yet. Nothing here is built; the code has no t
   features, C15), receives the provider's completion as a Pub/Sub push to `POST /provider/events` (an OIDC token, like `/internal/settle`), and reports on the bus.
 - `api/realtime` (Node, port 8086): a WebSocket pins a Cloud Run instance for the life of the connection, so it cannot share the product API's
   request path. It is a thin gateway in the standard's sense: it verifies a `ws_ticket` that `common` signed (the upload ticket's pattern), subscribes to Redis
-  pub/sub for the connected accounts, and forwards pointer-only pings. It holds no Postgres or message body; the client fetches the body from `common`.
+  pub/sub for the connected accounts, and forwards pointer-only pings. It holds no Postgres or message body; the client fetches the body from `common`. A typing frame asks `common` (`POST /internal/realtime/audience`, its own invoker account, never the settle list) who may see it.
 
 ```mermaid
 flowchart LR

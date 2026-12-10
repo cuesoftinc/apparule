@@ -15,7 +15,7 @@ class ModalHost extends StatefulWidget {
 
   /// The host's navigator.
   static final GlobalKey<NavigatorState> navigatorKey =
-      GlobalKey<NavigatorState>(debugLabel: 'modal host');
+      GlobalKey<NavigatorState>(debugLabel: 'modal host'); // l10n-ok
 
   /// The context a sheet or dialog opens from: the host's in a framed window
   /// with a host built, else [context] itself.

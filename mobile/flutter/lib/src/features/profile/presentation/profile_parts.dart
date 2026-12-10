@@ -1,11 +1,20 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -18,19 +27,122 @@ import 'package:share_plus/share_plus.dart';
 /// avatar and three stats, name, bio and two 44 px buttons, the 48 px tab
 /// strip, then the tile grid).
 class ProfileHeaderSkeleton extends StatelessWidget {
-  const ProfileHeaderSkeleton({super.key});
+  const ProfileHeaderSkeleton({this.shortcuts = false, super.key});
+
+  /// The own profile also draws the You shortcuts row.
+  final bool shortcuts;
 
   @override
   Widget build(BuildContext context) {
-    return const CustomScrollView(
-      physics: NeverScrollableScrollPhysics(),
+    return CustomScrollView(
+      physics: const NeverScrollableScrollPhysics(),
       slivers: <Widget>[
-        SliverToBoxAdapter(child: ProfileHeaderBlockSkeleton()),
-        SliverToBoxAdapter(child: SizedBox(height: 48)),
-        ProfileTilesSkeleton(),
+        const SliverToBoxAdapter(child: ProfileHeaderBlockSkeleton()),
+        if (shortcuts) const SliverToBoxAdapter(child: YouShortcutsSkeleton()),
+        const SliverToBoxAdapter(child: ProfileTabsSkeleton()),
+        const ProfileTilesSkeleton(),
       ],
     );
   }
+}
+
+/// The You shortcuts row's loading drawing: its pills' height and spacing.
+class YouShortcutsSkeleton extends StatelessWidget {
+  const YouShortcutsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.fromLTRB(
+      AppSpaceTokens.s16,
+      0,
+      AppSpaceTokens.s16,
+      AppSpaceTokens.s12,
+    ),
+    child: Row(
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Skeleton.block(width: 76, height: 32, radius: 16),
+        Skeleton.block(width: 76, height: 32, radius: 16),
+        Skeleton.block(width: 104, height: 32, radius: 16),
+      ],
+    ),
+  );
+}
+
+/// The You tab's shortcuts (R15), one row of pills under the profile header:
+/// Orders, Saved looks (a shopper's Looks tab is their saved looks), the
+/// Try-On Vault and, for a designer, the Designer Studio.
+class YouShortcuts extends StatelessWidget {
+  const YouShortcuts({
+    required this.designer,
+    required this.onSaved,
+    super.key,
+  });
+
+  final bool designer;
+
+  /// Shows the saved looks (the Looks tab of a shopper's own profile).
+  final VoidCallback onSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final pills = <(String, VoidCallback)>[
+      (
+        l10n.youShortcutOrders,
+        () => unawaited(const OrdersRoute().push<void>(context)),
+      ),
+      if (!designer) (l10n.youShortcutSaved, onSaved),
+      (
+        l10n.youShortcutVault,
+        () => unawaited(const VaultRoute().push<void>(context)),
+      ),
+      if (designer)
+        (
+          l10n.youShortcutStudio,
+          () => unawaited(const DesignerStudioRoute().push<void>(context)),
+        ),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        0,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s12,
+      ),
+      child: Row(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          for (final (label, onTap) in pills)
+            AppChip(label: label, onPressed: onTap),
+        ],
+      ),
+    );
+  }
+}
+
+/// The tabs row's loading drawing: three tab labels over the hairline, so a
+/// loading profile keeps the loaded page's tabs between its header and grid.
+class ProfileTabsSkeleton extends StatelessWidget {
+  const ProfileTabsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: context.appColors.lineHairline)),
+    ),
+    child: const SizedBox(
+      height: 48,
+      child: Row(
+        children: <Widget>[
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The header's loading drawing alone (avatar and three stats, name, bio and
@@ -85,14 +197,16 @@ class ProfileHeaderBlockSkeleton extends StatelessWidget {
 }
 
 /// The link a shared profile carries.
-String profileLink(String username) =>
-    'https://apparule.cuesoft.io/profile/$username';
+String profileLink(String username) => profileShareLink(username);
 
 /// Share Profile: the system share sheet, the link copied when none opens.
 Future<void> shareProfile(BuildContext context, String username) async {
   final link = profileLink(username);
+  final origin = shareOrigin(context);
   try {
-    await SharePlus.instance.share(ShareParams(text: link));
+    await SharePlus.instance.share(
+      ShareParams(text: link, sharePositionOrigin: origin),
+    );
   } on Object {
     await Clipboard.setData(ClipboardData(text: link));
   }
@@ -113,7 +227,7 @@ class ProfileMoreButton extends StatelessWidget {
   Widget build(BuildContext context) => AppIconButton(
     icon: AppIcons.more,
     style: AppIconButtonStyle.bare,
-    semanticLabel: 'More',
+    semanticLabel: context.l10n.storyMenuLabel,
     onPressed: () => Sheet.show<void>(
       context,
       title: title,
@@ -181,10 +295,73 @@ class ProfileShellBar extends ConsumerWidget {
     platform: platform,
     onSelect: (tab) => switch (tab) {
       AppTab.home => const HomeRoute().go(context),
-      AppTab.reels => const ReelsRoute().go(context),
-      AppTab.messages => const MessagesRoute().go(context),
       AppTab.discover => const ExploreRoute().go(context),
+      AppTab.measure => const MeasureRoute().go(context),
+      AppTab.reels => const ReelsRoute().go(context),
       AppTab.you => const ProfileRoute().go(context),
     },
   );
+}
+
+/// A profile on an expanded window (Figma Profile landscape, 127-464): the
+/// bar and the header [block] in the pane on the left, the [tabs] over the
+/// picture [grid] on the right. A null [block] or [grid] draws its loading
+/// drawing.
+class ProfilePanes extends StatelessWidget {
+  const ProfilePanes({
+    required this.header,
+    required this.block,
+    required this.tabs,
+    required this.grid,
+    this.shortcuts = false,
+    super.key,
+  });
+
+  /// The own profile's loading drawing also holds the You shortcuts row.
+  final bool shortcuts;
+
+  final Widget header;
+  final Widget? block;
+  final Widget tabs;
+  final Widget? grid;
+
+  @override
+  Widget build(BuildContext context) {
+    final block = this.block;
+    return SplitPanes(
+      primaryWidth: (width) => AdaptiveMetrics.profilePane,
+      divider: false,
+      primary: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            header,
+            Expanded(
+              child: block == null
+                  ? Column(
+                      children: <Widget>[
+                        const ProfileHeaderBlockSkeleton(),
+                        if (shortcuts) const YouShortcutsSkeleton(),
+                      ],
+                    )
+                  : SingleChildScrollView(child: block),
+            ),
+          ],
+        ),
+      ),
+      secondary: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            tabs,
+            Expanded(
+              child: CustomScrollView(
+                slivers: <Widget>[grid ?? const ProfileTilesSkeleton()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

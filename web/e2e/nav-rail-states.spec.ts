@@ -1,16 +1,18 @@
-// NavRail state sweep [Specified 2026-12-06]: the dashboard chrome is ONE
-// rail from 768 up — a 72px icon rail at rest that opens to 244px (icons and
-// labels) only while the pointer is on it or keyboard focus is inside it, as
-// an overlay: the content never moves. Duties:
+// NavRail state sweep [Specified 2026-12-06, edge moved to 744 on
+// 2026-12-07, C84]: the dashboard chrome is ONE rail from 744 up — a 72px
+// icon rail at rest that opens to 244px (icons and labels) only while the
+// pointer is on it or keyboard focus is inside it, as an overlay: the content
+// never moves. Duties:
 //
-// 1. Phone (<768, the 744 iPad portrait included): no rail at all (the tab
-//    bar takes over).
-// 2. Tablet 768 to 1263 (touch): the 72px rail; a tap never opens it.
+// 1. Phone (<744): no rail at all (the tab bar takes over).
+// 2. Tablet 744 to 1263 (touch, the iPad portrait included): the 72px rail;
+//    a tap never opens it.
 // 3. Desktop ≥1264: rest 72, hover and focus open 244 over the content,
 //    leaving closes it, <main> keeps its box in every state; every
 //    dashboard route reflows cleanly (no document side-scroll, no element
 //    escaping the viewport outside a fitting scroll container).
 import { expect, test, type Page } from "@playwright/test";
+import { answerPhotoConsent } from "./photo-consent";
 
 const DASHBOARD_ROUTES = [
   "/dashboard",
@@ -31,6 +33,7 @@ const DASHBOARD_ROUTES = [
 ];
 
 async function signIn(page: Page) {
+  await answerPhotoConsent(page);
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");
@@ -93,7 +96,7 @@ const contentColumnViolations = (page: Page) =>
     return violations;
   });
 
-for (const width of [390, 744]) {
+for (const width of [390, 743]) {
   test(`phone ${width}: no rail, the floating tab bar takes over — content is never squeezed`, async ({
     page,
   }) => {
@@ -123,7 +126,7 @@ for (const width of [390, 744]) {
   });
 }
 
-for (const width of [834, 1024]) {
+for (const width of [744, 834, 1024]) {
   test(`tablet ${width} (touch): the 72px rail, a tap never opens it`, async ({
     browser,
   }) => {
@@ -190,7 +193,6 @@ for (const width of [1264, 1440]) {
     await page.waitForTimeout(300);
     expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
 
-    // The pointer stays clear of the 244px panel: one under it reopens it after Escape.
     await page.locator("main").click({ position: { x: 400, y: 5 } });
     await page.keyboard.press("Shift+Tab");
     for (let i = 0; i < 40; i++) {

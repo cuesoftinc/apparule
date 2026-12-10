@@ -1,0 +1,506 @@
+[
+  {
+    "name": "basic-info",
+    "input": {
+      "level": "info",
+      "message": "server started",
+      "timestamp": "2026-06-29T20:00:00.000Z",
+      "service": "getpp",
+      "env": "staging"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:00.000Z",
+      "SeverityText": "INFO",
+      "SeverityNumber": 9,
+      "Body": "server started",
+      "Resource": {
+        "service.name": "getpp",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {},
+      "dd.service": "getpp",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "error-with-stack",
+    "input": {
+      "level": "error",
+      "message": "boom",
+      "timestamp": "2026-06-29T20:00:01.000Z",
+      "service": "getpp",
+      "env": "production",
+      "version": "2.0.22",
+      "context": "AppController",
+      "stack": "TypeError: boom\n    at x (/app/main.js:1:1)"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:01.000Z",
+      "SeverityText": "ERROR",
+      "SeverityNumber": 17,
+      "Body": "boom",
+      "Resource": {
+        "service.name": "getpp",
+        "service.version": "2.0.22",
+        "deployment.environment.name": "production",
+        "deployment.environment": "production"
+      },
+      "Attributes": {
+        "code.namespace": "AppController",
+        "exception.stacktrace": "TypeError: boom\n    at x (/app/main.js:1:1)",
+        "exception.message": "boom",
+        "exception.type": "TypeError"
+      },
+      "dd.service": "getpp",
+      "dd.env": "production",
+      "dd.version": "2.0.22"
+    }
+  },
+  {
+    "name": "full-trace-context",
+    "input": {
+      "level": "warn",
+      "message": "slow query",
+      "timestamp": "2026-06-29T20:00:02.000Z",
+      "service": "cueprise",
+      "env": "staging",
+      "trace": {
+        "traceIdHex": "0000000000000000ffffffffffffffff",
+        "spanIdHex": "000000000000000a",
+        "traceFlags": "01",
+        "ddTraceId": "18446744073709551615",
+        "ddSpanId": "10"
+      }
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:02.000Z",
+      "SeverityText": "WARN",
+      "SeverityNumber": 13,
+      "Body": "slow query",
+      "TraceId": "0000000000000000ffffffffffffffff",
+      "SpanId": "000000000000000a",
+      "TraceFlags": "01",
+      "Resource": {
+        "service.name": "cueprise",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {},
+      "dd.trace_id": "18446744073709551615",
+      "dd.span_id": "10",
+      "dd.service": "cueprise",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "object-body-single-key",
+    "input": {
+      "level": "info",
+      "message": {
+        "event": "login"
+      },
+      "timestamp": "2026-06-29T20:00:03.000Z",
+      "service": "getpp",
+      "env": "staging"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:03.000Z",
+      "SeverityText": "INFO",
+      "SeverityNumber": 9,
+      "Body": "{\"event\":\"login\"}",
+      "Resource": {
+        "service.name": "getpp",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {},
+      "dd.service": "getpp",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "attributes-and-resource-merge",
+    "input": {
+      "level": "debug",
+      "message": "cache hit",
+      "timestamp": "2026-06-29T20:00:04.000Z",
+      "service": "getpp",
+      "env": "production",
+      "version": "1.2.3",
+      "attributes": {
+        "cache.key": "user:42",
+        "cache.hit": true
+      },
+      "resource": {
+        "host.name": "instance-1",
+        "cloud.region": "us-central1"
+      }
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:04.000Z",
+      "SeverityText": "DEBUG",
+      "SeverityNumber": 5,
+      "Body": "cache hit",
+      "Resource": {
+        "service.name": "getpp",
+        "service.version": "1.2.3",
+        "deployment.environment.name": "production",
+        "deployment.environment": "production",
+        "host.name": "instance-1",
+        "cloud.region": "us-central1"
+      },
+      "Attributes": {
+        "cache.key": "user:42",
+        "cache.hit": true
+      },
+      "dd.service": "getpp",
+      "dd.env": "production",
+      "dd.version": "1.2.3"
+    }
+  },
+  {
+    "name": "verbose-to-trace",
+    "input": {
+      "level": "verbose",
+      "message": "trace msg",
+      "timestamp": "2026-06-29T20:00:05.000Z",
+      "service": "svc",
+      "env": "staging"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:05.000Z",
+      "SeverityText": "TRACE",
+      "SeverityNumber": 1,
+      "Body": "trace msg",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {},
+      "dd.service": "svc",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "log-to-info",
+    "input": {
+      "level": "log",
+      "message": "aliased to info",
+      "timestamp": "2026-06-29T20:00:06.000Z",
+      "service": "svc",
+      "env": "staging"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:06.000Z",
+      "SeverityText": "INFO",
+      "SeverityNumber": 9,
+      "Body": "aliased to info",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {},
+      "dd.service": "svc",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "warning-to-warn",
+    "input": {
+      "level": "warning",
+      "message": "aliased to warn",
+      "timestamp": "2026-06-29T20:00:07.000Z",
+      "service": "svc",
+      "env": "staging"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:07.000Z",
+      "SeverityText": "WARN",
+      "SeverityNumber": 13,
+      "Body": "aliased to warn",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {},
+      "dd.service": "svc",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "critical-to-fatal",
+    "input": {
+      "level": "critical",
+      "message": "aliased to fatal",
+      "timestamp": "2026-06-29T20:00:08.000Z",
+      "service": "svc",
+      "env": "production"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:08.000Z",
+      "SeverityText": "FATAL",
+      "SeverityNumber": 21,
+      "Body": "aliased to fatal",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "production",
+        "deployment.environment": "production"
+      },
+      "Attributes": {},
+      "dd.service": "svc",
+      "dd.env": "production"
+    }
+  },
+  {
+    "name": "unknown-defaults-info",
+    "input": {
+      "level": "notice",
+      "message": "unknown level",
+      "timestamp": "2026-06-29T20:00:09.000Z",
+      "service": "svc",
+      "env": "staging"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:09.000Z",
+      "SeverityText": "INFO",
+      "SeverityNumber": 9,
+      "Body": "unknown level",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {},
+      "dd.service": "svc",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "explicit-exception-fields",
+    "input": {
+      "level": "error",
+      "message": "operation failed",
+      "timestamp": "2026-06-29T20:00:10.000Z",
+      "service": "svc",
+      "env": "production",
+      "stack": "at foo (x.js:1:1)\n at bar",
+      "exceptionType": "CustomError",
+      "exceptionMessage": "detailed message"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:10.000Z",
+      "SeverityText": "ERROR",
+      "SeverityNumber": 17,
+      "Body": "operation failed",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "production",
+        "deployment.environment": "production"
+      },
+      "Attributes": {
+        "exception.stacktrace": "at foo (x.js:1:1)\n at bar",
+        "exception.message": "detailed message",
+        "exception.type": "CustomError"
+      },
+      "dd.service": "svc",
+      "dd.env": "production"
+    }
+  },
+  {
+    "name": "stack-unparseable-type",
+    "input": {
+      "level": "error",
+      "message": "weird",
+      "timestamp": "2026-06-29T20:00:11.000Z",
+      "service": "svc",
+      "env": "staging",
+      "stack": "    at anonymous (x:1:1)"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:11.000Z",
+      "SeverityText": "ERROR",
+      "SeverityNumber": 17,
+      "Body": "weird",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {
+        "exception.stacktrace": "    at anonymous (x:1:1)"
+      },
+      "dd.service": "svc",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "observed-timestamp",
+    "input": {
+      "level": "info",
+      "message": "with observed",
+      "timestamp": "2026-06-29T20:00:12.000Z",
+      "observedTimestamp": "2026-06-29T20:00:13.000Z",
+      "service": "svc",
+      "env": "staging"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:12.000Z",
+      "ObservedTimestamp": "2026-06-29T20:00:13.000Z",
+      "SeverityText": "INFO",
+      "SeverityNumber": 9,
+      "Body": "with observed",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {},
+      "dd.service": "svc",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "exception-type-without-stack",
+    "input": {
+      "level": "error",
+      "message": "duplicate accounts differ only by case",
+      "timestamp": "2026-06-29T20:00:14.000Z",
+      "service": "svc",
+      "env": "staging",
+      "exceptionType": "CaseVariantDuplicateAccounts"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:14.000Z",
+      "SeverityText": "ERROR",
+      "SeverityNumber": 17,
+      "Body": "duplicate accounts differ only by case",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {
+        "exception.message": "duplicate accounts differ only by case",
+        "exception.type": "CaseVariantDuplicateAccounts"
+      },
+      "dd.service": "svc",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "exception-message-without-stack-or-type",
+    "input": {
+      "level": "error",
+      "message": "operation failed",
+      "timestamp": "2026-06-29T20:00:15.000Z",
+      "service": "svc",
+      "env": "production",
+      "exceptionMessage": "detailed message"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:15.000Z",
+      "SeverityText": "ERROR",
+      "SeverityNumber": 17,
+      "Body": "operation failed",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "production",
+        "deployment.environment": "production"
+      },
+      "Attributes": {
+        "exception.message": "detailed message"
+      },
+      "dd.service": "svc",
+      "dd.env": "production"
+    }
+  },
+  {
+    "name": "no-exception-fields-without-any-exception-input",
+    "input": {
+      "level": "error",
+      "message": "plain error line",
+      "timestamp": "2026-06-29T20:00:16.000Z",
+      "service": "svc",
+      "env": "staging",
+      "context": "OrdersService"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:16.000Z",
+      "SeverityText": "ERROR",
+      "SeverityNumber": 17,
+      "Body": "plain error line",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "staging",
+        "deployment.environment": "staging"
+      },
+      "Attributes": {
+        "code.namespace": "OrdersService"
+      },
+      "dd.service": "svc",
+      "dd.env": "staging"
+    }
+  },
+  {
+    "name": "exception-message-from-stack-not-body",
+    "input": {
+      "level": "error",
+      "message": "Payout intent reconciliation run failed",
+      "timestamp": "2026-06-29T20:00:16.000Z",
+      "service": "irealty",
+      "env": "production",
+      "stack": "QueryFailedError: duplicate key value violates unique constraint\n    at q (/app/pg.js:1:1)"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:16.000Z",
+      "SeverityText": "ERROR",
+      "SeverityNumber": 17,
+      "Body": "Payout intent reconciliation run failed",
+      "Resource": {
+        "service.name": "irealty",
+        "deployment.environment.name": "production",
+        "deployment.environment": "production"
+      },
+      "Attributes": {
+        "exception.stacktrace": "QueryFailedError: duplicate key value violates unique constraint\n    at q (/app/pg.js:1:1)",
+        "exception.message": "duplicate key value violates unique constraint",
+        "exception.type": "QueryFailedError"
+      },
+      "dd.service": "irealty",
+      "dd.env": "production"
+    }
+  },
+  {
+    "name": "stack-with-node-error-code-suffix",
+    "input": {
+      "level": "error",
+      "message": "buffer allocation failed",
+      "timestamp": "2026-06-29T20:00:17.000Z",
+      "service": "svc",
+      "env": "production",
+      "stack": "RangeError [ERR_OUT_OF_RANGE]: The value of \"size\" is out of range\n    at alloc (node:buffer:1:1)"
+    },
+    "expected": {
+      "Timestamp": "2026-06-29T20:00:17.000Z",
+      "SeverityText": "ERROR",
+      "SeverityNumber": 17,
+      "Body": "buffer allocation failed",
+      "Resource": {
+        "service.name": "svc",
+        "deployment.environment.name": "production",
+        "deployment.environment": "production"
+      },
+      "Attributes": {
+        "exception.stacktrace": "RangeError [ERR_OUT_OF_RANGE]: The value of \"size\" is out of range\n    at alloc (node:buffer:1:1)",
+        "exception.message": "The value of \"size\" is out of range",
+        "exception.type": "RangeError"
+      },
+      "dd.service": "svc",
+      "dd.env": "production"
+    }
+  }
+]

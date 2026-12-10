@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -29,15 +30,15 @@ class CommentComposer extends StatelessWidget {
     final colors = context.appColors;
     final type = context.appType;
     OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(AppRadiusTokens.full),
       borderSide: BorderSide(color: color),
     );
     return SizedBox(
       height: 64,
       child: Padding(
-        padding: const EdgeInsets.only(
-          left: AppSpaceTokens.s16,
-          right: AppSpaceTokens.s8,
+        padding: const EdgeInsetsDirectional.only(
+          start: AppSpaceTokens.s16,
+          end: AppSpaceTokens.s8,
         ),
         child: Row(
           spacing: AppSpaceTokens.s8,

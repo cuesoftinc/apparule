@@ -42,6 +42,25 @@ class _StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _PathAdapter extends _StubAdapter {
+  _PathAdapter(this.byPath) : super(const <String, dynamic>{});
+
+  final Map<String, Map<String, dynamic>> byPath;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    jsonEncode(byPath[options.path]),
+    200,
+    headers: <String, List<String>>{
+      Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+    },
+  );
+}
+
 class _StubMeasurements extends Fake implements MeasurementRepository {
   _StubMeasurements(this.sessions);
 
@@ -85,6 +104,20 @@ void main() {
       expect(body.heightCm, 172.7);
       expect(body.photoCount, 2);
       expect(body.accuracyCm, isNull);
+    });
+
+    test('a scan without hip builds no body (C24)', () {
+      final body = bodyFromSessions(<BodySource>[
+        (
+          method: 'mediapipe_2d_v2',
+          heightCm: 168,
+          measurementsCm: <String, double>{
+            for (final e in _women.entries)
+              if (e.key != 'hip') e.key: e.value,
+          },
+        ),
+      ]);
+      expect(body, isNull);
     });
 
     test('a manual session never builds a body', () {
@@ -235,6 +268,44 @@ void main() {
       expect(body?.hasViews, isTrue);
     });
 
+    test('GETs /api/v1/me/body: a fitted model, or null without one', () async {
+      final ready = _StubAdapter(<String, dynamic>{
+        'status': 'ready',
+        'model_url': 'https://cdn/fitted.glb',
+        'key': 'k1',
+      });
+      final model = await BodyRepositoryApi(
+        Dio()..httpClientAdapter = ready,
+      ).body3d();
+      expect(ready.last?.path, '/api/v1/me/body');
+      expect(model?.url, 'https://cdn/fitted.glb');
+      expect(model?.key, 'k1');
+      final none = await BodyRepositoryApi(
+        Dio()
+          ..httpClientAdapter = _StubAdapter(<String, dynamic>{
+            'status': 'no_measurements',
+          }),
+      ).body3d();
+      expect(none, isNull);
+    });
+
+    test('the fitted model draws the body the sessions measure', () async {
+      final adapter = _PathAdapter(<String, Map<String, dynamic>>{
+        '/api/v1/me/body': <String, dynamic>{
+          'status': 'ready',
+          'model_url': 'https://cdn/fitted.glb',
+          'key': 'k1',
+        },
+        '/api/v1/me/sessions': page(<Map<String, dynamic>>[
+          wire('complete', 'mediapipe_2d_v2', 172.7, _women),
+        ]),
+      });
+      final body = await BodyRepositoryApi(
+        Dio()..httpClientAdapter = adapter,
+      ).currentBody();
+      expect(body?.modelUrl, 'https://cdn/fitted.glb');
+    });
+
     test('an empty vault is a null body', () async {
       final dio = Dio()
         ..httpClientAdapter = _StubAdapter(page(<Map<String, dynamic>>[]));
@@ -249,5 +320,55 @@ void main() {
       expect((body.waistCm / 2.54).toStringAsFixed(1), '29.0');
       expect((body.hipCm / 2.54).toStringAsFixed(1), '41.0');
     });
+  });
+
+  test(
+    'the body read carries the sex and the look, neutral before either',
+    () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = _StubAdapter(<String, dynamic>{
+          'status': 'ready',
+          'model_url': 'https://x/b.glb',
+          'key': 'k',
+          'sex': 'men',
+          'look': <String, dynamic>{
+            'hair': 'fade',
+            'hair_colour': 'brown',
+            'skin_tone': 'deep',
+            'skin_tone_chosen': true,
+          },
+        });
+      final model = await BodyRepositoryApi(dio).body3d();
+      expect(model!.sex, 'men');
+      expect(model.look.hair, 'fade');
+      expect(model.look.skinTone, 'deep');
+      expect(model.look.skinToneChosen, isTrue);
+      dio.httpClientAdapter = _StubAdapter(<String, dynamic>{
+        'status': 'ready',
+        'model_url': 'https://x/b.glb',
+        'key': 'k',
+      });
+      final bare = await BodyRepositoryApi(dio).body3d();
+      expect(bare!.sex, 'neutral');
+      expect(bare.look, BodyLook.neutral);
+    },
+  );
+
+  test('a look is saved with only the fields that changed', () async {
+    final adapter = _StubAdapter(<String, dynamic>{
+      'hair': 'locs',
+      'hair_colour': 'black',
+      'skin_tone': 'medium',
+      'skin_tone_chosen': false,
+    });
+    final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+      ..httpClientAdapter = adapter;
+    final saved = await BodyLookRepositoryApi(dio).save(
+      const BodyLookChange(hair: 'locs'),
+    );
+    expect(adapter.last!.method, 'PUT');
+    expect(adapter.last!.path, '/api/v1/me/body/look');
+    expect(adapter.last!.data, <String, String>{'hair': 'locs'});
+    expect(saved.hair, 'locs');
   });
 }

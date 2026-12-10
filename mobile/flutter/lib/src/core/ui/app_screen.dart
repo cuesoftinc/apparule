@@ -96,7 +96,7 @@ class AppScreen extends StatelessWidget {
                 minimum: EdgeInsets.only(
                   bottom: AppPlatform.resolve(context, platform).isIos
                       ? 34
-                      : 24,
+                      : AppSpaceTokens.s24,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(

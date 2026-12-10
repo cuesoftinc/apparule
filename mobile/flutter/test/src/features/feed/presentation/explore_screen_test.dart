@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/live_tile.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -10,6 +11,7 @@ import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
@@ -58,6 +60,24 @@ void main() {
     routerOf(tester).go(const ExploreRoute().location);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a replay tile opens the replay, not a missing post', (
+    tester,
+  ) async {
+    await bootToExplore(tester);
+    final tile = find.ancestor(
+      of: find.textContaining('Suit Fitting Replay'),
+      matching: find.byType(LiveTile),
+    );
+    await tester.ensureVisible(tile.first);
+    await tester.pumpAndSettle();
+    await tester.tap(tile.first);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LiveViewerScreen), findsOneWidget);
+    expect(find.byType(PostDetailScreen), findsNothing);
+  });
 
   Future<void> search(WidgetTester tester, String query) async {
     await tester.enterText(find.byType(TextField), query);
@@ -146,6 +166,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Couldn’t load Discover'), findsNothing);
+    // The Looks heading sits below the Runways, Events and Fashion Weeks rows.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
     expect(find.text('Looks for You'), findsOneWidget);
   });
 

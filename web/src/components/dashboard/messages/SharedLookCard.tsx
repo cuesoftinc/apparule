@@ -10,6 +10,7 @@ import Link from "next/link";
 import { formatMoney } from "@/lib/format";
 import { useSharedPost } from "@/controllers/use-shared-post";
 import { Face } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
 
 function lookTitle(caption: string): string {
   const first = caption.split(/\s[—-]\s|\.\s|\.$/)[0] ?? caption;
@@ -23,9 +24,10 @@ export function SharedLookCard({
   postId: string;
   side: "sent" | "received";
 }) {
+  const t = useT();
   const { post, loading } = useSharedPost(postId);
   const box = clsx(
-    "relative h-80 w-[180px] shrink-0 overflow-hidden rounded-[20px]",
+    "relative h-80 w-[180px] shrink-0 overflow-hidden rounded-2xl",
     side === "sent" ? "self-end" : "self-start",
   );
   if (loading) {
@@ -46,7 +48,7 @@ export function SharedLookCard({
           "grid h-20 place-items-center border border-border px-4 text-center text-micro text-text-2",
         )}
       >
-        This look is no longer available
+        {t("This look is no longer available")}
       </div>
     );
   }
@@ -54,7 +56,7 @@ export function SharedLookCard({
   return (
     <Link
       href={`/p/${post.id}`}
-      aria-label={`View look: ${lookTitle(post.caption)}`}
+      aria-label={t("View look: {title}", { title: lookTitle(post.caption) })}
       data-testid="shared-look"
       className={clsx(
         box,
@@ -74,7 +76,7 @@ export function SharedLookCard({
         aria-hidden="true"
         className="absolute inset-0 bg-gradient-to-b from-scrim/60 via-transparent to-scrim/70"
       />
-      <span className="absolute left-2.5 top-2.5 flex items-center gap-2 text-micro font-semibold text-on-media">
+      <span className="absolute start-2.5 top-2.5 flex items-center gap-2 text-micro font-semibold text-on-media">
         <Face
           src={post.designer.avatar_url ?? post.media[0]?.url}
           name={post.designer.display_name}
@@ -90,12 +92,13 @@ export function SharedLookCard({
           <span className="tnum text-micro font-semibold text-on-media">
             {post.base_price_cents !== null
               ? formatMoney(post.base_price_cents, post.currency)
-              : "Quote on request"}
+              : t("Quote on request")}
           </span>
           {post.fits_you ? (
             <span className="flex items-center gap-1 rounded-pill bg-fits-tint px-2.5 py-1 text-micro font-semibold text-fits">
               <Check size={12} aria-hidden />
-              Fits You
+
+              {t("Fits You")}
             </span>
           ) : null}
         </span>

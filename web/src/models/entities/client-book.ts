@@ -1,0 +1,82 @@
+// Tailor client book (R21): a designer's clients, their measurements and the
+// consent-based shares that link a client's own Apparule account (R5).
+import type { Measurement, MeasurementTemplate } from "./measurement";
+
+export type ShareStatus = "pending" | "active" | "revoked" | "declined";
+
+export interface ClientShare {
+  id: string;
+  status: ShareStatus;
+  requested_by: "designer" | "client";
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  consented_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface Client {
+  id: string;
+  name: string;
+  contact: string;
+  notes: string;
+  template: MeasurementTemplate | null;
+  /** manual: the designer made the entry; shared: the client's share did. */
+  origin: "manual" | "shared";
+  share: ClientShare | null;
+  measured_at: string | null;
+  session_count: number;
+  order_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClientSession {
+  id: string;
+  /** tailor: taken or typed by the designer; shared: the client's own. */
+  source: "tailor" | "shared";
+  method: string;
+  status: "pending_save" | "complete";
+  input_height_cm: number | null;
+  input_weight_kg: number | null;
+  measurements: Measurement[];
+  created_at: string;
+}
+
+export interface ClientOrder {
+  id: string;
+  order_number: string;
+  caption: string;
+  status: string;
+  quote_cents: number | null;
+  currency: string;
+  created_at: string;
+}
+
+export interface ClientDetail extends Client {
+  latest: Measurement[];
+  sessions: ClientSession[];
+  orders: ClientOrder[];
+}
+
+/** What a client sees of a share: the designer it names and its state. */
+export interface MeasurementShare {
+  id: string;
+  status: ShareStatus;
+  requested_by: "designer" | "client";
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  consented_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export type ClientSort = "name" | "measured" | "orders" | "added";
+
+export interface ClientInput {
+  name: string;
+  contact: string;
+  notes: string;
+  template: MeasurementTemplate | null;
+}

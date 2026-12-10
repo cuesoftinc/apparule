@@ -36,6 +36,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Shared post, short video, profile, story and event links open here when the app is installed (R32); the hosts serve /.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="apparule.cuesoft.io"/>
+                <data android:host="apparule.com"/>
+                <data android:pathPrefix="/p/"/>
+                <data android:pathPrefix="/reels/"/>
+                <data android:pathPrefix="/u/"/>
+                <data android:pathPrefix="/stories/"/>
+                <data android:pathPrefix="/e/"/>
+            </intent-filter>
         </activity>
         <!-- Sign-in return (mobile-implementation.md §9): captures
              apparule://app/auth/callback from the browser tab. -->

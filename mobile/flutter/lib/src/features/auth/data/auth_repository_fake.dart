@@ -88,6 +88,14 @@ class AuthRepositoryFake implements AuthRepository {
   }
 
   @override
+  Future<EmailCodeSent> requestPhoneCode(String phone) =>
+      requestEmailCode(phone);
+
+  @override
+  Future<AuthSession> verifyPhoneCode(String phone, String code) =>
+      verifyEmailCode(phone, code);
+
+  @override
   Future<void> signOut() async {
     _session = null;
     // Purge the persisted marker (flows/auth.md §2 parity) — the next

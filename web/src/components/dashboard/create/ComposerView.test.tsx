@@ -103,7 +103,7 @@ describe("ComposerView", () => {
     auth = { account: designer(false), status: "ready" };
     render(<ComposerView />);
     await userEvent.click(
-      screen.getByRole("button", { name: "Finish verification" }),
+      screen.getByRole("button", { name: "Finish Verification" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/designer/onboarding");
   });

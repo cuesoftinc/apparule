@@ -9,6 +9,7 @@ import type {
   EmailCodeRequestResult,
   SignInResult,
 } from "./types";
+import { N_ } from "@/i18n/marker";
 
 /** The code the TEST_MODE provider accepts for any address. */
 export const TEST_MODE_EMAIL_CODE = "123456";
@@ -49,12 +50,20 @@ export class TestModeAuthProvider implements AuthProviderAdapter {
     return { ok: true, expiresIn: 600, resendAfter: 30 };
   }
 
+  async requestPhoneCode(): Promise<EmailCodeRequestResult> {
+    return { ok: true, expiresIn: 600, resendAfter: 30 };
+  }
+
+  async verifyPhoneCode(_phone: string, code: string): Promise<SignInResult> {
+    return this.verifyEmailCode("", code);
+  }
+
   async verifyEmailCode(_email: string, code: string): Promise<SignInResult> {
     if (code !== TEST_MODE_EMAIL_CODE) {
       return {
         ok: false,
         code: "code_invalid",
-        message: "That code is wrong or has expired. Request a new one.",
+        message: N_("That code is wrong or has expired. Request a new one."),
       };
     }
     return this.signInWithGoogle();

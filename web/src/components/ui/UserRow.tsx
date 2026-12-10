@@ -4,8 +4,10 @@
 // trailing: Follow (gradient) / Following (quiet) / none. MI-7: Follow
 // morphs 150ms to quiet "Following"; unfollow only via confirm (the view
 // opens the confirm sheet — this row never unfollows directly).
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { Avatar } from "./Avatar";
+import { useT } from "@/i18n/I18nProvider";
 
 export type UserRowTrailing = "follow" | "following" | "none";
 
@@ -26,7 +28,7 @@ export interface UserRowProps {
 }
 
 const PILL =
-  "h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-pill px-4 text-micro font-semibold transition-colors duration-150 ease-standard motion-reduce:transition-none";
+  "h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-pill px-4 text-micro font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-standard motion-reduce:transition-none";
 
 export function UserRow({
   username,
@@ -41,15 +43,16 @@ export function UserRow({
   onOpen,
   className,
 }: UserRowProps) {
+  const t = useT();
   return (
     <div
       data-trailing={trailing}
       className={clsx("flex w-full items-center gap-3 py-2", className)}
     >
-      <button
+      <Pressable
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        className="flex min-w-0 flex-1 items-center gap-3 text-start"
       >
         <Avatar
           size={avatarSize}
@@ -67,9 +70,9 @@ export function UserRow({
             </span>
           ) : null}
         </span>
-      </button>
+      </Pressable>
       {trailing === "follow" ? (
-        <button
+        <Pressable
           type="button"
           onClick={onFollow}
           className={clsx(
@@ -77,19 +80,19 @@ export function UserRow({
             "border border-border text-text hover:bg-hover active:bg-pressed",
           )}
         >
-          Follow
-        </button>
+          {t("Follow")}
+        </Pressable>
       ) : trailing === "following" ? (
-        <button
+        <Pressable
           type="button"
           onClick={onFollowingTap}
           className={clsx(
             PILL,
-            "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+            "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
           )}
         >
-          Following
-        </button>
+          {t("Following")}
+        </Pressable>
       ) : null}
     </div>
   );

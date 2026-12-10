@@ -144,13 +144,18 @@ def test_the_committed_fixtures_run_through_the_real_estimator(estimator_runs):
 
 
 def test_the_estimator_stays_inside_a_regression_bound_on_the_fixtures(estimator_runs):
-    """Not a target: a bound with room above today's score (lengths: median abs error 1.95 cm, 6 of 14 measures within target on exact heights),
-    so a broken estimator or a harness that stopped scoring correctly fails CI."""
+    """Not a target: bounds with room above today's score on the synthetic fixtures (exact heights: circumferences median abs error 2.86 cm and
+    3 of 10 within target, lengths 5.54 cm and 2 of 14), so a broken estimator or a harness that stopped scoring correctly fails CI. The
+    mask-scaled estimator (R36: stature scale read off the mask, fitted girth models) cut the circumference error from 7.39 cm and raised
+    the length error from 1.95 cm, because a length read between joint landmarks stops short of the sole once the scale is true."""
     exact, typed = estimator_runs
-    for run, bound in ((exact, 3.5), (typed, 4.5)):
-        lengths = next(p for p in scoring.pooled(run.records) if p.label == "lengths")
-        assert lengths.median_abs_cm <= bound, (run.mode, lengths)
-    assert next(p for p in scoring.pooled(exact.records) if p.label == "lengths").within >= 4
+    for run, circumference_bound, length_bound in ((exact, 3.8, 7.0), (typed, 3.8, 7.5)):
+        pooled = {p.label: p for p in scoring.pooled(run.records)}
+        assert pooled["circumferences"].median_abs_cm <= circumference_bound, (run.mode, pooled["circumferences"])
+        assert pooled["lengths"].median_abs_cm <= length_bound, (run.mode, pooled["lengths"])
+    pooled = {p.label: p for p in scoring.pooled(exact.records)}
+    assert pooled["circumferences"].within >= 2
+    assert pooled["lengths"].within >= 2
 
 
 def test_the_exact_run_is_given_the_stature_and_the_typed_run_a_typed_height(estimator_runs):

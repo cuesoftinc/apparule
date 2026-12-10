@@ -1,12 +1,15 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
@@ -29,6 +32,10 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+
+/// The key of your own story's player: it carries the player's state between
+/// the phone page and the tablet viewer when the window crosses 600.
+final GlobalKey ownStoryPlayerKey = GlobalKey(debugLabel: 'own story player');
 
 /// StoryPlayer — one account's stories as the Figma `Story Viewer` frames
 /// draw them: a 9:16 picture with its scrims, the progress segments, the
@@ -63,10 +70,14 @@ class StoryPlayer extends ConsumerStatefulWidget {
 
 class _StoryPlayerState extends ConsumerState<StoryPlayer>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _play = AnimationController(vsync: this)
-    ..addStatusListener((status) {
-      if (status == AnimationStatus.completed) _next();
-    });
+  // A story's clock, not a decoration: Reduce Motion keeps its length.
+  late final AnimationController _play =
+      AnimationController(
+        vsync: this,
+        animationBehavior: AnimationBehavior.preserve,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _next();
+      });
   final TextEditingController _reply = TextEditingController();
   final FocusNode _focus = FocusNode();
   int _index = 0;
@@ -185,10 +196,13 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     _sync();
   }
 
-  Future<void> _share() async {
-    final link = 'https://apparule.cuesoft.io/stories/${widget.group.username}';
+  Future<void> _share(BuildContext button) async {
+    final link = storyShareLink(widget.group.username);
+    final origin = shareOrigin(button);
     try {
-      await SharePlus.instance.share(ShareParams(text: link));
+      await SharePlus.instance.share(
+        ShareParams(text: link, sharePositionOrigin: origin),
+      );
     } on Object {
       return;
     }
@@ -357,8 +371,8 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           ),
         ),
         if (item.video)
-          Positioned(
-            right: 16,
+          PositionedDirectional(
+            end: 16,
             top: m.headerTop + 49,
             child: SizedBox.square(
               dimension: 44,
@@ -386,8 +400,8 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
             ),
           ),
         if (item.lookLabel != null)
-          Positioned(
-            left: 16,
+          PositionedDirectional(
+            start: 16,
             top: lookTop,
             child: LookTagChip(
               label: item.lookLabel!,
@@ -432,7 +446,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                     setState(() => _liked = !_liked);
                     if (_liked) unawaited(_send(reaction: '❤️'));
                   },
-                  onShare: () => unawaited(_share()),
+                  onShare: (button) => unawaited(_share(button)),
                 ),
         ),
       ],
@@ -469,8 +483,8 @@ class _SeenByStrip extends ConsumerWidget {
               child: Stack(
                 children: <Widget>[
                   for (var i = 0; i < faces.length; i++)
-                    Positioned(
-                      left: i * 22.0,
+                    PositionedDirectional(
+                      start: i * 22.0,
                       child: Avatar(
                         name: faces[i].displayName,
                         image: seedMediaImageOrNull(faces[i].avatarAsset),
@@ -480,7 +494,7 @@ class _SeenByStrip extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpaceTokens.s16),
             Flexible(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

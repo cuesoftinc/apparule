@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -13,14 +14,19 @@ import 'package:model_viewer_plus/model_viewer_plus.dart';
 /// The three preset camera angles; [theta] is the orbit azimuth in degrees
 /// (0 looks at the front of a glTF body, which faces +Z).
 enum BodyViewAngle {
-  front('Front', 0),
-  side('Side', 90),
-  back('Back', 180);
+  front(0),
+  side(90),
+  back(180);
 
-  const BodyViewAngle(this.label, this.theta);
+  const BodyViewAngle(this.theta);
 
-  final String label;
   final int theta;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    front => l10n.yourBodyAngleFront,
+    side => l10n.yourBodyAngleSide,
+    back => l10n.yourBodyAngleBack,
+  };
 }
 
 /// Poly Haven "Studio Small 09" (CC0), 1k; the HDRI the web viewer and the
@@ -36,6 +42,7 @@ class BodyViewerSurfaceSpec {
     required this.angle,
     required this.onLoaded,
     required this.onFailed,
+    this.resetCount = 0,
   });
 
   final String modelSource;
@@ -43,6 +50,9 @@ class BodyViewerSurfaceSpec {
   final BodyViewAngle angle;
   final VoidCallback onLoaded;
   final VoidCallback onFailed;
+
+  /// Bumped by Reset View: the surface returns to the angle's own camera.
+  final int resetCount;
 }
 
 /// The seam between [BodyViewer3D] and the platform web view.
@@ -104,7 +114,8 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
     unawaited(
       run(
         "const v = document.querySelector('model-viewer'); "
-        "if (v) v.cameraOrbit = '$orbit';",
+        "if (v) { v.cameraOrbit = '$orbit'; v.fieldOfView = '28deg'; "
+        "v.cameraTarget = 'auto auto auto'; }",
       ),
     );
   }
@@ -112,7 +123,10 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
   @override
   void didUpdateWidget(_ModelViewerSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.spec.angle != widget.spec.angle) _aim();
+    if (oldWidget.spec.angle != widget.spec.angle ||
+        oldWidget.spec.resetCount != widget.spec.resetCount) {
+      _aim();
+    }
   }
 
   @override
@@ -120,7 +134,7 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
     final spec = widget.spec;
     return ModelViewer(
       src: spec.modelSource,
-      alt: 'A 3D model of the body',
+      alt: context.l10n.measureBodyModelAlt,
       environmentImage: spec.environmentImage,
       disablePan: true,
       cameraOrbit: _orbitFor(spec.angle),
@@ -193,9 +207,13 @@ class BodyViewer3D extends StatefulWidget {
     this.initialAngle = BodyViewAngle.front,
     this.surfaceBuilder = modelViewerSurface,
     this.height = 440,
-    this.previewLabel = '3D Preview',
+    this.previewLabel,
+    this.flat = false,
     super.key,
   });
+
+  /// Edge to edge: no border, no radius, on the page ground.
+  final bool flat;
 
   /// An `assets/...` key, `file://` URI or `https://` URL of a .glb.
   final String modelSource;
@@ -212,7 +230,7 @@ class BodyViewer3D extends StatefulWidget {
   final double height;
 
   /// The corner tag, exactly as Figma draws it.
-  final String previewLabel;
+  final String? previewLabel;
 
   @override
   State<BodyViewer3D> createState() => _BodyViewer3DState();
@@ -224,6 +242,13 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
   bool _loaded = false;
   bool _failed = false;
   int _attempt = 0;
+  int _reset = 0;
+
+  // Back to the front, framed as first shown (also undoes a drag or a zoom).
+  void _resetView() => setState(() {
+    _angle = BodyViewAngle.front;
+    _reset++;
+  });
 
   // The camera moves inside the live web view; only a model swap reloads.
   void _setAngle(BodyViewAngle angle) {
@@ -247,9 +272,9 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
 
     if (_failed) {
       return AppBanner(
-        message: 'The 3D body could not be shown on this device.',
+        message: context.l10n.yourBodyViewerFailed,
         tone: BannerTone.warn,
-        actionLabel: 'Retry',
+        actionLabel: context.l10n.yourBodyViewerRetry,
         onAction: _retry,
       );
     }
@@ -259,11 +284,13 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
     return Container(
       height: widget.height,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: colors.bgSurface,
-        border: Border.all(color: colors.lineHairline),
-        borderRadius: BorderRadius.circular(radii.xl),
-      ),
+      decoration: widget.flat
+          ? const BoxDecoration()
+          : BoxDecoration(
+              color: colors.bgSurface,
+              border: Border.all(color: colors.lineHairline),
+              borderRadius: BorderRadius.circular(radii.xl),
+            ),
       child: Column(
         children: <Widget>[
           Expanded(
@@ -278,6 +305,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                       modelSource: source,
                       environmentImage: widget.environmentImage,
                       angle: _angle,
+                      resetCount: _reset,
                       onLoaded: () {
                         if (mounted) setState(() => _loaded = true);
                       },
@@ -288,11 +316,12 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                   ),
                 ),
                 if (!_loaded) const BodyFigureSkeleton(),
-                Positioned(
+                PositionedDirectional(
                   top: AppSpaceTokens.s12,
-                  right: AppSpaceTokens.s14,
+                  end: AppSpaceTokens.s14,
                   child: AppBadge(
-                    label: widget.previewLabel,
+                    label:
+                        widget.previewLabel ?? context.l10n.yourBodyPreviewTag,
                     kind: AppBadgeKind.preview3d,
                   ),
                 ),
@@ -306,30 +335,35 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
               AppSpaceTokens.s12,
               AppSpaceTokens.s12,
             ),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpaceTokens.s8,
-              runSpacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                AppSegmentedControl<BodyViewAngle>(
-                  segments: <(BodyViewAngle, String)>[
-                    for (final angle in BodyViewAngle.values)
-                      (angle, angle.label),
-                  ],
-                  selected: _angle,
-                  onChanged: _setAngle,
-                ),
-                if (rings != null)
-                  AppChip(
-                    label: 'Measurement Rings',
-                    selected: _rings,
-                    onPressed: () => setState(() {
-                      _rings = !_rings;
-                      _loaded = false;
-                    }),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  AppSegmentedControl<BodyViewAngle>(
+                    segments: <(BodyViewAngle, String)>[
+                      for (final angle in BodyViewAngle.values)
+                        (angle, angle.label(context.l10n)),
+                    ],
+                    selected: _angle,
+                    onChanged: _setAngle,
                   ),
-              ],
+                  AppChip(
+                    label: context.l10n.yourBodyResetView,
+                    onPressed: _resetView,
+                  ),
+                  if (rings != null)
+                    AppChip(
+                      label: context.l10n.copy005,
+                      selected: _rings,
+                      onPressed: () => setState(() {
+                        _rings = !_rings;
+                        _loaded = false;
+                      }),
+                    ),
+                ],
+              ),
             ),
           ),
         ],

@@ -10,6 +10,9 @@ enum NotificationKind {
   follow('follow'),
   statusChange('status_change'),
   payout('payout'),
+
+  /// Stripe turned a designer's payouts on: the row opens the payout screen.
+  payoutReady('payout_ready'),
   storyReply('story_reply'),
   eventReminder('event_reminder'),
   liveStarted('live_started'),
@@ -21,6 +24,11 @@ enum NotificationKind {
   parentConsentApproved('parent_consent_approved'),
   parentConsentDeclined('parent_consent_declined'),
   parentConsentExpired('parent_consent_expired'),
+
+  /// A designer asked to see the person's measurements, or stopped reading
+  /// them: the row opens Measurement Sharing (R5).
+  measurementShareRequest('measurement_share_request'),
+  measurementShareRevoked('measurement_share_revoked'),
 
   /// What staff decided on a report the person filed (Report Sent's "let
   /// you know what we decide").
@@ -50,9 +58,12 @@ enum NotificationKind {
     NotificationKind.adReview ||
     NotificationKind.adBudgetUsed ||
     NotificationKind.adEnded ||
+    NotificationKind.payoutReady ||
     NotificationKind.parentConsentApproved ||
     NotificationKind.parentConsentDeclined ||
     NotificationKind.parentConsentExpired ||
+    NotificationKind.measurementShareRequest ||
+    NotificationKind.measurementShareRevoked ||
     NotificationKind.reportUpdate => false,
   };
 

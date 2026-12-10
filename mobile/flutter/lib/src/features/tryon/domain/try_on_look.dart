@@ -1,4 +1,6 @@
 import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
+import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:flutter/foundation.dart';
 
 /// The garment colours the design binds to variables (Figma `garment/*`).
@@ -59,6 +61,8 @@ class TryOnLook {
     this.renderUrl,
     this.savedFabricId,
     this.savedColourId,
+    this.garment3d,
+    this.render,
   });
 
   /// The post this look belongs to; the order request is made against it.
@@ -94,31 +98,26 @@ class TryOnLook {
   final String? savedFabricId;
   final String? savedColourId;
 
-  /// The fabric shown first: the saved one while the look still offers it,
-  /// else the first.
+  /// The 3D garment, null until the API has started making one.
+  final Garment3d? garment3d;
+
+  /// The shopper's last photo-realistic picture of this look, null when none
+  /// has been made.
+  final TryOnRender? render;
+
+  /// The fabric the order request starts from: the saved one while the look
+  /// still offers it, else the first.
   String? get initialFabricId => fabrics.any((f) => f.id == savedFabricId)
       ? savedFabricId
       : fabrics.firstOrNull?.id;
 
-  /// The colour shown first, on the same rule.
+  /// The colour the order request starts from, on the same rule.
   String? get initialColourId => colours.any((c) => c.id == savedColourId)
       ? savedColourId
       : colours.firstOrNull?.id;
 
-  /// Whether the look offers a fabric or colour to choose (and so to save).
-  bool get hasOptions => fabrics.isNotEmpty || colours.isNotEmpty;
-
-  /// Whether Try On draws the draped render: the server serves renders
-  /// ([rendersServed], its `try_on_render` capability) and this look has one.
-  bool drawsRender({required bool rendersServed}) =>
-      rendersServed && renderUrl != null;
-
-  /// Whether Try On has anything for this look: the render, a fit point to
-  /// read against the body, or a fabric or colour to choose.
-  bool offersTryOn({required bool rendersServed}) =>
-      drawsRender(rendersServed: rendersServed) ||
-      fitPoints.isNotEmpty ||
-      hasOptions;
+  /// Whether the 3D garment is ready, which is when Try On is on.
+  bool get isTryable => garment3d?.isReady ?? false;
 }
 
 /// One fit read-out: the customer's measurement at a region and whether the
@@ -134,19 +133,4 @@ class TryOnReadout {
   final BodyRegion region;
   final double bodyCm;
   final FitVerdict fit;
-}
-
-/// The Try On screen's content: the look with the fit read against the body.
-/// [body] is null before the customer has a scan.
-@immutable
-class TryOnData {
-  const TryOnData({
-    required this.look,
-    required this.body,
-    required this.readouts,
-  });
-
-  final TryOnLook look;
-  final BodyProfile? body;
-  final List<TryOnReadout> readouts;
 }

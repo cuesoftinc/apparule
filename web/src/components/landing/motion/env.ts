@@ -1,11 +1,10 @@
 // What the visitor's device allows. Read at event time so a changed setting
-// (Reduce Motion toggled, a mouse plugged in) takes effect without a reload.
+// (Reduce Motion toggled, a slow connection) takes effect without a reload.
 // "off" is for tests and screenshot tools: `<html data-ln-motion="off">` (set
-// before the page loads, so the stylesheet stops the entrance too) or `?motion=off`.
+// before the page loads) or `?motion=off`.
 export type MotionMode = "on" | "reduced" | "off";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
-const FINE_HOVER = "(hover: hover) and (pointer: fine)";
 
 function matches(query: string): boolean {
   return typeof window.matchMedia === "function"
@@ -25,11 +24,6 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && matches(REDUCED);
 }
 
-/** A mouse or trackpad that can hover (tilt needs one). */
-export function hasFineHover(): boolean {
-  return typeof window !== "undefined" && matches(FINE_HOVER);
-}
-
 export function motionMode(): MotionMode {
   if (!supportsMotion()) return "off";
   if (
@@ -40,9 +34,22 @@ export function motionMode(): MotionMode {
   return prefersReducedMotion() ? "reduced" : "on";
 }
 
-/** Pointer-driven effects (tilt): fine hover and no Reduce Motion. */
-export function canPointerMotion(): boolean {
-  return motionMode() === "on" && hasFineHover();
+interface NetworkInformation {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+/** Save-Data, or a 2g or 3g connection (§1.5): recordings and scenes wait for a press. */
+export function slowConnection(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const connection = (
+    navigator as Navigator & { connection?: NetworkInformation }
+  ).connection;
+  if (!connection) return false;
+  return (
+    connection.saveData === true ||
+    /^(slow-2g|2g|3g)$/.test(connection.effectiveType ?? "")
+  );
 }
 
 /** Calls `onChange` when Reduce Motion flips; returns the disposer. */

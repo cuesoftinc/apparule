@@ -6,6 +6,7 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
@@ -23,15 +24,22 @@ import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
+import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
+import 'package:apparule/src/features/orders/presentation/order_currency_note.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
+import 'package:apparule/src/features/orders/presentation/shipping_edit_sheets.dart';
+import 'package:apparule/src/features/orders/presentation/shipping_widgets.dart';
+import 'package:apparule/src/features/reviews/presentation/order_review_section.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -129,6 +137,9 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
   /// scrolls the dispute section on stage.
   final GlobalKey _disputeSectionKey = GlobalKey();
 
+  /// R48: the deployment has no carrier, so the order pays without shipping.
+  bool _shippingOff = false;
+
   Order get _order => widget.state.order;
 
   OrderDetailViewModel get _viewModel =>
@@ -174,10 +185,101 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
     }
   }
 
+  /// The designer corrects the parcel and the customs lines until the label
+  /// is on its way.
+  static bool _shippingEditable(Order order) {
+    const shipment = <ShipmentStatus>{
+      ShipmentStatus.quoted,
+      ShipmentStatus.selected,
+      ShipmentStatus.labelCreated,
+    };
+    const statuses = <OrderStatus>{
+      OrderStatus.requested,
+      OrderStatus.quoted,
+      OrderStatus.paid,
+      OrderStatus.inProgress,
+    };
+    final shipping = order.shipping;
+    return shipping != null &&
+        shipment.contains(shipping.status) &&
+        statuses.contains(order.status);
+  }
+
+  Future<void> _editParcel() async {
+    final parcel = _order.shipping?.parcel;
+    if (parcel == null) return;
+    final garments = await ref.read(orderRepositoryProvider).shippingGarments();
+    if (!mounted) return;
+    await showParcelSheet(
+      context,
+      parcel: parcel,
+      garments: garments,
+      onSave: _viewModel.setShippingParcel,
+    );
+  }
+
+  Future<void> _editCustoms() async {
+    final shipping = _order.shipping;
+    if (shipping == null) return;
+    final garments = await ref.read(orderRepositoryProvider).shippingGarments();
+    if (!mounted) return;
+    await showCustomsSheet(
+      context,
+      items: shipping.customs,
+      currency: _order.currency,
+      garments: garments,
+      onSave: _viewModel.setShippingCustoms,
+    );
+  }
+
+  /// The shopper corrects the delivery address a country rejected.
+  Future<void> _fixAddress() async {
+    final l10n = context.l10n;
+    final d = _order.delivery;
+    await showAddressSheet(
+      context,
+      title: l10n.shippingDeliverySheetTitle,
+      contactLabel: l10n.requestRecipientName,
+      footer: l10n.requestDeliveryFooter,
+      initial: d == null
+          ? null
+          : ShippingAddress(
+              name: d.recipientName,
+              phone: d.phone,
+              line1: d.line1,
+              city: d.city,
+              state: d.state,
+              postalCode: d.postalCode,
+              country: d.country,
+            ),
+      onSave: (a) async {
+        await _viewModel.updateDelivery(
+          DeliveryAddress(
+            recipientName: a.name,
+            phone: a.phone,
+            line1: a.line1,
+            city: a.city,
+            state: a.state,
+            postalCode: a.postalCode,
+            country: a.country,
+          ),
+        );
+        return a;
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
     final order = state.order;
+    // A quoted order pays once its shipping is chosen, unless the
+    // deployment has no carrier.
+    final needsShipping =
+        order.viewerRole == OrderRole.customer &&
+        order.status == OrderStatus.quoted &&
+        !_shippingOff;
+    final shippingChosen = order.shipping?.selected != null;
     final paymentState = state.paying
         ? PaymentBoxState.paying
         : _paymentStateOf(order);
@@ -197,16 +299,71 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
             ),
             children: <Widget>[
               _SummaryCard(order: order),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpaceTokens.s16),
               _Timeline(order: order),
+              if (order.shipping?.trackingNumber != null) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s16),
+                AppSectionLabel(context.l10n.trackingHeading),
+                const SizedBox(height: AppSpaceTokens.s12),
+                TrackingTimeline(shipping: order.shipping!),
+              ],
+              if (needsShipping) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s16),
+                ShippingSection(
+                  order: order,
+                  onQuote: _viewModel.quoteShipping,
+                  onSelect: _viewModel.selectShipping,
+                  onFixAddress: _fixAddress,
+                  onOff: () {
+                    if (mounted) setState(() => _shippingOff = true);
+                  },
+                ),
+              ],
+              if (order.viewerRole == OrderRole.designer &&
+                  const <OrderStatus>{
+                    OrderStatus.requested,
+                    OrderStatus.quoted,
+                    OrderStatus.paid,
+                    OrderStatus.inProgress,
+                  }.contains(order.status)) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s16),
+                const PickupAddressCard(),
+              ],
+              if (order.viewerRole == OrderRole.designer &&
+                  order.shipping != null) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s16),
+                ShippingDetails(
+                  order: order,
+                  onEditParcel: _shippingEditable(order)
+                      ? () => unawaited(_editParcel())
+                      : null,
+                  onEditCustoms: _shippingEditable(order)
+                      ? () => unawaited(_editCustoms())
+                      : null,
+                ),
+              ],
               if (paymentState case final paymentState?) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
+                if (paymentState == PaymentBoxState.quoted &&
+                    order.viewerRole == OrderRole.customer &&
+                    order.quoteCents != null)
+                  OrderCurrencyNote(
+                    cents: order.quoteCents!,
+                    currency: order.currency,
+                    showConverted: false,
+                    showCharge: true,
+                  ),
                 PaymentBox(
                   state: paymentState,
                   role: order.viewerRole == OrderRole.designer
                       ? PaymentRole.designer
                       : PaymentRole.customer,
-                  quoteCents: order.quoteCents ?? 0,
+                  quoteCents:
+                      (order.quoteCents ?? 0) +
+                      (order.viewerRole == OrderRole.customer &&
+                              order.status == OrderStatus.quoted
+                          ? (order.shipping?.selected?.totalCents ?? 0)
+                          : 0),
                   currency: order.currency,
                   // MI-15 (D64): the explainer expands on the just-paid
                   // moment only — never on every re-entry to a paid order.
@@ -214,7 +371,9 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                       state.justPaid &&
                       paymentState == PaymentBoxState.escrowHeld &&
                       order.viewerRole == OrderRole.customer,
-                  onPay: order.viewerRole == OrderRole.customer
+                  onPay:
+                      order.viewerRole == OrderRole.customer &&
+                          !(needsShipping && !shippingChosen)
                       ? () => unawaited(
                           runAction(
                             context,
@@ -226,21 +385,23 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                   onAction: (_) => unawaited(_onPaymentAction(paymentState)),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpaceTokens.s16),
               _SnapshotCard(order: order),
               // D43: the decline reason / open dispute surface to the
               // counterparty (web OrderDetailView parity).
               if (order.declineReason case final reason?) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 _DeclinedNote(reason: reason, note: order.declineNote),
               ],
               if (order.dispute case final dispute?) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 _DisputeNote(key: _disputeSectionKey, dispute: dispute),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpaceTokens.s16),
               _Actions(order: order, viewModel: _viewModel),
-              if (state.messages.isNotEmpty) const SizedBox(height: 8),
+              OrderReviewSection(order: order),
+              if (state.messages.isNotEmpty)
+                const SizedBox(height: AppSpaceTokens.s8),
               for (final entry in state.messages)
                 _MessageBubble(
                   entry: entry,
@@ -253,9 +414,9 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               // the scripted reply is held back.
               if (state.typing)
                 const Padding(
-                  padding: EdgeInsets.only(top: 12),
+                  padding: EdgeInsets.only(top: AppSpaceTokens.s12),
                   child: Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: TypingBubble(),
                   ),
                 ),
@@ -399,7 +560,9 @@ class _SummaryCard extends StatelessWidget {
                   onPressed: () => PublicProfileRoute(
                     username: counterpartyUsername,
                   ).push<void>(context),
-                  semanticLabel: 'View $counterpartyUsername profile',
+                  semanticLabel: context.l10n.feedViewProfile(
+                    counterpartyUsername,
+                  ),
                   excludeSemantics: true,
                   builder: (context, state) => Text(
                     counterparty,
@@ -410,6 +573,26 @@ class _SummaryCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (order.fabric.isNotEmpty ||
+                    order.colour.isNotEmpty ||
+                    order.targetDate != null) ...<Widget>[
+                  const SizedBox(height: AppSpaceTokens.s2),
+                  Text(
+                    <String>[
+                      if (order.fabric.isNotEmpty) order.fabric,
+                      if (order.colour.isNotEmpty) order.colour,
+                      if (order.targetDate case final date?)
+                        l10n.orderNeededBy(
+                          DateFormat.yMMMd(
+                            Localizations.localeOf(context).toLanguageTag(),
+                          ).format(date),
+                        ),
+                    ].join(' · '),
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
                 if (order.displayAmountCents case final amount?) ...<Widget>[
                   const SizedBox(height: AppSpaceTokens.s4),
                   Text(
@@ -421,6 +604,7 @@ class _SummaryCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  OrderCurrencyNote(cents: amount, currency: order.currency),
                 ],
               ],
             ),
@@ -649,7 +833,7 @@ class _SnapshotCard extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        humanizeMeasureName(measurement.name),
+                        humanizeMeasureName(measurement.name, context.l10n),
                         style: typography.body.copyWith(
                           color: colors.textSecondary,
                         ),
@@ -759,7 +943,10 @@ class _Actions extends StatelessWidget {
   /// D10: mark shipped through the ship sheet — tracking is optional but
   /// finally ENTERABLE (web ShipSheet parity).
   Future<void> _ship(BuildContext context) async {
-    final result = await showShipSheet(context);
+    final result = await showShipSheet(
+      context,
+      labelAuto: order.shipping?.selected != null,
+    );
     if (result != null && context.mounted) {
       await runAction(context, () => viewModel.ship(tracking: result.tracking));
     }
@@ -855,7 +1042,7 @@ class _Actions extends StatelessWidget {
           ),
         if (disputable)
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Button(
               label: l10n.orderSomethingWrong,
               kind: ButtonKind.ghost,
@@ -1017,7 +1204,7 @@ class _ComposerState extends State<_Composer> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpaceTokens.s20,
             AppSpaceTokens.s8,
             AppSpaceTokens.s12,

@@ -2,14 +2,16 @@
 
 // Estimate Card (Figma): the reach, the impressions and the total a budget
 // buys, with the rate it is worked out at.
+import { Pressable } from "@/components/ui/Pressable";
 import type { EstimateState } from "@/controllers/use-ad-draft";
 import { formatMoney } from "@/lib/format";
-import { Bone } from "./AdsSkeleton";
+import { Bone } from "@/components/ui/Skeleton";
 import {
   formatAmountPlain,
   formatImpressions,
   formatReach,
 } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 function midpoint(low: number, high: number): number {
   return Math.round((low + high) / 2);
@@ -36,6 +38,7 @@ export function EstimateCard({
   extending?: boolean;
   onRetry?: () => void;
 }) {
+  const t = useT();
   const loading = state.status === "idle" || state.status === "loading";
   const total = totalMinor ?? budgetMinor ?? 0;
 
@@ -71,14 +74,14 @@ export function EstimateCard({
         id="estimate-heading"
         className="text-caption font-semibold text-text"
       >
-        Estimate
+        {t("Estimate")}
       </h3>
       {loading ? (
         <div
           role="status"
           aria-busy="true"
-          aria-label="Estimating"
-          className="mt-3 grid grid-cols-3 gap-2 px-3"
+          aria-label={t("Estimating")}
+          className="mt-3 grid grid-cols-3 gap-2 px-3 md:px-0"
         >
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex flex-col gap-2">
@@ -88,21 +91,21 @@ export function EstimateCard({
           ))}
         </div>
       ) : (
-        <dl className="mt-3 grid grid-cols-3 gap-2 px-3">
+        <dl className="mt-3 grid grid-cols-3 gap-2 px-3 md:px-0">
           <div>
-            <dt className="text-caption text-text-2">Reach</dt>
+            <dt className="text-caption text-text-2">{t("Reach")}</dt>
             <dd className="tnum font-display text-title font-semibold text-text">
               {reach}
             </dd>
           </div>
           <div>
-            <dt className="text-caption text-text-2">Impressions</dt>
+            <dt className="text-caption text-text-2">{t("Impressions")}</dt>
             <dd className="tnum font-display text-title font-semibold text-text">
               {impressions}
             </dd>
           </div>
           <div>
-            <dt className="text-caption text-text-2">Total</dt>
+            <dt className="text-caption text-text-2">{t("Total")}</dt>
             <dd className="tnum font-display text-title font-semibold text-text">
               {formatMoney(total, currency)}
             </dd>
@@ -122,20 +125,20 @@ export function EstimateCard({
           {state.status === "error" && onRetry ? (
             <>
               {" "}
-              <button
+              <Pressable
                 type="button"
                 onClick={onRetry}
                 className="cursor-pointer font-semibold underline"
               >
-                Try again
-              </button>
+                {t("Try Again")}
+              </Pressable>
             </>
           ) : null}
         </p>
       ) : null}
       {state.status === "too_low" ? (
         <span className="sr-only">
-          Minimum {formatAmountPlain(state.minBudgetMinor, currency)}
+          {t("Minimum")} {formatAmountPlain(state.minBudgetMinor, currency)}
         </span>
       ) : null}
     </section>

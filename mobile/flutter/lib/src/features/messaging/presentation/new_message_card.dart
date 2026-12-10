@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -299,7 +300,7 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
               AppSpaceTokens.s16,
               0,
             ),
-            child: _NameField(
+            child: LineField(
               label: l10n.newGroupName,
               controller: _name,
               enabled: !_working,
@@ -453,53 +454,36 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
   }
 }
 
-/// The Group Name field of New Group: a small label over the text and a
-/// hairline under it.
-class _NameField extends StatelessWidget {
-  const _NameField({
+/// A labelled single-line field (the Group Name of New Group, the Note of
+/// Send To): a small label over the text and a hairline under it.
+class LineField extends StatelessWidget {
+  const LineField({
     required this.label,
     required this.controller,
     required this.enabled,
     required this.onChanged,
+    this.hint,
+    this.maxLength = 64,
+    super.key,
   });
 
   final String label;
+  final String? hint;
+  final int maxLength;
   final TextEditingController controller;
   final bool enabled;
   final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    final ink = enabled ? colors.textPrimary : colors.textSecondary;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          label,
-          style: type.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
-        ),
-        TextField(
-          controller: controller,
-          enabled: enabled,
-          onChanged: onChanged,
-          maxLength: 64,
-          textCapitalization: TextCapitalization.words,
-          style: type.body.copyWith(color: ink),
-          cursorColor: colors.accentDefault,
-          decoration: const InputDecoration(
-            border: InputBorder.none,
-            counterText: '',
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s16),
-          ),
-        ),
-        ColoredBox(
-          color: colors.lineHairline,
-          child: const SizedBox(height: 1, width: double.infinity),
-        ),
-      ],
+    return AppTextField(
+      label: label,
+      controller: controller,
+      enabled: enabled,
+      onChanged: onChanged,
+      maxLength: maxLength,
+      textCapitalization: TextCapitalization.words,
+      hintText: hint,
     );
   }
 }

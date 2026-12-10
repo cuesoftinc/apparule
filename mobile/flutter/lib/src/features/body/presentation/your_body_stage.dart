@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/callout.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
@@ -136,6 +137,13 @@ class _YourBodyStageState extends State<YourBodyStage> {
   BodyViewAngle _angle = BodyViewAngle.front;
   bool _liveLoaded = false;
   bool _liveFailed = false;
+  int _reset = 0;
+
+  // Back to the front, framed as first shown (also undoes a drag or a zoom).
+  void _resetView() => setState(() {
+    _angle = BodyViewAngle.front;
+    _reset++;
+  });
 
   void _select(BodyViewAngle angle) {
     if (angle != _angle) setState(() => _angle = angle);
@@ -197,6 +205,7 @@ class _YourBodyStageState extends State<YourBodyStage> {
               modelSource: model,
               environmentImage: kBodyViewerHdriUrl,
               angle: _angle,
+              resetCount: _reset,
               onLoaded: () {
                 if (mounted) setState(() => _liveLoaded = true);
               },
@@ -208,6 +217,15 @@ class _YourBodyStageState extends State<YourBodyStage> {
             ),
           ),
           if (!_liveLoaded) const BodyFigureSkeleton(),
+          if (_liveLoaded)
+            PositionedDirectional(
+              top: AppSpaceTokens.s8,
+              end: AppSpaceTokens.s8,
+              child: AppChip(
+                label: l10n.yourBodyResetView,
+                onPressed: _resetView,
+              ),
+            ),
         ],
       ),
     );
@@ -216,8 +234,8 @@ class _YourBodyStageState extends State<YourBodyStage> {
   Widget _thumb(BuildContext context, BodyViewAngle angle, Offset origin) {
     final radii = Theme.of(context).extension<AppRadii>()!;
     final label = _label(context, angle);
-    return Positioned(
-      left: origin.dx,
+    return PositionedDirectional(
+      start: origin.dx,
       top: origin.dy,
       child: AppPressable(
         onPressed: () => _select(angle),
@@ -283,19 +301,19 @@ class _YourBodyStageState extends State<YourBodyStage> {
         clipBehavior: Clip.none,
         children: <Widget>[
           Positioned.fromRect(rect: spec.figure, child: _figure(context, spec)),
-          for (final leader in spec.leaders)
-            Positioned.fill(child: AppLeader(points: leader)),
+          for (var i = 0; i < spec.leaders.length; i++)
+            Positioned.fill(child: AppLeader(points: spec.leaders[i])),
           for (var i = 0; i < readouts.length; i++)
-            Positioned(
-              left: spec.statOrigins[i].dx,
+            PositionedDirectional(
+              start: spec.statOrigins[i].dx,
               top: spec.statOrigins[i].dy,
               child: AppStat(
                 label: _regionLabel(context, readouts[i].region),
                 value: formatCm(readouts[i].cm),
               ),
             ),
-          Positioned(
-            left: spec.tagLeft,
+          PositionedDirectional(
+            start: spec.tagLeft,
             top: AppSpaceTokens.s12 + 1,
             child: AppBadge(
               label: l10n.yourBodyPreviewTag,
@@ -304,8 +322,8 @@ class _YourBodyStageState extends State<YourBodyStage> {
           ),
           for (var i = 0; i < others.length; i++)
             _thumb(context, others[i], spec.thumbOrigins[i]),
-          Positioned(
-            left: spec.switchOrigin.dx,
+          PositionedDirectional(
+            start: spec.switchOrigin.dx,
             top: spec.switchOrigin.dy,
             child: AppSegmentedControl<BodyViewAngle>(
               segments: <(BodyViewAngle, String)>[

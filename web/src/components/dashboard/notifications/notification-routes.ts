@@ -1,6 +1,6 @@
 // The one kind-to-destination map of the Notifications page (the mobile
 // app's notificationRoute): likes and comments open the post, quotes and
-// status changes the order, payouts the earnings, follows the follower, a
+// status changes the order, payouts the earnings, payouts turning on the payout settings, follows the follower, a
 // parent or guardian's answer (or an expired link) Parent Approval, and a
 // report decision the support page (the rules it was read against and where
 // to follow up).
@@ -16,10 +16,13 @@ export function postOf(n: Notification): string | null {
     case "quote":
     case "status_change":
     case "payout":
+    case "payout_ready":
     case "follow":
     case "parent_consent_approved":
     case "parent_consent_declined":
     case "parent_consent_expired":
+    case "measurement_share_request":
+    case "measurement_share_revoked":
     case "report_update":
       return null;
   }
@@ -33,6 +36,8 @@ export function routeOf(n: Notification): string {
       return `/dashboard/orders/${n.payload_ref}`;
     case "payout":
       return "/dashboard/earnings";
+    case "payout_ready":
+      return "/dashboard/settings/payout";
     case "follow":
       return n.actor ? `/dashboard/${n.actor.username}` : "/dashboard";
     case "like":
@@ -42,6 +47,9 @@ export function routeOf(n: Notification): string {
     case "parent_consent_declined":
     case "parent_consent_expired":
       return PARENT_APPROVAL_HREF;
+    case "measurement_share_request":
+    case "measurement_share_revoked":
+      return "/dashboard/settings/measurement-sharing";
     case "report_update":
       return SUPPORT_HREF;
   }

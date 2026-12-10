@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
@@ -40,9 +41,7 @@ void main() {
     final phone = size.size.width < 600;
     for (final scale in <double>[1, 2]) {
       group('${size.name} at ${scale}x text', () {
-        testWidgets("a person's stories: a 9:16 card, no rail", (
-          tester,
-        ) async {
+        testWidgets("a person's stories: a 9:16 card, no rail", (tester) async {
           await _open(tester, size.size, '/stories/sartoria.marchetti', scale);
           expect(find.byType(StoryViewerScreen), findsOneWidget);
           expect(find.byType(StoryPlayer), findsOneWidget);
@@ -56,7 +55,12 @@ void main() {
               rect.width / (rect.height - StoryCard.replyBlock),
               closeTo(9 / 16, 0.002),
             );
-            expect(rect.center.dx, closeTo(size.size.width / 2, 1));
+            // Inside the margins: the row of people moves so its ends meet
+            // the margins (StoryCard.stripShift).
+            final w = size.size.width;
+            final margin = AdaptiveMetrics.pageMargin(w);
+            expect(rect.left, greaterThanOrEqualTo(margin - 1));
+            expect(rect.right, lessThanOrEqualTo(w - margin + 1));
             expect(rect.top, greaterThan(0));
             expect(rect.bottom, lessThanOrEqualTo(size.size.height));
           }

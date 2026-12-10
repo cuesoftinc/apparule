@@ -12,7 +12,8 @@ export type TargetKind =
   | "reel"
   | "ad_creative"
   | "event_cover"
-  | "live_cover";
+  | "live_cover"
+  | "sketch";
 
 export interface TicketClaims {
   kid: string;
@@ -38,6 +39,7 @@ const KINDS: readonly string[] = [
   "ad_creative",
   "event_cover",
   "live_cover",
+  "sketch",
 ];
 const POSES: readonly string[] = ["front", "side"];
 

@@ -1,0 +1,224 @@
+"""Reading a design off pictures: the prompt, the parsing and the checks of the model's answer. The model is a fake callable.
+
+Needs numpy, scipy, Pillow and pygltflib (the tryon venv): the checks are `tryon.post3d.check_design`."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+pytest.importorskip("numpy")
+pytest.importorskip("scipy")
+pytest.importorskip("pygltflib")
+
+from worker.design import NO_GARMENT, UNREADABLE, DesignError, DesignReader, build_prompt, flat_schema, parse_reading  # noqa: E402
+
+TREE = {
+    "meta": {
+        "upper": {"v": None, "range": ["FittedShirt", "Shirt", None], "type": "select_null"},
+        "bottom": {"v": None, "range": ["PencilSkirt", "Pants", None], "type": "select_null"},
+    },
+    "shirt": {"length": {"v": 1.2, "range": [0.5, 3.5], "type": "float"}, "strapless": {"v": False, "range": [True, False], "type": "bool"}},
+    "pencil-skirt": {"length": {"v": 1.0, "range": [0.2, 3.6], "type": "float"}},
+}
+SCHEMA = flat_schema(TREE)
+GOOD = {
+    "garment": True,
+    "wearer": "female",
+    "base_colour": "#F0EBDE",
+    "summary": "Ivory gown",
+    "settings": {"meta.bottom": "PencilSkirt", "shirt.length": 1.0},
+    "floor_param": "pencil-skirt.length",
+    "hem_gap": 6,
+}
+
+
+def answer(**changes) -> str:
+    return "Here you go:\n```json\n" + json.dumps({**GOOD, **changes}) + "\n```"
+
+
+def test_the_flat_schema_names_every_leaf_by_its_path():
+    assert set(SCHEMA) == {"meta.upper", "meta.bottom", "shirt.length", "shirt.strapless", "pencil-skirt.length"}
+    assert SCHEMA["shirt.length"] == {"type": "float", "range": [0.5, 3.5], "default": 1.2}
+
+
+def test_the_prompt_lists_the_settings_and_the_hint():
+    prompt = build_prompt(SCHEMA, "male")
+    assert "shirt.length: float [0.5, 3.5] (default 1.2)" in prompt and "cut for a male" in prompt and '"garment": false' in prompt
+    assert "Say whom" in build_prompt(SCHEMA, None)
+
+
+def test_a_good_answer_becomes_a_reading_as_run_job_takes_it():
+    r = parse_reading(answer(), SCHEMA)
+    assert r == {
+        "design": {"settings": GOOD["settings"], "floor_param": "pencil-skirt.length", "hem_gap": 6.0},
+        "wearer": "female",
+        "base_colour": "#f0ebde",
+        "summary": "Ivory gown",
+    }
+
+
+def test_the_designers_hint_wins_over_the_models_guess():
+    assert parse_reading(answer(wearer="female"), SCHEMA, "male")["wearer"] == "male"
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("I cannot see a garment", UNREADABLE),
+        ("{not json}", UNREADABLE),
+        ('{"garment": false}', NO_GARMENT),
+        (answer(settings={}), NO_GARMENT),
+        (answer(settings={"meta.upper": "Cape"}), "not usable"),
+        (answer(settings={"shirt.length": 9, "meta.upper": "Shirt"}), "outside"),
+        (answer(settings={"nope": 1, "meta.upper": "Shirt"}), "unknown parameter nope"),
+        (answer(wearer="child"), "whom"),
+        (answer(base_colour="red"), "colour"),
+        (answer(floor_param="shirt.strapless"), "hem length"),
+    ],
+)
+def test_an_unusable_answer_fails_with_plain_words(text, reason):
+    with pytest.raises(DesignError, match=reason):
+        parse_reading(text, SCHEMA)
+
+
+def test_a_missing_or_silly_hem_gap_falls_back_to_the_default():
+    assert parse_reading(answer(hem_gap=500), SCHEMA)["design"]["hem_gap"] == 8.0
+    assert parse_reading(json.dumps({k: v for k, v in GOOD.items() if k != "hem_gap"}), SCHEMA)["design"]["hem_gap"] == 8.0
+
+
+def test_the_reader_sends_the_pictures_with_their_media_types(tmp_path):
+    jpeg, png = tmp_path / "0.img", tmp_path / "1.png"
+    jpeg.write_bytes(b"\xff\xd8\xff\xe0jpeg")
+    png.write_bytes(b"\x89PNG\r\n\x1a\nrest")
+    seen = {}
+
+    def vision(prompt, pictures):
+        seen.update(prompt=prompt, pictures=pictures)
+        return answer()
+
+    reading = DesignReader(vision, SCHEMA, max_images=2)([jpeg, png, jpeg], "female")
+    assert [mt for mt, _ in seen["pictures"]] == ["image/jpeg", "image/png"] and "cut for a female" in seen["prompt"]
+    assert reading["wearer"] == "female"
+
+
+def test_claude_goes_through_vertex_when_a_project_and_region_are_set_and_through_the_key_otherwise(monkeypatch):
+    import sys
+    import types
+
+    from worker.config import VisionConfig
+    from worker.design import anthropic_vision
+
+    made = []
+
+    class Reply:
+        content = [types.SimpleNamespace(type="text", text="ok")]
+
+    def client(kind):
+        class C:
+            def __init__(self, **kw):
+                made.append((kind, kw))
+                self.messages = types.SimpleNamespace(create=lambda **k: made.append((kind, "model", k["model"])) or Reply())
+
+        return C
+
+    fake = types.SimpleNamespace(Anthropic=client("api"), AnthropicVertex=client("vertex"))
+    monkeypatch.setitem(sys.modules, "anthropic", fake)
+    assert anthropic_vision(VisionConfig(vertex_project="p", vertex_region="global"))("hi", [("image/png", b"x")]) == "ok"
+    assert made[0] == ("vertex", {"project_id": "p", "region": "global", "timeout": 120.0, "max_retries": 2})
+    assert made[1] == ("vertex", "model", "claude-sonnet-5-5")
+    made.clear()
+    for cfg in (VisionConfig(), VisionConfig(vertex_project="p"), VisionConfig(vertex_region="global")):
+        anthropic_vision(cfg)
+        assert made.pop() == ("api", {"timeout": 120.0, "max_retries": 2})
+
+
+def test_the_vertex_settings_come_from_the_environment():
+    from worker.config import Config
+
+    env = {"KAFKA_BROKERS": "k", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "x", "ANTHROPIC_VERTEX_PROJECT_ID": "proj", "CLOUD_ML_REGION": "global"}
+    vision = Config.from_env(env).vision
+    assert (vision.vertex_project, vision.vertex_region) == ("proj", "global")
+    assert Config.from_env({k: v for k, v in env.items() if k not in ("CLOUD_ML_REGION", "ANTHROPIC_VERTEX_PROJECT_ID")}).vision.vertex_project == ""
+
+
+def _chain_reader(gemini_text, claude_text, claude_calls):
+    from worker.llm import GeminiThenClaude
+
+    def claude(prompt, pictures, timeout):
+        claude_calls.append(timeout)
+        return claude_text
+
+    return DesignReader(GeminiThenClaude(lambda p, pics, t: gemini_text, claude), SCHEMA)
+
+
+def test_a_gemini_reading_that_is_a_usable_design_is_kept(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    claude_calls = []
+    reading = _chain_reader(answer(), "unused", claude_calls)([img], None)
+    assert reading["summary"] == "Ivory gown" and claude_calls == []
+
+
+def test_a_gemini_reading_that_is_not_a_design_goes_to_claude(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    claude_calls = []
+    bad_values = [answer(settings={"shirt.length": 99}), "I think it is a gown.", answer(base_colour="ivory")]
+    for bad in bad_values:
+        claude_calls.clear()
+        reading = _chain_reader(bad, answer(summary="From Claude"), claude_calls)([img], None)
+        assert reading["summary"] == "From Claude" and len(claude_calls) == 1
+
+
+def test_gemini_saying_there_is_no_garment_is_an_answer_and_claude_is_not_asked(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    claude_calls = []
+    with pytest.raises(DesignError, match="No garment"):
+        _chain_reader('{"garment": false}', answer(), claude_calls)([img], None)
+    assert claude_calls == []
+
+
+def test_when_both_models_give_a_bad_reading_the_error_is_claudes(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    with pytest.raises(DesignError, match="could not be read"):
+        _chain_reader("nope", "still nope", [])([img], None)
+
+
+def test_the_design_call_is_gemini_then_claude_and_the_settings_come_from_the_environment(monkeypatch):
+    import sys
+    import types
+
+    from worker.config import Config, VisionConfig
+    from worker.design import design_vision
+    from worker.llm import GeminiThenClaude
+
+    made = []
+    fake = types.SimpleNamespace(
+        Anthropic=lambda **kw: made.append(("api", kw)) or types.SimpleNamespace(messages=None),
+        AnthropicVertex=lambda **kw: made.append(("vertex", kw)) or types.SimpleNamespace(messages=None),
+    )
+    monkeypatch.setitem(sys.modules, "anthropic", fake)
+    both = design_vision(VisionConfig(), {"ANTHROPIC_API_KEY": "k"})
+    assert isinstance(both, GeminiThenClaude) and both._gemini.model == "gemini-3.1-flash-lite" and both._claude is not None
+    assert made.pop() == ("api", {"timeout": 120.0, "max_retries": 0})
+    assert design_vision(VisionConfig(), {})._claude is None
+    claude_only = design_vision(VisionConfig(gemini_model=""), {"ANTHROPIC_API_KEY": "k"})
+    assert claude_only._gemini is None and made.pop() == ("api", {"timeout": 120.0, "max_retries": 2})
+    with pytest.raises(ValueError, match="No model is set"):
+        design_vision(VisionConfig(gemini_model=""), {})
+    env = {
+        "KAFKA_BROKERS": "k",
+        "STORAGE_BUCKET": "b",
+        "STORAGE_PREFIX": "x",
+        "VISION_GEMINI_MODEL": "gemini-x",
+        "VISION_GEMINI_LOCATION": "us-central1",
+        "VISION_GEMINI_THINKING": "low",
+    }
+    vision = Config.from_env(env).vision
+    assert (vision.gemini_model, vision.gemini_location, vision.gemini_project, vision.gemini_thinking) == ("gemini-x", "us-central1", "", "low")
+    assert Config.from_env({**env, "VISION_GEMINI_MODEL": ""}).vision.gemini_model == ""
+    assert Config.from_env({k: v for k, v in env.items() if not k.startswith("VISION_")}).vision.gemini_model == "gemini-3.1-flash-lite"

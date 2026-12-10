@@ -16,12 +16,19 @@ beforeEach(() => {
 });
 
 describe("useGithubStars", () => {
-  it("resolves to the fetched count (count-up settles on the real value)", async () => {
+  it("shows the fetched count at its final value, never counting up (C85 §1.5)", async () => {
     stars.mockResolvedValue(1234);
-    const { result } = renderHook(() => useGithubStars());
+    const seen: (number | null)[] = [];
+    const { result } = renderHook(() => {
+      const value = useGithubStars();
+      seen.push(value);
+      return value;
+    });
     expect(result.current).toBeNull(); // neutral until the fetch lands
-    // the 800ms count-up settles on the real value (jsdom rAF is slow)
-    await waitFor(() => expect(result.current).toBe(1234), { timeout: 4000 });
+    await waitFor(() => expect(result.current).toBe(1234));
+    // nothing between the neutral label and the real count
+    expect(seen.filter((v) => v !== null && v !== 1234)).toEqual([]);
+    expect(seen.filter((v) => v !== null).length).toBeGreaterThan(0);
   });
 
   it("stays null on failure — the badge keeps its neutral Star label", async () => {
@@ -35,8 +42,8 @@ describe("useGithubStars", () => {
     stars.mockResolvedValue(77);
     const { result: a } = renderHook(() => useGithubStars());
     const { result: b } = renderHook(() => useGithubStars());
-    await waitFor(() => expect(a.current).toBe(77), { timeout: 4000 });
-    await waitFor(() => expect(b.current).toBe(77), { timeout: 4000 });
+    await waitFor(() => expect(a.current).toBe(77));
+    await waitFor(() => expect(b.current).toBe(77));
     expect(stars).toHaveBeenCalledTimes(1);
   });
 });

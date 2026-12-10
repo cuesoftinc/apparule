@@ -1,99 +1,69 @@
-// The one IntersectionObserver every reveal, section ground, counter and
-// parallax layer shares. It is created with the first element and
-// disconnected when the last one is released.
-export interface SeenEntry {
-  target: Element;
-  isIntersecting: boolean;
-  /** Position among the ranked elements that arrived in the same callback (reading order). */
-  rank: number;
-  /** How many ranked elements arrived in that callback. */
-  batch: number;
-}
-
-export interface SeenOptions {
-  /** Counts toward the stagger rank (sections and layers do not). */
-  ranked?: boolean;
-  /** Release after the first sighting. */
-  once?: boolean;
-}
-
-interface Watch {
-  handler: (entry: SeenEntry) => void;
-  ranked: boolean;
-  once: boolean;
-}
-
-// No inset: an element at the very end of the page can never scroll higher
-// than the bottom edge, so any inset would leave it hidden for good.
-const ROOT_MARGIN = "0px";
+// The one IntersectionObserver every reveal shares (§1.5): an element is
+// seen once its top crosses 88% of the viewport height. It is created with
+// the first element and disconnected when the last one is released. The last
+// stretch of the page can never scroll up to that line, so once the page is
+// scrolled to its end every element still waiting is seen.
+export const REVEAL_ROOT_MARGIN = "0px 0px -12% 0px";
+const END_SLACK_PX = 2;
 
 let observer: IntersectionObserver | null = null;
-const watches = new Map<Element, Set<Watch>>();
+const watches = new Map<Element, () => void>();
+let frame = 0;
 
-function deliver(entries: IntersectionObserverEntry[]) {
-  const ranked = entries
-    .filter(
-      (e) =>
-        e.isIntersecting &&
-        [...(watches.get(e.target) ?? [])].some((w) => w.ranked),
-    )
-    .sort(
-      (a, b) =>
-        Math.round(a.boundingClientRect.top / 24) -
-          Math.round(b.boundingClientRect.top / 24) ||
-        a.boundingClientRect.left - b.boundingClientRect.left,
-    );
-  for (const entry of entries) {
-    const rank = Math.max(ranked.indexOf(entry), 0);
-    for (const w of [...(watches.get(entry.target) ?? [])]) {
-      // the first callback reports every target, seen or not
-      if (w.once && !entry.isIntersecting) continue;
-      w.handler({
-        target: entry.target,
-        isIntersecting: entry.isIntersecting,
-        rank,
-        batch: ranked.length,
-      });
-      if (w.once && entry.isIntersecting) release(entry.target, w);
-    }
-  }
-}
-
-export function watch(
-  el: Element,
-  handler: Watch["handler"],
-  { ranked = true, once = true }: SeenOptions = {},
-): () => void {
-  if (typeof IntersectionObserver !== "function") return () => {};
-  observer ??= new IntersectionObserver(deliver, {
-    rootMargin: ROOT_MARGIN,
-    threshold: 0,
-  });
-  const entry: Watch = { handler, ranked, once };
-  let set = watches.get(el);
-  if (!set) {
-    set = new Set();
-    watches.set(el, set);
-    observer.observe(el);
-  }
-  set.add(entry);
-  return () => release(el, entry);
-}
-
-function release(el: Element, entry: Watch) {
-  const set = watches.get(el);
-  if (!set?.delete(entry)) return;
-  if (set.size === 0) {
-    watches.delete(el);
-    observer?.unobserve(el);
-  }
+function release(el: Element) {
+  if (!watches.delete(el)) return;
+  observer?.unobserve(el);
   if (watches.size === 0) {
     observer?.disconnect();
     observer = null;
+    window.removeEventListener("scroll", onScroll);
+    cancelAnimationFrame(frame);
+    frame = 0;
   }
 }
 
-/** Elements still watched (read by the tests). */
+function see(el: Element) {
+  const handler = watches.get(el);
+  release(el);
+  handler?.();
+}
+
+function atEnd(): boolean {
+  const root = document.documentElement;
+  return (
+    window.scrollY + window.innerHeight >= root.scrollHeight - END_SLACK_PX
+  );
+}
+
+function flushAtEnd() {
+  frame = 0;
+  if (!atEnd()) return;
+  for (const el of [...watches.keys()]) see(el);
+}
+
+function onScroll() {
+  if (frame === 0) frame = requestAnimationFrame(flushAtEnd);
+}
+
+/** Calls `onSeen` once, the first time [el] reaches the reveal line; returns the disposer. */
+export function watchOnce(el: Element, onSeen: () => void): () => void {
+  if (typeof IntersectionObserver !== "function") return () => {};
+  if (!observer) {
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting) see(entry.target);
+      },
+      { rootMargin: REVEAL_ROOT_MARGIN, threshold: 0 },
+    );
+    window.addEventListener("scroll", onScroll, { passive: true });
+  }
+  watches.set(el, onSeen);
+  observer.observe(el);
+  return () => release(el);
+}
+
+/** Elements still waiting (read by the tests). */
 export function watchedCount(): number {
   return watches.size;
 }

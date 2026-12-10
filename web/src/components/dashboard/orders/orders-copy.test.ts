@@ -63,6 +63,21 @@ describe("orders copy (Figma Web 06)", () => {
     });
   });
 
+  it("the shopper is told the payment is held until they receive the order", () => {
+    for (const status of ["paid", "in_progress", "shipped"] as const) {
+      expect(bannerFor(orderIn(status), "customer").line).toContain(
+        "Your payment is held until you receive your order",
+      );
+    }
+    expect(bannerFor(orderIn("disputed"), "customer").line).toContain(
+      "stays held",
+    );
+    expect(bannerFor(orderIn("paid"), "designer").line).toContain("held");
+    expect(bannerFor(orderIn("delivered"), "customer").line).toContain(
+      "How was your order",
+    );
+  });
+
   it("customer actions follow the lifecycle", () => {
     const labels = (status: (typeof ORDER_STATUSES)[number]) =>
       actionsFor(orderIn(status), "customer").map((a) => a.label);
@@ -70,7 +85,10 @@ describe("orders copy (Figma Web 06)", () => {
     expect(labels("quoted")).toEqual(["Pay ₦45,000", "Decline Quote"]);
     expect(labels("paid")).toEqual(["Message Designer"]);
     expect(labels("shipped")).toEqual(["Confirm Delivery", "Message Designer"]);
-    expect(labels("delivered")).toEqual(["Open a Dispute"]);
+    expect(labels("delivered")).toEqual(["Rate This Order"]);
+    expect(
+      actionsFor({ ...orderIn("delivered"), reviewed: true }, "customer"),
+    ).toEqual([]);
     expect(labels("disputed")).toEqual(["Message Support"]);
     expect(labels("refunded")).toEqual([]);
     expect(actionsFor(orderIn("quoted"), "customer")[0]?.primary).toBe(true);

@@ -3,6 +3,7 @@
 // module singleton shared by every test in this file — journeys build on
 // the seeded narrative in order.
 import { expect, test, type Page } from "@playwright/test";
+import { addPickup, chooseShipping } from "./shipping-choice";
 import { holdMockStore } from "./store-lock";
 
 holdMockStore();
@@ -175,8 +176,10 @@ test("B1 journey: like/save/follow → request stepper → order → quote → p
   );
   expect(quoteRes.status()).toBe(200);
 
-  // Customer pays → escrow-held (MI-15).
+  // Customer chooses a carrier rate, then pays → escrow-held (MI-15).
+  await addPickup(request, "maisonbisi");
   await page.reload();
+  await chooseShipping(page);
   await page.getByRole("button", { name: /^Pay ₦/ }).click();
   await expect(page.getByTestId("order-banner")).toContainText(
     "Payment received",

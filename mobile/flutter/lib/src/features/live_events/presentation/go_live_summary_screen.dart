@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -13,8 +15,10 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
@@ -100,6 +104,9 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final data = ref.watch(summaryProvider(widget.id));
+    if (LiveLayout.wide(context) && !data.hasError) {
+      return _wide(context, data.value);
+    }
     return LivePage(
       title: l10n.summaryTitle,
       onBack: _leave,
@@ -133,6 +140,49 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
   }
 
   void _leave() => const HomeRoute().go(context);
+
+  /// The summary across the iPad window: the stream's picture across the
+  /// top in portrait (all the height the totals leave) and down the left in
+  /// landscape, then the totals, the replay and Discard beside Post as Reel.
+  Widget _wide(BuildContext context, LiveSummaryData? value) {
+    final l10n = context.l10n;
+    final buttons = value != null
+        ? _actions(context, value.summary)
+        : <Widget>[
+            Button(
+              label: l10n.summaryPost,
+              kind: ButtonKind.secondary,
+              expand: true,
+              onPressed: null,
+            ),
+            Button(
+              label: l10n.summaryDiscard,
+              kind: ButtonKind.secondary,
+              expand: true,
+              onPressed: null,
+            ),
+          ];
+    return LiveMediaPage(
+      title: l10n.summaryTitle,
+      onBack: _leave,
+      contentMaxWidth: double.infinity,
+      media: value == null
+          ? const SizedBox.shrink()
+          : FocusPhoto(image: livePicture(value.stream.posterAsset)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (value == null)
+            const _SummarySkeleton(scrolls: false)
+          else
+            ..._contentChildren(context, value, wide: true),
+          const SizedBox(height: AppSpaceTokens.s24),
+          LiveActionPair(buttons: buttons.reversed.toList()),
+        ],
+      ),
+    );
+  }
 
   List<Widget> _actions(BuildContext context, LiveSummary summary) {
     final l10n = context.l10n;
@@ -178,14 +228,31 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
     }
   }
 
-  Widget _content(BuildContext context, LiveSummaryData data) {
+  Widget _content(BuildContext context, LiveSummaryData data) => ListView(
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s24,
+      ),
+    ),
+    children: _contentChildren(context, data),
+  );
+
+  List<Widget> _contentChildren(
+    BuildContext context,
+    LiveSummaryData data, {
+    bool wide = false,
+  }) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
     final s = data.summary;
     final stream = data.stream;
     Widget stat(String label, String value) => SizedBox(
-      width: 104,
+      width: wide ? null : 104,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -198,6 +265,14 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
         ],
       ),
     );
+    final stats = <Widget>[
+      stat(l10n.summaryViewers, formatCount(s.unique)),
+      stat(l10n.summaryPeak, formatCount(s.peak)),
+      stat(l10n.summaryTimeLive, liveDuration(s.durationSeconds)),
+      stat(l10n.summaryComments, formatCount(s.comments)),
+      stat(l10n.summaryHearts, formatCount(s.hearts)),
+      stat(l10n.summaryNewFollowers, formatCount(s.newFollowers)),
+    ];
     final waiting = _waitingForRecording(s);
     final busy = s.replay == ReplayState.processing || waiting;
     final replayText = switch (s.replay) {
@@ -208,77 +283,21 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
       ReplayState.none =>
         waiting ? l10n.summaryProcessing : l10n.summaryReplayNone,
     };
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s8,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s24,
-        ),
-      ),
-      children: <Widget>[
-        if (s.cut)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
-            child: Text(
-              l10n.summaryCutBody,
-              style: type.body.copyWith(color: colors.stateDanger),
-            ),
+    return <Widget>[
+      if (s.cut)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+          child: Text(
+            l10n.summaryCutBody,
+            style: type.body.copyWith(color: colors.stateDanger),
           ),
-        if (stream.hostName.isNotEmpty)
-          Row(
-            children: <Widget>[
-              Avatar(
-                name: stream.hostName,
-                image: livePicture(stream.hostAvatarAsset),
-              ),
-              const SizedBox(width: AppSpaceTokens.s12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      stream.hostName,
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      l10n.summaryMeta(stream.title, formatCount(s.unique)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(height: AppSpaceTokens.s24),
-        Wrap(
-          spacing: AppSpaceTokens.s16,
-          runSpacing: AppSpaceTokens.s24,
-          children: <Widget>[
-            stat(l10n.summaryViewers, formatCount(s.unique)),
-            stat(l10n.summaryPeak, formatCount(s.peak)),
-            stat(l10n.summaryTimeLive, liveDuration(s.durationSeconds)),
-            stat(l10n.summaryComments, formatCount(s.comments)),
-            stat(l10n.summaryHearts, formatCount(s.hearts)),
-            stat(l10n.summaryNewFollowers, formatCount(s.newFollowers)),
-          ],
         ),
-        const SizedBox(height: AppSpaceTokens.s32),
+      if (stream.hostName.isNotEmpty)
         Row(
           children: <Widget>[
-            SizedBox(
-              width: 56,
-              height: 72,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(context.appRadii.md),
-                child: AppPhoto(image: livePicture(stream.posterAsset)),
-              ),
+            Avatar(
+              name: stream.hostName,
+              image: livePicture(stream.hostAvatarAsset),
             ),
             const SizedBox(width: AppSpaceTokens.s12),
             Expanded(
@@ -286,52 +305,90 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    l10n.summaryReplay,
+                    stream.hostName,
                     style: type.bodyStrong.copyWith(color: colors.textPrimary),
                   ),
                   Text(
-                    replayText,
-                    style: type.caption.copyWith(
-                      color: s.replay == ReplayState.failed
-                          ? colors.stateDanger
-                          : colors.textSecondary,
-                    ),
+                    l10n.summaryMeta(stream.title, formatCount(s.unique)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.caption.copyWith(color: colors.textSecondary),
                   ),
-                  if (busy)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(
-                          context.appRadii.full,
-                        ),
-                        child: LinearProgressIndicator(
-                          value: context.reduceMotion ? 0.5 : null,
-                          minHeight: 4,
-                          color: colors.accentDefault,
-                          backgroundColor: colors.bgRaised,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
-            if (s.replay == ReplayState.failed)
-              Icon(AppIcons.alertCircle, color: colors.stateDanger),
           ],
         ),
-      ],
-    );
+      const SizedBox(height: AppSpaceTokens.s24),
+      if (wide)
+        // The iPad totals stand in three columns across the page.
+        LiveGrid(
+          columns: 3,
+          gap: AppSpaceTokens.s16,
+          runGap: AppSpaceTokens.s24,
+          children: stats,
+        )
+      else
+        Wrap(
+          spacing: AppSpaceTokens.s16,
+          runSpacing: AppSpaceTokens.s24,
+          children: stats,
+        ),
+      const SizedBox(height: AppSpaceTokens.s32),
+      Row(
+        children: <Widget>[
+          SizedBox(
+            width: 56,
+            height: 72,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(context.appRadii.md),
+              child: AppPhoto(image: livePicture(stream.posterAsset)),
+            ),
+          ),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  l10n.summaryReplay,
+                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                ),
+                Text(
+                  replayText,
+                  style: type.caption.copyWith(
+                    color: s.replay == ReplayState.failed
+                        ? colors.stateDanger
+                        : colors.textSecondary,
+                  ),
+                ),
+                if (busy)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+                    child: AppProgressBar(
+                      value: context.reduceMotion ? 0.5 : null,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (s.replay == ReplayState.failed)
+            Icon(AppIcons.alertCircle, color: colors.stateDanger),
+        ],
+      ),
+    ];
   }
 }
 
 class _SummarySkeleton extends StatelessWidget {
-  const _SummarySkeleton();
+  const _SummarySkeleton({this.scrolls = true});
+
+  /// False beside the iPad picture, where the page scrolls the copy.
+  final bool scrolls;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
+  Widget build(BuildContext context) {
+    final children = <Widget>[
       const Row(
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
@@ -364,6 +421,17 @@ class _SummarySkeleton extends StatelessWidget {
         builder: (context, box) =>
             LiveBar(width: box.maxWidth, height: 80, radius: 12),
       ),
-    ],
-  );
+    ];
+    if (!scrolls) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
+    }
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpaceTokens.s16),
+      children: children,
+    );
+  }
 }

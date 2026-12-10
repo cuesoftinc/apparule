@@ -1,15 +1,16 @@
 import 'dart:typed_data';
 
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/flip_unit_toggle.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/post_card.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
-import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
@@ -104,12 +105,17 @@ class MiRegistryEntry {
 /// lands them.
 final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
   MiRegistryEntry(
-    screen: 'shell tab bar',
-    mi: 'MI-16 unread dot on Messages',
-    primitive: AppTabBar,
+    screen: 'Home header',
+    mi: 'MI-16 unread dot on the messages icon',
+    primitive: AppIconButton,
     pump: (tester) async {
       await tester.pumpApp(
-        AppTabBar(active: AppTab.home, onSelect: (_) {}, messagesUnread: true),
+        AppIconButton(
+          icon: AppIcons.messages,
+          unreadDot: true,
+          semanticLabel: 'Messages',
+          onPressed: () {},
+        ),
       );
     },
   ),

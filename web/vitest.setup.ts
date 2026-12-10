@@ -74,3 +74,17 @@ for (const name of ["localStorage", "sessionStorage"] as const) {
     });
   }
 }
+
+// A server component asks `getT()` for the request's language; a test has no
+// request, so it reads English.
+vi.mock("@/i18n/server", async () => {
+  const { ENGLISH, keyForEnglish, render } = await import("@/i18n/messages");
+  return {
+    requestLocale: async () => "en",
+    getT:
+      async () => (text: string, args?: Record<string, string | number>) => {
+        const key = Object.hasOwn(ENGLISH, text) ? text : keyForEnglish(text);
+        return key === undefined ? text : render(ENGLISH[key], "en", args);
+      },
+  };
+});

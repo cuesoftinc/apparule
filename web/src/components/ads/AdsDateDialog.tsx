@@ -2,6 +2,9 @@
 
 // Select Dates (Figma): a designed month calendar in a centred dialog that
 // picks the first and the last day of the run. No native date control.
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   addMonths,
@@ -16,6 +19,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { addDaysYmd, parseYmd, ymd } from "./calendar-days";
+import { useT } from "@/i18n/I18nProvider";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 export const MAX_RUN_DAYS = 30;
@@ -35,6 +39,7 @@ function RangeCalendar({
   onCancel: () => void;
   onDone: () => void;
 }) {
+  const t = useT();
   const [month, setMonth] = useState(() => startOfMonth(parseYmd(start)));
   const days = eachDayOfInterval({
     start: startOfWeek(startOfMonth(month)),
@@ -48,29 +53,31 @@ function RangeCalendar({
       className="mx-auto w-[min(100%,300px)] rounded-card border border-border p-3"
     >
       <div className="mb-3 flex items-center justify-between">
-        <button
+        <IconButton
+          size="sm"
           type="button"
-          aria-label="Previous month"
+          aria-label={t("Previous month")}
           onClick={() => setMonth((m) => addMonths(m, -1))}
-          className="grid size-9 cursor-pointer place-items-center rounded-pill bg-raised text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          tone="raised"
         >
           <ChevronLeft size={18} aria-hidden />
-        </button>
+        </IconButton>
         <span className="text-body font-semibold text-text">
           {format(month, "MMMM yyyy")}
         </span>
-        <button
+        <IconButton
+          size="sm"
           type="button"
-          aria-label="Next month"
+          aria-label={t("Next month")}
           onClick={() => setMonth((m) => addMonths(m, 1))}
-          className="grid size-9 cursor-pointer place-items-center rounded-pill bg-raised text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          tone="raised"
         >
           <ChevronRight size={18} aria-hidden />
-        </button>
+        </IconButton>
       </div>
       <div
         role="grid"
-        aria-label="Choose the run dates"
+        aria-label={t("Choose the run dates")}
         className="grid grid-cols-7"
       >
         {WEEKDAYS.map((d, i) => (
@@ -98,11 +105,11 @@ function RangeCalendar({
               className={clsx(
                 "grid h-10 place-items-center",
                 inside && "bg-accent-tint",
-                isStart && end !== null && "rounded-l-pill bg-accent-tint",
-                isEnd && "rounded-r-pill bg-accent-tint",
+                isStart && end !== null && "rounded-s-pill bg-accent-tint",
+                isEnd && "rounded-e-pill bg-accent-tint",
               )}
             >
-              <button
+              <Pressable
                 type="button"
                 disabled={disabled}
                 aria-label={format(day, "d MMMM yyyy")}
@@ -122,27 +129,29 @@ function RangeCalendar({
                 )}
               >
                 {day.getDate()}
-              </button>
+              </Pressable>
             </span>
           );
         })}
       </div>
       <div className="mt-3 flex items-center justify-end gap-2">
-        <button
+        <Pressable
           type="button"
           onClick={onCancel}
           className="h-10 cursor-pointer rounded-card px-4 text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          Cancel
-        </button>
-        <button
+          {t("Cancel")}
+        </Pressable>
+        <Button
+          kind="primary"
+          size="md"
           type="button"
           onClick={onDone}
           disabled={end === null}
-          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+          className=""
         >
-          Done
-        </button>
+          {t("Done")}
+        </Button>
       </div>
     </div>
   );
@@ -164,11 +173,12 @@ export function AdsDateDialog({
   today: string;
   onApply: (start: string, end: string) => void;
 }) {
+  const t = useT();
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Select Dates"
+      title={t("Select Dates")}
       centered
     >
       {/* Remount on open so the picks start from the draft's dates. */}

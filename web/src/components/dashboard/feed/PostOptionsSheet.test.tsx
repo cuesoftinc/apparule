@@ -5,6 +5,11 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Post } from "@/models";
 import { ToastProvider } from "../toast-context";
+import {
+  announceModelTags,
+  useOnModelTags,
+  type ModelTagChange,
+} from "@/controllers/model-tag-events";
 import { PostOptionsSheet } from "./PostOptionsSheet";
 
 const fileReport = vi.fn();
@@ -14,6 +19,12 @@ vi.mock("@/models/repositories/moderation-repo", () => ({
     fileReport: (...a: unknown[]) => fileReport(...a),
     block: (...a: unknown[]) => block(...a),
   },
+}));
+const setTags = vi.fn();
+const listModels = vi.fn();
+vi.mock("@/models/repositories/models-repo", () => ({
+  modelsRepo: { list: (...a: unknown[]) => listModels(...a) },
+  modelTagsRepo: { set: (...a: unknown[]) => setTags(...a) },
 }));
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
@@ -62,21 +73,23 @@ function mountSheet(p: Post, onBlocked = vi.fn()) {
 beforeEach(() => {
   fileReport.mockReset().mockResolvedValue({ id: "r1" });
   block.mockReset().mockResolvedValue(undefined);
+  setTags.mockReset();
+  listModels.mockReset().mockResolvedValue({ items: [], next_cursor: null });
 });
 
 describe("PostOptionsSheet", () => {
   it("has no Report on your own post", () => {
     mountSheet(post("kiki.adeyemi"));
     expect(
-      screen.getByRole("menuitem", { name: "Copy link" }),
+      screen.getByRole("menuitem", { name: "Copy Link" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Report post" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Report Post" })).toBeNull();
   });
 
   it("reports someone else's post, and Block from Sent reaches the page with the post as its source", async () => {
     const onBlocked = mountSheet(post("amara.designs"));
     await userEvent.click(
-      screen.getByRole("menuitem", { name: "Report post" }),
+      screen.getByRole("menuitem", { name: "Report Post" }),
     );
     await userEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
     await userEvent.click(
@@ -98,5 +111,121 @@ describe("PostOptionsSheet", () => {
     expect(
       await screen.findByText("You blocked @amara.designs"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Send in Message", () => {
+  it("opens the Send To picker for this post", async () => {
+    const onSend = vi.fn();
+    const p = post("amara.designs");
+    render(
+      <ToastProvider>
+        <PostOptionsSheet
+          post={p}
+          onOpenChange={() => undefined}
+          onSend={onSend}
+        />
+      </ToastProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Send in Message" }),
+    );
+    expect(onSend).toHaveBeenCalledWith(p);
+  });
+
+  it("is absent where the screen has no picker", () => {
+    mountSheet(post("amara.designs"));
+    expect(
+      screen.queryByRole("menuitem", { name: "Send in Message" }),
+    ).toBeNull();
+  });
+});
+
+describe("Edit Tags", () => {
+  const tag = (username: string, name: string) => ({
+    id: `acc-${username}`,
+    username,
+    display_name: name,
+    avatar_url: null,
+  });
+  const tagged = (username: string): Post => ({
+    ...post(username),
+    model_tags: [tag("ada.eze", "Ada Eze"), tag("funmi.b", "Funmi B")],
+  });
+
+  it("is in the menu on your own look only", () => {
+    const { unmount } = render(
+      <ToastProvider>
+        <PostOptionsSheet
+          post={post("kiki.adeyemi")}
+          onOpenChange={() => undefined}
+        />
+      </ToastProvider>,
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Edit Tags" }),
+    ).toBeInTheDocument();
+    unmount();
+    mountSheet(post("amara.designs"));
+    expect(screen.queryByRole("menuitem", { name: "Edit Tags" })).toBeNull();
+  });
+
+  it("opens prefilled with the current tags, saves the new set and announces it", async () => {
+    const heard: ModelTagChange[] = [];
+    function Listener() {
+      useOnModelTags((change) => heard.push(change));
+      return null;
+    }
+    setTags.mockResolvedValue({ model_tags: [tag("funmi.b", "Funmi B")] });
+    render(
+      <ToastProvider>
+        <Listener />
+        <PostOptionsSheet
+          post={tagged("kiki.adeyemi")}
+          onOpenChange={() => undefined}
+        />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit Tags" }));
+    const dialog = await screen.findByRole("dialog", { name: "Tag Models" });
+    expect(within(dialog).getByTestId("tag-count")).toHaveTextContent("2 of 5");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Remove Ada Eze" }),
+    );
+    await userEvent.click(within(dialog).getByTestId("tag-done"));
+    await waitFor(() =>
+      expect(setTags).toHaveBeenCalledWith("p1", ["funmi.b"]),
+    );
+    await waitFor(() =>
+      expect(heard).toEqual([
+        { postId: "p1", modelTags: [tag("funmi.b", "Funmi B")] },
+      ]),
+    );
+    expect(await screen.findByText("Tags updated")).toBeInTheDocument();
+  });
+
+  it("says so when the tags do not save and announces nothing", async () => {
+    setTags.mockRejectedValue(new Error("down"));
+    const spy = vi.fn();
+    function Listener() {
+      useOnModelTags(spy);
+      return null;
+    }
+    render(
+      <ToastProvider>
+        <Listener />
+        <PostOptionsSheet
+          post={tagged("kiki.adeyemi")}
+          onOpenChange={() => undefined}
+        />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit Tags" }));
+    await userEvent.click(await screen.findByTestId("tag-done"));
+    expect(
+      await screen.findByText("Couldn't update the tags"),
+    ).toBeInTheDocument();
+    expect(spy).not.toHaveBeenCalled();
+    void announceModelTags;
   });
 });

@@ -4,6 +4,10 @@
 // TEXT always pairs these with `FontFeature.tabularFigures()` (design.md §2
 // Type; c-series inventory tnum note). Money lives in `money.dart`.
 
+import 'package:apparule/l10n/generated/app_localizations.dart';
+import 'package:apparule/src/core/utils/format_locale.dart';
+import 'package:intl/intl.dart';
+
 /// The measurement unit toggle (MI-13) — `cm` is canonical storage;
 /// `inch` is a display conversion only.
 enum MeasureUnit {
@@ -41,14 +45,38 @@ String displayBoundText(double valueCm, MeasureUnit unit) {
 /// columns aligned ("92 cm" next to "78.5 cm" broke the tnum grid, audit
 /// 2026-07-20).
 String formatCm(double valueCm, [MeasureUnit unit = MeasureUnit.inch]) {
+  if (!FormatLocale.isEnglish) {
+    final inch = unit == MeasureUnit.inch;
+    final number = localNumber(
+      inch ? valueCm / cmPerInch : valueCm,
+      decimals: 1,
+    );
+    final unitName = (inch ? _inchUnit : _cmUnit)[FormatLocale.tag];
+    return '$number ${unitName ?? (inch ? 'in' : 'cm')}';
+  }
   if (unit == MeasureUnit.inch) {
     return '${(valueCm / cmPerInch).toStringAsFixed(1)} in';
   }
   return '${valueCm.toStringAsFixed(1)} cm';
 }
 
+const Map<String, String> _inchUnit = <String, String>{
+  'fr': 'po',
+  'pt': 'pol',
+  'sw': 'inchi',
+  'ar': 'بوصة',
+};
+
+const Map<String, String> _cmUnit = <String, String>{'ar': 'سم'};
+
 /// Compact social counts ("12.4k", IG-style — web `formatCount` parity).
 String formatCount(int value) {
+  if (!FormatLocale.isEnglish) {
+    return FormatLocale.dated(
+      (tag) => NumberFormat.compact(locale: tag).format(value),
+      () => '$value',
+    );
+  }
   if (value < 1000) return '$value';
   if (value < 1000000) {
     final k = value / 1000;
@@ -65,12 +93,41 @@ String _trimTrailingZero(double value) {
       : value.toString();
 }
 
-/// `snake_case` measurement names → "Snake Case" display labels (web
-/// `humanizeMeasureName` parity).
-/// Sentence-case label from a snake_case measure name — the canvas idiom
-/// ('Shoulder width', 'Shoulder to bust point'), A-10. Title-casing every
-/// word was a client-side divergence from the canvas.
-String humanizeMeasureName(String name) {
+/// The display label of a measurement name from the backend (`under_bust`).
+/// With [l10n] a known name reads in the app language; any other name, or no
+/// [l10n], reads as the sentence-case words of the snake_case name
+/// ('Shoulder to bust point'), the canvas idiom (A-10).
+String humanizeMeasureName(String name, [AppLocalizations? l10n]) {
+  if (l10n != null) {
+    final known = switch (name) {
+      'shoulder' => l10n.measureNameShoulder,
+      'bust' => l10n.measureNameBust,
+      'under_bust' => l10n.measureNameUnderBust,
+      'bust_span' => l10n.measureNameBustSpan,
+      'waist' => l10n.measureNameWaist,
+      'hip' => l10n.measureNameHip,
+      'shoulder_to_bust_point' => l10n.measureNameShoulderToBustPoint,
+      'shoulder_to_under_bust' => l10n.measureNameShoulderToUnderBust,
+      'shoulder_to_waist' => l10n.measureNameShoulderToWaist,
+      'half_length' => l10n.measureNameHalfLength,
+      'waist_to_knee' => l10n.measureNameWaistToKnee,
+      'gown_length' => l10n.measureNameGownLength,
+      'skirt_length' => l10n.measureNameSkirtLength,
+      'trouser_length' => l10n.measureNameTrouserLength,
+      'thigh' => l10n.measureNameThigh,
+      'knee' => l10n.measureNameKnee,
+      'sleeve_length' => l10n.measureNameSleeveLength,
+      'sleeve_width' => l10n.measureNameSleeveWidth,
+      'chest' => l10n.measureNameChest,
+      'top_length' => l10n.measureNameTopLength,
+      'shin' => l10n.measureNameShin,
+      'trouser_inseam' => l10n.measureNameTrouserInseam,
+      'biceps' => l10n.measureNameBiceps,
+      'neck' => l10n.measureNameNeck,
+      _ => null,
+    };
+    if (known != null) return known;
+  }
   final words = name.split('_').where((word) => word.isNotEmpty).join(' ');
   if (words.isEmpty) return words;
   return words[0].toUpperCase() + words.substring(1);
@@ -93,6 +150,7 @@ String formatAgo(DateTime at, {DateTime? now}) {
   final reference = now ?? DateTime.now();
   final elapsed = reference.difference(at);
   final days = elapsed.inDays;
+  if (!FormatLocale.isEnglish) return _agoLocal(at, elapsed);
   if (days <= 0) {
     final hours = elapsed.inHours;
     if (hours <= 0) {
@@ -106,27 +164,65 @@ String formatAgo(DateTime at, {DateTime? now}) {
   return formatDayMonth(at);
 }
 
+const Map<String, List<String>> _agoWords = <String, List<String>>{
+  // now, minutes, hours, days, weeks
+  'fr': <String>['à l’instant', 'min', 'h', 'j', 'sem'],
+  'pt': <String>['agora', 'min', 'h', 'd', 'sem'],
+  'sw': <String>['sasa', 'dk', 'saa', 'siku', 'wiki'],
+  'ar': <String>['الآن', 'د', 'س', 'ي', 'أ'],
+};
+
+String _agoLocal(DateTime at, Duration elapsed) {
+  final words = _agoWords[FormatLocale.tag] ?? _agoWords['fr']!;
+  String unit(int n, String word) => '${localNumber(n)} $word';
+  if (elapsed.inDays <= 0) {
+    if (elapsed.inHours <= 0) {
+      return elapsed.inMinutes <= 0
+          ? words[0]
+          : unit(elapsed.inMinutes, words[1]);
+    }
+    return unit(elapsed.inHours, words[2]);
+  }
+  if (elapsed.inDays < 7) return unit(elapsed.inDays, words[3]);
+  if (elapsed.inDays < 30) return unit(elapsed.inDays ~/ 7, words[4]);
+  return formatDayMonth(at);
+}
+
+String _local(
+  DateFormat Function(String tag) pattern,
+  DateTime at,
+  String Function() english,
+) => FormatLocale.isEnglish
+    ? english()
+    : FormatLocale.dated((tag) => pattern(tag).format(at), english);
+
 /// `22 May` (web `formatDateUtc` parity — the ≥30d fallback).
-String formatDayMonth(DateTime at) => '${at.day} ${_months[at.month - 1]}';
+String formatDayMonth(DateTime at) =>
+    _local(DateFormat.MMMd, at, () => '${at.day} ${_months[at.month - 1]}');
 
 /// `13:58` — wall-clock stamp (per-bubble thread times, web
 /// `formatTimeUtc` parity).
-String formatClock(DateTime at) {
+String formatClock(DateTime at) => _local(DateFormat.Hm, at, () {
   String pad(int n) => n.toString().padLeft(2, '0');
   return '${pad(at.hour)}:${pad(at.minute)}';
-}
+});
 
 /// `Jul 10, 09:14` — timeline / older thread stamps (web
 /// `formatDateTimeUtc` parity).
-String formatDateClock(DateTime at) =>
-    '${_months[at.month - 1]} ${at.day}, ${formatClock(at)}';
+String formatDateClock(DateTime at) => FormatLocale.isEnglish
+    ? '${_months[at.month - 1]} ${at.day}, ${formatClock(at)}'
+    : '${formatMonthDay(at)}, ${formatClock(at)}';
 
 /// `Jul 12, 2026` — the C5 snapshot-picker date idiom.
-String formatMonthDayYear(DateTime at) =>
-    '${_months[at.month - 1]} ${at.day}, ${at.year}';
+String formatMonthDayYear(DateTime at) => _local(
+  DateFormat.yMMMd,
+  at,
+  () => '${_months[at.month - 1]} ${at.day}, ${at.year}',
+);
 
 /// `Jul 16` — the C14 ledger meta idiom (canvas 267:8613 dates).
-String formatMonthDay(DateTime at) => '${_months[at.month - 1]} ${at.day}';
+String formatMonthDay(DateTime at) =>
+    _local(DateFormat.MMMd, at, () => '${_months[at.month - 1]} ${at.day}');
 
 const List<String> _weekdays = <String>[
   'Mon',
@@ -141,6 +237,14 @@ const List<String> _weekdays = <String>[
 /// `Sat 5 Dec · 7 PM` — the Live Tile date chip; minutes only when not on
 /// the hour (`7:30 PM`).
 String formatEventStamp(DateTime at) {
+  if (!FormatLocale.isEnglish) {
+    return FormatLocale.dated(
+      (tag) =>
+          '${DateFormat.MMMEd(tag).format(at)} · '
+          '${DateFormat.jm(tag).format(at)}',
+      () => '${at.day} ${_months[at.month - 1]}',
+    );
+  }
   final hour12 = at.hour % 12 == 0 ? 12 : at.hour % 12;
   final minutes = at.minute == 0
       ? ''

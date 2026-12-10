@@ -88,7 +88,8 @@ def test_hair_texture_is_a_seamless_mostly_solid_clump_pattern_in_the_hair_colou
     assert (alpha > ALPHA_CUTOFF).mean() == 1.0
     assert alpha.min() > 0.6  # alpha-to-coverage and mip levels pinhole a layer that sits near the cut-off, and the pinholes show the sky
     assert tile[..., :3].astype(float).std() > 3.0  # the clumps still read as tone
-    assert 0.55 < alpha.mean() < 0.95
+    assert 0.85 < alpha.mean() < 0.99  # near-solid (8bf9fc585): a see-through layer shows the darker one under it as a plaid, yet the clump pattern still varies
+    assert alpha.max() - alpha.min() > 0.1
     rgb = tile[..., :3].astype(float).mean(axis=(0, 1))
     assert rgb[0] >= rgb[2]
     for a, b in ((tile[0], tile[-1]), (tile[:, 0], tile[:, -1])):

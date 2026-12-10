@@ -11,17 +11,23 @@ import {
   type HeightText,
   type UnitSystem,
 } from "@/lib/height";
-import { DialogAction } from "./DialogAction";
-import { HeightField, UnitSwitch } from "./fields";
+import { weightKgFromText, weightTextFromKg } from "@/lib/weight";
+import { Button } from "@/components/ui/Button";
+import { HeightField, UnitSwitch, WeightField } from "./fields";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 interface HeightFormProps {
   system: UnitSystem;
   onSystemChange: (system: UnitSystem) => void;
   initialCm: number | null;
   actionLabel: string;
-  onSubmit: (cm: number) => void;
+  onSubmit: (cm: number, weightKg: number | null) => void;
   intro?: string;
+  /** R38: asks for the optional weight beside the height. */
+  withWeight?: boolean;
+  /** A designer taking a client's height: the weight line says "their". */
+  forClient?: boolean;
 }
 
 function HeightForm({
@@ -31,17 +37,25 @@ function HeightForm({
   actionLabel,
   onSubmit,
   intro,
+  withWeight = false,
+  forClient = false,
 }: HeightFormProps) {
   const [text, setText] = useState<HeightText>(() =>
     heightTextFromCm(initialCm),
   );
   const [attempted, setAttempted] = useState(false);
+  const [weightText, setWeightText] = useState("");
   const cm = heightCmFromText(text, system);
   const invalid = cm === null && (attempted || heightTextTouched(text, system));
+
+  const weightKg = withWeight ? weightKgFromText(weightText, system) : null;
+  const weightInvalid =
+    withWeight && weightText.trim() !== "" && weightKg === null;
 
   const switchSystem = (next: UnitSystem) => {
     // The same physical height reads in the other unit.
     if (cm !== null) setText(heightTextFromCm(cm));
+    if (weightKg !== null) setWeightText(weightTextFromKg(weightKg, next));
     onSystemChange(next);
   };
 
@@ -50,11 +64,11 @@ function HeightForm({
       className="flex flex-col gap-4 px-4 pb-2 pt-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (cm === null) {
+        if (cm === null || weightInvalid) {
           setAttempted(true);
           return;
         }
-        onSubmit(cm);
+        onSubmit(cm, weightKg);
       }}
     >
       {intro ? <p className="text-body text-text-2">{intro}</p> : null}
@@ -65,9 +79,18 @@ function HeightForm({
         onTextChange={setText}
         invalid={invalid}
       />
-      <DialogAction kind="primary" type="submit" size="lg" className="w-full">
+      {withWeight ? (
+        <WeightField
+          forClient={forClient}
+          system={system}
+          text={weightText}
+          onTextChange={setWeightText}
+          invalid={weightInvalid}
+        />
+      ) : null}
+      <Button kind="primary" type="submit" className="w-full">
         {actionLabel}
-      </DialogAction>
+      </Button>
     </form>
   );
 }
@@ -80,32 +103,48 @@ export function HeightStepDialog({
   onSystemChange,
   initialCm,
   onContinue,
+  who,
 }: {
+  /** The client's name when a designer takes the height for them. */
+  who?: string;
   open: boolean;
   onBack: () => void;
   onOpenChange: (open: boolean) => void;
   system: UnitSystem;
   onSystemChange: (system: UnitSystem) => void;
   initialCm: number | null;
-  onContinue: (cm: number) => void;
+  onContinue: (cm: number, weightKg: number | null) => void;
 }) {
+  const t = useT();
   return (
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
       onBack={onBack}
-      title="Your Height"
+      title={who ? t("{who}’s Height", { who: who }) : t("Your Height")}
       size="sm"
       testId="height-step-dialog"
     >
-      <p className="px-4 pt-1 text-caption text-text-2">Step 1 of 2 · Height</p>
+      <p className="px-4 pt-1 text-caption text-text-2">
+        {t("Step 1 of 2 · Height")}
+      </p>
       <HeightForm
         system={system}
         onSystemChange={onSystemChange}
         initialCm={initialCm}
-        actionLabel="Continue"
+        actionLabel={t("Continue")}
         onSubmit={onContinue}
-        intro="Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
+        withWeight
+        forClient={Boolean(who)}
+        intro={
+          who
+            ? t(
+                "Height turns their photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
+              )
+            : t(
+                "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
+              )
+        }
       />
     </VaultDialog>
   );
@@ -126,11 +165,12 @@ export function EditHeightDialog({
   initialCm: number | null;
   onSave: (cm: number) => void;
 }) {
+  const t = useT();
   return (
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Edit Height"
+      title={t("Edit Height")}
       size="sm"
       testId="edit-height-dialog"
     >
@@ -138,8 +178,8 @@ export function EditHeightDialog({
         system={system}
         onSystemChange={onSystemChange}
         initialCm={initialCm}
-        actionLabel="Save Height"
-        onSubmit={onSave}
+        actionLabel={t("Save Height")}
+        onSubmit={(cm) => onSave(cm)}
       />
     </VaultDialog>
   );

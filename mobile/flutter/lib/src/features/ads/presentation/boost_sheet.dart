@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_slider.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -18,12 +22,12 @@ import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
-import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,33 +38,58 @@ import 'package:material_ui/material_ui.dart';
 /// the total. It makes the campaign, sends it for review and goes on to
 /// payment (approved) or to the review screen. States: Loading (the
 /// estimate), Error, and No Access (not a designer, or under 18).
-Future<void> showBoostSheet(
-  BuildContext context, {
-  required String postId,
-}) => Sheet.show<void>(
-  context,
-  title: 'Boost Post',
-  // Without the ad checks no campaign can be submitted, and a store build that
-  // may not sell promotion never opens it: say so, load nothing. Boosting
-  // makes an ad, so it waits for this session's answer like the Ads
+///
+/// On an iPad window it is a whole-screen page instead of a card over the
+/// profile (C84): the post's picture beside the boost in landscape and
+/// across the top in portrait, the controls beside the estimate.
+Future<void> showBoostSheet(BuildContext context, {required String postId}) {
+  // Without the ad checks no campaign can be submitted, and a store build
+  // that may not sell promotion never opens it: say so, load nothing.
+  // Boosting makes an ad, so it waits for this session's answer like the Ads
   // Manager's New Campaign.
-  child: CapabilityGate(
-    capability: Capability.adsMedia,
-    surface: CapabilitySurface.sheet,
-    create: true,
+  if (!context.windowClass.isCompact) {
+    return Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => CapabilityGate(
+          capability: Capability.adsMedia,
+          create: true,
+          child: CapabilityGate(
+            capability: Capability.buyPromotion,
+            child: _BoostBody(postId: postId, outer: context, wide: true),
+          ),
+        ),
+      ),
+    );
+  }
+  return Sheet.show<void>(
+    context,
+    title: context.l10n.copy053,
     child: CapabilityGate(
-      capability: Capability.buyPromotion,
+      capability: Capability.adsMedia,
       surface: CapabilitySurface.sheet,
-      child: _BoostBody(postId: postId, outer: context),
+      create: true,
+      child: CapabilityGate(
+        capability: Capability.buyPromotion,
+        surface: CapabilitySurface.sheet,
+        child: _BoostBody(postId: postId, outer: context),
+      ),
     ),
-  ),
-);
+  );
+}
 
 class _BoostBody extends ConsumerStatefulWidget {
-  const _BoostBody({required this.postId, required this.outer});
+  const _BoostBody({
+    required this.postId,
+    required this.outer,
+    this.wide = false,
+  });
 
   final String postId;
   final BuildContext outer;
+
+  /// The iPad page rather than the phone sheet.
+  final bool wide;
 
   @override
   ConsumerState<_BoostBody> createState() => _BoostBodyState();
@@ -234,8 +263,49 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
 
   String _name(Post post) {
     final caption = post.caption.trim();
-    final text = caption.isEmpty ? 'Boosted post' : caption;
+    final text = caption.isEmpty ? context.l10n.adsBoostedPost : caption;
     return text.length <= 80 ? text : text.substring(0, 80);
+  }
+
+  /// The iPad page: the post's picture as the media of the page, [parts]
+  /// laid out at the page's width and [actions] at the end.
+  Widget _page(
+    BuildContext context, {
+    required List<Widget> parts,
+    List<Widget> actions = const <Widget>[],
+  }) {
+    final media = _post?.media;
+    return YouMediaScaffold(
+      // The boost is a few short controls: in portrait the post's picture
+      // takes the room they leave, so no blank band sits above Boost.
+      portraitMediaShare: 0.66,
+      media: YouCoverImage(
+        image: media == null || media.isEmpty
+            ? null
+            : seedMediaImage(media.first.url),
+      ),
+      child: AppScreen(
+        title: context.l10n.copy053,
+        onBack: () => Navigator.of(context).pop(),
+        backLabel: context.l10n.screenBackLabel,
+        actions: youActions(context, actions),
+        body: SingleChildScrollView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s24,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: parts,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -243,31 +313,38 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     final colors = context.appColors;
     final type = context.appType;
     if (_noAccess) {
+      final parts = <Widget>[
+        Text(
+          context.l10n.adsNoAccessTitle,
+          style: type.title.copyWith(color: colors.textPrimary),
+        ),
+        const SizedBox(height: AppSpaceTokens.s8),
+        Text(
+          context.l10n.adsNoAccessBody,
+          style: type.body.copyWith(color: colors.textSecondary),
+        ),
+      ];
+      final become = Button(
+        label: context.l10n.adsBecomeDesigner,
+        expand: true,
+        onPressed: () {
+          final outer = widget.outer;
+          Navigator.of(context).pop();
+          if (outer.mounted) {
+            unawaited(const DesignerOnboardingRoute().push<void>(outer));
+          }
+        },
+      );
+      if (widget.wide) {
+        return _page(context, parts: parts, actions: <Widget>[become]);
+      }
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            AdsText.noAccess,
-            style: type.title.copyWith(color: colors.textPrimary),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            AdsText.noAccessBody,
-            style: type.body.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(height: 16),
-          Button(
-            label: AdsText.becomeDesigner,
-            expand: true,
-            onPressed: () {
-              final outer = widget.outer;
-              Navigator.of(context).pop();
-              if (outer.mounted) {
-                unawaited(const DesignerOnboardingRoute().push<void>(outer));
-              }
-            },
-          ),
+          ...parts,
+          const SizedBox(height: AppSpaceTokens.s16),
+          become,
         ],
       );
     }
@@ -280,19 +357,19 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            AdsText.chooseCurrency,
+            context.l10n.adsChooseCurrency,
             style: type.label.copyWith(color: colors.textPrimary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           CurrencyPicker(
             selected: '',
-            options: adCurrencyChoices(card),
+            options: adCurrencyChoices(context.l10n, card),
             onChanged: (c) => unawaited(_chooseCurrency(c)),
           ),
           if (_error != null) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
-              'Could not load that currency. Try again.',
+              context.l10n.adsCurrencyLoadFailed,
               style: type.caption.copyWith(color: colors.stateDanger),
             ),
           ],
@@ -301,25 +378,37 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     }
     if (post == null || card == null || budget == null) {
       if (_error != null) {
+        final title = Text(
+          context.l10n.adsBoostLoadFailed,
+          style: type.title.copyWith(color: colors.textPrimary),
+        );
+        final retry = Button(
+          label: context.l10n.screenRetry,
+          expand: true,
+          onPressed: () {
+            setState(() => _error = null);
+            unawaited(_load());
+          },
+        );
+        if (widget.wide) {
+          return _page(
+            context,
+            parts: <Widget>[title],
+            actions: <Widget>[retry],
+          );
+        }
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(
-              'Could not load this boost',
-              style: type.title.copyWith(color: colors.textPrimary),
-            ),
-            const SizedBox(height: 16),
-            Button(
-              label: AdsText.retry,
-              expand: true,
-              onPressed: () {
-                setState(() => _error = null);
-                unawaited(_load());
-              },
-            ),
+            title,
+            const SizedBox(height: AppSpaceTokens.s16),
+            retry,
           ],
         );
+      }
+      if (widget.wide) {
+        return _page(context, parts: const <Widget>[_BoostLoading()]);
       }
       return const _BoostLoading();
     }
@@ -327,130 +416,166 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     final vat = _estimate?.vat ?? AdVat.none;
     final total = budget.round() + vat.amountMinor;
     final max = (card.minimumMinor * 4).toDouble();
+    final controls = <Widget>[
+      Row(
+        children: <Widget>[
+          Container(
+            width: 56,
+            height: 56,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(context.appRadii.md),
+              color: colors.bgRaised,
+            ),
+            child: post.media.isEmpty
+                ? null
+                : Image(
+                    image: seedMediaImage(post.media.first.url),
+                    fit: BoxFit.cover,
+                  ),
+          ),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  post.caption,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.label.copyWith(color: colors.textPrimary),
+                ),
+                Text(
+                  context.l10n.adsPostStats(
+                    formatCount(post.likeCount),
+                    formatCount(post.commentCount),
+                  ),
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpaceTokens.s16),
+      Row(
+        children: <Widget>[
+          Text(
+            context.l10n.copy032,
+            style: type.label.copyWith(color: colors.textPrimary),
+          ),
+          const Spacer(),
+          Text(
+            formatMoney(budget.round(), currency: cur),
+            style: type.label.copyWith(
+              color: colors.textPrimary,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+      AppSlider(
+        value: budget,
+        min: card.minimumMinor.toDouble(),
+        max: max,
+        divisions: 12,
+        semanticLabel: context.l10n.copy054,
+        labelFor: (v) => formatMoney(v.round(), currency: cur),
+        onChanged: _sending
+            ? null
+            : (v) {
+                setState(() => _budget = v);
+                _changed();
+              },
+      ),
+      Row(
+        children: <Widget>[
+          Text(
+            context.l10n.adsMinAmount(
+              formatMoney(card.minimumMinor, currency: cur),
+            ),
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
+          const Spacer(),
+          Text(
+            context.l10n.adsMaxAmount(formatMoney(max.round(), currency: cur)),
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpaceTokens.s12),
+      Row(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          for (var i = 0; i < _days.length; i++)
+            AppChip(
+              label: context.l10n.adsDaysChoice('${_days[i]}'),
+              selected: i == _dayChoice,
+              onPressed: _sending
+                  ? null
+                  : () {
+                      setState(() => _dayChoice = i);
+                      _changed();
+                    },
+            ),
+        ],
+      ),
+    ];
+    final estimate = <Widget>[
+      EstimatePanel(
+        currency: cur,
+        budgetMinor: budget.round(),
+        estimate: _estimate,
+        loading: _estimating && _estimate == null,
+      ),
+      if (_error != null) ...<Widget>[
+        const SizedBox(height: AppSpaceTokens.s8),
+        Text(
+          context.l10n.adsBoostFailed,
+          style: type.caption.copyWith(color: colors.stateDanger),
+        ),
+      ],
+    ];
+    final boost = Button(
+      label: context.l10n.adsBoostFor(formatMoney(total, currency: cur)),
+      expand: true,
+      loading: _sending,
+      onPressed: _sending || _estimating ? null : _boost,
+    );
+    if (widget.wide) {
+      // The budget and dates beside the estimate where both fit.
+      return _page(
+        context,
+        parts: <Widget>[
+          YouColumns(
+            minColumn: 280,
+            maxColumns: 2,
+            gap: AppSpaceTokens.s32,
+            runGap: AppSpaceTokens.s16,
+            children: <Widget>[
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: controls,
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: estimate,
+              ),
+            ],
+          ),
+        ],
+        actions: <Widget>[boost],
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Container(
-              width: 56,
-              height: 56,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(context.appRadii.md),
-                color: colors.bgRaised,
-              ),
-              child: post.media.isEmpty
-                  ? null
-                  : Image(
-                      image: seedMediaImage(post.media.first.url),
-                      fit: BoxFit.cover,
-                    ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    post.caption,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.label.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    '${formatCount(post.likeCount)} likes · '
-                    '${formatCount(post.commentCount)} comments',
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: <Widget>[
-            Text(
-              'Total Budget',
-              style: type.label.copyWith(color: colors.textPrimary),
-            ),
-            const Spacer(),
-            Text(
-              formatMoney(budget.round(), currency: cur),
-              style: type.label.copyWith(
-                color: colors.textPrimary,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-        AppSlider(
-          value: budget,
-          min: card.minimumMinor.toDouble(),
-          max: max,
-          divisions: 12,
-          semanticLabel: 'Total budget',
-          labelFor: (v) => formatMoney(v.round(), currency: cur),
-          onChanged: _sending
-              ? null
-              : (v) {
-                  setState(() => _budget = v);
-                  _changed();
-                },
-        ),
-        Row(
-          children: <Widget>[
-            Text(
-              'Min ${formatMoney(card.minimumMinor, currency: cur)}',
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-            const Spacer(),
-            Text(
-              'Max ${formatMoney(max.round(), currency: cur)}',
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          spacing: 8,
-          children: <Widget>[
-            for (var i = 0; i < _days.length; i++)
-              AppChip(
-                label: '${_days[i]} Days',
-                selected: i == _dayChoice,
-                onPressed: _sending
-                    ? null
-                    : () {
-                        setState(() => _dayChoice = i);
-                        _changed();
-                      },
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        EstimatePanel(
-          currency: cur,
-          budgetMinor: budget.round(),
-          estimate: _estimate,
-          loading: _estimating && _estimate == null,
-        ),
-        if (_error != null) ...<Widget>[
-          const SizedBox(height: 8),
-          Text(
-            'Could not boost this post. Try again.',
-            style: type.caption.copyWith(color: colors.stateDanger),
-          ),
-        ],
-        const SizedBox(height: 16),
-        Button(
-          label: 'Boost for ${formatMoney(total, currency: cur)}',
-          expand: true,
-          loading: _sending,
-          onPressed: _sending || _estimating ? null : _boost,
-        ),
+        ...controls,
+        const SizedBox(height: AppSpaceTokens.s16),
+        ...estimate,
+        const SizedBox(height: AppSpaceTokens.s16),
+        boost,
       ],
     );
   }

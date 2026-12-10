@@ -1,0 +1,31 @@
+import { initLogs, initRum } from '@cuesoftinc/observability-react/nextjs';
+import { onRouterTransitionStart } from '@datadog/browser-rum-nextjs';
+
+import { datadogBrowserEnv as dd } from '@/config/observability';
+
+if (dd.applicationId && dd.clientToken && dd.service) {
+  initRum({
+    applicationId: dd.applicationId,
+    clientToken: dd.clientToken,
+    service: dd.service,
+    site: dd.site,
+    env: dd.env,
+    version: dd.version,
+    sessionSampleRate: 100,
+    sessionReplaySampleRate:
+      dd.env === 'production' ? dd.sessionReplaySampleRate : 0,
+    allowedTracingUrls: dd.traceApi && dd.apiBaseUrl ? [dd.apiBaseUrl] : [],
+    dropForeignCspViolations: dd.dropCspViolations,
+  });
+  initLogs({
+    clientToken: dd.clientToken,
+    service: dd.service,
+    site: dd.site,
+    env: dd.env,
+    version: dd.version,
+    level: dd.logLevel,
+    dropForeignCspViolations: dd.dropCspViolations,
+  });
+}
+
+export { onRouterTransitionStart };

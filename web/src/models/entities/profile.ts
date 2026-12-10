@@ -46,7 +46,7 @@ export type PublicProfile =
     };
 
 /** The four profile tabs (Figma Profile Tabs): Looks, Reels, Reposts, Tagged. */
-export type ProfileTab = "looks" | "reels" | "reposts" | "tagged";
+export type ProfileTab = "looks" | "reels" | "reposts" | "tagged" | "shop";
 
 /** One tile of a profile grid: a look, a Reel, or a repost of either. */
 export interface ProfileTileData {
@@ -58,6 +58,8 @@ export interface ProfileTileData {
   views?: number;
   reposted?: boolean;
   carousel?: boolean;
+  /** A Shop item opens this address on the store's storefront. */
+  href?: string;
   likeCount?: number;
   commentCount?: number;
 }

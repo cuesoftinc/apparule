@@ -50,6 +50,7 @@ var (
 	numberThenCode = regexp.MustCompile(`[0-9][\s\x{00a0}]?` + codeRE + `\b`)
 	codeDisplay    = regexp.MustCompile(`(?i)currency_?display["']?\s*[:=]\s*["']code["']|currencyDisplay\s*=\s*["']code["']`)
 	letterN        = regexp.MustCompile(`(?:^|[^A-Za-z0-9_#\-./:@])N[0-9]`)
+	lintSuppress   = regexp.MustCompile(`noqa:\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*`)
 	placeholder    = regexp.MustCompile(`\{\{[^}]*\}\}|\$\{[^}]*\}|\{[^{}]*\}`)
 	currencyName   = regexp.MustCompile(`(?i)currency|ccy|\biso\b|\bcur\b`)
 	amountName     = regexp.MustCompile(`(?i)amount|price|total|\bfee\b|quote|minor|cents|major|budget`)
@@ -57,6 +58,7 @@ var (
 
 // priceDefects names what is wrong with text, or "".
 func priceDefects(text string) string {
+	text = lintSuppress.ReplaceAllString(text, "")
 	switch {
 	case codeThenNumber.MatchString(text):
 		return "ISO code before a number"

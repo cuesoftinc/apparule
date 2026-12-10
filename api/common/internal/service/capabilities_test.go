@@ -39,7 +39,7 @@ func wantUnavailable(t *testing.T, err error, name capability.Name) {
 func TestEveryPartIsOnWithoutAReport(t *testing.T) {
 	s := &Services{}
 	for _, n := range []capability.Name{capability.UploadsImages, capability.UploadsVideo, capability.Reels,
-		capability.Live, capability.AdsMedia, capability.Realtime, capability.TryOnRender, capability.BodyViews} {
+		capability.Live, capability.AdsMedia, capability.Realtime, capability.TryOnRender, capability.BodyViews, capability.TryOn3D} {
 		if err := s.require(n); err != nil {
 			t.Fatalf("require(%s) = %v with no report", n, err)
 		}
@@ -62,7 +62,7 @@ func TestMediaTicketsAreRefusedWithoutTheUploadGate(t *testing.T) {
 func TestCaptureTicketsNeedTheUploadGate(t *testing.T) {
 	s := offServices(capability.Report{})
 	p := &Principal{AccountID: "account-1"}
-	_, err := s.CreateCapture(context.Background(), p, 168, "")
+	_, err := s.CreateCapture(context.Background(), p, 168, nil, "")
 	wantUnavailable(t, err, capability.UploadsImages)
 	_, err = s.RetakeTicket(context.Background(), p, "session-1", "side")
 	wantUnavailable(t, err, capability.UploadsImages)

@@ -44,6 +44,17 @@ class MediaPickerServiceLive implements MediaPickerService {
   }
 
   @override
+  Future<PickedMedia?> takePhoto() async {
+    final file = await _picker.pickImage(source: ImageSource.camera);
+    if (file == null) return null;
+    return PickedMedia(
+      url: file.path,
+      sizeBytes: await file.length(),
+      mimeType: file.mimeType ?? _mimeOf(file.path),
+    );
+  }
+
+  @override
   Future<PickedMedia?> pickMedia() async {
     final file = await _picker.pickMedia();
     if (file == null) return null;

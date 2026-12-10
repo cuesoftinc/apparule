@@ -23,23 +23,32 @@ import {
   type SsoProvider,
 } from "@/auth/sso";
 import { ApiError } from "@/lib/api";
+import { AuthFrame } from "@/components/auth/AuthFrame";
+import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import {
   clearReturnPath,
   DEFAULT_RETURN_PATH,
   readReturnPath,
 } from "@/lib/return-path";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
-const CONTRACT_ERROR =
-  "This sign-in response is invalid or no longer supported. Please start sign-in again.";
-const CLEANUP_ERROR =
-  "This browser could not secure the sign-in callback. Close this tab and try again.";
-const ACCOUNT_ERROR = "Sign-in completed, but Apparule could not be reached.";
+const CONTRACT_ERROR = N_(
+  "This sign-in response is invalid or no longer supported. Please start sign-in again.",
+);
+const CLEANUP_ERROR = N_(
+  "This browser could not secure the sign-in callback. Close this tab and try again.",
+);
+const ACCOUNT_ERROR = N_(
+  "Sign-in completed, but Apparule could not be reached.",
+);
 
 type Recovery =
   { kind: "exchange"; selected: SsoExchangeChannel } | { kind: "restart" };
 
 export default function AuthCallbackPage() {
+  const t = useT();
   const router = useRouter();
   const { completeSignIn } = useAuth();
   const startedRef = useRef(false);
@@ -47,7 +56,7 @@ export default function AuthCallbackPage() {
   const providerRef = useRef<SsoProvider>("google");
   const returnRef = useRef<string>(DEFAULT_RETURN_PATH);
   const [error, setError] = useState<string | null>(null);
-  const [retryLabel, setRetryLabel] = useState("Start sign-in again");
+  const [retryLabel, setRetryLabel] = useState("Start Sign-In Again");
 
   const showError = useCallback(
     (message: string, label: string, recovery: Recovery) => {
@@ -66,7 +75,7 @@ export default function AuthCallbackPage() {
         const token = await exchangeSsoSelectedChannel(selected);
         const result = await completeSignIn(token);
         if (!result.ok) {
-          showError(ACCOUNT_ERROR, "Retry completion", {
+          showError(ACCOUNT_ERROR, "Retry Completion", {
             kind: "exchange",
             selected,
           });
@@ -80,7 +89,7 @@ export default function AuthCallbackPage() {
           reason instanceof TypeError;
         showError(
           getSsoCompletionErrorMessage(reason, providerRef.current),
-          retryable ? "Retry completion" : "Start sign-in again",
+          retryable ? "Retry Completion" : "Start Sign-In Again",
           retryable ? { kind: "exchange", selected } : { kind: "restart" },
         );
       }
@@ -99,17 +108,17 @@ export default function AuthCallbackPage() {
       try {
         window.history.replaceState(window.history.state, "", pathname);
       } catch {
-        showError(CLEANUP_ERROR, "Start sign-in again", { kind: "restart" });
+        showError(CLEANUP_ERROR, "Start Sign-In Again", { kind: "restart" });
         return;
       }
 
       const contract = readCallbackContract(search, hash, providerRef.current);
       if (contract.kind === "invalid") {
-        showError(CONTRACT_ERROR, "Start sign-in again", { kind: "restart" });
+        showError(CONTRACT_ERROR, "Start Sign-In Again", { kind: "restart" });
         return;
       }
       if (contract.kind === "oauth-error") {
-        showError(contract.message, "Start sign-in again", {
+        showError(contract.message, "Start Sign-In Again", {
           kind: "restart",
         });
         return;
@@ -117,7 +126,7 @@ export default function AuthCallbackPage() {
 
       const selected = selectSsoExchangeChannel(contract.handoff);
       if (!clearSsoClientState()) {
-        showError(CLEANUP_ERROR, "Start sign-in again", { kind: "restart" });
+        showError(CLEANUP_ERROR, "Start Sign-In Again", { kind: "restart" });
         return;
       }
       void exchangeAndEnter(selected);
@@ -133,7 +142,7 @@ export default function AuthCallbackPage() {
     }
     const provider = providerRef.current;
     startSso(provider).catch(() => {
-      showError(getSsoRestartErrorMessage(provider), "Start sign-in again", {
+      showError(getSsoRestartErrorMessage(provider), "Start Sign-In Again", {
         kind: "restart",
       });
     });
@@ -141,46 +150,35 @@ export default function AuthCallbackPage() {
 
   if (error) {
     return (
-      <main
-        id="main"
-        tabIndex={-1}
-        className="flex flex-1 flex-col items-center justify-center px-6 py-16"
-      >
-        <div className="flex w-full max-w-sm flex-col items-stretch gap-4 text-center">
-          <h1 className="text-title font-semibold text-text">
-            Sign-in was interrupted
+      <AuthFrame>
+        <div className="flex flex-col items-stretch gap-4 text-center">
+          <h1 className="font-display text-title font-semibold text-text">
+            {t("Sign-in was interrupted")}
           </h1>
           <p role="alert" className="text-body text-text-2">
             {error}
           </p>
-          <button
-            type="button"
-            onClick={retry}
-            className="h-12 rounded-card border border-border bg-bg-elev px-6 text-body font-semibold text-text"
-          >
+          <Button kind="secondary" onClick={retry} className="w-full">
             {retryLabel}
-          </button>
+          </Button>
           <Link
             href="/signin"
             onClick={clearSsoClientState}
-            className="text-micro text-link underline underline-offset-2"
+            className="self-center rounded-sm text-micro text-link underline underline-offset-2 transition-colors duration-120 ease-standard hover:text-text active:opacity-70 motion-reduce:transition-none"
           >
-            Back to sign in
+            {t("Back to Sign In")}
           </Link>
         </div>
-      </main>
+      </AuthFrame>
     );
   }
 
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      aria-busy="true"
-      className="flex flex-1 items-center justify-center py-24"
-    >
-      <Spinner size={28} kind="gradient" />
-      <span className="sr-only">Completing sign-in…</span>
-    </main>
+    <AuthFrame busy>
+      <div className="flex justify-center py-24">
+        <Spinner size={28} kind="gradient" />
+        <span className="sr-only">{t("Completing sign-in…")}</span>
+      </div>
+    </AuthFrame>
   );
 }

@@ -4,6 +4,8 @@
 // over the immersive ground. Connecting, live, ended and the reconnecting
 // banner are the room; "not live yet", "couldn't load" and "isn't available"
 // are pages with the rail.
+import { MediaInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   Check,
@@ -19,8 +21,8 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLiveLooks } from "@/controllers/use-live-scale";
 import { useAuth } from "@/auth/AuthContext";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
@@ -29,10 +31,13 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useLiveViewer } from "@/controllers/use-live";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import type { LiveComment, LiveStream } from "@/models/entities/live";
+import type { LiveComment, LiveLook, LiveStream } from "@/models/entities/live";
 import styles from "./live.module.css";
 import { formatClock, formatDay } from "./live-format";
-import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
+import { ViewerCount } from "./live-parts";
+import { LiveBadge } from "@/components/ui/StoryRing";
+import { LoadNotice, LiveLookCard, LookRail, TicketGate } from "./LiveScale";
+import { StatePage } from "./live-page";
 import {
   REACTIONS,
   RoomBanner,
@@ -42,8 +47,11 @@ import {
   RoomMedia,
   useHearts,
 } from "./LiveRoom";
+import { useT } from "@/i18n/I18nProvider";
+import { N_, tNow } from "@/i18n/marker";
 
 const RUNWAYS = "/dashboard/live";
+const BACK = { label: N_("Back to runways"), href: RUNWAYS };
 
 function useLeave() {
   const router = useRouter();
@@ -67,6 +75,7 @@ function HostHeader({
   onMore?: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <header className="absolute inset-x-4 top-5 z-20 flex items-center gap-2">
       <Avatar
@@ -83,13 +92,13 @@ function HostHeader({
         </p>
       </div>
       {!stream.followed && leading === "live" ? (
-        <button
+        <Pressable
           type="button"
           onClick={() => onFollow(true)}
           className="inline-flex h-7 cursor-pointer items-center rounded-pill border border-on-media-soft px-3 text-micro font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
-          Follow
-        </button>
+          {t("Follow")}
+        </Pressable>
       ) : null}
       {leading === "live" ? (
         <LiveBadge />
@@ -99,35 +108,37 @@ function HostHeader({
             aria-hidden
             className="size-1.5 rounded-pill bg-on-media-soft"
           />
-          Replay
+
+          {t("Replay")}
         </span>
       )}
       <ViewerCount count={stream.viewers} plain className="px-1" />
       {onMore ? (
-        <button
+        <Pressable
           type="button"
-          aria-label="More"
+          aria-label={t("More")}
           onClick={onMore}
           className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
           <Ellipsis size={22} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
-      <button
+      <Pressable
         type="button"
-        aria-label="Close"
+        aria-label={t("Close")}
         onClick={onClose}
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
       >
         <X size={22} aria-hidden />
-      </button>
+      </Pressable>
     </header>
   );
 }
 
 function ConnectingRoom({ onClose }: { onClose: () => void }) {
+  const t = useT();
   return (
-    <RoomDialog label="Live" onClose={onClose}>
+    <RoomDialog label={t("Live")} onClose={onClose}>
       <RoomCard loading>
         <div data-testid="live-connecting" aria-busy="true">
           <div
@@ -143,9 +154,9 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
             <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
             <SkeletonBlock onMedia className="rounded-pill size-6" />
           </div>
-          <RoomBanner>Connecting to the live…</RoomBanner>
+          <RoomBanner>{t("Connecting to the live…")}</RoomBanner>
           <div
-            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3 md:bottom-[190px]"
+            className="absolute inset-x-4 bottom-[88px] flex flex-col gap-3"
             aria-hidden
           >
             <SkeletonBlock onMedia className="h-7 w-[136px] rounded-pill" />
@@ -166,7 +177,7 @@ function ConnectingRoom({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <div
-            className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7 md:bottom-[132px]"
+            className="absolute inset-x-4 bottom-6 flex items-center gap-3 md:inset-x-7"
             aria-hidden
           >
             <SkeletonBlock onMedia className="h-10 flex-1 rounded-pill" />
@@ -186,8 +197,9 @@ function EndedRoom({
   stream: LiveStream;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
-    <RoomDialog label="Live ended" onClose={onClose}>
+    <RoomDialog label={t("Live ended")} onClose={onClose}>
       <RoomCard>
         <RoomMedia poster={stream.cover_url} dim />
         <HostHeader
@@ -205,13 +217,14 @@ function EndedRoom({
             className="flex h-10 items-center gap-2 rounded-xl bg-immersive-card/95 px-3 text-caption text-on-media"
           >
             <Check size={16} aria-hidden />
-            This live has ended
+
+            {t("This live has ended")}
           </p>
           <Link
             href={RUNWAYS}
-            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
           >
-            Back to Runways
+            {t("Back to Runways")}
           </Link>
         </div>
       </RoomCard>
@@ -238,6 +251,7 @@ function LiveRoom({
   onFollow: (on: boolean) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -246,6 +260,9 @@ function LiveRoom({
     { kind: "stream" } | { kind: "comment"; comment: LiveComment } | null
   >(null);
   const own = viewerUsername === stream.host.username;
+  const looks = useLiveLooks(stream.id, true);
+  const [opened, setOpened] = useState<LiveLook | null>(null);
+  const chat = stream.load?.chat ?? "open";
 
   const send = async () => {
     const body = text.trim();
@@ -271,7 +288,10 @@ function LiveRoom({
   const look = stream.look;
   return (
     <RoomDialog
-      label={`${stream.host.display_name}: ${stream.title}`}
+      label={t("{name}: {text}", {
+        name: stream.host.display_name,
+        text: stream.title,
+      })}
       onClose={onClose}
     >
       <RoomCard>
@@ -286,10 +306,11 @@ function LiveRoom({
           onMore={own ? undefined : () => setReporting({ kind: "stream" })}
           onClose={onClose}
         />
-        {reconnecting ? <RoomBanner>Reconnecting…</RoomBanner> : null}
-        <div className="absolute right-4 top-[76px] z-20 flex flex-col gap-2">
+        {reconnecting ? <RoomBanner>{tNow("Reconnecting…")}</RoomBanner> : null}
+        <LoadNotice load={stream.load} />
+        <div className="absolute end-4 top-[76px] z-20 flex flex-col gap-2">
           {REACTIONS.map((r) => (
-            <button
+            <Pressable
               key={r.kind}
               type="button"
               aria-label={r.label}
@@ -297,17 +318,19 @@ function LiveRoom({
                 onReact(r.kind);
                 if (r.kind === "heart") hearts.add();
               }}
-              className="grid size-9 cursor-pointer place-items-center rounded-pill text-[18px] transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
+              className="grid size-9 cursor-pointer place-items-center rounded-pill text-body-lg transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
             >
               <span aria-hidden>{r.glyph}</span>
-            </button>
+            </Pressable>
           ))}
         </div>
-        {look ? (
+        {looks.length > 0 ? (
+          <LookRail looks={looks} onOpen={setOpened} />
+        ) : look ? (
           <Link
             href={`/p/${look.post_id}`}
             data-testid="live-look"
-            className="absolute bottom-[258px] left-4 z-20 md:bottom-[360px] inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
+            className="absolute bottom-[258px] start-4 z-20 inline-flex h-9 max-w-[calc(100%-32px)] cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
           >
             <Shirt size={16} aria-hidden />
             <span className="truncate">
@@ -322,9 +345,9 @@ function LiveRoom({
         {comments.length === 0 ? (
           <p
             data-testid="live-empty"
-            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media md:bottom-[208px]"
+            className="absolute inset-x-4 bottom-[100px] z-10 text-body text-on-media"
           >
-            Be the first to say hi
+            {t("Be the first to say hi")}
           </p>
         ) : (
           <RoomComments
@@ -335,11 +358,11 @@ function LiveRoom({
                 ? () => setReporting({ kind: "comment", comment: c })
                 : undefined
             }
-            className="bottom-[96px] md:bottom-[196px]"
+            className="bottom-[96px]"
           />
         )}
         <form
-          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7 md:bottom-[132px]"
+          className="absolute inset-x-4 bottom-6 z-20 md:inset-x-7"
           onSubmit={(e) => {
             e.preventDefault();
             void send();
@@ -351,25 +374,29 @@ function LiveRoom({
             </p>
           ) : null}
           <div className="flex items-center gap-3">
-            {stream.comments_enabled ? (
-              <input
+            {stream.comments_enabled && (own || chat === "open") ? (
+              <MediaInput
                 type="text"
-                aria-label="Add a comment"
-                placeholder="Add a comment"
+                aria-label={t("Add a comment")}
+                placeholder={t("Add a comment")}
                 value={text}
                 maxLength={200}
                 onChange={(e) => setText(e.target.value)}
-                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none transition-colors duration-120 ease-standard placeholder:text-on-media-soft focus-visible:border-on-media motion-reduce:transition-none"
+                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft px-4 transition-colors duration-120 ease-standard focus-visible:border-on-media motion-reduce:transition-none"
               />
             ) : (
               <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
-                Comments are off
+                {stream.comments_enabled
+                  ? chat === "closed"
+                    ? tNow("Chat is closed in this full room")
+                    : tNow("Chat is for followers in this full room")
+                  : tNow("Comments are off")}
               </p>
             )}
             <span className="relative">
-              <button
+              <Pressable
                 type="button"
-                aria-label="Send a heart"
+                aria-label={t("Send a heart")}
                 onClick={() => {
                   onReact("heart");
                   hearts.add();
@@ -377,7 +404,7 @@ function LiveRoom({
                 className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
               >
                 <Heart size={22} aria-hidden />
-              </button>
+              </Pressable>
               {hearts.bursts.map((b) => (
                 <Heart
                   key={b}
@@ -387,18 +414,24 @@ function LiveRoom({
                 />
               ))}
             </span>
-            <button
+            <Pressable
               type="submit"
-              aria-label="Send comment"
+              aria-label={t("Send comment")}
               disabled={
-                text.trim() === "" || sending || !stream.comments_enabled
+                text.trim() === "" ||
+                sending ||
+                !stream.comments_enabled ||
+                (!own && chat !== "open")
               }
               className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent motion-reduce:transition-none"
             >
               <Send size={22} aria-hidden />
-            </button>
+            </Pressable>
           </div>
         </form>
+        {opened ? (
+          <LiveLookCard look={opened} onClose={() => setOpened(null)} />
+        ) : null}
       </RoomCard>
       {reporting ? (
         <ReportDialog
@@ -436,6 +469,7 @@ function LiveRoom({
 const REMIND_KEY = (id: string) => `apparule.live.remind.${id}`;
 
 function Upcoming({ stream }: { stream: LiveStream }) {
+  const t = useT();
   const { showToast } = useToasts();
   const [reminded, setReminded] = useState(() => {
     try {
@@ -445,23 +479,34 @@ function Upcoming({ stream }: { stream: LiveStream }) {
     }
   });
   const when = stream.scheduled_at
-    ? `${formatDay(stream.scheduled_at)} at ${formatClock(stream.scheduled_at)}`
+    ? tNow("{day} at {clock}", {
+        day: formatDay(stream.scheduled_at),
+        clock: formatClock(stream.scheduled_at),
+      })
     : null;
   return (
-    <LiveColumn testId="live-upcoming" state="upcoming">
-      <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
+    <StatePage
+      title={t("Live")}
+      back={BACK}
+      testId="live-upcoming"
+      state="upcoming"
+    >
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind="empty"
         icon={Radio}
-        className="my-auto"
-        title={`${stream.host.display_name} is not live yet`}
+        title={t("{displayName} is not live yet", {
+          displayName: stream.host.display_name,
+        })}
         body={
           when
-            ? `The runway show starts ${when}. We will remind you when it begins.`
-            : "We will remind you when it begins."
+            ? t(
+                "The runway show starts {when}. We will remind you when it begins.",
+                { when: when },
+              )
+            : t("We will remind you when it begins.")
         }
-        actionLabel={reminded ? "Reminder Set" : "Remind Me"}
+        actionLabel={reminded ? t("Reminder Set") : t("Remind Me")}
         onAction={() => {
           const next = !reminded;
           setReminded(next);
@@ -476,16 +521,17 @@ function Upcoming({ stream }: { stream: LiveStream }) {
           showToast({
             kind: "success",
             message: next
-              ? "We'll remind you when it begins"
-              : "Reminder removed",
+              ? tNow("We'll remind you when it begins")
+              : tNow("Reminder removed"),
           });
         }}
       />
-    </LiveColumn>
+    </StatePage>
   );
 }
 
 export function LiveViewerScreen({ id }: { id: string }) {
+  const t = useT();
   const leave = useLeave();
   const { account } = useAuth();
   const { state, retry, send, react, setFollow } = useLiveViewer(id);
@@ -509,61 +555,68 @@ export function LiveViewerScreen({ id }: { id: string }) {
   if (state.phase === "ended" && stream) {
     return <EndedRoom stream={stream} onClose={leave} />;
   }
+  if (state.phase === "ticket") {
+    return (
+      <TicketGate
+        title={stream?.title ?? tNow("This show")}
+        eventId={state.ticketEventId ?? null}
+        back={BACK}
+      />
+    );
+  }
   if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;
   if (state.phase === "ended") {
     return (
-      <LiveColumn testId="live-ended-page" state="ended">
-        <AdsHeader
-          title="Live"
-          backHref={RUNWAYS}
-          backLabel="Back to runways"
-        />
+      <StatePage
+        title={t("Live")}
+        back={BACK}
+        testId="live-ended-page"
+        state="ended"
+      >
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="empty"
           icon={Check}
-          className="my-auto"
-          title="This live has ended"
-          body="You can watch the replay once the host posts it."
-          actionLabel="Back to Runways"
+          title={t("This live has ended")}
+          body={t("You can watch the replay once the host posts it.")}
+          actionLabel={t("Back to Runways")}
           actionHref={RUNWAYS}
         />
-      </LiveColumn>
+      </StatePage>
     );
   }
   if (state.phase === "unavailable") {
     return (
-      <LiveColumn testId="live-unavailable" state="denied">
-        <AdsHeader
-          title="Live"
-          backHref={RUNWAYS}
-          backLabel="Back to runways"
-        />
+      <StatePage
+        title={t("Live")}
+        back={BACK}
+        testId="live-unavailable"
+        state="denied"
+      >
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          className="my-auto"
-          title="This stream isn't available"
-          body="It may have ended, or the host has stopped sharing it with you."
-          actionLabel="Browse Runways"
+          title={t("This stream isn't available")}
+          body={t(
+            "It may have ended, or the host has stopped sharing it with you.",
+          )}
+          actionLabel={t("Browse Runways")}
           actionHref={RUNWAYS}
         />
-      </LiveColumn>
+      </StatePage>
     );
   }
   return (
-    <LiveColumn testId="live-error" state="error">
-      <AdsHeader title="Live" backHref={RUNWAYS} backLabel="Back to runways" />
+    <StatePage title={t("Live")} back={BACK} testId="live-error" state="error">
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind={state.offline ? "offline" : "error"}
-        className="my-auto"
-        title="Couldn't load this live"
-        body="Check your connection and try again."
-        actionLabel="Try Again"
+        title={t("Couldn't load this live")}
+        body={t("Check your connection and try again.")}
+        actionLabel={t("Try Again")}
         onAction={retry}
       />
-    </LiveColumn>
+    </StatePage>
   );
 }

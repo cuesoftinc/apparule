@@ -28,9 +28,6 @@
   --ln-line-strong: #b9c2d2; /* line/strong */
   --ln-hover: rgb(30 36 51 / 0.06); /* overlay/hover */
   --ln-pressed: rgb(30 36 51 / 0.12); /* overlay/pressed */
-
-  /* Row height of the nav: the pinned fashion weeks stage sits under it. */
-  --landing-nav-h: 84px;
 }
 
 [data-theme="dark"] .landing {
@@ -77,25 +74,170 @@
   }
 }
 
-/* Phone Mockup pictures: the one that matches the page theme is shown. */
-.landing .landing-phone[data-phone-theme="dark"] {
+/*
+ * The landing's shared system (spec C85 §1): the grid, the rhythm, the
+ * shapes and the device sizes, per band. Phone under 744, tablet 744 to 1179,
+ * desktop from 1180. Sections read these; nothing restates a value.
+ */
+.landing {
+  /* grid (§1.1): columns, gutter and the side margin of the content */
+  --ln-cols: 4;
+  --ln-gutter: 16px;
+  --ln-margin: 16px;
+  /* rhythm (§1.2) */
+  --ln-section-y: 88px;
+  --ln-header-gap: 40px;
+  --ln-block-gap: 64px;
+  --ln-eyebrow-gap: 12px;
+  --ln-title-gap: 16px;
+  --ln-lead-gap: 24px;
+  --ln-card-gap: 16px;
+  --ln-device-gap: 16px;
+  /* Row height of the nav: sticky stages and anchors sit under it. */
+  --landing-nav-h: 56px;
+  /* shapes (§1.4) */
+  --ln-radius-card: 20px;
+  --ln-radius-film: 24px;
+  --ln-radius-button: 12px;
+  /* devices (§1.7): frame widths; the height follows the bezel */
+  --ln-device-single: 260px;
+  --ln-device-pair: 260px;
+  --ln-device-shadow: 0 30px 60px -30px rgb(30 36 51 / 0.3);
+  /* the reveal's rise (§1.5) */
+  --ln-rise: 16px;
+}
+
+@media (min-width: 744px) {
+  .landing {
+    --ln-cols: 8;
+    --ln-gutter: 20px;
+    --ln-margin: 40px;
+    --ln-section-y: 120px;
+    --ln-header-gap: 48px;
+    --ln-block-gap: 80px;
+    --ln-eyebrow-gap: 16px;
+    --ln-title-gap: 20px;
+    --ln-lead-gap: 32px;
+    --ln-card-gap: 20px;
+    --ln-device-gap: 40px;
+    --landing-nav-h: 64px;
+    --ln-device-single: 300px;
+    --ln-device-pair: 280px;
+    --ln-rise: 20px;
+  }
+}
+
+@media (min-width: 1180px) {
+  .landing {
+    --ln-cols: 12;
+    --ln-gutter: 24px;
+    --ln-section-y: 160px;
+    --ln-header-gap: 64px;
+    --ln-block-gap: 120px;
+    --ln-title-gap: 24px;
+    --ln-card-gap: 24px;
+    --ln-device-gap: 48px;
+    /* 340, or less where the viewport under the nav cannot hold the frame,
+       its 56 px control row and 16 px above and below */
+    --ln-device-single: min(
+      340px,
+      calc((100svh - var(--landing-nav-h) - 56px - 32px) * 411 / 869)
+    );
+    --ln-device-pair: 300px;
+    --ln-rise: 24px;
+  }
+}
+
+[data-theme="dark"] .landing {
+  --ln-device-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
+    --ln-device-shadow: none;
+  }
+}
+
+/* A device in a row (§1.7): at desktop min(300, (span − gaps) / n), never
+   under 260, measured on the row's own width. */
+.landing [data-device-row] {
+  container-type: inline-size;
+}
+@media (min-width: 1180px) {
+  .landing [data-device-row] {
+    --ln-device-pair: max(
+      260px,
+      min(
+        300px,
+        calc(
+          (100cqw - (var(--ln-row-n, 2) - 1) * var(--ln-device-gap)) /
+            var(--ln-row-n, 2)
+        )
+      )
+    );
+  }
+}
+
+/* One grid utility (§1.1): every section lays its blocks on these columns. */
+.landing .ln-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--ln-cols), minmax(0, 1fr));
+  column-gap: var(--ln-gutter);
+}
+
+/* Pressed and hover overlays (§1.6): the overlay token laid over the fill,
+   so a filled control darkens or lightens by the Figma overlay itself. */
+@media (hover: hover) {
+  .landing .ln-hover-overlay:hover {
+    background-image: linear-gradient(var(--ln-hover), var(--ln-hover));
+  }
+}
+.landing .ln-press-overlay:active {
+  background-image: linear-gradient(var(--ln-pressed), var(--ln-pressed));
+}
+
+/* A picture or clip per theme: the one matching the page theme is shown, so
+   the first paint is right and the hidden one is never fetched. */
+.landing [data-ln-theme="dark"] {
   display: none;
 }
-[data-theme="dark"] .landing .landing-phone[data-phone-theme="light"] {
+[data-theme="dark"] .landing [data-ln-theme="light"] {
   display: none;
 }
-[data-theme="dark"] .landing .landing-phone[data-phone-theme="dark"] {
+[data-theme="dark"] .landing [data-ln-theme="dark"] {
   display: block;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"])
     .landing
-    .landing-phone[data-phone-theme="light"] {
+    [data-ln-theme="light"] {
     display: none;
   }
   :root:not([data-theme="light"]):not([data-theme="dark"])
     .landing
-    .landing-phone[data-phone-theme="dark"] {
+    [data-ln-theme="dark"] {
+    display: block;
+  }
+}
+
+/* Architecture map illustrations: the one that matches the page theme is shown. */
+.landing .landing-arch-icon[data-icon-theme="dark"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-arch-icon[data-icon-theme="light"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-arch-icon[data-icon-theme="dark"] {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-arch-icon[data-icon-theme="light"] {
+    display: none;
+  }
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-arch-icon[data-icon-theme="dark"] {
     display: block;
   }
 }

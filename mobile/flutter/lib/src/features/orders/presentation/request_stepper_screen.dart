@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
@@ -27,9 +28,10 @@ import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
-import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/presentation/look_choice_row.dart';
+import 'package:apparule/src/features/orders/presentation/measure_handoff.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_layout.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_pad.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
@@ -58,9 +60,18 @@ bool turnaroundTight(Post post, DateTime? needBy, DateTime now) {
 /// flows/request.md §1) · success (confetti + "View order"). Snapshot
 /// values freeze at submit (order-lifecycle.md §1).
 class RequestStepperScreen extends ConsumerStatefulWidget {
-  const RequestStepperScreen({required this.postId, super.key});
+  const RequestStepperScreen({
+    required this.postId,
+    this.fabricId,
+    this.colourId,
+    super.key,
+  });
 
   final String postId;
+
+  /// The fabric and colour chosen in Try On, carried into the request.
+  final String? fabricId;
+  final String? colourId;
 
   @override
   ConsumerState<RequestStepperScreen> createState() =>
@@ -78,6 +89,8 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   String? _sessionId;
   bool _sessionPreselected = false;
   DateTime? _needBy;
+  String? _fabric;
+  String? _colour;
   Order? _submitted;
   bool _submitting = false;
 
@@ -92,6 +105,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   final TextEditingController _city = TextEditingController();
   final TextEditingController _state = TextEditingController();
   final TextEditingController _country = TextEditingController();
+  final TextEditingController _postal = TextEditingController();
   final TextEditingController _phone = TextEditingController();
   bool _deliveryPrefilled = false;
 
@@ -105,6 +119,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       _city,
       _state,
       _country,
+      _postal,
       _phone,
     ]) {
       controller.dispose();
@@ -120,6 +135,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     _city.text = delivery.city;
     _state.text = delivery.state;
     _country.text = delivery.country;
+    _postal.text = delivery.postalCode;
     _phone.text = delivery.phone;
   }
 
@@ -171,7 +187,10 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
               city: _city.text.trim(),
               state: _state.text.trim(),
               country: _country.text.trim(),
+              postalCode: _postal.text.trim(),
             ),
+            fabric: _fabric,
+            colour: _colour,
             notes: _notes.text.trim(),
             // CLASS 8: the one shared money parser (with the C8 quote
             // sheet) — grouping/symbols never invalidate a budget.
@@ -180,6 +199,8 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
               currency: requestContext.post.currency,
             ),
             targetDate: _needBy,
+            fabricId: widget.fabricId,
+            colourId: widget.colourId,
           );
       // MI-20 medium: request submitted.
       AppHaptics.medium();
@@ -279,11 +300,12 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     );
   }
 
-  Future<void> _pickNeedBy(BuildContext context) async {
+  Future<void> _pickNeedBy(BuildContext context, {BuildContext? anchor}) async {
     final l10n = context.l10n;
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.requestNeedByLabel,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -355,6 +377,20 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
             basePrice != null && budgetKobo != null && budgetKobo < basePrice;
         body = pad
             ? PadDetailsStep(
+                choices: <Widget>[
+                  LookChoiceRow(
+                    label: l10n.requestFabricLabel,
+                    options: requestContext.fabrics,
+                    value: _fabric ?? requestContext.fabric,
+                    onPick: (v) => setState(() => _fabric = v),
+                  ),
+                  LookChoiceRow(
+                    label: l10n.requestColourLabel,
+                    options: requestContext.colours,
+                    value: _colour ?? requestContext.colour,
+                    onPick: (v) => setState(() => _colour = v),
+                  ),
+                ],
                 notes: _notes,
                 budget: _budget,
                 recipient: _recipient,
@@ -362,9 +398,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 city: _city,
                 state: _state,
                 country: _country,
+                postal: _postal,
                 phone: _phone,
                 needBy: _needBy,
-                onPickNeedBy: () => unawaited(_pickNeedBy(context)),
+                onPickNeedBy: (field) =>
+                    unawaited(_pickNeedBy(context, anchor: field)),
                 onFieldChanged: () => setState(() {}),
                 budgetBelowBase: below,
                 turnaroundDays: turnaround,
@@ -372,6 +410,20 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 cta: cta,
               )
             : _DetailsStep(
+                choices: <Widget>[
+                  LookChoiceRow(
+                    label: l10n.requestFabricLabel,
+                    options: requestContext.fabrics,
+                    value: _fabric ?? requestContext.fabric,
+                    onPick: (v) => setState(() => _fabric = v),
+                  ),
+                  LookChoiceRow(
+                    label: l10n.requestColourLabel,
+                    options: requestContext.colours,
+                    value: _colour ?? requestContext.colour,
+                    onPick: (v) => setState(() => _colour = v),
+                  ),
+                ],
                 notes: _notes,
                 budget: _budget,
                 recipient: _recipient,
@@ -379,6 +431,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 city: _city,
                 state: _state,
                 country: _country,
+                postal: _postal,
                 phone: _phone,
                 needBy: _needBy,
                 onNeedBy: (date) => setState(() => _needBy = date),
@@ -566,7 +619,7 @@ class _SnapshotStep extends ConsumerWidget {
     if (sessions.isEmpty) {
       return EmptyStateBody(
         kind: EmptyStateKind.measurements,
-        onCta: () => launchCaptureFlow(context, ref),
+        onCta: () => openMeasure(context),
         padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
       );
     }
@@ -628,6 +681,7 @@ class _SnapshotStep extends ConsumerWidget {
 /// D44 soft-warning banners and the D14 gating callback.
 class _DetailsStep extends StatelessWidget {
   const _DetailsStep({
+    required this.choices,
     required this.notes,
     required this.budget,
     required this.recipient,
@@ -635,6 +689,7 @@ class _DetailsStep extends StatelessWidget {
     required this.city,
     required this.state,
     required this.country,
+    required this.postal,
     required this.phone,
     required this.needBy,
     required this.onNeedBy,
@@ -644,6 +699,7 @@ class _DetailsStep extends StatelessWidget {
     required this.currency,
   });
 
+  final List<Widget> choices;
   final TextEditingController notes;
   final TextEditingController budget;
   final TextEditingController recipient;
@@ -651,6 +707,7 @@ class _DetailsStep extends StatelessWidget {
   final TextEditingController city;
   final TextEditingController state;
   final TextEditingController country;
+  final TextEditingController postal;
   final TextEditingController phone;
   final DateTime? needBy;
   final ValueChanged<DateTime> onNeedBy;
@@ -669,11 +726,12 @@ class _DetailsStep extends StatelessWidget {
   /// ISO 4217 code of the post's price; the budget field shows its symbol.
   final String currency;
 
-  Future<void> _pickNeedBy(BuildContext context) async {
+  Future<void> _pickNeedBy(BuildContext context, {BuildContext? anchor}) async {
     final l10n = context.l10n;
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.requestNeedByLabel,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -692,6 +750,7 @@ class _DetailsStep extends StatelessWidget {
     return ListView(
       padding: appScrollPadding(context, _stepPadding),
       children: <Widget>[
+        ...choices,
         AppTextField(
           label: l10n.requestNotesLabel,
           controller: notes,
@@ -715,12 +774,14 @@ class _DetailsStep extends StatelessWidget {
           AppBanner(message: l10n.requestBudgetWarning, tone: BannerTone.warn),
         ],
         const SizedBox(height: AppSpaceTokens.s16),
-        AppSelectField(
-          label: l10n.requestNeedByLabel,
-          icon: LucideIcons.calendar,
-          value: needBy == null ? null : formatMonthDayYear(needBy!),
-          hintText: l10n.requestNeedByHint,
-          onPressed: () => _pickNeedBy(context),
+        Builder(
+          builder: (field) => AppSelectField(
+            label: l10n.requestNeedByLabel,
+            icon: LucideIcons.calendar,
+            value: needBy == null ? null : formatMonthDayYear(needBy!),
+            hintText: l10n.requestNeedByHint,
+            onPressed: () => _pickNeedBy(context, anchor: field),
+          ),
         ),
         if (turnaroundDays case final days?) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s8),
@@ -747,6 +808,7 @@ class _DetailsStep extends StatelessWidget {
                     (l10n.requestCity, city),
                     (l10n.requestState, state),
                     (l10n.requestCountry, country),
+                    (l10n.shippingPostalCode, postal),
                     (l10n.requestPhone, phone),
                   ])
                 AppTextField(
@@ -855,6 +917,11 @@ class _ReviewStepState extends State<_ReviewStep> {
               OrderErrorCode.duplicateRequest => l10n.requestDuplicateFailed,
               OrderErrorCode.snapshotInvalid ||
               OrderErrorCode.paymentFailed ||
+              OrderErrorCode.shippingUnavailable ||
+              OrderErrorCode.shipFromMissing ||
+              OrderErrorCode.addressInvalid ||
+              OrderErrorCode.shippingInvalid ||
+              OrderErrorCode.shippingFailed ||
               OrderErrorCode.networkFailed => l10n.requestSubmitFailed,
             },
             tone: BannerTone.error,
@@ -967,7 +1034,10 @@ class _ReviewStepState extends State<_ReviewStep> {
                             children: <Widget>[
                               Expanded(
                                 child: Text(
-                                  humanizeMeasureName(measurement.name),
+                                  humanizeMeasureName(
+                                    measurement.name,
+                                    context.l10n,
+                                  ),
                                   style: typography.body.copyWith(
                                     color: colors.textSecondary,
                                   ),

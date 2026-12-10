@@ -2,15 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/live.state.schema.json",
   "title": "apparule.live.state",
-  "description": "api/media -> common, on cuelabs.results. What happened to a channel. `channel_ready` carries the ingest address and key once (the payload sits under Apparule's storage prefix; common seals it until the host reads it, then keeps only the key's hash). `cut` is sent after the channel is stopped, never before (an unsafe frame cuts first, then the record changes). common keeps the first result per request_id and orders by `at`. Key: stream id.",
+  "description": "api/media -> common, on cuelabs.results. What happened to a channel. `channel_ready` carries the ingest address and key once (the payload sits under Apparule's storage prefix; common seals it until the host reads it, then keeps only the key's hash). `clip_ready` carries a highlight's clip under live/<id>/clips/. `cut` is sent after the channel is stopped, never before (an unsafe frame cuts first, then the record changes). common keeps the first result per request_id and orders by `at`. Key: stream id.",
   "type": "object",
   "required": ["stream_id", "state", "at"],
   "additionalProperties": false,
   "properties": {
     "stream_id": { "$ref": "defs.schema.json#/$defs/id" },
-    "state": { "enum": ["channel_ready", "ingest_connected", "ingest_lost", "ended", "cut", "recording_ready", "failed"] },
+    "state": { "enum": ["channel_ready", "ingest_connected", "ingest_lost", "ended", "cut", "recording_ready", "failed", "clip_ready", "clip_failed"] },
     "at": { "type": "string", "format": "date-time" },
-    "provider": { "enum": ["gcp", "mediamtx"] },
+    "provider": { "enum": ["gcp", "mediamtx", "cloudflare", "fake"] },
     "provider_channel": { "type": "string" },
     "ingest": {
       "type": "object",
@@ -18,9 +18,13 @@
       "additionalProperties": false,
       "properties": {
         "url": { "type": "string", "pattern": "^rtmps?://" },
-        "stream_key": { "type": "string", "minLength": 16 }
+        "stream_key": { "type": "string", "minLength": 16 },
+        "srt_url": { "type": "string", "pattern": "^srt://", "description": "Where an event crew's encoder publishes over SRT; carries its own passphrase or key." },
+        "webrtc_url": { "type": "string", "pattern": "^https://", "description": "The WHIP address a phone publishes to." }
       }
     },
+    "playback_kind": { "enum": ["hls", "ll_hls"], "description": "On channel_ready: low-latency HLS when the provider runs it." },
+    "highlight_id": { "$ref": "defs.schema.json#/$defs/id", "description": "On clip_ready and clip_failed." },
     "playback_manifest": { "type": "string", "description": "The HLS prefix or URL; common signs it on read." },
     "reason": { "enum": ["host", "idle", "cap", "unsafe_frame", "moderation_unreachable", "staff", "provider_error"], "description": "On ended, cut and failed." },
     "frame_decision_id": { "$ref": "defs.schema.json#/$defs/id", "description": "The api/moderation decision that cut the stream." },
@@ -31,6 +35,8 @@
     { "if": { "properties": { "state": { "const": "channel_ready" } } }, "then": { "required": ["provider", "provider_channel", "ingest", "playback_manifest"] } },
     { "if": { "properties": { "state": { "enum": ["ended", "cut", "failed"] } } }, "then": { "required": ["reason"] } },
     { "if": { "properties": { "state": { "const": "cut" } } }, "then": { "properties": { "reason": { "enum": ["unsafe_frame", "moderation_unreachable", "staff"] } } } },
-    { "if": { "properties": { "state": { "const": "recording_ready" } } }, "then": { "required": ["recording"] } }
+    { "if": { "properties": { "state": { "const": "recording_ready" } } }, "then": { "required": ["recording"] } },
+    { "if": { "properties": { "state": { "const": "clip_ready" } } }, "then": { "required": ["recording", "highlight_id"] } },
+    { "if": { "properties": { "state": { "const": "clip_failed" } } }, "then": { "required": ["highlight_id"] } }
   ]
 }

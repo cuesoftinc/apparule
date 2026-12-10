@@ -3,7 +3,9 @@
 // Dashboard toast host — view-layer surface for the MI-18 contract:
 // optimistic-action failures re-toast with Retry; success/neutral toasts
 // auto-dismiss (design.md §3 Toast). Pure UI state, so it lives with the
-// views, not the controllers.
+// views, not the controllers. From 744 the stack centres on the content
+// beside the 72 px rail, not on the window; on a phone it floats above the
+// tab bar.
 import {
   createContext,
   useCallback,
@@ -36,6 +38,13 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 let toastSeq = 0;
 
+const sameToast = (a: ToastInput, b: ToastInput) =>
+  (a.kind ?? "neutral") === (b.kind ?? "neutral") &&
+  a.message === b.message &&
+  a.action?.label === b.action?.label &&
+  a.link?.href === b.link?.href &&
+  Boolean(a.onRetry) === Boolean(b.onRetry);
+
 /**
  * The toast host. The root layout mounts one for the whole app, so a toast
  * shown just before a route change (Block on a post permalink, then leave)
@@ -50,9 +59,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  // A toast the same as one on screen replaces it (its timer starts again),
+  // so a repeated action never stacks two identical pills.
   const showToast = useCallback((input: ToastInput) => {
     const id = ++toastSeq;
-    setToasts((prev) => [...prev.slice(-2), { ...input, id }]);
+    setToasts((prev) => [
+      ...prev.filter((t) => !sameToast(t, input)).slice(-2),
+      { ...input, id },
+    ]);
   }, []);
 
   const value = useMemo(() => ({ showToast }), [showToast]);
@@ -65,7 +79,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 ? (
         <div
           aria-live="polite"
-          className="fixed inset-x-0 bottom-24 z-50 md:bottom-6 flex flex-col items-center gap-2 px-4"
+          data-toast-host=""
+          className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 md:bottom-6 md:start-[72px] md:px-8 *:pointer-events-auto"
         >
           {toasts.map((t) => (
             <Toast

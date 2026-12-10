@@ -17,7 +17,8 @@
 // header at md, 32 from lg; header row 40; 16 to the toolbar; 24 to the
 // body; 48 below. Title: Title/24, left-aligned at the content edge; a back
 // arrow only on a drill-in page (`back`), never on a destination the rail
-// opens; `phoneBack` draws the phone header's arrow under 744 only.
+// opens, its visible glyph (not its 40 px hit area) on the content edge;
+// `phoneBack` draws the phone header's arrow under 744 only.
 // States: empty, error, no-access and a spinner load sit in <PageState>,
 // which fills the space left under the header and toolbar and centres its
 // one child on both axes; skeleton loads mirror the loaded layout in
@@ -27,6 +28,7 @@
 // panes scroll inside themselves and a pane's actions sit at its foot.
 // Lock tests: e2e/desktop-scaffold.spec.ts (PAGES lists every converted
 // route and its states) and e2e/nav-rail-centre.spec.ts.
+import { Pressable } from "@/components/ui/Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
@@ -102,18 +104,18 @@ export function PageHeader({
       )}
     >
       {arrow ? (
-        <button
+        <Pressable
           type="button"
           onClick={arrow.onBack}
           aria-label={arrow.label}
           className={clsx(
             backButton,
-            "absolute left-3 top-[26px]",
-            back ? "md:static md:-ml-2" : "md:hidden",
+            "absolute start-3 top-[26px]",
+            back ? "md:static md:-ms-4" : "md:hidden",
           )}
         >
           <ChevronLeft size={24} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
       <h1 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg">
         {title}

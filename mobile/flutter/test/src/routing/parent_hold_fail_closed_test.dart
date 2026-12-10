@@ -63,7 +63,6 @@ void main() {
         initialSession: AuthRepositoryFake.seedSession,
       ),
       preferences: <String, Object>{
-        'first_action_seen': true,
         'age_consent_done': true,
         ...preferences,
       },

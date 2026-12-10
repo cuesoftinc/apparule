@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/parent_consent_refusals.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/telemetry/telemetry_service.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -42,6 +43,7 @@ Dio apiClient(Ref ref) {
       },
     ),
   );
+  ref.read(telemetryServiceProvider).instrumentHttp(dio);
   ref.onDispose(dio.close);
   return dio;
 }

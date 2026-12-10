@@ -104,4 +104,32 @@ export const adsRepo = {
     apiFetch<Page<AdReceipt>>(
       `/v1/ads/receipts${cursor ? `?cursor=${cursor}` : ""}`,
     ),
+
+  /** GET /ads/serves/{id}/why: the plain reasons this ad was picked. */
+  why: (serveId: string) =>
+    apiFetch<{ reasons: string[] }>(
+      `/v1/ads/serves/${encodeURIComponent(serveId)}/why`,
+    ),
+
+  /** POST /ads/serves/{id}/hide: the viewer never sees this ad again. */
+  hide: (serveId: string) =>
+    apiFetch<void>(`/v1/ads/serves/${encodeURIComponent(serveId)}/hide`, {
+      method: "POST",
+      json: {},
+    }),
+
+  /** POST /ads/events: one impression or click for a serve. */
+  event: (serveId: string, click: boolean) =>
+    apiFetch<void>("/v1/ads/events", {
+      method: "POST",
+      json: {
+        events: [
+          {
+            serve_id: serveId,
+            kind: click ? "click" : "impression",
+            at: new Date().toISOString(),
+          },
+        ],
+      },
+    }),
 };

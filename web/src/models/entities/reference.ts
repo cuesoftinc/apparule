@@ -1,3 +1,4 @@
+import { activeLocale } from "@/i18n/active";
 // Reference data (api.md §2.12): every country the API knows, with the
 // currency each uses.
 
@@ -40,10 +41,9 @@ export function countryOptions(
   countries: readonly Country[] | null | undefined,
   current?: string | null,
 ): { value: string; label: string }[] {
-  const options = (countries ?? []).map((c) => ({
-    value: c.code,
-    label: c.name,
-  }));
+  const options = (countries ?? [])
+    .map((c) => ({ value: c.code, label: regionName(c.code) }))
+    .sort((a, b) => a.label.localeCompare(b.label, activeLocale()));
   const code = (current ?? "").trim().toUpperCase();
   if (code && !options.some((o) => o.value === code)) {
     options.unshift({ value: code, label: regionName(code) });
@@ -54,7 +54,10 @@ export function countryOptions(
 /** A region's English name from the browser's own data, else its code. */
 export function regionName(code: string): string {
   try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+    return (
+      new Intl.DisplayNames([activeLocale()], { type: "region" }).of(code) ??
+      code
+    );
   } catch {
     return code;
   }

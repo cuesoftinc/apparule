@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -22,8 +23,8 @@ class ConversationRow extends StatelessWidget {
     this.image,
     this.secondImage,
     this.unread = false,
-    this.orderTag = 'Order',
-    this.requestTag = 'Request',
+    this.orderTag,
+    this.requestTag,
     this.onLongPress,
     this.selected = false,
     super.key,
@@ -38,8 +39,8 @@ class ConversationRow extends StatelessWidget {
   /// The second member avatar of a group.
   final ImageProvider<Object>? secondImage;
   final bool unread;
-  final String orderTag;
-  final String requestTag;
+  final String? orderTag;
+  final String? requestTag;
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
 
@@ -54,7 +55,9 @@ class ConversationRow extends StatelessWidget {
       onPressed: onPressed,
       onLongPress: onLongPress,
       radius: BorderRadius.circular(context.appRadii.md),
-      semanticLabel: '$name, $preview, $time${unread ? ', unread' : ''}',
+      semanticLabel: unread
+          ? context.l10n.uiBConversationUnread(name, preview, time)
+          : context.l10n.uiBConversation(name, preview, time),
       builder: (context, state) => DecoratedBox(
         decoration: BoxDecoration(
           color: selected ? colors.bgGround : null,
@@ -94,8 +97,9 @@ class ConversationRow extends StatelessWidget {
                             const SizedBox(width: AppSpaceTokens.s6),
                             Text(
                               kind == ConversationKind.order
-                                  ? orderTag
-                                  : requestTag,
+                                  ? (orderTag ?? context.l10n.messagesOrderTag)
+                                  : (requestTag ??
+                                        context.l10n.messagesRequestTag),
                               style: type.caption.copyWith(
                                 color: colors.textSecondary,
                               ),
@@ -163,8 +167,8 @@ class ConversationRow extends StatelessWidget {
                 height: 56,
                 radius: context.appRadii.md,
               ),
-              Positioned(
-                left: 34,
+              PositionedDirectional(
+                start: 34,
                 top: 34,
                 child: Container(
                   width: 22,
@@ -189,13 +193,13 @@ class ConversationRow extends StatelessWidget {
           dimension: 56,
           child: Stack(
             children: <Widget>[
-              Positioned(
-                left: 0,
+              PositionedDirectional(
+                start: 0,
                 top: 0,
                 child: Avatar(name: name, image: image),
               ),
-              Positioned(
-                right: 0,
+              PositionedDirectional(
+                end: 0,
                 bottom: 0,
                 child: DecoratedBox(
                   decoration: BoxDecoration(

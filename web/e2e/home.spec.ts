@@ -1,90 +1,151 @@
-// The fashion weeks slideshow on the apparule.com landing: pinned stage,
-// Reduce Motion gallery, walker and caption details. The landing itself is
-// in landing.spec.ts and landing-grid.spec.ts.
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { soleAt } from "../src/components/home/walker-paint";
-import { WALKER_SOLE_Y } from "../src/data/walker-feet";
+// Fashion Weeks and Runways on the apparule.com landing: one pinned full-width
+// stage that moves through the real shows in calendar order with a cross-fade;
+// each show's walk is scrubbed frame by frame by the scroll (and walks back
+// when the scroll goes up), only the active show and its neighbours load video,
+// and with Reduce Motion a gallery of stills stands in and no walk is requested.
+// The landing itself is measured by the landing specs.
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
-  FASHION_EVENTS,
-  slideshowEvents,
-  todayIso,
-  walkerAnchor,
-  walkerLook,
-} from "../src/data/fashion-events";
+  EVENT_PICTURES,
+  RUNWAY_EVENTS,
+  eventStill,
+} from "../src/components/landing/runway-events";
 
-test.describe("Landing — fashion weeks slideshow", () => {
-  test("fashion weeks slideshow pins, scrolls through every event without a layout shift and carries dates only", async ({
+const N = RUNWAY_EVENTS.length;
+const WALK_FILE = /\/(\w+)-(wide|crop)-(480|720|1080)\.(mp4|webm)/;
+
+async function trackLayoutShift(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __cls: number };
+    w.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+        };
+        if (!shift.hadRecentInput) w.__cls += shift.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+
+/** Scrolls the page to the stage's position `u`, in shows: show i's walk is the scroll from u = i to u = i + 1. */
+async function scrollToShows(page: Page, u: number) {
+  await page.evaluate((at) => {
+    const track = document.querySelector<HTMLElement>(
+      '[data-track="fashion-weeks"]',
+    )!;
+    const stage = track.querySelector<HTMLElement>("[data-stage]")!;
+    const pin = parseFloat(getComputedStyle(stage).top);
+    const travel = track.offsetHeight - stage.offsetHeight;
+    const n = track.querySelectorAll("[data-event]").length;
+    window.scrollTo(
+      0,
+      track.getBoundingClientRect().top +
+        window.scrollY -
+        pin +
+        (at / n) * travel,
+    );
+  }, u);
+}
+
+const layer = (section: Locator, id: string) =>
+  section.locator(`[data-event="${id}"]`);
+
+const opacityOf = (el: Locator) =>
+  el.evaluate((node) => parseFloat(getComputedStyle(node).opacity));
+
+/** The current time of a show's walk, once it has drawn. */
+const walkTime = (section: Locator, id: string) =>
+  layer(section, id)
+    .locator("video[data-drawn]")
+    .evaluate((v) => (v as HTMLVideoElement).currentTime);
+
+test.describe("Landing: fashion weeks and runways", () => {
+  test("the stage pins under the nav and scrubs every show's walk with the scroll, forward and back, without a layout shift", async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      const w = window as unknown as { __cls: number };
-      w.__cls = 0;
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-          const shift = entry as PerformanceEntry & {
-            value: number;
-            hadRecentInput: boolean;
-          };
-          if (!shift.hadRecentInput) w.__cls += shift.value;
-        }
-      }).observe({ type: "layout-shift", buffered: true });
-    });
-    const clipRequests: string[] = [];
-    page.on("request", (request) => {
-      if (/walker\.(webm|mov)/.test(request.url())) {
-        clipRequests.push(request.url());
-      }
-    });
-    // The server renders the order from the request date.
-    const order = slideshowEvents(todayIso());
+    await trackLayoutShift(page);
     await page.goto("/");
     const section = page.locator("#fashion-weeks");
-    // the section is 26 stages tall: align its top, so the first slide is up whatever has loaded above it
     await section.evaluate((node) => node.scrollIntoView());
-    const stage = section.getByTestId("fashion-stage");
-    await expect(stage).toBeVisible();
-    await expect(section.getByTestId("fashion-gallery-frame")).toBeHidden();
     await expect(
-      section.getByTestId("fashion-track").getByTestId("fashion-slide"),
-    ).toHaveCount(FASHION_EVENTS.length);
-    await expect(section.getByTestId("fashion-progress")).toHaveText(
-      `01 / ${FASHION_EVENTS.length}`,
-    );
-    await expect(section.getByRole("link")).toHaveCount(0);
-    await expect
-      .poll(() => section.locator("video source").count())
-      .toBeGreaterThan(0);
-    await expect.poll(() => clipRequests.length).toBeGreaterThan(0);
-    await page.evaluate(() => {
-      const track = document.querySelector<HTMLElement>(
-        '[data-testid="fashion-track"]',
-      )!;
-      const stage = track.querySelector<HTMLElement>(
-        '[data-testid="fashion-stage"]',
-      )!;
-      // the stage pins under the nav (its sticky top), so slide 3 starts 3 stage heights in
-      window.scrollTo(
-        0,
-        track.getBoundingClientRect().top +
-          window.scrollY -
-          parseFloat(getComputedStyle(stage).top) +
-          3 * stage.offsetHeight,
-      );
-    });
-    await expect(section.getByTestId("fashion-progress")).toHaveText(
-      `04 / ${FASHION_EVENTS.length}`,
-    );
-    await expect(
-      section
-        .getByTestId("fashion-track")
-        .getByRole("heading", { level: 3, name: order[3].name }),
+      section.getByRole("heading", {
+        level: 2,
+        name: "Fashion Weeks and Runways",
+      }),
     ).toBeVisible();
+    await expect(section.locator("[data-event]")).toHaveCount(N);
+    const stage = section.locator("[data-stage]");
+    const pinned: number[] = [];
+
+    for (const [i, event] of RUNWAY_EVENTS.entries()) {
+      await scrollToShows(page, i + 0.5);
+      const here = layer(section, event.id);
+      await expect(stage).toHaveAttribute("data-active", String(i));
+      await expect(here.locator("video[data-drawn]")).toHaveCount(1, {
+        timeout: 30_000,
+      });
+      // the counter, the caption and the streaming line of this show only
+      await expect(page.getByTestId("fashion-progress")).toHaveText(
+        `${i + 1} / ${N}`,
+      );
+      await expect(here.locator("[data-caption]")).toContainText(event.name);
+      await expect(here.locator("[data-caption]")).toContainText(event.city);
+      await expect(here.locator("[data-caption]")).toContainText(event.month);
+      await expect(here.locator("[data-caption]")).toContainText(
+        `Streaming Exclusively on Apparule · Next Edition ${event.month}`,
+      );
+      await expect(
+        here.getByRole("link", { name: /Remind Me/ }),
+      ).toHaveAttribute("href", "#get-the-app");
+      expect(await opacityOf(here)).toBeGreaterThan(0.99);
+      pinned.push(
+        await stage.evaluate((node) =>
+          Math.round(node.getBoundingClientRect().top),
+        ),
+      );
+
+      // forward: the model walks toward the visitor as the scroll goes down the show
+      await scrollToShows(page, i + 0.2);
+      await expect
+        .poll(() => walkTime(section, event.id), { timeout: 10_000 })
+        .toBeLessThan(3.5);
+      const early = await walkTime(section, event.id);
+      await scrollToShows(page, i + 0.8);
+      await expect
+        .poll(() => walkTime(section, event.id), { timeout: 10_000 })
+        .toBeGreaterThan(early + 3);
+      // and back: scrolling up walks her back
+      await scrollToShows(page, i + 0.2);
+      await expect
+        .poll(() => walkTime(section, event.id), { timeout: 10_000 })
+        .toBeLessThan(early + 1.5);
+    }
+    expect(new Set(pinned).size, `the stage stays pinned: ${pinned}`).toBe(1);
+
+    // across each cross-fade the next show is part-way up over the one leaving, which is still whole
+    for (let i = 0; i < N - 1; i++) {
+      await scrollToShows(page, i + 1);
+      const incoming = layer(section, RUNWAY_EVENTS[i + 1].id);
+      await expect
+        .poll(() => opacityOf(incoming), {
+          message: `show ${i + 1} is part-way through the cross-fade`,
+          timeout: 5_000,
+        })
+        .toBeGreaterThan(0.25);
+      expect(await opacityOf(incoming)).toBeLessThan(0.75);
+      expect(
+        await opacityOf(layer(section, RUNWAY_EVENTS[i].id)),
+      ).toBeGreaterThan(0.99);
+    }
+
+    // a walk of the whole section, top to bottom, adds no layout shift
     await page.evaluate(async () => {
-      const track = document.querySelector<HTMLElement>(
-        '[data-testid="fashion-track"]',
-      )!;
-      const top = track.getBoundingClientRect().top + window.scrollY;
-      for (let y = top; y < top + track.offsetHeight; y += 240) {
+      const el = document.querySelector("#fashion-weeks")!;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      for (let y = top; y < top + (el as HTMLElement).offsetHeight; y += 240) {
         window.scrollTo(0, y);
         await new Promise((resolve) => setTimeout(resolve, 16));
       }
@@ -94,498 +155,184 @@ test.describe("Landing — fashion weeks slideshow", () => {
     ).toBeLessThan(0.001);
   });
 
+  test("only the active show and its neighbours load video, one file each", async ({
+    page,
+  }) => {
+    const walks: string[] = [];
+    page.on("request", (request) => {
+      if (WALK_FILE.test(request.url())) walks.push(request.url());
+    });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    expect(walks, "walks fetched before any scroll").toEqual([]);
+    const section = page.locator("#fashion-weeks");
+    await section.evaluate((node) => node.scrollIntoView());
+    await scrollToShows(page, 0.5);
+    await expect.poll(() => walks.length).toBeGreaterThan(0);
+    const shows = (list: string[]) =>
+      new Set(list.map((url) => url.match(WALK_FILE)![1]));
+    expect(
+      [...shows(walks)].sort(),
+      `walks fetched at the first show: ${walks}`,
+    ).toEqual([RUNWAY_EVENTS[0].art, RUNWAY_EVENTS[1].art].sort());
+
+    // in the middle of the list: that show and its two neighbours, never more than three videos
+    const mid = 5;
+    await scrollToShows(page, mid + 0.5);
+    await expect(
+      layer(section, RUNWAY_EVENTS[mid].id).locator("video"),
+    ).toHaveCount(1, { timeout: 30_000 });
+    await expect
+      .poll(() => page.locator("#fashion-weeks video").count())
+      .toBeLessThanOrEqual(3);
+    for (const k of [mid - 1, mid, mid + 1])
+      await expect(
+        layer(section, RUNWAY_EVENTS[k].id).locator("video"),
+      ).toHaveCount(1);
+    await expect(
+      layer(section, RUNWAY_EVENTS[0].id).locator("video"),
+    ).toHaveCount(0);
+  });
+
+  test("a phone gets the portrait walks", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      viewport: { width: 393, height: 852 },
+      hasTouch: true,
+      isMobile: true,
+      baseURL,
+    });
+    const page = await context.newPage();
+    const walks: string[] = [];
+    page.on("request", (request) => {
+      if (WALK_FILE.test(request.url())) walks.push(request.url());
+    });
+    await page.goto("/");
+    const section = page.locator("#fashion-weeks");
+    await section.evaluate((node) => node.scrollIntoView());
+    await scrollToShows(page, 0.5);
+    await expect.poll(() => walks.length).toBeGreaterThan(0);
+    for (const url of walks) expect(url).not.toContain("-wide-");
+    const box = await section.locator("[data-stage]").boundingBox();
+    expect(box!.height).toBeGreaterThan(box!.width);
+    await context.close();
+  });
+
+  test("a show's four pictures sit in a strip under its caption and open full screen with previous and next", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const section = page.locator("#fashion-weeks");
+    await section.evaluate((node) => node.scrollIntoView());
+    await scrollToShows(page, 0.5);
+    const here = layer(section, RUNWAY_EVENTS[0].id);
+    await expect(here.locator("[data-caption]")).not.toContainText("Usually");
+    const thumbs = here.locator("[data-picture-strip] button");
+    await expect(thumbs).toHaveCount(EVENT_PICTURES.length);
+    await thumbs.nth(1).click();
+    const viewer = page.locator("[data-picture-viewer]");
+    await expect(viewer).toBeVisible();
+    await expect(viewer.locator("[data-picture-count]")).toHaveText(
+      `2 / ${EVENT_PICTURES.length}`,
+    );
+    await page.keyboard.press("ArrowRight");
+    await expect(viewer.locator("[data-picture-count]")).toHaveText(
+      `3 / ${EVENT_PICTURES.length}`,
+    );
+    await viewer.getByRole("button", { name: "Previous picture" }).click();
+    await viewer.getByRole("button", { name: "Previous picture" }).click();
+    await expect(viewer.locator("[data-picture-count]")).toHaveText(
+      `1 / ${EVENT_PICTURES.length}`,
+    );
+    await expect(viewer.locator("[data-picture-full]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(thumbs.nth(1)).toBeFocused();
+  });
+
+  test("on a phone the strip is four small squares under Remind Me, clear of the caption's other lines and the counter", async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 393, height: 852 },
+      hasTouch: true,
+      isMobile: true,
+      baseURL,
+    });
+    const page = await context.newPage();
+    await page.goto("/");
+    const section = page.locator("#fashion-weeks");
+    await section.evaluate((node) => node.scrollIntoView());
+    await scrollToShows(page, 0.5);
+    const here = layer(section, RUNWAY_EVENTS[0].id);
+    const remind = await here
+      .getByRole("link", { name: /Remind Me/ })
+      .boundingBox();
+    const thumbs = await here
+      .locator("[data-picture-strip] button")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => {
+          const r = n.getBoundingClientRect();
+          return { x: r.x, y: r.y, w: r.width, h: r.height };
+        }),
+      );
+    const counter = await page.getByTestId("fashion-progress").boundingBox();
+    expect(thumbs).toHaveLength(EVENT_PICTURES.length);
+    for (const t of thumbs) {
+      expect(t.w).toBeGreaterThanOrEqual(40);
+      expect(Math.abs(t.w - t.h)).toBeLessThan(1);
+      expect(t.y, "under Remind Me").toBeGreaterThanOrEqual(
+        remind!.y + remind!.height,
+      );
+      expect(t.x + t.w, "inside the screen").toBeLessThanOrEqual(393);
+    }
+    // the row is one line and does not run under the counter
+    expect(new Set(thumbs.map((t) => Math.round(t.y))).size).toBe(1);
+    const last = thumbs[thumbs.length - 1];
+    const overlap =
+      last.x < counter!.x + counter!.width &&
+      last.x + last.w > counter!.x &&
+      last.y < counter!.y + counter!.height &&
+      last.y + last.h > counter!.y;
+    expect(overlap, "strip under the counter").toBe(false);
+    await context.close();
+  });
+
   test.describe("Reduce Motion", () => {
     test.use({ reducedMotion: "reduce" });
 
-    test("fashion weeks shows the Figma gallery with no walker and a progress indicator", async ({
+    test("a gallery of stills stands in: every show is a card, the stage is hidden and no walk is requested", async ({
       page,
     }) => {
-      const clipRequests: string[] = [];
+      const walks: string[] = [];
       page.on("request", (request) => {
-        if (/walker\.(webm|mov)/.test(request.url())) {
-          clipRequests.push(request.url());
-        }
+        if (WALK_FILE.test(request.url())) walks.push(request.url());
       });
-      await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/");
       const section = page.locator("#fashion-weeks");
-      await section.scrollIntoViewIfNeeded();
-      const gallery = section.getByTestId("fashion-gallery");
-      await expect(gallery).toBeVisible();
-      await expect(section.getByTestId("fashion-stage")).toBeHidden();
-      await page.waitForTimeout(1500);
-      expect(clipRequests).toHaveLength(0);
-      await expect(section.locator("video source")).toHaveCount(0);
-      const cards = section
-        .getByTestId("fashion-gallery-frame")
-        .getByTestId("fashion-slide");
-      await expect(cards).toHaveCount(FASHION_EVENTS.length);
-      const card = cards.first();
-      const box = (await card.boundingBox())!;
-      expect(Math.round(box.width)).toBe(960);
-      expect(Math.round(box.height)).toBe(540);
-      const counter = (await card
-        .getByText("01 /", { exact: false })
-        .boundingBox())!;
-      const pill = (await card.getByText("Illustration").boundingBox())!;
-      expect(counter.x - box.x).toBeCloseTo(40, 0);
-      expect(box.x + box.width - (pill.x + pill.width)).toBeCloseTo(40, 0);
-      const indicator = (await section
-        .getByTestId("fashion-gallery-indicator")
-        .boundingBox())!;
-      expect(indicator.y).toBeGreaterThan(box.y + box.height);
-      const thumb = section.getByTestId("fashion-gallery-thumb");
-      const before = (await thumb.boundingBox())!.x;
-      await gallery.evaluate((node) =>
-        node.scrollTo({ left: node.scrollWidth }),
-      );
-      await expect
-        .poll(async () => (await thumb.boundingBox())!.x)
-        .toBeGreaterThan(before + 100);
-
-      await page.setViewportSize({ width: 390, height: 844 });
-      const phone = (await card.boundingBox())!;
-      expect(Math.round(phone.width)).toBe(300);
-      expect(Math.round(phone.height)).toBe(460);
-    });
-  });
-
-  // Fashion weeks, round 5: grounding on the sole line, the caption scrim, the
-  // poster from the first paint, the caption window and the phone date line.
-  test.describe("Fashion weeks stage details", () => {
-    const WIDTHS = [
-      { name: "phone 390", width: 390, height: 844, touch: true },
-      { name: "iPad 744", width: 744, height: 1133, touch: true },
-      { name: "iPad 834", width: 834, height: 1194, touch: true },
-      { name: "iPad Pro 1024", width: 1024, height: 1366, touch: true },
-      { name: "desktop 1440", width: 1440, height: 900, touch: false },
-    ];
-
-    async function open(
-      browser: Browser,
-      baseURL: string | undefined,
-      view: { width: number; height: number; touch: boolean },
-      scheme: "light" | "dark" = "light",
-    ) {
-      const context = await browser.newContext({
-        baseURL,
-        viewport: { width: view.width, height: view.height },
-        deviceScaleFactor: 1,
-        hasTouch: view.touch,
-        isMobile: view.touch,
-        colorScheme: scheme,
-      });
-      await context.addInitScript((theme) => {
-        try {
-          localStorage.setItem("apparule.theme", theme);
-        } catch {
-          // storage blocked: the colour scheme still applies
-        }
-      }, scheme);
-      const page = await context.newPage();
-      await page.goto("/");
-      await page.getByTestId("fashion-track").waitFor();
-      // the clip's sources are attached once the client has hydrated and confirmed motion
-      await page.locator("video source").first().waitFor({ state: "attached" });
-      return { context, page };
-    }
-
-    // Scrolls the pinned stage to `t` slides and waits for the frame that applies
-    // it; pictures above the stage load lazily and move it, so it re-aims until
-    // the stage sits where `t` says.
-    async function scrollToStep(page: Page, t: number) {
-      await page.evaluate(async (at) => {
-        const track = document.querySelector<HTMLElement>(
-          '[data-testid="fashion-track"]',
-        )!;
-        const stage = track.querySelector<HTMLElement>(
-          '[data-testid="fashion-stage"]',
-        )!;
-        const height = stage.offsetHeight;
-        const pinTop = parseFloat(getComputedStyle(stage).top);
-        for (let attempt = 0; attempt < 6; attempt += 1) {
-          const wanted = at * height;
-          const now = pinTop - track.getBoundingClientRect().top;
-          if (attempt > 0 && Math.abs(now - wanted) < 0.5) break;
-          window.scrollTo(0, window.scrollY + wanted - now);
-          await new Promise((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(done)),
-          );
-        }
-      }, t);
-    }
-
-    // Rects of the active slide's walker, ground shadow and caption, in viewport px.
-    async function geometry(page: Page, index: number) {
-      return page.evaluate((i) => {
-        const rect = (node: Element) => {
-          const r = node.getBoundingClientRect();
-          return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
-        };
-        const caption = document.querySelectorAll(
-          '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
-        )[i]!;
-        return {
-          stage: rect(document.querySelector('[data-testid="fashion-stage"]')!),
-          walker: rect(
-            document.querySelector('[data-testid="fashion-walker"]')!,
-          ),
-          shadow: rect(
-            document.querySelector('[data-testid="fashion-shadow"]')!,
-          ),
-          contact: rect(
-            document.querySelector('[data-testid="fashion-shadow-contact"]')!,
-          ),
-          caption: rect(caption),
-          scrim: rect(
-            caption.parentElement!.querySelector(
-              '[data-testid="fashion-scrim"]',
-            )!,
-          ),
-        };
-      }, index);
-    }
-
-    test("the walker's video is control-free and unpainted by its attributes and styles, in the server HTML and once scripts run (the rendered proof is native-control.spec.ts)", async ({
-      browser,
-      baseURL,
-      request,
-    }) => {
-      const nojs = await browser.newContext({
-        baseURL,
-        javaScriptEnabled: false,
-        viewport: { width: 390, height: 844 },
-      });
-      const still = await nojs.newPage();
-      await still.goto("/");
-      for (const [label, page] of [["no script", still]] as const) {
-        const video = page.locator('[data-testid="fashion-walker"] video');
-        await expect(video, label).toBeAttached();
-        expect(
-          await video.evaluate((v: HTMLVideoElement) => ({
-            controls: v.controls,
-            attr: v.hasAttribute("controls"),
-            list: v.getAttribute("controlslist"),
-            pip: v.hasAttribute("disablepictureinpicture"),
-            inline: v.hasAttribute("playsinline"),
-            muted: v.hasAttribute("muted") || v.muted,
-            events: getComputedStyle(v).pointerEvents,
-          })),
-          label,
-        ).toEqual({
-          controls: false,
-          attr: false,
-          list: "nodownload nofullscreen noremoteplayback",
-          pip: true,
-          inline: true,
-          muted: true,
-          events: "none",
-        });
-        expect(
-          await page
-            .getByTestId("fashion-walker-poster")
-            .evaluate((n) => getComputedStyle(n).backgroundImage),
-          label,
-        ).toContain("walker-poster.webp");
+      await section.evaluate((node) => node.scrollIntoView());
+      await expect(section.locator("[data-track]")).toBeHidden();
+      await expect(section.locator("[data-gallery-card]")).toHaveCount(N);
+      for (const event of RUNWAY_EVENTS) {
+        const card = section.locator(`[data-gallery-card="${event.id}"]`);
+        await card.scrollIntoViewIfNeeded();
+        const still = card.locator("[data-event-still]");
+        await expect(still).toBeVisible();
+        await expect(still).toHaveAttribute("src", eventStill(event.art));
+        await expect(card).toContainText(event.name);
+        await expect(card).toContainText(
+          `Streaming Exclusively on Apparule · Next Edition ${event.month}`,
+        );
+        await expect(card.getByRole("link", { name: /Remind Me/ })).toHaveCount(
+          1,
+        );
+        await expect(card.locator("img")).toHaveCount(
+          1 + EVENT_PICTURES.length,
+        );
       }
-      await nojs.close();
-
-      const html = await (await request.get("/")).text();
-      const tag = /<video\b[^>]*>/.exec(html)![0];
-      expect(tag).not.toMatch(/\scontrols(=|\s|>)/i);
-      expect(tag).toMatch(
-        /controlslist="nodownload nofullscreen noremoteplayback"/i,
-      );
-
-      const { context, page } = await open(browser, baseURL, WIDTHS[0]);
-      const video = page.locator('[data-testid="fashion-walker"] video');
-      expect(
-        await video.evaluate((v: HTMLVideoElement) => ({
-          controls: v.controls,
-          poster: v.getAttribute("poster"),
-          events: getComputedStyle(v).pointerEvents,
-          hidden: getComputedStyle(v, "::-webkit-media-controls").display,
-        })),
-      ).toMatchObject({
-        controls: false,
-        poster: expect.stringContaining("walker-poster.webp"),
-        events: "none",
-      });
-      await context.close();
+      await expect(section.locator("video")).toHaveCount(0);
+      await page.waitForLoadState("networkidle");
+      expect(walks, "walk files requested").toEqual([]);
     });
-
-    test("no ghost reflection: the mirror shows only on the glossy floors, faint", async ({
-      browser,
-      baseURL,
-    }) => {
-      const { context, page } = await open(browser, baseURL, WIDTHS[4]);
-      const order = slideshowEvents(todayIso());
-      for (const [i, event] of order.entries()) {
-        await scrollToStep(page, i);
-        await page.waitForTimeout(250);
-        const opacity = await page
-          .getByTestId("fashion-reflection")
-          .evaluate((n) => Number(getComputedStyle(n).opacity));
-        const gloss = walkerLook(event.name).gloss;
-        if (gloss === 0) expect(opacity, event.name).toBe(0);
-        else expect(opacity, event.name).toBeLessThanOrEqual(0.2);
-      }
-      await context.close();
-    });
-
-    test("poster frame is in the server HTML and painted before the clip, and Reduce Motion never fetches it", async ({
-      page,
-      request,
-      browser,
-      baseURL,
-    }) => {
-      const html = await (await request.get("/")).text();
-      expect(html).toContain('data-testid="fashion-walker-poster"');
-      expect(html).toContain("walker-poster.webp");
-      const posterRequests: string[] = [];
-      page.on("request", (r) => {
-        if (/walker-poster\.webp/.test(r.url())) posterRequests.push(r.url());
-      });
-      await page.goto("/");
-      const poster = page.getByTestId("fashion-walker-poster");
-      await expect(poster).toBeAttached();
-      expect(
-        await poster.evaluate((n) => getComputedStyle(n).backgroundImage),
-      ).toContain("walker-poster.webp");
-      expect(posterRequests.length).toBeGreaterThan(0);
-
-      const reduced = await browser.newContext({
-        baseURL,
-        reducedMotion: "reduce",
-        viewport: { width: 1440, height: 900 },
-      });
-      const still = await reduced.newPage();
-      const stillRequests: string[] = [];
-      still.on("request", (r) => {
-        if (/walker(-poster)?\.(webm|mov|webp)/.test(r.url())) {
-          stillRequests.push(r.url());
-        }
-      });
-      await still.goto("/");
-      await still.waitForTimeout(1500);
-      expect(stillRequests).toEqual([]);
-      await reduced.close();
-    });
-
-    for (const view of WIDTHS) {
-      test(`${view.name}: shadow top edge sits on the sole line for every event and frame`, async ({
-        browser,
-        baseURL,
-      }) => {
-        const { context, page } = await open(browser, baseURL, view);
-        const order = slideshowEvents(todayIso());
-        for (let i = 0; i < order.length; i += 1) {
-          for (const frac of [0, 0.3, 0.62]) {
-            // the last slide holds, so it has no fraction to scrub
-            if (frac > 0 && (i % 5 !== 0 || i === order.length - 1)) continue;
-            await scrollToStep(page, i + frac);
-            const g = await geometry(page, i);
-            const height = g.walker.bottom - g.walker.top;
-            const sole = g.walker.top + (soleAt(frac) / 100) * height;
-            const centre = (g.shadow.top + g.shadow.bottom) / 2;
-            const label = `${order[i].name} +${frac}`;
-            expect(Math.abs(centre - sole), `${label} centre`).toBeLessThan(
-              1.5,
-            );
-            expect(g.shadow.top, `${label} soft top`).toBeLessThanOrEqual(
-              sole + 0.5,
-            );
-            expect(g.contact.top, `${label} contact top`).toBeLessThanOrEqual(
-              sole + 0.5,
-            );
-            expect(
-              sole - g.contact.top,
-              `${label} contact is tight`,
-            ).toBeLessThan(0.02 * height);
-            expect(g.contact.bottom, `${label} contact shows`).toBeGreaterThan(
-              sole + 1,
-            );
-          }
-        }
-        await context.close();
-      });
-    }
-
-    test("desktop 1440: the sole line is each event's own feet line", async ({
-      browser,
-      baseURL,
-    }) => {
-      const { context, page } = await open(browser, baseURL, WIDTHS[4]);
-      const order = slideshowEvents(todayIso());
-      for (let i = 0; i < order.length; i += 1) {
-        await scrollToStep(page, i);
-        const g = await geometry(page, i);
-        const stageH = g.stage.bottom - g.stage.top;
-        const stageW = g.stage.right - g.stage.left;
-        const coverY = Math.max(1, stageW / (16 / 9) / stageH);
-        const feet = walkerAnchor(order[i].name).feetY;
-        const wanted = Math.min(96, Math.max(4, 50 + (feet - 50) * coverY));
-        const height = g.walker.bottom - g.walker.top;
-        // her mean sole line lands on the event's feet line
-        const sole = g.walker.top + (WALKER_SOLE_Y / 100) * height;
-        expect(
-          Math.abs(sole - (g.stage.top + (wanted / 100) * stageH)),
-          order[i].name,
-        ).toBeLessThan(1.5);
-      }
-      await context.close();
-    });
-
-    for (const view of WIDTHS) {
-      test(`${view.name}: caption scrim is a soft gradient under her, down to the floor edge and clear of any plate`, async ({
-        browser,
-        baseURL,
-      }) => {
-        const { context, page } = await open(browser, baseURL, view);
-        const order = slideshowEvents(todayIso());
-        for (let i = 0; i < order.length; i += 1) {
-          await scrollToStep(page, i);
-          const g = await geometry(page, i);
-          const label = order[i].name;
-          expect(
-            g.scrim.bottom,
-            `${label} reaches the floor edge`,
-          ).toBeGreaterThanOrEqual(g.stage.bottom - 0.5);
-          expect(g.scrim.left, `${label} left`).toBeLessThanOrEqual(
-            g.stage.left + 0.5,
-          );
-          expect(g.scrim.right, `${label} right`).toBeGreaterThanOrEqual(
-            g.stage.right - 0.5,
-          );
-          // no taller than its ramp and the 40 px bleed, so it never reaches the picture's top
-          expect(
-            g.scrim.bottom - g.scrim.top,
-            `${label} height`,
-          ).toBeLessThanOrEqual(g.stage.bottom - g.stage.top + 40.5);
-        }
-        const style = await page
-          .getByTestId("fashion-scrim")
-          .first()
-          .evaluate((node) => {
-            const css = getComputedStyle(node);
-            const walker = getComputedStyle(
-              document.querySelector('[data-testid="fashion-walker"]')!,
-            );
-            return {
-              mask: css.maskImage,
-              image: css.backgroundImage,
-              color: css.backgroundColor,
-              z: Number(css.zIndex),
-              walkerZ: Number(walker.zIndex),
-              events: css.pointerEvents,
-            };
-          });
-        expect(style.image).toContain("linear-gradient");
-        expect(style.mask).toContain("linear-gradient");
-        expect(style.color).toBe("rgba(0, 0, 0, 0)");
-        expect(style.z).toBeLessThan(style.walkerZ);
-        expect(style.events).toBe("none");
-        await context.close();
-      });
-    }
-
-    // The scrim's edge is proved in scrim-step.spec.ts, its caption's contrast on glyph pixels in caption-glyph-contrast.spec.ts.
-
-    test("one caption at a time, with at most a tenth of every scroll step empty", async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto("/");
-      await page.getByTestId("fashion-track").waitFor();
-      await page.locator("video source").first().waitFor({ state: "attached" });
-      for (const slide of [2, 11]) {
-        let empty = 0;
-        const steps = 50;
-        for (let k = 0; k < steps; k += 1) {
-          await scrollToStep(page, slide + k / steps);
-          const opacities = await page.evaluate(() =>
-            [
-              ...document.querySelectorAll<HTMLElement>(
-                '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
-              ),
-            ].map((node) => Number(node.style.opacity)),
-          );
-          const shown = opacities.filter((value) => value > 0.01);
-          expect(shown.length, `${slide} + ${k}/${steps}`).toBeLessThanOrEqual(
-            1,
-          );
-          if (shown.length === 0) empty += 1;
-        }
-        expect(empty / steps, `slide ${slide}`).toBeLessThanOrEqual(0.1);
-      }
-    });
-
-    for (const view of [
-      { name: "phone 390", width: 390, height: 844 },
-      { name: "phone 402", width: 402, height: 874 },
-    ]) {
-      test(`${view.name}: the date line is never clipped at the right nor under the dev badge`, async ({
-        browser,
-        baseURL,
-      }) => {
-        const { context, page } = await open(browser, baseURL, {
-          ...view,
-          touch: true,
-        });
-        const order = slideshowEvents(todayIso());
-        for (let i = 0; i < order.length; i += 1) {
-          await scrollToStep(page, i);
-          const read = await page.evaluate((n) => {
-            const caption = document.querySelectorAll(
-              '[data-testid="fashion-track"] [data-testid="fashion-caption"]',
-            )[n]!;
-            const line = caption.querySelector<HTMLElement>(
-              '[data-testid="fashion-dateline"]',
-            )!;
-            let right = 0;
-            let top = Infinity;
-            let bottom = 0;
-            for (const span of line.querySelectorAll("span")) {
-              const range = document.createRange();
-              range.selectNodeContents(span);
-              for (const q of range.getClientRects()) {
-                right = Math.max(right, q.right);
-                top = Math.min(top, q.top);
-                bottom = Math.max(bottom, q.bottom);
-              }
-            }
-            const badge = document
-              .querySelector("nextjs-portal")
-              ?.shadowRoot?.querySelector("button")
-              ?.getBoundingClientRect();
-            return {
-              right,
-              top,
-              bottom,
-              clipped: line.scrollWidth - line.clientWidth,
-              page: document.documentElement.scrollWidth,
-              badge: badge
-                ? { left: badge.left, top: badge.top, bottom: badge.bottom }
-                : null,
-            };
-          }, i);
-          const label = order[i].name;
-          expect(read.clipped, `${label} clipped`).toBeLessThanOrEqual(0);
-          expect(read.page, `${label} page scroll`).toBeLessThanOrEqual(
-            view.width,
-          );
-          // 20 px gutter, then the 44 px the Next dev badge occupies at the bottom right
-          expect(read.right, `${label} right edge`).toBeLessThanOrEqual(
-            view.width - 20 - 44 + 0.5,
-          );
-          if (read.badge && read.bottom > read.badge.top) {
-            expect(read.right, `${label} under the badge`).toBeLessThanOrEqual(
-              read.badge.left,
-            );
-          }
-        }
-        await context.close();
-      });
-    }
   });
 });

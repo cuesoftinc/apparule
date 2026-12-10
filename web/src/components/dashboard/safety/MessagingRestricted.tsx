@@ -6,8 +6,9 @@
 // composer that stays under it.
 import { Camera } from "lucide-react";
 import { formatDateUtc } from "@/lib/format";
-import { DialogAction } from "../vault/DialogAction";
+import { Button } from "@/components/ui/Button";
 import { BannerRow } from "./BannerRow";
+import { useT } from "@/i18n/I18nProvider";
 
 /** True while the restriction has not run out. */
 export function isMessagingRestricted(
@@ -25,21 +26,17 @@ export function MessagingRestrictedBanner({
   /** Present only where an appeal can be sent; without it the button is absent. */
   onAskForReview?: () => void;
 }) {
+  const t = useT();
   return (
     <div data-testid="messaging-restricted" className="flex flex-col gap-3">
-      <BannerRow tone="warn" title="Messaging is restricted">
-        You cannot send messages until {formatDateUtc(until)} after reports from
-        other members. You can still read your chats.
+      <BannerRow tone="warn" title={t("Messaging is restricted")}>
+        {t("You cannot send messages until")} {formatDateUtc(until)}{" "}
+        {t("after reports from other members. You can still read your chats.")}
       </BannerRow>
       {onAskForReview ? (
-        <DialogAction
-          kind="secondary"
-          size="xl"
-          className="w-full"
-          onClick={onAskForReview}
-        >
-          Ask for Review
-        </DialogAction>
+        <Button kind="secondary" className="w-full" onClick={onAskForReview}>
+          {t("Ask for Review")}
+        </Button>
       ) : null}
     </div>
   );
@@ -47,6 +44,7 @@ export function MessagingRestrictedBanner({
 
 /** The composer while messaging is restricted: a pill that takes no input. */
 export function RestrictedComposer() {
+  const t = useT();
   return (
     <div
       aria-disabled="true"
@@ -56,7 +54,9 @@ export function RestrictedComposer() {
       <span className="grid size-9 place-items-center rounded-pill bg-accent-tint text-accent">
         <Camera size={20} strokeWidth={1.5} aria-hidden />
       </span>
-      <span className="text-body text-text-2">Messaging is restricted</span>
+      <span className="text-body text-text-2">
+        {t("Messaging is restricted")}
+      </span>
     </div>
   );
 }

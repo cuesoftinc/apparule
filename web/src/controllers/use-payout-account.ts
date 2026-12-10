@@ -8,6 +8,7 @@ import type { BankResolution, DesignerProfile } from "@/models";
 import { ApiError } from "@/lib/api";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import { SUPPORT_PATH } from "@/lib/support";
+import { N_ } from "@/i18n/marker";
 
 export type ResolutionState =
   | { phase: "idle" }
@@ -22,7 +23,7 @@ export const SUPPORT_URL = SUPPORT_PATH;
 /** Retry plus a support link after 3 resolution fails (pages.md B8). */
 export const MAX_RESOLUTION_FAILS = 3;
 
-const FAILED_AFTER_TRIES = "We couldn't verify this account after 3 tries.";
+const FAILED_AFTER_TRIES = N_("We couldn't verify this account after 3 tries.");
 
 export function usePayoutAccount() {
   const [resolution, setResolution] = useState<ResolutionState>({

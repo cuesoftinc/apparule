@@ -8,6 +8,8 @@
 import clsx from "clsx";
 import Image from "next/image";
 import { Check, X } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type ProcessingState = "processing" | "success" | "failed";
 
@@ -57,9 +59,10 @@ const SEGMENTS: [number, number][] = [
 export function ProcessingConstellation({
   state,
   imageSrc,
-  imageAlt = "Captured photo",
+  imageAlt = N_("Captured photo"),
   className,
 }: ProcessingConstellationProps) {
+  const t = useT();
   return (
     <div data-state={state} className={clsx("flex flex-col gap-2", className)}>
       <div className="relative aspect-[3/4] w-full overflow-hidden rounded-card bg-black">
@@ -142,10 +145,10 @@ export function ProcessingConstellation({
         {state === "failed" ? <X size={14} aria-hidden="true" /> : null}
         <span>
           {state === "processing"
-            ? "Measuring…"
+            ? t("Measuring…")
             : state === "success"
-              ? "Done"
-              : "Couldn't measure — retake"}
+              ? t("Done")
+              : t("Couldn't measure — retake")}
         </span>
       </div>
     </div>

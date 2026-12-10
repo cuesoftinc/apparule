@@ -402,6 +402,13 @@ const FITS_POSTS = new Set([
   "post-agbada",
 ]);
 
+/** Posts whose 3D garment is ready: Try On shows on them (R10, R16). */
+export const TRY_ON_POSTS = new Set([
+  "post-ankara-gown",
+  "post-asooke-set",
+  "post-evening-gown",
+]);
+
 const designerById = new Map(seedDesigners.map((d) => [d.id, d]));
 
 function makePost(input: SeedPostInput): Post {
@@ -436,6 +443,7 @@ function makePost(input: SeedPostInput): Post {
     save_count: Math.round(input.likes / 8),
     share_count: Math.round(input.likes / 3),
     fits_you: FITS_POSTS.has(input.id),
+    try_on_ready: TRY_ON_POSTS.has(input.id),
     liked: false,
     saved: false,
     created_at: daysAgo(input.createdDaysAgo),
@@ -1057,6 +1065,14 @@ export const seedSessions: MeasurementSession[] = [
         confidence: 0.68,
       },
       {
+        id: "m-43",
+        session_id: "sess-recent-scan",
+        name: "hip",
+        value_cm: 101.5,
+        source: "pipeline",
+        confidence: 0.86,
+      },
+      {
         id: "m-6",
         session_id: "sess-recent-scan",
         name: "shoulder_to_bust_point",
@@ -1198,6 +1214,14 @@ export const seedSessions: MeasurementSession[] = [
         confidence: null,
       },
       {
+        id: "m-44",
+        session_id: "sess-manual-tape",
+        name: "hip",
+        value_cm: 101.0,
+        source: "pipeline",
+        confidence: null,
+      },
+      {
         id: "m-22",
         session_id: "sess-manual-tape",
         name: "thigh",
@@ -1281,6 +1305,14 @@ export const seedSessions: MeasurementSession[] = [
         // Low confidence (<0.7): keeps the MeasurementCard low-confidence
         // chip reachable from boot (B4 canvas exemplar).
         confidence: 0.64,
+      },
+      {
+        id: "m-45",
+        session_id: "sess-old-scan",
+        name: "hip",
+        value_cm: 100.8,
+        source: "pipeline",
+        confidence: 0.8,
       },
       {
         id: "m-31",

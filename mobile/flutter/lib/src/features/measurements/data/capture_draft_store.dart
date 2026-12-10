@@ -15,12 +15,14 @@ class CaptureDraft {
     this.front,
     this.side,
     this.heightCm,
+    this.weightKg,
     this.idempotencyKey,
   });
 
   final Uint8List? front;
   final Uint8List? side;
   final double? heightCm;
+  final double? weightKg;
 
   /// Set when the photos were first sent; every send after it reuses it, so
   /// the API answers the same session.
@@ -55,6 +57,7 @@ class CaptureDraftStore {
         front: parts.front == null ? null : base64Decode(parts.front!),
         side: parts.side == null ? null : base64Decode(parts.side!),
         heightCm: (json['height_cm'] as num?)?.toDouble(),
+        weightKg: (json['weight_kg'] as num?)?.toDouble(),
         idempotencyKey: json['key'] as String?,
       );
       return draft.isEmpty ? null : draft;
@@ -76,6 +79,7 @@ class CaptureDraftStore {
     meta: jsonEncode(<String, Object?>{
       'v': _version,
       'height_cm': draft.heightCm,
+      'weight_kg': draft.weightKg,
       'key': draft.idempotencyKey,
     }),
     front: draft.front == null ? null : base64Encode(draft.front!),

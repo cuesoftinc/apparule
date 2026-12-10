@@ -7,8 +7,9 @@
 // refusal of the upload gate opens Not Accepted; a failure shows a banner and
 // keeps the form. Non-designers see the Become a Designer upsell. Render-only
 // over useComposer.
+import { Chip } from "@/components/ui/Chip";
 import clsx from "clsx";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleAlert, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,10 +24,15 @@ import {
   ComposerMedia,
   type ComposerMediaHandle,
 } from "@/components/create/ComposerMedia";
+import {
+  TagModelsDialog,
+  TaggedModelsField,
+} from "@/components/models/TagModelsDialog";
 import { CreatorDialog } from "@/components/create/CreatorDialog";
 import { CreatorState } from "@/components/create/CreatorState";
+import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
 import { Hanger } from "@/components/create/icons";
-import { LineArea, LineInput } from "@/components/create/fields";
+import { TextAreaField, TextField } from "@/components/ui/FormFields";
 import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
   CAPTION_MAX,
@@ -37,35 +43,82 @@ import {
 import { useCountries } from "@/controllers/use-countries";
 import { currencySymbol } from "@/lib/format";
 import { currencyOfCountry } from "@/models/entities/reference";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
 import { useToasts } from "../toast-context";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
-function PageHeader() {
+/**
+ * The page title, from 744 (the phone keeps its bar), and for a designer the
+ * posting rules under it; a person who cannot post is not shown them.
+ */
+function ComposerHeader({ rules = true }: { rules?: boolean }) {
+  const t = useT();
   return (
-    <header className="hidden flex-col gap-1.5 py-2 md:flex">
-      <h1 className="font-display text-title-lg font-bold text-text">
-        Post an Outfit
-      </h1>
-      <p className="text-body text-text-2">
-        Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
-        as Reels.
-      </p>
-    </header>
+    <>
+      <PageHeader title={t("Post an Outfit")} hideOnPhone />
+      {rules ? (
+        <p className="hidden text-body text-text-2 md:mt-1 md:block">
+          {t(
+            "Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted as Reels.",
+          )}
+        </p>
+      ) : null}
+    </>
   );
 }
 
 function PhoneHeader() {
+  const t = useT();
   const router = useRouter();
   return (
     <AppBar
       kind="sub"
-      title="Post an Outfit"
+      title={t("Post an Outfit")}
       onBack={() => router.back()}
       className="h-11! md:hidden"
     />
   );
 }
 
+/**
+ * Post an Outfit while the account loads: the page's own frame (headers,
+ * the picture and the field column) with skeleton blocks. The shell draws it
+ * too while the signed-in account is still being read.
+ */
+export function ComposerLoading() {
+  return (
+    <AppPage>
+      <PhoneHeader />
+      <ComposerHeader />
+      <PageBody className="px-4 pt-2 md:px-0 md:pt-0">
+        <div
+          aria-busy="true"
+          data-testid="composer-loading"
+          className={clsx(CREATOR_FORM_GRID, "gap-y-8")}
+        >
+          <Skeleton
+            kind="line"
+            className="aspect-[408/350] h-auto! rounded-2xl!"
+          />
+          <div className="flex flex-col gap-4">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} kind="line" className="h-14! rounded-card!" />
+            ))}
+          </div>
+        </div>
+      </PageBody>
+    </AppPage>
+  );
+}
+
 export function ComposerView() {
+  const t = useT();
   const { account, status } = useAuth();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -78,8 +131,11 @@ export function ComposerView() {
     designerName: account?.display_name ?? "designer",
     currency,
     onPublished: () =>
-      showToast({ kind: "success", message: "Outfit published" }),
+      showToast({ kind: "success", message: N_("Outfit published") }),
+    onModelTagsFailed: () =>
+      showToast({ kind: "error", message: N_("Couldn't tag the models") }),
   });
+  const [tagging, setTagging] = useState(false);
   const { details, update } = composer;
   const media = useRef<ComposerMediaHandle>(null);
   const paid = payoutsAvailable(account);
@@ -89,39 +145,31 @@ export function ComposerView() {
   }, [paid, details.quote, update]);
 
   if (status === "loading" || !account) {
-    return (
-      <div className="mx-auto w-full max-w-[760px] px-4 py-6 min-[1264px]:max-w-[935px]">
-        <PhoneHeader />
-        <div
-          aria-busy="true"
-          data-testid="composer-loading"
-          className="flex flex-col gap-4 pt-2"
-        >
-          <Skeleton kind="line" className="h-8! w-56! rounded-card!" />
-          <Skeleton kind="line" className="h-[300px]! rounded-[16px]!" />
-        </div>
-      </div>
-    );
+    return <ComposerLoading />;
   }
 
   // Creator-profile upsell for non-designers (pages.md B5).
   if (!account.designer.enabled) {
     return (
-      <div className="mx-auto flex w-full max-w-[760px] md:max-[1263px]:max-w-[808px] flex-col gap-6 px-4 pb-6 md:pt-6 min-[1264px]:max-w-[935px] min-[1264px]:px-0 md:max-[1263px]:px-6">
+      <AppPage>
         <PhoneHeader />
-        <PageHeader />
-        <CreatorState
-          kind="locked"
-          icon={Hanger}
-          state="designer-upsell"
-          title="Become a designer"
-          body="Post outfits, take requests made to measure and get paid in Apparule."
-          actionLabel="Become a Designer"
-          actionHref="/dashboard/designer/onboarding"
-          actionTestId="become-designer"
-          className="py-[100px]"
-        />
-      </div>
+        <ComposerHeader rules={false} />
+        <PageState>
+          <CreatorState
+            kind="locked"
+            icon={Hanger}
+            state="designer-upsell"
+            title={t("Become a designer")}
+            body={t(
+              "Post outfits, take requests made to measure and get paid in Apparule.",
+            )}
+            actionLabel={t("Become a Designer")}
+            actionHref="/dashboard/designer/onboarding"
+            actionTestId="become-designer"
+            className="py-0"
+          />
+        </PageState>
+      </AppPage>
     );
   }
 
@@ -132,24 +180,25 @@ export function ComposerView() {
   const count = composer.photos.length;
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] md:max-[1263px]:max-w-[808px] flex-col gap-4 min-[1264px]:max-w-[935px] max-md:gap-0">
+    <AppPage>
       <PhoneHeader />
-      <div className="flex flex-col gap-4 px-4 pb-6 max-md:pt-1 md:pt-6 md:max-[1263px]:px-6 min-[1264px]:px-0">
-        <PageHeader />
-
+      <ComposerHeader />
+      <PageBody className="gap-4 px-4 pb-6 max-md:pt-1 md:px-0 md:pb-0">
         {kycPending ? (
           <Banner
             tone="warn"
-            actionLabel="Finish verification"
+            actionLabel={t("Finish Verification")}
             onAction={() => router.push("/dashboard/designer/onboarding")}
           >
-            You can publish now, but posts won&apos;t accept requests until your
-            payout account is verified.
+            {t(
+              "You can publish now, but posts won't accept requests until your payout account is verified.",
+            )}
           </Banner>
         ) : !paid ? (
           <Banner tone="info">
-            Payouts aren&apos;t available on this account, so its looks
-            don&apos;t take requests.
+            {t(
+              "Payouts aren't available on this account, so its looks don't take requests.",
+            )}
           </Banner>
         ) : null}
 
@@ -171,7 +220,7 @@ export function ComposerView() {
         ) : null}
 
         <form
-          className="grid gap-8 min-[900px]:grid-cols-[340px_minmax(0,1fr)] min-[1264px]:grid-cols-[420px_minmax(0,1fr)]"
+          className={clsx(CREATOR_FORM_GRID, "gap-y-8")}
           onSubmit={(event) => {
             event.preventDefault();
             void composer.publish();
@@ -188,48 +237,51 @@ export function ComposerView() {
           />
 
           <div className="flex min-w-0 flex-col gap-3">
-            <LineArea
-              label="Caption"
+            <TextAreaField
+              label={t("Caption")}
               value={details.caption}
               maxLength={CAPTION_MAX}
               onChange={(event) => update({ caption: event.target.value })}
               helper={
                 details.caption === ""
-                  ? "Tell customers about the outfit."
+                  ? t("Tell customers about the outfit.")
                   : undefined
               }
               aria-required
             />
 
-            <h2 className="flex h-12 items-center px-4 text-body font-semibold text-text">
-              Style Tags
-            </h2>
-            <ul className="flex flex-wrap gap-2" aria-label="Style tags">
-              {STYLE_TAGS.map((tag) => {
-                const selected = details.styleTags.includes(tag);
-                return (
-                  <li key={tag} className="flex h-11 items-center">
-                    <button
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => composer.toggleTag(tag)}
-                      className={clsx(
-                        "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
-                        "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                        selected
-                          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
-                          : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
-                      )}
+            <div className="flex flex-col gap-1.5">
+              <h2
+                id="style-tags-title"
+                data-field-label=""
+                className="text-micro font-semibold text-text"
+              >
+                {t("Style Tags")}
+              </h2>
+              <ul
+                className="flex flex-wrap gap-2"
+                aria-labelledby="style-tags-title"
+              >
+                {STYLE_TAGS.map((tag) => {
+                  const selected = details.styleTags.includes(tag);
+                  return (
+                    <li
+                      key={tag}
+                      className="flex h-11 items-center pointer-fine:h-8"
                     >
-                      {tag}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                      <Chip
+                        label={tag}
+                        kind={selected ? "selected" : "default"}
+                        onClick={() => composer.toggleTag(tag)}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
 
-            <LineInput
-              label="Base Price"
+            <TextField
+              label={t("Base Price")}
               prefix={currency ? currencySymbol(currency) : undefined}
               inputMode="decimal"
               placeholder="0"
@@ -239,39 +291,44 @@ export function ComposerView() {
               helper={
                 currency || (ownCountry && countries === null) ? (
                   paid ? (
-                    "Customers see this as the starting price."
+                    t("Customers see this as the starting price.")
                   ) : (
-                    "Customers see this price on the look."
+                    t("Customers see this price on the look.")
                   )
                 ) : (
                   <span data-testid="price-needs-country">
-                    Add your country in{" "}
+                    {t("Add your country in")}{" "}
                     <Link
                       href="/dashboard/settings/location"
                       className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"
                     >
-                      Profile Location
+                      {t("Profile Location")}
                     </Link>{" "}
-                    to price a look in your own currency.
-                    {paid ? " Until then, each request is quoted." : null}
+                    {t("to price a look in your own currency.")}
+                    {paid
+                      ? ` ${t("Until then, each request is quoted.")}`
+                      : null}
                   </span>
                 )
               }
             />
 
             {paid ? (
-              <div className="flex h-14 items-center gap-3.5 rounded-[4px] px-4">
+              <div
+                data-toggle-row=""
+                className="flex h-14 items-center gap-3.5"
+              >
                 <User size={24} className="shrink-0 text-text" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span id="quote-title" className="text-body text-text">
-                    Quote on Request
+                    {t("Quote on Request")}
                   </span>
                   <span className="text-micro text-text-2">
-                    Hide the price and quote each request
+                    {t("Hide the price and quote each request")}
                   </span>
                 </div>
                 <Switch
-                  aria-label="Quote on Request"
+                  aria-label={t("Quote on Request")}
                   checked={details.quote}
                   onCheckedChange={(quote) => update({ quote })}
                   className="cursor-pointer"
@@ -279,8 +336,14 @@ export function ComposerView() {
               </div>
             ) : null}
 
-            <LineInput
-              label="Turnaround"
+            <TaggedModelsField
+              value={composer.modelTags}
+              onChange={composer.setModelTags}
+              onOpen={() => setTagging(true)}
+            />
+
+            <TextField
+              label={t("Turnaround")}
               suffix="days"
               inputMode="numeric"
               value={details.turnaround}
@@ -289,67 +352,80 @@ export function ComposerView() {
               }
               maxLength={3}
             />
-            <LineInput
-              label="Fabric Notes"
+            <TextField
+              label={t("Fabric Notes")}
               value={details.fabricNotes}
               maxLength={FABRIC_MAX}
               onChange={(event) => update({ fabricNotes: event.target.value })}
             />
-            <LineInput
-              label="Alt Text"
+            <TextField
+              label={t("Alt Text")}
               value={details.altText}
               onChange={(event) => update({ altText: event.target.value })}
-              helper="Describes the photos for people using screen readers."
+              helper={t(
+                "Describes the photos for people using screen readers.",
+              )}
             />
 
             <div className="flex gap-3 pb-6 pt-1">
               <Button
-                kind="tonal"
+                kind="secondary"
                 size="sm"
-                className="h-11 flex-1"
+                className="flex-1"
                 onClick={() => {
                   if (composer.saveDraft()) {
-                    showToast({ kind: "success", message: "Draft saved" });
+                    showToast({ kind: "success", message: N_("Draft saved") });
                   } else {
                     showToast({
                       kind: "error",
-                      message: "Couldn’t save the draft",
+                      message: N_("Couldn’t save the draft"),
                     });
                   }
                 }}
               >
-                Save Draft
+                {t("Save Draft")}
               </Button>
               <Button
                 type="submit"
                 size="sm"
-                className="h-11 flex-1"
+                className="flex-1"
                 disabled={!composer.canPublish || uploading}
                 data-testid="composer-publish"
               >
-                Publish
+                {t("Publish")}
               </Button>
             </div>
           </div>
         </form>
-      </div>
+      </PageBody>
+
+      <TagModelsDialog
+        open={tagging}
+        onOpenChange={setTagging}
+        value={composer.modelTags}
+        onDone={composer.setModelTags}
+      />
 
       <CreatorDialog
         open={uploading}
         onOpenChange={(open) => {
           if (!open) composer.cancelPublish();
         }}
-        title="Publishing"
+        title={t("Publishing")}
         width="sm"
         testId="publish-dialog"
         busy
       >
         <PostingRow
           thumb={first?.previewUrl ?? null}
-          title={`Uploading ${count} ${count === 1 ? "photo" : "photos"}`}
+          title={
+            count === 1
+              ? t("Uploading 1 photo")
+              : t("Uploading {count} photos", { count })
+          }
           phase={composer.safetyStarting ? "starting" : "uploading"}
           fraction={composer.fraction}
-          cancelLabel="Cancel upload"
+          cancelLabel={t("Cancel Upload")}
           onCancel={composer.cancelPublish}
           onTryAgain={() => void composer.publish()}
         />
@@ -360,7 +436,7 @@ export function ComposerView() {
         onOpenChange={(open) => {
           if (!open) composer.closeRefusal();
         }}
-        title="Not Accepted"
+        title={t("Not Accepted")}
         width="sm"
         testId="not-accepted-dialog"
       >
@@ -372,7 +448,7 @@ export function ComposerView() {
             message={refused.refusal.message}
             canAppeal={refused.refusal.appealToken !== null}
             review={refused.refusal.review}
-            replaceLabel="Replace Photo"
+            replaceLabel={t("Replace Photo")}
             onReview={() => void composer.askForReview(refused.localId)}
             onReplace={() => {
               composer.removePhoto(refused.localId);
@@ -383,6 +459,6 @@ export function ComposerView() {
           />
         ) : null}
       </CreatorDialog>
-    </div>
+    </AppPage>
   );
 }

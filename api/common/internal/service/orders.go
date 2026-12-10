@@ -21,7 +21,9 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 )
 
 // transitions is order-lifecycle.md §1; web/src/models/entities/order.ts
@@ -33,6 +35,23 @@ var transitions = map[string][]string{
 	"in_progress": {"shipped", "disputed"},
 	"shipped":     {"delivered", "disputed"},
 	"disputed":    {"delivered", "refunded"},
+}
+
+// AutoReleaseAfter is how long a shipped order waits for the shopper before it
+// confirms itself and the held payment is released (order-lifecycle.md §1,
+// A-7); the shopper is reminded at 7 and 12 days, and a dispute stops the
+// clock.
+const AutoReleaseAfter = 14 * 24 * time.Hour
+
+// ReleaseClockStart is when the auto-release window opens: the carrier's
+// delivery when one is tracked, otherwise the day the designer shipped. The
+// order sweep, the order's own release date and the designer's pending rows all
+// read it, so a tracked delivery moves every one of them together.
+func ReleaseClockStart(shippedAt, carrierDeliveredAt *time.Time) *time.Time {
+	if carrierDeliveredAt != nil {
+		return carrierDeliveredAt
+	}
+	return shippedAt
 }
 
 func canTransition(from, to string) bool {
@@ -64,18 +83,33 @@ func (s *Services) Orders(ctx context.Context, p *Principal, role string, pg Pag
 func (s *Services) Order(ctx context.Context, p *Principal, id string) (*model.Order, error) {
 	var row *repository.OrderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		row, err = repository.GetOrder(ctx, tx, id)
-		return err
+		if row, err = repository.GetOrder(ctx, tx, id); err != nil {
+			return err
+		}
+		return s.attachShipment(ctx, tx, row, p.AccountID)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.orderOut(ctx, row), nil
+	out := s.orderOut(ctx, row)
+	if out.Review, err = s.orderReview(ctx, p, row); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// attachShipment adds the order's shipping, as the viewer may see it.
+func (s *Services) attachShipment(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, viewer string) error {
+	sh, err := repository.GetShipment(ctx, tx, o.ID)
+	shipView(o, sh, viewer)
+	return err
 }
 
 type RequestInput struct {
 	SessionID   string          `json:"session_id"`
 	Notes       string          `json:"notes"`
+	Fabric      string          `json:"fabric"`
+	Colour      string          `json:"colour"`
 	BudgetCents *int64          `json:"budget_cents"`
 	TargetDate  *string         `json:"target_date"`
 	Delivery    *model.Delivery `json:"delivery"`
@@ -91,12 +125,26 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 	if d == nil || d.RecipientName == "" || d.Phone == "" || d.Line1 == "" || d.City == "" || d.State == "" || d.Country == "" {
 		return nil, invalid("Delivery address is incomplete")
 	}
+	if s.Shipping != nil {
+		d.Country = strings.ToUpper(strings.TrimSpace(d.Country))
+		if errs := shipping.Validate(addressOf(*d)); len(errs) > 0 {
+			return nil, fieldsInvalid("address_invalid", "The delivery address needs fixing", errs)
+		}
+	}
 	if len([]rune(in.Notes)) > 1000 {
 		return nil, invalid("Notes are at most 1000 characters")
 	}
+	in.Fabric, in.Colour = strings.TrimSpace(in.Fabric), strings.TrimSpace(in.Colour)
+	if len([]rune(in.Fabric)) > 60 || len([]rune(in.Colour)) > 60 {
+		return nil, invalid("Fabric and colour are at most 60 characters")
+	}
 	if in.TargetDate != nil {
-		if _, err := time.Parse("2006-01-02", *in.TargetDate); err != nil {
+		needed, err := time.Parse("2006-01-02", *in.TargetDate)
+		if err != nil {
 			return nil, invalid("target_date must be YYYY-MM-DD")
+		}
+		if needed.Before(s.Now().UTC().Truncate(24 * time.Hour)) {
+			return nil, invalid("target_date can't be in the past")
 		}
 	}
 	var row *repository.OrderRow
@@ -135,6 +183,9 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if err != nil {
 			return err
 		}
+		if err := s.checkChoice(ctx, tx, p, postID, in.Fabric, in.Colour); err != nil {
+			return err
+		}
 		// Frozen copy: later vault changes never mutate an order (§5).
 		values := model.SnapshotValues{Method: session.Method, MeasuredAt: session.CreatedAt, Measurements: latestValues(session.Measurements)}
 		thumb := ""
@@ -143,7 +194,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		}
 		id, err := repository.InsertOrder(ctx, tx, repository.NewOrder{
 			PostID: postID, PostCaption: author.Caption, PostThumbKey: thumb, CustomerAccountID: p.AccountID,
-			DesignerID: designer.ID, DesignerAccountID: designer.AccountID, Notes: in.Notes, BudgetCents: in.BudgetCents,
+			DesignerID: designer.ID, DesignerAccountID: designer.AccountID, Notes: in.Notes, Fabric: in.Fabric, Colour: in.Colour, BudgetCents: in.BudgetCents,
 			TargetDate: in.TargetDate, Delivery: *d, Snapshot: values, Currency: cur,
 		})
 		if err != nil {
@@ -155,6 +206,10 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		}
 		o, err := repository.GetOrder(ctx, tx, id)
 		if err != nil {
+			return err
+		}
+		// The thread opens with what was asked and the measurements attached (R5, R14).
+		if _, _, err := repository.InsertMessage(ctx, tx, repository.NewThreadMessage{RequestID: id, AuthorAccountID: p.AccountID, Body: openingMessage(o, values)}); err != nil {
 			return err
 		}
 		if err := s.publishTransition(ctx, tx, o, "", "requested", "customer", eventID, at); err != nil {
@@ -172,6 +227,55 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		return nil, err
 	}
 	return s.orderOut(ctx, row), nil
+}
+
+// checkChoice holds the fabric and colour a request names to the options the
+// post's designer described: a look with options takes one of them for each,
+// a look without takes any text or none.
+func (s *Services) checkChoice(ctx context.Context, tx pgx.Tx, p *Principal, postID, fabric, colour string) error {
+	facts, err := repository.GetTryOnFacts(ctx, tx, p.AccountID, postID)
+	if err != nil {
+		return err
+	}
+	if facts.Garment == nil {
+		return nil
+	}
+	if n := len(facts.Garment.Fabrics); n > 0 {
+		ok := false
+		for _, f := range facts.Garment.Fabrics {
+			ok = ok || strings.EqualFold(f.Name, fabric)
+		}
+		if !ok {
+			return &Error{Status: http.StatusUnprocessableEntity, Code: "choice_invalid", Message: "Pick one of the fabrics this look is made in"}
+		}
+	}
+	if n := len(facts.Garment.Colours); n > 0 {
+		ok := false
+		for _, c := range facts.Garment.Colours {
+			ok = ok || strings.EqualFold(c.Name, colour)
+		}
+		if !ok {
+			return &Error{Status: http.StatusUnprocessableEntity, Code: "choice_invalid", Message: "Pick one of the colours this look is made in"}
+		}
+	}
+	return nil
+}
+
+// openingMessage is the first line of an order thread: the choice, the date
+// needed and a note that the measurements travel with the request.
+func openingMessage(o *repository.OrderRow, v model.SnapshotValues) string {
+	parts := []string{"Order requested."}
+	if o.Fabric != "" {
+		parts = append(parts, "Fabric: "+o.Fabric+".")
+	}
+	if o.Colour != "" {
+		parts = append(parts, "Colour: "+o.Colour+".")
+	}
+	if o.TargetDate != nil {
+		parts = append(parts, "Needed by "+*o.TargetDate+".")
+	}
+	parts = append(parts, fmt.Sprintf("My measurements (%d, taken %s) are attached.", len(v.Measurements), v.MeasuredAt.UTC().Format("2006-01-02")))
+	return strings.Join(parts, " ")
 }
 
 // errOrderCurrency refuses a request when neither the post nor its designer
@@ -232,8 +336,10 @@ func (s *Services) orderAction(ctx context.Context, p *Principal, id, role strin
 		if err := fn(tx, o); err != nil {
 			return err
 		}
-		row, err = repository.GetOrder(ctx, tx, id)
-		return err
+		if row, err = repository.GetOrder(ctx, tx, id); err != nil {
+			return err
+		}
+		return s.attachShipment(ctx, tx, row, p.AccountID)
 	})
 	if err != nil {
 		return nil, err
@@ -278,10 +384,32 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 		if o.ProviderRef != nil {
 			pay["provider_transaction_id"] = *o.ProviderRef
 		}
+		if o.Payment.RefundedCents > 0 {
+			pay["refunded"] = money{Amount: o.Payment.RefundedCents, Currency: o.Payment.Currency}
+		}
 		msg["payment"] = pay
 	}
-	if to == "delivered" && o.RecipientCode != nil {
-		msg["payout_recipient"] = map[string]string{"recipient_code": *o.RecipientCode}
+	if o.Payment != nil && o.Payment.ShippingCents > 0 {
+		msg["shipping"] = money{Amount: o.Payment.ShippingCents, Currency: o.Currency}
+	}
+	if o.Payment != nil && o.Payment.InsuranceCents > 0 {
+		msg["insurance"] = money{Amount: o.Payment.InsuranceCents, Currency: o.Currency}
+	}
+	// A card dispute with the provider holds the money: nothing is paid out or
+	// refunded while it is open, and a lost one already took the money back.
+	if (to == "delivered" || to == "refunded") && o.Payment != nil && (o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost") {
+		return nil
+	}
+	if to == "delivered" {
+		if rec := payoutRecipient(o); rec != nil {
+			msg["payout_recipient"] = rec
+		}
+		// The refund is the agreed one, or what a card dispute already took back if that is more.
+		if o.Payment != nil {
+			if refund := max(o.RefundCents, o.Payment.RefundedCents); refund > 0 {
+				msg["refund"] = money{Amount: refund, Currency: o.Payment.Currency}
+			}
+		}
 	}
 	return repository.Enqueue(ctx, tx, kafka.EventOrdersTransition, o.ID, msg)
 }
@@ -319,8 +447,8 @@ func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCent
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		if o.Status == "quoted" {
 			// A checkout in progress settles against the amount it started with.
-			if o.Payment != nil && o.Payment.State == "pending" {
-				return conflict("payment_in_progress", "The customer has started paying this quote, so it can't change now")
+			if err := s.releaseHold(ctx, tx, o); err != nil {
+				return err
 			}
 			if err := repository.Requote(ctx, tx, o.ID, quoteCents, due); err != nil {
 				return err
@@ -348,9 +476,19 @@ func (s *Services) Decline(ctx context.Context, p *Principal, id, reason string)
 	})
 }
 
-func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status string, tracking *string) (*model.Order, error) {
+func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status string, tracking *string, parcel *shipping.Parcel) (*model.Order, error) {
 	if status != "in_progress" && status != "shipped" {
 		return nil, invalid("status must be in_progress or shipped")
+	}
+	if status == "shipped" {
+		// The label is bought before the order moves, so a failed purchase leaves it in progress.
+		label, err := s.buyLabel(ctx, p, id, parcel)
+		if err != nil {
+			return nil, err
+		}
+		if label != nil {
+			tracking = &label.TrackingNumber
+		}
 	}
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		change := repository.OrderChange{}
@@ -376,7 +514,7 @@ func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status strin
 // configured when only one is. Empty means payments are not configured.
 func (s *Services) orderProvider(cur string) string {
 	paystack := s.Config.Paystack.PublicKey != ""
-	stripe := s.Config.Ads.Stripe.SecretKey != ""
+	stripe := s.Config.Ads.Stripe.Enabled()
 	switch {
 	case paystack && s.Config.Ads.PaystackTakes(cur):
 		return "paystack"
@@ -402,18 +540,47 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 		if provider == "" {
 			return newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
 		}
+		var shipCents, insuranceCents int64
+		if s.Shipping != nil {
+			sh, err := repository.GetShipment(ctx, tx, o.ID)
+			if err != nil {
+				return err
+			}
+			if sh == nil || sh.Selected == nil {
+				return conflict("shipping_required", "Choose how your order ships before paying")
+			}
+			if !s.Now().Before(sh.Selected.ExpiresAt) || sh.Selected.Currency != o.Currency {
+				return conflict("shipping_expired", "That shipping price has expired; get new quotes")
+			}
+			shipCents, insuranceCents = sh.Selected.Total(), sh.Selected.InsuranceCents
+		}
+		total := *o.QuoteCents + shipCents
 		attempts, err := repository.CountPaymentAttempts(ctx, tx, o.ID)
 		if err != nil {
 			return err
 		}
 		// A new reference per checkout: a provider never sees one twice.
 		reference := fmt.Sprintf("apr_%s_%d", strings.ReplaceAll(o.ID, "-", ""), attempts+1)
-		ref, err := repository.StartPaymentVia(ctx, tx, o.ID, reference, o.Currency, *o.QuoteCents, provider)
+		ref, err := repository.StartPaymentVia(ctx, tx, o.ID, reference, o.Currency, total, provider)
 		if err != nil {
 			return err
 		}
+		if err := repository.SetPaymentShipping(ctx, tx, o.ID, ref, shipCents, insuranceCents); err != nil {
+			return err
+		}
+		var chosen *shipping.Rate
+		if s.Shipping != nil {
+			sh, err := repository.GetShipment(ctx, tx, o.ID)
+			if err != nil {
+				return err
+			}
+			chosen = sh.Selected
+		}
+		if err := repository.SetAttemptFingerprint(ctx, tx, ref, checkoutFingerprint(o, chosen)); err != nil {
+			return err
+		}
 		orderNumber = o.OrderNumber
-		checkout := &model.Checkout{Provider: provider, Reference: ref, AmountCents: *o.QuoteCents, Currency: o.Currency, Email: p.Email}
+		checkout := &model.Checkout{Provider: provider, Reference: ref, AmountCents: total, ShippingCents: shipCents, InsuranceCents: insuranceCents, Currency: o.Currency, Email: p.Email}
 		if provider == "paystack" {
 			checkout.PublicKey = s.Config.Paystack.PublicKey
 		}
@@ -480,6 +647,11 @@ func (s *Services) orderActionWith(ctx context.Context, p *Principal, id string,
 
 func (s *Services) ConfirmDelivery(ctx context.Context, p *Principal, id string) (*model.Order, error) {
 	return s.orderAction(ctx, p, id, "customer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		// A dispute freezes the payment until staff settle it; the shopper's
+		// word no longer releases it.
+		if o.Status == "disputed" {
+			return conflict("under_dispute", "Support is settling this dispute; the payment stays held until they do")
+		}
 		return s.deliver(ctx, tx, o, "customer")
 	})
 }
@@ -489,6 +661,12 @@ func (s *Services) ConfirmDelivery(ctx context.Context, p *Principal, id string)
 func (s *Services) deliver(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, actor string) error {
 	if err := s.move(ctx, tx, o, "delivered", actor, repository.OrderChange{}); err != nil {
 		return err
+	}
+	if actor == "system" {
+		if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change",
+			fmt.Sprintf("Order #%s was confirmed as delivered; your payment went to the designer. How was it? Leave a review", o.OrderNumber), nil); err != nil {
+			return err
+		}
 	}
 	return s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
 		fmt.Sprintf("Order #%s was delivered; your payout is on its way", o.OrderNumber), nil)
@@ -513,14 +691,24 @@ func (s *Services) Dispute(ctx context.Context, p *Principal, id, reason string,
 	})
 }
 
-// ResolveDispute is support's call (order-lifecycle.md §2): delivered
-// releases the payout, refunded refunds the customer.
+// ResolveDispute is ResolveDisputeWith for a settlement that gives nothing back in part.
 func (s *Services) ResolveDispute(ctx context.Context, p *Principal, id, outcome string) (*model.Order, error) {
+	return s.ResolveDisputeWith(ctx, p, id, outcome, 0)
+}
+
+// ResolveDisputeWith is support's call (order-lifecycle.md §2): delivered
+// releases the payout, refunded refunds the customer, and partial_refund gives
+// refundCents of the held payment back to the customer and releases the rest
+// to the designer.
+func (s *Services) ResolveDisputeWith(ctx context.Context, p *Principal, id, outcome string, refundCents int64) (*model.Order, error) {
 	if !p.IsStaff {
 		return nil, newErr(http.StatusForbidden, "forbidden", "Dispute resolution is staff-only")
 	}
-	if outcome != "delivered" && outcome != "refunded" {
-		return nil, invalid("outcome must be delivered or refunded")
+	if outcome != "delivered" && outcome != "refunded" && outcome != "partial_refund" {
+		return nil, invalid("outcome must be delivered, refunded or partial_refund")
+	}
+	if (outcome == "partial_refund") != (refundCents != 0) {
+		return nil, invalid("refund_cents goes with partial_refund and nothing else")
 	}
 	var row *repository.OrderRow
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
@@ -531,7 +719,19 @@ func (s *Services) ResolveDispute(ctx context.Context, p *Principal, id, outcome
 		if o.Status != "disputed" {
 			return conflict("invalid_transition", "Only a disputed order can be resolved")
 		}
-		if err := s.move(ctx, tx, o, outcome, "moderator", repository.OrderChange{}); err != nil {
+		to := outcome
+		change := repository.OrderChange{}
+		if outcome == "partial_refund" {
+			if o.Payment == nil || o.Payment.State != "held" {
+				return conflict("no_held_payment", "There is no held payment to refund in part")
+			}
+			if refundCents < 0 || refundCents >= o.Payment.AmountCents {
+				return invalid("refund_cents must be more than 0 and less than the payment; refund the whole payment with refunded")
+			}
+			to, change.RefundCents = "delivered", &refundCents
+			o.RefundCents = refundCents
+		}
+		if err := s.move(ctx, tx, o, to, "moderator", change); err != nil {
 			return err
 		}
 		for _, to := range []string{o.CustomerAccountID, o.DesignerAccountID} {
@@ -550,14 +750,60 @@ func (s *Services) ResolveDispute(ctx context.Context, p *Principal, id, outcome
 
 // ── Threads ─────────────────────────────────────────────────────────────
 
+// threadQuotes builds what each reply of an order thread quotes: a short
+// preview of the message it answers (the text, else "Photo" or "N photos")
+// and who wrote it. A quoted message that is gone leaves no quote.
+func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string, replyTo []string) (map[string]*model.ReplyQuote, error) {
+	quoted, err := repository.QuotedThreadMessages(ctx, tx, requestID, replyTo)
+	if err != nil || len(quoted) == 0 {
+		return nil, err
+	}
+	var authors []string
+	for _, q := range quoted {
+		authors = append(authors, q.AuthorAccountID)
+	}
+	peers, err := repository.PeersByID(ctx, tx, authors)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]*model.ReplyQuote{}
+	for id, q := range quoted {
+		row := repository.QuotedRow{ID: q.ID, Kind: "text", Photos: q.Photos}
+		if q.Photos > 0 {
+			row.Kind = "image"
+		}
+		if q.Body != "" {
+			row.Body = &q.Body
+		}
+		quote := &model.ReplyQuote{ID: id, Kind: row.Kind, Preview: quotePreview(row, false)}
+		if peer, ok := peers[q.AuthorAccountID]; ok {
+			ref := peer.AccountRef
+			quote.Sender = &ref
+		}
+		out[id] = quote
+	}
+	return out, nil
+}
+
 func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Paging) (any, error) {
 	var rows []repository.MessageRow
+	var quotes map[string]*model.ReplyQuote
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		if _, err := repository.GetOrder(ctx, tx, id); err != nil {
 			return err // party check (RLS)
 		}
 		var err error
 		rows, err = repository.ListMessages(ctx, tx, id, pg.Offset, pg.Limit+1)
+		if err != nil {
+			return err
+		}
+		var replies []string
+		for _, m := range rows {
+			if m.ReplyToID != nil {
+				replies = append(replies, *m.ReplyToID)
+			}
+		}
+		quotes, err = s.threadQuotes(ctx, tx, id, replies)
 		return err
 	})
 	if err != nil {
@@ -566,29 +812,69 @@ func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Pag
 	var list []model.ThreadMessage
 	for _, m := range rows { // signed after the transaction closes
 		msg := m.ThreadMessage
-		if m.MediaKey != nil {
-			url, err := s.Store.SignedURL(ctx, *m.MediaKey, time.Hour)
+		msg.Attachments = []model.MessageAttachment{}
+		keys := m.AttachKeys
+		if len(keys) == 0 && m.MediaKey != nil {
+			keys = []string{*m.MediaKey}
+		}
+		for i, key := range keys {
+			url, err := s.Store.SignedURL(ctx, key, time.Hour)
 			if err != nil {
 				return page([]model.ThreadMessage(nil), pg), err
 			}
-			msg.ImageURL = &url
+			if i == 0 {
+				msg.ImageURL = &url
+			}
+			a := model.MessageAttachment{URL: url}
+			if i < len(m.AttachIDs) {
+				a.ID = m.AttachIDs[i]
+			}
+			msg.Attachments = append(msg.Attachments, a)
+		}
+		if m.ReplyToID != nil {
+			msg.ReplyTo = quotes[*m.ReplyToID]
 		}
 		list = append(list, msg)
 	}
 	return page(list, pg), nil
 }
 
-// AddMessage posts to an order thread (≤ 1000 chars; images only as
-// attachments uploaded through a ticket; order-lifecycle.md §5).
-func (s *Services) AddMessage(ctx context.Context, p *Principal, id, body string, imageURL *string) (*model.ThreadMessage, error) {
-	body = strings.TrimSpace(body)
-	if body == "" || len([]rune(body)) > 1000 {
+// ThreadInput is POST /requests/{id}/messages: text and/or photos (up to ten,
+// uploaded through attachment tickets and named by media_ids; image_url names
+// one), optionally replying to an earlier message of the thread.
+type ThreadInput struct {
+	Body      string   `json:"body"`
+	ImageURL  *string  `json:"image_url"`
+	MediaIDs  []string `json:"media_ids"`
+	ReplyToID string   `json:"reply_to_id"`
+}
+
+// AddMessage posts to an order thread (≤ 1000 chars, or photos alone; photos
+// only as attachments uploaded through a ticket; order-lifecycle.md §5).
+func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in ThreadInput) (*model.ThreadMessage, error) {
+	body := strings.TrimSpace(in.Body)
+	var photos []string
+	for _, m := range in.MediaIDs {
+		photos = append(photos, strings.ToLower(strings.TrimSpace(m)))
+	}
+	if len(photos) == 0 && in.ImageURL != nil && *in.ImageURL != "" {
+		photos = []string{strings.ToLower(mediaIDFromURL(*in.ImageURL))}
+	}
+	if len(photos) > 0 {
+		if err := checkPhotoIDs(photos); err != nil {
+			return nil, err
+		}
+	}
+	if len([]rune(body)) > 1000 || (body == "" && len(photos) == 0) {
 		return nil, invalid("Message body must be 1-1000 characters")
 	}
+	replyTo := strings.ToLower(strings.TrimSpace(in.ReplyToID))
+	if replyTo != "" && !validID(replyTo) {
+		return nil, invalid("reply_to_id must be a message id")
+	}
 	var out *model.ThreadMessage
-	var mediaKey *string
-	var staged *repository.MediaRow // the tmp upload to move into the order's folder
-	var dst string
+	var keys []string        // each photo's object key, in order
+	var staged []stagedImage // the tmp uploads to move into the order's folder
 	copied := false
 	post := func(tx pgx.Tx) error {
 		o, err := repository.GetOrder(ctx, tx, id)
@@ -600,44 +886,69 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id, body string
 		if byDesigner {
 			other = o.CustomerAccountID
 		}
-		// Blocks lock the thread to order-essential messages; here that
-		// means the thread stays open but no new attachments (§6.2).
-		blocked, err := repository.Blocked(ctx, tx, p.AccountID, other)
-		if err != nil {
-			return err
-		}
-		var mediaID *string
-		mediaKey, staged = nil, nil
-		if imageURL != nil && *imageURL != "" {
-			if blocked {
-				return newErr(http.StatusForbidden, "forbidden", "Attachments are off for this thread")
-			}
-			mid := mediaIDFromURL(*imageURL)
-			rows, err := repository.GetMedia(ctx, tx, []string{mid})
+		keys, staged = nil, nil
+		if len(photos) > 0 {
+			// Blocks lock the thread to order-essential messages; here that
+			// means the thread stays open but no new attachments (§6.2).
+			blocked, err := repository.Blocked(ctx, tx, p.AccountID, other)
 			if err != nil {
 				return err
 			}
-			if len(rows) != 1 || rows[0].AccountID != p.AccountID || rows[0].Kind != "attachment" ||
-				rows[0].RequestID == nil || *rows[0].RequestID != id {
+			if blocked {
+				return newErr(http.StatusForbidden, "forbidden", "Attachments are off for this thread")
+			}
+			rows, err := repository.GetMedia(ctx, tx, photos)
+			if err != nil {
+				return err
+			}
+			byID := map[string]repository.MediaRow{}
+			for _, r := range rows {
+				byID[r.ID] = r
+			}
+			used, err := repository.PhotosInThreads(ctx, tx, photos)
+			if err != nil {
+				return err
+			}
+			if len(byID) != len(photos) || used > 0 {
 				return invalid("Attach an image you uploaded for this order")
 			}
-			mediaID, mediaKey = &mid, &rows[0].Key
-			if rows[0].Stage == "tmp" {
-				dst = fmt.Sprintf("%s/attachments/%s/%s.jpg", s.Store.Prefix(), id, mid)
-				if copied {
-					if err := repository.ConfirmMedia(ctx, tx, mid, dst); err != nil {
-						return err
-					}
-					mediaKey = &dst
-				} else {
-					staged = &rows[0]
+			for _, mid := range photos {
+				r := byID[mid]
+				if r.AccountID != p.AccountID || r.Kind != "attachment" || r.RequestID == nil || *r.RequestID != id {
+					return invalid("Attach an image you uploaded for this order")
 				}
+				key := r.Key
+				if r.Stage == "tmp" {
+					dst := fmt.Sprintf("%s/attachments/%s/%s.jpg", s.Store.Prefix(), id, mid)
+					if copied {
+						if err := repository.ConfirmMedia(ctx, tx, mid, dst); err != nil {
+							return err
+						}
+						key = dst
+					} else {
+						staged = append(staged, stagedImage{ID: mid, TmpKey: r.Key, Dst: dst})
+					}
+				}
+				keys = append(keys, key)
 			}
 		}
-		if staged != nil {
+		if replyTo != "" {
+			quoted, err := repository.QuotedThreadMessages(ctx, tx, id, []string{replyTo})
+			if err != nil {
+				return err
+			}
+			if _, ok := quoted[replyTo]; !ok {
+				return invalid("You can only reply to a message in this thread")
+			}
+		}
+		if len(staged) > 0 {
 			return nil // validated only; the copy runs outside the transaction
 		}
-		msgID, at, err := repository.InsertMessage(ctx, tx, id, p.AccountID, byDesigner, body, mediaID)
+		nm := repository.NewThreadMessage{RequestID: id, AuthorAccountID: p.AccountID, ByDesigner: byDesigner, Body: body, MediaIDs: photos}
+		if replyTo != "" {
+			nm.ReplyToID = &replyTo
+		}
+		msgID, at, err := repository.InsertMessage(ctx, tx, nm)
 		if err != nil {
 			return err
 		}
@@ -645,45 +956,73 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id, body string
 		if byDesigner {
 			author = o.Designer.ID
 		}
-		out = &model.ThreadMessage{ID: msgID, RequestID: id, AuthorID: author, Body: body, CreatedAt: at}
+		out = &model.ThreadMessage{ID: msgID, RequestID: id, AuthorID: author, Body: body, Attachments: []model.MessageAttachment{}, CreatedAt: at}
+		if replyTo != "" {
+			out.ReplyToID = &replyTo
+			quotes, err := s.threadQuotes(ctx, tx, id, []string{replyTo})
+			if err != nil {
+				return err
+			}
+			out.ReplyTo = quotes[replyTo]
+		}
 		return nil
 	}
 	if err := s.as(ctx, p, post); err != nil {
 		return nil, err
 	}
-	if staged != nil {
-		// The object copy holds no connection; the second pass re-checks the
-		// order and the media row before it confirms and posts.
-		tmpKey := staged.Key
-		if err := s.Store.Copy(ctx, tmpKey, dst); err != nil {
-			return nil, err
+	if len(staged) > 0 {
+		// The object copies hold no connection; the second pass re-checks the
+		// order and the media rows before it confirms and posts.
+		pending := staged
+		for i, st := range pending {
+			if err := s.Store.Copy(ctx, st.TmpKey, st.Dst); err != nil {
+				for _, done := range pending[:i] {
+					s.dropUnreferenced(ctx, done.Dst)
+				}
+				return nil, err
+			}
 		}
 		copied = true
 		if err := s.as(ctx, p, post); err != nil {
-			s.dropUnreferenced(ctx, dst)
+			for _, st := range pending {
+				s.dropUnreferenced(ctx, st.Dst)
+			}
 			return nil, err
 		}
-		_ = s.Store.Delete(ctx, tmpKey)
+		for _, st := range pending {
+			_ = s.Store.Delete(ctx, st.TmpKey)
+		}
 	}
-	if mediaKey != nil {
-		url, err := s.Store.SignedURL(ctx, *mediaKey, time.Hour)
+	for i, key := range keys {
+		url, err := s.Store.SignedURL(ctx, key, time.Hour)
 		if err != nil {
 			return nil, err
 		}
-		out.ImageURL = &url
+		if i == 0 {
+			out.ImageURL = &url
+		}
+		out.Attachments = append(out.Attachments, model.MessageAttachment{ID: photos[i], URL: url})
 	}
 	return out, nil
 }
 
-// StartAttachment reserves an attachment upload for a party of the order.
-func (s *Services) StartAttachment(ctx context.Context, p *Principal, id string) (*model.MediaBatch, error) {
+// StartAttachment reserves count image uploads (one by default, at most ten)
+// for a party of the order, through the same attachment gate as a chat's
+// photos: the same size caps and the same photo check.
+func (s *Services) StartAttachment(ctx context.Context, p *Principal, id string, count int) (*model.MediaBatch, error) {
+	if count < 0 || count > maxPhotos {
+		return nil, invalid(fmt.Sprintf("A message carries at most %d photos", maxPhotos))
+	}
+	if count == 0 {
+		count = 1
+	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		_, err := repository.GetOrder(ctx, tx, id)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	return s.startBatch(ctx, p, "attachment", &id, 1)
+	return s.startBatch(ctx, p, "attachment", &id, count)
 }
 
 // ── Designer earnings and payout account (pages.md B8, B9) ──────────────
@@ -696,7 +1035,7 @@ func (s *Services) Earnings(ctx context.Context, p *Principal) (*model.Earnings,
 	var out *model.Earnings
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		if out, err = repository.Earnings(ctx, tx, designerID); err != nil || out.Currency != "" {
+		if out, err = repository.Earnings(ctx, tx, designerID, AutoReleaseAfter); err != nil || out.Currency != "" {
 			return err
 		}
 		// No payment yet: the totals read in the designer's own currency,
@@ -764,15 +1103,24 @@ func (s *Services) PayoutAccount(ctx context.Context, p *Principal) (*model.Payo
 	if err != nil {
 		return nil, err
 	}
-	var out *model.PayoutAccount
+	var d *repository.DesignerRow
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
-		d, err := repository.DesignerByID(ctx, tx, designerID)
-		if err == nil {
-			out = &d.PayoutAccount
-		}
+		var err error
+		d, err = repository.DesignerByID(ctx, tx, designerID)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	code, err := s.payoutCountryCode(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	if payroute.For(code) == payroute.Stripe {
+		s.refreshConnect(ctx, d)
+	}
+	out := withRoute(d, code)
+	return &out, nil
 }
 
 // ── Paystack webhooks (S-12) ────────────────────────────────────────────
@@ -808,6 +1156,17 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 		if err != nil || !stored {
 			return err // a redelivery: already handed off
 		}
+		if strings.HasPrefix(evt.Event, "charge.dispute.") {
+			if c, ok := paystackChargeback(evt.Event, evt.Data); ok {
+				if err := s.onChargeback(ctx, tx, c); err != nil {
+					return err
+				}
+			}
+			return repository.MarkProviderEvent(ctx, tx, id, evt.Event)
+		}
+		if evt.Event == "charge.success" && strings.HasPrefix(data.Reference, "tkt_") {
+			return s.settleTicketWebhook(ctx, tx, evt.Data)
+		}
 		var order, adCharge any
 		if strings.HasPrefix(data.Reference, "adc_") {
 			c, err := adChargeLookup(ctx, tx, data.Reference)
@@ -818,14 +1177,7 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 				adCharge = c
 			}
 		} else if data.Reference != "" {
-			if o, err := repository.OrderByReference(ctx, tx, data.Reference); err == nil && o.QuoteCents != nil {
-				amount, currency, err := repository.PaymentAttemptAmount(ctx, tx, data.Reference)
-				if err != nil {
-					return err
-				}
-				order = map[string]any{"request_id": o.ID, "status": o.Status, "reference": deref(o.Reference), "provider_ref": deref(o.ProviderRef),
-					"quote": money{Amount: *o.QuoteCents, Currency: o.Currency}, "payment": money{Amount: amount, Currency: currency}}
-			} else if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			if order, err = orderLookup(ctx, tx, data.Reference); err != nil {
 				return err
 			}
 		}
@@ -866,6 +1218,8 @@ type outcomeMsg struct {
 	// The ad_* kinds name a campaign and carry the amount in its currency.
 	CampaignID *string `json:"campaign_id"`
 	AdAmount   *money  `json:"ad_amount"`
+	// Partial marks a refund_issued of a dispute settled in part.
+	Partial bool `json:"partial"`
 	// AdVat is the VAT inside an ad charge or refund (C67), apart from AdAmount.
 	AdVat *money `json:"ad_vat"`
 }
@@ -943,7 +1297,11 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 		}
 		switch m.Kind {
 		case "payout_released":
-			if err := repository.SetPaymentState(ctx, tx, o.ID, "released", nil, nil); err != nil {
+			var fee *int64
+			if m.Fee != nil {
+				fee = &m.Fee.Amount
+			}
+			if err := repository.SetPaymentState(ctx, tx, o.ID, "released", fee, nil); err != nil {
 				return err
 			}
 			if err := repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, "paid", m.Amount.Amount, m.ProviderRef); err != nil {
@@ -952,6 +1310,14 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
 				Text: fmt.Sprintf("Payout released for order #%s", o.OrderNumber), Money: m.Amount, Email: true})
 		case "refund_issued":
+			if m.Partial {
+				// The order is still released: only what went back is recorded.
+				if err := repository.AddPaymentRefund(ctx, tx, o.ID, m.Amount.Amount); err != nil {
+					return err
+				}
+				return notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
+					Text: fmt.Sprintf("Part of your payment for order #%s was refunded", o.OrderNumber), Money: m.Amount, Email: true})
+			}
 			if err := repository.SetPaymentState(ctx, tx, o.ID, "refunded", nil, nil); err != nil {
 				return err
 			}
@@ -971,6 +1337,11 @@ func (s *Services) settleCharge(ctx context.Context, tx pgx.Tx, o *repository.Or
 	}
 	if m.Reference == nil || o.Reference == nil || *m.Reference != *o.Reference {
 		return refundNeeded(ctx, tx, o, m, "stale_checkout_reference")
+	}
+	if reason, err := s.checkoutDrift(ctx, tx, o, m); err != nil {
+		return err
+	} else if reason != "" {
+		return refundNeeded(ctx, tx, o, m, reason)
 	}
 	var fee *int64
 	if m.Fee != nil {
@@ -1065,4 +1436,23 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// Disputes is support's list of orders under dispute (order-lifecycle.md §2).
+func (s *Services) Disputes(ctx context.Context, p *Principal, pg Paging) (any, error) {
+	if !p.IsStaff {
+		return nil, newErr(http.StatusForbidden, "forbidden", "Dispute resolution is staff-only")
+	}
+	var list []model.StaffDispute
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		list, err = repository.DisputedOrders(ctx, tx, pg.Offset, pg.Limit+1)
+		return err
+	})
+	for i := range list {
+		if list[i].PostThumbKey != nil {
+			url := s.mediaURL(ctx)(*list[i].PostThumbKey)
+			list[i].PostThumbURL = &url
+		}
+	}
+	return page(list, pg), err
 }

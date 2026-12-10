@@ -2,18 +2,30 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/orders.transition.schema.json",
   "title": "apparule.orders.transition",
-  "description": "common (outbox) -> commerce, on cuelabs.requests. An order changed state (order-lifecycle.md §1). commerce acts on the money transitions: `delivered` releases the payout (quote - fee), `refunded` refunds the charge; it ignores the rest. Everything a money decision needs travels here, because commerce has no store. Key: request id.",
+  "description": "common (outbox) -> commerce, on cuelabs.requests. An order changed state (order-lifecycle.md §1). commerce acts on the money transitions: `delivered` releases the payout (quote - fee), `refunded` refunds the charge; it ignores the rest. A `delivered` that carries `refund` is a dispute settled in part: the shopper gets `refund` back and the payout is the rest less the fee on the rest. Everything a money decision needs travels here, because commerce has no store. Key: request id.",
   "type": "object",
-  "required": ["request_id", "transition_id", "from", "to", "actor", "occurred_at"],
+  "required": [
+    "request_id",
+    "transition_id",
+    "from",
+    "to",
+    "actor",
+    "occurred_at"
+  ],
   "additionalProperties": false,
   "properties": {
     "request_id": { "$ref": "defs.schema.json#/$defs/id" },
-    "transition_id": { "$ref": "defs.schema.json#/$defs/id", "description": "The ORDER_EVENT id; commerce's idempotency reference with Paystack." },
+    "transition_id": {
+      "$ref": "defs.schema.json#/$defs/id",
+      "description": "The ORDER_EVENT id; commerce's idempotency reference with Paystack."
+    },
     "from": { "$ref": "defs.schema.json#/$defs/order_status" },
     "to": { "$ref": "defs.schema.json#/$defs/order_status" },
     "actor": { "enum": ["customer", "designer", "system", "moderator"] },
     "occurred_at": { "type": "string", "format": "date-time" },
     "quote": { "$ref": "defs.schema.json#/$defs/money" },
+    "shipping": { "$ref": "defs.schema.json#/$defs/money", "description": "The part of the held charge that paid shipping (R48). The designer's fee and payout are worked on the charge without it." },
+    "insurance": { "$ref": "defs.schema.json#/$defs/money", "description": "The part of `shipping` that insured the parcel at its declared value (R58); commerce books it to insurance_payable." },
     "payment": {
       "type": "object",
       "description": "The held charge, present from `paid` onward.",
@@ -21,19 +33,38 @@
       "additionalProperties": false,
       "properties": {
         "reference": { "type": "string", "minLength": 1 },
-        "provider": { "enum": ["paystack", "stripe"], "description": "Who took the charge; a refund goes back through the same provider." },
+        "provider": {
+          "enum": ["paystack", "stripe"],
+          "description": "Who took the charge; a refund goes back through the same provider."
+        },
         "provider_transaction_id": { "type": "string" },
-        "amount": { "$ref": "defs.schema.json#/$defs/money" }
+        "amount": { "$ref": "defs.schema.json#/$defs/money" },
+        "refunded": {
+          "$ref": "defs.schema.json#/$defs/money",
+          "description": "Already refunded to the shopper from this charge (a partial refund that went out before a payout retry)."
+        }
       }
+    },
+    "refund": {
+      "$ref": "defs.schema.json#/$defs/money",
+      "description": "On `delivered`: the part of the charge a dispute settlement gives back to the shopper, in total; less than the charge."
     },
     "payout_recipient": {
       "type": "object",
-      "description": "The designer's verified Paystack transfer recipient, on `delivered`.",
-      "required": ["recipient_code"],
+      "description": "Who is paid, on `delivered`, chosen by the designer's payout country: a verified Paystack transfer recipient (recipient_code), or an active Stripe Connect account (provider stripe, account_id).",
       "additionalProperties": false,
       "properties": {
-        "recipient_code": { "type": "string", "minLength": 1 }
-      }
+        "recipient_code": { "type": "string", "minLength": 1 },
+        "provider": { "const": "stripe" },
+        "account_id": { "type": "string", "pattern": "^acct_[A-Za-z0-9]+$" }
+      },
+      "oneOf": [
+        { "required": ["recipient_code"], "not": { "required": ["provider"] } },
+        {
+          "required": ["provider", "account_id"],
+          "not": { "required": ["recipient_code"] }
+        }
+      ]
     }
   }
 }

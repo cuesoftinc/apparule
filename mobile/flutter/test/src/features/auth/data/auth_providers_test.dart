@@ -65,6 +65,33 @@ void main() {
     },
   );
 
+  test('phone turns on when the server reports a text provider', () async {
+    final dio = Dio()
+      ..httpClientAdapter = _Adapter(
+        (_) => _json(<String, bool>{
+          'google': false,
+          'apple': false,
+          'email': true,
+          'phone': true,
+        }),
+      );
+    expect((await fetchAuthProviders(dio)).phone, isTrue);
+    expect((await fetchAuthProviders(dio, hidden: 'phone')).phone, isFalse);
+  });
+
+  test('phone stays off when the server does not report it', () async {
+    final dio = Dio()
+      ..httpClientAdapter = _Adapter(
+        (_) => _json(<String, bool>{
+          'google': true,
+          'apple': true,
+          'email': true,
+          'phone': false,
+        }),
+      );
+    expect((await fetchAuthProviders(dio)).phone, isFalse);
+  });
+
   test('a server error leaves only the emailed code', () async {
     final dio = Dio()
       ..httpClientAdapter = _Adapter((_) => _json(<String, String>{}, 500));

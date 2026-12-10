@@ -256,6 +256,13 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 		}, items); err != nil {
 			return err
 		}
+		keys := make([]string, len(items))
+		for i := range items {
+			keys[i] = items[i].Key
+		}
+		if err := queueGarment3D(ctx, tx, postID, in.Caption, keys); err != nil {
+			return err
+		}
 		for i, id := range ids {
 			if err := repository.ConfirmMedia(ctx, tx, id, moves[i][1]); err != nil {
 				return err
@@ -288,6 +295,18 @@ func mediaIDFromURL(u string) string {
 func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) error {
 	var keys []string
 	var hls string
+	// Every shopper's Try On pictures of the post go with it; row-level security
+	// hides them from the author, so their files are read as the system first.
+	var renders []string
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		if _, perr := uuid.Parse(id); perr != nil {
+			return nil
+		}
+		renders, err = repository.TryOnRenderObjects(ctx, tx, id)
+		return err
+	}); err != nil {
+		return err
+	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, k, err := repository.PostOwner(ctx, tx, id)
 		if err != nil {
@@ -302,12 +321,18 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 			return err
 		}
 		hls, keys = prefix, append(keys, sources...)
+		garment, err := repository.GarmentObjects(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		keys = append(keys, garment...)
 		return repository.DeletePost(ctx, tx, id)
 	})
 	if err == nil {
 		for _, k := range keys {
 			_ = s.Store.Delete(ctx, k)
 		}
+		s.dropRenderFiles(ctx, renders)
 		s.deleteLadder(ctx, hls)
 	}
 	return err
@@ -347,7 +372,7 @@ func (s *Services) SetSave(ctx context.Context, p *Principal, postID string, on 
 // visiblePost returns a post's author, or not_found when the post is gone
 // or a block stands between the caller and its author.
 func (s *Services) visiblePost(ctx context.Context, tx pgx.Tx, p *Principal, postID string) (*repository.PostAuthor, error) {
-	author, err := repository.GetPostAuthor(ctx, tx, postID)
+	author, err := repository.GetPostAuthor(ctx, tx, p.AccountID, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -459,6 +484,11 @@ func (s *Services) Profile(ctx context.Context, p *Principal, username string) (
 				return err
 			}
 			profile := publicDesigner(d)
+			rating, err := repository.RatingOf(ctx, tx, repository.ReviewScope{DesignerID: d.ID})
+			if err != nil {
+				return err
+			}
+			profile.Rating = &rating
 			if d.AccountID != p.AccountID {
 				adult, err := isAdult(ctx, tx, d.AccountID)
 				if err != nil {
@@ -523,7 +553,7 @@ func (s *Services) ProfilePosts(ctx context.Context, p *Principal, username stri
 // suspended or blocked profile is not found. It returns the account id and,
 // for a designer, the designer row.
 func visibleProfile(ctx context.Context, tx pgx.Tx, p *Principal, username string) (string, *repository.DesignerRow, error) {
-	d, err := repository.DesignerByUsername(ctx, tx, username)
+	d, err := repository.CreatorByUsername(ctx, tx, username)
 	var id string
 	switch {
 	case err == nil:
@@ -582,8 +612,16 @@ func (s *Services) Following(ctx context.Context, p *Principal, username string,
 func (s *Services) SuggestedDesigners(ctx context.Context, p *Principal, pg Paging) (any, error) {
 	var list []model.UserSummary
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		var err error
-		list, err = repository.SuggestedDesigners(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1)
+		a, err := repository.GetAccount(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		// The "Use My City for Nearby Recommendations" switch gates the city.
+		city := ""
+		if a.PrivacyPrefs.NearbyRecommendations && a.ProfileLocation != nil {
+			city = a.ProfileLocation.City
+		}
+		list, err = repository.SuggestedDesigners(ctx, tx, p.AccountID, city, pg.Offset, pg.Limit+1)
 		return err
 	})
 	return page(list, pg), err
@@ -649,13 +687,17 @@ type BlockSource struct {
 // account is never told, and the row changes nothing the blocker reads
 // (flows/trust-safety.md §3).
 func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username string, on bool, from *BlockSource) error {
-	return s.as(ctx, p, func(tx pgx.Tx) error {
+	var created string
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		id, err := repository.AccountByRef(ctx, tx, username)
 		if err != nil {
 			return err
 		}
 		if id == p.AccountID {
 			return invalid("You can't block yourself")
+		}
+		if ok, wait := s.Limiter.Take(ctx, "block|"+p.AccountID+"|"+id, 1, ratelimit.Rule{Name: "block_toggle", Max: blockTogglesPerMinute, Window: time.Minute}); !ok {
+			return rateLimited(wait, "Too many changes; try again shortly")
 		}
 		var name, detail string
 		if on {
@@ -678,13 +720,31 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 		if !changed {
 			return nil
 		}
+		created = id
 		return s.blockSignal(ctx, tx, p, id, name, detail)
 	})
+	if err == nil && created != "" {
+		// Both sides' sockets ask again about their live rooms; nothing is closed and nothing is shown to either person.
+		// One signal per blocker and target pair every few seconds (a new pair always signals); the rooms are also rechecked on api/realtime's own timer.
+		if g, ok := s.Pings.(Rechecker); ok {
+			if ok, _ := s.Limiter.Take(ctx, "recheck|"+p.AccountID+"|"+created, 1, ratelimit.Rule{Name: "block_recheck", Max: 1, Window: blockRecheckGap}); ok {
+				g.Recheck(ctx, []string{p.AccountID, created})
+			}
+		}
+	}
+	return err
 }
 
 // blockSignalsPerHour bounds the staff rows one account's blocks file, as
 // reportsPerHour bounds its reports (a dated default, 8 Dec 2026).
 const blockSignalsPerHour = reportsPerHour
+
+// blockTogglesPerMinute bounds how often one person can flip a block on one
+// account, and blockRecheckGap how often a block signals api/realtime for it.
+const (
+	blockTogglesPerMinute = 10
+	blockRecheckGap       = 5 * time.Second
+)
 
 // blockSignal files the staff row for a new block, once while one is open.
 func (s *Services) blockSignal(ctx context.Context, tx pgx.Tx, p *Principal, blockedID, blockedName, detail string) error {

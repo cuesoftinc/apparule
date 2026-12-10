@@ -6,9 +6,16 @@ part 'email_sign_in_draft.g.dart';
 /// The address a code was just sent to and what the API said about it. The
 /// code screen reads it; null means no request is in flight.
 class EmailCodeDraft {
-  const EmailCodeDraft({required this.address, required this.sent});
+  const EmailCodeDraft({
+    required this.address,
+    required this.sent,
+    this.phone = false,
+  });
 
   final String address;
+
+  /// The code was texted to a number, not emailed.
+  final bool phone;
   final EmailCodeSent sent;
 }
 
@@ -19,8 +26,8 @@ class EmailSignInDraft extends _$EmailSignInDraft {
   @override
   EmailCodeDraft? build() => null;
 
-  void sent(String address, EmailCodeSent sent) =>
-      state = EmailCodeDraft(address: address, sent: sent);
+  void sent(String address, EmailCodeSent sent, {bool phone = false}) =>
+      state = EmailCodeDraft(address: address, sent: sent, phone: phone);
 
   void clear() => state = null;
 }

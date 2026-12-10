@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../helpers/boot_app.dart';
 
 /// Apple 1.2: Report then Block ends like a direct Block wherever the Report
-/// starts. In post detail on an iPad, Share opens the Share Look card, whose
+/// starts. In post detail on an iPad, Share opens the Send To card, whose
 /// Report reaches Block; the blocked author's post leaves with the toast, the
 /// same as the ⋯ path.
 void main() {
@@ -73,8 +73,8 @@ void main() {
       await openPost(tester, size.value);
       await tester.tap(find.bySemanticsLabel('Share').first);
       await tester.pumpAndSettle();
-      expect(find.text('Share Look'), findsOneWidget);
-      await tester.tap(find.text('Report'));
+      expect(find.text('Send To'), findsOneWidget);
+      await tester.tap(find.text('Report Post'));
       await tester.pumpAndSettle();
       await reportThenBlock(tester);
       await expectEndedLikeBlock(tester);

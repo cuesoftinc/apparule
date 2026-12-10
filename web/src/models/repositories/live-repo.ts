@@ -8,6 +8,7 @@ import type {
   LiveComment,
   LiveHome,
   LiveIngest,
+  LiveLoad,
   LiveStartInput,
   LiveStream,
   LiveSummary,
@@ -37,7 +38,11 @@ export const liveRepo = {
 
   /** POST /live/{id}/join: counts the viewer once, hands out the playback. */
   join: (id: string) =>
-    apiFetch<{ playback: { manifest_url: string } }>(`/v1/live/${id}/join`, {
+    apiFetch<{
+      playback: { manifest_url: string };
+      playback_kind?: "hls" | "ll_hls";
+      load?: LiveLoad;
+    }>(`/v1/live/${id}/join`, {
       method: "POST",
     }),
 
@@ -101,6 +106,8 @@ export interface EventListQuery {
   fashionWeek?: string;
   from?: string;
   to?: string;
+  /** Only the signed-in host's own events, drafts and past ones included. */
+  mine?: boolean;
   cursor?: string | null;
 }
 
@@ -112,6 +119,7 @@ export const eventsRepo = {
     if (q.fashionWeek) query.set("fashion_week", q.fashionWeek);
     if (q.from) query.set("from", q.from);
     if (q.to) query.set("to", q.to);
+    if (q.mine) query.set("mine", "true");
     if (q.cursor) query.set("cursor", q.cursor);
     const text = query.toString();
     return apiFetch<Page<EventItem>>(`/v1/events${text ? `?${text}` : ""}`);
@@ -129,6 +137,10 @@ export const eventsRepo = {
     id: string,
     body: Partial<EventWrite> & { status?: "published" | "cancelled" },
   ) => apiFetch<EventItem>(`/v1/events/${id}`, { method: "PATCH", json: body }),
+
+  /** DELETE /events/{id}: a draft only. */
+  remove: (id: string) =>
+    apiFetch<void>(`/v1/events/${id}`, { method: "DELETE" }),
 
   /** POST /events/{id}/rsvp */
   rsvp: (id: string, state: RsvpState) =>

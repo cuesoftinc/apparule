@@ -20,7 +20,7 @@ from . import hair as hair_mod
 from .assets import anny_data_dir
 from .body import BodyGeometry, split_uv_vertices, vertex_normals
 from .noise import Noise3D, smoothstep, worley
-from .params import HAIR_COLOURS, BodyParams
+from .params import BodyParams, hair_rgb
 from .skin_model import MELANIN, albedo_linear
 from .uvbake import bake_attributes, dilate, triangle_id_map
 
@@ -110,7 +110,7 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
 
     m0 = MELANIN[params.skin_tone]
     deep = float(np.clip(m0 / 2.4, 0.0, 1.0))
-    hair_linear = srgb_to_linear(np.array(HAIR_COLOURS[params.hair_colour], dtype=np.float32) / 255.0)
+    hair_linear = srgb_to_linear(np.array(hair_rgb(params.hair_colour), dtype=np.float32) / 255.0)
 
     # Where things sit: weights in [0, 1] from landmarks, bones and the Anny segmentation.
     cheek_l = _gauss(pos, np.array([0.036 * face_scale, eye_c[1] - 0.034 * face_scale, nose[2] - 0.03]), 0.026 * face_scale)

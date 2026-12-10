@@ -2,10 +2,12 @@
 // row (pages.md A9: Cloud column ends in Try Cloud, OSS column in Self
 // Host → docs quickstart). Figma master 143:2 (enriched landing, 2026-07-18):
 // icon/check (success) = included, icon/x (text-2) = not available; 100px
-// rows, 140px CTA columns closing in "Start on Cloud" / "Self-host it".
+// rows, 140px CTA columns closing in "Start on Cloud" / "Self-Host It".
 import clsx from "clsx";
 import { Check, X } from "lucide-react";
 import { Button } from "./Button";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface ComparisonRow {
   feature: string;
@@ -16,22 +18,31 @@ export interface ComparisonRow {
 // The Figma master's row set (143:9–143:59) — capability rows only, no
 // invented pricing (accuracy standard).
 const DEFAULT_ROWS: ComparisonRow[] = [
-  { feature: "Instant setup", cloud: true, oss: false },
-  { feature: "Automatic updates", cloud: true, oss: false },
-  { feature: "Custom domain", cloud: true, oss: true },
-  { feature: "Runs on your infrastructure", cloud: false, oss: true },
-  { feature: "Offline / air-gapped", cloud: false, oss: true },
-  { feature: "Priority support & SLA", cloud: true, oss: false },
+  { feature: N_("Instant setup"), cloud: true, oss: false },
+  { feature: N_("Automatic updates"), cloud: true, oss: false },
+  { feature: N_("Custom domain"), cloud: true, oss: true },
+  { feature: N_("Runs on your infrastructure"), cloud: false, oss: true },
+  { feature: N_("Offline / air-gapped"), cloud: false, oss: true },
+  { feature: N_("Priority support & SLA"), cloud: true, oss: false },
 ];
 
 function Cell({ value }: { value: boolean | string }) {
+  const t = useT();
   if (value === true)
     return (
-      <Check size={24} className="mx-auto text-success" aria-label="Included" />
+      <Check
+        size={24}
+        className="mx-auto text-success"
+        aria-label={t("Included")}
+      />
     );
   if (value === false)
     return (
-      <X size={24} className="mx-auto text-text-2" aria-label="Not included" />
+      <X
+        size={24}
+        className="mx-auto text-text-2"
+        aria-label={t("Not included")}
+      />
     );
   return <span className="text-caption text-text-2">{value}</span>;
 }
@@ -49,6 +60,7 @@ export function ComparisonTable({
   onSelfHost,
   className,
 }: ComparisonTableProps) {
+  const t = useT();
   return (
     <div
       className={clsx(
@@ -62,16 +74,16 @@ export function ComparisonTable({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-body">
           <thead>
-            <tr className="border-b border-border text-left">
+            <tr className="border-b border-border text-start">
               {/* Figma master: Feature reads Caption/13 Semi Bold in text-2 */}
               <th className="h-25 px-6 text-caption font-semibold text-text-2">
-                Feature
+                {t("Feature")}
               </th>
               <th className="h-25 w-35 text-center text-body-lg font-semibold text-text">
-                Cloud
+                {t("Cloud")}
               </th>
-              <th className="h-25 w-35 px-6 pl-0 text-center text-body-lg font-semibold text-text">
-                Self-host
+              <th className="h-25 w-35 px-6 ps-0 text-center text-body-lg font-semibold text-text">
+                {t("Self-host")}
               </th>
             </tr>
           </thead>
@@ -82,7 +94,7 @@ export function ComparisonTable({
                 <td className="h-25 text-center">
                   <Cell value={row.cloud} />
                 </td>
-                <td className="h-25 px-6 pl-0 text-center">
+                <td className="h-25 px-6 ps-0 text-center">
                   <Cell value={row.oss} />
                 </td>
               </tr>
@@ -90,13 +102,13 @@ export function ComparisonTable({
             <tr data-testid="cta-row">
               <td className="h-25 px-6" />
               <td className="h-25 text-center">
-                <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
-                  Start on Cloud
+                <Button kind="primary" size="sm" onClick={onTryCloud}>
+                  {t("Start on Cloud")}
                 </Button>
               </td>
-              <td className="h-25 px-6 pl-0 text-center">
-                <Button kind="quiet" size="sm" onClick={onSelfHost}>
-                  Self-host it
+              <td className="h-25 px-6 ps-0 text-center">
+                <Button kind="secondary" size="sm" onClick={onSelfHost}>
+                  {t("Self-Host It")}
                 </Button>
               </td>
             </tr>

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
@@ -64,6 +65,9 @@ class _PendingResolve extends EarningsRepositoryFake {
 class _PendingBody implements BodyRepository {
   @override
   Future<BodyProfile?> currentBody() => Completer<BodyProfile?>().future;
+
+  @override
+  Future<Body3DModel?> body3d() => Completer<Body3DModel?>().future;
 }
 
 class _PendingLook extends TryOnRepositoryFake {
@@ -152,7 +156,7 @@ final Map<String, _Pump> _screens = <String, _Pump>{
   ),
   'Try On': (tester) => pumpFitScreen(
     tester,
-    TryOnScreen(postId: 'p1', onBack: () {}, onOrder: () {}),
+    TryOnScreen(postId: 'p1', onBack: () {}, onOrder: (_, _) {}),
     brightness: Brightness.light,
     platform: TargetPlatform.iOS,
     overrides: <Override>[
@@ -202,13 +206,19 @@ void main() {
   }
 
   group('Orders loading', () {
-    testWidgets('is the filter row and three Order Card rows', (tester) async {
+    testWidgets('is three order cards in the loaded list layout', (
+      tester,
+    ) async {
       await _screens['Orders']!(tester);
+      expect(
+        find.byKey(const ValueKey<String>('orders-skeleton-card')),
+        findsNWidgets(3),
+      );
       expect(
         find.byWidgetPredicate(
           (w) => w is SkeletonRow && w.kind == SkeletonRowKind.orderCard,
         ),
-        findsNWidgets(3),
+        findsNothing,
       );
       expect(find.byType(AppBone), findsNothing);
       await tester.pumpWidget(const SizedBox());
@@ -340,5 +350,7 @@ void main() {
 
 Widget _host(Widget child) => MaterialApp(
   theme: AppTheme.light(),
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: SizedBox(width: 393, height: 600, child: child)),
 );

@@ -20,6 +20,7 @@ const KINDS: ReportSubjectKind[] = [
   "message",
   "conversation",
   "ad",
+  "review",
 ];
 const REASONS: ReportReason[] = [
   "spam",

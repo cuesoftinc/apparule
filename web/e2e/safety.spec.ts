@@ -34,7 +34,7 @@ async function openReport(page: Page) {
   await page.waitForSelector('[data-testid="feed-list"]');
   const card = page.getByTestId("post-card").first();
   await card.getByRole("button", { name: "More options" }).click();
-  await page.getByRole("menuitem", { name: "Report post" }).click();
+  await page.getByRole("menuitem", { name: "Report Post" }).click();
   const dialog = page.getByRole("dialog", { name: "Report Post" });
   await expect(dialog).toBeVisible();
   return dialog;
@@ -202,7 +202,7 @@ test.describe("report dialog, phone", () => {
       .first()
       .getByRole("button", { name: "More options" })
       .click();
-    await page.getByRole("menuitem", { name: "Report post" }).click();
+    await page.getByRole("menuitem", { name: "Report Post" }).click();
     const dialog = page.getByRole("dialog", { name: "Report Post" });
     await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();
@@ -383,7 +383,7 @@ test.describe("under review", () => {
     page,
   }) => {
     await signIn(page);
-    const REVIEW = "**/api/mock/v1/posts/*/review";
+    const REVIEW = "**/api/mock/v1/me/under-review/*";
     await page.route(REVIEW, () => {});
     await page.goto("/dashboard/review/post-review-1");
     await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();

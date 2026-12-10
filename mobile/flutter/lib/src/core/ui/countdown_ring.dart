@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,7 +46,7 @@ class CountdownRing extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: 'Capturing in ${count.value}',
+      label: context.l10n.measureCountdownLabel(count.value),
       // The numeral/ring are presentational — the label carries the tick.
       excludeSemantics: true,
       child: SizedBox(

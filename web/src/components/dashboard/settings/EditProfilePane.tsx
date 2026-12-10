@@ -2,6 +2,9 @@
 
 // Edit Profile (B7, C9): name, username and, for designers, the bio. The
 // username can change once in 30 days; the bio is designer-scoped.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
+import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
@@ -10,18 +13,20 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
 import {
-  FormSkeleton,
-  LineField,
-  lineInputClass,
+  PaneFormSkeleton,
   PaneError,
   PaneHeader,
+  PANE_FORM,
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const BIO_MAX = 300;
 
 export function EditProfilePane() {
+  const t = useT();
   const { account, loading, error, reload, updateAccount } = useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -57,7 +62,7 @@ export function EditProfilePane() {
       setName(null);
       setUsername(null);
       setBio(null);
-      showToast({ kind: "success", message: "Profile saved" });
+      showToast({ kind: "success", message: N_("Profile saved") });
     } catch (e) {
       setProblem(
         e instanceof ApiError && e.code === "name_taken"
@@ -75,25 +80,31 @@ export function EditProfilePane() {
 
   return (
     <section
-      aria-label="Edit Profile"
+      aria-label={t("Edit Profile")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="profile-pane"
     >
       <PaneHeader
-        title="Edit Profile"
+        title={t("Edit Profile")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton fields={4} />
+        <PaneFormSkeleton
+          avatar
+          fields={designer ? ["line", "helper", "tall"] : ["line", "helper"]}
+        />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load your profile"
+          title={t("Couldn't load your profile")}
           onRetry={() => void reload()}
         />
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (dirty && valid && !saving) void save();
@@ -106,25 +117,24 @@ export function EditProfilePane() {
               name={account.display_name}
             />
           </div>
-          <LineField label="Name">
+          <Field label={t("Name")}>
             {({ id }) => (
-              <input
+              <Input
                 id={id}
                 value={shownName}
                 maxLength={60}
                 autoComplete="name"
                 onChange={(e) => setName(e.target.value)}
-                className={lineInputClass()}
               />
             )}
-          </LineField>
-          <LineField
-            label="Username"
+          </Field>
+          <Field
+            label={t("Username")}
             helper={profileAddress(shownUsername)}
             error={problem?.includes("username") ? problem : undefined}
           >
             {({ id, describedBy }) => (
-              <input
+              <Input
                 id={id}
                 aria-describedby={describedBy}
                 value={shownUsername}
@@ -136,25 +146,24 @@ export function EditProfilePane() {
                   setProblem(null);
                   setUsername(e.target.value.toLowerCase());
                 }}
-                className={lineInputClass(
-                  Boolean(problem?.includes("username")),
-                )}
+                invalid={Boolean(problem?.includes("username"))}
               />
             )}
-          </LineField>
+          </Field>
           {designer ? (
-            <LineField label="Bio">
+            <Field label={t("Bio")}>
               {({ id }) => (
-                <textarea
+                <Input
+                  kind="textarea"
+                  counter={false}
                   id={id}
                   value={shownBio}
                   maxLength={BIO_MAX}
                   rows={2}
                   onChange={(e) => setBio(e.target.value)}
-                  className={`${lineInputClass()} h-auto min-h-14 resize-none py-4`}
                 />
               )}
-            </LineField>
+            </Field>
           ) : null}
           {problem && !problem.includes("username") ? (
             <p role="alert" className="text-caption text-error">
@@ -163,12 +172,12 @@ export function EditProfilePane() {
           ) : null}
           <Button
             type="submit"
-            kind="gradient-primary"
+            kind="primary"
             disabled={!dirty || !valid}
             loading={saving}
             className="w-full"
           >
-            Save Changes
+            {t("Save Changes")}
           </Button>
         </form>
       )}

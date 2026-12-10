@@ -54,6 +54,7 @@ type newAccount struct {
 	GoogleSub string
 	AppleSub  string
 	Email     string
+	Phone     string
 	Name      string
 	Picture   string
 }
@@ -77,7 +78,7 @@ func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(
 				return err
 			}
 			accountID, err = repository.CreateAccount(ctx, tx, repository.NewAccount{
-				GoogleSub: n.GoogleSub, AppleSub: n.AppleSub, Email: n.Email, Username: username, DisplayName: display, AvatarURL: avatar,
+				GoogleSub: n.GoogleSub, AppleSub: n.AppleSub, Email: n.Email, Phone: n.Phone, Username: username, DisplayName: display, AvatarURL: avatar,
 			})
 			return err
 		})
@@ -103,6 +104,9 @@ func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(
 func usernameHint(n newAccount) string {
 	if n.Email != "" {
 		return n.Email
+	}
+	if n.Phone != "" {
+		return "user" + n.Phone[len(n.Phone)-4:]
 	}
 	return n.Name
 }

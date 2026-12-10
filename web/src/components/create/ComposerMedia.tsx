@@ -1,10 +1,14 @@
 "use client";
 
 // Media side of the composer (Figma "Media Dropzone", "Media Grid", "Photo",
-// "Add Photos"): the empty drop target, the grid of photos with remove and
-// drag-reorder, the Add Photos tile (it lights while a file is dragged over
-// it) and the count line. Click or Enter opens the file picker; a photo moves
+// "Add Photos"): the empty drop target; once photos are added, from 744 the
+// cover at the drop target's size over a grid of photos that spans the
+// column (4 across, 5 from 1280), on a phone the grid of 110 px tiles; remove
+// and drag-reorder, the Add Photos tile (it lights while a file is dragged
+// over it) and the count line. Click or Enter opens the file picker; a photo moves
 // with the mouse, or with Alt and the arrow keys.
+import { FileInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Upload, X } from "lucide-react";
 import {
@@ -18,6 +22,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/Button";
 import { MAX_PHOTOS, type ComposerPhoto } from "@/controllers/use-composer";
+import { useT } from "@/i18n/I18nProvider";
 
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
@@ -86,7 +91,7 @@ function DropTarget({
         onFiles([...event.dataTransfer.files]);
       }}
       className={clsx(
-        "flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[16px] border-[1.5px] border-dashed text-center",
+        "flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-[1.5px] border-dashed text-center",
         "transition-colors duration-120 ease-standard motion-reduce:transition-none",
         dragging
           ? "border-accent bg-accent-tint"
@@ -96,6 +101,51 @@ function DropTarget({
     >
       {children}
     </div>
+  );
+}
+
+/** The cover stage's shape: portrait 4:5, as outfit photos are shot. */
+const STAGE_RATIO = 4 / 5;
+
+/**
+ * The cover from 744: the whole photo (never cropped, so no head is cut)
+ * in a 4:5 stage, with the Cover pill at the photo's own bottom-left
+ * corner, not on the empty band of a photo of another shape.
+ */
+function CoverStage({ src }: { src: string }) {
+  const t = useT();
+  const [ratio, setRatio] = useState(STAGE_RATIO);
+  // the photo's inset inside the stage, as a share of the stage's sides
+  const insetX = ratio < STAGE_RATIO ? (1 - ratio / STAGE_RATIO) / 2 : 0;
+  const insetY = ratio > STAGE_RATIO ? (1 - STAGE_RATIO / ratio) / 2 : 0;
+  return (
+    <figure
+      data-testid="composer-stage"
+      className="relative hidden aspect-[4/5] w-full overflow-hidden rounded-2xl bg-raised md:block"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        onLoad={(event) => {
+          const img = event.currentTarget;
+          if (img.naturalWidth > 0 && img.naturalHeight > 0)
+            setRatio(img.naturalWidth / img.naturalHeight);
+        }}
+        className="size-full object-contain"
+      />
+      <figcaption
+        data-testid="composer-cover-pill"
+        style={{
+          left: `calc(${(insetX * 100).toFixed(3)}% + 12px)`,
+          bottom: `calc(${(insetY * 100).toFixed(3)}% + 12px)`,
+        }}
+        className="absolute rounded-pill bg-media-pill px-3 py-1.5 text-caption font-semibold text-on-media"
+      >
+        {t("Cover")}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -118,6 +168,7 @@ export const ComposerMedia = forwardRef<
   { photos, dropError, onFiles, onRemove, onMove, disabled },
   ref,
 ) {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ open: () => input.current?.click() }), []);
   const [dragging, setDragging] = useState(false);
@@ -139,35 +190,38 @@ export const ComposerMedia = forwardRef<
             onDragging={setDragging}
             onFiles={onFiles}
             onPick={pick}
-            label="Add up to 10 photos"
+            label={t("Add up to 10 photos")}
             testId="composer-dropzone"
           >
             <Badge />
             <span className="text-body font-semibold text-text">
-              Add Up to 10 Photos
+              {t("Add Up to 10 Photos")}
             </span>
             <span className="text-micro text-text-2">
-              Drop a photo or choose a file
+              {t("Drop a photo or choose a file")}
             </span>
             <Button
-              kind="tonal"
+              kind="secondary"
               size="sm"
               tabIndex={-1}
               aria-hidden
               className="pointer-events-none w-[140px]"
             >
-              Choose File
+              {t("Choose File")}
             </Button>
           </DropTarget>
           <p className="text-micro text-text-2">
-            Drop photos here or choose files
+            {t("Drop photos here or choose files")}
           </p>
         </>
       ) : (
         <>
+          {/* From 744 the cover, in the portrait 4:5 stage outfit photos
+              are shot in, over the photos that share the column's width. */}
+          <CoverStage key={photos[0].localId} src={photos[0].previewUrl} />
           <ul
             data-testid="composer-tiles"
-            className="grid grid-cols-[repeat(auto-fill,var(--tile))] gap-2 max-md:[--tile:110px] md:max-[1263px]:[--tile:108px] min-[1264px]:[--tile:134px]"
+            className="grid grid-cols-[repeat(auto-fill,110px)] gap-2 md:grid-cols-4 xl:grid-cols-5"
           >
             {photos.map((photo, index) => (
               <li
@@ -199,20 +253,26 @@ export const ComposerMedia = forwardRef<
                   setOver(null);
                 }}
                 className={clsx(
-                  "relative aspect-[3/4] overflow-hidden rounded-[16px] bg-raised",
+                  "relative aspect-[3/4] overflow-hidden rounded-2xl bg-raised",
                   over === index && "ring-2 ring-accent",
                 )}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
                 <img
                   src={photo.previewUrl}
-                  alt={`Photo ${index + 1} of ${photos.length}`}
+                  alt={t("Photo {number} of {total}", {
+                    number: index + 1,
+                    total: photos.length,
+                  })}
                   draggable={false}
                   className="size-full cursor-grab object-cover"
                 />
-                <button
+                <Pressable
                   type="button"
-                  aria-label={`Photo ${index + 1}: press Alt and an arrow key to move it`}
+                  aria-label={t(
+                    "Photo {number}: press Alt and an arrow key to move it",
+                    { number: index + 1 },
+                  )}
                   disabled={disabled}
                   onKeyDown={(event) => {
                     if (!event.altKey) return;
@@ -228,19 +288,19 @@ export const ComposerMedia = forwardRef<
                     onMove(index, to);
                     setNote(`Photo moved to position ${to + 1}`);
                   }}
-                  className="absolute inset-0 cursor-grab rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="absolute inset-0 cursor-grab rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
-                <button
+                <Pressable
                   type="button"
-                  aria-label={`Remove photo ${index + 1}`}
+                  aria-label={t("Remove photo {number}", { number: index + 1 })}
                   disabled={disabled}
                   onClick={() => onRemove(photo.localId)}
-                  className="absolute right-1 top-1 grid size-11 cursor-pointer place-items-center"
+                  className="absolute end-1 top-1 grid size-11 cursor-pointer place-items-center"
                 >
                   <span className="grid size-7 place-items-center rounded-pill bg-scrim/70 text-on-media transition-colors duration-120 ease-standard hover:bg-scrim motion-reduce:transition-none">
                     <X size={16} strokeWidth={2} aria-hidden />
                   </span>
-                </button>
+                </Pressable>
               </li>
             ))}
             {!full ? (
@@ -251,20 +311,20 @@ export const ComposerMedia = forwardRef<
                   onDragging={setDragging}
                   onFiles={onFiles}
                   onPick={pick}
-                  label="Add photos"
+                  label={t("Add photos")}
                   testId="composer-add"
                 >
                   <Badge />
                   <span className="text-body font-semibold text-text">
-                    Add Photos
+                    {t("Add Photos")}
                   </span>
                 </DropTarget>
               </li>
             ) : null}
           </ul>
           <p className="text-micro text-text-2">
-            {photos.length} of {MAX_PHOTOS} · drag to reorder, the first photo
-            is the cover
+            {photos.length} {t("of")} {MAX_PHOTOS}{" "}
+            {t("· drag to reorder, the first photo is the cover")}
           </p>
         </>
       )}
@@ -276,9 +336,8 @@ export const ComposerMedia = forwardRef<
       <p role="status" aria-live="polite" className="sr-only">
         {note}
       </p>
-      <input
+      <FileInput
         ref={input}
-        type="file"
         accept={ACCEPT}
         multiple
         hidden

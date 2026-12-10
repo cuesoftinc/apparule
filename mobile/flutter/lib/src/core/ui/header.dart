@@ -49,6 +49,7 @@ class AppHeader extends StatelessWidget {
     this.backLabel,
     this.trailing,
     this.trailingWidth = 80,
+    this.sideSlot = 44,
     this.platform,
     this.leading,
     this.center,
@@ -81,6 +82,11 @@ class AppHeader extends StatelessWidget {
   /// The inline header's two side slots are 80 px; a longer text action such
   /// as Receipts asks for more, on both sides, so the title stays centred.
   final double trailingWidth;
+
+  /// Home, Reels and Profile: the width of each side slot. Home asks for two
+  /// 44 px controls on the right (heart, messages) and keeps the wordmark
+  /// centred by giving the left slot the same width.
+  final double sideSlot;
   final AppPlatform? platform;
 
   /// Home and Reels: the left control (the create plus).
@@ -107,31 +113,36 @@ class AppHeader extends StatelessWidget {
         color: colors.bgSurface,
         border: Border(bottom: BorderSide(color: colors.lineHairline)),
       ),
-      child: SizedBox(
-        height: 56,
-        child: Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpaceTokens.s4,
-            right: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            spacing: AppSpaceTokens.s4,
-            children: <Widget>[
-              if (onBack != null)
-                AppIconButton(
-                  icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-                  plain: true,
-                  size: AppIconButtonSize.l,
-                  onPressed: onBack,
-                  semanticLabel: backLabel!,
-                )
-              else
-                const SizedBox(width: AppSpaceTokens.s8),
-              Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: center),
-              ),
-              ?trailing,
-            ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: IntrinsicHeight(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpaceTokens.s4,
+              end: AppSpaceTokens.s8,
+            ),
+            child: Row(
+              spacing: AppSpaceTokens.s4,
+              children: <Widget>[
+                if (onBack != null)
+                  AppIconButton(
+                    icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+                    plain: true,
+                    size: AppIconButtonSize.l,
+                    onPressed: onBack,
+                    semanticLabel: backLabel!,
+                  )
+                else
+                  const SizedBox(width: AppSpaceTokens.s8),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: center,
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
           ),
         ),
       ),
@@ -178,25 +189,33 @@ class AppHeader extends StatelessWidget {
     // between back, identity and menu; the identity sits left on both
     // platforms.
     if (chat) {
-      return SizedBox(
-        height: 56,
-        child: Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpaceTokens.s4,
-            right: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            spacing: AppSpaceTokens.s4,
-            children: <Widget>[
-              SizedBox(width: 44, child: lead),
-              Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: mid),
-              ),
-              SizedBox(
-                width: 44,
-                child: Align(alignment: Alignment.centerRight, child: trailing),
-              ),
-            ],
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: IntrinsicHeight(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpaceTokens.s4,
+              end: AppSpaceTokens.s8,
+            ),
+            child: Row(
+              spacing: AppSpaceTokens.s4,
+              children: <Widget>[
+                SizedBox(width: 44, child: lead),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: mid,
+                  ),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: trailing,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -212,11 +231,14 @@ class AppHeader extends StatelessWidget {
       height: rowHeight,
       child: Row(
         children: <Widget>[
-          SizedBox(width: 44, child: lead),
+          SizedBox(width: sideSlot, child: lead),
           Expanded(child: Center(child: mid)),
           SizedBox(
-            width: 44,
-            child: Align(alignment: Alignment.centerRight, child: trailing),
+            width: sideSlot,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: trailing,
+            ),
           ),
         ],
       ),
@@ -305,7 +327,10 @@ extension on AppHeader {
           width: slot,
           height: slotHeight,
           child: ClipRect(
-            child: Align(alignment: Alignment.centerLeft, child: back),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: back,
+            ),
           ),
         ),
         Expanded(child: titleText),
@@ -313,13 +338,19 @@ extension on AppHeader {
           width: slot,
           height: slotHeight,
           child: ClipRect(
-            child: Align(alignment: Alignment.centerRight, child: trailing),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: trailing,
+            ),
           ),
         ),
       ],
     );
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: inset, vertical: ios ? 0 : 2),
+      padding: EdgeInsets.symmetric(
+        horizontal: inset,
+        vertical: ios ? 0 : AppSpaceTokens.s2,
+      ),
       // A pane mid-transition can be narrower than the two slots: they
       // share what is there (a third each at most) and never overflow.
       child: LayoutBuilder(
@@ -461,16 +492,16 @@ class ChatHeaderIdentity extends StatelessWidget {
                 height: 36,
                 child: Stack(
                   children: <Widget>[
-                    Positioned(
-                      left: 0,
+                    PositionedDirectional(
+                      start: 0,
                       child: Avatar(
                         name: name,
                         size: AvatarSize.s32,
                         image: image,
                       ),
                     ),
-                    Positioned(
-                      right: 0,
+                    PositionedDirectional(
+                      end: 0,
                       bottom: 0,
                       child: Avatar(
                         name: name,

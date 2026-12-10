@@ -4,8 +4,10 @@
 // the vault "Retake" options (pages.md B4 header; phone hand-off QR was cut
 // from scope; the webcam flow was removed per M-12 — web capture is
 // upload-only, mode renamed webcam-upload → photo-upload).
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { Camera, ChevronRight, PencilRuler } from "lucide-react";
+import { N_ } from "@/i18n/marker";
 
 export type CaptureOptionMode = "photo-upload" | "manual-entry";
 
@@ -27,12 +29,12 @@ export interface CaptureOptionCardProps {
 const OPTION_COPY: Record<CaptureOptionMode, { title: string; body: string }> =
   {
     "photo-upload": {
-      title: "Upload photos",
-      body: "Two photos — we measure automatically",
+      title: N_("Upload photos"),
+      body: N_("Two photos — we measure automatically"),
     },
     "manual-entry": {
-      title: "Enter manually",
-      body: "Tape-measure your key metrics",
+      title: N_("Enter manually"),
+      body: N_("Tape-measure your key metrics"),
     },
   };
 
@@ -46,12 +48,12 @@ export function CaptureOptionCard({
   const cardTitle = title ?? copy.title;
   const Icon = mode === "photo-upload" ? Camera : PencilRuler;
   return (
-    <button
+    <Pressable
       type="button"
       data-mode={mode}
       onClick={onClick}
       className={clsx(
-        "flex items-center gap-4 rounded-card border border-border bg-bg-elev p-4 text-left",
+        "flex items-center gap-4 rounded-card border border-border bg-bg-elev p-4 text-start",
         "transition-transform duration-120 ease-standard active:scale-[0.99] hover:border-text-2/40",
         "motion-reduce:transition-none motion-reduce:active:scale-100",
         className,
@@ -66,6 +68,6 @@ export function CaptureOptionCard({
         <span className="text-caption text-text-2">{copy.body}</span>
       </span>
       <ChevronRight size={16} className="shrink-0 text-text-2" aria-hidden />
-    </button>
+    </Pressable>
   );
 }

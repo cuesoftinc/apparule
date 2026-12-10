@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_frame.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
@@ -41,6 +42,8 @@ Future<_Harness> _pump(WidgetTester tester, Size size) async {
   final spec = adaptiveSpecFor('/', WindowClass.of(size));
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.light().copyWith(platform: TargetPlatform.iOS),
       home: Material(
         child: AdaptiveFrame(
@@ -80,9 +83,10 @@ void main() {
         final h = await _pump(tester, size);
         const labels = <String>[
           'Home',
+          'Discover',
+          'Measure',
           'Reels',
           'Messages',
-          'Discover',
           'Notifications',
           'Create',
           'You',

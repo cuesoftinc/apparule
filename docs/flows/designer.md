@@ -70,3 +70,9 @@ implementation** (registry-first rule).
 - [ ] Auto-refund at T+14 fires with strike recording; 3-strike pause works
 - [ ] Snapshot visible only within the order; purged post-terminal
 - [ ] Earnings math ties to the money invariant (engineering §4)
+
+## 6. Post to 3D and sketch to 3D (R4, R10) **[Built 2026-12-09]**
+
+- Every photo post a designer publishes is converted to a 3D garment on its own: the post's row is `queued`, the tryon worker answers, and when the garment is `ready` Try On turns on for shoppers (`try_on_ready`), with no review step. A designer may still describe fabrics and colours (`PUT /posts/{id}/try-on`); Try On works without them.
+- A designer can sketch on the app or upload a sketch (`POST /media/tickets` `kind: sketch`, then `POST /designer/garment-sketches`), follow it in `GET /designer/garment-sketches` (`queued`, `ready` or `failed` with a reason), and attach a ready one to a post of theirs (`POST /posts/{id}/garment-3d`), which replaces the garment made from the post's pictures.
+- A failed conversion leaves the post without Try On; nothing else about the post changes.

@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/format_locale.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppTimeOption — the Figma `Time Option` (284:2013): one selectable time
@@ -73,7 +75,12 @@ class AppTimeSheet extends StatefulWidget {
   static String formatTime(TimeOfDay time) {
     final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
     final minute = time.minute.toString().padLeft(2, '0');
-    return '$hour:$minute ${time.period == DayPeriod.am ? 'AM' : 'PM'}';
+    final pm = time.period == DayPeriod.pm;
+    final period = FormatLocale.dated(
+      (tag) => DateFormat('a', tag).format(DateTime(2000, 1, 1, pm ? 12 : 0)),
+      () => pm ? 'PM' : 'AM',
+    );
+    return '$hour:$minute $period';
   }
 
   @override

@@ -214,7 +214,12 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       onBack: _back,
       actions: <Widget>[action],
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s40,
+          AppSpaceTokens.s16,
+          0,
+        ),
         child: Column(
           children: <Widget>[
             Center(

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -17,23 +18,21 @@ class RequestBanner extends StatelessWidget {
     required this.onAccept,
     required this.onDecline,
     this.image,
-    this.subtitle = 'You do not follow each other',
-    this.held =
-        'Links and images are held until you accept. '
-        'Keep payments in Apparule.',
-    this.note = 'Declining mutes this person for 30 days.',
-    this.acceptLabel = 'Accept',
-    this.declineLabel = 'Decline',
+    this.subtitle,
+    this.held,
+    this.note,
+    this.acceptLabel,
+    this.declineLabel,
     super.key,
   });
 
   final String title;
   final ImageProvider<Object>? image;
-  final String subtitle;
-  final String held;
-  final String note;
-  final String acceptLabel;
-  final String declineLabel;
+  final String? subtitle;
+  final String? held;
+  final String? note;
+  final String? acceptLabel;
+  final String? declineLabel;
   final VoidCallback? onAccept;
   final VoidCallback? onDecline;
 
@@ -76,7 +75,7 @@ class RequestBanner extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpaceTokens.s2),
                       Text(
-                        subtitle,
+                        subtitle ?? context.l10n.chatRequestNote,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: type.caption.copyWith(
@@ -99,7 +98,7 @@ class RequestBanner extends StatelessWidget {
                     Icon(AppIcons.lock, size: 16, color: colors.textSecondary),
                     Expanded(
                       child: Text(
-                        held,
+                        held ?? context.l10n.chatRequestHeld,
                         style: type.caption.copyWith(
                           color: colors.textSecondary,
                         ),
@@ -108,7 +107,7 @@ class RequestBanner extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  note,
+                  note ?? context.l10n.chatRequestDecline,
                   style: type.caption.copyWith(color: colors.textSecondary),
                 ),
               ],
@@ -118,14 +117,15 @@ class RequestBanner extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: Button(
-                    label: acceptLabel,
+                    label: acceptLabel ?? context.l10n.chatRequestAccept,
                     onPressed: onAccept,
                     expand: true,
                   ),
                 ),
                 Expanded(
                   child: Button(
-                    label: declineLabel,
+                    label:
+                        declineLabel ?? context.l10n.chatRequestDeclineAction,
                     onPressed: onDecline,
                     kind: ButtonKind.secondary,
                     expand: true,

@@ -109,7 +109,10 @@ def _charge(msg: dict, data: dict, base: dict, fee_bps: int) -> dict | None:
     if order["status"] != "quoted":
         return reject("order_not_payable")
     currency = expected["currency"]
-    fee = platform_fee(amount, fee_bps)
+    ship = order.get("shipping")
+    shipping = ship["amount"] if ship and ship["currency"] == currency else 0
+    # The fee is a share of the goods: shipping pays the carrier, not the platform or the designer.
+    fee = platform_fee(amount - shipping, fee_bps)
     return {
         **base,
         "outcome_id": outcome_id("charge_settled", outcome_source),

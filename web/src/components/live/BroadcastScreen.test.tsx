@@ -9,6 +9,13 @@ import { ade, comment, stream } from "./fixtures";
 const get = vi.fn();
 const comments = vi.fn();
 const end = vi.fn();
+vi.mock("@/models/repositories/live-scale-repo", () => ({
+  liveScaleRepo: {
+    looks: () => Promise.resolve([]),
+    showLook: vi.fn(),
+    clip: vi.fn(),
+  },
+}));
 vi.mock("@/models/repositories/live-repo", () => ({
   liveRepo: {
     stream: (...a: unknown[]) => get(...a),
@@ -137,7 +144,9 @@ describe("BroadcastScreen", () => {
   it("someone else's stream says live is for designers", async () => {
     get.mockRejectedValue(new ApiError("not_found", "x", 404));
     render(<BroadcastScreen id="live-1" />);
-    expect(await screen.findByText("Live is for designers")).toBeVisible();
+    expect(
+      await screen.findByText("Live is for designers and organisers"),
+    ).toBeVisible();
     expectGlyph(document.body, Radio);
   });
 
@@ -149,5 +158,21 @@ describe("BroadcastScreen", () => {
     expect(
       await screen.findByRole("toolbar", { name: "Broadcast controls" }),
     ).toBeVisible();
+  });
+
+  it("puts the next look and a clip in the control bar", async () => {
+    get.mockResolvedValue(stream());
+    comments.mockResolvedValue({ items: [], next_cursor: null });
+    render(<BroadcastScreen id="live-1" />);
+    const bar = await screen.findByRole("toolbar", {
+      name: "Broadcast controls",
+    });
+    expect(
+      within(bar).getByRole("button", { name: "Show next look" }),
+    ).toBeInTheDocument();
+    expect(
+      within(bar).getByRole("button", { name: "Clip the last 30 seconds" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("runway-note")).toBeInTheDocument();
   });
 });

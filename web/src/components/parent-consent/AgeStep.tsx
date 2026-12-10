@@ -5,6 +5,7 @@
 // agrees to the terms alone; 13 to 17 gives a parent or guardian's address and
 // ticks that they were asked, and the API emails them a link to approve the
 // account (the 6 Nov ruling). Leaving signs out, as on the phone.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
@@ -13,10 +14,12 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAgeStep } from "@/controllers/use-parent-consent";
 import { ChoiceCard, TickRow } from "./ChoiceCard";
+import { useT } from "@/i18n/I18nProvider";
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function AgeStep() {
+  const t = useT();
   const router = useRouter();
   const { refreshAccount, signOut } = useAuth();
   const [band, setBand] = useState<"13_17" | "18_plus" | null>(null);
@@ -54,14 +57,15 @@ export function AgeStep() {
           <BrandWordmark className="block h-8 w-auto" />
           <div className="flex flex-col gap-2">
             <p className="text-caption font-semibold uppercase tracking-wide text-accent-text">
-              Your Age
+              {t("Your Age")}
             </p>
             <h1 className="text-title-lg font-bold text-text">
-              How Old Are You?
+              {t("How Old Are You?")}
             </h1>
             <p className="text-body text-text-2">
-              Apparule is for people 13 and over. Under 18s need a parent or
-              guardian to agree.
+              {t(
+                "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree.",
+              )}
             </p>
           </div>
         </header>
@@ -76,12 +80,12 @@ export function AgeStep() {
         >
           <div
             role="radiogroup"
-            aria-label="Your Age"
+            aria-label={t("Your Age")}
             className="flex flex-col gap-2"
           >
             <ChoiceCard
-              title="I am 18 or older"
-              detail="You agree to the terms for yourself."
+              title={t("I am 18 or older")}
+              detail={t("You agree to the terms for yourself.")}
               selected={band === "18_plus"}
               onSelect={() => {
                 setBand("18_plus");
@@ -90,8 +94,10 @@ export function AgeStep() {
               }}
             />
             <ChoiceCard
-              title="I am 13 to 17"
-              detail="A parent or guardian must agree before you can use Apparule."
+              title={t("I am 13 to 17")}
+              detail={t(
+                "A parent or guardian must agree before you can use Apparule.",
+              )}
               selected={teen}
               onSelect={() => setBand("13_17")}
             />
@@ -104,14 +110,14 @@ export function AgeStep() {
                   htmlFor={emailId}
                   className="text-body font-semibold text-text"
                 >
-                  Parent or Guardian Email
+                  {t("Parent or Guardian Email")}
                 </label>
                 <Input
                   id={emailId}
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  placeholder="parent@example.com"
+                  placeholder={t("parent@example.com")}
                   value={email}
                   aria-describedby={fieldError ? undefined : helperId}
                   error={fieldError}
@@ -123,12 +129,12 @@ export function AgeStep() {
                 />
                 {fieldError ? null : (
                   <p id={helperId} className="text-caption text-text-2">
-                    We will email them a link to approve you.
+                    {t("We will email them a link to approve you.")}
                   </p>
                 )}
               </div>
               <TickRow
-                label="I have asked my parent or guardian"
+                label={t("I have asked my parent or guardian")}
                 checked={asked}
                 onChange={setAsked}
               />
@@ -142,23 +148,19 @@ export function AgeStep() {
           ) : null}
 
           <div className="flex flex-col gap-2 pt-3">
-            <Button
-              type="submit"
-              loading={step.busy}
-              disabled={!canSubmit}
-              className="w-full"
-            >
-              {teen ? "Send Consent Request" : "Continue"}
-            </Button>
-            <Button
-              kind="link"
-              className="w-full"
-              onClick={() => {
-                void signOut().then(() => router.replace("/signin"));
-              }}
-            >
-              Back
-            </Button>
+            <ButtonGroup fill>
+              <Button type="submit" loading={step.busy} disabled={!canSubmit}>
+                {teen ? t("Send Consent Request") : t("Continue")}
+              </Button>
+              <Button
+                kind="ghost"
+                onClick={() => {
+                  void signOut().then(() => router.replace("/signin"));
+                }}
+              >
+                {t("Back")}
+              </Button>
+            </ButtonGroup>
           </div>
         </form>
       </div>

@@ -1,3 +1,6 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
@@ -10,10 +13,14 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/shop/data/shop_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// One tile of a profile grid: a look, a Reel, or a repost.
 @immutable
@@ -82,6 +89,7 @@ profileTilesProvider = FutureProvider.autoDispose
         case ProfileTab.tagged:
           return profileLookTiles(await posts.taggedIn(key.username));
         case ProfileTab.looks:
+        case ProfileTab.shop:
           return const <ProfileTileData>[];
       }
     });
@@ -133,6 +141,7 @@ class ProfileTabSliver extends ConsumerWidget {
     if (tab == ProfileTab.looks) {
       return _loaded(context, profileLookTiles(looks));
     }
+    if (tab == ProfileTab.shop) return _shop(context, ref);
     final key = (username: username, tab: tab);
     return switch (ref.watch(profileTilesProvider(key))) {
       AsyncData(:final value) => _loaded(context, value),
@@ -141,9 +150,11 @@ class ProfileTabSliver extends ConsumerWidget {
         StateMessage(
           kind: StateMessageKind.error,
           icon: AppIcons.alertCircle,
-          title: 'Couldn’t load ${_errorName(tab)}',
-          body: 'Check your connection and try again.',
-          actionLabel: 'Try Again',
+          title: context.l10n.profileTilesErrorTitle(
+            _errorName(context, tab),
+          ),
+          body: context.l10n.discoverErrorBody,
+          actionLabel: context.l10n.discoverErrorAction,
           onAction: () => ref.invalidate(profileTilesProvider(key)),
         ),
       ),
@@ -151,15 +162,64 @@ class ProfileTabSliver extends ConsumerWidget {
     };
   }
 
-  static String _errorName(ProfileTab tab) => switch (tab) {
-    ProfileTab.looks => 'Looks',
-    ProfileTab.reels => 'Reels',
-    ProfileTab.reposts => 'Reposts',
-    ProfileTab.tagged => 'Tagged Looks',
-  };
+  Widget _shop(BuildContext context, WidgetRef ref) {
+    return switch (ref.watch(shopProvider(username))) {
+      AsyncData(:final value) when value.items.isEmpty => _Centered(
+        aboveTabBar: aboveTabBar,
+        const EmptyState(kind: EmptyStateKind.looks),
+      ),
+      AsyncData(:final value) => SliverPadding(
+        padding: appScrollPadding(context, EdgeInsets.zero),
+        sliver: SliverGrid(
+          gridDelegate: photoGridDelegate(columns: _columns),
+          delegate: SliverChildBuilderDelegate(childCount: value.items.length, (
+            context,
+            index,
+          ) {
+            final item = value.items[index];
+            return ReelGridTile(
+              image: item.imageUrl.isEmpty ? null : NetworkImage(item.imageUrl),
+              semanticLabel: item.name,
+              kind: ReelGridKind.post,
+              onPressed: () => unawaited(
+                launchUrl(
+                  Uri.parse(item.url),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+      AsyncError() => _Centered(
+        aboveTabBar: aboveTabBar,
+        StateMessage(
+          kind: StateMessageKind.error,
+          icon: AppIcons.alertCircle,
+          title: context.l10n.copy071,
+          body: context.l10n.discoverErrorBody,
+          actionLabel: context.l10n.discoverErrorAction,
+          onAction: () => ref.invalidate(shopProvider(username)),
+        ),
+      ),
+      _ => const ProfileTilesSkeleton(),
+    };
+  }
+
+  static String _errorName(BuildContext context, ProfileTab tab) {
+    final l10n = context.l10n;
+    return switch (tab) {
+      ProfileTab.looks => l10n.profileTilesNameLooks,
+      ProfileTab.reels => l10n.profileTilesNameReels,
+      ProfileTab.reposts => l10n.profileTilesNameReposts,
+      ProfileTab.tagged => l10n.profileTilesNameTagged,
+      ProfileTab.shop => l10n.profileTilesNameShop,
+    };
+  }
 
   Widget _loaded(BuildContext context, List<ProfileTileData> tiles) {
-    if (tiles.isEmpty) return _Centered(_empty(), aboveTabBar: aboveTabBar);
+    if (tiles.isEmpty)
+      return _Centered(_empty(context), aboveTabBar: aboveTabBar);
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
       sliver: SliverGrid(
@@ -176,7 +236,7 @@ class ProfileTabSliver extends ConsumerWidget {
             views: tile.views,
             reposted: tile.reposted,
             onPressed: () => tile.reel
-                ? const ReelsRoute().go(context)
+                ? context.push<void>(reelLocation(tile.id))
                 : PostDetailRoute(id: tile.id).push<void>(context),
           );
         }),
@@ -184,7 +244,7 @@ class ProfileTabSliver extends ConsumerWidget {
     );
   }
 
-  EmptyState _empty() => switch (tab) {
+  EmptyState _empty(BuildContext context) => switch (tab) {
     ProfileTab.looks when shopperLooksAreSaved => const EmptyState(
       kind: EmptyStateKind.saved,
     ),
@@ -192,11 +252,12 @@ class ProfileTabSliver extends ConsumerWidget {
     ProfileTab.reels => const EmptyState(kind: EmptyStateKind.profileReels),
     ProfileTab.reposts => EmptyState(
       kind: EmptyStateKind.reposts,
-      body: own ? null : 'Looks and Reels they repost show up here.',
+      body: own ? null : context.l10n.profileRepostsEmptyOther,
     ),
+    ProfileTab.shop => const EmptyState(kind: EmptyStateKind.looks),
     ProfileTab.tagged => EmptyState(
       kind: EmptyStateKind.tagged,
-      body: own ? null : 'Looks that tag them show up here.',
+      body: own ? null : context.l10n.profileTaggedEmptyOther,
     ),
   };
 }

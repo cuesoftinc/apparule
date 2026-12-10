@@ -6,13 +6,15 @@
 // lines and the chat actions (ruling C115): remove the message or the picked
 // lines, restrict or suspend the sender or the picked member, and in a group
 // remove them.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, User } from "lucide-react";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/format";
 import type { ModerationAction, ModerationActionInput, Report } from "@/models";
-import { DialogAction } from "../vault/DialogAction";
+import { Bone } from "@/components/ui/Skeleton";
+import { Button } from "@/components/ui/Button";
 import { HeldMessages, MemberPicker, heldSenders } from "./HeldMessages";
 import {
   aftermath,
@@ -24,6 +26,9 @@ import {
   reasonLine,
   reporterLine,
 } from "./labels";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -42,7 +47,7 @@ function ContextRow({ title, body }: { title: string; body: string }) {
         aria-hidden
         className="shrink-0 text-text"
       />
-      <div className="flex min-w-0 flex-col gap-[3px]">
+      <div className="flex min-w-0 flex-col gap-1">
         <p className="text-body text-text">{title}</p>
         <p className="text-micro text-text-2">{body}</p>
       </div>
@@ -51,8 +56,9 @@ function ContextRow({ title, body }: { title: string; body: string }) {
 }
 
 function Subject({ report }: { report: Report }) {
+  const t = useT();
   const p = report.subject_preview;
-  const name = p.author_display_name ?? p.author_username ?? "Unknown";
+  const name = p.author_display_name ?? p.author_username ?? tNow("Unknown");
   if (p.thumb_url) {
     const price =
       p.price_cents != null && p.currency
@@ -61,7 +67,7 @@ function Subject({ report }: { report: Report }) {
     return (
       <figure
         data-testid="report-subject"
-        className="relative mx-4 mb-[7px] mt-[15px] h-80 w-[180px] overflow-hidden rounded-[20px] bg-immersive text-on-media"
+        className="relative mx-4 mb-2 mt-4 h-80 w-[180px] overflow-hidden rounded-2xl bg-immersive text-on-media"
       >
         <Image
           src={p.thumb_url}
@@ -98,7 +104,8 @@ function Subject({ report }: { report: Report }) {
               {p.fits_you ? (
                 <span className="inline-flex h-6 items-center gap-1 rounded-pill bg-fits-tint px-2 text-micro font-semibold text-success-text">
                   <Check size={12} aria-hidden />
-                  Fits You
+
+                  {t("Fits You")}
                 </span>
               ) : null}
             </span>
@@ -110,7 +117,7 @@ function Subject({ report }: { report: Report }) {
   return (
     <blockquote
       data-testid="report-subject"
-      className="mx-4 mb-[7px] mt-[15px] max-w-[360px] rounded-card bg-raised px-4 py-3"
+      className="mx-4 mb-2 mt-4 max-w-[360px] rounded-card bg-raised px-4 py-3"
     >
       <p className="text-body text-text">{p.text}</p>
       {p.author_username ? (
@@ -129,19 +136,21 @@ function actionsFor(report: Report): {
   switch (report.subject_kind) {
     case "post":
     case "reel":
-      return { hide: "Hide Post", hideAction: "hide_post" };
+      return { hide: N_("Hide Post"), hideAction: "hide_post" };
     case "comment":
-      return { hide: "Hide Comment", hideAction: "hide_post" };
+      return { hide: N_("Hide Comment"), hideAction: "hide_post" };
     case "story":
-      return { hide: "Hide Story", hideAction: "hide_story" };
+      return { hide: N_("Hide Story"), hideAction: "hide_story" };
     case "event":
-      return { hide: "Hide Event", hideAction: "hide_event" };
+      return { hide: N_("Hide Event"), hideAction: "hide_event" };
+    case "review":
+      return { hide: N_("Hide Review"), hideAction: "hide_review" };
     case "live":
       return isLiveComment(report)
-        ? { hide: "Hide Comment", hideAction: "hide_post" }
-        : { hide: "End Live Stream", hideAction: "cut_live" };
+        ? { hide: N_("Hide Comment"), hideAction: "hide_post" }
+        : { hide: N_("End Live Stream"), hideAction: "cut_live" };
     case "ad":
-      return { hide: "Pause Ad", hideAction: "pause_ad" };
+      return { hide: N_("Pause Ad"), hideAction: "pause_ad" };
     default:
       return { hide: null, hideAction: null };
   }
@@ -152,7 +161,7 @@ interface ChatAction {
   label: string;
   action: ModerationAction;
   input?: ModerationActionInput;
-  kind: "danger" | "secondary";
+  kind: "destructive" | "secondary";
   disabled: boolean;
 }
 
@@ -166,14 +175,14 @@ function chatActionsFor(
     return [
       {
         key: "remove",
-        label: "Remove Message",
+        label: N_("Remove Message"),
         action: "remove_message",
-        kind: "danger",
+        kind: "destructive",
         disabled: false,
       },
       {
         key: "restrict-7",
-        label: "Restrict for 7 Days",
+        label: N_("Restrict for 7 Days"),
         action: "restrict_messaging",
         input: { days: 7 },
         kind: "secondary",
@@ -181,7 +190,7 @@ function chatActionsFor(
       },
       {
         key: "restrict-30",
-        label: "Restrict for 30 Days",
+        label: N_("Restrict for 30 Days"),
         action: "restrict_messaging",
         input: { days: 30 },
         kind: "secondary",
@@ -189,7 +198,7 @@ function chatActionsFor(
       },
       {
         key: "suspend",
-        label: "Suspend Account",
+        label: N_("Suspend Account"),
         action: "suspend_account",
         kind: "secondary",
         disabled: false,
@@ -201,15 +210,15 @@ function chatActionsFor(
   const actions: ChatAction[] = [
     {
       key: "remove",
-      label: "Remove Messages",
+      label: N_("Remove Messages"),
       action: "remove_message",
       input: { message_ids: [...picked] },
-      kind: "danger",
+      kind: "destructive",
       disabled: picked.size === 0,
     },
     {
       key: "restrict-7",
-      label: "Restrict for 7 Days",
+      label: N_("Restrict for 7 Days"),
       action: "restrict_messaging",
       input: { days: 7, account },
       kind: "secondary",
@@ -217,7 +226,7 @@ function chatActionsFor(
     },
     {
       key: "restrict-30",
-      label: "Restrict for 30 Days",
+      label: N_("Restrict for 30 Days"),
       action: "restrict_messaging",
       input: { days: 30, account },
       kind: "secondary",
@@ -225,7 +234,7 @@ function chatActionsFor(
     },
     {
       key: "suspend",
-      label: "Suspend Account",
+      label: N_("Suspend Account"),
       action: "suspend_account",
       input: { account },
       kind: "secondary",
@@ -235,7 +244,7 @@ function chatActionsFor(
   if (report.preview?.conversation_kind === "group") {
     actions.push({
       key: "remove-member",
-      label: "Remove from Group",
+      label: N_("Remove from Group"),
       action: "remove_member",
       input: { account },
       kind: "secondary",
@@ -245,6 +254,13 @@ function chatActionsFor(
   return actions;
 }
 
+/**
+ * The report's actions from 880: the pane's footer, after the audit trail,
+ * at the pane foot and in view as the report scrolls; its rule runs from
+ * one content edge of the pane to the other.
+ */
+const REPORT_ACTIONS =
+  "min-[880px]:sticky min-[880px]:bottom-0 min-[880px]:z-10 min-[880px]:order-last min-[880px]:mx-4 min-[880px]:mt-auto min-[880px]:border-t min-[880px]:border-border min-[880px]:bg-bg min-[880px]:px-0 min-[880px]:py-3";
 export function ReportDetail({
   report,
   onAct,
@@ -255,6 +271,7 @@ export function ReportDetail({
     input?: ModerationActionInput,
   ) => Promise<unknown>;
 }) {
+  const t = useT();
   const [pending, setPending] = useState<string | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [member, setMember] = useState<string | null>(null);
@@ -292,23 +309,26 @@ export function ReportDetail({
 
   return (
     <article
-      aria-label={`Report: ${report.subject_id}`}
+      aria-label={t("Report: {subjectId}", { subjectId: report.subject_id })}
       data-testid="report-detail"
-      className="w-full max-w-[720px] px-4 pb-24 pt-[19px] min-[880px]:px-8 min-[880px]:pb-10"
+      // from 744 the section titles and rows meet the pane's content edge,
+      // as the Settings panes do; from 880 the article fills the pane and
+      // its actions are the pane's footer (REPORT_ACTIONS)
+      className="w-full max-w-[720px] px-4 pb-24 pt-5 md:px-0 md:pb-10 md:pt-0 min-[880px]:flex min-[880px]:max-w-none min-[880px]:flex-1 min-[880px]:flex-col min-[880px]:pb-0"
     >
       <SectionTitle>{detailHeading(report)}</SectionTitle>
       <Subject report={report} />
 
-      <SectionTitle>Reporter Context</SectionTitle>
+      <SectionTitle>{t("Reporter Context")}</SectionTitle>
       <div className="mt-2">
-        <ContextRow title="Reason" body={reasonLine(report)} />
-        <ContextRow title="Reported by" body={reporterLine(report)} />
+        <ContextRow title={t("Reason")} body={reasonLine(report)} />
+        <ContextRow title={t("Reported by")} body={reporterLine(report)} />
         <ContextRow title={authorLabel(report)} body={authorLine(report)} />
       </div>
 
       {held.length > 0 ? (
         <>
-          <SectionTitle>Held Messages</SectionTitle>
+          <SectionTitle>{t("Held Messages")}</SectionTitle>
           <HeldMessages
             lines={held}
             selected={open && conversation ? picked : undefined}
@@ -318,7 +338,7 @@ export function ReportDetail({
       ) : null}
       {open && members.length > 0 ? (
         <>
-          <SectionTitle>Member to Act On</SectionTitle>
+          <SectionTitle>{t("Member to Act On")}</SectionTitle>
           <MemberPicker members={members} picked={member} onPick={setMember} />
         </>
       ) : null}
@@ -326,10 +346,13 @@ export function ReportDetail({
       {open && chatActions ? (
         <div
           data-testid="report-actions"
-          className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3"
+          className={clsx(
+            "grid grid-cols-2 items-center gap-3 px-0 pb-2 pt-2 min-[560px]:grid-cols-3",
+            REPORT_ACTIONS,
+          )}
         >
           {chatActions.map((a) => (
-            <DialogAction
+            <Button
               key={a.key}
               kind={a.kind}
               loading={pending === a.key}
@@ -337,9 +360,9 @@ export function ReportDetail({
               onClick={() => void run(a.key, a.action, a.input)}
             >
               {a.label}
-            </DialogAction>
+            </Button>
           ))}
-          <button
+          <Pressable
             type="button"
             disabled={pending !== null}
             onClick={() => void run("dismiss", "dismiss")}
@@ -349,44 +372,47 @@ export function ReportDetail({
               "disabled:cursor-not-allowed disabled:opacity-40",
             )}
           >
-            Dismiss
-          </button>
+            {t("Dismiss")}
+          </Pressable>
         </div>
       ) : open ? (
         <div
           data-testid="report-actions"
-          className="grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3"
+          className={clsx(
+            "grid grid-cols-2 items-center gap-3 px-0 pb-2 pt-2 min-[560px]:grid-cols-3 md:px-4",
+            REPORT_ACTIONS,
+          )}
         >
           {hide && hideAction ? (
-            <DialogAction
-              kind="danger"
+            <Button
+              kind="destructive"
               loading={pending === hideAction}
               disabled={pending !== null}
               onClick={() => void run(hideAction, hideAction)}
             >
               {hide}
-            </DialogAction>
+            </Button>
           ) : null}
-          <DialogAction
-            kind={suspendFirst ? "danger" : "secondary"}
+          <Button
+            kind={suspendFirst ? "destructive" : "secondary"}
             loading={pending === "suspend_account"}
             disabled={pending !== null}
             onClick={() => void run("suspend_account", "suspend_account")}
           >
-            Suspend Account
-          </DialogAction>
-          <button
+            {t("Suspend Account")}
+          </Button>
+          <Pressable
             type="button"
             disabled={pending !== null}
             onClick={() => void run("dismiss", "dismiss")}
             className={clsx(
               "col-span-2 h-11 cursor-pointer rounded-card px-6 text-body font-semibold text-accent-text min-[560px]:col-span-1",
-              "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
+              "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
               "disabled:cursor-not-allowed disabled:opacity-40",
             )}
           >
-            Dismiss
-          </button>
+            {t("Dismiss")}
+          </Pressable>
         </div>
       ) : report.action ? (
         <p
@@ -404,7 +430,7 @@ export function ReportDetail({
         </p>
       ) : null}
 
-      <SectionTitle>Audit Trail</SectionTitle>
+      <SectionTitle>{t("Audit Trail")}</SectionTitle>
       <ol data-testid="audit-trail" className="mt-2">
         {trail.map((entry) => (
           <li
@@ -417,7 +443,7 @@ export function ReportDetail({
               aria-hidden
               className="shrink-0 text-text"
             />
-            <div className="flex flex-col gap-[3px]">
+            <div className="flex flex-col gap-1">
               <p className="text-body text-text">{entry.title}</p>
               <p className="text-micro text-text-2">{entry.stamp}</p>
             </div>
@@ -425,5 +451,47 @@ export function ReportDetail({
         ))}
       </ol>
     </article>
+  );
+}
+
+/**
+ * The open report while the queue loads (from 880, beside the list): the
+ * section titles, the subject card and the Reporter Context rows where
+ * ReportDetail draws them.
+ */
+export function ReportSkeleton() {
+  const title = (w: string) => (
+    <div className="px-4 pb-2.5 pt-5">
+      <span className="flex h-5 items-center">
+        <Bone className={`h-3.5 rounded-pill ${w}`} />
+      </span>
+    </div>
+  );
+  return (
+    // the queue's skeleton announces the load; this one only draws it
+    <div
+      aria-hidden
+      data-testid="report-skeleton"
+      className="flex w-full flex-col"
+    >
+      {title("w-28")}
+      <Bone className="mx-4 mb-2 mt-4 h-80 w-[180px] rounded-2xl" />
+      {title("w-36")}
+      <div className="mt-2">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex min-h-[68px] items-center gap-3.5 px-4">
+            <Bone className="size-6 shrink-0 rounded-md" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="flex h-5 items-center">
+                <Bone className="h-3 w-24 rounded-pill" />
+              </span>
+              <span className="flex h-4 items-center">
+                <Bone className="h-3 w-48 rounded-pill" />
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

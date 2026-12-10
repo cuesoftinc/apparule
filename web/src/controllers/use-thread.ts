@@ -6,12 +6,21 @@
 // behind a typing pulse before revealing it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ThreadMessage } from "@/models";
+import { quoteFor } from "@/lib/thread-quote";
+import { messagesRepo } from "@/models/repositories/messages-repo";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 
 const TYPING_MS = 1600;
 
 export interface OutgoingMessage extends ThreadMessage {
   state: "sending" | "sent" | "failed";
+}
+
+/** What a send was made of, kept so a failed one can be sent again whole. */
+interface Draft {
+  body: string;
+  photos: File[];
+  replyToId?: string;
 }
 
 export function useThread(orderId: string, viewerPartyId: string | null) {
@@ -24,6 +33,10 @@ export function useThread(orderId: string, viewerPartyId: string | null) {
   // Server ids already shown — written only in async callbacks (lint-safe);
   // `send` diffs against it to spot the scripted counterparty reply.
   const knownIds = useRef<Set<string>>(new Set());
+  const messagesRef = useRef<OutgoingMessage[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,20 +67,58 @@ export function useThread(orderId: string, viewerPartyId: string | null) {
     setAttempt((n) => n + 1);
   }, []);
 
+  const drafts = useRef<Map<string, Draft>>(new Map());
+
   const send = useCallback(
-    async (body: string, imageUrl?: string) => {
+    async (
+      body: string,
+      photos: File[] = [],
+      replyTo?: ThreadMessage | null,
+    ) => {
+      const draft: Draft = { body, photos, replyToId: replyTo?.id };
       const optimistic: OutgoingMessage = {
         id: `optimistic-${Date.now()}`,
         request_id: orderId,
         author_id: viewerPartyId ?? "me",
         body,
-        image_url: imageUrl ?? null,
+        image_url: null,
+        ...(photos.length > 0
+          ? {
+              attachments: photos.map((file, i) => ({
+                id: `optimistic-photo-${i}`,
+                url:
+                  typeof URL.createObjectURL === "function"
+                    ? URL.createObjectURL(file)
+                    : "",
+              })),
+            }
+          : {}),
+        reply_to_id: replyTo?.id ?? null,
+        ...(replyTo ? { reply_to: quoteFor(replyTo) } : {}),
         state: "sending",
         created_at: new Date().toISOString(),
       };
+      drafts.current.set(optimistic.id, draft);
       setMessages((prev) => [...prev, optimistic]);
       try {
-        const saved = await ordersRepo.sendMessage(orderId, body, imageUrl);
+        const mediaIds =
+          photos.length > 0
+            ? await messagesRepo.uploadPhotos(
+                orderId,
+                photos,
+                undefined,
+                "requests",
+              )
+            : [];
+        const saved = await ordersRepo.sendMessage(orderId, {
+          body,
+          mediaIds,
+          replyToId: replyTo?.id,
+        });
+        drafts.current.delete(optimistic.id);
+        optimistic.attachments?.forEach(
+          (a) => a.url && URL.revokeObjectURL?.(a.url),
+        );
         setMessages((prev) =>
           prev.map((m) =>
             m.id === optimistic.id ? { ...saved, state: "sent" } : m,
@@ -106,8 +157,13 @@ export function useThread(orderId: string, viewerPartyId: string | null) {
 
   const retry = useCallback(
     (failed: OutgoingMessage) => {
+      const draft = drafts.current.get(failed.id);
+      drafts.current.delete(failed.id);
       setMessages((prev) => prev.filter((m) => m.id !== failed.id));
-      return send(failed.body, failed.image_url ?? undefined);
+      const replyTo = draft?.replyToId
+        ? (messagesRef.current.find((m) => m.id === draft.replyToId) ?? null)
+        : null;
+      return send(draft?.body ?? failed.body, draft?.photos ?? [], replyTo);
     },
     [send],
   );

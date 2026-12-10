@@ -48,8 +48,9 @@ void main() {
     MeasurementRepositoryFake? measurementRepository,
     Map<String, Object> preferences = const <String, Object>{},
   }) async {
-    // Tall surface: the ListView virtualizes below the default 600px.
-    tester.view.physicalSize = const Size(800, 1700);
+    // A tall phone: the ListView virtualizes below the default 600px, and
+    // a window 600 or wider is an iPad, which draws the 3D body band too.
+    tester.view.physicalSize = const Size(400, 1700);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await pumpBootedApp(
@@ -69,14 +70,17 @@ void main() {
       'the latest value', (tester) async {
     await bootToVault(tester);
 
-    // Newest seeded session is the 12-day scan: fresh read-out.
+    // Newest seeded session is the 12-day scan, its 0.68 waist to verify:
+    // the read-out says so, never Up to Date beside a value to check (the
+    // capture result's and the web's rule).
     expect(find.text('Measured 12 Days Ago'), findsOneWidget);
     expect(find.text('Your Measurements'), findsOneWidget);
-    expect(find.text('Up to Date'), findsOneWidget);
+    expect(find.text('1 Field to Verify'), findsOneWidget);
     expect(
-      find.text('Last measured 12 days ago · 17 measurements'),
+      find.text('Check these with a tape for best accuracy.'),
       findsOneWidget,
     );
+    expect(find.text('Up to Date'), findsNothing);
     expect(find.text('Retake'), findsOneWidget);
 
     // Metric-centric: one row per A-10 women-template field.
@@ -204,7 +208,7 @@ void main() {
     expect(find.text('Measured 58 Days Ago'), findsOneWidget);
     expect(find.text('Aging'), findsOneWidget);
     expect(
-      find.text('Last measured 58 days ago · 17 measurements'),
+      find.text('Last measured 58 days ago · 18 measurements'),
       findsOneWidget,
     );
   });

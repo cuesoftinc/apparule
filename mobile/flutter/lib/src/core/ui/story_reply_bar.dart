@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -16,8 +17,8 @@ class StoryReplyBar extends StatelessWidget {
     required this.onLike,
     required this.onShare,
     this.state = StoryReplyState.defaultState,
-    this.hint = 'Send message',
-    this.sentLabel = 'Sent',
+    this.hint,
+    this.sentLabel,
     this.liked = false,
     this.focusNode,
     super.key,
@@ -26,10 +27,13 @@ class StoryReplyBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSend;
   final VoidCallback onLike;
-  final VoidCallback onShare;
+
+  /// Share, with the Share button's own context so the iPad popover points
+  /// at it.
+  final ValueChanged<BuildContext> onShare;
   final StoryReplyState state;
-  final String hint;
-  final String sentLabel;
+  final String? hint;
+  final String? sentLabel;
   final bool liked;
   final FocusNode? focusNode;
 
@@ -49,7 +53,7 @@ class StoryReplyBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpaceTokens.s16,
               ),
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(context.appRadii.full),
                 border: Border.all(
@@ -59,7 +63,7 @@ class StoryReplyBar extends StatelessWidget {
               ),
               child: sent
                   ? Text(
-                      sentLabel,
+                      sentLabel ?? context.l10n.storyReplySent,
                       style: type.body.copyWith(color: colors.textOnMediaSoft),
                     )
                   : TextField(
@@ -74,7 +78,7 @@ class StoryReplyBar extends StatelessWidget {
                       decoration: InputDecoration(
                         isCollapsed: true,
                         border: InputBorder.none,
-                        hintText: hint,
+                        hintText: hint ?? context.l10n.storyReplyHint,
                         hintStyle: type.body.copyWith(
                           color: colors.textOnMediaSoft,
                         ),
@@ -88,13 +92,15 @@ class StoryReplyBar extends StatelessWidget {
             layout: MediaActionLayout.rail,
             active: liked,
             onPressed: onLike,
-            semanticLabel: 'Like story',
+            semanticLabel: context.l10n.storyLikeLabel,
           ),
-          MediaAction(
-            kind: MediaActionKind.share,
-            layout: MediaActionLayout.rail,
-            onPressed: onShare,
-            semanticLabel: 'Share story',
+          Builder(
+            builder: (button) => MediaAction(
+              kind: MediaActionKind.share,
+              layout: MediaActionLayout.rail,
+              onPressed: () => onShare(button),
+              semanticLabel: context.l10n.storyShareLabel,
+            ),
           ),
         ],
       ),

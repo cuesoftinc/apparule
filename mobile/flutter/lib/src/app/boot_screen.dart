@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,7 +100,8 @@ class _BootScreenState extends State<BootScreen> {
             SizedBox.square(
               dimension: _kSpinnerSlot,
               child: _showSpinner && widget.restoring
-                  ? CircularProgressIndicator(
+                  ? AppSpinner(
+                      size: _kSpinnerSlot,
                       strokeWidth: 2,
                       color: colors.textSecondary,
                     )

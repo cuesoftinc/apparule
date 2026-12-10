@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/api_json.dart' show listOf;
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
@@ -6,6 +7,8 @@ import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:apparule/src/features/models/data/model_json.dart';
+import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
@@ -82,18 +85,31 @@ class PostRepositoryApi implements PostRepository {
     return ExploreResults(
       posts: <Post>[for (final json in posts) _post(json)],
       designers: <DesignerSummary>[
-        for (final json in designers)
-          DesignerSummary(
-            username: json['username'] as String,
-            displayName: json['display_name'] as String,
-            locality: json['meta'] as String? ?? '',
-            avatarUrl: json['avatar_url'] as String?,
-            verified: json['verified'] as bool? ?? false,
-            viewerFollows: json['viewer_follows'] as bool? ?? false,
-          ),
+        for (final json in designers) _designer(json),
       ],
     );
   }
+
+  @override
+  Future<List<DesignerSummary>> suggestedDesigners() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/designers/suggested',
+    );
+    final items =
+        response.data?['items'] as List<dynamic>? ?? const <dynamic>[];
+    return <DesignerSummary>[
+      for (final json in items.cast<Map<String, dynamic>>()) _designer(json),
+    ];
+  }
+
+  DesignerSummary _designer(Map<String, dynamic> json) => DesignerSummary(
+    username: json['username'] as String,
+    displayName: json['display_name'] as String,
+    locality: json['meta'] as String? ?? '',
+    avatarUrl: json['avatar_url'] as String?,
+    verified: json['verified'] as bool? ?? false,
+    viewerFollows: json['viewer_follows'] as bool? ?? false,
+  );
 
   @override
   Future<Post> post(String id) async {
@@ -363,6 +379,10 @@ class PostRepositoryApi implements PostRepository {
       saveCount: json['save_count'] as int? ?? 0,
       shareCount: json['share_count'] as int? ?? 0,
       reposted: json['reposted'] as bool? ?? false,
+      tryOnReady: json['try_on_ready'] as bool? ?? false,
+      modelTags: <ModelRef>[
+        for (final tag in listOf(json['model_tags'])) modelRefFromJson(tag),
+      ],
     );
   }
 

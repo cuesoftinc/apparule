@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -16,7 +17,7 @@ class BroadcastControlBar extends StatelessWidget {
     required this.onCamera,
     required this.onEnd,
     this.onFlip,
-    this.endLabel = 'End',
+    this.endLabel,
     super.key,
   });
 
@@ -28,7 +29,7 @@ class BroadcastControlBar extends StatelessWidget {
 
   /// Swaps the cameras; the control shows only when this is set.
   final VoidCallback? onFlip;
-  final String endLabel;
+  final String? endLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -53,22 +54,30 @@ class BroadcastControlBar extends StatelessWidget {
       child: Row(
         children: <Widget>[
           if (onFlip != null)
-            icon(glyph: AppIcons.flip, label: 'Flip camera', tap: onFlip),
+            icon(
+              glyph: AppIcons.flip,
+              label: context.l10n.goLiveFlip,
+              tap: onFlip,
+            ),
           icon(
             glyph: microphoneOn ? AppIcons.mic : AppIcons.micOff,
-            label: microphoneOn ? 'Mute microphone' : 'Unmute microphone',
+            label: microphoneOn
+                ? context.l10n.uiBMuteMic
+                : context.l10n.uiBUnmuteMic,
             tap: onMicrophone,
             on: microphoneOn,
           ),
           icon(
             glyph: cameraOn ? AppIcons.video : LucideIcons.videoOff,
-            label: cameraOn ? 'Turn camera off' : 'Turn camera on',
+            label: cameraOn
+                ? context.l10n.uiBCameraOff
+                : context.l10n.uiBCameraOn,
             tap: onCamera,
             on: cameraOn,
           ),
           const Spacer(),
           Button(
-            label: endLabel,
+            label: endLabel ?? context.l10n.broadcastEnd,
             onPressed: onEnd,
             kind: ButtonKind.onMedia,
             size: ButtonSize.sm,

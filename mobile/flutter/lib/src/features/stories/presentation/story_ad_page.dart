@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/story_ad_frame.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -8,6 +11,7 @@ import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,9 +42,11 @@ class StoryAdPage extends ConsumerStatefulWidget {
 
 class _StoryAdPageState extends ConsumerState<StoryAdPage>
     with SingleTickerProviderStateMixin {
+  // A story's clock, not a decoration: Reduce Motion keeps its length.
   late final AnimationController _progress = AnimationController(
     vsync: this,
     duration: widget.length,
+    animationBehavior: AnimationBehavior.preserve,
   );
   Timer? _impression;
   bool _counted = false;
@@ -88,6 +94,11 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
     unawaited(_progress.forward(from: 0));
   }
 
+  void _hidden() {
+    ref.read(hiddenStoryAdsProvider.notifier).hide(widget.ad.serveId);
+    widget.onNext();
+  }
+
   void _cta() {
     final ad = widget.ad;
     reportAdClick(ref, ad.serveId);
@@ -110,38 +121,29 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
           image: seedMediaImage(url),
           fit: BoxFit.cover,
           excludeFromSemantics: true,
-          loadingBuilder: (context, child, event) =>
-              event == null ? child : const ColoredBox(color: Colors.black),
+          loadingBuilder: (context, child, event) => event == null
+              ? child
+              : const ColoredBox(color: AppFixedColors.mediaBlack),
           errorBuilder: (context, error, stack) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) setState(() => _failed = true);
             });
-            return const ColoredBox(color: Colors.black);
+            return const ColoredBox(color: AppFixedColors.mediaBlack);
           },
         ),
         advertiser: ad.advertiser,
         advertiserImage: seedMediaImageOrNull(ad.advertiserAvatar),
         headline: ad.headline,
-        ctaLabel: adCtaLabel(ad.cta),
+        ctaLabel: adCtaLabel(ad.cta, context.l10n),
         onCta: _cta,
         onClose: widget.onClose,
         segments: 1,
         progress: _progress.value,
         onWhy: () => unawaited(
-          showAdWhy(
-            context,
-            serveId: ad.serveId,
-            ad: ad,
-            onHidden: widget.onNext,
-          ),
+          showAdWhy(context, serveId: ad.serveId, ad: ad, onHidden: _hidden),
         ),
         onMenu: () => unawaited(
-          showAdMenu(
-            context,
-            serveId: ad.serveId,
-            ad: ad,
-            onHidden: widget.onNext,
-          ),
+          showAdMenu(context, serveId: ad.serveId, ad: ad, onHidden: _hidden),
         ),
       ),
     );
@@ -164,12 +166,12 @@ class _Problem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              'Could not load this ad',
+              context.l10n.adsStoryLoadFailed,
               style: type.title.copyWith(color: colors.textOnMedia),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpaceTokens.s16),
             Button(
-              label: 'Close',
+              label: context.l10n.chatPhotoViewerClose,
               kind: ButtonKind.secondary,
               onPressed: onClose,
             ),

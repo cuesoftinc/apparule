@@ -4,16 +4,27 @@
 // page; Figma "Post Detail", "Post Permalink"): media left, detail right on
 // tablet and desktop (Post bar, author header, Like · Comment · Repost ·
 // Share · Save, price row, caption, comments, quick reactions, composer); one
-// column on a phone, where View all comments opens the comments sheet.
+// column on a phone, where View all comments opens the comments sheet. The
+// dialog splits from 1024; on a tablet (744 to 1023) it is one column, the
+// picture the dialog's width with the thread under it, the composer held at
+// the dialog's foot.
 // States: loading skeleton, error, and the signed-out permalink with its
 // Sign In to Request block. Render-only over usePost and use-reel-comments.
+import { ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ShareSheet } from "../feed/ShareSheet";
+import { useCreateConversation } from "@/controllers/use-create-conversation";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Send, Shirt, X } from "lucide-react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
+import { ModelChips } from "@/components/models/ModelChips";
 import { usePost } from "@/controllers/use-post";
 import {
   COMMENT_MAX,
@@ -34,7 +45,10 @@ import { maybeFirstSaveToast } from "../first-save";
 import { useToasts } from "../toast-context";
 import { CommentComposer } from "./CommentComposer";
 import { CommentList, CommentsSkeleton } from "./CommentList";
+import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
+import { N_, tNow } from "@/i18n/marker";
 
 export type PostDetailVariant = "dialog" | "page";
 
@@ -52,6 +66,27 @@ export interface PostDetailViewProps {
   onOverflow?: (post: Post) => void;
 }
 
+/**
+ * Where each part sits on the two-column grid: the pages split from 744,
+ * the dialog from 1024 (one column under it).
+ */
+const PLACE = {
+  page: {
+    bar: "md:col-start-2 md:row-start-1",
+    head: "md:col-start-2 md:row-start-2",
+    media: "md:col-start-1 md:row-start-1 md:row-span-4",
+    body: "md:col-start-2 md:row-start-3",
+    foot: "md:col-start-2 md:row-start-4",
+  },
+  dialog: {
+    bar: "lg:col-start-2 lg:row-start-1",
+    head: "lg:col-start-2 lg:row-start-2",
+    media: "lg:col-start-1 lg:row-start-1 lg:row-span-4",
+    body: "lg:col-start-2 lg:row-start-3",
+    foot: "lg:col-start-2 lg:row-start-4",
+  },
+} as const;
+
 const ICON_BTN =
   "grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
@@ -63,18 +98,19 @@ function PageBar({
   onBack?: () => void;
   className?: string;
 }) {
+  const t = useT();
   return (
     <div className={clsx("box-content flex h-11 items-center px-2", className)}>
-      <button
+      <Pressable
         type="button"
-        aria-label="Back"
+        aria-label={t("Back")}
         onClick={onBack}
         className={ICON_BTN}
       >
         <ChevronLeft size={24} />
-      </button>
-      <h2 className="flex-1 pr-11 text-center font-display text-body-lg font-bold text-text">
-        Post
+      </Pressable>
+      <h2 className="flex-1 pe-11 text-center font-display text-body-lg font-bold text-text">
+        {t("Post")}
       </h2>
     </div>
   );
@@ -88,29 +124,31 @@ function DialogBar({
   onClose?: () => void;
   className?: string;
 }) {
+  const t = useT();
   return (
     <div
       className={clsx(
-        "h-16 items-center gap-2 border-b border-border pl-4 pr-3 md:h-[88px] md:pt-6",
+        "h-16 items-center gap-2 border-b border-border ps-4 pe-3 lg:h-[88px] lg:pt-6",
         className,
       )}
     >
-      <h2 className="flex-1 truncate font-display text-[17px] font-bold leading-[22px] text-text">
-        Post
+      <h2 className="flex-1 truncate font-display text-body-lg font-bold leading-[22px] text-text">
+        {t("Post")}
       </h2>
-      <button
+      <Pressable
         type="button"
-        aria-label="Close"
+        aria-label={t("Close")}
         onClick={onClose}
         className={ICON_BTN}
       >
         <X size={24} />
-      </button>
+      </Pressable>
     </div>
   );
 }
 
 function MediaPane({ post, className }: { post: Post; className?: string }) {
+  const t = useT();
   const [slide, setSlide] = useState(0);
   const media = post.media;
   const index = Math.min(slide, media.length - 1);
@@ -125,36 +163,40 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
           alt={media[index]?.alt_text ?? ""}
           fill
           priority
-          sizes="(max-width: 768px) 100vw, 660px"
+          sizes="(max-width: 743px) 100vw, 660px"
           className="object-cover"
         />
         {media.length > 1 ? (
           <>
             <span
               data-testid="carousel-count"
-              className="tnum absolute right-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
+              className="tnum absolute end-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
             >
               {index + 1}/{media.length}
             </span>
             {index > 0 ? (
-              <button
+              <IconButton
+                size="sm"
                 type="button"
-                aria-label="Previous image"
+                aria-label={t("Previous image")}
                 onClick={() => setSlide(index - 1)}
-                className="absolute left-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                tone="float"
+                className="absolute start-2 top-1/2 -translate-y-1/2"
               >
                 <ChevronLeft size={18} />
-              </button>
+              </IconButton>
             ) : null}
             {index < media.length - 1 ? (
-              <button
+              <IconButton
+                size="sm"
                 type="button"
-                aria-label="Next image"
+                aria-label={t("Next image")}
                 onClick={() => setSlide(index + 1)}
-                className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                tone="float"
+                className="absolute end-2 top-1/2 -translate-y-1/2"
               >
                 <ChevronRight size={18} />
-              </button>
+              </IconButton>
             ) : null}
           </>
         ) : null}
@@ -169,6 +211,7 @@ function PostSkeleton({
   onBack,
   onClose,
 }: Pick<PostDetailViewProps, "variant" | "signedOut" | "onBack" | "onClose">) {
+  const t = useT();
   return (
     <div
       aria-busy="true"
@@ -180,33 +223,47 @@ function PostSkeleton({
           <PageBar onBack={onClose} className="pt-6 md:hidden" />
           <DialogBar
             onClose={onClose}
-            className="hidden md:col-start-2 md:row-start-1 md:flex"
+            className={clsx("hidden md:flex", PLACE.dialog.bar)}
           />
         </>
       ) : signedOut ? null : (
-        <PageBar
-          onBack={onBack}
-          className="pt-6 md:col-start-2 md:row-start-1"
-        />
+        <PageBar onBack={onBack} className={clsx("pt-6", PLACE.page.bar)} />
       )}
-      <div className="flex items-center gap-2 px-3 py-0.5 md:col-start-2 md:row-start-2">
+      <div
+        className={clsx(
+          "flex items-center gap-2 px-3 py-0.5",
+          PLACE[variant ?? "dialog"].head,
+        )}
+      >
         <Skeleton kind="avatar" className="size-11" />
         <div className="flex flex-1 flex-col gap-2">
           <Skeleton kind="line" className="h-3 w-28" />
           <Skeleton kind="line" className="h-3 w-20" />
         </div>
       </div>
-      <div className="md:col-start-1 md:row-span-4 md:row-start-1">
-        <div className="aspect-[4/5] w-full md:h-full md:max-h-full">
+      <div className={PLACE[variant ?? "dialog"].media}>
+        <div
+          className={clsx(
+            "aspect-[4/5] w-full",
+            variant === "page"
+              ? "md:h-full md:max-h-full"
+              : "lg:h-full lg:max-h-full",
+          )}
+        >
           <Skeleton kind="media" className="h-full rounded-card" />
         </div>
       </div>
-      <div className="flex flex-col gap-3 px-4 py-4 md:col-start-2 md:row-start-3">
+      <div
+        className={clsx(
+          "flex flex-col gap-3 px-4 py-4",
+          PLACE[variant ?? "dialog"].body,
+        )}
+      >
         <Skeleton kind="line" className="h-3 w-full" />
         <Skeleton kind="line" className="h-3 w-2/3" />
         <div className="hidden md:block">
-          <h2 className="py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text">
-            Comments
+          <h2 className="py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text">
+            {t("Comments")}
           </h2>
           <CommentsSkeleton />
         </div>
@@ -218,7 +275,9 @@ function PostSkeleton({
 /** The grid the three layouts share; children place themselves on it. */
 function layoutClasses(variant: PostDetailVariant, signedOut: boolean): string {
   if (variant === "dialog") {
-    return "grid h-full min-h-0 grid-cols-1 md:grid-cols-[minmax(0,1fr)_420px] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
+    // One column on a tablet (744 to 1023): the picture the dialog's width,
+    // the thread under it; from 1024 the picture beside a 420 thread.
+    return "grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
   }
   if (signedOut) {
     return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-[1023px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
@@ -236,10 +295,11 @@ export function PostDetailView({
   onRequest,
   onOverflow,
 }: PostDetailViewProps) {
+  const t = useT();
   const detail = usePost(postId);
   const { account } = useAuth();
   const { showToast } = useToasts();
-  const wide = useMediaQuery("(min-width: 768px)");
+  const wide = useMediaQuery("(min-width: 744px)");
   const viewerCurrency = useViewerCurrency();
   const rates = useFxRates();
   const me: CommentAuthorSeed | null = account
@@ -258,6 +318,9 @@ export function PostDetailView({
     username: string;
   } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const chat = useCreateConversation();
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const { post } = detail;
 
@@ -275,8 +338,8 @@ export function PostDetailView({
     return (
       <div className="grid min-h-80 place-items-center">
         <ErrorState
-          title="This post isn't available"
-          body="It may have been removed, or the connection dropped."
+          title={t("This post isn't available")}
+          body={t("It may have been removed, or the connection dropped.")}
           onRetry={detail.retry}
         />
       </div>
@@ -333,8 +396,18 @@ export function PostDetailView({
     } catch {
       // clipboard unavailable
     }
-    showToast({ kind: "neutral", message: "Link copied" });
+    showToast({ kind: "neutral", message: N_("Link copied") });
     if (!signedOut) void detail.share().catch(() => undefined);
+  };
+
+  // Message Designer (C80): opens the chat with the designer, this look attached.
+  const messageDesigner = async () => {
+    const conversation = await chat.create([post.designer.id], undefined, {
+      kind: "shared_post",
+      shared_ref: { type: "post", id: post.id },
+    });
+    if (conversation) router.push(`/dashboard/messages/${conversation.id}`);
+    else showToast({ kind: "error", message: N_("Couldn't open the chat") });
   };
 
   const composer = (
@@ -367,15 +440,15 @@ export function PostDetailView({
   );
 
   const signedOutBlock: ReactNode = signedOut ? (
-    <div className="flex flex-col gap-3 px-4 pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-[44px]">
+    <div className="flex flex-col gap-3 px-4 pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-11">
       <p className="text-body text-text-2">
-        Sign in to request this outfit made to your measurements.
+        {t("Sign in to request this outfit made to your measurements.")}
       </p>
       <Link
         href="/signin"
-        className="grid h-11 cursor-pointer place-items-center rounded-pill bg-accent text-body font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+        className="grid h-11 cursor-pointer place-items-center rounded-pill bg-accent text-body font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
       >
-        Sign In to Request
+        {t("Sign In to Request")}
       </Link>
     </div>
   ) : null;
@@ -391,19 +464,21 @@ export function PostDetailView({
           <PageBar onBack={onClose} className="pt-6 md:hidden" />
           <DialogBar
             onClose={onClose}
-            className="hidden md:col-start-2 md:row-start-1 md:flex"
+            className={clsx("hidden md:flex", PLACE.dialog.bar)}
           />
         </>
       ) : signedOut ? (
         signedOutBlock
       ) : (
-        <PageBar
-          onBack={onBack}
-          className="pt-6 md:col-start-2 md:row-start-1"
-        />
+        <PageBar onBack={onBack} className={clsx("pt-6", PLACE.page.bar)} />
       )}
 
-      <header className="flex items-center gap-2 py-0.5 pl-3 pr-1 md:col-start-2 md:row-start-2">
+      <header
+        className={clsx(
+          "flex items-center gap-2 py-0.5 ps-3 pe-1",
+          PLACE[variant].head,
+        )}
+      >
         <Link
           href={authorHref}
           data-testid="detail-author-link"
@@ -425,32 +500,37 @@ export function PostDetailView({
           </span>
         </Link>
         {onOverflow ? (
-          <button
+          <Pressable
             type="button"
-            aria-label="More options"
+            aria-label={t("More options")}
             onClick={() => onOverflow(post)}
             className={ICON_BTN}
           >
             <MenuGlyph />
-          </button>
+          </Pressable>
         ) : null}
       </header>
 
       <MediaPane
         post={post}
         className={clsx(
-          "md:col-start-1 md:row-start-1 md:row-span-4",
+          PLACE[variant].media,
           variant === "page" && !signedOut && "md:flex md:items-center",
+          // the picture sits on the middle of its pane, never top-pinned
+          // over an empty band
           variant === "dialog" &&
-            "md:self-stretch md:border-r md:border-border",
+            "lg:flex lg:items-center lg:self-stretch lg:border-e lg:border-border lg:bg-raised",
         )}
       />
 
       <div
         className={clsx(
-          "min-h-0 md:col-start-2",
-          signedOut ? "md:row-start-3 md:row-span-2" : "md:row-start-3",
-          variant === "dialog" || !signedOut ? "md:overflow-y-auto" : "",
+          "min-h-0",
+          variant === "dialog"
+            ? clsx(PLACE.dialog.body, "lg:overflow-y-auto")
+            : signedOut
+              ? "md:col-start-2 md:row-start-3 md:row-span-2"
+              : clsx(PLACE.page.body, "md:overflow-y-auto"),
         )}
       >
         <ActionRow
@@ -481,7 +561,7 @@ export function PostDetailView({
             gate ? gate() : void guard("Couldn't repost", detail.toggleRepost)
           }
           onComment={openComments}
-          onShare={() => void copyLink()}
+          onShare={() => (signedOut ? void copyLink() : setShareOpen(true))}
           className="px-1.5"
         />
 
@@ -489,7 +569,7 @@ export function PostDetailView({
           <span className="tnum font-display text-body-lg font-bold text-text">
             {post.base_price_cents !== null
               ? formatMoney(post.base_price_cents, post.currency)
-              : "Quote on request"}
+              : t("Quote on request")}
           </span>
           {approx ? (
             <span className="text-micro text-text-2">{approx}</span>
@@ -500,32 +580,77 @@ export function PostDetailView({
               className="flex items-center gap-1.5 rounded-pill bg-fits-tint px-3 py-1 text-micro font-semibold text-fits"
             >
               <Check size={14} aria-hidden />
-              Fits You
+
+              {t("Fits You")}
             </span>
           ) : null}
+          {post.try_on_ready && !signedOut ? (
+            <ButtonLink
+              kind="secondary"
+              size="sm"
+              href={`/dashboard/try-on/${post.id}`}
+              data-testid="detail-try-on"
+              className="ms-auto gap-1.5"
+            >
+              <Shirt size={14} aria-hidden />
+
+              {tNow("Try On")}
+            </ButtonLink>
+          ) : null}
           {onRequest && !signedOut ? (
-            <button
+            <Button
+              kind="secondary"
+              size="sm"
               type="button"
               data-testid="detail-request-cta"
               onClick={() => onRequest(post)}
-              className="ml-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className={clsx(post.try_on_ready ? "" : "ms-auto", "")}
             >
-              Request this outfit
-            </button>
+              {t("Request This Outfit")}
+            </Button>
           ) : null}
         </div>
 
+        {signedOut ? null : (
+          <ReviewsLink
+            scope={{ kind: "post", id: post.id }}
+            designerName={post.designer.username}
+            className="mx-1 w-fit"
+          />
+        )}
+
+        {signedOut || post.designer.username === account?.username ? null : (
+          <Pressable
+            type="button"
+            data-testid="message-designer"
+            disabled={chat.status === "working"}
+            onClick={() => void messageDesigner()}
+            className="mx-4 mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+          >
+            <Send size={18} aria-hidden />
+
+            {t("Message Designer")}
+          </Pressable>
+        )}
+
         <CaptionBlock name={name} href={authorHref} caption={post.caption} />
+
+        <ModelChips
+          models={post.model_tags}
+          postId={post.id}
+          viewerUsername={account?.username ?? null}
+          className="px-4 pt-2"
+        />
 
         {post.comment_count > 0 ? (
           <div className="flex min-h-11 items-center px-4">
-            <button
+            <Pressable
               type="button"
               onClick={openComments}
               className="cursor-pointer text-micro text-text-2 hover:text-text"
             >
-              View all {post.comment_count} comments
-            </button>
+              {t("View all")} {post.comment_count} {t("comments")}
+            </Pressable>
           </div>
         ) : null}
         <div className="px-4 pb-4">
@@ -542,25 +667,51 @@ export function PostDetailView({
       </div>
 
       {wide && !signedOut ? (
-        <div className="md:col-start-2 md:row-start-4">{composer}</div>
+        <div
+          className={clsx(
+            PLACE[variant].foot,
+            // the tablet dialog scrolls as one column: the composer stays
+            // at its foot
+            variant === "dialog" &&
+              "md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10 md:max-lg:bg-bg-elev",
+          )}
+        >
+          {composer}
+        </div>
       ) : null}
       {wide && signedOut ? (
-        <div className="px-4 py-3 text-caption text-text-2 md:col-start-2 md:row-start-4">
+        <div
+          className={clsx(
+            "px-4 py-3 text-caption text-text-2",
+            PLACE[variant].foot,
+          )}
+        >
           <Link href="/signin" className="font-semibold text-accent-text">
-            Sign in
+            {t("Sign in")}
           </Link>{" "}
-          to comment, like or request this outfit.
+          {t("to comment, like or request this outfit.")}
         </div>
       ) : null}
 
       {!wide ? (
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen} title="Comments">
+        <Sheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          title={t("Comments")}
+        >
           <div className="-mx-4 -mb-4 flex max-h-[60vh] flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
             {signedOut ? null : composer}
           </div>
         </Sheet>
       ) : null}
+      {signedOut ? null : (
+        <ShareSheet
+          post={shareOpen ? post : null}
+          onOpenChange={setShareOpen}
+          onCopied={() => void detail.share().catch(() => undefined)}
+        />
+      )}
     </article>
   );
 }
@@ -574,6 +725,7 @@ function CaptionBlock({
   href: string;
   caption: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <p className={clsx("px-4 text-body text-text", !open && "line-clamp-2")}>
@@ -581,13 +733,13 @@ function CaptionBlock({
       {!open && caption.length > 80 ? (
         <>
           {" "}
-          <button
+          <Pressable
             type="button"
             onClick={() => setOpen(true)}
             className="cursor-pointer text-text-2"
           >
-            more
-          </button>
+            {t("more")}
+          </Pressable>
         </>
       ) : null}
     </p>

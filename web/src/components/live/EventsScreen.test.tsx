@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
 import { ToastProvider } from "@/components/dashboard/toast-context";
+import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 import { event, eventList } from "./fixtures";
 
 const list = vi.fn();
@@ -20,8 +21,19 @@ vi.mock("@/models/repositories/live-repo", () => ({
   followRepo: { follow: (...a: unknown[]) => follow(...a), unfollow: vi.fn() },
 }));
 
+const account = vi.hoisted(() => ({
+  current: { designer: { enabled: false }, roles: [] } as Record<
+    string,
+    unknown
+  >,
+}));
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({ status: "signed_in", account: account.current }),
+}));
+
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
 
 import { EventsScreen } from "./EventsScreen";
@@ -35,6 +47,7 @@ const renderScreen = (props = {}) =>
   );
 
 beforeEach(() => {
+  account.current = { designer: { enabled: false }, roles: [] };
   list.mockReset().mockResolvedValue(page());
   get
     .mockReset()
@@ -188,10 +201,10 @@ describe("EventsScreen", () => {
       "aria-disabled",
       "true",
     );
-    expect(screen.getByRole("link", { name: "Host" })).toHaveAttribute(
-      "href",
-      "/dashboard/events/new",
-    );
+    // the phone's header and the wide title row each carry Host
+    for (const host of screen.getAllByRole("link", { name: "Host" })) {
+      expect(host).toHaveAttribute("href", "/dashboard/events/new");
+    }
   });
 
   it("an empty list says so and offers the fashion weeks", async () => {
@@ -219,5 +232,73 @@ describe("EventsScreen", () => {
       await screen.findByText("Couldn't load this event"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("event-card")).toBeInTheDocument();
+  });
+});
+
+describe("EventsScreen skeleton matches the loaded page (R35)", () => {
+  it("the next event's cover is the loaded cover shape and the rows are as many across", async () => {
+    list.mockReturnValue(new Promise(() => undefined));
+    const view = renderScreen();
+    const skeleton = screen.getByTestId("events-skeleton");
+    const skeletonCover = aspectOf(
+      skeleton.querySelector('[data-testid="event-card-skeleton"]')!
+        .firstElementChild,
+    );
+    const skeletonRows = columnsOf(
+      skeleton.querySelector('[data-testid="event-row-skeleton"]')!
+        .parentElement,
+    );
+    view.unmount();
+
+    list.mockReset().mockResolvedValue(page());
+    renderScreen();
+    const card = await screen.findByTestId("event-card");
+    const rows = (await screen.findAllByTestId("event-row"))[0]!;
+    expect(skeletonCover).toBe("aspect-[129.667/172]");
+    expect(aspectOf(card.querySelector("a"))).toBe(skeletonCover);
+    expect(skeletonRows).toEqual(columnsOf(rows.closest("ul")));
+  });
+
+  it("a host sees My Events, My Tickets and, as a designer, Invites", async () => {
+    account.current = {
+      designer: { enabled: true },
+      roles: [],
+      age_band: "18_plus",
+    };
+    renderScreen();
+    await screen.findByTestId("event-card");
+    const nav = screen.getByTestId("your-events");
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["My Events", "/dashboard/events/mine"],
+      ["My Tickets", "/dashboard/tickets"],
+      ["Invites", "/dashboard/events/invites"],
+    ]);
+  });
+
+  it("a shopper sees only My Tickets", async () => {
+    renderScreen();
+    await screen.findByTestId("event-card");
+    const nav = screen.getByTestId("your-events");
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["My Tickets"]);
+  });
+
+  it("an organiser who is not a designer sees My Events but no Invites", async () => {
+    account.current = {
+      designer: { enabled: false },
+      roles: ["organiser"],
+      age_band: "18_plus",
+    };
+    renderScreen();
+    await screen.findByTestId("event-card");
+    expect(
+      within(screen.getByTestId("your-events"))
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["My Events", "My Tickets"]);
   });
 });

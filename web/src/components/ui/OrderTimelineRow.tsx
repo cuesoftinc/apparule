@@ -5,6 +5,7 @@
 // draws its connector line over 400ms) · label + timestamp.
 import clsx from "clsx";
 import { format } from "date-fns";
+import { useT } from "@/i18n/I18nProvider";
 
 export type TimelineDot = "done" | "current" | "pending" | "terminal-error";
 
@@ -24,6 +25,7 @@ export function OrderTimelineRow({
   timestamp,
   className,
 }: OrderTimelineRowProps) {
+  const t = useT();
   return (
     <div
       data-dot={dot}
@@ -54,7 +56,7 @@ export function OrderTimelineRow({
           />
         ) : null}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-2 pr-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-2 pe-4">
         <span
           className={clsx(
             "text-body",
@@ -76,7 +78,7 @@ export function OrderTimelineRow({
             {format(new Date(timestamp), "MMM d, HH:mm")}
           </time>
         ) : dot === "pending" ? (
-          <span className="text-micro text-text-2">Pending</span>
+          <span className="text-micro text-text-2">{t("Pending")}</span>
         ) : null}
       </div>
     </div>

@@ -55,6 +55,9 @@ erDiagram
         string contact "optional email/phone"
         string notes
         string measurement_template "women | men, nullable; manual-entry field set (A-10)"
+        string body_hair "hairstyle of the 3D body, nullable; default from the template (0099)"
+        string body_hair_colour "hair colour, or the fabric of a hijab or head wrap, nullable"
+        string body_skin_tone "one of eight tones, nullable until chosen"
         datetime created_at
         datetime deleted_at "soft delete"
     }
@@ -512,3 +515,30 @@ Repost after comment, with a count, on posts and Reels (dated default 4 Dec 2026
 reposted by followed accounts, once each, attributed to one followed name plus the number of other followed accounts that did too; For You and the reposter's Looks grid never carry a repost,
 and the reposter's Reposts tab lists their own rows newest first. A repost is hidden whenever its post is (a hold, a delete, a Reel not `ready`, a block either way) and its rows go with the post.
 Only a post or a Reel can be reposted: there is no repost of a story, an ad serve (`AD_CREATIVE` promotes a post, and the sponsored card carries no control), a message or a live. `NOTIFICATION.kind` gains nothing: D82 has no repost kind.
+
+## 8. Post to 3D and Try On (R4, R10, R11; migration 0082) **[Built 2026-12-09]**
+
+Every published photo post is converted to a 3D garment by the tryon worker, with no designer review; a designer can also sketch a garment and attach it to a post. A shopper's fitted model is cached per measurements.
+
+| Table | Columns |
+| --- | --- |
+| `POST_GARMENT3D` | `post_id` (primary key, `POST`, cascade), `source` (`post \| sketch`), `status` (`queued \| processing \| ready \| failed`), `job_id`, `glb_key`, `preview_key`, `wearer` (`female \| male`), `base_colour` (`#rrggbb`), `reason`, `created_at`, `updated_at`, `ready_at`; a `ready` row has a `glb_key`; read by anyone who can see the post, written by the post's designer or the system |
+| `DESIGNER_GARMENT_SKETCH` | `id`, `designer_id` (cascade), `title` (≤ 80), `image_key`, `wearer_hint` (`female \| male`, replaced by the worker's `wearer` when ready), `status`, `job_id`, `glb_key`, `preview_key`, `base_colour`, `reason`, `created_at`, `updated_at`; its designer only |
+| `GARMENT_FIT` | `post_id`, `account_id`, `measures_hash`, `glb_key`, `created_at`; primary key (`post_id`, `account_id`, `measures_hash`); the hash covers the measurements, the garment file and the wearer, so a changed body or garment is a new fit; its account only |
+
+`post_garment3d` is written `queued` in the transaction that publishes the post (`POST /posts`, photo posts only: a Reel, story or replay has none until a sketch is attached), together with `apparule.tryon.garment_requested`; the job `garment3d_backfill` queues every published photo post that has no row. `apparule.tryon.garment_result` finishes the row whose current `job_id` it names, once per request id; a result for any other job (a sketch attached since) changes nothing. Result keys must sit under the environment's storage prefix, else the row fails as `result_rejected`. A sketch is an upload of kind `sketch` (safety check only), copied to `media/sketch/<id>/source.jpg`; its result finishes `designer_garment_sketch` the same way. Deleting a post or an account deletes the files its rows name.
+
+
+### 8.1 Try On pictures and portraits (R59, R60; migration 0101) **[Built 2026-12-09]**
+
+A photo-realistic picture of a shopper wearing a look, made by a hosted try-on model behind the tryon worker, from the post's first picture onto the shopper's own front photo (`person_kind photo`) or onto a render of their 3D body (`body`). A portrait (`purpose portrait`) is the shopper's own photo in the worker's stock base clothing for the Measure tab's body panel; it names no post and is always made from the photo. Everything here is private to the shopper.
+
+| Table | Columns |
+| --- | --- |
+| `TRY_ON_RENDER` | `id`, `account_id` (`ACCOUNT`, cascade), `purpose` (`try_on \| portrait`), `post_id` (`POST`, cascade; null for a portrait, required for a Try On picture), `variant_hash`, `status` (`queued \| rendering \| ready \| failed`), `job_id`, `person_kind` (`photo \| body`; a portrait is `photo`), `image_key`, `fabric_id`, `colour_id`, `reason`, `requested_at`, `created_at`, `updated_at`, `ready_at`; unique (`account_id`, `post_id`, `variant_hash`) and, for portraits, (`account_id`, `variant_hash`); a `ready` row has an `image_key`; row-level security: only the owning account reads or writes its rows, the system consumer bypasses |
+| `TRY_ON_RENDER_REQUEST` | `id`, `account_id` (cascade), `purpose`, `post_id` (cascade; null for a portrait), `requested_at`: one line per render asked for, the count behind the 429 limits; deleting a picture leaves it, a row older than two days is dropped when the next request is logged; its account only |
+| `ACCOUNT` (added) | `try_on_photo_consent` (default `false`), `try_on_photo_consent_at`: the consent to send the shopper's own photo to a try-on provider, covering Try On pictures and portraits; reset to the default when an account is anonymised |
+
+`variant_hash` is the hash of the person source (the front photo's key and its asset id, or the measure set and the chosen body look), the garment file, the fabric and the colour; for a portrait, the photo and the wearer. A row is written `queued` with `apparule.tryon.render_requested` in one transaction; `apparule.tryon.render_result` finishes the row whose current `job_id`, account and post it names, once per request id, and any other result changes nothing. The picture's key must sit under this environment's prefix, else the row fails `result_rejected`; a picture for a row that is gone (deleted, or its post deleted) is removed when it sits in `media/tryon-render/<account>/`. A row open for 15 minutes reads as failed (`timed_out`) and is asked for again. A picture file is signed for an hour in its owner's responses only, never in a list, another account's response, or a log; its key is never sent to a client, and neither is the photo's.
+
+Deletion: `DELETE /posts/{id}/try-on/render` and `DELETE /me/measure/portrait` remove the caller's rows and files; withdrawing the consent removes every picture made from the photo; deleting a post removes every shopper's pictures of it; the account purge removes the account's own pictures and every shopper's pictures of the posts of a deleted designer.

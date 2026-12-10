@@ -63,7 +63,7 @@ const three = () => ({
 function mockWidth(kind: "wide" | "tablet" | "phone") {
   window.matchMedia = ((query: string) => ({
     matches:
-      (query.includes("max-width: 767px") && kind === "phone") ||
+      (query.includes("max-width: 743px") && kind === "phone") ||
       (query.includes("max-width: 959px") && kind !== "wide"),
     media: query,
     onchange: null,

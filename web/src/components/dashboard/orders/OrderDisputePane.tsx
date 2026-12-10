@@ -4,6 +4,8 @@
 // as underline fields, the submit pinned to the foot of the pane. A failed
 // submit keeps the form and shows the error row on top (the Dispute Error
 // frame). The payout stays frozen until support resolves it.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { DisputeReason } from "@/models";
@@ -11,10 +13,6 @@ import { useOrder } from "@/controllers/use-orders";
 import { Button } from "@/components/ui/Button";
 import { NoticeRow } from "@/components/ui/NoticeRow";
 import { Select } from "@/components/ui/Select";
-import {
-  LineField,
-  lineInputClass,
-} from "@/components/dashboard/settings/PaneParts";
 import { DISPUTE_REASONS } from "./OrderDialogs";
 import {
   OrderPane,
@@ -22,8 +20,10 @@ import {
   OrderPaneLoading,
   OrderPaneNoAccess,
 } from "./OrderPane";
+import { useT } from "@/i18n/I18nProvider";
 
 export function OrderDisputePane({ orderId }: { orderId: string }) {
+  const t = useT();
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
@@ -33,18 +33,31 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
   const [failed, setFailed] = useState(false);
 
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
-  if (detail.loading) return <OrderPaneLoading onBack={toOrder} />;
+  if (detail.loading) {
+    return (
+      <OrderPaneLoading
+        onBack={toOrder}
+        drillIn
+        backLabel={t("Back to order")}
+      />
+    );
+  }
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess
-        title="Order"
+        title={t("Order")}
         onBack={() => router.push("/dashboard/orders")}
       />
     );
   }
   if (detail.error || !order) {
     return (
-      <OrderPaneError onBack={toOrder} onRetry={() => void detail.reload()} />
+      <OrderPaneError
+        onBack={toOrder}
+        onRetry={() => void detail.reload()}
+        drillIn
+        backLabel={t("Back to order")}
+      />
     );
   }
 
@@ -64,25 +77,26 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
 
   return (
     <OrderPane
-      title="Open a Dispute"
+      title={t("Open a Dispute")}
       onBack={toOrder}
-      backLabel="Back to order"
+      backLabel={t("Back to order")}
+      drillIn
       testId="order-dispute"
       footer={
         <Button
-          kind="gradient-primary"
-          className="h-[52px] w-full px-5"
+          kind="primary"
+          className="w-full"
           disabled={!reason}
           loading={busy}
           onClick={() => void submit()}
           data-testid="submit-dispute"
         >
-          Submit Dispute
+          {t("Submit Dispute")}
         </Button>
       }
     >
       <form
-        className="flex flex-col gap-3 px-4"
+        className="flex flex-col gap-3 px-4 md:px-0 md:pt-2"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -93,39 +107,38 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
             icon="alert"
             tone="error"
             role="alert"
-            title="Couldn't submit your dispute"
-            line="Check your connection and try again."
-            className="-mx-4 py-0"
+            title={t("Couldn't submit your dispute")}
+            line={t("Check your connection and try again.")}
+            className="-mx-4 py-0 md:mx-0"
+            flush
           />
         ) : null}
-        <LineField label="Reason">
+        <Field label={t("Reason")}>
           {() => (
             <Select
-              variant="line"
-              aria-label="Dispute reason"
-              placeholder="What went wrong?"
+              aria-label={t("Dispute reason")}
+              placeholder={t("What went wrong?")}
               options={DISPUTE_REASONS}
               value={reason}
               onValueChange={(v) => setReason(v as DisputeReason)}
             />
           )}
-        </LineField>
-        <LineField
-          label="Details"
-          helper="The designer and Apparule support will both see this."
+        </Field>
+        <Field
+          label={t("Details")}
+          helper={t("The designer and Apparule support will both see this.")}
         >
           {({ id, describedBy }) => (
-            <input
+            <Input
               id={id}
               aria-describedby={describedBy}
               maxLength={500}
-              placeholder="Tell us what happened"
+              placeholder={t("Tell us what happened")}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              className={lineInputClass()}
             />
           )}
-        </LineField>
+        </Field>
       </form>
     </OrderPane>
   );

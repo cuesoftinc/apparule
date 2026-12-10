@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/Button";
 import { useAdCampaign } from "@/controllers/use-ads";
 import { formatCount } from "@/lib/format";
 import type { AdCampaign, AdReport } from "@/models/entities/ads";
-import { AdsHeader, AdsHeaderAction } from "./AdsHeader";
+import { AdsHeaderAction } from "./AdsHeader";
+import { AdsPageHeader } from "./AdsPageHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { CampaignDetailSkeleton } from "./AdsSkeleton";
 import { AdStats } from "./AdStats";
@@ -25,6 +26,9 @@ import { DailyChart } from "./DailyChart";
 import { SpendBar } from "./SpendBar";
 import { weekChart } from "./ad-report";
 import { formatReach, placementSummary } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -40,7 +44,7 @@ function Notice({
   body: string;
 }) {
   return (
-    <div className="flex items-center gap-3 border-b border-border px-3 pb-3">
+    <div className="flex items-center gap-3 border-b border-border px-3 pb-3 md:px-0">
       <Icon
         size={22}
         aria-hidden
@@ -80,22 +84,24 @@ function audienceSummary(c: AdCampaign): string {
   const where = c.audience.regions?.[0]?.city;
   switch (c.audience.kind) {
     case "everyone":
-      return where ? `Everyone near ${where}` : "Everyone 18 and over";
+      return where
+        ? tNow("Everyone near {where}", { where: where })
+        : tNow("Everyone 18 and over");
     case "followers":
-      return "People who follow you";
+      return tNow("People who follow you");
     default:
       return where
-        ? `People who like fashion near ${where}`
-        : "People who like fashion";
+        ? tNow("People who like fashion near {where}", { where: where })
+        : tNow("People who like fashion");
   }
 }
 
 function statsFor(report: AdReport | null) {
   const totals = report?.totals;
   return [
-    { label: "Reached", value: formatReach(totals?.reach ?? 0) },
-    { label: "Clicks", value: formatCount(totals?.clicks ?? 0) },
-    { label: "Saves", value: formatCount(totals?.saves ?? 0) },
+    { label: N_("Reached"), value: formatReach(totals?.reach ?? 0) },
+    { label: N_("Clicks"), value: formatCount(totals?.clicks ?? 0) },
+    { label: N_("Saves"), value: formatCount(totals?.saves ?? 0) },
   ];
 }
 
@@ -107,6 +113,7 @@ export function CampaignDetailPane({
   /** Called with the campaign after pause or resume, so the list follows. */
   onChange?: (campaign: AdCampaign) => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const { state, reload, act, acting, actionError } = useAdCampaign(
     id,
@@ -114,18 +121,24 @@ export function CampaignDetailPane({
   );
 
   const header = (action?: ReactNode) => (
-    <AdsHeader
-      title="Campaign Detail"
+    <AdsPageHeader
+      title={t("Campaign Detail")}
       backHref={ADS_HOME}
-      backLabel="Back to campaigns"
+      backLabel={t("Back to campaigns")}
       action={action}
-      className="px-2"
+      headingLevel={2}
+      hideBackFrom="split"
+      className="px-2 md:px-0"
     />
   );
 
   if (state.status === "loading") {
     return (
-      <div data-testid="campaign-detail" data-state="loading">
+      <div
+        data-testid="campaign-detail"
+        data-state="loading"
+        className="flex min-h-full flex-1 flex-col min-[880px]:min-h-0"
+      >
         {header()}
         <CampaignDetailSkeleton />
       </div>
@@ -133,15 +146,22 @@ export function CampaignDetailPane({
   }
   if (state.status === "error") {
     return (
-      <div data-testid="campaign-detail" data-state="error">
+      <div
+        data-testid="campaign-detail"
+        data-state="error"
+        className="flex min-h-full flex-1 flex-col"
+      >
         {header()}
         <AdsStateMessage
+          className="md:my-auto"
           kind={state.offline ? "offline" : "error"}
           title={
-            state.offline ? "You are offline" : "Couldn’t load this campaign"
+            state.offline
+              ? t("You are offline")
+              : t("Couldn’t load this campaign")
           }
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={reload}
         />
       </div>
@@ -149,13 +169,20 @@ export function CampaignDetailPane({
   }
   if (state.status === "denied") {
     return (
-      <div data-testid="campaign-detail" data-state="denied">
+      <div
+        data-testid="campaign-detail"
+        data-state="denied"
+        className="flex min-h-full flex-1 flex-col"
+      >
         {header()}
         <AdsStateMessage
+          className="md:my-auto"
           kind="denied"
-          title="This campaign isn’t available"
-          body="It may have been removed, or it belongs to another account."
-          actionLabel="Back to Campaigns"
+          title={t("This campaign isn’t available")}
+          body={t(
+            "It may have been removed, or it belongs to another account.",
+          )}
+          actionLabel={t("Back to Campaigns")}
           actionHref={ADS_HOME}
         />
       </div>
@@ -177,22 +204,25 @@ export function CampaignDetailPane({
       data-testid="campaign-detail"
       data-state="ready"
       data-status={campaign.status}
-      className="flex min-h-full flex-col"
+      className="flex min-h-full flex-1 flex-col min-[880px]:min-h-0"
     >
       {header(
         canEnd ? (
           <AdsHeaderAction href={`${ADS_HOME}/${campaign.id}/end`}>
-            End
+            {t("End")}
           </AdsHeaderAction>
         ) : undefined,
       )}
-      <div className="flex flex-1 flex-col gap-4 px-2 pb-4">
+      <div className="flex flex-col gap-4 px-2 pb-4 max-md:flex-1 md:mt-4 md:px-0 min-[880px]:min-h-0 min-[880px]:flex-1 min-[880px]:overflow-y-auto">
         <CampaignRow
+          className="md:-mx-3"
           campaign={campaign}
           href={`${ADS_HOME}/${campaign.id}/review`}
           metaOverride={
             campaign.status === "ended"
-              ? `Reached ${formatReach(report?.totals.reach ?? 0)} people`
+              ? t("Reached {reach} people", {
+                  reach: formatReach(report?.totals.reach ?? 0),
+                })
               : undefined
           }
         />
@@ -200,69 +230,69 @@ export function CampaignDetailPane({
           <Notice
             icon={CircleAlert}
             tone="warn"
-            title="Your ad is paused"
-            body="People cannot see it until you resume."
+            title={t("Your ad is paused")}
+            body={t("People cannot see it until you resume.")}
           />
         ) : null}
         {campaign.status === "budget_used" ? (
           <Notice
             icon={Bell}
             tone="accent"
-            title="Your budget is used"
-            body="Add budget to keep your ad running."
+            title={t("Your budget is used")}
+            body={t("Add budget to keep your ad running.")}
           />
         ) : null}
-        <div className="px-3">
+        <div className="px-3 md:px-0">
           <SpendBar
             spentMinor={campaign.spent_minor}
             budgetMinor={campaign.budget_minor}
             currency={campaign.currency}
           />
         </div>
-        <AdStats items={stats} />
-        <section aria-labelledby="reach-heading" className="px-3">
+        <AdStats items={stats} className="md:px-0" />
+        <section aria-labelledby="reach-heading" className="px-3 md:px-0">
           <h2
             id="reach-heading"
             className="text-body-lg font-semibold text-text"
           >
-            Reach per Day
+            {t("Reach per Day")}
           </h2>
           <p className="text-caption text-text-2">
-            {unshown ? "Data appears once the ad runs" : chart.summary}
+            {unshown ? t("Data appears once the ad runs") : chart.summary}
           </p>
           <div className="mt-4">
             <DailyChart values={chart.values} dayLabels={chart.labels} />
           </div>
           {unshown ? (
             <p className="mt-3 text-center text-caption text-text-2">
-              No reach yet. Numbers appear once your ad starts running.
+              {t("No reach yet. Numbers appear once your ad starts running.")}
             </p>
           ) : null}
         </section>
         <section aria-labelledby="details-heading">
           <h2
             id="details-heading"
-            className="px-3 text-body font-semibold text-text"
+            className="px-3 text-body font-semibold text-text md:px-0"
           >
-            Details
+            {t("Details")}
           </h2>
-          <ul className="mt-2 flex flex-col">
+          <ul className="mt-2 flex flex-col md:-mx-3">
             <DetailRow
               icon={Megaphone}
-              label="Placement"
+              label={t("Placement")}
               value={placementSummary(campaign.placements)}
             />
             {campaign.status === "ended" ? (
               <DetailRow
                 icon={Users}
-                label="Audience"
+                label={t("Audience")}
                 value={audienceSummary(campaign)}
               />
             ) : null}
           </ul>
         </section>
       </div>
-      <div className="sticky bottom-0 flex flex-col gap-2 bg-bg px-2 pb-4 pt-2 max-md:bottom-24">
+      <div className="sticky bottom-0 flex shrink-0 flex-col gap-2 bg-bg px-2 pb-4 pt-2 max-md:bottom-24 md:static md:px-0 md:pb-0 md:pt-4">
         {actionError ? (
           <p role="alert" className="text-center text-caption text-error">
             {actionError}
@@ -293,25 +323,30 @@ function DetailActions({
   onResume: () => void;
   onCopy: () => void;
 }) {
-  const addBudget = (kind: "gradient-primary" | "tonal") => (
+  const t = useT();
+  const addBudget = (kind: "primary" | "tonal") => (
     <Link
       href={`${ADS_HOME}/${campaign.id}/budget`}
       className={
-        kind === "gradient-primary"
-          ? "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
-          : "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        kind === "primary"
+          ? "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+          : "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
       }
     >
-      Add Budget
+      {t("Add Budget")}
     </Link>
   );
   switch (campaign.status) {
     case "active":
       return (
         <>
-          {addBudget("gradient-primary")}
-          <Button kind="tonal" loading={acting === "pause"} onClick={onPause}>
-            Pause Campaign
+          {addBudget("primary")}
+          <Button
+            kind="secondary"
+            loading={acting === "pause"}
+            onClick={onPause}
+          >
+            {t("Pause Campaign")}
           </Button>
         </>
       );
@@ -319,37 +354,37 @@ function DetailActions({
       return (
         <>
           <Button loading={acting === "resume"} onClick={onResume}>
-            Resume Campaign
+            {t("Resume Campaign")}
           </Button>
           {addBudget("tonal")}
         </>
       );
     case "budget_used":
-      return addBudget("gradient-primary");
+      return addBudget("primary");
     case "scheduled":
       return addBudget("tonal");
     case "ended":
       return (
-        <Button kind="tonal" onClick={onCopy}>
-          Copy to New Campaign
+        <Button kind="secondary" onClick={onCopy}>
+          {t("Copy to New Campaign")}
         </Button>
       );
     case "approved":
       return (
         <Link
           href={`${ADS_HOME}/${campaign.id}/pay`}
-          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
         >
-          Pay Now
+          {t("Pay Now")}
         </Link>
       );
     default:
       return (
         <Link
           href={`${ADS_HOME}/${campaign.id}/review`}
-          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          See Review
+          {t("See Review")}
         </Link>
       );
   }

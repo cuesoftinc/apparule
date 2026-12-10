@@ -35,7 +35,7 @@ async function noSideScroll(page: Page) {
 test.describe("desktop 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("your own profile: bar, header, four tabs and a 935px column of 3 tile rows", async ({
+  test("your own profile: header, four tabs and the tile grid across the 1200px content column", async ({
     page,
   }) => {
     await signIn(page, "amara.designs");
@@ -62,7 +62,7 @@ test.describe("desktop 1440", () => {
       page.getByTestId("profile-grid").locator("li"),
     ).not.toHaveCount(0);
     const panel = await page.getByRole("tabpanel").boundingBox();
-    expect(Math.abs(panel!.width - 935)).toBeLessThan(2);
+    expect(Math.abs(panel!.width - 1200)).toBeLessThan(2);
     await noSideScroll(page);
   });
 
@@ -396,15 +396,15 @@ test.describe("accessibility, both themes", () => {
 test.describe("tablet 1024", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test("the column is 760px with the compact rail beside it", async ({
+  test("the grid takes the 872px content column beside the compact rail", async ({
     page,
   }) => {
     await signIn(page);
     await page.goto("/dashboard/amara.designs");
     await expect(page.getByTestId("profile-grid")).toBeVisible();
     const panel = await page.getByRole("tabpanel").boundingBox();
-    expect(Math.abs(panel!.width - 760)).toBeLessThan(2);
-    // 3 portrait tiles a row, 2px apart
+    expect(Math.abs(panel!.width - 872)).toBeLessThan(2);
+    // 4 portrait tiles a row from 1024, 2px apart
     const tiles = page.getByTestId("profile-grid").locator("li");
     const a = await tiles.nth(0).boundingBox();
     const b = await tiles.nth(1).boundingBox();
@@ -420,7 +420,8 @@ test.describe("tablet 1024", () => {
     const dialog = page.getByRole("dialog", { name: "amara.designs" });
     const box = await dialog.boundingBox();
     expect(Math.abs(box!.width - 420)).toBeLessThan(2);
-    expect(Math.abs(box!.x + box!.width / 2 - 512)).toBeLessThan(2);
+    // centred in the room beside the 72 px rail (dialog-centre.test.ts)
+    expect(Math.abs(box!.x + box!.width / 2 - (512 + 36))).toBeLessThan(2);
   });
 });
 

@@ -1,5 +1,8 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:ui' show ImageFilter;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -17,19 +20,21 @@ extension on AdaptiveDestination {
     AdaptiveDestination.reels => AppIcons.reels,
     AdaptiveDestination.messages => AppIcons.messages,
     AdaptiveDestination.discover => AppIcons.discover,
+    AdaptiveDestination.measure => AppIcons.ruler,
     AdaptiveDestination.notifications => AppIcons.bell,
     AdaptiveDestination.create => AppIcons.plus,
     AdaptiveDestination.you => AppIcons.user,
   };
 
-  String get label => switch (this) {
-    AdaptiveDestination.home => 'Home',
-    AdaptiveDestination.reels => 'Reels',
-    AdaptiveDestination.messages => 'Messages',
-    AdaptiveDestination.discover => 'Discover',
-    AdaptiveDestination.notifications => 'Notifications',
-    AdaptiveDestination.create => 'Create',
-    AdaptiveDestination.you => 'You',
+  String label(AppLocalizations l10n) => switch (this) {
+    AdaptiveDestination.home => l10n.uiANavHome,
+    AdaptiveDestination.reels => l10n.uiANavReels,
+    AdaptiveDestination.messages => l10n.uiANavMessages,
+    AdaptiveDestination.discover => l10n.uiANavDiscover,
+    AdaptiveDestination.measure => l10n.uiANavMeasure,
+    AdaptiveDestination.notifications => l10n.uiANavNotifications,
+    AdaptiveDestination.create => l10n.uiANavCreate,
+    AdaptiveDestination.you => l10n.uiANavYou,
   };
 }
 
@@ -37,10 +42,10 @@ extension on AdaptiveDestination {
 /// glass pill, icons only, floating over the ground and centred top to
 /// bottom, native Liquid Glass on iOS 26 and later, with nothing drawn under
 /// it so content shows around it (C61, C62). Android: a docked 96 dp
-/// Material 3 Expressive rail with labels. Seven items, Home, Reels,
-/// Messages, Discover, Notifications, Create, You; the active item sits in a
-/// filled circle, Messages and Notifications carry a violet dot when unread
-/// and the You item shows the viewer's avatar. Every item keeps its
+/// Material 3 Expressive rail with labels. Eight items, Home, Discover,
+/// Measure, Reels, Messages, Notifications, Create, You; the active item
+/// sits in a filled circle, Messages and Notifications carry a violet dot
+/// when unread and the You item shows the viewer's avatar. Every item keeps its
 /// accessible name.
 class AppSideRail extends StatelessWidget {
   const AppSideRail({
@@ -50,7 +55,7 @@ class AppSideRail extends StatelessWidget {
     this.messagesUnread = false,
     this.notificationsUnread = false,
     this.youImage,
-    this.youName = 'You',
+    this.youName,
     this.onMedia = false,
     this.platform,
     super.key,
@@ -65,7 +70,7 @@ class AppSideRail extends StatelessWidget {
   final bool messagesUnread;
   final bool notificationsUnread;
   final ImageProvider<Object>? youImage;
-  final String youName;
+  final String? youName;
 
   /// Over the dark immersive ground (Reels).
   final bool onMedia;
@@ -75,7 +80,7 @@ class AppSideRail extends StatelessWidget {
   static const double androidItemHeight = 64;
   static const double _androidPadding = 8;
 
-  /// The iOS pill's height: seven 58 items 56 apart inside 7 of edge and
+  /// The iOS pill's height: eight 58 items 56 apart inside 7 of edge and
   /// padding.
   static const double height = AdaptiveMetrics.railHeight;
 
@@ -109,8 +114,8 @@ class AppSideRail extends StatelessWidget {
         clipBehavior: Clip.none,
         children: <Widget>[
           for (final (index, item) in items.indexed)
-            Positioned(
-              left: 0,
+            PositionedDirectional(
+              start: 0,
               top: index * AdaptiveMetrics.railPitch,
               child: _RailItem(rail: this, item: item),
             ),
@@ -180,7 +185,9 @@ class _IosRail extends StatelessWidget {
             ),
           );
     return Padding(
-      padding: const EdgeInsets.only(left: AdaptiveMetrics.railInset),
+      padding: const EdgeInsetsDirectional.only(
+        start: AdaptiveMetrics.railInset,
+      ),
       child: pill,
     );
   }
@@ -248,15 +255,15 @@ class _RailItem extends StatelessWidget {
               ),
             ),
             child: Avatar(
-              name: rail.youName,
+              name: rail.youName ?? context.l10n.uiANavYou,
               size: AvatarSize.xs,
               image: rail.youImage,
             ),
           )
         : Icon(item.icon, size: 24, color: ink);
     return Semantics(
-      label: item.label,
-      value: dot ? 'unread' : null,
+      label: item.label(context.l10n),
+      value: dot ? context.l10n.uiANavUnread : null,
       selected: selected,
       button: true,
       excludeSemantics: true,
@@ -284,8 +291,8 @@ class _RailItem extends StatelessWidget {
                 child: glyph,
               ),
               if (dot)
-                Positioned(
-                  left: 35,
+                PositionedDirectional(
+                  start: 35,
                   top: 15,
                   child: ExcludeSemantics(
                     child: Container(
@@ -294,7 +301,10 @@ class _RailItem extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: colors.accentDefault,
                         shape: BoxShape.circle,
-                        border: Border.all(color: colors.glassBar, width: 2),
+                        border: Border.all(
+                          color: colors.glassBar,
+                          width: AppSpaceTokens.s2,
+                        ),
                       ),
                     ),
                   ),
@@ -331,21 +341,21 @@ class _AndroidRailItem extends StatelessWidget {
               ),
             ),
             child: Avatar(
-              name: rail.youName,
+              name: rail.youName ?? context.l10n.uiANavYou,
               size: AvatarSize.xs,
               image: rail.youImage,
             ),
           )
         : Icon(item.icon, size: 24, color: ink);
     return Semantics(
-      label: item.label,
-      value: dot ? 'unread' : null,
+      label: item.label(context.l10n),
+      value: dot ? context.l10n.uiANavUnread : null,
       selected: selected,
       button: true,
       excludeSemantics: true,
       child: AppTapArea(
         onPressed: () => rail.onSelect(item),
-        radius: BorderRadius.circular(16),
+        radius: BorderRadius.circular(AppRadiusTokens.lg),
         isButton: false,
         excludeSemantics: false,
         dim: false,
@@ -361,7 +371,7 @@ class _AndroidRailItem extends StatelessWidget {
                 children: <Widget>[
                   Container(
                     width: 56,
-                    height: 32,
+                    height: AppSpaceTokens.s32,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: selected ? colors.accentTint : null,
@@ -370,19 +380,19 @@ class _AndroidRailItem extends StatelessWidget {
                     child: glyph,
                   ),
                   if (dot)
-                    Positioned(
-                      right: 12,
-                      top: -2,
+                    PositionedDirectional(
+                      end: AppSpaceTokens.s12,
+                      top: -AppSpaceTokens.s2,
                       child: ExcludeSemantics(
                         child: Container(
-                          width: 12,
-                          height: 12,
+                          width: AppSpaceTokens.s12,
+                          height: AppSpaceTokens.s12,
                           decoration: BoxDecoration(
                             color: colors.accentDefault,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: colors.bgSurface,
-                              width: 2,
+                              width: AppSpaceTokens.s2,
                             ),
                           ),
                         ),
@@ -390,11 +400,11 @@ class _AndroidRailItem extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpaceTokens.s2),
               MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.25,
                 child: Text(
-                  item.label,
+                  item.label(context.l10n),
                   maxLines: 1,
                   overflow: TextOverflow.clip,
                   softWrap: false,

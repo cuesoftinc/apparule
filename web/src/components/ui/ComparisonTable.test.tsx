@@ -14,7 +14,7 @@ describe("ComparisonTable (§8.2b marketing, pages.md A9)", () => {
     ).toBeInTheDocument();
   });
 
-  it("CTA row: Cloud → Start on Cloud, OSS → Self-host it (Stage 5 master)", async () => {
+  it("CTA row: Cloud → Start on Cloud, OSS → Self-Host It (Stage 5 master)", async () => {
     const onTryCloud = vi.fn();
     const onSelfHost = vi.fn();
     render(<ComparisonTable onTryCloud={onTryCloud} onSelfHost={onSelfHost} />);
@@ -23,7 +23,7 @@ describe("ComparisonTable (§8.2b marketing, pages.md A9)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Start on Cloud" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Self-host it" }));
+    await userEvent.click(screen.getByRole("button", { name: "Self-Host It" }));
     expect(onTryCloud).toHaveBeenCalledOnce();
     expect(onSelfHost).toHaveBeenCalledOnce();
   });

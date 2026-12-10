@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // the runtime image has no zoneinfo
@@ -126,6 +127,31 @@ func (s *Services) loadEvent(ctx context.Context, tx pgx.Tx, p *Principal, id st
 	return e, eventSeenBy(ctx, tx, e, p)
 }
 
+// decorateEvents adds the ticket summary, the lineup and the reader's invite, inside the reading transaction.
+func (s *Services) decorateEvents(ctx context.Context, tx pgx.Tx, p *Principal, events ...*model.Event) error {
+	ids := make([]string, len(events))
+	for i, e := range events {
+		ids[i] = e.ID
+	}
+	extras, err := repository.EventExtras(ctx, tx, viewerID(p), ids)
+	if err != nil {
+		return err
+	}
+	for _, e := range events {
+		x := extras[e.ID]
+		e.Ticketing, e.Lineup, e.MyInvite = x.Ticketing, x.Lineup, x.MyInvite
+	}
+	return nil
+}
+
+func decorateList(ctx context.Context, s *Services, tx pgx.Tx, p *Principal, list []model.Event) error {
+	ptrs := make([]*model.Event, len(list))
+	for i := range list {
+		ptrs[i] = &list[i]
+	}
+	return s.decorateEvents(ctx, tx, p, ptrs...)
+}
+
 func (s *Services) eventOut(ctx context.Context, events ...model.Event) []model.Event {
 	for i := range events {
 		events[i].CoverURL = s.thumb(ctx, events[i].CoverKey)
@@ -145,14 +171,25 @@ type EventQuery struct {
 	FashionWeek string
 	City        string
 	Q           string
+	// Mine lists the caller's own events in every status.
+	Mine bool
 }
 
 func (s *Services) Events(ctx context.Context, p *Principal, q EventQuery, pg Paging) (any, error) {
 	var list []model.Event
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
+		if q.Mine {
+			if list, err = repository.EventsMine(ctx, tx, p.AccountID, p.IsStaff, pg.Offset, pg.Limit+1); err != nil {
+				return err
+			}
+			return decorateList(ctx, s, tx, p, list)
+		}
 		list, err = repository.EventList(ctx, tx, p.AccountID, s.Now(), repository.EventFilter{From: q.From, To: q.To,
 			FashionWeek: strings.TrimSpace(q.FashionWeek), City: strings.TrimSpace(q.City), Q: strings.TrimSpace(q.Q)}, pg.Offset, pg.Limit+1)
-		return err
+		if err != nil {
+			return err
+		}
+		return decorateList(ctx, s, tx, p, list)
 	})
 	if err != nil {
 		return nil, err
@@ -171,9 +208,11 @@ func (s *Services) Event(ctx context.Context, p *Principal, id string) (*model.E
 		}
 		e.IsHost = ownsEvent(e, p)
 		if p != nil && !e.IsHost && e.HostAccountID != nil {
-			e.HostFollowed, err = repository.FollowsAccount(ctx, tx, p.AccountID, *e.HostAccountID)
+			if e.HostFollowed, err = repository.FollowsAccount(ctx, tx, p.AccountID, *e.HostAccountID); err != nil {
+				return err
+			}
 		}
-		return err
+		return s.decorateEvents(ctx, tx, p, e)
 	})
 	if err != nil {
 		return nil, err
@@ -289,8 +328,8 @@ type EventInput struct {
 func (in EventInput) has(k string) bool { return in.Has[k] }
 
 func eventStaffOrDesigner(p *Principal) error {
-	if p.DesignerID == nil && !p.IsStaff {
-		return forbiddenReason("designer_required", "Events are for designer accounts", nil)
+	if p.DesignerID == nil && !p.IsOrganiser() && !p.IsStaff {
+		return forbiddenReason("organiser_required", "Events are for organiser and designer accounts", nil)
 	}
 	return nil
 }
@@ -313,7 +352,12 @@ func (s *Services) createEvent(ctx context.Context, p *Principal, in EventInput)
 	}
 	w := repository.EventWrite{CreatedBy: p.AccountID, Kind: in.Kind, Title: strings.TrimSpace(in.Title), Description: strings.TrimSpace(in.Description),
 		StartsAt: in.StartsAt, EndsAt: in.EndsAt, Timezone: in.Timezone, Venue: in.Venue, Online: in.Online, Status: "draft"}
-	w.HostDesignerID = p.DesignerID
+	switch {
+	case p.DesignerID != nil:
+		w.HostDesignerID = p.DesignerID
+	case p.IsOrganiser():
+		w.HostOrganiserID = &p.AccountID
+	}
 	if err := s.validateEvent(&w, true); err != nil {
 		return nil, err
 	}
@@ -349,8 +393,10 @@ func (s *Services) createEvent(ctx context.Context, p *Principal, in EventInput)
 		if err != nil {
 			return err
 		}
-		out, err = repository.EventByID(ctx, tx, p.AccountID, id, false)
-		return err
+		if out, err = repository.EventByID(ctx, tx, p.AccountID, id, false); err != nil {
+			return err
+		}
+		return s.decorateEvents(ctx, tx, p, out)
 	})
 	if err != nil {
 		if cover != nil {
@@ -411,6 +457,15 @@ func (s *Services) validateEvent(w *repository.EventWrite, creating bool) error 
 // checkEventWrite runs the rules that read the database: the host's age band
 // (a minor sets no venue, D72) and the fashion week.
 func (s *Services) checkEventWrite(ctx context.Context, tx pgx.Tx, p *Principal, w *repository.EventWrite, in EventInput) error {
+	if w.HostOrganiserID != nil {
+		band, err := repository.AgeBand(ctx, tx, *w.HostOrganiserID)
+		if err != nil {
+			return err
+		}
+		if band != "18_plus" {
+			return forbiddenReason("age_band", "Organiser events are for accounts aged 18 and over", nil)
+		}
+	}
 	if w.Venue != nil && w.HostDesignerID != nil { // a staff event has no host to be a minor
 		host, err := repository.DesignerByID(ctx, tx, *w.HostDesignerID)
 		if err != nil {
@@ -486,10 +541,14 @@ func (s *Services) UpdateEvent(ctx context.Context, p *Principal, id string, in 
 			Timezone: e.Timezone, Venue: e.Venue, Online: e.Online, Status: e.Status}
 		if e.HostAccountID != nil {
 			host, err := repository.DesignerByAccount(ctx, tx, *e.HostAccountID)
-			if err != nil {
+			switch {
+			case errors.Is(err, repository.ErrNotFound):
+				w.HostOrganiserID = e.HostAccountID
+			case err != nil:
 				return err
+			default:
+				w.HostDesignerID = &host.ID
 			}
-			w.HostDesignerID = &host.ID
 		}
 		if e.FashionWeek != nil {
 			w.FashionWeekID = &e.FashionWeek.ID
@@ -564,8 +623,10 @@ func (s *Services) UpdateEvent(ctx context.Context, p *Principal, id string, in 
 				return err
 			}
 		}
-		out, err = repository.EventByID(ctx, tx, p.AccountID, e.ID, false)
-		return err
+		if out, err = repository.EventByID(ctx, tx, p.AccountID, e.ID, false); err != nil {
+			return err
+		}
+		return s.decorateEvents(ctx, tx, p, out)
 	})
 	if err != nil {
 		if cover != nil {
@@ -805,15 +866,109 @@ func (s *Services) FashionWeek(ctx context.Context, p *Principal, slug string) (
 		if w, err = repository.FashionWeekBySlug(ctx, tx, slug); err != nil {
 			return err
 		}
-		w.Events, err = repository.EventsOfWeek(ctx, tx, viewerID(p), w.ID)
-		return err
+		if w.Events, err = repository.EventsOfWeek(ctx, tx, viewerID(p), w.ID); err != nil {
+			return err
+		}
+		if w.Pictures, err = repository.FashionWeekPictures(ctx, tx, w.ID); err != nil {
+			return err
+		}
+		return decorateList(ctx, s, tx, p, w.Events)
 	})
 	if err != nil {
 		return nil, err
 	}
 	s.eventOut(ctx, w.Events...)
 	w.CoverURL = s.thumb(ctx, w.CoverKey)
+	s.signPictures(ctx, w.Pictures)
 	return w, nil
+}
+
+func (s *Services) signPictures(ctx context.Context, pics []model.FashionWeekPicture) {
+	for i := range pics {
+		if u := s.thumb(ctx, &pics[i].Key); u != nil {
+			pics[i].URL = *u
+		}
+	}
+}
+
+func validPictureKind(kind string) bool { return slices.Contains(model.FashionWeekPictureKinds, kind) }
+
+// SetFashionWeekPicture is PUT /staff/fashion-weeks/{id}/pictures/{kind}: an event_cover upload fills one slot of the strip.
+func (s *Services) SetFashionWeekPicture(ctx context.Context, p *Principal, id, kind, mediaID string) (*model.FashionWeek, error) {
+	if err := requireStaff(p); err != nil {
+		return nil, err
+	}
+	if !validUUID(id) || !validPictureKind(kind) {
+		return nil, repository.ErrNotFound
+	}
+	if !validUUID(mediaID) {
+		return nil, invalid("media_id must be an image you uploaded for this")
+	}
+	pic, err := s.prepareCover(ctx, p, mediaID, "event_cover")
+	if err != nil {
+		return nil, err
+	}
+	var out *model.FashionWeek
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		if _, err := repository.FashionWeekByID(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := pic.confirm(ctx, tx); err != nil {
+			return err
+		}
+		if err := repository.SetFashionWeekPicture(ctx, tx, id, kind, pic.dst); err != nil {
+			return err
+		}
+		out, err = s.weekWithPictures(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		s.dropUnreferenced(ctx, pic.dst)
+		return nil, err
+	}
+	pic.finish(ctx, s)
+	return s.weekPicturesOut(ctx, out), nil
+}
+
+// ClearFashionWeekPicture is DELETE /staff/fashion-weeks/{id}/pictures/{kind}.
+func (s *Services) ClearFashionWeekPicture(ctx context.Context, p *Principal, id, kind string) (*model.FashionWeek, error) {
+	if err := requireStaff(p); err != nil {
+		return nil, err
+	}
+	if !validUUID(id) || !validPictureKind(kind) {
+		return nil, repository.ErrNotFound
+	}
+	var out *model.FashionWeek
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		if _, err := repository.FashionWeekByID(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := repository.ClearFashionWeekPicture(ctx, tx, id, kind); err != nil {
+			return err
+		}
+		var err error
+		out, err = s.weekWithPictures(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.weekPicturesOut(ctx, out), nil
+}
+
+func (s *Services) weekWithPictures(ctx context.Context, tx pgx.Tx, id string) (*model.FashionWeek, error) {
+	w, err := repository.FashionWeekByID(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	w.Pictures, err = repository.FashionWeekPictures(ctx, tx, id)
+	return w, err
+}
+
+func (s *Services) weekPicturesOut(ctx context.Context, w *model.FashionWeek) *model.FashionWeek {
+	w.CoverURL = s.thumb(ctx, w.CoverKey)
+	s.signPictures(ctx, w.Pictures)
+	return w
 }
 
 // FashionWeekInput is the body of the staff routes; Has lists the keys it carried.

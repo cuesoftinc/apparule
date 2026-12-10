@@ -91,12 +91,15 @@ export interface MsgRow {
   kind: ChatMessage["kind"];
   body: string | null;
   image_url?: string;
+  attachments?: { id: string; url: string }[];
   shared_ref?: ChatMessage["shared_ref"];
   reply_to_id?: string | null;
   created_at: number;
   /** Hidden until this instant: the scripted reply that follows a typing pulse. */
   visible_at: number;
   deleted: boolean;
+  /** The viewer's reaction. */
+  my_reaction?: string;
 }
 
 export interface ChatState {
@@ -659,6 +662,42 @@ export function patchConversation(
 
 // -- messages ----------------------------------------------------------------
 
+/** The quote a reply carries: the original's first words, links withheld in Requests. */
+function quoteOf(
+  store: MockStore,
+  m: MsgRow,
+  held: boolean,
+): ChatMessage["reply_to"] | undefined {
+  if (!m.reply_to_id || m.deleted) return undefined;
+  const original = store.chat.messages.find(
+    (x) => x.id === m.reply_to_id && x.conversation_id === m.conversation_id,
+  );
+  if (!original) return undefined;
+  const sender = original.sender ? refOf(store, original.sender) : undefined;
+  const text = original.body
+    ? held && original.sender !== VIEWER
+      ? redactLinks(original.body)
+      : original.body
+    : "";
+  const photos = original.attachments?.length ?? (original.image_url ? 1 : 0);
+  return {
+    id: original.id,
+    ...(sender && !original.deleted ? { sender } : {}),
+    kind: original.kind,
+    preview: original.deleted
+      ? ""
+      : text.length > 120
+        ? `${text.slice(0, 120)}…`
+        : text ||
+          (original.kind === "image"
+            ? photos > 1
+              ? `${photos} photos`
+              : "Photo"
+            : ""),
+    deleted: original.deleted,
+  };
+}
+
 function messageView(store: MockStore, m: MsgRow, c: ConvRow): ChatMessage {
   const held = c.incoming_request;
   const sender = m.sender ? refOf(store, m.sender) : undefined;
@@ -675,8 +714,13 @@ function messageView(store: MockStore, m: MsgRow, c: ConvRow): ChatMessage {
           ? redactLinks(m.body)
           : m.body,
     ...(m.image_url && !held && !m.deleted ? { image_url: m.image_url } : {}),
+    ...(m.attachments && m.attachments.length > 0 && !held && !m.deleted
+      ? { attachments: m.attachments }
+      : {}),
     ...(m.shared_ref && !m.deleted ? { shared_ref: m.shared_ref } : {}),
     reply_to_id: m.reply_to_id ?? null,
+    ...(quoteOf(store, m, held) ? { reply_to: quoteOf(store, m, held)! } : {}),
+    ...(m.my_reaction ? { my_reaction: m.my_reaction } : {}),
     created_at: new Date(m.created_at).toISOString(),
     deleted: m.deleted,
   };
@@ -731,6 +775,33 @@ export function sendMessage(
       409,
     );
   }
+  const mediaIds = input.media_ids ?? (input.media_id ? [input.media_id] : []);
+  if (input.kind === "image") {
+    if (
+      mediaIds.length === 0 ||
+      mediaIds.length > 10 ||
+      new Set(mediaIds).size !== mediaIds.length
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "A message carries 1 to 10 photos, each once",
+        422,
+      );
+    }
+    for (const mediaId of mediaIds) store.getMedia(mediaId);
+  }
+  if (input.reply_to_id) {
+    const target = store.chat.messages.find(
+      (m) => m.id === input.reply_to_id && m.conversation_id === id,
+    );
+    if (!target) {
+      throw new MockApiError(
+        "validation_failed",
+        "You can only reply to a message in this conversation",
+        422,
+      );
+    }
+  }
   if (input.kind === "text") {
     const body = (input.body ?? "").trim();
     if (!body || body.length > 1000) {
@@ -762,7 +833,16 @@ export function sendMessage(
     conversation_id: id,
     sender: VIEWER,
     kind: input.kind,
-    body: input.body?.trim() ?? null,
+    body: input.body?.trim() || null,
+    ...(input.kind === "image"
+      ? {
+          image_url: `/api/mock/v1/media/${mediaIds[0]}`,
+          attachments: mediaIds.map((mediaId) => ({
+            id: mediaId,
+            url: `/api/mock/v1/media/${mediaId}`,
+          })),
+        }
+      : {}),
     ...(input.shared_ref
       ? { shared_ref: { ...input.shared_ref, available: true } }
       : {}),
@@ -806,7 +886,27 @@ export function deleteMessage(
   m.deleted = true;
   m.body = null;
   delete m.image_url;
+  delete m.attachments;
   delete m.shared_ref;
+}
+
+/** PUT or DELETE .../messages/{id}/reaction: the viewer's one reaction. */
+export function setReaction(
+  store: MockStore,
+  id: string,
+  messageId: string,
+  viewer: string,
+  emoji: string | null,
+): void {
+  mine(store, viewer, id);
+  const m = store.chat.messages.find(
+    (x) => x.id === messageId && x.conversation_id === id,
+  );
+  if (!m || m.deleted) {
+    throw new MockApiError("not_found", "Message not found", 404);
+  }
+  if (emoji === null) delete m.my_reaction;
+  else m.my_reaction = emoji;
 }
 
 export function markRead(store: MockStore, id: string, viewer: string): void {

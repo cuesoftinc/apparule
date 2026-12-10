@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -77,6 +78,8 @@ class _FailingPosts implements PostRepository {
   }
 }
 
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
+
 void main() {
   final profileScreens = <String, Widget Function()>{
     'Profile': ProfileScreen.new,
@@ -110,9 +113,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NotFoundState), findsOneWidget);
-    expect(find.text(kind.title), findsOneWidget);
-    expect(find.text(kind.body), findsOneWidget);
-    expect(find.text(kind.cta!), findsOneWidget);
+    expect(find.text(kind.title(_en)), findsOneWidget);
+    expect(find.text(kind.body(_en)), findsOneWidget);
+    expect(find.text(kind.cta(_en)!), findsOneWidget);
     expect(find.byType(AppLoadFailed), findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.text('We couldn’t load this. Try again.'), findsNothing);
@@ -124,9 +127,9 @@ void main() {
     await tester.pumpAndSettle();
 
     const kind = EmptyStateKind.postUnavailable;
-    expect(find.text(kind.title), findsOneWidget);
-    expect(find.text(kind.body), findsOneWidget);
-    expect(find.text(kind.cta!), findsOneWidget);
+    expect(find.text(kind.title(_en)), findsOneWidget);
+    expect(find.text(kind.body(_en)), findsOneWidget);
+    expect(find.text(kind.cta(_en)!), findsOneWidget);
     expect(find.byType(AppLoadFailed), findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('DioException'), findsNothing);
@@ -157,7 +160,13 @@ void main() {
     testWidgets('${entry.key} maps an API 500 to the designed error and '
         'Retry asks again', (tester) async {
       final repository = _FailingProfiles(500);
-      await tester.pumpApp(entry.value(), profileRepository: repository);
+      // The default test window takes the iPad layout, whose error state
+      // shows a picture: its sweep stands still so the pumps settle.
+      await tester.pumpApp(
+        entry.value(),
+        profileRepository: repository,
+        reducedMotion: true,
+      );
       await expectDesignedError(tester);
 
       final before = repository.calls;

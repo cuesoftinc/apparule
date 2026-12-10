@@ -16,65 +16,70 @@ import {
 import type { NotificationPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const GROUPS: {
   title: string;
   rows: { key: keyof NotificationPrefs; title: string; icon: LucideIcon }[];
 }[] = [
   {
-    title: "Activity",
+    title: N_("Activity"),
     rows: [
-      { key: "likes", title: "Likes", icon: Heart },
-      { key: "comments", title: "Comments", icon: MessageSquare },
-      { key: "new_followers", title: "New Followers", icon: Users },
-      { key: "messages", title: "Messages", icon: Send },
+      { key: "likes", title: N_("Likes"), icon: Heart },
+      { key: "comments", title: N_("Comments"), icon: MessageSquare },
+      { key: "new_followers", title: N_("New Followers"), icon: Users },
+      { key: "messages", title: N_("Messages"), icon: Send },
     ],
   },
   {
-    title: "Live and Events",
+    title: N_("Live and Events"),
     rows: [
-      { key: "live_started", title: "Live Started", icon: Radio },
-      { key: "event_reminders", title: "Event Reminders", icon: Calendar },
+      { key: "live_started", title: N_("Live Started"), icon: Radio },
+      { key: "event_reminders", title: N_("Event Reminders"), icon: Calendar },
     ],
   },
   {
-    title: "Offers",
-    rows: [{ key: "ads_and_offers", title: "Ads and Offers", icon: Megaphone }],
+    title: N_("Offers"),
+    rows: [
+      { key: "ads_and_offers", title: N_("Ads and Offers"), icon: Megaphone },
+    ],
   },
 ];
 
 export function NotificationsPane() {
+  const t = useT();
   const { account, loading, error, reload, setPref } = useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
 
   return (
     <section
-      aria-label="Notifications"
+      aria-label={t("Notifications")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="notifications-pane"
     >
       <PaneHeader
-        title="Notifications"
+        title={t("Notifications")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
       {loading ? (
-        <ListSkeleton />
+        <RowsSkeleton sections={[4, 2, 1]} trailing="switch" detail={false} />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load notification settings"
+          title={t("Couldn't load notification settings")}
           onRetry={() => void reload()}
         />
       ) : (
         <div className="flex flex-col">
           {GROUPS.map((group) => (
             <div key={group.title} role="group" aria-label={group.title}>
-              <SectionHead>{group.title}</SectionHead>
+              <GroupTitle>{group.title}</GroupTitle>
               {group.rows.map(({ key, title, icon }) => (
                 <SettingsRow
                   key={key}
@@ -88,7 +93,7 @@ export function NotificationsPane() {
                         setPref(key, checked).catch(() =>
                           showToast({
                             kind: "error",
-                            message: "Couldn't save the preference",
+                            message: N_("Couldn't save the preference"),
                           }),
                         )
                       }

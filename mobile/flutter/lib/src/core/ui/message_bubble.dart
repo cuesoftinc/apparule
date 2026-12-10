@@ -1,9 +1,13 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +15,33 @@ import 'package:material_ui/material_ui.dart';
 enum MessageSide { sent, received }
 
 /// The Figma `Message Bubble` Kind axis.
-enum MessageKind { text, sharedLook, orderCard, deleted, storyReply, system }
+enum MessageKind {
+  text,
+  photo,
+  sharedLook,
+  orderCard,
+  deleted,
+  storyReply,
+  system,
+}
+
+/// The message a reply quotes, as the bubble draws it.
+@immutable
+class BubbleQuote {
+  const BubbleQuote({
+    required this.author,
+    required this.text,
+    this.deleted = false,
+    this.onTap,
+  });
+
+  final String author;
+  final String text;
+  final bool deleted;
+
+  /// Scrolls the thread to the original.
+  final VoidCallback? onTap;
+}
 
 /// The Figma `Message Bubble` State axis; Sending, Sent, Failed and Read
 /// are the delivery states of a sent bubble (MI-18).
@@ -34,23 +64,28 @@ class MessageBubble extends StatelessWidget {
     this.showAvatar = false,
     this.card,
     this.storyImage,
-    this.storyLabel = 'Replied to a story',
-    this.deliveryLabels = defaultDeliveryLabels,
-    this.retryLabel = 'Retry',
+    this.storyLabel,
+    this.deliveryLabels,
+    this.retryLabel,
     this.reaction,
+    this.photos = const <ImageProvider<Object>>[],
+    this.onPhotoTap,
+    this.quote,
+    this.onReply,
     this.onRetry,
     this.onLongPress,
     super.key,
   });
 
   /// The delivery wording: no Seen line, read receipts are not ruled.
-  static const Map<MessageDelivery, String> defaultDeliveryLabels =
-      <MessageDelivery, String>{
-        MessageDelivery.sending: 'Sending…',
-        MessageDelivery.sent: 'Sent',
-        MessageDelivery.failed: 'Not sent. Tap to retry',
-        MessageDelivery.read: 'Sent',
-      };
+  static Map<MessageDelivery, String> defaultDeliveryLabelsFor(
+    AppLocalizations l10n,
+  ) => <MessageDelivery, String>{
+    MessageDelivery.sending: l10n.chatSending,
+    MessageDelivery.sent: l10n.chatDelivered,
+    MessageDelivery.failed: l10n.chatNotSent,
+    MessageDelivery.read: l10n.chatDelivered,
+  };
 
   final MessageSide side;
   final MessageKind kind;
@@ -61,11 +96,21 @@ class MessageBubble extends StatelessWidget {
   final bool showAvatar;
   final Widget? card;
   final ImageProvider<Object>? storyImage;
-  final String storyLabel;
-  final Map<MessageDelivery, String> deliveryLabels;
-  final String retryLabel;
+  final String? storyLabel;
+  final Map<MessageDelivery, String>? deliveryLabels;
+  final String? retryLabel;
   final VoidCallback? onRetry;
   final VoidCallback? onLongPress;
+
+  /// A photo message's pictures in order; a tap opens them full screen.
+  final List<ImageProvider<Object>> photos;
+  final ValueChanged<int>? onPhotoTap;
+
+  /// The message this one replies to, drawn above it.
+  final BubbleQuote? quote;
+
+  /// Swiping the bubble sideways asks to reply to it.
+  final VoidCallback? onReply;
 
   /// The quick reaction the viewer left, drawn under the bubble.
   final String? reaction;
@@ -77,6 +122,8 @@ class MessageBubble extends StatelessWidget {
     final sent = side == MessageSide.sent;
     if (kind == MessageKind.system) return DateDivider(label: text ?? '');
     final failed = delivery == MessageDelivery.failed;
+    final deliveryLabels =
+        this.deliveryLabels ?? defaultDeliveryLabelsFor(context.l10n);
     final body = switch (kind) {
       MessageKind.sharedLook || MessageKind.orderCard => ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 260),
@@ -86,7 +133,7 @@ class MessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            storyLabel,
+            storyLabel ?? context.l10n.uiBRepliedToStory,
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: AppSpaceTokens.s6),
@@ -101,8 +148,33 @@ class MessageBubble extends StatelessWidget {
         ],
       ),
       MessageKind.deleted => _DeletedBubble(text: text ?? ''),
+      MessageKind.photo => Column(
+        crossAxisAlignment: sent
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s4,
+        children: <Widget>[
+          _PhotoGrid(photos: photos, onTap: onPhotoTap, failed: failed),
+          if (text != null && text!.isNotEmpty)
+            _TextBubble(text: text!, sent: sent, failed: failed),
+        ],
+      ),
       _ => _TextBubble(text: text ?? '', sent: sent, failed: failed),
     };
+    final quoted = quote;
+    final content = quoted == null
+        ? body
+        : Column(
+            crossAxisAlignment: sent
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpaceTokens.s4,
+            children: <Widget>[
+              _QuoteChip(quote: quoted, sent: sent),
+              body,
+            ],
+          );
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -125,10 +197,13 @@ class MessageBubble extends StatelessWidget {
           const SizedBox(width: AppSpaceTokens.s8),
         ],
         Flexible(
-          child: GestureDetector(onLongPress: onLongPress, child: body),
+          child: GestureDetector(onLongPress: onLongPress, child: content),
         ),
       ],
     );
+    final swipeable = onReply == null || kind == MessageKind.deleted
+        ? row
+        : _SwipeToReply(sent: sent, onReply: onReply!, child: row);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpaceTokens.s16,
@@ -139,12 +214,12 @@ class MessageBubble extends StatelessWidget {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: <Widget>[
-          row,
+          swipeable,
           if (reaction != null)
             Padding(
-              padding: EdgeInsets.only(
+              padding: EdgeInsetsDirectional.only(
                 top: AppSpaceTokens.s4,
-                left: sent ? 0 : 24 + AppSpaceTokens.s8,
+                start: sent ? 0 : AppSpaceTokens.s24 + AppSpaceTokens.s8,
               ),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -163,7 +238,7 @@ class MessageBubble extends StatelessWidget {
             AppTapArea(
               onPressed: onRetry,
               radius: BorderRadius.circular(context.appRadii.sm),
-              semanticLabel: retryLabel,
+              semanticLabel: retryLabel ?? context.l10n.screenRetry,
               builder: (context, state) => Padding(
                 padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
                 child: Row(
@@ -193,6 +268,236 @@ class MessageBubble extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Slides a bubble toward the middle of the screen while it is dragged and
+/// asks to reply once it passes the threshold; the bubble springs back.
+class _SwipeToReply extends StatefulWidget {
+  const _SwipeToReply({
+    required this.sent,
+    required this.onReply,
+    required this.child,
+  });
+
+  final bool sent;
+  final VoidCallback onReply;
+  final Widget child;
+
+  @override
+  State<_SwipeToReply> createState() => _SwipeToReplyState();
+}
+
+class _SwipeToReplyState extends State<_SwipeToReply> {
+  static const double _threshold = 56;
+  static const double _max = 80;
+  double _drag = 0;
+  bool _armed = false;
+
+  /// Sent bubbles sit at the right and slide left; received slide right.
+  double get _sign => widget.sent ? -1 : 1;
+
+  void _update(DragUpdateDetails d) {
+    final next = (_drag + d.delta.dx * _sign).clamp(0, _max).toDouble();
+    if (!_armed && next >= _threshold) {
+      _armed = true;
+      unawaited(HapticFeedback.selectionClick());
+    }
+    setState(() => _drag = next);
+  }
+
+  void _end([DragEndDetails? _]) {
+    if (_armed) widget.onReply();
+    setState(() {
+      _drag = 0;
+      _armed = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final progress = (_drag / _threshold).clamp(0, 1).toDouble();
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragUpdate: _update,
+      onHorizontalDragEnd: _end,
+      onHorizontalDragCancel: _end,
+      child: Stack(
+        alignment: widget.sent
+            ? AlignmentDirectional.centerEnd
+            : AlignmentDirectional.centerStart,
+        children: <Widget>[
+          Positioned.directional(
+            textDirection: Directionality.of(context),
+            start: widget.sent ? null : 0,
+            end: widget.sent ? 0 : null,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: Opacity(
+                opacity: progress,
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: colors.accentTint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    AppIcons.reply,
+                    size: 16,
+                    color: colors.accentPressed,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Transform.translate(
+            offset: Offset(_drag * _sign, 0),
+            child: widget.child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The quoted message above a reply: the author, two lines of its words and
+/// a bar on the side the bubble does not hug. A tap scrolls to the original.
+class _QuoteChip extends StatelessWidget {
+  const _QuoteChip({required this.quote, required this.sent});
+
+  final BubbleQuote quote;
+  final bool sent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final radii = context.appRadii;
+    return AppTapArea(
+      onPressed: quote.onTap,
+      radius: BorderRadius.circular(radii.md),
+      semanticLabel: '${quote.author}: ${quote.text}',
+      builder: (context, state) => Container(
+        constraints: const BoxConstraints(maxWidth: 260),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s10,
+          vertical: AppSpaceTokens.s6,
+        ),
+        decoration: BoxDecoration(
+          color: colors.bgRaised,
+          borderRadius: BorderRadius.circular(radii.md),
+          border: Border(
+            left: sent
+                ? BorderSide.none
+                : BorderSide(color: colors.accentDefault, width: 3),
+            right: sent
+                ? BorderSide(color: colors.accentDefault, width: 3)
+                : BorderSide.none,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              quote.author,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: type.caption.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              quote.deleted ? context.l10n.chatQuoteDeleted : quote.text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The pictures of a photo message: one wide, two side by side, three or
+/// more in a two-column grid of up to four with a +N on the last.
+class _PhotoGrid extends StatelessWidget {
+  const _PhotoGrid({required this.photos, this.onTap, this.failed = false});
+
+  final List<ImageProvider<Object>> photos;
+  final ValueChanged<int>? onTap;
+  final bool failed;
+
+  static const double _width = 240;
+  static const double _gap = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radii = context.appRadii;
+    final shown = photos.take(4).toList();
+    final extra = photos.length - shown.length;
+    Widget tile(int i, double w, double h) => Semantics(
+      button: onTap != null,
+      label: context.l10n.chatPhotoOpen,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap == null ? null : () => onTap!(i),
+        child: Stack(
+          children: <Widget>[
+            AppPhoto(image: shown[i], width: w, height: h),
+            if (extra > 0 && i == shown.length - 1)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: colors.textPrimary.withValues(alpha: 0.5),
+                  child: Center(
+                    child: Text(
+                      '+$extra',
+                      style: context.appType.heading.copyWith(
+                        color: colors.bgSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    const half = (_width - _gap) / 2;
+    final grid = switch (shown.length) {
+      0 => const SizedBox.shrink(),
+      1 => tile(0, _width, _width * 1.25),
+      2 => Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: _gap,
+        children: <Widget>[
+          tile(0, half, half * 1.4),
+          tile(1, half, half * 1.4),
+        ],
+      ),
+      _ => Wrap(
+        spacing: _gap,
+        runSpacing: _gap,
+        children: <Widget>[
+          for (var i = 0; i < shown.length; i++) tile(i, half, half),
+        ],
+      ),
+    };
+    return Container(
+      width: _width,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radii.xl),
+        border: failed ? Border.all(color: colors.stateDanger) : null,
+      ),
+      child: grid,
     );
   }
 }
@@ -257,11 +562,11 @@ class _TextBubble extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: sent ? colors.accentDefault : colors.lineHairline,
-        borderRadius: BorderRadius.only(
-          topLeft: big,
-          topRight: big,
-          bottomLeft: sent ? big : tail,
-          bottomRight: sent ? tail : big,
+        borderRadius: BorderRadiusDirectional.only(
+          topStart: big,
+          topEnd: big,
+          bottomStart: sent ? big : tail,
+          bottomEnd: sent ? tail : big,
         ),
         border: failed ? Border.all(color: colors.stateDanger) : null,
       ),
@@ -349,7 +654,7 @@ class MessageCardBody extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: AppBadge(label: badge!),
               ),
             ),

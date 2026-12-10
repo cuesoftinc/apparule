@@ -52,10 +52,9 @@ void main() {
                   onPressed: () => taps++,
                 ),
               );
-              expect(
-                tester.getSize(find.byType(LiveTile)),
-                const Size(170, 260),
-              );
+              final size = tester.getSize(find.byType(LiveTile));
+              expect(size.width, 170);
+              expect(size.height, closeTo(170 * 4 / 3, 0.01));
               await tester.tap(find.byType(LiveTile));
             }
             expect(taps, 3);

@@ -28,8 +28,6 @@ func (s *Services) adCheckoutOf(p *Principal, ch *repository.AdChargeRow) model.
 	}
 	if ch.Provider == "paystack" {
 		body.PublicKey = s.Config.Paystack.PublicKey
-	} else {
-		body.PublicKey = s.Config.Ads.StripePublicKey
 	}
 	return body
 }
@@ -554,8 +552,19 @@ func orderLookup(ctx context.Context, tx pgx.Tx, reference string) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"request_id": o.ID, "status": o.Status, "reference": deref(o.Reference), "provider_ref": deref(o.ProviderRef),
-		"quote": money{Amount: *o.QuoteCents, Currency: o.Currency}, "payment": money{Amount: amount, Currency: currency}}, nil
+	order := map[string]any{"request_id": o.ID, "status": o.Status, "reference": deref(o.Reference), "provider_ref": deref(o.ProviderRef),
+		"quote": money{Amount: *o.QuoteCents, Currency: o.Currency}, "payment": money{Amount: amount, Currency: currency}}
+	shipping, insurance, err := repository.PaymentAttemptShipping(ctx, tx, reference)
+	if err != nil {
+		return nil, err
+	}
+	if shipping > 0 {
+		order["shipping"] = money{Amount: shipping, Currency: currency}
+	}
+	if insurance > 0 {
+		order["insurance"] = money{Amount: insurance, Currency: currency}
+	}
+	return order, nil
 }
 
 // verifyStripeOrder asks Stripe about the session behind an order's checkout
@@ -572,6 +581,10 @@ func (s *Services) verifyStripeOrder(ctx context.Context, reference, session str
 	if se.ClientReference != reference {
 		return "", conflict("payment_reference_mismatch", "Payment reference did not match")
 	}
+	if se.Status == "expired" && se.PaymentStatus != "paid" {
+		s.releaseCheckout(ctx, reference)
+		return "pending", nil
+	}
 	if se.PaymentStatus != "paid" {
 		return "pending", nil
 	}
@@ -585,22 +598,52 @@ func (s *Services) verifyStripeOrder(ctx context.Context, reference, session str
 // settles its ad charge or its order; every other event is acknowledged and
 // ignored.
 func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signature string) error {
-	if !verifyStripeSignature(body, signature, s.Config.Ads.Stripe.WebhookSecret, s.Now()) {
+	if !stripeSigned(s.Config.Ads.Stripe.WebhookSecret, s.Config.Ads.Stripe.ConnectWebhookSecret, body, signature, s.Now()) {
 		return ErrBadSignature
 	}
 	var evt struct {
+		ID   string `json:"id"`
 		Type string `json:"type"`
 		Data struct {
-			Object stripeSession `json:"object"`
+			Object json.RawMessage `json:"object"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &evt); err != nil {
 		return ErrBadSignature
 	}
-	se := evt.Data.Object
-	if (evt.Type != "checkout.session.completed" && evt.Type != "checkout.session.async_payment_succeeded") || se.PaymentStatus != "paid" ||
-		!strings.HasPrefix(se.ClientReference, "adc_") && !strings.HasPrefix(se.ClientReference, "apr_") {
+	switch {
+	case evt.Type == "account.updated":
+		return s.onConnectAccountUpdated(ctx, evt.Data.Object)
+	case strings.HasPrefix(evt.Type, "transfer."):
+		return s.onStripeTransfer(ctx, evt.ID, evt.Type, evt.Data.Object)
+	case strings.HasPrefix(evt.Type, "charge.dispute."):
+		c, ok := stripeChargeback(evt.Type, evt.Data.Object)
+		if !ok {
+			return nil
+		}
+		return s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return s.onChargeback(ctx, tx, c) })
+	}
+	var se stripeSession
+	if err := json.Unmarshal(evt.Data.Object, &se); err != nil {
 		return nil
 	}
+	if evt.Type == "checkout.session.expired" && strings.HasPrefix(se.ClientReference, "apr_") {
+		s.releaseCheckout(ctx, se.ClientReference)
+		return nil
+	}
+	if (evt.Type != "checkout.session.completed" && evt.Type != "checkout.session.async_payment_succeeded") || se.PaymentStatus != "paid" ||
+		!strings.HasPrefix(se.ClientReference, "adc_") && !strings.HasPrefix(se.ClientReference, "apr_") && !strings.HasPrefix(se.ClientReference, "tkt_") {
+		return nil
+	}
+	if strings.HasPrefix(se.ClientReference, "tkt_") {
+		return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+			return s.settleTicketCharge(ctx, tx, se.ClientReference, se.AmountTotal, se.Currency)
+		})
+	}
 	return s.enqueueStripePaid(ctx, &se)
+}
+
+// stripeSigned accepts an event signed by the platform endpoint or the connected-accounts endpoint.
+func stripeSigned(platform, connect string, body []byte, signature string, now time.Time) bool {
+	return verifyStripeSignature(body, signature, platform, now) || verifyStripeSignature(body, signature, connect, now)
 }

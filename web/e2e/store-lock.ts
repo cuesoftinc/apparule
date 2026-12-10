@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { test, type APIRequestContext } from "@playwright/test";
 
 const LOCK = path.join(
   tmpdir(),
@@ -59,4 +59,19 @@ export function holdMockStore() {
   test.afterAll(() => {
     rmSync(LOCK, { recursive: true, force: true });
   });
+}
+
+/**
+ * Holds the store for one test and reseeds it, for a test that reads a seeded
+ * account other files edit (the default persona made a designer). Returns
+ * the release.
+ */
+export async function takeMockStore(request: APIRequestContext) {
+  await acquire();
+  const res = await request.post("/api/mock/v1/testing/reset");
+  if (!res.ok()) {
+    rmSync(LOCK, { recursive: true, force: true });
+    throw new Error("mock store reset failed");
+  }
+  return () => rmSync(LOCK, { recursive: true, force: true });
 }

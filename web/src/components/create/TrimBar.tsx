@@ -4,11 +4,13 @@
 // violet window between two handles, and Start, "n s selected" and End under
 // it. Handles drag by pointer and move by arrow keys (a second, Shift a
 // tenth of the clip).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import type { Trim } from "@/lib/creator-limits";
 import { formatClock } from "./CameraScreen";
+import { useT } from "@/i18n/I18nProvider";
 
 const STEP_MS = 1000;
 
@@ -27,6 +29,7 @@ export function TrimBar({
   maxMs: number;
   onChange: (trim: Trim) => void;
 }) {
+  const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const left = (trim.startMs / clipMs) * 100;
   const right = (trim.endMs / clipMs) * 100;
@@ -75,10 +78,10 @@ export function TrimBar({
     };
 
   const handle = (edge: "start" | "end", at: number) => (
-    <button
+    <Pressable
       type="button"
       role="slider"
-      aria-label={edge === "start" ? "Trim start" : "Trim end"}
+      aria-label={edge === "start" ? t("Trim start") : t("Trim end")}
       aria-orientation="horizontal"
       aria-valuemin={0}
       aria-valuemax={Math.round(clipMs / 1000)}
@@ -99,7 +102,7 @@ export function TrimBar({
       className={clsx(
         "absolute inset-y-0 z-10 grid w-3.5 cursor-ew-resize touch-none place-items-center bg-accent text-on-accent outline-none",
         "focus-visible:ring-2 focus-visible:ring-on-media",
-        edge === "start" ? "rounded-l-[8px]" : "rounded-r-[8px]",
+        edge === "start" ? "rounded-s-lg" : "rounded-e-lg",
       )}
       style={{
         left: edge === "start" ? `${at}%` : undefined,
@@ -111,14 +114,14 @@ export function TrimBar({
       ) : (
         <ChevronRight size={10} strokeWidth={3} aria-hidden />
       )}
-    </button>
+    </Pressable>
   );
 
   return (
     <div data-testid="trim-bar" className="flex flex-col gap-1.5">
       <div
         ref={track}
-        className="relative h-[54px] overflow-hidden rounded-[10px] bg-immersive-card"
+        className="relative h-[54px] overflow-hidden rounded-lg bg-immersive-card"
       >
         <div className="absolute inset-0 flex">
           {frames.map((url, index) => (
@@ -133,12 +136,12 @@ export function TrimBar({
         </div>
         <div
           aria-hidden
-          className="absolute inset-y-0 left-0 bg-immersive-card/80"
+          className="absolute inset-y-0 start-0 bg-immersive-card/80"
           style={{ width: `${left}%` }}
         />
         <div
           aria-hidden
-          className="absolute inset-y-0 right-0 bg-immersive-card/80"
+          className="absolute inset-y-0 end-0 bg-immersive-card/80"
           style={{ width: `${100 - right}%` }}
         />
         <div
@@ -150,11 +153,15 @@ export function TrimBar({
         {handle("end", right)}
       </div>
       <div className="tnum grid grid-cols-3 text-micro text-text-2">
-        <span>Start {formatClock(trim.startMs)}</span>
-        <span className="text-center font-semibold text-accent-text">
-          {keptSeconds} s selected
+        <span>
+          {t("Start")} {formatClock(trim.startMs)}
         </span>
-        <span className="text-right">End {formatClock(trim.endMs)}</span>
+        <span className="text-center font-semibold text-accent-text">
+          {keptSeconds} {t("s selected")}
+        </span>
+        <span className="text-end">
+          {t("End")} {formatClock(trim.endMs)}
+        </span>
       </div>
     </div>
   );

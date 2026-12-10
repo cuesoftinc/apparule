@@ -8,7 +8,6 @@ import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:apparule/src/features/auth/data/first_action_flag.dart';
 import 'package:apparule/src/features/auth/domain/age_band.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_view_model.dart';
 import 'package:apparule/src/features/auth/presentation/auth_step_scaffold.dart';
@@ -67,13 +66,8 @@ class _AgeConsentScreenState extends ConsumerState<AgeConsentScreen> {
         .read(ageConsentViewModelProvider.notifier)
         .submit(band, parentEmail: _address);
     if (!done || !mounted) return;
-    // C1b is shown once per device; an account answering later goes home.
-    final firstActionSeen = ref.read(firstActionFlagProvider).value ?? true;
-    if (firstActionSeen) {
-      const HomeRoute().go(context);
-    } else {
-      const FirstActionRoute().go(context);
-    }
+    // A shopper lands on the feed after sign-up (R3).
+    const HomeRoute().go(context);
   }
 
   @override

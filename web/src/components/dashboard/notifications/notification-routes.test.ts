@@ -25,6 +25,10 @@ describe("notification routes (the mobile notificationRoute)", () => {
       "/dashboard/orders/req-2",
     );
     expect(routeOf(of("payout", "req-3"))).toBe("/dashboard/earnings");
+    expect(routeOf(of("payout_ready", "acc-1"))).toBe(
+      "/dashboard/settings/payout",
+    );
+    expect(postOf(of("payout_ready", "acc-1"))).toBeNull();
     expect(routeOf(of("follow"))).toBe("/dashboard/amara.designs");
   });
 });

@@ -9,7 +9,7 @@ import pytest
 from body3d import PRESETS, BodyParams
 from body3d.__main__ import resolve_params
 from body3d.gltf import GltfBuilder, read_glb
-from body3d.params import SKIN_TONES
+from body3d.params import HAIR_COLOURS, SKIN_TONES, WRAP_COLOURS, WRAPS, hair_styles
 from body3d.proxies import fit_proxy, load_proxy, parse_mhclo
 from body3d.rings import Ring, perimeter, ribbon_mesh, slice_loops, tape_loop
 
@@ -142,7 +142,7 @@ def test_cli_params_override_the_preset(tmp_path: Path) -> None:
     assert resolve_params("mei", None) is PRESETS["mei"]
 
 
-@pytest.mark.parametrize("overrides", ['{"wingspan": 1.0}', '{"weight": 1.5}', "[1, 2]"])
+@pytest.mark.parametrize("overrides", ['{"wingspan": 1.0}', '{"weight": 3.5}', "[1, 2]"])
 def test_cli_params_reject_unknown_or_bad_values(overrides: str) -> None:
     with pytest.raises(ValueError):
         resolve_params("amara", overrides)
@@ -166,3 +166,61 @@ def test_asset_download_refuses_a_file_that_differs_from_its_pin(tmp_path) -> No
         _download(url, bad, MAKEHUMAN_SHA256)
     assert not bad.exists()  # a refused file is not left behind
     assert set(HDRI_SHA256) == {"1k", "4k"} and all(len(h) == 64 for h in HDRI_SHA256.values())
+
+
+# The ids api/common stores and validates (migration 0099, docs/api.md): every one of them is a style body3d can build.
+API_HAIR_STYLES = {"afro", "twists", "locs", "braids", "low_cut", "fade", "bald", "straight", "wavy", "bob", "side_part", "crop", "hijab", "head_wrap"}
+API_HAIR_COLOURS = {"black", "dark_brown", "brown", "auburn", "burgundy", "blonde", "grey", "white"}
+API_SKIN_TONES = {"very_light", "light", "light_medium", "medium", "medium_deep", "deep", "very_deep", "ebony"}
+
+
+def test_body3d_builds_every_style_colour_and_tone_the_api_offers() -> None:
+    assert API_HAIR_STYLES <= set(hair_styles())
+    assert set(HAIR_COLOURS) == API_HAIR_COLOURS
+    assert set(SKIN_TONES) == API_SKIN_TONES
+    assert set(WRAP_COLOURS) == {"ivory", "black", "navy", "sage", "terracotta", "dusty_rose"}
+    for style in API_HAIR_STYLES:
+        colour = WRAP_COLOURS[0] if style in WRAPS else "black"
+        BodyParams(hair=style, hair_colour=colour).validate()
+
+
+def test_a_wrap_takes_a_fabric_and_a_style_takes_a_hair_colour() -> None:
+    with pytest.raises(ValueError):
+        BodyParams(hair="hijab", hair_colour="auburn").validate()
+    with pytest.raises(ValueError):
+        BodyParams(hair="fade", hair_colour="navy").validate()
+    with pytest.raises(ValueError):
+        BodyParams(hair="mohawk").validate()
+
+
+def test_the_weight_axis_runs_past_one_and_the_cup_size_reaches_the_phenotype() -> None:
+    params = BodyParams(weight=2.4, cupsize=0.8)
+    params.validate()
+    assert params.phenotype()["weight"] == 2.4 and params.phenotype()["cupsize"] == 0.8
+    with pytest.raises(ValueError):
+        BodyParams(weight=3.2).validate()
+    with pytest.raises(ValueError):
+        BodyParams(cupsize=1.3).validate()
+
+
+def test_pale_hair_has_a_shallower_clump_contrast_than_dark_hair() -> None:
+    from body3d.hair_shells import hair_texture
+
+    def spread(colour: tuple[int, int, int]) -> float:
+        rgb = hair_texture("bob", colour)[..., :3].astype(np.float64)
+        return float(np.mean(np.std(rgb, axis=(0, 1)) / (np.mean(rgb, axis=(0, 1)) + 1e-9)))
+
+    assert spread((176, 136, 82)) < 0.9 * spread((78, 52, 34))
+
+
+def test_straight_hair_has_a_shallower_clump_contrast_than_an_afro_so_layers_do_not_read_as_plaid() -> None:
+    from body3d.hair_shells import hair_texture
+
+    def spread(kind: str) -> float:
+        rgb = hair_texture(kind, (104, 48, 28))[..., :3].astype(np.float64)
+        return float(np.mean(np.std(rgb, axis=(0, 1)) / (np.mean(rgb, axis=(0, 1)) + 1e-9)))
+
+    assert spread("side") < 0.75 * spread("afro")
+    straight = hair_texture("side", (104, 48, 28))[..., :3].astype(np.float64).mean(axis=(1, 2))  # brightness by row
+    assert straight.std() / straight.mean() < 0.05  # no bands across the strands, which cross the clumps as a plaid
+    assert hair_texture("side", (104, 48, 28))[..., 3].min() >= 0.85 * 255  # a see-through layer would show the darker one under it

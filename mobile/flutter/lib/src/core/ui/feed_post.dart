@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -6,6 +7,7 @@ import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart' show feedPhotoAspect;
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -54,7 +56,7 @@ class FeedPost extends StatefulWidget {
     this.commentCount,
     this.repostCount,
     this.shareCount,
-    this.moreLabel = 'more',
+    this.moreLabel,
     this.onAuthor,
     this.onFollow,
     this.onMenu,
@@ -67,6 +69,7 @@ class FeedPost extends StatefulWidget {
     this.onCta,
     this.onSponsored,
     this.onOpenComments,
+    this.onOpen,
     super.key,
   });
 
@@ -108,7 +111,7 @@ class FeedPost extends StatefulWidget {
   final String? commentCount;
   final String? repostCount;
   final String? shareCount;
-  final String moreLabel;
+  final String? moreLabel;
   final VoidCallback? onAuthor;
   final VoidCallback? onFollow;
   final VoidCallback? onMenu;
@@ -122,6 +125,13 @@ class FeedPost extends StatefulWidget {
   final VoidCallback? onSponsored;
   final VoidCallback? onOpenComments;
 
+  /// A single tap on the media (opens Post Detail from a list).
+  final VoidCallback? onOpen;
+
+  /// Below this width (an iPad grid card, C84) the action row draws each
+  /// count under its glyph, so the four actions keep one line.
+  static const double stackedActionsBelow = 380;
+
   @override
   State<FeedPost> createState() => _FeedPostState();
 }
@@ -134,7 +144,9 @@ class _FeedPostState extends State<FeedPost> {
     final colors = context.appColors;
     final type = context.appType;
     final sponsored = widget.kind == FeedPostKind.sponsored;
-    final subtitle = sponsored ? 'Sponsored' : (widget.authorSubtitle ?? '');
+    final subtitle = sponsored
+        ? context.l10n.homeStorySponsored
+        : (widget.authorSubtitle ?? '');
     final showMedia = widget.part != FeedPostPart.details;
     final showDetails = widget.part != FeedPostPart.media;
     return ColoredBox(
@@ -173,7 +185,7 @@ class _FeedPostState extends State<FeedPost> {
                       ? BorderRadius.zero
                       : BorderRadius.circular(context.appRadii.lg),
                   child: AspectRatio(
-                    aspectRatio: 393 / 491.25,
+                    aspectRatio: feedPhotoAspect,
                     child: DoubleTapLike(
                       enabled:
                           widget.doubleTapToLike &&
@@ -181,6 +193,7 @@ class _FeedPostState extends State<FeedPost> {
                           widget.onLike != null,
                       liked: widget.liked,
                       onLike: widget.onLike,
+                      onTap: widget.onOpen,
                       child: widget.media,
                     ),
                   ),
@@ -198,8 +211,8 @@ class _FeedPostState extends State<FeedPost> {
                     ),
                   ),
                 if (sponsored)
-                  Positioned(
-                    left: AppSpaceTokens.s12,
+                  PositionedDirectional(
+                    start: AppSpaceTokens.s12,
                     bottom: 0,
                     child: SponsoredChip(onPressed: widget.onSponsored),
                   ),
@@ -226,7 +239,7 @@ class _FeedPostState extends State<FeedPost> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
                 ),
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   widget.commentsLabel!,
                   style: type.caption.copyWith(color: colors.textSecondary),
@@ -255,11 +268,11 @@ class _FeedPostState extends State<FeedPost> {
     final colors = context.appColors;
     final type = context.appType;
     return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpaceTokens.s12,
-        right: AppSpaceTokens.s4,
-        top: 2,
-        bottom: 2,
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpaceTokens.s12,
+        end: AppSpaceTokens.s4,
+        top: AppSpaceTokens.s2,
+        bottom: AppSpaceTokens.s2,
       ),
       child: Row(
         children: <Widget>[
@@ -273,7 +286,7 @@ class _FeedPostState extends State<FeedPost> {
           const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: AuthorNameTap(
                 onPressed: widget.onAuthor,
                 child: Column(
@@ -304,13 +317,15 @@ class _FeedPostState extends State<FeedPost> {
             AppTapArea(
               onPressed: widget.onFollow,
               radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: 'Follow ${widget.authorName}',
+              semanticLabel: context.l10n.uiBFollowName(widget.authorName),
               builder: (context, state) => SizedBox(
                 height: 44,
                 child: Center(
                   child: Container(
                     height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s12,
+                    ),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(
@@ -319,7 +334,7 @@ class _FeedPostState extends State<FeedPost> {
                       border: Border.all(color: colors.lineHairline),
                     ),
                     child: Text(
-                      'Follow',
+                      context.l10n.reelsFollow,
                       style: type.label.copyWith(color: colors.textPrimary),
                     ),
                   ),
@@ -329,7 +344,7 @@ class _FeedPostState extends State<FeedPost> {
           MediaAction(
             kind: MediaActionKind.menu,
             onPressed: widget.onMenu,
-            semanticLabel: 'More options',
+            semanticLabel: context.l10n.postOptionsLabel,
           ),
         ],
       ),
@@ -368,6 +383,133 @@ class _FeedPostState extends State<FeedPost> {
   }
 
   Widget _actions(BuildContext context, bool sponsored) {
+    if (!context.windowClass.isCompact) {
+      // The stacked row needs each glyph's 44 px target beside Try On and
+      // Save; narrower than that, the inline row wraps as on a phone.
+      final ends =
+          (widget.onTryOn != null ? 1 : 0) + (widget.onSave != null ? 1 : 0);
+      final least = 2 * AppSpaceTokens.s6 + (4 + ends) * 44.0;
+      return LayoutBuilder(
+        builder: (context, box) =>
+            box.maxWidth < FeedPost.stackedActionsBelow && box.maxWidth >= least
+            ? _stackedActions(context, sponsored)
+            : _inlineActions(context, sponsored),
+      );
+    }
+    return _inlineActions(context, sponsored);
+  }
+
+  /// The action row with each count under its glyph, for a card narrower
+  /// than [FeedPost.stackedActionsBelow] in the iPad grid (C84): the inline
+  /// row would wrap Share onto a second line there.
+  Widget _stackedActions(BuildContext context, bool sponsored) {
+    final colors = context.appColors;
+    final style = context.appType.count.copyWith(color: colors.textPrimary);
+    // Each action shares the row, so a long count or a large text size
+    // shortens the count instead of pushing the row past the card.
+    Widget stacked(MediaAction action, String? count) => Flexible(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          action,
+          if (count != null)
+            Transform.translate(
+              offset: const Offset(0, -AppSpaceTokens.s6),
+              child: Text(
+                count,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.like,
+                    active: widget.liked,
+                    onPressed: widget.onLike,
+                    semanticLabel: widget.liked
+                        ? context.l10n.reelsUnlike
+                        : context.l10n.reelsLike,
+                  ),
+                  widget.likeCount,
+                ),
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.comment,
+                    onPressed: widget.onComment,
+                    semanticLabel: context.l10n.reelsComment,
+                  ),
+                  widget.commentCount,
+                ),
+                if (!sponsored && widget.onRepost != null)
+                  stacked(
+                    MediaAction(
+                      kind: MediaActionKind.repost,
+                      active: widget.reposted,
+                      onPressed: widget.onRepost,
+                      semanticLabel: widget.reposted
+                          ? context.l10n.reelsRemoveRepost
+                          : context.l10n.reelsRepost,
+                    ),
+                    widget.repostCount,
+                  ),
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.share,
+                    onPressed: widget.onShare,
+                    semanticLabel: context.l10n.vaultShare,
+                  ),
+                  widget.shareCount,
+                ),
+              ],
+            ),
+          ),
+          ..._endActions(context),
+        ],
+      ),
+    );
+  }
+
+  /// Try On and Save at the end of the action row.
+  List<Widget> _endActions(BuildContext context) => <Widget>[
+    if (widget.onTryOn != null)
+      AppTapArea(
+        onPressed: widget.onTryOn,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: context.l10n.copy001,
+        builder: (context, state) => SizedBox.square(
+          dimension: 44,
+          child: Icon(
+            AppIcons.tryOn,
+            size: 24,
+            color: context.appColors.textPrimary,
+          ),
+        ),
+      ),
+    if (widget.onSave != null)
+      MediaAction(
+        kind: MediaActionKind.save,
+        active: widget.saved,
+        onPressed: widget.onSave,
+        semanticLabel: widget.saved
+            ? context.l10n.uiBUnsave
+            : context.l10n.reelsSave,
+      ),
+  ];
+
+  Widget _inlineActions(BuildContext context, bool sponsored) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),
       child: Row(
@@ -381,13 +523,15 @@ class _FeedPostState extends State<FeedPost> {
                   active: widget.liked,
                   count: widget.likeCount,
                   onPressed: widget.onLike,
-                  semanticLabel: widget.liked ? 'Unlike' : 'Like',
+                  semanticLabel: widget.liked
+                      ? context.l10n.reelsUnlike
+                      : context.l10n.reelsLike,
                 ),
                 MediaAction(
                   kind: MediaActionKind.comment,
                   count: widget.commentCount,
                   onPressed: widget.onComment,
-                  semanticLabel: 'Comment',
+                  semanticLabel: context.l10n.reelsComment,
                 ),
                 if (!sponsored && widget.onRepost != null)
                   MediaAction(
@@ -395,38 +539,20 @@ class _FeedPostState extends State<FeedPost> {
                     active: widget.reposted,
                     count: widget.repostCount,
                     onPressed: widget.onRepost,
-                    semanticLabel: widget.reposted ? 'Remove repost' : 'Repost',
+                    semanticLabel: widget.reposted
+                        ? context.l10n.reelsRemoveRepost
+                        : context.l10n.reelsRepost,
                   ),
                 MediaAction(
                   kind: MediaActionKind.share,
                   count: widget.shareCount,
                   onPressed: widget.onShare,
-                  semanticLabel: 'Share',
+                  semanticLabel: context.l10n.vaultShare,
                 ),
               ],
             ),
           ),
-          if (widget.onTryOn != null)
-            AppTapArea(
-              onPressed: widget.onTryOn,
-              radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: 'Try on',
-              builder: (context, state) => SizedBox.square(
-                dimension: 44,
-                child: Icon(
-                  AppIcons.tryOn,
-                  size: 24,
-                  color: context.appColors.textPrimary,
-                ),
-              ),
-            ),
-          if (widget.onSave != null)
-            MediaAction(
-              kind: MediaActionKind.save,
-              active: widget.saved,
-              onPressed: widget.onSave,
-              semanticLabel: widget.saved ? 'Unsave' : 'Save',
-            ),
+          ..._endActions(context),
         ],
       ),
     );
@@ -496,7 +622,7 @@ class _FeedPostState extends State<FeedPost> {
                     text: '${widget.caption.substring(0, cut).trimRight()}… ',
                   ),
                   TextSpan(
-                    text: widget.moreLabel,
+                    text: widget.moreLabel ?? context.l10n.homeCaptionMore,
                     style: style.copyWith(color: colors.textSecondary),
                   ),
                 ],

@@ -6,4 +6,5 @@ warp-lang==1.20.0
 safetensors==0.8.0
 scipy==1.18.1
 trimesh==5.2.2
+pillow==13.0.0
 anny @ https://github.com/naver/anny/archive/refs/tags/v0.6.2.tar.gz

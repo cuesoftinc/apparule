@@ -21,6 +21,13 @@ class _Where extends EarningsRepositoryFake {
   final PayoutBanks answer;
   int fails;
   int reads = 0;
+  int dashboardLinks = 0;
+
+  @override
+  Future<Uri> connectDashboardLink() {
+    dashboardLinks++;
+    return super.connectDashboardLink();
+  }
 
   @override
   Future<PayoutBanks> banks() async {
@@ -84,6 +91,55 @@ void main() {
     );
     expectNoForm();
     expect(find.text('Payouts aren’t available in Ghana yet'), findsOneWidget);
+  });
+
+  for (final (state, badge, action) in <(ConnectState, String, String)>[
+    (ConnectState.none, 'Not set up', 'Set Up Payouts'),
+    (ConnectState.pending, 'Pending', 'Continue Setup'),
+    (ConnectState.needsInfo, 'Needs info', 'Update Details'),
+    (ConnectState.active, 'Active', 'Done'),
+  ]) {
+    testWidgets('a country paid through Stripe shows its Connect status '
+        '($badge) and action, never a bank form', (tester) async {
+      final earnings = _Where(
+        const PayoutBanks(
+          country: 'US',
+          available: false,
+          banks: <BankOption>[],
+          route: PayoutRoute.stripe,
+        ),
+      )..connectState = state;
+      await pumpWith(tester, earnings);
+      expectNoForm();
+      expect(find.text(badge), findsOneWidget);
+      expect(find.text(action), findsOneWidget);
+      if (state == ConnectState.active) {
+        expect(find.text('Set Up Payouts'), findsNothing);
+      }
+      // The Stripe dashboard opens once an account exists, never before.
+      expect(
+        find.text('Open Stripe Dashboard'),
+        state == ConnectState.none ? findsNothing : findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets('Open Stripe Dashboard asks for a one-time dashboard link', (
+    tester,
+  ) async {
+    final earnings = _Where(
+      const PayoutBanks(
+        country: 'US',
+        available: false,
+        banks: <BankOption>[],
+        route: PayoutRoute.stripe,
+      ),
+    )..connectState = ConnectState.active;
+    await pumpWith(tester, earnings);
+    await tester.tap(find.text('Open Stripe Dashboard'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(earnings.dashboardLinks, 1);
   });
 
   testWidgets('a list that failed to load offers Try Again, which reads it '

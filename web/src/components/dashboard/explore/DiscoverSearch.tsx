@@ -4,10 +4,15 @@
 // the Filters control at the end) and the Recent Searches card that opens
 // under it on focus (search, person or place row per term). A typed or
 // submitted query swaps the Filters control for Clear. Escape closes the card.
+import { IconButton } from "@/components/ui/IconButton";
+import { BareInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import { useId, useState, type FormEvent } from "react";
 import clsx from "clsx";
-import { MapPin, Search, SlidersHorizontal, User, X } from "lucide-react";
+import { MapPin, Search, SlidersHorizontal, User } from "lucide-react";
 import type { RecentKind, RecentSearch } from "@/controllers/use-explore";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
+import { useT } from "@/i18n/I18nProvider";
 
 const KIND_ICON: Record<RecentKind, typeof Search> = {
   search: Search,
@@ -35,6 +40,7 @@ export function DiscoverSearch({
   onOpenFilters,
   filtersActive = false,
 }: DiscoverSearchProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const listId = useId();
   const showRecent = open && recent.length > 0 && query.length === 0;
@@ -60,73 +66,67 @@ export function DiscoverSearch({
         role="search"
         onSubmit={submit}
         className={clsx(
-          "flex h-11 items-center gap-2 rounded-[12px] border-2 bg-raised pl-3 pr-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
+          "flex h-11 items-center gap-2 rounded-card border-2 bg-raised ps-3 pe-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
           "border-transparent focus-within:border-accent-start",
         )}
       >
         <Search size={20} className="shrink-0 text-text-2" aria-hidden />
-        <input
+        <BareInput
           type="text"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Search designers, looks and events"
-          aria-label="Search designers, looks and events"
+          placeholder={t("Search designers, looks and events")}
+          aria-label={t("Search designers, looks and events")}
           autoComplete="off"
           enterKeyHint="search"
           className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
         />
         {query.length > 0 ? (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={onClear}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none"
-          >
-            <X size={20} />
-          </button>
+          <SearchClearButton onClear={onClear} />
         ) : (
-          <button
+          <IconButton
+            size="sm"
             type="button"
-            aria-label="Filters"
+            aria-label={t("Filters")}
             onClick={onOpenFilters}
-            className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className="relative shrink-0"
           >
             <SlidersHorizontal size={20} />
             {filtersActive ? (
               <span
                 data-testid="filters-dot"
-                className="absolute right-1.5 top-1.5 size-2 rounded-pill bg-accent"
+                className="absolute end-1.5 top-1.5 size-2 rounded-pill bg-accent"
               />
             ) : null}
-          </button>
+          </IconButton>
         )}
       </form>
       {showRecent ? (
         <nav
           id={listId}
-          aria-label="Recent searches"
-          className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-[16px] border border-border bg-bg-elev pb-2 shadow-lg"
+          aria-label={t("Recent searches")}
+          className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-border bg-bg-elev pb-2 shadow-lg"
         >
-          <h2 className="flex h-[57px] items-center px-4 pt-[9px] font-sans text-body font-semibold text-text">
-            Recent Searches
+          <h2 className="flex h-[57px] items-center px-4 pt-2 font-sans text-body font-semibold text-text">
+            {t("Recent Searches")}
           </h2>
           <ul>
             {recent.map(({ term, kind }) => {
               const Icon = KIND_ICON[kind];
               return (
                 <li key={term}>
-                  <button
+                  <Pressable
                     type="button"
                     onClick={() => {
                       onQueryChange(term);
                       onSubmit(term);
                       setOpen(false);
                     }}
-                    className="flex h-12 w-full cursor-pointer items-center gap-3 px-4 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                    className="flex h-12 w-full cursor-pointer items-center gap-3 px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                   >
                     <Icon size={20} className="shrink-0" aria-hidden />
                     <span className="truncate">{term}</span>
-                  </button>
+                  </Pressable>
                 </li>
               );
             })}

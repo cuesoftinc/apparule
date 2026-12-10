@@ -110,12 +110,15 @@ export async function POST(request: Request) {
       }
       gatewayFixture(`${imageFront.name} ${imageSide.name}`.toLowerCase(), key);
       const height = Number(form.get("input_height_cm"));
+      const weightField = form.get("input_weight_kg");
+      const weight = weightField === null ? null : Number(weightField);
       const session = store.idempotent(
         key ? `${actor}:POST/me/sessions:${key}` : null,
-        `${imageFront.name}:${imageSide.name}:${height}`,
+        `${imageFront.name}:${imageSide.name}:${height}:${weight}`,
         () =>
           store.createCaptureSession(actor, {
             input_height_cm: height,
+            input_weight_kg: weight,
             filenameFront: imageFront.name,
             filenameSide: imageSide.name,
           }),

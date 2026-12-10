@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:go_router/go_router.dart';
@@ -33,7 +34,7 @@ class ComingSoonScreen extends StatelessWidget {
     return AppScreen(
       title: showHeader ? title : null,
       onBack: showHeader && context.canPop() ? context.pop : null,
-      backLabel: 'Back',
+      backLabel: context.l10n.screenBackLabel,
       body: body,
     );
   }

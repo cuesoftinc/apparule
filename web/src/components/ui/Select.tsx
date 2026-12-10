@@ -8,6 +8,7 @@ import * as RadixSelect from "@radix-ui/react-select";
 import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { N_ } from "@/i18n/marker";
 
 export interface SelectOption {
   value: string;
@@ -26,8 +27,6 @@ export interface SelectProps {
   className?: string;
   /** `compact` is the footer's 32 px trigger in caption type. */
   size?: "default" | "compact";
-  /** `line` is the underline field of the settings forms. */
-  variant?: "box" | "line";
 }
 
 const subscribe = () => () => {};
@@ -45,37 +44,26 @@ export function Select({
   options,
   value,
   onValueChange,
-  placeholder = "Select…",
+  placeholder = N_("Select…"),
   error,
   disabled,
   className,
   size = "default",
-  variant = "box",
   ...rest
 }: SelectProps) {
   const hydrated = useHydrated();
-  const triggerClass =
-    variant === "line"
-      ? clsx(
-          "flex h-14 w-full cursor-pointer items-center justify-between gap-2 border-0 border-b bg-transparent px-0 text-body-lg text-text",
-          "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-          "data-[placeholder]:text-text-2 disabled:cursor-not-allowed disabled:opacity-40",
-          error
-            ? "border-error"
-            : "border-border focus-visible:border-b-2 focus-visible:border-accent-start",
-        )
-      : clsx(
-          // Figma form-kit frame (74:801): 14px value, 1.5px error border,
-          // 2px accent focus, 40% disabled.
-          "flex items-center justify-between gap-2 rounded-card bg-bg-elev text-text",
-          size === "compact" ? "h-8 px-2 text-caption" : "h-11 px-3 text-body",
-          "cursor-pointer disabled:cursor-not-allowed",
-          "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-          "data-[placeholder]:text-text-2 disabled:opacity-40",
-          error
-            ? "border-[1.5px] border-error"
-            : "border border-border focus:border-2 focus:border-accent-start",
-        );
+  const triggerClass = clsx(
+    // Figma form-kit frame (74:801): 14px value, 1.5px error border,
+    // 2px accent focus, 40% disabled.
+    "flex items-center justify-between gap-2 rounded-card bg-bg-elev text-text",
+    size === "compact" ? "h-8 px-2 text-caption" : "h-11 px-3 text-body",
+    "cursor-pointer disabled:cursor-not-allowed",
+    "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+    "data-[placeholder]:text-text-2 disabled:opacity-40",
+    error
+      ? "border-[1.5px] border-error"
+      : "border border-border focus:border-2 focus:border-accent-start",
+  );
   const iconSize = size === "compact" ? 14 : 18;
   const selected = options.find((option) => option.value === value);
 

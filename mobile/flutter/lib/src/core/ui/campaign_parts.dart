@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -62,10 +64,10 @@ class SpendBar extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: colors.lineHairline,
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(AppRadiusTokens.full),
             ),
             child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               widthFactor: fraction.clamp(0, 1),
               child: ColoredBox(color: fill),
             ),
@@ -91,20 +93,26 @@ class DailyChart extends StatelessWidget {
     required this.labels,
     required this.selected,
     this.kind = DailyChartKind.bars,
-    this.emptyLabel = 'No data yet',
+    this.emptyLabel,
     this.onSelect,
+    this.height = 160,
     super.key,
   });
 
   final String title;
   final String caption;
 
+  /// The bars' height; an iPad page gives the chart the room it has.
+  final double height;
+
   /// One value per bar; [labels] has the same length.
   final List<int> values;
   final List<String> labels;
   final int selected;
   final DailyChartKind kind;
-  final String emptyLabel;
+
+  /// The line of an empty chart; null reads "No data yet" in the app's language.
+  final String? emptyLabel;
   final ValueChanged<int>? onSelect;
 
   @override
@@ -124,11 +132,11 @@ class DailyChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpaceTokens.s12),
         SizedBox(
-          height: 160,
+          height: height,
           child: empty
               ? Center(
                   child: Text(
-                    emptyLabel,
+                    emptyLabel ?? context.l10n.adsNoDataYet,
                     style: type.body.copyWith(color: colors.textSecondary),
                   ),
                 )
@@ -266,7 +274,7 @@ class EstimateCard extends StatelessWidget {
               width: 160,
               decoration: BoxDecoration(
                 color: colors.lineHairline,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppRadiusTokens.sm),
               ),
             ),
             const SizedBox(height: AppSpaceTokens.s8),
@@ -275,7 +283,7 @@ class EstimateCard extends StatelessWidget {
               width: 220,
               decoration: BoxDecoration(
                 color: colors.lineHairline,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppRadiusTokens.full),
               ),
             ),
           ] else if (below)

@@ -1,0 +1,19 @@
+{
+  "type": "apparule.tryon.garment_result",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0103",
+  "request_id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+  "produced_at": "2026-12-09T10:03:00Z",
+  "data": {
+    "job_id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+    "post_id": "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
+    "sketch_id": null,
+    "status": "ready",
+    "glb_key": "apparule/local/tryon/garments/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/garment.glb",
+    "preview_key": "apparule/local/tryon/garments/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/preview.jpg",
+    "design_key": "apparule/local/tryon/garments/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/design.json",
+    "wearer": "female",
+    "base_colour": "#3b4f7a",
+    "reason": null
+  }
+}

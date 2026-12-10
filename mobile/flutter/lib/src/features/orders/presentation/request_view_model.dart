@@ -5,6 +5,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'request_view_model.g.dart';
@@ -16,6 +17,10 @@ typedef RequestContext = ({
   Post post,
   List<MeasurementSession> sessions,
   DeliveryAddress? lastDelivery,
+  List<String> fabrics,
+  List<String> colours,
+  String fabric,
+  String colour,
 });
 
 /// C5's ViewModel — the one place three repositories meet (ViewModels
@@ -33,7 +38,39 @@ class RequestViewModel extends _$RequestViewModel {
     final lastDelivery = await ref
         .watch(orderRepositoryProvider)
         .lastDeliveryAddress();
-    return (post: post, sessions: sessions, lastDelivery: lastDelivery);
+    // The fabric and colour the shopper chose in Try On, else the look's first.
+    var fabric = '';
+    var colour = '';
+    var fabrics = <String>[];
+    var colours = <String>[];
+    try {
+      final look = await ref.watch(tryOnRepositoryProvider).look(postId);
+      fabrics = <String>[for (final f in look.fabrics) f.name];
+      colours = <String>[for (final c in look.colours) c.name];
+      fabric =
+          look.fabrics
+              .where((f) => f.id == look.initialFabricId)
+              .firstOrNull
+              ?.name ??
+          '';
+      colour =
+          look.colours
+              .where((c) => c.id == look.initialColourId)
+              .firstOrNull
+              ?.name ??
+          '';
+    } on Object {
+      // A look with no options takes none.
+    }
+    return (
+      post: post,
+      sessions: sessions,
+      lastDelivery: lastDelivery,
+      fabrics: fabrics,
+      colours: colours,
+      fabric: fabric,
+      colour: colour,
+    );
   }
 
   /// Submits the request; returns the created order (status `requested`,
@@ -41,9 +78,13 @@ class RequestViewModel extends _$RequestViewModel {
   Future<Order> submit({
     required MeasurementSession session,
     required DeliveryAddress delivery,
+    String? fabric,
+    String? colour,
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
+    String? fabricId,
+    String? colourId,
   }) async {
     final context = await future;
     final post = context.post;
@@ -77,9 +118,13 @@ class RequestViewModel extends _$RequestViewModel {
           ),
           delivery: delivery,
           sessionId: session.id,
+          fabric: fabric ?? context.fabric,
+          colour: colour ?? context.colour,
           notes: notes,
           budgetCents: budgetCents,
           targetDate: targetDate,
+          fabricId: fabricId,
+          colourId: colourId,
         );
     ref.invalidate(ordersViewModelProvider);
     return order;

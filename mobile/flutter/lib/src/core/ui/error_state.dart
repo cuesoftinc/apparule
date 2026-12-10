@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -16,14 +17,14 @@ class ErrorState extends StatelessWidget {
     required this.message,
     required this.onRetry,
     this.kind = ErrorStateKind.generic,
-    this.retryLabel = 'Retry',
+    this.retryLabel,
     super.key,
   });
 
   final String message;
   final VoidCallback? onRetry;
   final ErrorStateKind kind;
-  final String retryLabel;
+  final String? retryLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +50,7 @@ class ErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpaceTokens.s16),
             Button(
-              label: retryLabel,
+              label: retryLabel ?? context.l10n.screenRetry,
               onPressed: onRetry,
               kind: ButtonKind.secondary,
             ),

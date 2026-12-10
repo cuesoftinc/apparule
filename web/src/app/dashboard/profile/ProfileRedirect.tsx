@@ -7,8 +7,10 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { Spinner } from "@/components/ui/Spinner";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ProfileRedirect() {
+  const t = useT();
   const { status, account } = useAuth();
   const router = useRouter();
 
@@ -21,7 +23,7 @@ export function ProfileRedirect() {
   return (
     <div aria-busy="true" className="flex justify-center py-24">
       <Spinner size={28} kind="gradient" />
-      <span className="sr-only">Opening your profile…</span>
+      <span className="sr-only">{t("Opening your profile…")}</span>
     </div>
   );
 }

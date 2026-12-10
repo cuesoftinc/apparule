@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 /// The Figma `Icon` set (13:29): Figma glyph name → Lucide glyph, in one
 /// place. iOS back is [chevronLeft]; Android back is [arrowBack].
 abstract final class AppIcons {
-  static const IconData chevronLeft = LucideIcons.chevronLeft;
+  static const IconData chevronLeft = LucideIcons.chevronLeftDir;
   static const IconData edit = LucideIcons.pencil;
   static const IconData check = LucideIcons.check;
   static const IconData alert = LucideIcons.triangleAlert;
@@ -12,10 +12,11 @@ abstract final class AppIcons {
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData heart = LucideIcons.heart;
   static const IconData comment = LucideIcons.messageSquare;
+  static const IconData reply = LucideIcons.reply;
   static const IconData help = LucideIcons.messageSquare;
   static const IconData bookmark = LucideIcons.bookmark;
   static const IconData share = LucideIcons.share2;
-  static const IconData arrowBack = LucideIcons.arrowLeft;
+  static const IconData arrowBack = LucideIcons.arrowLeftDir;
   static const IconData home = LucideIcons.house;
   static const IconData search = LucideIcons.search;
   static const IconData shirt = LucideIcons.shirt;
@@ -35,7 +36,7 @@ abstract final class AppIcons {
   static const IconData volumeOn = LucideIcons.volume2;
   static const IconData volumeOff = LucideIcons.volumeX;
   static const IconData close = LucideIcons.x;
-  static const IconData chevronRight = LucideIcons.chevronRight;
+  static const IconData chevronRight = LucideIcons.chevronRightDir;
   static const IconData camera = LucideIcons.camera;
   static const IconData image = LucideIcons.image;
   static const IconData video = LucideIcons.video;

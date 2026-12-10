@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -12,7 +13,9 @@ import 'package:material_ui/material_ui.dart';
 /// (date only), or `null` when dismissed. A month grid of tappable days over
 /// a previous and next month control; days outside [first] to [last] are
 /// disabled. The Figma file has no date picker master yet, so it composes
-/// the Icon Button, Button and Sheet masters.
+/// the Icon Button, Button and Sheet masters. Given the field it opens from
+/// ([anchor]), an iPad window shows it as a popover beside that field
+/// ([Sheet.showAnchored]).
 Future<DateTime?> showAppDateSheet(
   BuildContext context, {
   required String title,
@@ -22,22 +25,28 @@ Future<DateTime?> showAppDateSheet(
   required DateTime initial,
   required DateTime first,
   required DateTime last,
+  BuildContext? anchor,
 }) {
-  return Sheet.show<DateTime>(
-    context,
-    title: title,
-    child: Builder(
-      builder: (sheetContext) => AppDateGrid(
-        initial: initial,
-        first: first,
-        last: last,
-        confirmLabel: confirmLabel,
-        previousMonthLabel: previousMonthLabel,
-        nextMonthLabel: nextMonthLabel,
-        onConfirm: (date) => Navigator.of(sheetContext).pop(date),
-      ),
+  final grid = Builder(
+    builder: (sheetContext) => AppDateGrid(
+      initial: initial,
+      first: first,
+      last: last,
+      confirmLabel: confirmLabel,
+      previousMonthLabel: previousMonthLabel,
+      nextMonthLabel: nextMonthLabel,
+      onConfirm: (date) => Navigator.of(sheetContext).pop(date),
     ),
   );
+  if (anchor != null) {
+    return Sheet.showAnchored<DateTime>(
+      context,
+      anchor: anchor,
+      title: title,
+      child: grid,
+    );
+  }
+  return Sheet.show<DateTime>(context, title: title, child: grid);
 }
 
 DateTime _dayOf(DateTime value) => DateTime(value.year, value.month, value.day);
@@ -144,7 +153,7 @@ class _AppDateGridState extends State<AppDateGrid> {
               ...appControlOverlays(
                 context,
                 state,
-                radius: BorderRadius.circular(20),
+                radius: BorderRadius.circular(AppRadiusTokens.xl),
               ),
             ],
           ),

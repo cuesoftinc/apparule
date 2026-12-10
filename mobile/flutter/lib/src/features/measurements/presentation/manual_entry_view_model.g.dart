@@ -58,7 +58,7 @@ final class ManualTemplateProvider
   }
 }
 
-String _$manualTemplateHash() => r'1de43c3ab69b17cee76c03a7ddd8f58369f543bf';
+String _$manualTemplateHash() => r'fd5a9790e7ec08db98bf21673063dfc65bea6783';
 
 /// MI-13 manual entry (1:1 with `ManualEntryScreen`) — the C6 fallback
 /// path for QC that never clears or a denied camera; saves a
@@ -103,7 +103,7 @@ final class ManualEntryViewModelProvider
 }
 
 String _$manualEntryViewModelHash() =>
-    r'0c2e6af64ce092e13c4fd050e028006f9adf352a';
+    r'cd330d89f857561d4e08c1be289f23306ea2875f';
 
 /// MI-13 manual entry (1:1 with `ManualEntryScreen`) — the C6 fallback
 /// path for QC that never clears or a denied camera; saves a

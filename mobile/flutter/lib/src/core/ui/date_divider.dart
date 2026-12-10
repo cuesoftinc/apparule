@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,7 +17,7 @@ class DateDivider extends StatelessWidget {
       child: Center(
         child: Container(
           height: 24,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s12),
           decoration: BoxDecoration(
             color: colors.lineHairline.withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(context.appRadii.full),

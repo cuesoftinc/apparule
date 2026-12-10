@@ -3,12 +3,13 @@
 // The step's primary button, full width (Figma "Continue").
 import { Button } from "@/components/ui/Button";
 import type { ReactNode } from "react";
+import { N_ } from "@/i18n/marker";
 
 export function AdsContinue({
   onClick,
   disabled,
   loading,
-  children = "Continue",
+  children = N_("Continue"),
 }: {
   onClick: () => void;
   disabled?: boolean;

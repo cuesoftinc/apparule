@@ -124,8 +124,8 @@ describe("Sheet compact (the followers and following dialog)", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog.className).toContain("md:w-[420px]");
-    expect(dialog.className).toContain("left-1/2");
+    expect(dialog.className).toContain("start-[calc(50%+var(--rail-half))]");
     expect(dialog.className).not.toContain("bottom-0");
-    expect(screen.getByText("ibukun").className).toContain("text-left");
+    expect(screen.getByText("ibukun").className).toContain("text-start");
   });
 });

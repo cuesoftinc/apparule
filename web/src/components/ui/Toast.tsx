@@ -3,10 +3,12 @@
 // Toast — design.md §3/§8.2: icon + text, bottom, auto-dismiss 3s (6s with an action) ·
 // variants success / error+retry / neutral. Optimistic-action failures
 // re-toast with Retry (MI-18). Entrance/exit use entrance/exit tokens.
+import { Pressable } from "./Pressable";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Check, X } from "lucide-react";
+import { Bell, Check, CircleAlert } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
 
 export type ToastKind = "success" | "error" | "neutral";
 
@@ -29,11 +31,21 @@ const DEFAULT_DISMISS_MS = 3000;
 /** A toast with an action stays longer so the action can be reached. */
 const ACTION_DISMISS_MS = 6000;
 
-// Figma master (41:2207): success = check, error = x, neutral = no icon.
-const ICONS: Record<Exclude<ToastKind, "neutral">, typeof Check> = {
+// Figma master (Toast 1148:4248, Platform=iOS; the web takes the iOS shapes,
+// C91): a glass pill, 52 px tall, a 20 px icon (success check, error alert,
+// info bell), Body text and a bold accent action.
+const ICONS: Record<ToastKind, typeof Check> = {
   success: Check,
-  error: X,
+  error: CircleAlert,
+  neutral: Bell,
 };
+const ICON_TONE: Record<ToastKind, string> = {
+  success: "text-success",
+  error: "text-error",
+  neutral: "text-accent",
+};
+const ACTION =
+  "-me-2 inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-card px-3 text-body font-bold leading-5 text-accent-pressed transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
 export function Toast({
   kind = "neutral",
@@ -45,6 +57,7 @@ export function Toast({
   autoDismissMs,
   className,
 }: ToastProps) {
+  const t = useT();
   const hasAction = Boolean(action || link || (kind === "error" && onRetry));
   const delay =
     autoDismissMs ?? (hasAction ? ACTION_DISMISS_MS : DEFAULT_DISMISS_MS);
@@ -61,48 +74,38 @@ export function Toast({
     return () => clearTimeout(t);
   }, [dismissible, delay]);
 
-  const Icon = kind === "neutral" ? null : ICONS[kind];
+  const Icon = ICONS[kind];
   return (
     <div
       role="status"
       aria-live="polite"
       data-kind={kind}
+      data-toast=""
       className={clsx(
-        "z-50 flex items-center gap-3 rounded-card bg-text px-4 py-3 text-body text-bg shadow-[0_4px_8px_rgba(0,0,0,0.25)]",
+        "z-50 flex min-h-[52px] w-full max-w-[361px] items-center gap-2.5 rounded-3xl border border-border bg-bg/72 px-4 py-1 text-body text-text shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-[12px]",
+        "md:w-max md:min-w-[320px] md:max-w-[480px]",
         "animate-[toast-in_250ms_var(--ap-ease-standard)] motion-reduce:animate-none",
         className,
       )}
     >
-      {Icon ? (
-        <Icon
-          size={18}
-          className={kind === "success" ? "text-success" : "text-error"}
-        />
-      ) : null}
-      <span className="flex-1">{message}</span>
+      <Icon
+        size={20}
+        aria-hidden
+        className={clsx("shrink-0", ICON_TONE[kind])}
+      />
+      <span className="min-w-0 flex-1 py-2">{message}</span>
       {kind === "error" && onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="font-semibold text-bg underline underline-offset-2"
-        >
-          Retry
-        </button>
+        <Pressable type="button" onClick={onRetry} className={ACTION}>
+          {t("Retry")}
+        </Pressable>
       ) : null}
       {action ? (
-        <button
-          type="button"
-          onClick={action.onClick}
-          className="cursor-pointer font-semibold text-bg underline underline-offset-2"
-        >
+        <Pressable type="button" onClick={action.onClick} className={ACTION}>
           {action.label}
-        </button>
+        </Pressable>
       ) : null}
       {link ? (
-        <Link
-          href={link.href}
-          className="font-semibold text-bg underline underline-offset-2"
-        >
+        <Link href={link.href} className={ACTION}>
           {link.label}
         </Link>
       ) : null}

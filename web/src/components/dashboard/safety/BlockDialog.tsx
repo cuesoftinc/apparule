@@ -7,9 +7,11 @@ import { useState } from "react";
 import { useBlock } from "@/controllers/use-moderation";
 import { Avatar } from "@/components/ui/Avatar";
 import { useOptionalToasts } from "../toast-context";
-import { DialogAction } from "../vault/DialogAction";
+import { Button } from "@/components/ui/Button";
 import { VaultDialog } from "../vault/VaultDialog";
 import { BannerRow } from "./BannerRow";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export interface BlockTarget {
   username: string;
@@ -39,6 +41,7 @@ export function BlockDialog({
   from,
   onBlocked,
 }: BlockDialogProps) {
+  const t = useT();
   const { working, block } = useBlock();
   const toasts = useOptionalToasts();
   const [failed, setFailed] = useState(false);
@@ -56,7 +59,9 @@ export function BlockDialog({
         target.username,
         from ?? { kind: "account", id: target.username },
       );
-      toasts?.showToast({ message: `You blocked @${target.username}` });
+      toasts?.showToast({
+        message: tNow("You blocked @{username}", { username: target.username }),
+      });
       onBlocked?.(target);
       change(false);
     } catch {
@@ -72,7 +77,7 @@ export function BlockDialog({
     <VaultDialog
       open={open}
       onOpenChange={change}
-      title={`Block ${target.name}?`}
+      title={t("Block {name}?", { name: target.name })}
       size="report"
       testId="block-dialog"
     >
@@ -80,13 +85,13 @@ export function BlockDialog({
         {failed ? (
           <BannerRow
             tone="error"
-            title="Couldn’t block this account"
+            title={t("Couldn’t block this account")}
             className="mb-3.5"
           >
-            Check your connection and try again.
+            {t("Check your connection and try again.")}
           </BannerRow>
         ) : null}
-        <div className="flex items-center gap-3 pb-[15px] pt-[5px]">
+        <div className="flex items-center gap-3 pb-4 pt-1">
           <Avatar
             size={44}
             src={target.avatarUrl}
@@ -101,32 +106,33 @@ export function BlockDialog({
           </div>
         </div>
         <p className="pb-3.5 text-body leading-[21px] text-text-2">
-          They will not be able to message you, see your stories or find your
-          profile. They will not be told that you blocked them.
+          {t(
+            "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
+          )}
         </p>
-        <DialogAction
-          kind="danger"
-          size="xl"
+        <Button
+          kind="destructive"
           className="w-full"
           disabled={working}
           onClick={() => void submit()}
         >
           {working ? (
-            "Blocking…"
+            t("Blocking…")
           ) : failed ? (
-            "Try Again"
+            t("Try Again")
           ) : (
-            <>Block {target.name}</>
+            <>
+              {t("Block")} {target.name}
+            </>
           )}
-        </DialogAction>
-        <DialogAction
+        </Button>
+        <Button
           kind="secondary"
-          size="xl"
           className="mt-3.5 w-full"
           onClick={() => change(false)}
         >
-          Cancel
-        </DialogAction>
+          {t("Cancel")}
+        </Button>
       </div>
     </VaultDialog>
   );

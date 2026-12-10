@@ -3,10 +3,12 @@
 // The parts of the posting dialogs (Figma "Posting", "Publishing" and "Not
 // Accepted"): the progress row with its thumbnail, stage text and bar, and the
 // refusal body with its review and replace buttons.
+import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
+import { useT } from "@/i18n/I18nProvider";
 
 export type PostingPhase = "uploading" | "starting" | "checking" | "failed";
 
@@ -32,6 +34,7 @@ export function PostingRow({
   onCancel: () => void;
   onTryAgain: () => void;
 }) {
+  const t = useT();
   const percent = Math.round(fraction * 100);
   const failed = phase === "failed";
   return (
@@ -42,7 +45,7 @@ export function PostingRow({
     >
       <span
         aria-hidden
-        className="h-[70px] w-14 shrink-0 overflow-hidden rounded-[8px] bg-raised"
+        className="h-[70px] w-14 shrink-0 overflow-hidden rounded-lg bg-raised"
       >
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
@@ -59,14 +62,16 @@ export function PostingRow({
           <>
             <span className="tnum text-micro text-text-2">
               {phase === "uploading"
-                ? `Uploading · ${percent}%`
+                ? t("Uploading · {percent}%", { percent: percent })
                 : phase === "starting"
                   ? SAFETY_STARTING_LINE
-                  : "Checking it follows our rules"}
+                  : t("Checking it follows our rules")}
             </span>
             <span
               role="progressbar"
-              aria-label={phase === "uploading" ? "Upload progress" : "Check"}
+              aria-label={
+                phase === "uploading" ? t("Upload progress") : t("Check")
+              }
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={phase === "uploading" ? percent : undefined}
@@ -75,7 +80,7 @@ export function PostingRow({
               <span
                 data-testid="posting-bar"
                 className={clsx(
-                  "absolute inset-y-0 left-0 rounded-pill bg-accent",
+                  "absolute inset-y-0 start-0 rounded-pill bg-accent",
                   (phase === "checking" || phase === "starting") &&
                     "w-[43%] animate-[checking_1.4s_ease-in-out_infinite] motion-reduce:animate-none",
                   phase === "uploading" &&
@@ -90,22 +95,25 @@ export function PostingRow({
         )}
       </div>
       {failed ? (
-        <button
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           onClick={onTryAgain}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="shrink-0"
         >
-          Try Again
-        </button>
+          {t("Try Again")}
+        </Button>
       ) : (
-        <button
+        <IconButton
+          size="md"
           type="button"
           aria-label={cancelLabel}
           onClick={onCancel}
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="shrink-0"
         >
           <X size={22} aria-hidden />
-        </button>
+        </IconButton>
       )}
     </div>
   );
@@ -137,12 +145,13 @@ export function NotAcceptedBody({
   onReplace: () => void;
   onTryAgain: () => void;
 }) {
+  const t = useT();
   return (
     <div data-testid="not-accepted" className="flex flex-col pb-4">
       <div className="flex items-center gap-3 px-4 py-4 md:px-8">
         <span
           aria-hidden
-          className="h-[70px] w-14 shrink-0 overflow-hidden rounded-[8px] bg-raised"
+          className="h-[70px] w-14 shrink-0 overflow-hidden rounded-lg bg-raised"
         >
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
@@ -151,40 +160,42 @@ export function NotAcceptedBody({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-body font-semibold text-text">
-            This {subject} was not accepted
+            {t("This")} {subject} {t("was not accepted")}
           </span>
           <span className="text-micro text-error">
-            Couldn’t process this {media}
+            {t("Couldn’t process this")} {media}
           </span>
         </div>
-        <button
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           onClick={onTryAgain}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="shrink-0"
         >
-          Try Again
-        </button>
+          {t("Try Again")}
+        </Button>
       </div>
       <p className="px-4 text-body text-text-2 ">{message}</p>
       {review === "sent" ? (
         <p className="px-4 pt-2 text-micro text-text-2 ">
-          Sent for review. {replaceLabel} to carry on.
+          {t("Sent for review.")} {replaceLabel} {t("to carry on.")}
         </p>
       ) : null}
       {review === "failed" ? (
         <p role="alert" className="px-4 pt-2 text-micro text-error ">
-          Couldn’t send it. Try again.
+          {t("Couldn’t send it. Try again.")}
         </p>
       ) : null}
       <div className="flex gap-3 px-4 pt-4 ">
         {canAppeal && review !== "sent" ? (
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             loading={review === "asking"}
             onClick={onReview}
           >
-            Ask for Review
+            {t("Ask for Review")}
           </Button>
         ) : null}
         <Button className="flex-1" onClick={onReplace}>
