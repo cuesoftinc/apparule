@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 // ─────────────────────────────────────────────────────────────────────────
 const REPO_RULES = {
   apparule: [legacyImport(), nativeControls()],
+  "apparule-website": [legacyImport(), nativeControls()],
   consoless: [
     legacyImport(),
     viewBoundaries({

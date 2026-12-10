@@ -59,8 +59,13 @@ ENV HOSTNAME=0.0.0.0
 COPY --from=builder /app/web/public ./public
 COPY --from=builder --chown=node:node /app/web/.next/standalone ./
 COPY --from=builder --chown=node:node /app/web/.next/static ./.next/static
+# The address-signing guard and the two modules it reads run before the server on Cloud Run (docker/entrypoint.sh).
+COPY --from=builder --chown=node:node /app/web/src/boot/guard.mjs /app/boot/boot/guard.mjs
+COPY --from=builder --chown=node:node /app/web/src/config/env.ts /app/boot/config/env.ts
+COPY --from=builder --chown=node:node /app/web/src/lib/client-address.ts /app/boot/lib/client-address.ts
+COPY --from=builder --chown=node:node /app/web/docker/entrypoint.sh /app/entrypoint.sh
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
   CMD node -e "require('http').get('http://127.0.0.1:'+(process.env.PORT||3000)+'/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"
-CMD ["node", "server.js"]
+CMD ["/app/entrypoint.sh"]
