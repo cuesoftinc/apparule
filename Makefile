@@ -32,7 +32,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
-        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-api-contract test-check-api-contract verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
@@ -243,6 +243,12 @@ check-production-release: ## Fail when a production deploy can run from anything
 
 test-production-release-scripts: ## Run the production gate, staging-digest, web rollout and read-back scripts against stub gh, docker, gcloud, curl and npx
 	@scripts/test-production-release-scripts.sh
+
+check-api-contract: ## Fail (exit 3) when a route api/common serves and an operation docs/api/openapi.yaml documents differ
+	@python3 scripts/check-api-contract.py
+
+test-check-api-contract: ## Run check-api-contract's self-test: each way of disagreeing must fail it
+	@python3 scripts/check-api-contract.py --self-test
 
 check-secret-args: ## Fail (exit 3) when a script, Makefile, workflow or process call in JS, TS, Python or Dart passes a token, password or key as a command argument
 	@python3 scripts/check-secret-args.py

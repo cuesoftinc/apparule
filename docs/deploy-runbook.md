@@ -807,5 +807,4 @@ common, commerce and media keep request-based CPU (owner ruling R95, no warm ins
 The Flutter app's remote repositories (waiting on the API wave and the flavors' `API_URL`),
 the two-view measurement benchmark that calibrates `mediapipe_2d_v2`
 (capture-qc.md §3), SMPL (Phase 5), workspace customers for tailor shops
-(and their consent, open question 7), the monitoring service events (D2), and OpenTelemetry
-export.
+(and their consent, open question 7) and the monitoring service events (D2).
