@@ -83,7 +83,9 @@ class AppHeaderPage extends StatelessWidget {
               SafeArea(
                 top: false,
                 minimum: EdgeInsets.only(
-                  bottom: AppPlatform.resolve(context).isIos ? 34 : 24,
+                  bottom: AppPlatform.resolve(context).isIos
+                      ? 34
+                      : AppSpaceTokens.s24,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(

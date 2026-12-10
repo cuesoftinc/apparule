@@ -1,0 +1,14 @@
+schemaVersion: 1
+name: apparule-website
+profile: cuesoft
+
+surfaces:
+  web: active
+
+capabilities:
+  observability: active
+
+deployment:
+  web: firebase-app-hosting
+
+deviations: []

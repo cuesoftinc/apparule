@@ -1,19 +1,28 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/widgets.dart';
 
 /// The Figma `Profile Tabs` Selected axis (527:5149).
 enum ProfileTab {
-  looks(AppIcons.tryOn, 'Looks'),
-  reels(AppIcons.play, 'Reels'),
-  reposts(AppIcons.repost, 'Reposts'),
-  tagged(AppIcons.user, 'Tagged'),
-  shop(AppIcons.bag, 'Shop');
+  looks(AppIcons.tryOn),
+  reels(AppIcons.play),
+  reposts(AppIcons.repost),
+  tagged(AppIcons.user),
+  shop(AppIcons.bag);
 
-  const ProfileTab(this.icon, this.label);
+  const ProfileTab(this.icon);
 
   final IconData icon;
-  final String label;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    ProfileTab.looks => l10n.uiAProfileTabLooks,
+    reels => l10n.uiANavReels,
+    ProfileTab.reposts => l10n.uiAProfileTabReposts,
+    ProfileTab.tagged => l10n.uiAProfileTabTagged,
+    ProfileTab.shop => l10n.uiAProfileTabShop,
+  };
 }
 
 /// ProfileTabs — the Figma `Profile Tabs` set (527:5149): four icon tabs
@@ -41,7 +50,7 @@ class ProfileTabs extends StatelessWidget {
             child: AppTapArea(
               onPressed: () => onSelect(tab),
               radius: BorderRadius.zero,
-              semanticLabel: tab.label,
+              semanticLabel: tab.label(context.l10n),
               selected: tab == selected,
               builder: (context, state) => SizedBox(
                 width: double.infinity,
@@ -51,7 +60,7 @@ class ProfileTabs extends StatelessWidget {
                   children: <Widget>[
                     Icon(
                       tab.icon,
-                      size: 24,
+                      size: AppSpaceTokens.s24,
                       color: tab == selected
                           ? colors.textPrimary
                           : colors.textSecondary,
@@ -60,8 +69,8 @@ class ProfileTabs extends StatelessWidget {
                       Positioned(
                         bottom: 0,
                         child: Container(
-                          width: 40,
-                          height: 2,
+                          width: AppSpaceTokens.s40,
+                          height: AppSpaceTokens.s2,
                           color: colors.accentDefault,
                         ),
                       ),

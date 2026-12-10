@@ -4,6 +4,7 @@
 // titled with the username, Followers and Following text tabs with an accent
 // underline, then UserRow lists with the Follow morph (MI-7). Loading rows,
 // the empty state and the error with Try Again are the list's own states.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Users } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -125,7 +126,7 @@ export function FollowListDialog({
         {TABS.map((tab) => {
           const selected = tab.key === active;
           return (
-            <button
+            <Pressable
               key={tab.key}
               ref={(node) => {
                 tabRefs.current[tab.key] = node;
@@ -153,7 +154,7 @@ export function FollowListDialog({
                   selected ? "bg-accent" : "bg-transparent",
                 )}
               />
-            </button>
+            </Pressable>
           );
         })}
       </div>

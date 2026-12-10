@@ -10,9 +10,10 @@
 // over a message. The header is the pane's own: the arrow back to the order
 // (a drill-in, at every width, its glyph on the content edge), then the
 // counterparty, with no phone divider.
+import { ButtonLink } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format, isToday } from "date-fns";
 import { ChevronLeft, MessageSquare, MoreHorizontal } from "lucide-react";
@@ -30,7 +31,7 @@ import { ThreadBubble } from "@/components/ui/ThreadBubble";
 import { Composer } from "@/components/dashboard/messages/Composer";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess } from "./OrderPane";
-import { Bone } from "./OrdersSkeletons";
+import { Bone } from "@/components/ui/Skeleton";
 import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
 import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
@@ -160,14 +161,15 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         data-pane-header=""
         className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2 md:h-auto md:min-h-10 md:items-center md:gap-3 md:border-b-0 md:px-4 md:pb-0"
       >
-        <button
+        <IconButton
+          size="md"
           type="button"
           onClick={toOrder}
           aria-label={t("Back to order")}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ms-4 md:-me-1"
+          className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:-ms-4 md:-me-1"
         >
           <ChevronLeft size={24} aria-hidden />
-        </button>
+        </IconButton>
         {order ? (
           <Avatar
             size={32}
@@ -191,13 +193,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         </div>
         <Popover
           trigger={
-            <button
+            <IconButton
+              size="md"
               type="button"
               aria-label={t("Order options")}
-              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-me-2"
+              className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:-me-2"
             >
               <MoreHorizontal size={24} aria-hidden />
-            </button>
+            </IconButton>
           }
         >
           <MenuItem label={t("View Order")} onSelect={toOrder} />
@@ -407,12 +410,14 @@ function OrderMessageCard({ order }: { order: CommissionRequest }) {
         </div>
       </div>
       <StatusPill status={order.status} className="self-start" />
-      <Link
+      <ButtonLink
+        kind="secondary"
+        size="md"
         href={`/dashboard/orders/${order.id}`}
-        className="inline-flex h-11 cursor-pointer items-center justify-center rounded-card bg-raised px-5 text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+        className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {t("View Order")}
-      </Link>
+      </ButtonLink>
     </div>
   );
 }

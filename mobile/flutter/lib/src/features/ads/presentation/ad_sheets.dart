@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -81,32 +82,34 @@ Future<void> _hide(
 ) async {
   final container = ProviderScope.containerOf(context);
   final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
   try {
     await container.read(adsRepositoryProvider).hide(serveId);
     onHidden?.call();
     showAppToastOn(
       messenger,
-      'Ad hidden. You will not see it again.',
+      l10n.adsHidden,
       kind: ToastKind.success,
     );
   } on Object {
     showAppToastOn(
       messenger,
-      'Could not hide this ad. Try again.',
+      l10n.adsHideFailed,
       kind: ToastKind.error,
     );
   }
 }
 
 /// The report reasons for an ad, as the engine names them.
-const List<(String, String)> _reportReasons = <(String, String)>[
-  ('misleading_ad', 'It is misleading'),
-  ('scam', 'It looks like a scam'),
-  ('inappropriate', 'It is inappropriate'),
-  ('spam', 'It is spam'),
-  ('minor_safety', 'Child Safety'),
-  ('other', 'Something else'),
-];
+List<(String, String)> _reportReasons(AppLocalizations l10n) =>
+    <(String, String)>[
+      ('misleading_ad', l10n.adsReportMisleading),
+      ('scam', l10n.adsReportScam),
+      ('inappropriate', l10n.adsReportInappropriate),
+      ('spam', l10n.adsReportSpam),
+      ('minor_safety', l10n.reportReasonChildSafety),
+      ('other', l10n.reportReasonSomethingElse),
+    ];
 
 /// Report Ad: the reasons in a sheet; one tap files the report.
 Future<void> showAdReport(
@@ -119,7 +122,7 @@ Future<void> showAdReport(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        for (final (code, label) in _reportReasons)
+        for (final (code, label) in _reportReasons(context.l10n))
           Builder(
             builder: (sheet) => MenuItem(
               icon: AppIcons.flag,
@@ -133,19 +136,20 @@ Future<void> showAdReport(
   if (!context.mounted || reason == null) return;
   final container = ProviderScope.containerOf(context);
   final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
   try {
     await container
         .read(adsRepositoryProvider)
         .reportAd(serveId, reason: reason);
     showAppToastOn(
       messenger,
-      'Thanks. We will take a look.',
+      l10n.adsReportThanks,
       kind: ToastKind.success,
     );
   } on Object {
     showAppToastOn(
       messenger,
-      'Could not send your report. Try again.',
+      l10n.adsReportFailed,
       kind: ToastKind.error,
     );
   }
@@ -194,7 +198,7 @@ class AdWhyScreen extends StatelessWidget {
   Widget build(BuildContext context) => AppScreen(
     title: context.l10n.copy044,
     onBack: () => Navigator.of(context).pop(),
-    backLabel: 'Back',
+    backLabel: context.l10n.screenBackLabel,
     body: SingleChildScrollView(
       child: AdWhyBody(
         serveId: serveId,
@@ -251,6 +255,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
   IconData _icon(String reason) {
     final r = reason.toLowerCase();
     if (r.contains('follow')) return AppIcons.users;
+    // l10n-ok
     if (r.contains('you are in') || r.contains('region')) {
       return AppIcons.mapPin;
     }
@@ -264,21 +269,23 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
     final type = context.appType;
     final ad = widget.ad;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (ad != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
               child: Row(
                 children: <Widget>[
                   Avatar(
                     name: ad.advertiser,
                     image: seedMediaImageOrNull(ad.advertiserAvatar),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpaceTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -296,9 +303,13 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                                   ),
                                 )
                                 .value
-                            case final line? when line.isNotEmpty)
+                            case final facts?
+                            when adAdvertiserLineText(
+                              context.l10n,
+                              facts,
+                            ).isNotEmpty)
                           Text(
-                            line,
+                            adAdvertiserLineText(context.l10n, facts),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: type.caption.copyWith(
@@ -312,11 +323,11 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                 ],
               ),
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpaceTokens.s16),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
             child: Text(
-              'We Picked This Ad for You Because',
+              context.l10n.adsWhyHeading,
               style: type.label.copyWith(color: colors.textPrimary),
             ),
           ),
@@ -325,15 +336,15 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpaceTokens.s16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Could not load the reasons.',
+                        context.l10n.adsWhyLoadFailed,
                         style: type.body.copyWith(color: colors.textSecondary),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpaceTokens.s8),
                       Button(
                         label: context.l10n.vaultRetry,
                         kind: ButtonKind.secondary,
@@ -345,7 +356,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               }
               if (!snapshot.hasData) {
                 return const Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: EdgeInsets.all(AppSpaceTokens.s16),
                   child: AppBone(height: 80),
                 );
               }
@@ -357,11 +368,11 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpaceTokens.s16),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
             child: Text(
-              'Ad Controls',
+              context.l10n.adsControlsHeading,
               style: type.label.copyWith(color: colors.textPrimary),
             ),
           ),
@@ -393,9 +404,9 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               );
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpaceTokens.s24),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             child: Button(
               label: context.l10n.copy043,
               kind: ButtonKind.secondary,
@@ -433,14 +444,17 @@ class _ReasonRow extends StatelessWidget {
     final type = context.appType;
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.lineHairline)),
       ),
       child: Row(
         children: <Widget>[
           Icon(icon, size: 20, color: colors.textPrimary),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Text(
               text,
@@ -474,11 +488,14 @@ class _ControlRow extends StatelessWidget {
     final type = context.appType;
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
       child: Row(
         children: <Widget>[
           Icon(icon, size: 20, color: colors.textPrimary),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

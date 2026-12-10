@@ -58,6 +58,7 @@ import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/press/data/press_repository.dart';
 import 'package:apparule/src/features/press/data/press_repository_api.dart';
 import 'package:apparule/src/features/press/data/press_repository_fake.dart';
+import 'package:apparule/src/features/press/domain/press_models.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
@@ -95,6 +96,7 @@ import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:apparule/src/features/wholesale/data/wholesale_repository.dart';
 import 'package:apparule/src/features/wholesale/data/wholesale_repository_api.dart';
 import 'package:apparule/src/features/wholesale/data/wholesale_repository_fake.dart';
+import 'package:apparule/src/features/wholesale/domain/wholesale_models.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -361,7 +363,9 @@ List<Override> fakeRepositoryOverrides({
         rolesRepository ??
         (apiAuth
             ? RolesRepositoryApi(dio: ref.watch(apiClientProvider))
-            : RolesRepositoryFake()),
+            : RolesRepositoryFake(
+                roles: ref.watch(viewerPersonaProvider).roles,
+              )),
   ),
   modelsRepositoryProvider.overrideWith(
     (ref) =>
@@ -379,14 +383,35 @@ List<Override> fakeRepositoryOverrides({
         pressRepository ??
         (apiSocial
             ? PressRepositoryApi(dio: _socialDio(ref))
-            : PressRepositoryFake()),
+            : PressRepositoryFake(
+                profile: ref.watch(viewerPersonaProvider) == ViewerPersona.press
+                    ? const PressProfile(
+                        outlet: 'Lagos Style Weekly',
+                        outletUrl: 'https://lagosstyleweekly.example',
+                        jobTitle: 'Fashion editor',
+                        verification: Verification(
+                          status: VerificationStatus.verified,
+                        ),
+                      )
+                    : null,
+              )),
   ),
   wholesaleRepositoryProvider.overrideWith(
     (ref) =>
         wholesaleRepository ??
         (apiSocial
             ? WholesaleRepositoryApi(dio: _socialDio(ref))
-            : WholesaleRepositoryFake()),
+            : WholesaleRepositoryFake(
+                profile: ref.watch(viewerPersonaProvider) == ViewerPersona.buyer
+                    ? const BuyerProfile(
+                        storeName: 'Maison Nova Boutique',
+                        city: 'Accra',
+                        verification: Verification(
+                          status: VerificationStatus.verified,
+                        ),
+                      )
+                    : null,
+              )),
   ),
   shopRepositoryProvider.overrideWith(
     (ref) => apiPosts
@@ -428,6 +453,7 @@ List<Override> fakeRepositoryOverrides({
         displayName: persona.person.displayName,
         avatarUrl: persona.person.avatarAsset,
         isDesigner: persona.isDesigner || status.enabled,
+        isStaff: persona.isStaff,
         isAdult: true,
       );
     }),

@@ -13,7 +13,7 @@ describe("Toast (§8.2)", () => {
       render(<Toast kind={kind} message="Look shared" autoDismissMs={0} />);
       const toast = screen.getByRole("status");
       const cls = toast.className;
-      expect(cls).toContain("rounded-[26px]");
+      expect(cls).toContain("rounded-3xl");
       expect(cls).toContain("backdrop-blur-[12px]");
       expect(cls).toMatch(/\bbg-bg\/72\b/);
       expect(cls).toContain("border-border");

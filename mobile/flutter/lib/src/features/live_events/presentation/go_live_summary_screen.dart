@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -364,16 +365,8 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
                 if (busy)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                        context.appRadii.full,
-                      ),
-                      child: LinearProgressIndicator(
-                        value: context.reduceMotion ? 0.5 : null,
-                        minHeight: 4,
-                        color: colors.accentDefault,
-                        backgroundColor: colors.bgRaised,
-                      ),
+                    child: AppProgressBar(
+                      value: context.reduceMotion ? 0.5 : null,
                     ),
                   ),
               ],

@@ -150,9 +150,11 @@ class ProfileTabSliver extends ConsumerWidget {
         StateMessage(
           kind: StateMessageKind.error,
           icon: AppIcons.alertCircle,
-          title: 'Couldn’t load ${_errorName(tab)}',
-          body: 'Check your connection and try again.',
-          actionLabel: 'Try Again',
+          title: context.l10n.profileTilesErrorTitle(
+            _errorName(context, tab),
+          ),
+          body: context.l10n.discoverErrorBody,
+          actionLabel: context.l10n.discoverErrorAction,
           onAction: () => ref.invalidate(profileTilesProvider(key)),
         ),
       ),
@@ -195,8 +197,8 @@ class ProfileTabSliver extends ConsumerWidget {
           kind: StateMessageKind.error,
           icon: AppIcons.alertCircle,
           title: context.l10n.copy071,
-          body: 'Check your connection and try again.',
-          actionLabel: 'Try Again',
+          body: context.l10n.discoverErrorBody,
+          actionLabel: context.l10n.discoverErrorAction,
           onAction: () => ref.invalidate(shopProvider(username)),
         ),
       ),
@@ -204,16 +206,20 @@ class ProfileTabSliver extends ConsumerWidget {
     };
   }
 
-  static String _errorName(ProfileTab tab) => switch (tab) {
-    ProfileTab.looks => 'Looks',
-    ProfileTab.reels => 'Reels',
-    ProfileTab.reposts => 'Reposts',
-    ProfileTab.tagged => 'Tagged Looks',
-    ProfileTab.shop => 'the Shop',
-  };
+  static String _errorName(BuildContext context, ProfileTab tab) {
+    final l10n = context.l10n;
+    return switch (tab) {
+      ProfileTab.looks => l10n.profileTilesNameLooks,
+      ProfileTab.reels => l10n.profileTilesNameReels,
+      ProfileTab.reposts => l10n.profileTilesNameReposts,
+      ProfileTab.tagged => l10n.profileTilesNameTagged,
+      ProfileTab.shop => l10n.profileTilesNameShop,
+    };
+  }
 
   Widget _loaded(BuildContext context, List<ProfileTileData> tiles) {
-    if (tiles.isEmpty) return _Centered(_empty(), aboveTabBar: aboveTabBar);
+    if (tiles.isEmpty)
+      return _Centered(_empty(context), aboveTabBar: aboveTabBar);
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
       sliver: SliverGrid(
@@ -238,7 +244,7 @@ class ProfileTabSliver extends ConsumerWidget {
     );
   }
 
-  EmptyState _empty() => switch (tab) {
+  EmptyState _empty(BuildContext context) => switch (tab) {
     ProfileTab.looks when shopperLooksAreSaved => const EmptyState(
       kind: EmptyStateKind.saved,
     ),
@@ -246,12 +252,12 @@ class ProfileTabSliver extends ConsumerWidget {
     ProfileTab.reels => const EmptyState(kind: EmptyStateKind.profileReels),
     ProfileTab.reposts => EmptyState(
       kind: EmptyStateKind.reposts,
-      body: own ? null : 'Looks and Reels they repost show up here.',
+      body: own ? null : context.l10n.profileRepostsEmptyOther,
     ),
     ProfileTab.shop => const EmptyState(kind: EmptyStateKind.looks),
     ProfileTab.tagged => EmptyState(
       kind: EmptyStateKind.tagged,
-      body: own ? null : 'Looks that tag them show up here.',
+      body: own ? null : context.l10n.profileTaggedEmptyOther,
     ),
   };
 }

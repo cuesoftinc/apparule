@@ -14,6 +14,21 @@ import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The room the Measure tab leaves the body between its header and the
+/// pulled-up measurements sheet; the body fills it instead of a fixed
+/// width-based stage.
+class MeasureStage extends InheritedWidget {
+  const MeasureStage({required this.height, required super.child, super.key});
+
+  final double height;
+
+  static double? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MeasureStage>()?.height;
+
+  @override
+  bool updateShouldNotify(MeasureStage oldWidget) => height != oldWidget.height;
+}
+
 /// The Measure tab's body panel: the photo-realistic portrait of the person
 /// first (made from their own front capture photo, in fitted base clothing),
 /// and the 3D body, to turn and fit, one tap away. The Photo and 3D control
@@ -94,7 +109,8 @@ class _MeasureBodyPanelState extends ConsumerState<MeasureBodyPanel> {
     if (!state.photoOn) return widget.threeD;
     return LayoutBuilder(
       builder: (context, box) {
-        final height = widget.heightOf(box.maxWidth);
+        final height =
+            MeasureStage.maybeOf(context) ?? widget.heightOf(box.maxWidth);
         final photo = state.shownTab == TryOnTab.photo;
         return Padding(
           padding: const EdgeInsets.only(top: AppSpaceTokens.s12),

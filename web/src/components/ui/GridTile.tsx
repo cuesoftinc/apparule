@@ -7,6 +7,7 @@
 // State default / hover-stats (likes and comments overlay, 120ms fade) /
 // skeleton; a Reel draws its view count in a glass chip at the bottom left, a
 // repost its glyph at the top right, a carousel its glyph at the top right.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import {
@@ -60,7 +61,7 @@ export function GridTile({
     return <Skeleton kind="tile" className={clsx("rounded-none", className)} />;
   }
   return (
-    <button
+    <Pressable
       type="button"
       onClick={onClick}
       aria-label={alt || undefined}
@@ -126,6 +127,6 @@ export function GridTile({
           {formatCount(commentCount)}
         </span>
       </span>
-    </button>
+    </Pressable>
   );
 }

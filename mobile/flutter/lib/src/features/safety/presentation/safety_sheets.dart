@@ -27,7 +27,7 @@ enum _AfterReport { done, block }
 /// has no reason for. Child Safety sends minor_safety, which tops the staff
 /// queue.
 enum _Reason {
-  notFashion(ReportReason.other, 'Not fashion'),
+  notFashion(ReportReason.other, 'Not fashion'), // l10n-ok
   spamScam(ReportReason.spam, null),
   nudity(ReportReason.inappropriate, null),
   hate(ReportReason.harassment, null),
@@ -414,7 +414,7 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: AppSpaceTokens.s2,
                 children: <Widget>[
                   Text(
                     widget.name,

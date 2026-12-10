@@ -19,3 +19,9 @@ src/proto/
 src/client.ts
 src/models/repositories/grpc-client.ts
 src/components/libs/grpc/
+
+# Hashed @cuesoftinc/observability-react templates: byte for byte, never reformatted.
+src/config/observability.ts
+src/instrumentation-client.ts
+src/instrumentation.ts
+src/components/templates/observability/

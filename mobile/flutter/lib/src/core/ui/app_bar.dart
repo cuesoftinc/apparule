@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -144,7 +145,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: AppHeader(
           title: title,
           onBack: onBack,
-          backLabel: 'Back',
+          backLabel: context.l10n.screenBackLabel,
           trailing: trailingWidget,
           platform: platform,
         ),
@@ -157,7 +158,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: <Color>[Color(0x66000000), Color(0x00000000)],
+                colors: <Color>[
+                  AppFixedColors.scrimTop,
+                  AppFixedColors.scrimTopClear,
+                ],
               ),
             )
           : BoxDecoration(

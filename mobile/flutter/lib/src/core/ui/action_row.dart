@@ -147,7 +147,9 @@ class _ActionRowState extends State<ActionRow> with TickerProviderStateMixin {
     return Row(
       children: <Widget>[
         _ActionButton(
-          semanticLabel: widget.liked ? 'Unlike' : 'Like',
+          semanticLabel: widget.liked
+              ? context.l10n.reelsUnlike
+              : context.l10n.reelsLike,
           toggled: widget.liked,
           onTap: () {
             if (!widget.liked) {
@@ -181,13 +183,15 @@ class _ActionRowState extends State<ActionRow> with TickerProviderStateMixin {
         Semantics(
           liveRegion: true,
           label: widget.liked
-              ? 'Liked. ${formatCount(widget.likeCount)} likes'
-              : '${formatCount(widget.likeCount)} likes',
+              ? context.l10n.uiBLikedCount(formatCount(widget.likeCount))
+              : context.l10n.uiBLikeCount(formatCount(widget.likeCount)),
           child: const SizedBox.shrink(),
         ),
         const Spacer(),
         _ActionButton(
-          semanticLabel: widget.saved ? 'Remove from saved' : 'Save',
+          semanticLabel: widget.saved
+              ? context.l10n.reelsUnsave
+              : context.l10n.reelsSave,
           toggled: widget.saved,
           onTap: () {
             if (!_reducedMotion) unawaited(_saveDip.forward(from: 0));

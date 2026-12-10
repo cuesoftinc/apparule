@@ -51,6 +51,7 @@
   --color-on-media-soft: var(--ap-on-media-soft);
   --color-media-track: var(--ap-media-track);
   --color-media-pill: var(--ap-media-pill);
+  --color-discord: var(--ap-discord);
   --color-hover: var(--ap-overlay-hover);
   --color-pressed: var(--ap-overlay-pressed);
   --color-brand-ink: var(--ap-brand-ink);

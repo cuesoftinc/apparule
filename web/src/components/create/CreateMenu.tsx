@@ -4,6 +4,7 @@
 // the rail's Create item, or under the plus of a phone header. Story for
 // everyone; Look, Reel and Go Live for designers, as in the app's Create
 // sheet (a buyer sees one row).
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixPopover from "@radix-ui/react-popover";
 import {
   Camera,
@@ -97,7 +98,7 @@ export function CreateMenu({
             event.preventDefault();
             if (anchor?.isConnected) anchor.focus();
           }}
-          className="z-40 w-[min(320px,calc(100vw-24px))] rounded-[16px] border border-border bg-bg-elev p-1 shadow-lg outline-none"
+          className="z-40 w-[min(320px,calc(100vw-24px))] rounded-2xl border border-border bg-bg-elev p-1 shadow-lg outline-none"
         >
           <div
             ref={list}
@@ -116,17 +117,17 @@ export function CreateMenu({
               </p>
             ) : null}
             {rows.map(({ key, label, icon: Icon }) => (
-              <button
+              <Pressable
                 key={key}
                 type="button"
                 role="menuitem"
                 data-testid={`create-${key}`}
                 onClick={() => onChoose(key)}
-                className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-[12px] px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
+                className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-card px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
                 <Icon size={20} strokeWidth={1.8} aria-hidden />
                 {label}
-              </button>
+              </Pressable>
             ))}
           </div>
         </RadixPopover.Content>

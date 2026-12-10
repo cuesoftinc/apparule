@@ -80,7 +80,7 @@ export function Chip({
     <button
       type="button"
       data-kind={kind}
-      aria-pressed={kind === "selected" || undefined}
+      aria-pressed={kind === "selected"}
       disabled={disabled}
       className={clsx(
         PILL_CLASSES,

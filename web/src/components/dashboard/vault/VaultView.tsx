@@ -7,6 +7,7 @@
 // left. Under 744 the phone header (back, Your Measurements, Help) stands.
 // The capture flow, manual entry, history and height cards open on top.
 // Render-only over useVault, useCapture and useUnits.
+import { Pressable } from "@/components/ui/Pressable";
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
@@ -18,6 +19,7 @@ import type { MeasurementSession } from "@/models";
 import { freshnessOf } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Body3D } from "@/components/body-viewer/Body3D";
+import { MoreMenu } from "@/components/ui/MoreMenu";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -357,7 +359,7 @@ export function VaultView({
                     <Body3D
                       refreshKey={bodySession?.id}
                       lookPicker
-                      stageClassName="h-[440px]"
+                      stageClassName="h-[min(62svh,480px)]"
                       onMeasure={() => setCard("options")}
                     />
                   ))
@@ -365,6 +367,51 @@ export function VaultView({
             }
             refreshKey={bodySession?.id}
             portrait
+            actions={
+              swavesText ? (
+                <>
+                  <Button
+                    kind="secondary"
+                    size="sm"
+                    data-testid="vault-share"
+                    onClick={() => {
+                      if (typeof navigator.share === "function") {
+                        void navigator
+                          .share({ text: swavesText })
+                          .catch(() => {});
+                        return;
+                      }
+                      void navigator.clipboard
+                        .writeText(swavesText)
+                        .catch(() => {});
+                      showToast({
+                        kind: "neutral",
+                        message: N_("Measurements copied"),
+                      });
+                    }}
+                  >
+                    {t("Share Measurements")}
+                  </Button>
+                  <MoreMenu
+                    items={[
+                      {
+                        label: t("Copy Measurements"),
+                        testId: "vault-copy-swaves",
+                        onSelect: () => {
+                          void navigator.clipboard
+                            .writeText(swavesText)
+                            .catch(() => {});
+                          showToast({
+                            kind: "success",
+                            message: N_("Measurements copied."),
+                          });
+                        },
+                      },
+                    ]}
+                  />
+                </>
+              ) : undefined
+            }
           />
           <div className="flex min-w-0 flex-col gap-3">
             <MeasurementsPanel
@@ -386,46 +433,6 @@ export function VaultView({
                 void capture.save().finally(() => setSavingPending(false));
               }}
             />
-            {swavesText ? (
-              <div className="flex flex-wrap items-center gap-x-2 self-start md:-ms-4">
-                <Button
-                  kind="link"
-                  data-testid="vault-copy-swaves"
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(swavesText)
-                      .catch(() => {});
-                    showToast({
-                      kind: "success",
-                      message: N_("Measurements copied."),
-                    });
-                  }}
-                >
-                  {t("Copy Measurements")}
-                </Button>
-                <Button
-                  kind="link"
-                  data-testid="vault-share"
-                  onClick={() => {
-                    if (typeof navigator.share === "function") {
-                      void navigator
-                        .share({ text: swavesText })
-                        .catch(() => {});
-                      return;
-                    }
-                    void navigator.clipboard
-                      .writeText(swavesText)
-                      .catch(() => {});
-                    showToast({
-                      kind: "neutral",
-                      message: N_("Measurements copied"),
-                    });
-                  }}
-                >
-                  {t("Share Measurements")}
-                </Button>
-              </div>
-            ) : null}
             {measure ? (
               <section
                 aria-label={t("History")}
@@ -438,7 +445,7 @@ export function VaultView({
                 <ul className="flex flex-col">
                   {complete.map((session) => (
                     <li key={session.id} className="border-b border-border">
-                      <button
+                      <Pressable
                         type="button"
                         onClick={() =>
                           setViewId(
@@ -459,7 +466,7 @@ export function VaultView({
                         <span className="text-caption text-text-2">
                           {sessionSummary(session, units.system)}
                         </span>
-                      </button>
+                      </Pressable>
                     </li>
                   ))}
                 </ul>

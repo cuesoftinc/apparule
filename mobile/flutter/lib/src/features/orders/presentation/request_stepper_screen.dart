@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
@@ -1033,7 +1034,10 @@ class _ReviewStepState extends State<_ReviewStep> {
                             children: <Widget>[
                               Expanded(
                                 child: Text(
-                                  humanizeMeasureName(measurement.name),
+                                  humanizeMeasureName(
+                                    measurement.name,
+                                    context.l10n,
+                                  ),
                                   style: typography.body.copyWith(
                                     color: colors.textSecondary,
                                   ),

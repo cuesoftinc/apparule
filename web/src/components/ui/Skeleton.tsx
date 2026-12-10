@@ -102,3 +102,18 @@ export function Skeleton({ kind = "line", className }: SkeletonProps) {
     </div>
   );
 }
+
+/** One skeleton block: the same shimmer as Skeleton, sized by the caller. */
+export function Bone({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={clsx(
+        "relative overflow-hidden bg-border/50",
+        "after:absolute after:inset-0 after:-translate-x-full after:bg-gradient-to-r after:from-transparent after:via-white/8 after:to-transparent",
+        "after:animate-[shimmer_1.2s_linear_infinite] motion-reduce:after:animate-none",
+        className,
+      )}
+    />
+  );
+}

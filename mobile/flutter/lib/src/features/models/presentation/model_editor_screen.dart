@@ -142,6 +142,7 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
       int.tryParse(controller.text.trim());
 
   Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final l10n = context.l10n;
     final height = _number(_height);
     if (height != null && (height < 120 || height > 230)) {

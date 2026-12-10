@@ -8,6 +8,7 @@
 // sign-in resolves against the mock server and routes straight to
 // /dashboard; without it, the button hands the browser to the API's Google
 // flow and /auth/callback finishes sign-in on return.
+import { Button } from "./Button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -54,22 +55,12 @@ export function GoogleAuthButton({
 
   return (
     <div className={clsx("flex flex-col items-stretch gap-2", className)}>
-      <button
-        type="button"
+      <Button
+        kind="secondary"
         onClick={handleClick}
         disabled={disabled || loading}
         aria-busy={loading}
-        className={clsx(
-          // Figma master (83:887): 48px, radius/card, hairline border,
-          // 14px semibold; loading keeps the G and swaps the label for a
-          // spinner; pressed tints the surface.
-          "flex h-12 items-center justify-center gap-3 rounded-card border border-border bg-bg-elev px-6",
-          "text-body font-semibold text-text",
-          "transition-transform duration-120 ease-standard",
-          "enabled:active:scale-[0.98] enabled:active:bg-[rgba(128,128,128,0.18)]",
-          "disabled:opacity-40 disabled:cursor-not-allowed",
-          "motion-reduce:transition-none motion-reduce:active:scale-100",
-        )}
+        className="w-full gap-3"
       >
         <GoogleG size={18} />
         {loading ? (
@@ -77,7 +68,7 @@ export function GoogleAuthButton({
         ) : (
           <span>{t("Continue with Google")}</span>
         )}
-      </button>
+      </Button>
       {notice ? (
         <p role="status" className="text-center text-caption text-text-2">
           {notice}

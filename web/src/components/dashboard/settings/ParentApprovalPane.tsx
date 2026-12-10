@@ -27,7 +27,7 @@ import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import type { Account } from "@/models";
 import { useToasts } from "../toast-context";
 import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { HELP_ICON, SETTINGS_HOME, SUPPORT_HREF } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
@@ -150,7 +150,7 @@ export function ParentApprovalView({
           ) : null}
           {notices.length > 0 ? (
             <>
-              <SectionHead>{t("Notices")}</SectionHead>
+              <GroupTitle>{t("Notices")}</GroupTitle>
               <div data-testid="parent-consent-notices">
                 {notices.slice(0, 5).map((n) => (
                   <NotificationRow key={n.id} notification={n} />
@@ -160,7 +160,7 @@ export function ParentApprovalView({
           ) : null}
           {waitingForParent(consent) ? (
             <>
-              <SectionHead>{t("Send a New Link")}</SectionHead>
+              <GroupTitle>{t("Send a New Link")}</GroupTitle>
               <form
                 noValidate
                 className="flex flex-col gap-3 px-4 pb-6 pt-1"
@@ -212,7 +212,7 @@ export function ParentApprovalView({
           ) : null}
           {held ? (
             <>
-              <SectionHead>{t("Help and Support")}</SectionHead>
+              <GroupTitle>{t("Help and Support")}</GroupTitle>
               <SettingsRow
                 icon={HELP_ICON}
                 title={t("Contact Support")}
@@ -232,7 +232,7 @@ export function ParentApprovalView({
                 href={PRIVACY_NOTICE_URL}
                 external
               />
-              <SectionHead>{t("Account")}</SectionHead>
+              <GroupTitle>{t("Account")}</GroupTitle>
               <SettingsRow
                 icon={ArrowLeft}
                 title={t("Log Out")}

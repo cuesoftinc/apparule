@@ -9,7 +9,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
 import { ListSkeleton, PaneError } from "./PaneParts";
-import { SectionHead } from "./SettingsRow";
+import { GroupTitle } from "./SettingsRow";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
@@ -41,9 +41,9 @@ export function BlockedAccountsSection() {
 
   return (
     <section aria-labelledby="blocked-accounts" data-testid="blocked-accounts">
-      <SectionHead>
+      <GroupTitle>
         <span id="blocked-accounts">{t("Blocked Accounts")}</span>
-      </SectionHead>
+      </GroupTitle>
       {loading ? (
         <ListSkeleton rows={3} />
       ) : error ? (
@@ -78,7 +78,7 @@ export function BlockedAccountsSection() {
                 </span>
               </span>
               <Button
-                kind="tonal"
+                kind="secondary"
                 size="sm"
                 loading={working === account.username}
                 disabled={working !== null && working !== account.username}

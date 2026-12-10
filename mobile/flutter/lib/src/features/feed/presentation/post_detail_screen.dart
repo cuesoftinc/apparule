@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -79,8 +80,8 @@ class PostDetailScreen extends ConsumerWidget {
             child: Padding(
               padding: EdgeInsets.only(
                 top: ios ? 162 : 220,
-                left: 16,
-                right: 16,
+                left: AppSpaceTokens.s16,
+                right: AppSpaceTokens.s16,
               ),
               child: child,
             ),
@@ -186,7 +187,7 @@ class _PostDetailBody extends ConsumerWidget {
             onAuthorBlocked: () => leaveScreen(context),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
             child: ReviewsEntry(
               scope: LookReviews(post.id),
               designerName: post.designer.username,
@@ -242,7 +243,7 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
         Expanded(
           child: Padding(
             padding: EdgeInsets.only(
-              top: AppPlatform.resolve(context).isIos ? 0 : 8,
+              top: AppPlatform.resolve(context).isIos ? 0 : AppSpaceTokens.s8,
             ),
             child: widget.list,
           ),
@@ -529,10 +530,7 @@ class _PostPortrait extends StatelessWidget {
                     0,
                   ),
                   sliver: SliverToBoxAdapter(
-                    child: ColoredBox(
-                      color: colors.lineHairline,
-                      child: const SizedBox(height: 1),
-                    ),
+                    child: const AppDivider(),
                   ),
                 ),
                 SliverToBoxAdapter(child: commentsTitle),

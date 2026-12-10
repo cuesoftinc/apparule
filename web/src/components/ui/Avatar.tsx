@@ -103,7 +103,7 @@ export function Avatar({
               "grid select-none place-items-center rounded-pill bg-border font-semibold text-text-2",
               ring !== "none" && "border-2 border-bg",
               size >= 96
-                ? "text-[28px]"
+                ? "text-title-lg"
                 : size >= 56
                   ? "text-body-lg"
                   : size >= 44

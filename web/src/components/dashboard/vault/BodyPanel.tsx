@@ -5,6 +5,10 @@
 // no back arrow, the rail opens the vault), the summary card with Retake, the 3D preview with its measurement callouts and
 // Front, Side and Back views, and the Height, Shoulder and Trouser Length
 // figures. Height opens Edit Height.
+import { Pressable } from "@/components/ui/Pressable";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
 import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { useState, type ReactNode } from "react";
@@ -65,6 +69,8 @@ export interface BodyPanelProps {
   retakeLabel?: string;
   /** The Measure tab's own 3D body, on every width; replaces the preview card. */
   previewSlot?: ReactNode;
+  /** Secondary actions beside the primary, in one row (outline Buttons, then MoreMenu). */
+  actions?: ReactNode;
   /** R60: a photo-realistic portrait first, the 3D body one tap away. */
   portrait?: boolean;
 }
@@ -76,9 +82,6 @@ export const PREVIEW_ROW =
   "hidden flex-col gap-4 md:flex md:max-[899px]:grid md:max-[899px]:grid-cols-[353px_minmax(0,1fr)] md:max-[899px]:items-start md:max-[899px]:gap-x-8";
 export const FIGURES =
   "grid grid-cols-3 gap-2 md:max-[899px]:mt-6 md:max-[899px]:grid-cols-1 md:max-[899px]:gap-5";
-
-const BUTTON_TEXT =
-  "cursor-pointer text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none";
 
 export function BodyPanel({
   accountName,
@@ -93,6 +96,7 @@ export function BodyPanel({
   retakeLabel = N_("Retake"),
   previewSlot,
   portrait = false,
+  actions,
 }: BodyPanelProps) {
   const t = useT();
   const [view, setView] = useState<View>("front");
@@ -137,7 +141,7 @@ export function BodyPanel({
   return (
     <section
       aria-label={t("Your 3D body")}
-      className="flex min-w-0 flex-col gap-2"
+      className="flex min-w-0 flex-col gap-3"
       data-testid="body-panel"
     >
       {/* 16 to the card, as the Measurements column's title to its banner,
@@ -146,42 +150,34 @@ export function BodyPanel({
         {t("Your 3D Body")}
       </SectionTitle>
 
-      <div
-        data-summary-card=""
-        className="flex items-center gap-4 rounded-card border border-border bg-bg-elev p-4"
-      >
+      <div data-summary-card="" className="flex items-center gap-3">
         <Avatar
-          size={44}
+          size={32}
           name={accountName}
           src={avatarSrc}
           ring={freshnessRing(freshness)}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body font-semibold text-text">
-            {t("Your Measurements")}
+          <span className="truncate text-caption text-text-2">
+            <span>{measuredLabel}</span> ·{" "}
+            <span className="md:hidden">
+              {t("From Your")} {built?.photoCount ?? 2} {t("Photos")}
+            </span>
+            <span className="hidden md:inline">
+              {t("Built from Your")} {built?.photoCount ?? 2} {t("Photos")}
+            </span>
           </span>
-          <span className="text-caption text-text-2">{measuredLabel}</span>
         </div>
-        <button
-          type="button"
-          onClick={onRetake}
-          data-testid="vault-retake"
-          className={BUTTON_TEXT}
-        >
-          {retakeLabel}
-        </button>
       </div>
-      <p className="text-caption text-text-2 max-md:mb-8">
-        <span className="md:hidden">
-          {t("From Your")} {built?.photoCount ?? 2} {t("Photos")}
-        </span>
-        <span className="hidden md:inline">
-          {t("Built from Your")} {built?.photoCount ?? 2} {t("Photos")}
-        </span>
-      </p>
+      <ButtonGroup>
+        <Button size="sm" onClick={onRetake} data-testid="vault-retake">
+          {retakeLabel}
+        </Button>
+        {actions}
+      </ButtonGroup>
 
       {previewSlot ? (
-        <div data-testid="body-slot" className="mt-2">
+        <div data-testid="body-slot">
           {tabbed ? (
             <div className="flex flex-col gap-4">
               {tabs}
@@ -192,7 +188,7 @@ export function BodyPanel({
               >
                 {photoShown
                   ? photo(
-                      "h-[440px] w-full",
+                      "h-[min(62svh,480px)] w-full",
                       "bg-bg-elev object-contain",
                       "min-h-[84px]",
                     )
@@ -207,7 +203,7 @@ export function BodyPanel({
 
       <div data-preview-row="" className={PREVIEW_ROW}>
         {previewSlot ? null : (
-          <div className="relative mt-6 w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
+          <div className="relative mt-6 w-full rounded-3xl border border-border bg-bg-elev p-3.5 pb-2">
             {photoShown ? null : (
               <span className="absolute end-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
                 {tNow("3D Preview")}
@@ -269,20 +265,12 @@ export function BodyPanel({
                 className="mt-4 flex justify-center gap-1"
               >
                 {VIEWS.map((v) => (
-                  <button
+                  <Chip
                     key={v}
-                    type="button"
-                    aria-pressed={view === v}
+                    label={VIEW_LABEL[v]}
+                    kind={view === v ? "selected" : "default"}
                     onClick={() => setView(v)}
-                    className={clsx(
-                      "h-9 min-w-14 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                      view === v
-                        ? "bg-accent-start/14 text-text"
-                        : "text-text-2 hover:bg-border/40 active:bg-border/70",
-                    )}
-                  >
-                    {VIEW_LABEL[v]}
-                  </button>
+                  />
                 ))}
               </div>
             )}
@@ -290,7 +278,7 @@ export function BodyPanel({
         )}
 
         <div className={FIGURES}>
-          <button
+          <Pressable
             type="button"
             onClick={onEditHeight}
             data-testid="height-stat"
@@ -307,7 +295,7 @@ export function BodyPanel({
             <span className="block text-body-lg font-bold text-text">
               {built?.heightCm ? formatHeight(built.heightCm, system) : "—"}
             </span>
-          </button>
+          </Pressable>
           <div>
             <span className="block text-caption text-text-2">
               {t("Shoulder")}

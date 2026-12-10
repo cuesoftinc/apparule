@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -206,10 +207,10 @@ class TimelineStep extends StatelessWidget {
             width: 14,
             child: TimelineConnector(state: state, last: last),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: last ? 0 : 12),
+              padding: EdgeInsets.only(bottom: last ? 0 : AppSpaceTokens.s12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

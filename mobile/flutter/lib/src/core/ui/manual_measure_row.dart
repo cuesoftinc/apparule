@@ -1,4 +1,6 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/flip_unit_toggle.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:flutter/services.dart';
@@ -76,7 +78,7 @@ class ManualMeasureRow extends StatelessWidget {
     return AnimatedContainer(
       duration: motion.fast,
       curve: motion.standardEasing,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpaceTokens.s16),
       decoration: BoxDecoration(
         border: Border.all(color: borderColor),
         borderRadius: BorderRadius.circular(radii.card),
@@ -88,29 +90,33 @@ class ManualMeasureRow extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  humanizeMeasureName(name),
+                  humanizeMeasureName(name, context.l10n),
                   style: typography.body14.copyWith(
                     fontWeight: FontWeight.w600,
                     color: colors.text,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpaceTokens.s12),
               _ValueField(
                 display: display,
                 unit: unit,
-                semanticLabel: '${humanizeMeasureName(name)} value',
+                semanticLabel: context.l10n.measureRowValueLabel(
+                  humanizeMeasureName(name, context.l10n),
+                ),
                 onSubmitted: (raw) => onChanged(_parse(raw)),
                 onUnitChanged: onUnitChanged,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           // Tape-measure ruler (Figma 66:695): tick marks under a
           // transparent track, accent-dot thumb. Bespoke (not Material
           // Slider) — the master's ruler look, no overlay machinery.
           _TapeSlider(
-            semanticLabel: '${humanizeMeasureName(name)} slider',
+            semanticLabel: context.l10n.measureRowSliderLabel(
+              humanizeMeasureName(name, context.l10n),
+            ),
             value: (valueCm ?? min).clamp(min, max),
             min: min,
             max: max,
@@ -119,7 +125,7 @@ class ManualMeasureRow extends StatelessWidget {
             thumbColor: colors.accentStart,
           ),
           if (history.isNotEmpty && valueCm != null) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             // MI-13: the sparkline preview — prior sessions' values with
             // the entered value as the animated last point.
             Align(
@@ -133,7 +139,7 @@ class ManualMeasureRow extends StatelessWidget {
             ),
           ],
           if (error != null) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
               error!,
               style: typography.micro12.copyWith(color: colors.error),
@@ -210,7 +216,10 @@ class _ValueFieldState extends State<_ValueField> {
     return Container(
       width: 144,
       height: 40,
-      padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpaceTokens.s12,
+        end: AppSpaceTokens.s4,
+      ),
       decoration: BoxDecoration(
         border: Border.all(color: colors.border),
         borderRadius: BorderRadius.circular(radii.card),
@@ -254,19 +263,28 @@ class _ValueFieldState extends State<_ValueField> {
             // label names the action (named-control canon).
             container: true,
             excludeSemantics: true,
-            label: 'Switch to ${nextUnit == MeasureUnit.cm ? 'cm' : 'in'}',
+            label: context.l10n.measureRowSwitchUnit(
+              nextUnit == MeasureUnit.cm
+                  ? context.l10n.resultsUnitCm
+                  : context.l10n.resultsUnitIn,
+            ),
             button: true,
             child: InkResponse(
               onTap: () => widget.onUnitChanged(nextUnit),
               radius: 16,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s8,
+                  vertical: AppSpaceTokens.s4,
+                ),
                 // MI-13: the label flips with the 200ms x-rotation
                 // (shared primitive — keyed by unit so the switcher
                 // sees the swap).
                 child: FlipUnitToggle(
                   child: Text(
-                    widget.unit == MeasureUnit.cm ? 'cm' : 'in',
+                    widget.unit == MeasureUnit.cm
+                        ? context.l10n.resultsUnitCm
+                        : context.l10n.resultsUnitIn,
                     key: ValueKey<MeasureUnit>(widget.unit),
                     style: typography.micro12.copyWith(
                       fontWeight: FontWeight.w600,

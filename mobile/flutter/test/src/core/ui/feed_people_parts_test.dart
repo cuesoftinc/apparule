@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
@@ -58,6 +59,8 @@ Widget _post({
     ),
   ),
 );
+
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -311,7 +314,7 @@ void main() {
             ),
           );
           for (final tab in ProfileTab.values) {
-            await tester.tap(find.bySemanticsLabel(tab.label));
+            await tester.tap(find.bySemanticsLabel(tab.label(_en)));
           }
           expect(picked, ProfileTab.values);
         });

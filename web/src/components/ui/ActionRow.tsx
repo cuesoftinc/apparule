@@ -4,6 +4,7 @@
 // (each with its compact count) then a spacer and Save (the hanger glyph). Every control is a
 // 44px target with hover, pressed and focus states; a sponsored post carries
 // no Repost control (api.md, D77).
+import { Pressable } from "./Pressable";
 import { useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { Heart, MessageCircle, Repeat2, Send } from "lucide-react";
@@ -43,7 +44,7 @@ function Action({
   children: ReactNode;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={label}
       aria-pressed={pressed}
@@ -60,7 +61,7 @@ function Action({
           {formatCount(count)}
         </span>
       ) : null}
-    </button>
+    </Pressable>
   );
 }
 

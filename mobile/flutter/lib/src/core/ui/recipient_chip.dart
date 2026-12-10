@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -10,14 +12,14 @@ class RecipientChip extends StatelessWidget {
     required this.name,
     required this.image,
     required this.onRemove,
-    this.removeLabel = 'Remove',
+    this.removeLabel,
     super.key,
   });
 
   final String name;
   final ImageProvider<Object>? image;
   final VoidCallback? onRemove;
-  final String removeLabel;
+  final String? removeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +28,7 @@ class RecipientChip extends StatelessWidget {
     return AppTapArea(
       onPressed: onRemove,
       radius: radius,
-      semanticLabel: '$removeLabel $name',
+      semanticLabel: '${removeLabel ?? context.l10n.uiARemove} $name',
       builder: (context, state) => ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Center(
@@ -34,7 +36,10 @@ class RecipientChip extends StatelessWidget {
           heightFactor: 1,
           child: Container(
             height: 32,
-            padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpaceTokens.s4,
+              end: AppSpaceTokens.s8,
+            ),
             decoration: BoxDecoration(
               color: colors.accentTint,
               borderRadius: radius,
@@ -43,7 +48,7 @@ class RecipientChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Avatar(name: name, size: AvatarSize.xs, image: image),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpaceTokens.s6),
                 Flexible(
                   child: Text(
                     name,
@@ -54,7 +59,7 @@ class RecipientChip extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpaceTokens.s6),
                 Icon(AppIcons.close, size: 16, color: colors.textPrimary),
               ],
             ),

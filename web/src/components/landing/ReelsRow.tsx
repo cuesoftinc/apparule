@@ -39,7 +39,7 @@ export function ReelsRow({ className }: { className?: string }) {
               sizes={TILE_SIZES}
               className="absolute inset-0 size-full object-cover"
             />
-            <span className="absolute bottom-2 start-2 flex items-center gap-1 rounded-full bg-ln-scrim px-2 py-1 font-ln-body text-[12px] leading-4 font-semibold text-ln-on-media">
+            <span className="absolute bottom-2 start-2 flex items-center gap-1 rounded-full bg-ln-scrim px-2 py-1 font-ln-body text-micro leading-4 font-semibold text-ln-on-media">
               <PlayMark />
               {reel.views}
               <span className="sr-only"> views</span>

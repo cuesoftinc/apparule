@@ -2,6 +2,8 @@
 
 // Select Date (Figma): a designed month calendar in a centred dialog that
 // picks the day of an event. No native date control.
+import { Button } from "@/components/ui/Button";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   addMonths,
@@ -47,25 +49,25 @@ function DayPicker({
       className="mx-auto w-[min(100%,300px)] rounded-card border border-border p-3"
     >
       <div className="mb-3 flex items-center justify-between">
-        <button
+        <Pressable
           type="button"
           aria-label={t("Previous month")}
           onClick={() => setMonth((m) => addMonths(m, -1))}
           className={NAV}
         >
           <ChevronLeft size={18} aria-hidden />
-        </button>
+        </Pressable>
         <span className="text-body font-semibold text-text">
           {format(month, "MMMM yyyy")}
         </span>
-        <button
+        <Pressable
           type="button"
           aria-label={t("Next month")}
           onClick={() => setMonth((m) => addMonths(m, 1))}
           className={NAV}
         >
           <ChevronRight size={18} aria-hidden />
-        </button>
+        </Pressable>
       </div>
       <div
         role="grid"
@@ -90,7 +92,7 @@ function DayPicker({
               role="gridcell"
               className="grid h-10 place-items-center"
             >
-              <button
+              <Pressable
                 type="button"
                 disabled={id < today}
                 aria-label={format(day, "d MMMM yyyy")}
@@ -112,26 +114,28 @@ function DayPicker({
                 )}
               >
                 {day.getDate()}
-              </button>
+              </Pressable>
             </span>
           );
         })}
       </div>
       <div className="mt-3 flex items-center justify-end gap-2">
-        <button
+        <Pressable
           type="button"
           onClick={onCancel}
           className="h-10 cursor-pointer rounded-card px-4 text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           {t("Cancel")}
-        </button>
-        <button
+        </Pressable>
+        <Button
+          kind="primary"
+          size="md"
           type="button"
           onClick={() => onApply(picked)}
-          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+          className=""
         >
           {t("Done")}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -60,7 +60,7 @@ export function StatePanel({
       {actionLabel ? (
         <Button
           size="sm"
-          kind={actionKind === "primary" ? "gradient-primary" : "tonal"}
+          kind={actionKind === "primary" ? "primary" : "secondary"}
           className="mt-3 min-w-40"
           onClick={onAction}
         >

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
@@ -28,7 +29,7 @@ enum OnboardingPage {
   /// media box (the 3D body), so it is never cut at the waist; null for a
   /// scene, which fills the box.
   Color? get wideBackdrop => switch (this) {
-    OnboardingPage.body => const Color(0xFFBEBDBB),
+    OnboardingPage.body => AppFixedColors.onboardingBackdrop,
     _ => null,
   };
 

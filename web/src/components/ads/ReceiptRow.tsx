@@ -33,7 +33,7 @@ export function ReceiptTableHead() {
       aria-hidden
       className={`hidden border-b border-border pb-2 text-caption font-semibold text-text-2 ${TABLE} lg:items-end`}
     >
-      <span className="ps-[52px]">{t("Campaign")}</span>
+      <span className="ps-13">{t("Campaign")}</span>
       <span>{t("Date")}</span>
       <span>{t("Receipt")}</span>
       <span>{t("VAT")}</span>

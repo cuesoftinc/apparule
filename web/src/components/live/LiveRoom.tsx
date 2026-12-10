@@ -5,6 +5,7 @@
 // header, the chat and a bottom bar. Both themes draw the same. From 744 the
 // picture fills the card under the header and chat fades, and the chat and
 // bar sit on the card's foot, as on a phone.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
@@ -203,7 +204,7 @@ export function RoomComments({
               <p className="text-body text-on-media">{c.body}</p>
             </div>
             {report ? (
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Report {displayName}'s comment", {
                   displayName: c.author.display_name,
@@ -212,7 +213,7 @@ export function RoomComments({
                 className="ms-auto grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100"
               >
                 <Flag size={14} aria-hidden />
-              </button>
+              </Pressable>
             ) : null}
           </li>
         );

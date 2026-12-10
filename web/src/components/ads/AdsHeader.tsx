@@ -2,6 +2,7 @@
 
 // Web Page Header for the console: a back control, a centred title and one
 // optional action on the right (Receipts, End).
+import { Pressable } from "@/components/ui/Pressable";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,9 +29,9 @@ export function AdsHeaderAction({
     );
   }
   return (
-    <button type="button" onClick={onClick} className={ACTION}>
+    <Pressable type="button" onClick={onClick} className={ACTION}>
       {children}
-    </button>
+    </Pressable>
   );
 }
 

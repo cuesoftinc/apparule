@@ -7,6 +7,9 @@
 // With nobody picked, Share Link and Share Link + My Measurements stand under
 // a divider for outside apps; with picks, a Note field and a full-width Send
 // take their place and the look goes to each person as a card in the chat.
+import { IconButton } from "@/components/ui/IconButton";
+import { BareInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import { uuid } from "@/lib/uuid";
 import clsx from "clsx";
 import { Check, Link2, Ruler, Search, SlidersHorizontal } from "lucide-react";
@@ -23,7 +26,7 @@ import {
   vaultRepo,
 } from "@/models/repositories/vault-repo";
 import { Face } from "../messages/parts";
-import { Chip } from "../messages/PeopleDialog";
+import { PersonChip } from "../messages/PeopleDialog";
 import { useToasts } from "../toast-context";
 import { measurementsShareText } from "../vault/measurements-share";
 import { useT } from "@/i18n/I18nProvider";
@@ -172,7 +175,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
     const isDesigner = post !== null && r.account.id === post.designer.id;
     return (
       <li key={r.account.id} data-testid="share-person">
-        <button
+        <Pressable
           type="button"
           aria-pressed={on}
           aria-label={t("Send to {displayName}", {
@@ -200,7 +203,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
           {on ? (
             <Check size={20} aria-hidden className="shrink-0 text-accent" />
           ) : null}
-        </button>
+        </Pressable>
       </li>
     );
   };
@@ -211,7 +214,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
         <div data-testid="share-sheet" className="flex flex-col">
           <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
             <Search size={20} aria-hidden className="shrink-0 text-text-2" />
-            <input
+            <BareInput
               type="text"
               role="searchbox"
               aria-label={t("Search people")}
@@ -224,25 +227,22 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
             {query.length > 0 ? (
               <SearchClearButton onClear={() => setQuery("")} />
             ) : null}
-            <button
+            <IconButton
+              size="md"
               type="button"
               aria-label={t("Show designers only")}
               aria-pressed={designersOnly}
               onClick={() => setDesignersOnly((v) => !v)}
-              className={clsx(
-                "grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                designersOnly
-                  ? "bg-accent-tint text-accent-text"
-                  : "text-text hover:bg-hover active:bg-pressed",
-              )}
+              tone={designersOnly ? "tint" : "default"}
+              className="shrink-0"
             >
               <SlidersHorizontal size={20} aria-hidden />
-            </button>
+            </IconButton>
           </div>
           {picked.length > 0 ? (
             <div className="flex flex-wrap gap-2 pt-3">
               {picked.map((p) => (
-                <Chip
+                <PersonChip
                   key={p.account.id}
                   person={p}
                   onRemove={() => toggle(p)}
@@ -287,7 +287,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
               aria-label={t("Share outside the app")}
               className="mt-1 border-t border-border pt-1"
             >
-              <button
+              <Pressable
                 type="button"
                 role="menuitem"
                 data-testid="share-link-only"
@@ -297,8 +297,8 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                 <Link2 size={20} aria-hidden />
 
                 {t("Share Link")}
-              </button>
-              <button
+              </Pressable>
+              <Pressable
                 type="button"
                 role="menuitem"
                 data-testid="share-link-with-measurements"
@@ -308,7 +308,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                 <Ruler size={20} aria-hidden />
 
                 {t("Share Link + My Measurements")}
-              </button>
+              </Pressable>
             </div>
           ) : (
             <div className="mt-1 flex flex-col gap-3 border-t border-border pt-3">
@@ -319,7 +319,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                 >
                   {t("Note")}
                 </label>
-                <input
+                <BareInput
                   id="share-note"
                   type="text"
                   value={note}

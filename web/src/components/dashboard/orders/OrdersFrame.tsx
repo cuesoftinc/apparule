@@ -172,7 +172,7 @@ function FrameBody({ children }: { children: ReactNode }) {
       <div
         role="group"
         aria-label={t("Filter orders")}
-        className="flex gap-2 px-4 py-[14px] md:p-0"
+        className="flex gap-2 px-4 py-4 md:p-0"
       >
         {FILTERS.map((f) => (
           <Chip

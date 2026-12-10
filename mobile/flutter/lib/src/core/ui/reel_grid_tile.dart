@@ -86,7 +86,7 @@ class ReelGridTile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Icon(AppIcons.play, size: 14, color: colors.textOnMedia),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpaceTokens.s2),
                     Text(
                       views!,
                       style: context.appType.count.copyWith(

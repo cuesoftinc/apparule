@@ -95,7 +95,7 @@ describe("BodyPanel portrait (R60)", () => {
     setup();
     await screen.findByTestId("try-on-photo-picture");
     expect(screen.getByTestId("try-on-photo-box").className).toBe(skeletonBox);
-    expect(skeletonBox).toContain("h-[440px]");
+    expect(skeletonBox).toContain("h-[min(62svh,480px)]");
   });
 
   it("the card keeps the 3D preview's 200 by 327 box for the picture", async () => {

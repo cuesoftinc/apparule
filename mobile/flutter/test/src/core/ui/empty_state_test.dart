@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -26,6 +27,8 @@ Finder _disc(IconData icon) => find
 Finder get _button => find.byWidgetPredicate(
   (widget) => widget is Container && widget.constraints?.minWidth == 160,
 );
+
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
 
 void main() {
   group('StateMessage layout (Figma Empty State 284:2072)', () {
@@ -368,12 +371,12 @@ void main() {
     test('every title is sentence case', () {
       const proper = <String>{'Reels', '3D'};
       for (final kind in EmptyStateKind.values) {
-        final words = kind.title.split(' ').skip(1);
+        final words = kind.title(_en).split(' ').skip(1);
         for (final word in words) {
           expect(
             proper.contains(word) || word == word.toLowerCase(),
             isTrue,
-            reason: '${kind.name}: "${kind.title}"',
+            reason: '${kind.name}: "${kind.title(_en)}"',
           );
         }
       }

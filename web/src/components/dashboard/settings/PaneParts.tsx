@@ -2,7 +2,9 @@
 
 // Shared pane parts: header with optional back, skeleton rows, the error
 // state and the underline field used by every settings form (Figma Web 09).
-import { useId, type ReactNode } from "react";
+import { Bone } from "@/components/ui/Skeleton";
+import { IconButton } from "@/components/ui/IconButton";
+import { type ReactNode } from "react";
 import clsx from "clsx";
 import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -38,19 +40,19 @@ export function PaneHeader({
       )}
     >
       {onBack ? (
-        <button
+        <IconButton
+          size="md"
           type="button"
           onClick={onBack}
           aria-label={backLabel}
           className={clsx(
-            "absolute start-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text",
-            "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+            "absolute start-3 top-[26px] shrink-0",
             "md:static md:-ms-4",
             hideBackOnWide && "min-[880px]:hidden",
           )}
         >
           <ChevronLeft size={24} aria-hidden />
-        </button>
+        </IconButton>
       ) : null}
       <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
         {title}
@@ -86,7 +88,7 @@ export function DesignerOnlyState({
         <Icon size={24} strokeWidth={1.5} />
       </span>
       <p className="text-body text-text-2 md:max-w-[320px]">{line}</p>
-      <Button kind="gradient-primary" onClick={onBecome}>
+      <Button kind="primary" onClick={onBecome}>
         {t("Become a Designer")}
       </Button>
     </div>
@@ -99,21 +101,6 @@ export function DesignerOnlyState({
  * the other money and console pages do at iPad widths.
  */
 export const PANE_FORM = "min-[880px]:max-w-[528px]";
-
-/** One skeleton block: same shimmer as Skeleton, sized by the caller. */
-export function Bone({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={clsx(
-        "relative overflow-hidden bg-border/50",
-        "after:absolute after:inset-0 after:-translate-x-full after:bg-gradient-to-r after:from-transparent after:via-white/8 after:to-transparent",
-        "after:animate-[shimmer_1.2s_linear_infinite] motion-reduce:after:animate-none",
-        className,
-      )}
-    />
-  );
-}
 
 /** Eight rows of circle, two lines and a trailing block (list loading). */
 export function ListSkeleton({
@@ -147,7 +134,7 @@ export function ListSkeleton({
 }
 
 /**
- * Settings rows loading, drawn as the loaded rows are (SectionHead, then
+ * Settings rows loading, drawn as the loaded rows are (GroupTitle, then
  * SettingsRow: 24 px icon, title and detail lines, chevron or switch), one count per
  * section. Under 744 the phone keeps its ListSkeleton.
  */
@@ -217,11 +204,11 @@ export type FormSkeletonField = "line" | "helper" | "tall";
 
 /**
  * Form loading. Under 744 the phone's field-shaped blocks; from 744 the
- * loaded form's own boxes, as LineField draws them, at the form's width and
+ * loaded form's own boxes, as Field draws them, at the form's width and
  * edge: the avatar (Edit Profile), the intro lines, each field's label line,
  * its 56 px underline (and helper line), and the submit button under them.
  */
-export function FormSkeleton({
+export function PaneFormSkeleton({
   fields = 4,
   avatar = false,
   intro = 0,
@@ -331,60 +318,10 @@ export function PaneError({
       <p className="max-w-80 text-body text-text-2">
         {t("Check your connection and try again.")}
       </p>
-      <Button
-        size="sm"
-        className="mt-2 max-md:h-12 max-md:min-w-40 max-md:px-4 max-md:text-[15px] max-md:leading-[1.5]"
-        onClick={onRetry}
-      >
+      <Button size="sm" className="mt-2" onClick={onRetry}>
         {t("Try Again")}
       </Button>
       {extra}
     </div>
   );
 }
-
-/** Underline field: small label above, value, hairline below. */
-export function LineField({
-  label,
-  helper,
-  error,
-  children,
-  className,
-}: {
-  label: string;
-  helper?: string;
-  error?: string;
-  children: (ids: { id: string; describedBy: string | undefined }) => ReactNode;
-  className?: string;
-}) {
-  const id = useId();
-  const noteId = `${id}-note`;
-  const note = error ?? helper;
-  return (
-    <div className={clsx("flex flex-col", className)}>
-      <label htmlFor={id} className="text-caption font-semibold text-text">
-        {label}
-      </label>
-      {children({ id, describedBy: note ? noteId : undefined })}
-      {note ? (
-        <p
-          id={noteId}
-          className={clsx(
-            "pt-1 text-caption",
-            error ? "text-error" : "text-text-2",
-          )}
-        >
-          {note}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-export const lineInputClass = (error?: boolean) =>
-  clsx(
-    "h-14 w-full border-0 border-b bg-transparent px-0 text-body-lg text-text outline-none",
-    "placeholder:text-text-2 transition-colors duration-120 ease-standard motion-reduce:transition-none",
-    "focus-visible:border-b-2 focus-visible:border-accent-start",
-    error ? "border-error" : "border-border",
-  );

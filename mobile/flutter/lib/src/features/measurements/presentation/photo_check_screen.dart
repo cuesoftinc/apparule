@@ -20,62 +20,74 @@ typedef _FixRow = ({int row, String title});
 /// The title of the Fix row for [code]; only the side arms case is drawn in
 /// Figma, the others follow its wording. A designer capturing for a client
 /// reads it naming [client].
-_FixRow _fixRow(QcFailCode code, CapturePose pose, String? client) {
+_FixRow _fixRow(
+  AppLocalizations l10n,
+  QcFailCode code,
+  CapturePose pose,
+  String? client,
+) {
   final who = client;
   if (who != null) {
     final named = switch (code) {
-      QcFailCode.noBody => (row: 0, title: 'We can’t see $who in the photo'),
+      QcFailCode.noBody => (row: 0, title: l10n.measureFixNamedNoBody(who)),
       QcFailCode.partialBody => (
         row: 0,
-        title: '$who’s whole body isn’t in frame',
+        title: l10n.measureFixNamedPartialBody(who),
       ),
-      QcFailCode.tooFar => (row: 0, title: '$who is too far from the camera'),
+      QcFailCode.tooFar => (row: 0, title: l10n.measureFixNamedTooFar(who)),
       QcFailCode.notMeasurable => (
         row: 2,
-        title: 'We couldn’t read $who’s measurements',
+        title: l10n.measureFixNamedNotMeasurable(who),
       ),
-      QcFailCode.notFrontal => (row: 3, title: '$who isn’t facing the camera'),
+      QcFailCode.notFrontal => (
+        row: 3,
+        title: l10n.measureFixNamedNotFrontal(who),
+      ),
       QcFailCode.armsPosition => (
         row: 3,
         title: pose == CapturePose.side
-            ? 'Arms are hiding $who’s waist line'
-            : 'Arms are too close to $who’s body',
+            ? l10n.measureFixNamedArmsSide(who)
+            : l10n.measureFixNamedArmsFront(who),
       ),
-      QcFailCode.notSideProfile => (row: 3, title: '$who isn’t turned side-on'),
+      QcFailCode.notSideProfile => (
+        row: 3,
+        title: l10n.measureFixNamedNotSide(who),
+      ),
       _ => null,
     };
     if (named != null) return named;
   }
-  return _fixRowOwn(code, pose);
+  return _fixRowOwn(l10n, code, pose);
 }
 
-_FixRow _fixRowOwn(QcFailCode code, CapturePose pose) => switch (code) {
-  QcFailCode.noBody => (row: 0, title: 'We can’t see you in the photo'),
-  QcFailCode.partialBody => (row: 0, title: 'Your whole body isn’t in frame'),
-  QcFailCode.tooFar => (row: 0, title: 'You are too far from the camera'),
-  QcFailCode.poorLighting => (row: 1, title: 'The light is too harsh or dim'),
-  QcFailCode.multipleBodies => (row: 2, title: 'More than one person in frame'),
-  QcFailCode.notMeasurable => (
-    row: 2,
-    title: 'We couldn’t read your measurements',
-  ),
-  QcFailCode.undecodableImage => (row: 3, title: 'The photo couldn’t be read'),
-  QcFailCode.lowResolution => (row: 3, title: 'The photo is too low quality'),
-  QcFailCode.blurry => (row: 3, title: 'The photo is blurry'),
-  QcFailCode.notFrontal => (row: 3, title: 'You aren’t facing the camera'),
-  QcFailCode.cameraTilt => (row: 3, title: 'The phone is tilted'),
-  QcFailCode.armsPosition => (
-    row: 3,
-    title: pose == CapturePose.side
-        ? 'Arms are hiding your waist line'
-        : 'Arms are too close to your body',
-  ),
-  QcFailCode.notSideProfile => (row: 3, title: 'You aren’t turned side-on'),
-  QcFailCode.refusedUnsafe => (
-    row: 3,
-    title: 'It didn’t pass the safety check',
-  ),
-};
+_FixRow _fixRowOwn(AppLocalizations l10n, QcFailCode code, CapturePose pose) =>
+    switch (code) {
+      QcFailCode.noBody => (row: 0, title: l10n.measureFixNoBody),
+      QcFailCode.partialBody => (row: 0, title: l10n.measureFixPartialBody),
+      QcFailCode.tooFar => (row: 0, title: l10n.measureFixTooFar),
+      QcFailCode.poorLighting => (row: 1, title: l10n.measureFixPoorLighting),
+      QcFailCode.multipleBodies => (
+        row: 2,
+        title: l10n.measureFixMultipleBodies,
+      ),
+      QcFailCode.notMeasurable => (row: 2, title: l10n.measureFixNotMeasurable),
+      QcFailCode.undecodableImage => (
+        row: 3,
+        title: l10n.measureFixUndecodable,
+      ),
+      QcFailCode.lowResolution => (row: 3, title: l10n.measureFixLowResolution),
+      QcFailCode.blurry => (row: 3, title: l10n.measureFixBlurry),
+      QcFailCode.notFrontal => (row: 3, title: l10n.measureFixNotFrontal),
+      QcFailCode.cameraTilt => (row: 3, title: l10n.measureFixCameraTilt),
+      QcFailCode.armsPosition => (
+        row: 3,
+        title: pose == CapturePose.side
+            ? l10n.measureFixArmsSide
+            : l10n.measureFixArmsFront,
+      ),
+      QcFailCode.notSideProfile => (row: 3, title: l10n.measureFixNotSide),
+      QcFailCode.refusedUnsafe => (row: 3, title: l10n.measureFixRefusedUnsafe),
+    };
 
 /// Codes the upload gateway answers before the quality check runs: nothing
 /// was checked for quality, so no row or photo is shown as passed.
@@ -85,6 +97,7 @@ bool _beforeQc(QcFailCode code) =>
 /// The guidance line under the Fix row; a gateway refusal shows the gateway's
 /// own sentence as given (flows/upload-gate.md).
 String _fixDetail(
+  AppLocalizations l10n,
   QcFailCode code,
   CapturePose pose,
   String? message,
@@ -94,20 +107,17 @@ String _fixDetail(
   final who = client != null;
   if (code == QcFailCode.armsPosition && pose == CapturePose.side) {
     return who
-        ? 'Keep their arms straight down at their sides, then retake the '
-              'side photo.'
-        : 'Keep arms straight down at your sides, then retake the side photo.';
+        ? l10n.measureDetailArmsSideClient
+        : l10n.measureDetailArmsSideOwn;
   }
   final guidance = who
       ? switch (code) {
-          QcFailCode.armsPosition => 'Keep arms slightly away from their body',
-          QcFailCode.notSideProfile => 'Turn their right side to the camera',
-          QcFailCode.notMeasurable =>
-            'We couldn’t read their measurements — retake in fitted clothes, '
-                'arms slightly away, plain background',
-          _ => code.guidanceFor(pose),
+          QcFailCode.armsPosition => l10n.measureDetailClientArmsFront,
+          QcFailCode.notSideProfile => l10n.measureDetailClientNotSide,
+          QcFailCode.notMeasurable => l10n.measureDetailClientNotMeasurable,
+          _ => code.guidanceFor(l10n, pose),
         }
-      : code.guidanceFor(pose);
+      : code.guidanceFor(l10n, pose);
   return guidance.endsWith('.') ? guidance : '$guidance.';
 }
 
@@ -154,7 +164,7 @@ class PhotoCheckView extends StatelessWidget {
     final both = code.failsBothPoses;
     final sideFails = both || pose == CapturePose.side;
     final frontFails = both || pose == CapturePose.front;
-    final fix = _fixRow(code, pose, clientName);
+    final fix = _fixRow(l10n, code, pose, clientName);
     final beforeQc = _beforeQc(code);
     final showPassed = !both && !beforeQc && pose == CapturePose.side;
     // The front table runs first: a side failure means the front passed; a
@@ -199,7 +209,7 @@ class PhotoCheckView extends StatelessWidget {
     final fixRow = AppCheckRow(
       status: AppCheckStatus.fix,
       title: fix.title,
-      detail: _fixDetail(code, pose, message, clientName),
+      detail: _fixDetail(l10n, code, pose, message, clientName),
       trailing: trailing,
     );
 

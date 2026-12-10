@@ -253,7 +253,8 @@ class CreatorFormPage extends StatelessWidget {
                                     constraints: BoxConstraints(
                                       minHeight:
                                           (box.maxHeight -
-                                                  2 * AppSpaceTokens.s16)
+                                                  AppSpaceTokens.s2 *
+                                                      AppSpaceTokens.s16)
                                               .clamp(0.0, double.infinity),
                                     ),
                                     child: IntrinsicHeight(child: fields),

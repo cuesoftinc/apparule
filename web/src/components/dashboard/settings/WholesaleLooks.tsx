@@ -3,6 +3,7 @@
 // Your Looks in Wholesale Settings (the phone app's Your Looks): each look
 // with its price per piece for buyers; a tap prices it, Remove Price takes it
 // out of the collection.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
@@ -12,7 +13,7 @@ import { useWholesaleLooks } from "@/controllers/use-trade";
 import { formatMoney, inputToMinor, minorToInput } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleLook } from "@/models/entities/trade";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { TextLine } from "./TradeParts";
 
 function LookForm({
@@ -58,42 +59,44 @@ function LookForm({
         onChange={setUnits}
         type="number"
       />
-      <Button
-        loading={looks.busy}
-        onClick={async () => {
-          const minor = inputToMinor(price, code);
-          const pieces = Number(units);
-          if (
-            minor === null ||
-            minor <= 0 ||
-            !Number.isInteger(pieces) ||
-            pieces < 1 ||
-            !/^[A-Z]{3}$/.test(code)
-          ) {
-            return setInvalid(true);
-          }
-          setInvalid(false);
-          const ok = await looks.save(look.post_id, {
-            price_minor: minor,
-            currency: code,
-            min_units: pieces,
-          });
-          if (ok) onDone();
-        }}
-      >
-        {t("pressSave")}
-      </Button>
-      {look.price_minor !== null ? (
+      <ButtonGroup fill>
         <Button
-          kind="tonal"
           loading={looks.busy}
           onClick={async () => {
-            if (await looks.remove(look.post_id)) onDone();
+            const minor = inputToMinor(price, code);
+            const pieces = Number(units);
+            if (
+              minor === null ||
+              minor <= 0 ||
+              !Number.isInteger(pieces) ||
+              pieces < 1 ||
+              !/^[A-Z]{3}$/.test(code)
+            ) {
+              return setInvalid(true);
+            }
+            setInvalid(false);
+            const ok = await looks.save(look.post_id, {
+              price_minor: minor,
+              currency: code,
+              min_units: pieces,
+            });
+            if (ok) onDone();
           }}
         >
-          {t("wholesaleLookRemove")}
+          {t("pressSave")}
         </Button>
-      ) : null}
+        {look.price_minor !== null ? (
+          <Button
+            kind="secondary"
+            loading={looks.busy}
+            onClick={async () => {
+              if (await looks.remove(look.post_id)) onDone();
+            }}
+          >
+            {t("wholesaleLookRemove")}
+          </Button>
+        ) : null}
+      </ButtonGroup>
     </div>
   );
 }
@@ -106,7 +109,7 @@ export function WholesaleLooks() {
   const items = looks.state.data;
   return (
     <div data-testid="wholesale-looks" className="flex flex-col pb-6">
-      <SectionHead>{t("wholesaleMyLooks")}</SectionHead>
+      <GroupTitle>{t("wholesaleMyLooks")}</GroupTitle>
       {items.length === 0 ? (
         <p className="px-4 text-body text-text-2">{t("wholesaleLooksEmpty")}</p>
       ) : (

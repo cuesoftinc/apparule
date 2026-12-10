@@ -41,7 +41,7 @@ START_DRAIN_SECONDS = 60.0
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, "apparule-api-segmentation")
     log.info(
         "starting",
         extra={"method": settings.measure_method, "thresholds_version": QC.version, "pose_model": settings.pose_model_path, "segmentation_model": settings.segmentation_model_path},

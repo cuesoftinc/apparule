@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -19,7 +20,7 @@ class LiveCommentRow extends StatelessWidget {
     required this.image,
     required this.text,
     this.kind = LiveCommentKind.comment,
-    this.hostLabel = 'Host',
+    this.hostLabel,
     super.key,
   });
 
@@ -27,7 +28,7 @@ class LiveCommentRow extends StatelessWidget {
   final ImageProvider<Object>? image;
   final String text;
   final LiveCommentKind kind;
-  final String hostLabel;
+  final String? hostLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +59,9 @@ class LiveCommentRow extends StatelessWidget {
                       const SizedBox(width: AppSpaceTokens.s6),
                       Container(
                         height: 18,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpaceTokens.s8,
+                        ),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: colors.violetSoft,
@@ -67,9 +70,9 @@ class LiveCommentRow extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          hostLabel,
+                          hostLabel ?? context.l10n.eventsHost,
                           style: type.caption.copyWith(
-                            color: const Color(0xFF1E2433),
+                            color: AppFixedColors.darkInk,
                           ),
                         ),
                       ),
@@ -98,7 +101,7 @@ class LiveComposer extends StatelessWidget {
     required this.onSend,
     required this.onHeart,
     this.enabled = true,
-    this.hint = 'Add a comment',
+    this.hint,
     super.key,
   });
 
@@ -106,7 +109,7 @@ class LiveComposer extends StatelessWidget {
   final ValueChanged<String> onSend;
   final VoidCallback? onHeart;
   final bool enabled;
-  final String hint;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +142,7 @@ class LiveComposer extends StatelessWidget {
                 decoration: InputDecoration(
                   isCollapsed: true,
                   border: InputBorder.none,
-                  hintText: hint,
+                  hintText: hint ?? context.l10n.liveViewerComment,
                   hintStyle: type.body.copyWith(color: colors.textOnMediaSoft),
                 ),
               ),
@@ -254,7 +257,11 @@ class _LiveReactionState extends State<LiveReaction>
     return AppTapArea(
       onPressed: widget.onPressed,
       radius: BorderRadius.circular(context.appRadii.full),
-      semanticLabel: 'React ${widget.kind.name}',
+      semanticLabel: switch (widget.kind) {
+        LiveReactionKind.heart => context.l10n.uiBReactHeart,
+        LiveReactionKind.applause => context.l10n.uiBReactApplause,
+        LiveReactionKind.fire => context.l10n.uiBReactFire,
+      },
       builder: (context, state) =>
           SizedBox.square(dimension: 44, child: Center(child: glyph)),
     );

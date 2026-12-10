@@ -6,6 +6,7 @@
 // chat" when nothing was saved, a locked composer once you are out of a group
 // or cannot message the account, the Request bar for a request sent to you,
 // and "Waiting for them to accept" after you wrote first.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
@@ -293,13 +294,13 @@ export function ChatPane({ id }: { id: string }) {
           >
             {chat.hasEarlier ? (
               <div className="flex justify-center py-2">
-                <button
+                <Pressable
                   type="button"
                   onClick={() => void chat.loadEarlier()}
                   className="rounded-pill bg-raised px-3 py-1 text-micro font-semibold text-text-2 hover:bg-hover active:bg-pressed"
                 >
                   {t("Show Earlier Messages")}
-                </button>
+                </Pressable>
               </div>
             ) : null}
             {entries.map((entry, index) => {

@@ -2,11 +2,12 @@
 
 // ReviewCard — one review: who wrote it, the stars, the words, the photos and
 // the designer's one reply; Reply for the designer, Report for anyone else.
+import { Pressable } from "@/components/ui/Pressable";
 import { Flag, MessageSquareReply } from "lucide-react";
 import type { Review } from "@/models";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatAgoPhrase } from "@/lib/format";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { Stars } from "./Stars";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -82,7 +83,7 @@ export function ReviewCard({
       {(review.can_reply && onReply) || (!review.mine && onReport) ? (
         <div className="-ms-2 flex gap-1">
           {review.can_reply && onReply ? (
-            <button
+            <Pressable
               type="button"
               className={link}
               onClick={() => onReply(review)}
@@ -90,10 +91,10 @@ export function ReviewCard({
               <MessageSquareReply size={16} aria-hidden />
 
               {t("Reply")}
-            </button>
+            </Pressable>
           ) : null}
           {!review.mine && onReport ? (
-            <button
+            <Pressable
               type="button"
               className={link}
               onClick={() => onReport(review)}
@@ -102,7 +103,7 @@ export function ReviewCard({
               <Flag size={16} aria-hidden />
 
               {t("Report")}
-            </button>
+            </Pressable>
           ) : null}
         </div>
       ) : null}

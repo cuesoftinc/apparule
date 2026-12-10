@@ -3,6 +3,7 @@
 // Small shared parts of the Messages screens: a round photo with initials
 // fallback at any size, the 8 px unread dot, the round icon control, and the
 // time labels of rows and day dividers.
+import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
 import Image from "next/image";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
@@ -83,19 +84,15 @@ export function RoundButton({
   children: ReactNode;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label">) {
   return (
-    <button
+    <IconButton
+      size="md"
       type="button"
       aria-label={label}
-      className={clsx(
-        "grid size-11 shrink-0 place-items-center rounded-pill text-text",
-        "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-        "enabled:hover:bg-hover enabled:active:bg-pressed disabled:opacity-40",
-        className,
-      )}
+      className={clsx("shrink-0", "  disabled:opacity-40", className)}
       {...rest}
     >
       {children}
-    </button>
+    </IconButton>
   );
 }
 

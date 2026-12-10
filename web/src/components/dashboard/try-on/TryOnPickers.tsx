@@ -2,6 +2,7 @@
 
 // Fabric (a designed Select) and colour (a swatch row) for Try On; picking
 // either retints the garment live.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { Select } from "@/components/ui/Select";
@@ -58,7 +59,7 @@ export function ColourPicker({
         {options.map((o) => {
           const selected = o.id === value;
           return (
-            <button
+            <Pressable
               key={o.id}
               type="button"
               role="radio"
@@ -79,7 +80,7 @@ export function ColourPicker({
               {selected ? (
                 <Check size={16} aria-hidden className="text-black/60" />
               ) : null}
-            </button>
+            </Pressable>
           );
         })}
       </div>

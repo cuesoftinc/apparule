@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -28,7 +29,7 @@ class SheetStepper {
 
 /// The Figma `overlay/modal-dim` scrim: black at 36%, behind every sheet and
 /// modal layer.
-const Color kModalDim = Color(0x5C000000);
+const Color kModalDim = AppFixedColors.modalDim;
 
 /// The Figma `size` axis: `default` (480px secondary-flow panel) / `wide`
 /// (the 896px two-column post-detail panel). On phone widths both fill the
@@ -63,7 +64,7 @@ class Sheet extends StatelessWidget {
     this.glass = false,
     this.cardWidth,
     this.compactHead = false,
-    this.bodyPadding = const EdgeInsets.all(16),
+    this.bodyPadding = const EdgeInsets.all(AppSpaceTokens.s16),
     super.key,
   });
 
@@ -111,7 +112,7 @@ class Sheet extends StatelessWidget {
     bool glass = false,
     double? cardWidth,
     bool compactHead = false,
-    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(16),
+    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(AppSpaceTokens.s16),
   }) => showBuilt<T>(
     context,
     (context) => Sheet(
@@ -248,7 +249,9 @@ class Sheet extends StatelessWidget {
                 // Figma Sheet handle row: iOS 28 high with a 36 x 5 grabber,
                 // Android a 32 x 4 drag handle with more room above.
                 Padding(
-                  padding: EdgeInsets.only(top: ios ? 11.5 : 16),
+                  padding: EdgeInsets.only(
+                    top: ios ? AppSpaceTokens.s12 : AppSpaceTokens.s16,
+                  ),
                   child: Container(
                     width: ios ? 36 : 32,
                     height: ios ? 5 : 4,
@@ -260,8 +263,8 @@ class Sheet extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                    horizontal: AppSpaceTokens.s16,
+                    vertical: AppSpaceTokens.s12,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -361,10 +364,13 @@ class _StepperHeader extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
           child: Text(
-            'Step ${stepper.current + 1} of ${stepper.steps.length} · '
-            '${stepper.steps[stepper.current]}',
+            context.l10n.uiASheetStep(
+              stepper.current + 1,
+              stepper.steps.length,
+              stepper.steps[stepper.current],
+            ),
             textAlign: TextAlign.center,
             style: typography.caption13.copyWith(color: colors.text2),
           ),
@@ -422,7 +428,9 @@ class _SheetCardState extends State<_SheetCard> {
           onVerticalDragUpdate: _update,
           onVerticalDragEnd: _end,
           child: Padding(
-            padding: EdgeInsets.only(top: sheet.compactHead ? 0 : 12),
+            padding: EdgeInsets.only(
+              top: sheet.compactHead ? 0 : AppSpaceTokens.s12,
+            ),
             child: SizedBox(
               height: 38,
               child: Center(
@@ -444,7 +452,9 @@ class _SheetCardState extends State<_SheetCard> {
             child: sheet.child,
           ),
         ),
-        SizedBox(height: sheet.compactHead ? 4 : 12),
+        SizedBox(
+          height: sheet.compactHead ? AppSpaceTokens.s4 : AppSpaceTokens.s12,
+        ),
       ],
     );
     return Padding(
@@ -567,7 +577,7 @@ class _Popover extends StatelessWidget {
         borderRadius: radius,
         boxShadow: const <BoxShadow>[
           BoxShadow(
-            color: Color(0x1F000000),
+            color: AppFixedColors.shadowSheet,
             blurRadius: 24,
             offset: Offset(0, 8),
           ),
@@ -585,7 +595,7 @@ class _Popover extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
                 child: SizedBox(
                   height: 38,
                   child: Center(
@@ -603,7 +613,7 @@ class _Popover extends StatelessWidget {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpaceTokens.s16),
                   child: child,
                 ),
               ),

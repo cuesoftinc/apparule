@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_component.dart';
 
-/// The field's ruled edge: the 52 px container's decoration.
+/// The field's box: the 48 px container's decoration.
 BoxDecoration _fieldDecoration(WidgetTester tester) {
   final box = tester.widget<Container>(
     find
@@ -23,32 +23,36 @@ void main() {
       final colors = colorsOf(brightness);
       final tag = brightness.name;
 
-      testWidgets('Default is a 52 px field ruled by a hairline ($tag)', (
-        tester,
-      ) async {
-        await pumpComponent(
+      testWidgets(
+        'Default is a 48 px boxed field with a strong hairline ($tag)',
+        (
           tester,
-          const SizedBox(
-            width: 320,
-            child: AppTextField(label: 'Height', hintText: 'Enter height'),
-          ),
-          brightness: brightness,
-        );
-        final decoration = _fieldDecoration(tester);
-        expect(decoration.color, isNull);
-        final border = decoration.border! as Border;
-        expect(border.bottom.color, colors.lineHairline);
-        expect(border.bottom.width, 1);
-        expect(border.top, BorderSide.none);
-        expect(
-          tester.getSize(find.byType(TextField)).height,
-          lessThanOrEqualTo(52),
-        );
-        expect(find.text('Height'), findsOneWidget);
-        expect(find.text('Enter height'), findsOneWidget);
-      });
+        ) async {
+          await pumpComponent(
+            tester,
+            const SizedBox(
+              width: 320,
+              child: AppTextField(label: 'Height', hintText: 'Enter height'),
+            ),
+            brightness: brightness,
+          );
+          final decoration = _fieldDecoration(tester);
+          expect(decoration.color, colors.bgSurface);
+          expect(decoration.borderRadius, isNotNull);
+          final border = decoration.border! as Border;
+          expect(border.bottom.color, colors.lineStrong);
+          expect(border.bottom.width, 1);
+          expect(border.top.color, colors.lineStrong);
+          expect(
+            tester.getSize(find.byType(TextField)).height,
+            lessThanOrEqualTo(kFieldMinHeight),
+          );
+          expect(find.text('Height'), findsOneWidget);
+          expect(find.text('Enter height'), findsOneWidget);
+        },
+      );
 
-      testWidgets('Hover strengthens the rule ($tag)', (tester) async {
+      testWidgets('Hover strengthens the edge ($tag)', (tester) async {
         await pumpComponent(
           tester,
           const SizedBox(width: 320, child: AppTextField(label: 'Height')),
@@ -56,7 +60,7 @@ void main() {
         );
         await hoverOver(tester, find.byType(TextField));
         final border = _fieldDecoration(tester).border! as Border;
-        expect(border.bottom.color, colors.lineStrong);
+        expect(border.bottom.color, colors.textSecondary);
       });
 
       testWidgets('Focus is a 2 px focus ring ($tag)', (tester) async {

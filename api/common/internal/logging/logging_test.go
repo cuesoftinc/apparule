@@ -3,55 +3,75 @@ package logging
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"testing"
 )
 
-func TestEveryLevelCarriesItsCloudLoggingSeverity(t *testing.T) {
+func decode(t *testing.T, out *bytes.Buffer) map[string]any {
+	t.Helper()
+	var rec map[string]any
+	if err := json.Unmarshal(out.Bytes(), &rec); err != nil {
+		t.Fatalf("not one JSON line: %v: %q", err, out.String())
+	}
+	return rec
+}
+
+func TestEveryLevelCarriesItsCloudLoggingSeverityAndContractFields(t *testing.T) {
 	cases := []struct {
-		level slog.Level
-		want  string
+		level          slog.Level
+		severity, text string
 	}{
-		{slog.LevelDebug, "DEBUG"},
-		{slog.LevelInfo, "INFO"},
-		{slog.LevelWarn, "WARNING"},
-		{slog.LevelError, "ERROR"},
-		{slog.LevelError + 4, "ERROR"},
+		{slog.LevelDebug, "DEBUG", "DEBUG"},
+		{slog.LevelInfo, "INFO", "INFO"},
+		{slog.LevelWarn, "WARNING", "WARN"},
+		{slog.LevelError, "ERROR", "ERROR"},
+		{slog.LevelError + 4, "ERROR", "ERROR"},
 	}
 	for _, c := range cases {
 		var out bytes.Buffer
-		New(&out, "debug").Log(t.Context(), c.level, "line", "status", 500)
-		var rec map[string]any
-		if err := json.Unmarshal(out.Bytes(), &rec); err != nil {
-			t.Fatalf("%v: not one JSON line: %v", c.level, err)
+		New(&out, "debug", ServiceCommon).Log(t.Context(), c.level, "line", "status", 500)
+		rec := decode(t, &out)
+		if rec["severity"] != c.severity || rec["SeverityText"] != c.text || rec["Body"] != "line" {
+			t.Fatalf("%v: severity %v, text %v, body %v", c.level, rec["severity"], rec["SeverityText"], rec["Body"])
 		}
-		if rec["severity"] != c.want {
-			t.Fatalf("%v: severity %v, want %s", c.level, rec["severity"], c.want)
-		}
-		for _, key := range []string{"level", "msg"} {
+		for _, key := range []string{"level", "msg", "message"} {
 			if _, ok := rec[key]; ok {
-				t.Fatalf("%v: line still carries slog's %s key: %q", c.level, key, out.String())
+				t.Fatalf("%v: line carries %s: %q", c.level, key, out.String())
 			}
 		}
-		if rec["message"] != "line" || rec["status"] != float64(500) {
-			t.Fatalf("%v: message or attributes lost: %q", c.level, out.String())
+		if rec["dd.service"] != ServiceCommon {
+			t.Fatalf("%v: dd.service %v", c.level, rec["dd.service"])
 		}
 	}
 }
 
-func TestAGroupedAttributeNamedLevelOrMsgIsLeftAlone(t *testing.T) {
+func TestAnErrorAttributeBecomesTheExceptionMessage(t *testing.T) {
 	var out bytes.Buffer
-	New(&out, "info").WithGroup("job").Info("ran", "level", "high", "msg", "kept")
-	var rec struct {
-		Severity string            `json:"severity"`
-		Message  string            `json:"message"`
-		Job      map[string]string `json:"job"`
+	New(&out, "info", ServiceCommon).Error("exiting", "error", errors.New("pool closed"))
+	attrs, _ := decode(t, &out)["Attributes"].(map[string]any)
+	if attrs["exception.message"] != "pool closed" {
+		t.Fatalf("exception.message missing: %v", attrs)
 	}
-	if err := json.Unmarshal(out.Bytes(), &rec); err != nil {
-		t.Fatal(err)
+}
+
+func TestLinesCarryTheUnifiedServiceTags(t *testing.T) {
+	t.Setenv("DD_VERSION", "sha-1a2b3c4")
+	t.Setenv("DD_ENV", "staging")
+	var out bytes.Buffer
+	New(&out, "info", ServiceLiveProvider).Info("ran")
+	rec := decode(t, &out)
+	if rec["dd.version"] != "sha-1a2b3c4" || rec["dd.env"] != "staging" || rec["dd.service"] != ServiceLiveProvider {
+		t.Fatalf("tags: %q", out.String())
 	}
-	if rec.Severity != "INFO" || rec.Message != "ran" || rec.Job["level"] != "high" || rec.Job["msg"] != "kept" {
-		t.Fatalf("grouped attribute rewritten: %q", out.String())
+}
+
+func TestLinesCarryNoReleaseWhenDDVersionIsBlank(t *testing.T) {
+	t.Setenv("DD_VERSION", " ")
+	var out bytes.Buffer
+	New(&out, "info", ServiceCommon).Info("ran")
+	if _, ok := decode(t, &out)["dd.version"]; ok {
+		t.Fatalf("dd.version present without a release: %q", out.String())
 	}
 }
 
@@ -69,7 +89,7 @@ func TestTheLevelFloorFollowsLogLevel(t *testing.T) {
 	}
 	for _, c := range cases {
 		var out bytes.Buffer
-		log := New(&out, c.env)
+		log := New(&out, c.env, ServiceCommon)
 		log.Debug("d")
 		if (out.Len() > 0) != c.debugOut {
 			t.Fatalf("LOG_LEVEL=%q: debug written %v, want %v", c.env, out.Len() > 0, c.debugOut)
@@ -82,24 +102,34 @@ func TestTheLevelFloorFollowsLogLevel(t *testing.T) {
 	}
 }
 
-func TestLinesCarryTheReleaseWhenDDVersionIsSet(t *testing.T) {
-	t.Setenv("DD_VERSION", "sha-1a2b3c4")
-	var out bytes.Buffer
-	New(&out, "info").WithGroup("job").Info("ran", "id", 7)
-	var rec map[string]any
-	if err := json.Unmarshal(out.Bytes(), &rec); err != nil {
-		t.Fatal(err)
+func TestEnvResolvesExplicitThenProject(t *testing.T) {
+	cases := []struct {
+		dd, app, project, want string
+	}{
+		{"staging", "production", "", "staging"},
+		{"", "production", "sandbox-e306a", "production"},
+		{"", "", "sandbox-e306a", "staging"},
+		{"", "", "apparule-website", "production"},
+		{"", "", "", "development"},
 	}
-	if rec["dd.version"] != "sha-1a2b3c4" {
-		t.Fatalf("dd.version missing from the top level: %q", out.String())
+	for _, c := range cases {
+		t.Setenv("DD_ENV", c.dd)
+		t.Setenv("APP_ENV", c.app)
+		t.Setenv("GOOGLE_CLOUD_PROJECT", c.project)
+		t.Setenv("GCP_PROJECT_ID", "")
+		t.Setenv("GCLOUD_PROJECT", "")
+		if got := Env(); got != c.want {
+			t.Fatalf("%+v: Env() = %q, want %q", c, got, c.want)
+		}
 	}
 }
 
-func TestLinesCarryNoReleaseWhenDDVersionIsEmpty(t *testing.T) {
-	t.Setenv("DD_VERSION", " ")
-	var out bytes.Buffer
-	New(&out, "info").Info("ran")
-	if bytes.Contains(out.Bytes(), []byte("dd.version")) {
-		t.Fatalf("dd.version present without a release: %q", out.String())
+func TestSetupInstallsTheDefaultLoggerForTheService(t *testing.T) {
+	prev := slog.Default()
+	defer slog.SetDefault(prev)
+	log, stop := Setup(ServiceLiveProvider)
+	defer stop()
+	if slog.Default() != log {
+		t.Fatal("Setup did not make its logger the process default")
 	}
 }

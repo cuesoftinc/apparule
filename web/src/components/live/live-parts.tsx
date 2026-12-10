@@ -3,6 +3,8 @@
 // Shared pieces of the live, events and fashion week screens: the section
 // head, the Live Tile, the Date Block, the Event Card and Event Row, the
 // Fashion Week Card, and the page column.
+import { LiveBadge } from "@/components/ui/StoryRing";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
@@ -97,9 +99,9 @@ export function SectionHead({
           {action}
         </Link>
       ) : onAction && action ? (
-        <button type="button" onClick={onAction} className={classes}>
+        <Pressable type="button" onClick={onAction} className={classes}>
           {action}
-        </button>
+        </Pressable>
       ) : null}
     </div>
   );
@@ -109,17 +111,6 @@ const PILL =
   "inline-flex h-6 items-center gap-1 rounded-pill px-2 text-micro font-bold text-on-media";
 
 /** The red Live badge. */
-export function LiveBadge({ className }: { className?: string }) {
-  const t = useT();
-  return (
-    <span className={clsx(PILL, "bg-live", className)}>
-      <span aria-hidden className="size-1.5 rounded-pill bg-on-media" />
-
-      {t("LIVE")}
-    </span>
-  );
-}
-
 /** The viewer count chip: an eye and the count. */
 export function ViewerCount({
   count,
@@ -154,7 +145,7 @@ type TileSource =
   | { kind: "replay"; replay: LiveReplay };
 
 /** A stream as a 3:4 tile: badge and count over the still, host and title under it. */
-export function LiveTile({ source }: { source: TileSource }) {
+export function LiveEventTile({ source }: { source: TileSource }) {
   const t = useT();
   const host =
     source.kind === "replay" ? source.replay.designer : source.stream.host;
@@ -550,13 +541,13 @@ export function FashionWeekCard({
             {viewShows}
           </span>
         ) : onShowRunways ? (
-          <button
+          <Pressable
             type="button"
             onClick={onShowRunways}
             className="inline-flex cursor-pointer items-center gap-0.5 rounded-card px-1 py-0.5 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
             {viewShows}
-          </button>
+          </Pressable>
         ) : null}
       </span>
     </>

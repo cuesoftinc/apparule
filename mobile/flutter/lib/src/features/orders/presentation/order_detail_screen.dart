@@ -6,6 +6,7 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
@@ -298,16 +299,16 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
             ),
             children: <Widget>[
               _SummaryCard(order: order),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpaceTokens.s16),
               _Timeline(order: order),
               if (order.shipping?.trackingNumber != null) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 AppSectionLabel(context.l10n.trackingHeading),
                 const SizedBox(height: AppSpaceTokens.s12),
                 TrackingTimeline(shipping: order.shipping!),
               ],
               if (needsShipping) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 ShippingSection(
                   order: order,
                   onQuote: _viewModel.quoteShipping,
@@ -325,12 +326,12 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                     OrderStatus.paid,
                     OrderStatus.inProgress,
                   }.contains(order.status)) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 const PickupAddressCard(),
               ],
               if (order.viewerRole == OrderRole.designer &&
                   order.shipping != null) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 ShippingDetails(
                   order: order,
                   onEditParcel: _shippingEditable(order)
@@ -342,7 +343,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 ),
               ],
               if (paymentState case final paymentState?) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 if (paymentState == PaymentBoxState.quoted &&
                     order.viewerRole == OrderRole.customer &&
                     order.quoteCents != null)
@@ -384,22 +385,23 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                   onAction: (_) => unawaited(_onPaymentAction(paymentState)),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpaceTokens.s16),
               _SnapshotCard(order: order),
               // D43: the decline reason / open dispute surface to the
               // counterparty (web OrderDetailView parity).
               if (order.declineReason case final reason?) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 _DeclinedNote(reason: reason, note: order.declineNote),
               ],
               if (order.dispute case final dispute?) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpaceTokens.s16),
                 _DisputeNote(key: _disputeSectionKey, dispute: dispute),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpaceTokens.s16),
               _Actions(order: order, viewModel: _viewModel),
               OrderReviewSection(order: order),
-              if (state.messages.isNotEmpty) const SizedBox(height: 8),
+              if (state.messages.isNotEmpty)
+                const SizedBox(height: AppSpaceTokens.s8),
               for (final entry in state.messages)
                 _MessageBubble(
                   entry: entry,
@@ -412,7 +414,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               // the scripted reply is held back.
               if (state.typing)
                 const Padding(
-                  padding: EdgeInsets.only(top: 12),
+                  padding: EdgeInsets.only(top: AppSpaceTokens.s12),
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TypingBubble(),
@@ -558,7 +560,9 @@ class _SummaryCard extends StatelessWidget {
                   onPressed: () => PublicProfileRoute(
                     username: counterpartyUsername,
                   ).push<void>(context),
-                  semanticLabel: 'View $counterpartyUsername profile',
+                  semanticLabel: context.l10n.feedViewProfile(
+                    counterpartyUsername,
+                  ),
                   excludeSemantics: true,
                   builder: (context, state) => Text(
                     counterparty,
@@ -829,7 +833,7 @@ class _SnapshotCard extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        humanizeMeasureName(measurement.name),
+                        humanizeMeasureName(measurement.name, context.l10n),
                         style: typography.body.copyWith(
                           color: colors.textSecondary,
                         ),

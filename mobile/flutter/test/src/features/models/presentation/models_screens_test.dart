@@ -229,6 +229,22 @@ void main() {
       });
     }
 
+    testWidgets('its stats wrap instead of overflowing at double text', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(
+        tester,
+        const ModelProfileScreen(username: 'ines.benali'),
+        _repo(),
+        size: const Size(320, 700),
+      );
+
+      expect(find.text('Walks'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a shopper sees no Book button', (tester) async {
       await _pump(
         tester,

@@ -8,6 +8,7 @@ import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
@@ -218,11 +219,11 @@ class CaptureScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpaceTokens.s4),
               Text(
-                kind.title,
+                kind.title(context.l10n),
                 style: type.display.copyWith(color: colors.textPrimary),
               ),
               Text(
-                kind.body,
+                kind.body(context.l10n),
                 style: type.body.copyWith(color: colors.textSecondary),
               ),
             ],
@@ -233,12 +234,14 @@ class CaptureScreen extends ConsumerWidget {
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
             Button(
-              label: EmptyStateKind.cameraPermission.cta!,
+              label: EmptyStateKind.cameraPermission.cta(context.l10n)!,
               expand: true,
               onPressed: _openSystemSettings,
             ),
             Button(
-              label: EmptyStateKind.cameraPermission.secondaryCta!,
+              label: EmptyStateKind.cameraPermission.secondaryCta(
+                context.l10n,
+              )!,
               kind: ButtonKind.secondary,
               expand: true,
               onPressed: () => _enterManually(context, viewModel),
@@ -1410,7 +1413,12 @@ class _DevScenarioList extends ConsumerWidget {
             (CapturePose.side, l10n.captureDevScenarioSide),
           ]) ...<Widget>[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s12,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s4,
+              ),
               child: Text(
                 header,
                 style: typography.micro12.copyWith(
@@ -1427,8 +1435,8 @@ class _DevScenarioList extends ConsumerWidget {
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+                    horizontal: AppSpaceTokens.s16,
+                    vertical: AppSpaceTokens.s10,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -1456,8 +1464,8 @@ class _DevScenarioList extends ConsumerWidget {
       ),
       AsyncError() => const SizedBox.shrink(),
       _ => const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
+        padding: EdgeInsets.all(AppSpaceTokens.s24),
+        child: Center(child: AppSpinner()),
       ),
     };
   }

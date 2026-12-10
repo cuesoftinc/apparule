@@ -36,6 +36,7 @@ from payments.movements import Movements
 from paystack import Paystack
 from storage import from_settings
 from stripe import Stripe
+from telemetry import FlushBeforeResponseEnd
 from telemetry import configure as configure_logging
 
 log = logging.getLogger("commerce")
@@ -44,7 +45,7 @@ log = logging.getLogger("commerce")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, "apparule-api-commerce")
     contract = Contract(settings.contract_dir)
     store = from_settings(settings)
     producer = Producer(settings, contract, store)
@@ -166,4 +167,6 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="apparule-api-commerce", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+# On request-based CPU a span written after the response waits for the next request: send them before the last byte.
+app.add_middleware(FlushBeforeResponseEnd)
 app.include_router(health_router)

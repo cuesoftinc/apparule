@@ -1,5 +1,7 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,7 +56,7 @@ class GuidePage extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: GuideIllustration(step: step),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpaceTokens.s24),
         GuideCopy(title: title, bullets: bullets),
       ],
     );
@@ -107,9 +109,9 @@ class GuideCopy extends StatelessWidget {
           title,
           style: typography.title20SemiBold.copyWith(color: colors.text),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpaceTokens.s12),
         for (final (index, bullet) in bullets.indexed) ...<Widget>[
-          if (index > 0) const SizedBox(height: 8),
+          if (index > 0) const SizedBox(height: AppSpaceTokens.s8),
           Text(bullet, style: typography.body14.copyWith(color: colors.text2)),
         ],
       ],
@@ -144,26 +146,34 @@ class _Illustration extends StatelessWidget {
         ),
         ...switch (step) {
           GuideStep.intro => <Widget>[
-            const _DiagramChip(
+            _DiagramChip(
               left: 241,
               top: 119,
-              label: 'Your Height',
+              label: context.l10n.measureGuideYourHeight,
             ),
           ],
           GuideStep.ready => <Widget>[
-            const _DiagramChip(left: 233, top: 39, label: 'Tie hair back'),
-            const _DiagramChip(left: 23, top: 95, label: 'Fitted clothes'),
-            const _DiagramChip(
+            _DiagramChip(
+              left: 233,
+              top: 39,
+              label: context.l10n.measureGuideTieHair,
+            ),
+            _DiagramChip(
+              left: 23,
+              top: 95,
+              label: context.l10n.measureGuideFittedClothes,
+            ),
+            _DiagramChip(
               left: 255,
               top: 195,
-              label: 'Bare feet',
+              label: context.l10n.measureGuideBareFeet,
             ),
           ],
           GuideStep.setup => <Widget>[
             _DiagramLabel(
               left: 159,
               top: 241,
-              label: '5–6 ft',
+              label: context.l10n.measureGuideHeightRange,
               color: colors.text2,
             ),
           ],
@@ -206,7 +216,10 @@ class _DiagramChip extends StatelessWidget {
       start: left,
       top: top,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s12,
+          vertical: AppSpaceTokens.s6,
+        ),
         decoration: BoxDecoration(
           color: colors.bg,
           border: Border.all(color: colors.border),

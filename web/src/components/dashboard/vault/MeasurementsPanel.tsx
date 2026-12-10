@@ -5,6 +5,10 @@
 // row per field, Save to Vault, the privacy line with Download My Data and
 // Delete All. From 744 a left-aligned section title; Help sits on the page
 // header there and on the phone header below 744.
+import { Chip } from "@/components/ui/Chip";
+import { ButtonLink } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
 import Link from "next/link";
@@ -16,7 +20,7 @@ import {
 } from "@/models/entities/measurement";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SectionTitle } from "@/components/dashboard/page-scaffold";
-import { DialogAction } from "./DialogAction";
+import { Button } from "@/components/ui/Button";
 import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
@@ -24,38 +28,6 @@ import { useT } from "@/i18n/I18nProvider";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
-
-const PILL =
-  "h-9 min-w-12 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none";
-
-export function Pill({
-  selected,
-  onClick,
-  children,
-  label,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: string;
-  label?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      aria-label={label}
-      onClick={onClick}
-      className={clsx(
-        PILL,
-        selected
-          ? "bg-accent-start/14 text-text"
-          : "text-text-2 hover:bg-border/40 active:bg-border/70",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
 
 /** The phone header: back arrow, title and Help, above the summary card. */
 export function MeasurementsHeader({
@@ -68,14 +40,15 @@ export function MeasurementsHeader({
   const t = useT();
   return (
     <header className={clsx("-mb-3 h-[54px] items-center", className)}>
-      <button
+      <IconButton
+        size="sm"
         type="button"
         onClick={onBack}
         aria-label={t("Back")}
-        className="-ms-1 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
+        className="-ms-1"
       >
         <ChevronLeft size={24} aria-hidden />
-      </button>
+      </IconButton>
       <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
         {t("Your Measurements")}
       </h1>
@@ -209,34 +182,30 @@ export function MeasurementsPanel({
           aria-label={t("Measurement set")}
           className="flex gap-1"
         >
-          <Pill
-            selected={template === "women"}
+          <Chip
+            kind={template === "women" ? "selected" : "default"}
             onClick={() => onTemplateChange("women")}
-          >
-            {t("Women")}
-          </Pill>
-          <Pill
-            selected={template === "men"}
+            label={t("Women")}
+          />
+          <Chip
+            kind={template === "men" ? "selected" : "default"}
             onClick={() => onTemplateChange("men")}
-          >
-            {t("Men")}
-          </Pill>
+            label={t("Men")}
+          />
         </div>
         <div role="group" aria-label={t("Unit")} className="flex gap-1">
-          <Pill
-            selected={system === "imperial"}
+          <Chip
+            kind={system === "imperial" ? "selected" : "default"}
             onClick={() => onSystemChange("imperial")}
-            label={t("Inches")}
-          >
-            {t("in")}
-          </Pill>
-          <Pill
-            selected={system === "metric"}
+            aria-label={t("Inches")}
+            label={t("in")}
+          />
+          <Chip
+            kind={system === "metric" ? "selected" : "default"}
             onClick={() => onSystemChange("metric")}
-            label={t("Centimetres")}
-          >
-            {t("cm")}
-          </Pill>
+            aria-label={t("Centimetres")}
+            label={t("cm")}
+          />
         </div>
       </div>
 
@@ -256,7 +225,7 @@ export function MeasurementsPanel({
           const text = valueText(m?.value_cm, system);
           return (
             <li key={metric.name} className="border-b border-border">
-              <button
+              <Pressable
                 type="button"
                 onClick={onRowClick}
                 data-testid={`measure-row-${metric.name}`}
@@ -287,23 +256,22 @@ export function MeasurementsPanel({
                   aria-hidden
                   className="shrink-0 text-text-2"
                 />
-              </button>
+              </Pressable>
             </li>
           );
         })}
       </ul>
 
-      <DialogAction
+      <Button
         kind="primary"
         disabled={!canSave}
         loading={saving}
         onClick={onSave}
         data-testid="save-to-vault"
-        size="lg"
         className="w-full"
       >
         {t("Save to Vault")}
-      </DialogAction>
+      </Button>
 
       <p className="text-caption text-text-2">
         {t(
@@ -318,12 +286,14 @@ export function MeasurementsPanel({
         >
           {t("Download My Data")}
         </Link>
-        <Link
+        <ButtonLink
+          kind="destructive"
+          size="md"
           href={ACCOUNT_DATA_HREF}
-          className="inline-flex h-10 cursor-pointer items-center rounded-card bg-error px-5 text-body font-semibold text-on-accent transition-[filter] duration-120 ease-standard hover:brightness-95 active:brightness-90 motion-reduce:transition-none"
+          className="hover:brightness-95 active:brightness-90"
         >
           {t("Delete All")}
-        </Link>
+        </ButtonLink>
       </div>
     </section>
   );

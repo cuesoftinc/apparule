@@ -41,9 +41,8 @@ Campaign campaignFromJson(Map<String, dynamic> json) {
         ? timeOf(json['starts_at'])
         : timeOf(json['created_at']),
     rejectionReasons: <String>[
-      if (status == CampaignStatus.rejected && reason != null)
-        _reasonText(reason),
-      if (review == 'rejected' && reason == null) 'The ad did not pass review',
+      if (status == CampaignStatus.rejected && reason != null) reason,
+      if (review == 'rejected' && reason == null) 'review_failed',
     ],
     placements: <AdPlacement>[
       for (final p in (json['placements'] as List<dynamic>? ?? <dynamic>[]))
@@ -79,16 +78,6 @@ AudienceDraft audienceFromJson(Object? value) {
     country: regions.isEmpty ? null : regions.first['country'] as String?,
   );
 }
-
-String _reasonText(String code) => switch (code) {
-  'not_fashion' => 'The ad is not about fashion',
-  'unsafe' => 'The ad is not safe to show',
-  'misleading' => 'The ad makes a claim it cannot keep',
-  'prohibited_product' => 'The ad is for a product we do not allow',
-  'text_policy' => 'The words in the ad break our text policy',
-  'low_quality' => 'The picture is too low quality',
-  _ => code,
-};
 
 Receipt receiptFromJson(Map<String, dynamic> json) => Receipt(
   id: json['id'] as String,

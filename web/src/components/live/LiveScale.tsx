@@ -3,6 +3,8 @@
 // Live at scale on the web: the runway's running order a viewer shops from,
 // the ticket gate, the notice a crowded room shows, the host's runway
 // controls and the highlights of an ended show.
+import { ButtonLink } from "@/components/ui/Button";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   Check,
@@ -49,7 +51,7 @@ export function LookRail({
     >
       {looks.map((look) => (
         <li key={look.id} className="shrink-0">
-          <button
+          <Pressable
             type="button"
             data-testid="live-look"
             aria-current={look.current ? "true" : undefined}
@@ -78,7 +80,7 @@ export function LookRail({
                   : (price(look) ?? tNow("Look"))}
               </span>
             </span>
-          </button>
+          </Pressable>
         </li>
       ))}
     </ul>
@@ -86,7 +88,7 @@ export function LookRail({
 }
 
 /** A look opened from the stream: Order This and the look's own page. */
-export function LookCard({
+export function LiveLookCard({
   look,
   onClose,
 }: {
@@ -120,35 +122,37 @@ export function LookCard({
             {price(look) ?? tNow("Not for sale yet")}
           </p>
         </div>
-        <button
+        <Pressable
           type="button"
           aria-label={tNow("Close look")}
           onClick={onClose}
           className="grid size-9 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
           <X size={20} aria-hidden />
-        </button>
+        </Pressable>
       </div>
       <div className="flex gap-2">
         {WEB_TRY_ON_ROUTE && look.try_on_ready ? (
           <Link
             href={tryOnHref(look.post_id)}
-            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-card border border-on-media-soft text-[15px] font-semibold transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-card border border-on-media-soft text-body font-semibold transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
           >
             {tNow("Try On")}
           </Link>
         ) : null}
         {look.orderable ? (
-          <Link
+          <ButtonLink
+            kind="primary"
+            size="md"
             href={`/p/${look.post_id}`}
-            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+            className="flex-1"
           >
             {tNow("Order This")}
-          </Link>
+          </ButtonLink>
         ) : null}
         <Link
           href={`/p/${look.post_id}`}
-          className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-card border border-on-media-soft text-[15px] font-semibold transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+          className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-card border border-on-media-soft text-body font-semibold transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
           {tNow("Open Look")}
         </Link>
@@ -222,7 +226,7 @@ export function RunwayControls({
   const { looks, showNext, clipLast } = runway;
   return (
     <>
-      <button
+      <Pressable
         type="button"
         aria-label={tNow("Show next look")}
         disabled={looks.length === 0}
@@ -230,15 +234,15 @@ export function RunwayControls({
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
       >
         <Shirt size={22} aria-hidden />
-      </button>
-      <button
+      </Pressable>
+      <Pressable
         type="button"
         aria-label={tNow("Clip the last 30 seconds")}
         onClick={() => void clipLast(30)}
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
       >
         <Scissors size={22} aria-hidden />
-      </button>
+      </Pressable>
     </>
   );
 }
@@ -343,7 +347,7 @@ export function HighlightsPanel({ id }: { id: string }) {
             ) : (
               <>
                 <Button
-                  kind="tonal"
+                  kind="secondary"
                   size="sm"
                   disabled={h.status !== "ready"}
                   onClick={() => void act(() => post(h.id))}
@@ -351,7 +355,7 @@ export function HighlightsPanel({ id }: { id: string }) {
                   {tNow("Post as Reel")}
                 </Button>
                 <Button
-                  kind="tonal"
+                  kind="secondary"
                   size="sm"
                   aria-label={tNow("Discard highlight {stamp}", {
                     stamp: stamp(h.start_s),

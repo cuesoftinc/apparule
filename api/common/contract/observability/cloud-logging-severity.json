@@ -1,0 +1,8 @@
+[
+  { "severityText": "TRACE", "severity": "DEBUG" },
+  { "severityText": "DEBUG", "severity": "DEBUG" },
+  { "severityText": "INFO", "severity": "INFO" },
+  { "severityText": "WARN", "severity": "WARNING" },
+  { "severityText": "ERROR", "severity": "ERROR" },
+  { "severityText": "FATAL", "severity": "CRITICAL" }
+]

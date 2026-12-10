@@ -197,7 +197,7 @@ export function TryOnPhoto({
               {copy.note}
             </p>
             <Button
-              kind="quiet-danger"
+              kind="quietDanger"
               size="sm"
               className="w-fit"
               onClick={() => setDeleting(true)}

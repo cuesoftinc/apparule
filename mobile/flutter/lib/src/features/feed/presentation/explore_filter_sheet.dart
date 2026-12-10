@@ -235,7 +235,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         const SizedBox(height: AppSpaceTokens.s8),
         Button(
           label: l10n.discoverFilterReset,
-          kind: ButtonKind.quiet,
+          kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => setState(
             () => _filters = ExploreFilters(currency: _currencies.firstOrNull),

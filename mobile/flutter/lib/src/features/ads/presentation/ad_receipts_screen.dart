@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -13,7 +14,6 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
-import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,7 +47,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         onBack: () => context.canPop()
             ? context.pop()
             : const AdsManagerRoute().go(context),
-        backLabel: AdsText.back,
+        backLabel: context.l10n.screenBackLabel,
         body: switch (state) {
           AsyncData(:final value) when value.isEmpty => const YouStatePicture(
             picture: YouStatePictures.looks,
@@ -57,7 +57,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
           AsyncError() => YouLoadFailed(
             picture: YouStatePictures.looks,
             message: context.l10n.copy056,
-            retryLabel: AdsText.retry,
+            retryLabel: context.l10n.screenRetry,
             onRetry: () => ref.invalidate(adsReceiptsProvider),
           ),
           _ => _loading(context),
@@ -73,7 +73,12 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
       physics: const NeverScrollableScrollPhysics(),
       padding: appScrollPadding(
         context,
-        const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
       ),
       children: const <Widget>[
         AppBone(height: 32, width: 240),
@@ -120,15 +125,11 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
   }) => LayoutBuilder(
     builder: (context, constraints) {
       final listWidth = (constraints.maxWidth * 0.42).clamp(300.0, 420.0);
-      final colors = context.appColors;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           SizedBox(width: listWidth, child: list),
-          ColoredBox(
-            color: colors.lineHairline,
-            child: const SizedBox(width: 1),
-          ),
+          const AppDivider(vertical: true),
           Expanded(child: detail),
         ],
       );
@@ -147,16 +148,19 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         ? _open
         : (shown.isEmpty ? null : shown.first);
     final list = ListView(
-      padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
       children: <Widget>[
         SizedBox(
           height: 40,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             children: <Widget>[
               AppChip(
-                label: AdsText.filterAll,
+                label: context.l10n.adsFilterAll,
                 selected: _currency == null,
                 onPressed: () => setState(() => _currency = null),
               ),
@@ -270,12 +274,17 @@ class _ReceiptBody extends StatelessWidget {
           value: formatMoney(r.amountMinor, currency: r.currency),
         ),
         AdSummaryRow(
-          label: vatLabel(r.vat),
+          label: vatLabel(context.l10n, r.vat),
           value: formatMoney(r.vat.amountMinor, currency: r.currency),
         ),
         if (reason != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              0,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+            ),
             child: Text(
               reason,
               style: type.caption.copyWith(color: colors.textSecondary),

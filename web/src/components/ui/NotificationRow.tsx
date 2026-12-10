@@ -9,6 +9,7 @@
 // Follow Back opens it. Follow Back is the outlined button of the Figma
 // Notifications masters. An unread row carries the dot only, no tint, as the
 // masters draw it; the selected row is tinted.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";
@@ -67,19 +68,19 @@ export function NotificationRow({
       )}
     >
       {onOpen ? (
-        <button
+        <Pressable
           type="button"
           onClick={onOpen}
           aria-current={selected ? "true" : undefined}
           className={bodyClass}
         >
           {body}
-        </button>
+        </Pressable>
       ) : (
         <div className={bodyClass}>{body}</div>
       )}
       {followBack ? (
-        <Button kind="quiet" size="sm" onClick={onFollowBack}>
+        <Button kind="secondary" size="sm" onClick={onFollowBack}>
           {t("Follow Back")}
         </Button>
       ) : null}

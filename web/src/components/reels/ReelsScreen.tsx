@@ -4,6 +4,7 @@
 // side Action Rail, a comments panel beside it (a bottom sheet on a phone or
 // a narrow window), Previous and Next buttons, and keyboard, wheel and swipe
 // navigation. Controllers own state; this view only composes.
+import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
   useEffect,
@@ -73,7 +74,7 @@ function Notice({
       )}
       <span className="flex-1 truncate">{notice.message}</span>
       {notice.undo ? (
-        <button
+        <Pressable
           type="button"
           onClick={() => {
             notice.undo?.();
@@ -82,10 +83,10 @@ function Notice({
           className="font-semibold text-accent-text hover:underline"
         >
           {t("Undo")}
-        </button>
+        </Pressable>
       ) : null}
       {error && notice.retry ? (
-        <button
+        <Pressable
           type="button"
           onClick={() => {
             notice.retry?.();
@@ -94,7 +95,7 @@ function Notice({
           className="font-semibold text-accent-text hover:underline"
         >
           {t("Try Again")}
-        </button>
+        </Pressable>
       ) : null}
     </div>
   );
@@ -324,7 +325,7 @@ export function ReelsScreen() {
     );
   } else if (!phone && (reels.loading || reels.error || !current)) {
     stage = (
-      <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-[16px] bg-immersive">
+      <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-2xl bg-immersive">
         {stage}
       </div>
     );

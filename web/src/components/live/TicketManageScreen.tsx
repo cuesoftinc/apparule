@@ -3,11 +3,12 @@
 // Event tickets for the host (R23): the tier editor (name, price, quantity)
 // and the sales summary. Each row is a designed
 // part, with the currency chosen in a dialog, never a native select.
+import { Pressable } from "@/components/ui/Pressable";
 import { Lock, Ticket } from "lucide-react";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsCurrencyDialog } from "@/components/ads/AdsCurrencyDialog";
-import { DialogField, LineInput } from "@/components/ads/AdsFields";
+import { DialogField, TextField } from "@/components/ui/FormFields";
 import {
   CURRENCY_NAMES,
   currencyFieldLabel,
@@ -127,8 +128,7 @@ function TierForm({
         void submit();
       }}
     >
-      <LineInput
-        valueSize="md"
+      <TextField
         label={t("Tier Name")}
         value={draft.name}
         maxLength={60}
@@ -136,16 +136,14 @@ function TierForm({
         onChange={(e) => setDraft({ ...draft, name: e.target.value })}
       />
       <DialogField
-        valueSize="md"
         label={t("Currency")}
         value={currencyFieldLabel(draft.currency)}
         onOpen={() => (draft.locked ? undefined : setPicking(true))}
-        hint={
+        helper={
           draft.locked ? t("The price is fixed once a ticket sold.") : undefined
         }
       />
-      <LineInput
-        valueSize="md"
+      <TextField
         label={t("Price")}
         inputMode="decimal"
         value={draft.price}
@@ -154,8 +152,7 @@ function TierForm({
         error={errors.price}
         onChange={(e) => setDraft({ ...draft, price: e.target.value })}
       />
-      <LineInput
-        valueSize="md"
+      <TextField
         label={t("Quantity")}
         inputMode="numeric"
         value={draft.quantity}
@@ -346,13 +343,13 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
           {sales.state.status === "error" ? (
             <p role="alert" className="text-body text-text-2">
               {t("Couldn’t load sales.")}{" "}
-              <button
+              <Pressable
                 type="button"
                 onClick={sales.reload}
                 className="cursor-pointer font-semibold text-accent-text hover:underline"
               >
                 {t("Try Again")}
-              </button>
+              </Pressable>
             </p>
           ) : null}
           <h2 className="mt-8 text-body font-semibold text-text">

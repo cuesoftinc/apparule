@@ -213,7 +213,7 @@ describe("control labels are Title Case", () => {
     const probe = [
       '<EmptyState context="vault" ctaLabel="Get measured" />',
       '{ cta: "Back to feed" }',
-      '<Button kind="tonal">\n  Go to vault\n</Button>',
+      '<Button kind="secondary">\n  Go to vault\n</Button>',
       "<button type='button'>Try again</button>",
       "<Button onClick={() => go(1)} kind={a > b ? 'x' : 'y'}>Save to vault</Button>",
       '<MenuItem label="Copy link" onSelect={copy} />',

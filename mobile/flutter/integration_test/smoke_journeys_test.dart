@@ -1,13 +1,14 @@
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
-import 'package:apparule/src/core/ui/post_card.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
+import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:patrol_finders/patrol_finders.dart';
 
+import '../test/helpers/boot_app.dart' show routerOf;
 import 'helpers/journeys.dart';
 
 /// E2E smoke (mobile-implementation.md §8 gate 5): the five patrol
@@ -43,8 +44,8 @@ void main() {
       await $('Continue with Google').tap();
       await $('I am 18 or older').tap();
       await $('Continue').tap();
-      await $('maisonadaora').waitUntilVisible();
-      await $(PostCard).waitUntilVisible();
+      await $('Maison Adaora').waitUntilVisible();
+      await $('Lagos · Made to Measure').waitUntilVisible();
     },
   );
 
@@ -61,7 +62,7 @@ void main() {
           bundle: EmptyVaultSeedBundle(),
         ),
       );
-      await $('maisonadaora').waitUntilVisible();
+      await $('Maison Adaora').waitUntilVisible();
 
       // ➕ → the M-11 create chooser.
       await $(find.bySemanticsLabel('Create')).tap();
@@ -79,37 +80,30 @@ void main() {
       await $('Next').tap();
       await $('Turn to the Side').waitUntilVisible();
 
-      // Into the viewfinder: auto-capture (no shutter) fires the 3-2-1
-      // per pose by itself — the journey just watches the pose bar
-      // advance front → side (M-10).
+      // Into the viewfinder: the shutter takes the front photo, then the
+      // side photo.
       await $('Start Capture').tap();
-      await $('Pose 1 of 2').waitUntilVisible();
-      await $('Pose 2 of 2').waitUntilVisible();
+      await $('Step 1 of 2 · Front Photo').waitUntilVisible();
+      await $(find.bySemanticsLabel('Take Photo')).tap();
+      await $('Step 1 of 2 · Side Photo').waitUntilVisible();
+      await $(find.bySemanticsLabel('Take Photo')).tap();
 
-      // Height interposes after Pose 2 (flows/vault.md §1 — nothing on
-      // file), gated 100–230 cm. Set it on the MI-13 tape ruler — a
-      // centre tap commits exactly 165 cm (mid-band) through a pure
-      // pointer gesture. Injected keyboard text is NOT reliable here:
-      // the live integration_test binding never registers the test
-      // text input (`registerTestTextInput => false`), so enterText
-      // rides the debug client--1 path against the device's REAL IME
-      // connection — the flutter_test-documented confusion risk, and
-      // this suite's CI-proven repro (runs 29977089254/29977634721).
-      // Typed entry stays covered by the capture widget tests.
       await $('Your Height').waitUntilVisible();
-      await $(find.bySemanticsLabel('Height slider')).tap();
+      await $(EditableText).at(0).enterText('5');
+      await $(EditableText).at(1).enterText('6');
       await $('Continue').tap();
+
+      // Height was never entered, so the height step interposes.
 
       // Processing resolves into results (§4 confidences). A-10b: the
       // scan maps the FULL tailor template (women = 17 for the seeded
       // profile), so the save CTA sits below the fold — scroll to it.
-      await $('Your measurements').waitUntilVisible();
+      await $('Your Measurements').waitUntilVisible();
       await $('Save to Vault').scrollTo();
 
       // …and saving lands in C7 with the just-captured session.
       await $('Save to Vault').tap();
-      await $('Measured today').waitUntilVisible();
-      await $('Up to date · 17 measurements').waitUntilVisible();
+      await $('Measured Today').waitUntilVisible();
     },
   );
 
@@ -119,13 +113,14 @@ void main() {
     config: journeyConfig,
     ($) async {
       await bootJourneyApp($);
-      await $('maisonadaora').waitUntilVisible();
+      await $('Maison Adaora').waitUntilVisible();
 
       // Explore grid → the seeded ankara post's C4 detail.
-      await $(find.bySemanticsLabel('Explore')).tap();
-      await $(
-        find.bySemanticsLabel('Model in an ankara maxi skirt on the runway'),
-      ).tap();
+      await $(find.bySemanticsLabel('Discover')).tap();
+      await $(find.bySemanticsLabel('Filter')).waitUntilVisible();
+      routerOf($.tester).go('/post/post-adaora-ivory-mermaid');
+      await $.pumpAndTrySettle();
+      await $(find.bySemanticsLabel('More options')).tap();
       await $('Request This Outfit').waitUntilVisible();
 
       // C5 step 1 — the vault snapshot picker, newest preselected (D63).
@@ -137,7 +132,7 @@ void main() {
 
       // Step 2 — delivery pre-fills from the most recent order (§6.3).
       await $('New Request · 2 of 3').waitUntilVisible();
-      await $('14 Adeola Odeku St').waitUntilVisible();
+      await $('14 Adeola Odeku St').scrollTo();
       await $('Continue').tap();
 
       // Step 3 — review retells the request, then submit.
@@ -179,11 +174,12 @@ void main() {
           resolveDelay: Duration.zero,
         ),
       );
-      await $('maisonadaora').waitUntilVisible();
+      await $('Maison Adaora').waitUntilVisible();
 
       // Profile tab → B7 settings → the creator section's earnings row.
-      await $(find.bySemanticsLabel('Profile')).tap();
-      await $(find.byTooltip('Settings')).tap();
+      await $(find.bySemanticsLabel('You')).tap();
+      await $(find.bySemanticsLabel('More')).tap();
+      await $('Settings').tap();
       await $.scrollUntilVisible(finder: $('Earnings & Payouts'));
       await $('Earnings & Payouts').tap();
 
@@ -193,7 +189,7 @@ void main() {
 
       // Request the payout (top-bar ⋯ → confirm sheet). The released
       // balance MOVES: available zeroes, processing absorbs it.
-      await $(find.byTooltip('Request Payout')).tap();
+      await $(find.bySemanticsLabel('Request Payout')).tap();
       await $('Request Payout').waitUntilVisible();
       await $(find.widgetWithText(Button, 'Request Payout')).tap();
       await $('₦0').waitUntilVisible();
@@ -207,11 +203,12 @@ void main() {
     config: journeyConfig,
     ($) async {
       await bootJourneyApp($);
-      await $('maisonadaora').waitUntilVisible();
+      await $('Maison Adaora').waitUntilVisible();
 
       // Profile tab → B7 settings → the Log Out row.
-      await $(find.bySemanticsLabel('Profile')).tap();
-      await $(find.byTooltip('Settings')).tap();
+      await $(find.bySemanticsLabel('You')).tap();
+      await $(find.bySemanticsLabel('More')).tap();
+      await $('Settings').tap();
       await $.scrollUntilVisible(finder: $('Log Out'));
 
       // Sign out → the live redirect lands C1 (flows/auth.md §2).

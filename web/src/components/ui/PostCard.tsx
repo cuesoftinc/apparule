@@ -8,6 +8,9 @@
 // repost control; Following-tab reposts add a "Reposted by" line. MI-1:
 // double-tap / double-click media → 96px heart burst + like.
 // Entity-navigation rule: surfaces pass authorHref so names are real links.
+import { ButtonLink } from "./Button";
+import { Button } from "./Button";
+import { Pressable } from "./Pressable";
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
@@ -184,14 +187,14 @@ export function PostCard({
             </span>
           </div>
         )}
-        <button
+        <Pressable
           type="button"
           aria-label={t("More options")}
           onClick={onOverflow}
           className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           <MenuGlyph />
-        </button>
+        </Pressable>
       </header>
 
       {/* The onClick is the MI-1 double-tap GESTURE zone, not a control: the
@@ -238,7 +241,7 @@ export function PostCard({
               {slide + 1}/{media.length}
             </span>
             {slide > 0 ? (
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Previous image")}
                 onClick={(e) => {
@@ -248,10 +251,10 @@ export function PostCard({
                 className="absolute start-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronLeft size={16} />
-              </button>
+              </Pressable>
             ) : null}
             {slide < media.length - 1 ? (
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Next image")}
                 onClick={(e) => {
@@ -261,7 +264,7 @@ export function PostCard({
                 className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronRight size={16} />
-              </button>
+              </Pressable>
             ) : null}
           </>
         ) : null}
@@ -321,29 +324,28 @@ export function PostCard({
           </span>
         ) : null}
         {post.try_on_ready && tryOnHref ? (
-          <Link
+          <ButtonLink
+            kind="secondary"
+            size="sm"
             href={tryOnHref}
             data-testid="try-on-action"
-            className={clsx(
-              "ms-auto flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-pill bg-accent-tint px-4 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
-            )}
+            className="ms-auto gap-1.5"
           >
             <Shirt size={14} aria-hidden />
 
             {tNow("Try On")}
-          </Link>
+          </ButtonLink>
         ) : null}
         {onRequest ? (
-          <button
+          <Button
+            kind="secondary"
+            size="sm"
             type="button"
             onClick={onRequest}
-            className={clsx(
-              post.try_on_ready && tryOnHref ? "" : "ms-auto",
-              "h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-            )}
+            className={clsx(post.try_on_ready && tryOnHref ? "" : "ms-auto")}
           >
             {t("Request This Outfit")}
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -359,13 +361,13 @@ export function PostCard({
           {!captionOpen && post.caption.length > 80 ? (
             <>
               {" "}
-              <button
+              <Pressable
                 type="button"
                 onClick={() => setCaptionOpen(true)}
                 className="cursor-pointer text-text-2"
               >
                 {t("more")}
-              </button>
+              </Pressable>
             </>
           ) : null}
         </p>
@@ -373,13 +375,13 @@ export function PostCard({
       <ModelChips models={post.model_tags} className="px-4 pt-1" />
       {post.comment_count > 0 ? (
         <div className="flex min-h-11 items-center px-4">
-          <button
+          <Pressable
             type="button"
             onClick={onComment}
             className="cursor-pointer text-micro text-text-2"
           >
             {t("View all")} {post.comment_count} {t("comments")}
-          </button>
+          </Pressable>
         </div>
       ) : null}
       <div className="px-4 pb-4">

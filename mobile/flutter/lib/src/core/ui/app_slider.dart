@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/services.dart';
@@ -135,7 +136,9 @@ class _AppSliderState extends State<AppSlider> {
                             height: 4,
                             decoration: BoxDecoration(
                               color: colors.lineHairline,
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(
+                                AppRadiusTokens.full,
+                              ),
                             ),
                           ),
                         ),
@@ -146,7 +149,9 @@ class _AppSliderState extends State<AppSlider> {
                             height: 4,
                             decoration: BoxDecoration(
                               color: colors.accentDefault,
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(
+                                AppRadiusTokens.full,
+                              ),
                             ),
                           ),
                         ),

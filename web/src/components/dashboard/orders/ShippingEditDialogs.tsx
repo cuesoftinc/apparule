@@ -3,6 +3,8 @@
 // The designer's parcel and customs editors (R48): the piece as weighed and
 // packed, and what the customs form says is inside, each field with its help.
 // The HS code picker lists the codes the API maps for each garment and fibre.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import { useEffect, useState } from "react";
 import type { CustomsItem, ShippingGarment, ShippingParcel } from "@/models";
 import { ApiError } from "@/lib/api";
@@ -11,10 +13,6 @@ import { ordersRepo } from "@/models/repositories/orders-repo";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
-import {
-  LineField,
-  lineInputClass,
-} from "@/components/dashboard/settings/PaneParts";
 import { tNow } from "@/i18n/marker";
 
 type Errors = Record<string, string>;
@@ -94,21 +92,20 @@ export function ParcelDialog({
     helper: string,
     unit: string,
   ) => (
-    <LineField label={label} helper={helper} error={errors[name]} key={name}>
+    <Field label={label} helper={helper} error={errors[name]} key={name}>
       {({ id, describedBy }) => (
         <div className="flex items-baseline gap-2">
-          <input
+          <Input
             id={id}
             aria-describedby={describedBy}
             inputMode="numeric"
             value={text[name]}
             onChange={(e) => setText({ ...text, [name]: e.target.value })}
-            className={lineInputClass()}
           />
           <span className="text-caption text-text-2">{unit}</span>
         </div>
       )}
-    </LineField>
+    </Field>
   );
 
   return (
@@ -177,14 +174,14 @@ export function ParcelDialog({
         )}
         <footer className="flex gap-2 pt-1">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
             {tNow("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             loading={busy}
@@ -274,7 +271,7 @@ export function CustomsDialog({
               className="flex flex-col gap-3"
               data-testid={`customs-item-${i}`}
             >
-              <LineField
+              <Field
                 label={tNow("Contents")}
                 helper={tNow(
                   "What is inside, in plain words, for example “Ankara cotton dress”.",
@@ -282,15 +279,14 @@ export function CustomsDialog({
                 error={errors[key("description")]}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
                     id={id}
                     aria-describedby={describedBy}
                     value={d.description}
                     onChange={(e) => patch(i, { description: e.target.value })}
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
+              </Field>
               <div className="flex flex-col gap-1">
                 <span className="text-caption font-semibold text-text">
                   {tNow("Pick an HS code")}
@@ -307,39 +303,37 @@ export function CustomsDialog({
                   placeholder={tNow("Choose by garment and fibre")}
                 />
               </div>
-              <LineField
+              <Field
                 label={tNow("HS code")}
                 helper="Six, eight or ten digits. The picker fills it; type another if the carrier asks for one."
                 error={errors[key("hs_code")]}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
                     id={id}
                     aria-describedby={describedBy}
                     inputMode="numeric"
                     value={d.hs_code}
                     onChange={(e) => patch(i, { hs_code: e.target.value })}
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
-              <LineField
+              </Field>
+              <Field
                 label={tNow("Quantity")}
                 helper={tNow("Pieces of this kind, 1 to 99.")}
                 error={errors[key("quantity")]}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
                     id={id}
                     aria-describedby={describedBy}
                     inputMode="numeric"
                     value={d.quantity}
                     onChange={(e) => patch(i, { quantity: e.target.value })}
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
-              <LineField
+              </Field>
+              <Field
                 label={tNow("Declared value ({symbol})", {
                   symbol: currencySymbol(currency),
                 })}
@@ -347,23 +341,22 @@ export function CustomsDialog({
                 error={errors[key("declared_cents")]}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
                     id={id}
                     aria-describedby={describedBy}
                     inputMode="decimal"
                     value={d.declared}
                     onChange={(e) => patch(i, { declared: e.target.value })}
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
-              <LineField
+              </Field>
+              <Field
                 label={tNow("Made in")}
                 helper={tNow("Two letter country code, for example NG.")}
                 error={errors[key("origin_country")]}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
                     id={id}
                     aria-describedby={describedBy}
                     maxLength={2}
@@ -371,10 +364,9 @@ export function CustomsDialog({
                     onChange={(e) =>
                       patch(i, { origin_country: e.target.value })
                     }
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
+              </Field>
             </fieldset>
           );
         })}
@@ -383,14 +375,14 @@ export function CustomsDialog({
         ) : null}
         <footer className="flex gap-2 pt-1">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
             {tNow("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             loading={busy}

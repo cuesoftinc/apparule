@@ -56,7 +56,7 @@ class FeedPost extends StatefulWidget {
     this.commentCount,
     this.repostCount,
     this.shareCount,
-    this.moreLabel = 'more',
+    this.moreLabel,
     this.onAuthor,
     this.onFollow,
     this.onMenu,
@@ -111,7 +111,7 @@ class FeedPost extends StatefulWidget {
   final String? commentCount;
   final String? repostCount;
   final String? shareCount;
-  final String moreLabel;
+  final String? moreLabel;
   final VoidCallback? onAuthor;
   final VoidCallback? onFollow;
   final VoidCallback? onMenu;
@@ -144,7 +144,9 @@ class _FeedPostState extends State<FeedPost> {
     final colors = context.appColors;
     final type = context.appType;
     final sponsored = widget.kind == FeedPostKind.sponsored;
-    final subtitle = sponsored ? 'Sponsored' : (widget.authorSubtitle ?? '');
+    final subtitle = sponsored
+        ? context.l10n.homeStorySponsored
+        : (widget.authorSubtitle ?? '');
     final showMedia = widget.part != FeedPostPart.details;
     final showDetails = widget.part != FeedPostPart.media;
     return ColoredBox(
@@ -269,8 +271,8 @@ class _FeedPostState extends State<FeedPost> {
       padding: const EdgeInsetsDirectional.only(
         start: AppSpaceTokens.s12,
         end: AppSpaceTokens.s4,
-        top: 2,
-        bottom: 2,
+        top: AppSpaceTokens.s2,
+        bottom: AppSpaceTokens.s2,
       ),
       child: Row(
         children: <Widget>[
@@ -315,13 +317,15 @@ class _FeedPostState extends State<FeedPost> {
             AppTapArea(
               onPressed: widget.onFollow,
               radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: 'Follow ${widget.authorName}',
+              semanticLabel: context.l10n.uiBFollowName(widget.authorName),
               builder: (context, state) => SizedBox(
                 height: 44,
                 child: Center(
                   child: Container(
                     height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s12,
+                    ),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(
@@ -330,7 +334,7 @@ class _FeedPostState extends State<FeedPost> {
                       border: Border.all(color: colors.lineHairline),
                     ),
                     child: Text(
-                      'Follow',
+                      context.l10n.reelsFollow,
                       style: type.label.copyWith(color: colors.textPrimary),
                     ),
                   ),
@@ -435,7 +439,9 @@ class _FeedPostState extends State<FeedPost> {
                     kind: MediaActionKind.like,
                     active: widget.liked,
                     onPressed: widget.onLike,
-                    semanticLabel: widget.liked ? 'Unlike' : 'Like',
+                    semanticLabel: widget.liked
+                        ? context.l10n.reelsUnlike
+                        : context.l10n.reelsLike,
                   ),
                   widget.likeCount,
                 ),
@@ -454,8 +460,8 @@ class _FeedPostState extends State<FeedPost> {
                       active: widget.reposted,
                       onPressed: widget.onRepost,
                       semanticLabel: widget.reposted
-                          ? 'Remove repost'
-                          : 'Repost',
+                          ? context.l10n.reelsRemoveRepost
+                          : context.l10n.reelsRepost,
                     ),
                     widget.repostCount,
                   ),
@@ -497,7 +503,9 @@ class _FeedPostState extends State<FeedPost> {
         kind: MediaActionKind.save,
         active: widget.saved,
         onPressed: widget.onSave,
-        semanticLabel: widget.saved ? 'Unsave' : 'Save',
+        semanticLabel: widget.saved
+            ? context.l10n.uiBUnsave
+            : context.l10n.reelsSave,
       ),
   ];
 
@@ -515,7 +523,9 @@ class _FeedPostState extends State<FeedPost> {
                   active: widget.liked,
                   count: widget.likeCount,
                   onPressed: widget.onLike,
-                  semanticLabel: widget.liked ? 'Unlike' : 'Like',
+                  semanticLabel: widget.liked
+                      ? context.l10n.reelsUnlike
+                      : context.l10n.reelsLike,
                 ),
                 MediaAction(
                   kind: MediaActionKind.comment,
@@ -529,7 +539,9 @@ class _FeedPostState extends State<FeedPost> {
                     active: widget.reposted,
                     count: widget.repostCount,
                     onPressed: widget.onRepost,
-                    semanticLabel: widget.reposted ? 'Remove repost' : 'Repost',
+                    semanticLabel: widget.reposted
+                        ? context.l10n.reelsRemoveRepost
+                        : context.l10n.reelsRepost,
                   ),
                 MediaAction(
                   kind: MediaActionKind.share,
@@ -610,7 +622,7 @@ class _FeedPostState extends State<FeedPost> {
                     text: '${widget.caption.substring(0, cut).trimRight()}… ',
                   ),
                   TextSpan(
-                    text: widget.moreLabel,
+                    text: widget.moreLabel ?? context.l10n.homeCaptionMore,
                     style: style.copyWith(color: colors.textSecondary),
                   ),
                 ],

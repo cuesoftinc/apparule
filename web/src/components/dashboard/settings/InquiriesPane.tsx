@@ -140,13 +140,17 @@ function Thread({
             {inquiry.as === "designer" ? (
               <Button
                 size="sm"
-                kind="tonal"
+                kind="secondary"
                 onClick={() => setQuoting((v) => !v)}
               >
                 {quoting ? t("inquiryQuoteOff") : t("inquiryQuote")}
               </Button>
             ) : null}
-            <Button size="sm" kind="tonal" onClick={() => void thread.close()}>
+            <Button
+              size="sm"
+              kind="secondary"
+              onClick={() => void thread.close()}
+            >
               {t("inquiryClose")}
             </Button>
           </div>

@@ -5,6 +5,7 @@
 // chips then the three bands, written with the currency's symbol, C60), City
 // chips from the designers in the results, Sort By chips; Reset and Show
 // Results at the foot. Edits stay a draft until Show Results.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { User } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -51,7 +52,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-5 pt-7">
-      <h3 className="font-sans text-[15px] font-semibold leading-[22px] text-text">
+      <h3 className="font-sans text-body font-semibold leading-[22px] text-text">
         {title}
       </h3>
       {children}
@@ -186,7 +187,7 @@ function FiltersBody({
             className="flex flex-wrap gap-x-2 gap-y-5"
           >
             {currencies.map((code) => (
-              <button
+              <Pressable
                 key={code}
                 type="button"
                 aria-label={currencyName(code)}
@@ -199,7 +200,7 @@ function FiltersBody({
                 }
               >
                 <span aria-hidden>{currencySymbol(code)}</span>
-              </button>
+              </Pressable>
             ))}
           </div>
           {draft.currency ? (
@@ -254,7 +255,7 @@ function FiltersBody({
 
       <div className="sticky -bottom-5 -mx-5 mt-8 grid grid-cols-2 gap-3 bg-bg-elev px-5 pb-5 pt-1">
         <Button
-          kind="tonal"
+          kind="secondary"
           onClick={() =>
             setDraft({ ...DEFAULT_FILTERS, currency: bandCurrency })
           }

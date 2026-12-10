@@ -65,7 +65,13 @@ export class Session {
     this.recheckTimer.unref();
     ws.on("message", (data, isBinary) => this.onMessage(data, isBinary));
     ws.on("close", () => this.dispose());
-    ws.on("error", () => this.dispose());
+    ws.on("error", (err) => {
+      this.d.log.error("socket error", {
+        error: err.message,
+        errorKind: "WebSocketError",
+      });
+      this.dispose();
+    });
   }
 
   private now() {

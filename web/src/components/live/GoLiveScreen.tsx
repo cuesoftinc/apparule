@@ -3,13 +3,14 @@
 // Go Live · Setup (LV3, pages.md D-4): the camera preview, a title, the look
 // pinned over the stream, comments on or off and Go Live. Designers aged 18
 // and over only; the preview is the browser's camera, else the host's still.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { CircleAlert, MessageSquare, Radio, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { DialogField, LineInput } from "@/components/ads/AdsFields";
+import { DialogField, TextField } from "@/components/ui/FormFields";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
@@ -71,14 +72,14 @@ function Preview() {
           camera.facing === "user" && "-scale-x-100",
         )}
       />
-      <button
+      <Pressable
         type="button"
         aria-label={t("Flip camera")}
         onClick={camera.flip}
         className="absolute bottom-3 end-3 grid size-9 cursor-pointer place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/70 active:bg-scrim motion-reduce:transition-none"
       >
         <RefreshCw size={18} aria-hidden />
-      </button>
+      </Pressable>
     </div>
   );
 }
@@ -115,7 +116,7 @@ function LookDialog({
       >
         {rows.map((row) => (
           <li key={row.id ?? "none"}>
-            <button
+            <Pressable
               type="button"
               role="radio"
               aria-checked={row.id === value}
@@ -150,7 +151,7 @@ function LookDialog({
               <span className="min-w-0 truncate text-body font-semibold text-text">
                 {row.post ? lookLabel(row.post) : t("None")}
               </span>
-            </button>
+            </Pressable>
           </li>
         ))}
       </ul>
@@ -163,7 +164,7 @@ const HELPER = N_(
 );
 
 /** Starting: the form's own rows as skeletons, row for row (LV3). */
-function FormSkeleton() {
+function PaneFormSkeleton() {
   const t = useT();
   return (
     <div
@@ -190,7 +191,7 @@ function FormSkeleton() {
           {HELPER}
         </p>
         <Button
-          kind="tonal"
+          kind="secondary"
           className="mt-6 w-full"
           disabled
           data-form-row="submit"
@@ -297,7 +298,7 @@ export function GoLiveScreen() {
     >
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
         {busy ? (
-          <FormSkeleton />
+          <PaneFormSkeleton />
         ) : (
           <form
             className={CREATOR_FORM_GRID}
@@ -329,8 +330,7 @@ export function GoLiveScreen() {
             <Preview />
             <div className="flex min-w-0 flex-col">
               <div data-form-row="title" className="mt-3 min-[900px]:mt-0">
-                <LineInput
-                  valueSize="md"
+                <TextField
                   label={t("Title")}
                   value={title}
                   maxLength={120}
@@ -347,7 +347,6 @@ export function GoLiveScreen() {
               </div>
               <div data-form-row="look" className="mt-2">
                 <DialogField
-                  valueSize="md"
                   label={t("Pinned Look")}
                   value={picked ? lookLabel(picked) : "None"}
                   onOpen={() => setPicking(true)}
@@ -355,7 +354,6 @@ export function GoLiveScreen() {
               </div>
               <div data-form-row="access" className="mt-2">
                 <DialogField
-                  valueSize="md"
                   label={tNow("Who Can Watch")}
                   value={accessLabel(access)}
                   onOpen={() => setChoosingAccess(true)}

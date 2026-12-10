@@ -1,4 +1,4 @@
-// Package logging builds the service's stdout logger.
+// Package logging builds the service's stdout logger and starts its Datadog tracer.
 package logging
 
 import (
@@ -6,20 +6,30 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+
+	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
+	"github.com/cuesoftinc/observability/go/ddlog"
+	"github.com/cuesoftinc/observability/go/env"
+	obslog "github.com/cuesoftinc/observability/go/logging"
+	"github.com/cuesoftinc/observability/go/obs"
 )
 
-// New returns a JSON logger filtered at level (LOG_LEVEL; info when unset) whose
-// lines carry Cloud Logging's severity and message in place of slog's level and msg,
-// and the release in dd.version when DD_VERSION is set.
-func New(w io.Writer, level string) *slog.Logger {
-	logger := slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{
-		Level:       ParseLevel(level),
-		ReplaceAttr: cloudLogging,
-	}))
-	if version := strings.TrimSpace(os.Getenv("DD_VERSION")); version != "" {
-		logger = logger.With("dd.version", version)
-	}
-	return logger
+// Datadog service names: one per Cloud Run service, since common's image also runs the live provider.
+const (
+	ServiceCommon       = "apparule-api-common"
+	ServiceLiveProvider = "apparule-api-live-provider"
+)
+
+// New returns a logger emitting the shared OTel record, one JSON line led by Cloud Logging's severity,
+// filtered at level (LOG_LEVEL; info when unset) and correlated to the active span.
+func New(w io.Writer, level, service string) *slog.Logger {
+	return obs.NewLogger(obslog.HandlerOptions{
+		Level:   ParseLevel(level),
+		Service: service,
+		Env:     Env(),
+		Version: Version(),
+		Writer:  w,
+	})
 }
 
 // ParseLevel reads debug, info, warn or error; anything else is info.
@@ -36,30 +46,42 @@ func ParseLevel(level string) slog.Level {
 	}
 }
 
-// Cloud Logging reads severity and message from a JSON line; a line without a severity is filed as debug.
-func cloudLogging(groups []string, a slog.Attr) slog.Attr {
-	if len(groups) > 0 {
-		return a
+// Env is development, staging or production: DD_ENV, then APP_ENV, then the GCP project; development when none says.
+func Env() string {
+	explicit := strings.TrimSpace(os.Getenv("DD_ENV"))
+	if explicit == "" {
+		explicit = strings.TrimSpace(os.Getenv("APP_ENV"))
 	}
-	switch a.Key {
-	case slog.MessageKey:
-		return slog.Attr{Key: "message", Value: a.Value}
-	case slog.LevelKey:
-		return severity(a.Value)
-	}
-	return a
+	return env.Resolve(env.Input{
+		Explicit:  explicit,
+		ProjectID: firstSet("GOOGLE_CLOUD_PROJECT", "GCP_PROJECT_ID", "GCLOUD_PROJECT"),
+	})
 }
 
-func severity(v slog.Value) slog.Attr {
-	level, _ := v.Any().(slog.Level)
-	switch {
-	case level >= slog.LevelError:
-		return slog.String("severity", "ERROR")
-	case level >= slog.LevelWarn:
-		return slog.String("severity", "WARNING")
-	case level >= slog.LevelInfo:
-		return slog.String("severity", "INFO")
-	default:
-		return slog.String("severity", "DEBUG")
+// Version is the release CI stamps as DD_VERSION; empty when unset.
+func Version() string { return strings.TrimSpace(os.Getenv("DD_VERSION")) }
+
+// Commit is the commit CI stamps as DD_GIT_COMMIT_SHA; empty when unset.
+func Commit() string { return strings.TrimSpace(os.Getenv("DD_GIT_COMMIT_SHA")) }
+
+func firstSet(names ...string) string {
+	for _, name := range names {
+		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+			return v
+		}
 	}
+	return ""
+}
+
+// Setup makes the contract logger the process default, routes the tracer's own messages through it,
+// starts the Datadog tracer for service and returns the function that flushes it.
+// A tracer that fails to start is a warning: the service runs untraced.
+func Setup(service string) (log *slog.Logger, stop func()) {
+	log = New(os.Stdout, os.Getenv("LOG_LEVEL"), service)
+	slog.SetDefault(log)
+	tracer.UseLogger(ddlog.New(log))
+	if err := obs.Init(obs.Options{Service: service, Env: Env(), Version: Version()}); err != nil {
+		log.Warn("datadog tracer init failed", "event", "dd.tracer_init_failed", "error", err)
+	}
+	return log, obs.Stop
 }

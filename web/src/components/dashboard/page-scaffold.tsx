@@ -28,6 +28,7 @@
 // panes scroll inside themselves and a pane's actions sit at its foot.
 // Lock tests: e2e/desktop-scaffold.spec.ts (PAGES lists every converted
 // route and its states) and e2e/nav-rail-centre.spec.ts.
+import { Pressable } from "@/components/ui/Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
@@ -103,7 +104,7 @@ export function PageHeader({
       )}
     >
       {arrow ? (
-        <button
+        <Pressable
           type="button"
           onClick={arrow.onBack}
           aria-label={arrow.label}
@@ -114,7 +115,7 @@ export function PageHeader({
           )}
         >
           <ChevronLeft size={24} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
       <h1 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg">
         {title}

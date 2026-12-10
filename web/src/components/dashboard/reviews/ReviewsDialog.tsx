@@ -4,6 +4,7 @@
 // count, then each review with the designer's reply, Report on the ones the
 // viewer did not write and Reply for the designer. The skeleton has the shape
 // of the loaded list.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { Star } from "lucide-react";
 import type { Review } from "@/models";
@@ -13,7 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Sheet } from "@/components/ui/Sheet";
 import { ReportDialog } from "../safety/ReportDialog";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
 import { ReplyDialog } from "./ReplyDialog";
 import { ReviewCard, ReviewCardSkeleton } from "./ReviewCard";
@@ -89,7 +90,7 @@ export function ReviewsDialog({
               </div>
               {page.next_cursor ? (
                 <Button
-                  kind="tonal"
+                  kind="secondary"
                   loading={reviews.moreBusy}
                   onClick={() => void reviews.more()}
                 >
@@ -147,7 +148,7 @@ export function ReviewsEntry({
 }) {
   const t = useT();
   return (
-    <button
+    <Pressable
       type="button"
       data-testid="reviews-entry"
       onClick={onOpen}
@@ -163,7 +164,7 @@ export function ReviewsEntry({
       ) : (
         <span className="text-text-2">{t("No Reviews Yet")}</span>
       )}
-    </button>
+    </Pressable>
   );
 }
 

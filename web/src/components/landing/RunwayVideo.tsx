@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   useCallback,
@@ -259,7 +260,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           ty("label"),
         )}
       >
-        <button
+        <Pressable
           type="button"
           data-testid="runway-play"
           aria-label={
@@ -283,7 +284,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           ) : (
             <PlayMark className="text-ln-text" />
           )}
-        </button>
+        </Pressable>
         <div
           data-testid="runway-scrub"
           role="slider"

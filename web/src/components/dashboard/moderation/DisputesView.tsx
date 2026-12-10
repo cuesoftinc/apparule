@@ -3,6 +3,7 @@
 // Staff disputes: orders under dispute with the payment held on each, and the
 // three ways support settles one — release the payout to the designer, refund
 // the shopper in full, or refund part and release the rest. Staff only.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { Shield } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -19,7 +20,7 @@ import {
   PageState,
 } from "@/components/dashboard/page-scaffold";
 import { StatePanel } from "../safety/StatePanel";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
 import { DISPUTE_REASONS } from "../orders/OrderDialogs";
 import { useT } from "@/i18n/I18nProvider";
@@ -127,7 +128,7 @@ function SettleSheet({
           className="flex flex-col gap-2"
         >
           {OPTIONS.map((option) => (
-            <button
+            <Pressable
               key={option.value}
               type="button"
               role="radio"
@@ -143,7 +144,7 @@ function SettleSheet({
                 {option.title}
               </span>
               <span className="text-caption text-text-2">{option.line}</span>
-            </button>
+            </Pressable>
           ))}
         </div>
         {outcome === "partial_refund" ? (
@@ -174,11 +175,11 @@ function SettleSheet({
           })}
         </p>
         <footer className="flex gap-2">
-          <Button kind="tonal" className="flex-1" onClick={onClose}>
+          <Button kind="secondary" className="flex-1" onClick={onClose}>
             {t("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             disabled={!valid}
@@ -249,7 +250,7 @@ function DisputeRow({
       </div>
       {dispute.order_status === undefined ||
       dispute.order_status === "disputed" ? (
-        <Button kind="tonal" onClick={onSettle} className="md:shrink-0">
+        <Button kind="secondary" onClick={onSettle} className="md:shrink-0">
           {t("Settle")}
         </Button>
       ) : (

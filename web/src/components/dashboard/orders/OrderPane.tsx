@@ -10,16 +10,14 @@
 // from sits beside it; a drill-in under the order (Details, Dispute, the
 // thread) keeps its arrow back to the order at every width, its glyph on
 // the content edge.
+import { Pressable } from "@/components/ui/Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
-import {
-  Bone,
-  OrderActionSkeleton,
-  OrderDetailSkeleton,
-} from "./OrdersSkeletons";
+import { OrderActionSkeleton, OrderDetailSkeleton } from "./OrdersSkeletons";
+import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -81,14 +79,14 @@ export function OrderPane({
         data-pane-header=""
         className="relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0"
       >
-        <button
+        <Pressable
           type="button"
           onClick={onBack}
           aria-label={backLabel}
           className={clsx(PANE_BACK, !drillIn && "min-[880px]:hidden")}
         >
           <ChevronLeft size={24} aria-hidden />
-        </button>
+        </Pressable>
         <h2 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
           {title}
         </h2>
@@ -187,7 +185,7 @@ export function OrderPaneNoAccess({
         <p className="max-w-80 text-body text-text-2">
           {t("Only the buyer and the designer can see an order.")}
         </p>
-        <Button kind="tonal" size="sm" className="mt-2" onClick={onBack}>
+        <Button kind="secondary" size="sm" className="mt-2" onClick={onBack}>
           {t("Back to Orders")}
         </Button>
       </div>

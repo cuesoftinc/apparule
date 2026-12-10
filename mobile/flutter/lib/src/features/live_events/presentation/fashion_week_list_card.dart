@@ -24,7 +24,7 @@ class FashionWeekListCard extends ConsumerWidget {
     final cover = detail?.cover ?? week.coverAsset;
     return FashionWeekCard(
       name: week.name,
-      range: liveDateRange(week.first, week.last),
+      range: liveDateRange(l10n, week.first, week.last),
       place: week.city,
       cover: livePicture(cover),
       eventsLabel: detail == null

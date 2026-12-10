@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
@@ -78,13 +79,9 @@ Future<void> showReelCommentsSheet(
       ),
     );
   }
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: kModalDim,
-    builder: (_) => Theme(
+  return Sheet.showBuilt<void>(
+    context,
+    (_) => Theme(
       data: AppTheme.dark(),
       child: ReelCommentsSheet(
         reelId: reelId,
@@ -287,8 +284,8 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                     child: StateMessage(
                       kind: StateMessageKind.empty,
                       icon: EmptyStateKind.comments.icon,
-                      title: EmptyStateKind.comments.title,
-                      body: EmptyStateKind.comments.body,
+                      title: EmptyStateKind.comments.title(context.l10n),
+                      body: EmptyStateKind.comments.body(context.l10n),
                     ),
                   ),
                   AsyncValue(hasValue: true) => _list(
@@ -515,7 +512,10 @@ class _Composer extends StatelessWidget {
     return SizedBox(
       height: 64,
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+        padding: const EdgeInsetsDirectional.only(
+          start: AppSpaceTokens.s16,
+          end: AppSpaceTokens.s8,
+        ),
         child: Row(
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
@@ -532,10 +532,12 @@ class _Composer extends StatelessWidget {
             Expanded(
               child: Container(
                 height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                ),
                 alignment: AlignmentDirectional.centerStart,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(AppRadiusTokens.full),
                   border: Border.all(color: colors.glassRim),
                 ),
                 child: TextField(

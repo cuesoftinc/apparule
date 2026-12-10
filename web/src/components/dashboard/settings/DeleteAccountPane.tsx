@@ -2,6 +2,9 @@
 
 // Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
 // The account is removed after 30 days; signing in before then cancels it.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import clsx from "clsx";
 import { useState } from "react";
 import Link from "next/link";
@@ -13,14 +16,8 @@ import { DELETE_ACCOUNT_PATH } from "@/lib/support";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
-import {
-  Bone,
-  LineField,
-  lineInputClass,
-  PaneError,
-  PaneHeader,
-  PANE_FORM,
-} from "./PaneParts";
+import { PaneError, PaneHeader, PANE_FORM } from "./PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
@@ -105,7 +102,7 @@ export function DeleteAccountView({
             onRetry={onReload}
           />
           <div className="px-4 pb-8">
-            <Button kind="quiet" className="w-full" onClick={onKeep}>
+            <Button kind="secondary" className="w-full" onClick={onKeep}>
               {t("Keep My Account")}
             </Button>
           </div>
@@ -169,18 +166,19 @@ export function DeleteAccountView({
           {/* Under 744 the actions rest at the pane foot; from 744 they sit
               12 px under the content, as every Settings form's action does. */}
           <div className="mt-auto flex flex-col gap-3 pt-10 md:mt-1 md:pt-0">
-            <Button
-              kind="destructive"
-              disabled={loading}
-              className="w-full"
-              onClick={() => setStep("confirm")}
-              data-testid="delete-my-account"
-            >
-              {t("Delete My Account")}
-            </Button>
-            <Button kind="quiet" className="w-full" onClick={onKeep}>
-              {t("Keep My Account")}
-            </Button>
+            <ButtonGroup fill>
+              <Button
+                kind="destructive"
+                disabled={loading}
+                onClick={() => setStep("confirm")}
+                data-testid="delete-my-account"
+              >
+                {t("Delete My Account")}
+              </Button>
+              <Button kind="secondary" onClick={onKeep}>
+                {t("Keep My Account")}
+              </Button>
+            </ButtonGroup>
           </div>
         </div>
       ) : (
@@ -199,7 +197,7 @@ export function DeleteAccountView({
               "Are you sure? Type DELETE below to confirm. You will be signed out everywhere.",
             )}
           </p>
-          <LineField
+          <Field
             label={t("Confirmation")}
             helper={
               failed ? undefined : t("You have 30 days to change your mind.")
@@ -209,7 +207,8 @@ export function DeleteAccountView({
             }
           >
             {({ id, describedBy }) => (
-              <input
+              <Input
+                invalid={failed}
                 id={id}
                 aria-describedby={describedBy}
                 value={typed}
@@ -221,10 +220,9 @@ export function DeleteAccountView({
                   setFailed(false);
                 }}
                 data-testid="delete-confirm-input"
-                className={lineInputClass(failed)}
               />
             )}
-          </LineField>
+          </Field>
           {deleting ? (
             <div
               role="status"
@@ -236,24 +234,20 @@ export function DeleteAccountView({
             </div>
           ) : null}
           <div className="mt-auto flex flex-col gap-3 pt-10 md:mt-0 md:pt-0">
-            <Button
-              type="submit"
-              kind="destructive"
-              disabled={!armed}
-              loading={deleting}
-              className="w-full"
-              data-testid="confirm-delete-all"
-            >
-              {t("Delete My Account")}
-            </Button>
-            <Button
-              type="button"
-              kind="quiet"
-              className="w-full"
-              onClick={onKeep}
-            >
-              {t("Keep My Account")}
-            </Button>
+            <ButtonGroup fill>
+              <Button
+                type="submit"
+                kind="destructive"
+                disabled={!armed}
+                loading={deleting}
+                data-testid="confirm-delete-all"
+              >
+                {t("Delete My Account")}
+              </Button>
+              <Button type="button" kind="secondary" onClick={onKeep}>
+                {t("Keep My Account")}
+              </Button>
+            </ButtonGroup>
           </div>
         </form>
       )}

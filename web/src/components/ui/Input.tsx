@@ -8,6 +8,7 @@ import {
   useId,
   useState,
   type InputHTMLAttributes,
+  type Ref,
   type TextareaHTMLAttributes,
 } from "react";
 import clsx from "clsx";
@@ -21,6 +22,8 @@ export type MeasureUnit = "cm" | "in";
 interface BaseProps {
   kind?: InputKind;
   error?: string;
+  /** Red border without a message (the message sits in a Field). */
+  invalid?: boolean;
   className?: string;
 }
 
@@ -31,6 +34,7 @@ export interface InputProps
   /** numeric kind: controlled unit + toggle callback (MI-13). */
   unit?: MeasureUnit;
   onUnitChange?: (unit: MeasureUnit) => void;
+  ref?: Ref<HTMLInputElement>;
   /** textarea kind uses TextareaProps instead; currency kind uses CurrencyInputProps. */
   kind?: Exclude<InputKind, "textarea" | "currency">;
   currency?: never;
@@ -46,6 +50,7 @@ export interface CurrencyInputProps
   currency: string;
   unit?: never;
   onUnitChange?: never;
+  ref?: Ref<HTMLInputElement>;
 }
 
 export interface TextareaProps
@@ -54,11 +59,18 @@ export interface TextareaProps
     Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "className"> {
   kind: "textarea";
   maxLength?: number;
+  ref?: Ref<HTMLTextAreaElement>;
+  /** Hide the 0 to max counter. */
+  counter?: boolean;
 }
 
 // Figma master (40:76): focus = 2px accent border, error = 1.5px error
 // border, disabled = 40% opacity on the whole field.
-const frame = (error: boolean, disabled: boolean, multiline = false) =>
+export const fieldFrame = (
+  error: boolean,
+  disabled: boolean,
+  multiline = false,
+) =>
   clsx(
     "flex rounded-card bg-bg-elev px-3 transition-colors duration-120 ease-standard",
     multiline ? "flex-col items-start gap-2 py-3" : "h-11 items-center gap-2",
@@ -69,7 +81,8 @@ const frame = (error: boolean, disabled: boolean, multiline = false) =>
 
 export function Input(props: InputProps | CurrencyInputProps | TextareaProps) {
   const errorId = useId();
-  const { kind = "text", error, className } = props;
+  const { kind = "text", error, invalid, className } = props;
+  const bad = !!error || !!invalid;
 
   if (props.kind === "textarea") {
     // omit the wrapper-level props from what reaches the <textarea>
@@ -77,7 +90,9 @@ export function Input(props: InputProps | CurrencyInputProps | TextareaProps) {
     const {
       kind: _kind,
       error: _error,
+      invalid: _invalid,
       className: _cn,
+      counter = true,
       maxLength = 500,
       ...rest
     } = props;
@@ -88,23 +103,25 @@ export function Input(props: InputProps | CurrencyInputProps | TextareaProps) {
         className={clsx("flex flex-col gap-1", className)}
         data-kind="textarea"
       >
-        <div className={frame(!!error, !!rest.disabled, true)}>
+        <div className={fieldFrame(bad, !!rest.disabled, true)}>
           <textarea
             rows={3}
             maxLength={maxLength}
-            aria-invalid={error ? true : undefined}
+            aria-invalid={bad ? true : undefined}
             aria-describedby={error ? errorId : undefined}
             className="min-h-16 w-full resize-y bg-transparent text-body text-text outline-none placeholder:text-text-2"
             {...rest}
           />
           {/* Figma master: counter sits inside the field, bottom-right. */}
-          <div className="flex w-full justify-end text-micro">
-            <span
-              className={clsx("tnum", error ? "text-error" : "text-text-2")}
-            >
-              {length}/{maxLength}
-            </span>
-          </div>
+          {counter ? (
+            <div className="flex w-full justify-end text-micro">
+              <span
+                className={clsx("tnum", bad ? "text-error" : "text-text-2")}
+              >
+                {length}/{maxLength}
+              </span>
+            </div>
+          ) : null}
         </div>
         {error ? (
           <span id={errorId} className="text-caption text-error">
@@ -120,6 +137,7 @@ export function Input(props: InputProps | CurrencyInputProps | TextareaProps) {
   const {
     kind: _kind,
     error: _error,
+    invalid: _invalid,
     className: _cn,
     unit,
     onUnitChange,
@@ -131,7 +149,7 @@ export function Input(props: InputProps | CurrencyInputProps | TextareaProps) {
 
   return (
     <div className={clsx("flex flex-col gap-1", className)} data-kind={kind}>
-      <div className={frame(!!error, !!disabled)}>
+      <div className={fieldFrame(bad, !!disabled)}>
         {kind === "search" ? (
           <Search size={18} className="shrink-0 text-text-2" aria-hidden />
         ) : null}
@@ -152,7 +170,7 @@ export function Input(props: InputProps | CurrencyInputProps | TextareaProps) {
             kind === "numeric" || kind === "currency" ? "decimal" : undefined
           }
           disabled={disabled}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={bad ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           className={clsx(
             "w-full bg-transparent text-body text-text outline-none placeholder:text-text-2",
@@ -202,7 +220,7 @@ function UnitToggle({
         setTimeout(() => setFlipping(false), 200);
       }}
       className={clsx(
-        "flex shrink-0 items-center gap-[2px] rounded-pill bg-border p-[2px]",
+        "flex shrink-0 items-center gap-0.5 rounded-pill bg-border p-0.5",
         "transition-transform duration-200 ease-standard [transform-style:preserve-3d]",
         flipping && "[transform:rotateX(360deg)]",
         "motion-reduce:transition-none motion-reduce:[transform:none]",
@@ -212,7 +230,7 @@ function UnitToggle({
         <span
           key={u}
           className={clsx(
-            "rounded-pill px-2 py-[2px] text-micro font-semibold",
+            "rounded-pill px-2 py-0.5 text-micro font-semibold",
             u === unit ? "bg-text text-bg" : "text-text-2",
           )}
         >
@@ -220,5 +238,86 @@ function UnitToggle({
         </span>
       ))}
     </button>
+  );
+}
+
+/** BareInput — the field inside a bespoke bar (composer, search bar): the
+ * same type as Input, no frame; the bar owns the box. */
+export function BareInput({
+  className,
+  type = "text",
+  ...rest
+}: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
+  return (
+    <input
+      type={type}
+      className={clsx(
+        "min-w-0 text-body text-text outline-none placeholder:text-text-2 disabled:cursor-not-allowed",
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+/** MediaInput — BareInput for text over a photograph. */
+export function MediaInput({
+  className,
+  type = "text",
+  ...rest
+}: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
+  return (
+    <input
+      type={type}
+      className={clsx(
+        "min-w-0 text-body text-on-media outline-none placeholder:text-on-media-soft disabled:cursor-not-allowed",
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+/** FileInput — the hidden native file picker behind a Button or Pressable. */
+export function FileInput({
+  className,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  ref?: Ref<HTMLInputElement>;
+}) {
+  return <input type="file" className={clsx("hidden", className)} {...rest} />;
+}
+
+/** RangeInput — the slider (accent track). */
+export function RangeInput({
+  className,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  ref?: Ref<HTMLInputElement>;
+}) {
+  return (
+    <input
+      type="range"
+      className={clsx("w-full cursor-pointer accent-accent", className)}
+      {...rest}
+    />
+  );
+}
+
+/** BareTextarea — BareInput's multi-line twin. */
+export function BareTextarea({
+  className,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  ref?: Ref<HTMLTextAreaElement>;
+}) {
+  return (
+    <textarea
+      className={clsx(
+        "min-w-0 resize-none text-body text-text outline-none placeholder:text-text-2 disabled:cursor-not-allowed",
+        className,
+      )}
+      {...rest}
+    />
   );
 }

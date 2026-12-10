@@ -3,21 +3,7 @@
 // Loading layouts that mirror the loaded Orders panes (Figma Web 06).
 import clsx from "clsx";
 import { useT } from "@/i18n/I18nProvider";
-
-/** One skeleton block in the Figma skeleton grey, with the shared shimmer. */
-function Bone({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={clsx(
-        "relative overflow-hidden bg-border",
-        "after:absolute after:inset-0 after:-translate-x-full after:bg-gradient-to-r after:from-transparent after:via-white/8 after:to-transparent",
-        "after:animate-[shimmer_1.2s_linear_infinite] motion-reduce:after:animate-none",
-        className,
-      )}
-    />
-  );
-}
+import { Bone } from "@/components/ui/Skeleton";
 
 /** One card as RequestCard draws it: the 64 px picture and three lines. */
 function CardBone({ widths }: { widths: [string, string, string] }) {
@@ -55,8 +41,6 @@ export function OrdersListSkeleton() {
     </div>
   );
 }
-
-export { Bone };
 
 /** A text line's box at its line height, holding a bone of the given width. */
 function LineBone({ line, bone }: { line: string; bone: string }) {

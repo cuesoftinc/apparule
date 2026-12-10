@@ -4,6 +4,7 @@
 // trailing: Follow (gradient) / Following (quiet) / none. MI-7: Follow
 // morphs 150ms to quiet "Following"; unfollow only via confirm (the view
 // opens the confirm sheet — this row never unfollows directly).
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { Avatar } from "./Avatar";
 import { useT } from "@/i18n/I18nProvider";
@@ -48,7 +49,7 @@ export function UserRow({
       data-trailing={trailing}
       className={clsx("flex w-full items-center gap-3 py-2", className)}
     >
-      <button
+      <Pressable
         type="button"
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-center gap-3 text-start"
@@ -69,9 +70,9 @@ export function UserRow({
             </span>
           ) : null}
         </span>
-      </button>
+      </Pressable>
       {trailing === "follow" ? (
-        <button
+        <Pressable
           type="button"
           onClick={onFollow}
           className={clsx(
@@ -80,9 +81,9 @@ export function UserRow({
           )}
         >
           {t("Follow")}
-        </button>
+        </Pressable>
       ) : trailing === "following" ? (
-        <button
+        <Pressable
           type="button"
           onClick={onFollowingTap}
           className={clsx(
@@ -91,7 +92,7 @@ export function UserRow({
           )}
         >
           {t("Following")}
-        </button>
+        </Pressable>
       ) : null}
     </div>
   );

@@ -2,6 +2,7 @@
 
 // AD8 · Audience: who sees the ad. Everyone, followers or people with an
 // interest in the picked styles, in one country and an age range.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -16,10 +17,10 @@ import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
 import type { AdAudienceKind } from "@/models/entities/ads";
 import { AdsContinue } from "./AdsContinue";
-import { FieldShell } from "./AdsFields";
+import { FormRow } from "@/components/ui/FormRow";
 import { AdsStepFrame } from "./AdsStepFrame";
-import { Bone } from "./AdsSkeleton";
-import { ChoiceChip } from "./ChoiceChip";
+import { Bone } from "@/components/ui/Skeleton";
+import { Chip } from "@/components/ui/Chip";
 import { formatReach } from "./ads-format";
 import { stepHref } from "./StepRail";
 import { useT } from "@/i18n/I18nProvider";
@@ -82,7 +83,7 @@ export function AudienceStep() {
           {KINDS.map((k) => {
             const selected = draft.audienceKind === k.kind;
             return (
-              <button
+              <Pressable
                 key={k.kind}
                 type="button"
                 role="radio"
@@ -107,7 +108,7 @@ export function AudienceStep() {
                   </span>
                   <span className="text-caption text-text-2">{k.body}</span>
                 </span>
-              </button>
+              </Pressable>
             );
           })}
         </div>
@@ -118,10 +119,10 @@ export function AudienceStep() {
             className="mt-3 flex flex-wrap gap-2"
           >
             {STYLE_TAGS.map((tag) => (
-              <ChoiceChip
+              <Chip
                 key={tag}
                 label={tag}
-                selected={draft.styleTags.includes(tag)}
+                kind={draft.styleTags.includes(tag) ? "selected" : "default"}
                 onClick={() => toggleTag(tag)}
               />
             ))}
@@ -133,9 +134,8 @@ export function AudienceStep() {
           </p>
         ) : null}
         <div className="mt-3 grid grid-cols-2 gap-x-1">
-          <FieldShell label={t("Location")}>
+          <FormRow label={t("Location")}>
             <Select
-              variant="line"
               aria-label={t("Location")}
               options={[
                 { value: EVERYWHERE, label: N_("Everywhere") },
@@ -146,10 +146,9 @@ export function AudienceStep() {
                 update({ country: v === EVERYWHERE ? "" : v })
               }
             />
-          </FieldShell>
-          <FieldShell label={t("Age Range")}>
+          </FormRow>
+          <FormRow label={t("Age Range")}>
             <Select
-              variant="line"
               aria-label={t("Age Range")}
               options={AGE_RANGES.map((a) => ({
                 value: a.value,
@@ -158,7 +157,7 @@ export function AudienceStep() {
               value={draft.ageRange}
               onValueChange={(v) => update({ ageRange: v })}
             />
-          </FieldShell>
+          </FormRow>
         </div>
         <div
           className="mt-3 flex items-center gap-3 border-b border-border px-3 pb-3"

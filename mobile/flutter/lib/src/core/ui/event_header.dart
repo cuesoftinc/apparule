@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -20,9 +21,9 @@ class EventHeader extends StatelessWidget {
     this.cover,
     this.goingLabel,
     this.onBack,
-    this.backLabel = 'Back',
+    this.backLabel,
     this.onMore,
-    this.moreLabel = 'More',
+    this.moreLabel,
     super.key,
   });
 
@@ -37,11 +38,11 @@ class EventHeader extends StatelessWidget {
   final String? goingLabel;
   final ImageProvider<Object>? cover;
   final VoidCallback? onBack;
-  final String backLabel;
+  final String? backLabel;
 
   /// The ⋯ control over the cover's right edge (Report); none when null.
   final VoidCallback? onMore;
-  final String moreLabel;
+  final String? moreLabel;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -84,17 +85,17 @@ class EventCover extends StatelessWidget {
   const EventCover({
     this.cover,
     this.onBack,
-    this.backLabel = 'Back',
+    this.backLabel,
     this.onMore,
-    this.moreLabel = 'More',
+    this.moreLabel,
     super.key,
   });
 
   final ImageProvider<Object>? cover;
   final VoidCallback? onBack;
-  final String backLabel;
+  final String? backLabel;
   final VoidCallback? onMore;
-  final String moreLabel;
+  final String? moreLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -117,11 +118,11 @@ class EventCover extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: Semantics(
                 button: true,
-                label: backLabel,
+                label: backLabel ?? context.l10n.screenBackLabel,
                 child: AppTapArea(
                   onPressed: onBack,
                   radius: BorderRadius.circular(context.appRadii.full),
-                  semanticLabel: backLabel,
+                  semanticLabel: backLabel ?? context.l10n.screenBackLabel,
                   builder: (context, state) => SizedBox(
                     width: 44,
                     height: 44,
@@ -145,7 +146,7 @@ class EventCover extends StatelessWidget {
               child: AppTapArea(
                 onPressed: onMore,
                 radius: BorderRadius.circular(context.appRadii.full),
-                semanticLabel: moreLabel,
+                semanticLabel: moreLabel ?? context.l10n.uiAMore,
                 builder: (context, state) => SizedBox(
                   width: 44,
                   height: 44,

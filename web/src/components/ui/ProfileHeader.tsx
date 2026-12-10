@@ -10,6 +10,8 @@
 // grows to 120 px at the left and everything else stacks beside it, left
 // aligned: the stats in one row ("126 Looks"), the name, bio and meta, then
 // the buttons at their own width.
+import { Button } from "./Button";
+import { Pressable } from "./Pressable";
 import { translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
 import { MapPin, Ruler } from "lucide-react";
@@ -51,23 +53,17 @@ export interface ProfileHeaderProps {
 function ActionButton({ action }: { action: ProfileAction }) {
   const accent = action.tone === "accent";
   return (
-    <button
+    <Button
+      kind={accent ? "primary" : "secondary"}
+      size="md"
       type="button"
       onClick={action.onClick}
       disabled={action.disabled}
       data-tone={action.tone ?? "soft"}
-      className={clsx(
-        "h-11 min-w-11 flex-1 cursor-pointer whitespace-nowrap rounded-card px-5 text-[15px] font-bold leading-5 md:min-w-[160px] md:flex-none md:px-6",
-        "transition-[background-color,transform] duration-120 ease-standard motion-reduce:transition-none",
-        "enabled:active:scale-[0.98] motion-reduce:enabled:active:scale-100",
-        accent
-          ? "bg-accent text-on-accent enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed"
-          : "bg-raised text-text enabled:hover:bg-hover enabled:active:bg-pressed",
-        "disabled:cursor-not-allowed disabled:text-text-2",
-      )}
+      className="flex-1 md:min-w-40 md:flex-none"
     >
       {action.label}
-    </button>
+    </Button>
   );
 }
 
@@ -108,14 +104,14 @@ export function ProfileHeader({
     >
       <div className="flex items-center gap-5 md:contents">
         {onAvatar ? (
-          <button
+          <Pressable
             type="button"
             aria-label={t("Add to your story")}
             onClick={onAvatar}
             className="cursor-pointer self-start rounded-pill transition-opacity duration-120 ease-standard hover:opacity-90 active:opacity-80 motion-reduce:transition-none md:row-span-3"
           >
             <StoryRing kind={ring} name={name} src={avatarSrc} wide />
-          </button>
+          </Pressable>
         ) : (
           <StoryRing
             kind={ring}
@@ -129,7 +125,7 @@ export function ProfileHeader({
           {stats.map((stat) => (
             <li key={stat.label} className="min-w-0 flex-1 md:flex-none">
               {stat.onClick ? (
-                <button
+                <Pressable
                   type="button"
                   data-testid={`stat-${stat.label.toLowerCase()}`}
                   onClick={stat.onClick}
@@ -137,7 +133,7 @@ export function ProfileHeader({
                   className="flex h-11 w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-card transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:flex-row md:items-baseline md:gap-1.5 md:px-3"
                 >
                   <StatBody stat={stat} />
-                </button>
+                </Pressable>
               ) : (
                 <div
                   data-testid={`stat-${stat.label.toLowerCase()}`}

@@ -1,5 +1,5 @@
 {
-  "name": "apparule",
+  "name": "apparule-website",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,9 +7,9 @@
     "predev": "npm run generate:openapi",
     "dev": "next dev",
     "prebuild": "npm run generate:openapi",
-    "build": "next build",
+    "build": "next build && observability-upload-sourcemaps --service $npm_package_name --path .next/static --minified-path-prefix /_next/static --remove-after-upload",
     "start": "next start",
-    "lint": "npm run prettier:check && npm run eslint && npm run check:boundaries && npm run check:currency && npm run check:account-contract && npm run check:i18n",
+    "lint": "npm run prettier:check && npm run eslint && npm run check:boundaries && npm run check:currency && npm run check:account-contract && npm run check:i18n && npm run check:ui-standard && npm run check:observability",
     "lint:fix": "npm run eslint:fix && npm run prettier:fix",
     "prettier:cli": "prettier \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
     "prettier:check": "npm run prettier:cli -- -l",
@@ -24,13 +24,19 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "check:i18n": "node scripts/check-i18n-literals.mjs"
+    "check:i18n": "node scripts/check-i18n-literals.mjs",
+    "check:ui-standard": "node scripts/check-ui-standard.mjs",
+    "check:observability": "observability-check nextjs"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cuesoftinc/apparule"
   },
   "dependencies": {
+    "@cuesoftinc/observability-react": "2.25.0",
+    "@datadog/browser-logs": "7.14.0",
+    "@datadog/browser-rum": "7.14.0",
+    "@datadog/browser-rum-nextjs": "7.14.0",
     "@radix-ui/react-dialog": "^1.3.1",
     "@radix-ui/react-popover": "^1.3.1",
     "@radix-ui/react-select": "^2.4.1",

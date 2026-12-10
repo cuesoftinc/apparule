@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -229,7 +230,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     if (picked == null || !mounted) return;
     if (isVideoPath(picked.url)) {
       if (!_videoOn) {
-        showAppToast(context, Capability.uploadsVideo.unavailableTitle);
+        showAppToast(
+          context,
+          Capability.uploadsVideo.unavailableTitle(context.l10n),
+        );
         return;
       }
       final length = await clipLength(picked.url);
@@ -400,7 +404,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     final story = StoryCard.of(context);
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.black,
+      backgroundColor: AppFixedColors.mediaBlack,
       body: StoryGround(
         child: Builder(
           builder: (context) {
@@ -689,7 +693,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         ref.watch(signedInViewerProvider).value?.canPostToEveryone ?? false;
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.black,
+      backgroundColor: AppFixedColors.mediaBlack,
       body: StoryGround(
         child: Builder(
           builder: (context) {
@@ -827,7 +831,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   end: 12,
                   top: top + 8,
                   child: Column(
-                    spacing: 28,
+                    spacing: AppSpaceTokens.s28,
                     children: <Widget>[
                       CreatorTool(
                         spec: CreatorToolSpec(
@@ -937,7 +941,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             );
             final card = layout.card;
             final tools = Column(
-              spacing: 28,
+              spacing: AppSpaceTokens.s28,
               children: <Widget>[
                 CreatorTool(
                   spec: CreatorToolSpec(
@@ -1275,7 +1279,12 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       onBack: () => setState(_backToEdit),
       actions: <Widget>[action],
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s40,
+          AppSpaceTokens.s16,
+          0,
+        ),
         child: Column(
           children: <Widget>[
             Center(
@@ -1287,9 +1296,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 child: clipOnly ? ClipPreview(path: _path!) : null,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpaceTokens.s24),
             card,
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpaceTokens.s16),
             note(TextAlign.center),
           ],
         ),
@@ -1401,7 +1410,7 @@ class _AudienceChip extends StatelessWidget {
           heightFactor: 1,
           child: Container(
             height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s12),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: colors.accentDefault,

@@ -5,6 +5,8 @@
 // tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
 // The banks are the API's for the profile's own country: with no country the
 // pane asks for one, and where payouts do not reach yet it says so.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import { activeLocale } from "@/i18n/active";
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
@@ -22,15 +24,13 @@ import { useToasts } from "../toast-context";
 import type { PayoutBanks } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import {
-  Bone,
   DesignerOnlyState,
-  FormSkeleton,
-  LineField,
-  lineInputClass,
+  PaneFormSkeleton,
   PANE_FORM,
   PaneError,
   PaneHeader,
 } from "./PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
@@ -71,7 +71,7 @@ function Unavailable({
       <p className="text-body-lg font-semibold text-text">{title}</p>
       <p className="text-body text-text-2">{body}</p>
       {action ? (
-        <Button kind="gradient-primary" onClick={action.onClick}>
+        <Button kind="primary" onClick={action.onClick}>
           {action.label}
         </Button>
       ) : null}
@@ -224,7 +224,7 @@ export function PayoutAccountPane() {
           {t("Payout details can't be added to this account.")}
         </div>
       ) : where.phase === "loading" ? (
-        <FormSkeleton intro={2} fields={["line", "helper"]} />
+        <PaneFormSkeleton intro={2} fields={["line", "helper"]} />
       ) : where.phase === "failed" ? (
         <PaneError
           title={t("Your banks couldn’t be loaded")}
@@ -275,10 +275,9 @@ export function PayoutAccountPane() {
                       "Payouts go to a bank account in your verified name. We check it with Paystack.",
                     )}
               </p>
-              <LineField label={t("Bank")}>
+              <Field label={t("Bank")}>
                 {() => (
                   <Select
-                    variant="line"
                     aria-label={t("Bank")}
                     options={options}
                     value={bankCode}
@@ -286,13 +285,13 @@ export function PayoutAccountPane() {
                     onValueChange={(v) => edit(() => setPicked(v))}
                   />
                 )}
-              </LineField>
-              <LineField
+              </Field>
+              <Field
                 label={t("Account Number")}
                 helper={digits.length === 0 ? t("10 digits") : undefined}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
                     id={id}
                     aria-describedby={describedBy}
                     inputMode="numeric"
@@ -302,10 +301,9 @@ export function PayoutAccountPane() {
                     onChange={(e) =>
                       edit(() => setAccountNumber(e.target.value))
                     }
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
+              </Field>
 
               {resolution.phase === "resolved" ? (
                 <div
@@ -342,7 +340,7 @@ export function PayoutAccountPane() {
             <Button
               key="try-again"
               type="button"
-              kind="gradient-primary"
+              kind="primary"
               onClick={payout.reset}
               className="w-full"
             >
@@ -352,7 +350,7 @@ export function PayoutAccountPane() {
             <Button
               key="confirm"
               type="submit"
-              kind="gradient-primary"
+              kind="primary"
               loading={payout.attaching}
               className="w-full"
             >
@@ -362,7 +360,7 @@ export function PayoutAccountPane() {
             <Button
               key="continue"
               type="submit"
-              kind={ready ? "gradient-primary" : "quiet"}
+              kind={ready ? "primary" : "secondary"}
               disabled={!ready}
               loading={resolution.phase === "resolving"}
               className={clsx(

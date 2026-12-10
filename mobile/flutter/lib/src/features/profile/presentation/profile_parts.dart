@@ -88,7 +88,10 @@ class YouShortcuts extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final pills = <(String, VoidCallback)>[
-      (l10n.youShortcutOrders, () => const OrdersRoute().go(context)),
+      (
+        l10n.youShortcutOrders,
+        () => unawaited(const OrdersRoute().push<void>(context)),
+      ),
       if (!designer) (l10n.youShortcutSaved, onSaved),
       (
         l10n.youShortcutVault,

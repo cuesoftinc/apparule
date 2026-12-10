@@ -12,7 +12,7 @@ import { Calendar } from "lucide-react";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
-import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { WeekPictureStrip } from "./WeekPictureStrip";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useFashionWeek, useFashionWeeks } from "@/controllers/use-events";
@@ -21,7 +21,7 @@ import type { FashionWeek } from "@/models/entities/live";
 import {
   EventRow,
   FashionWeekCard,
-  LiveTile,
+  LiveEventTile,
   SectionHead,
   TileGrid,
   FashionWeekCardSkeleton,
@@ -87,13 +87,13 @@ function Chips({
       className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {filtersOf(weeks).map((f) => (
-        <ChoiceChip
+        <Chip
           key={typeof f.key === "string" ? f.key : `country:${f.key.country}`}
           label={f.label}
           aria-disabled={disabled || undefined}
           tabIndex={disabled ? -1 : undefined}
           className={disabled ? "pointer-events-none" : undefined}
-          selected={sameFilter(filter, f.key)}
+          kind={sameFilter(filter, f.key) ? "selected" : "default"}
           onClick={() => onChange(f.key)}
         />
       ))}
@@ -224,14 +224,14 @@ function WeekPane({
                 aria-label={t("Show")}
                 className="mt-4 flex gap-2"
               >
-                <ChoiceChip
+                <Chip
                   label={t("Runways")}
-                  selected={tab === "runways"}
+                  kind={tab === "runways" ? "selected" : "default"}
                   onClick={() => go("runways")}
                 />
-                <ChoiceChip
+                <Chip
                   label={t("Events")}
-                  selected={tab === "events"}
+                  kind={tab === "events" ? "selected" : "default"}
                   onClick={() => go("events")}
                 />
               </div>
@@ -244,7 +244,9 @@ function WeekPane({
                   <TileGrid label={t("Runways")}>
                     {week.runways.map((s) => (
                       <div role="listitem" key={s.id}>
-                        <LiveTile source={{ kind: "upcoming", stream: s }} />
+                        <LiveEventTile
+                          source={{ kind: "upcoming", stream: s }}
+                        />
                       </div>
                     ))}
                   </TileGrid>

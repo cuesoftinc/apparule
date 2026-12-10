@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,12 +52,12 @@ class ChoiceCard extends StatelessWidget {
             border: primary
                 ? Border.all(color: colors.accentStart, width: 1.5)
                 : Border.all(color: colors.border),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadiusTokens.md),
           ),
           child: Row(
             children: <Widget>[
               Icon(icon, size: 28, color: colors.text),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSpaceTokens.s14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,7 +68,7 @@ class ChoiceCard extends StatelessWidget {
                         color: colors.text,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpaceTokens.s4),
                     Text(
                       subtitle,
                       style: typography.caption13.copyWith(color: colors.text2),
@@ -74,7 +76,7 @@ class ChoiceCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSpaceTokens.s14),
               Icon(LucideIcons.chevronRight, size: 20, color: colors.text),
             ],
           ),

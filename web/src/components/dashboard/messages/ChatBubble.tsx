@@ -6,6 +6,7 @@
 // bubble carries its delivery line (Sending…, Sent, Not sent. Tap to retry).
 // The bubble opens the Message actions from a hover control, a long press or
 // the context menu.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import { Ban, CircleAlert, Ellipsis, Reply } from "lucide-react";
@@ -21,8 +22,8 @@ import { tNow } from "@/i18n/marker";
 
 const LONG_PRESS_MS = 450;
 
-const RECEIVED_SHAPE = "rounded-[20px] rounded-es-[4px]";
-const SENT_SHAPE = "rounded-[20px] rounded-ee-[4px]";
+const RECEIVED_SHAPE = "rounded-2xl rounded-es-sm";
+const SENT_SHAPE = "rounded-2xl rounded-ee-sm";
 
 export interface ChatBubbleProps {
   entry: ChatEntry;
@@ -75,7 +76,7 @@ export function QuoteChip({
 }) {
   const t = useT();
   return (
-    <button
+    <Pressable
       type="button"
       data-testid="reply-quote"
       aria-label={t("Go to the message you replied to: {text}", {
@@ -96,7 +97,7 @@ export function QuoteChip({
       <span className="block truncate text-text-2">
         {quote.deleted ? t("Message deleted") : quote.text}
       </span>
-    </button>
+    </Pressable>
   );
 }
 
@@ -135,7 +136,7 @@ export function PhotoGrid({
       )}
     >
       {shown.map((photo, i) => (
-        <button
+        <Pressable
           key={photo.id}
           type="button"
           aria-label={t("Open photo {number} of {total}", {
@@ -164,7 +165,7 @@ export function PhotoGrid({
               +{extra}
             </span>
           ) : null}
-        </button>
+        </Pressable>
       ))}
     </span>
   );
@@ -346,7 +347,7 @@ export function ChatBubble({
                 {t("Replied to a story")}
               </span>
               {story?.available === false ? (
-                <span className="grid h-[86px] w-12 place-items-center rounded-card bg-raised px-1 text-center text-[10px] leading-3 text-text-2">
+                <span className="grid h-[86px] w-12 place-items-center rounded-card bg-raised px-1 text-center text-micro leading-3 text-text-2">
                   {t("Story no longer available")}
                 </span>
               ) : story?.thumb_url ? (
@@ -368,24 +369,24 @@ export function ChatBubble({
           {content}
         </div>
         {replyable ? (
-          <button
+          <Pressable
             type="button"
             aria-label={t("Reply")}
             onClick={() => onReply?.(entry)}
             className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
           >
             <Reply size={16} aria-hidden />
-          </button>
+          </Pressable>
         ) : null}
         {actionable ? (
-          <button
+          <Pressable
             type="button"
             aria-label={t("Message options")}
             onClick={open}
             className="grid size-8 shrink-0 place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
           >
             <Ellipsis size={16} aria-hidden />
-          </button>
+          </Pressable>
         ) : null}
       </div>
       {reaction ? (
@@ -399,7 +400,7 @@ export function ChatBubble({
       ) : null}
       {mine ? (
         state === "failed" ? (
-          <button
+          <Pressable
             type="button"
             onClick={() => onRetry(message.id)}
             className="flex items-center gap-1 text-micro text-error"
@@ -407,7 +408,7 @@ export function ChatBubble({
             <CircleAlert size={12} aria-hidden />
 
             {t("Not sent. Tap to retry")}
-          </button>
+          </Pressable>
         ) : (
           <span className="text-micro text-text-2">
             {state === "sending" ? t("Sending…") : t("Sent")}

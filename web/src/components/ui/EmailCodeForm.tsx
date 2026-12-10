@@ -3,6 +3,7 @@
 // EmailCodeForm — sign in with a six-digit code sent by email. Two steps on
 // one surface: the address, then the code. The API answers the same for any
 // address, so the second step never says whether an account exists.
+import { Pressable } from "./Pressable";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -217,12 +218,7 @@ export function EmailCodeForm({
         </p>
       ) : null}
 
-      <Button
-        type="submit"
-        kind="quiet"
-        loading={busy}
-        className="h-12 w-full cursor-pointer"
-      >
+      <Button type="submit" kind="secondary" loading={busy} className="w-full">
         {step === "email"
           ? phone
             ? t("Continue with Phone")
@@ -232,7 +228,7 @@ export function EmailCodeForm({
 
       {step === "code" ? (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-micro">
-          <button
+          <Pressable
             type="button"
             onClick={() => {
               setStep("email");
@@ -242,8 +238,8 @@ export function EmailCodeForm({
             className="cursor-pointer text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start"
           >
             {phone ? t("Use a Different Number") : t("Use a Different Email")}
-          </button>
-          <button
+          </Pressable>
+          <Pressable
             type="button"
             onClick={() => void sendCode()}
             disabled={busy || resendIn > 0}
@@ -252,7 +248,7 @@ export function EmailCodeForm({
             {resendIn > 0
               ? t("Send a New Code ({resendIn}s)", { resendIn: resendIn })
               : t("Send a New Code")}
-          </button>
+          </Pressable>
         </div>
       ) : null}
     </form>

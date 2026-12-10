@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/duration_chip.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
@@ -20,7 +21,7 @@ class ReelCard extends StatelessWidget {
     this.state = ReelCardState.defaultState,
     this.sponsored = false,
     this.error = false,
-    this.retryLabel = 'Tap to retry',
+    this.retryLabel,
     this.onToggleSound,
     this.onRetry,
     this.onTap,
@@ -33,7 +34,7 @@ class ReelCard extends StatelessWidget {
   final ReelCardState state;
   final bool sponsored;
   final bool error;
-  final String retryLabel;
+  final String? retryLabel;
   final VoidCallback? onToggleSound;
   final VoidCallback? onRetry;
   final VoidCallback? onTap;
@@ -55,7 +56,7 @@ class ReelCard extends StatelessWidget {
             child: AppTapArea(
               onPressed: onRetry,
               radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: retryLabel,
+              semanticLabel: retryLabel ?? context.l10n.reelsVideoRetry,
               builder: (context, state) => Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
@@ -67,7 +68,7 @@ class ReelCard extends StatelessWidget {
                   border: Border.all(color: colors.glassRim),
                 ),
                 child: Text(
-                  retryLabel,
+                  retryLabel ?? context.l10n.reelsVideoRetry,
                   style: context.appType.label.copyWith(
                     color: colors.textOnMedia,
                   ),

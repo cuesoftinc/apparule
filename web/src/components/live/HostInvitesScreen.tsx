@@ -3,10 +3,12 @@
 // Invite designers (R23): the host searches by username, adds a message and
 // sends the invite; the list under it shows each invite and its state, with
 // Withdraw on a pending one.
+import { BareInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import { Lock, Search } from "lucide-react";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { LineInput } from "@/components/ads/AdsFields";
+import { TextField } from "@/components/ui/FormFields";
 import { AppPage } from "@/components/dashboard/page-scaffold";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -135,7 +137,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
             </h2>
             <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
               <Search size={18} className="shrink-0 text-text-2" aria-hidden />
-              <input
+              <BareInput
                 type="text"
                 role="searchbox"
                 aria-label={t("Search designers")}
@@ -174,7 +176,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                   const already = invitedNames.has(d.username);
                   const on = picked?.username === d.username;
                   return (
-                    <button
+                    <Pressable
                       key={d.username}
                       type="button"
                       role="radio"
@@ -198,14 +200,13 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                           {already ? ` · ${t("Invited")}` : ""}
                         </span>
                       </span>
-                    </button>
+                    </Pressable>
                   );
                 })}
               </div>
             ) : null}
             <div className="mt-4">
-              <LineInput
-                valueSize="md"
+              <TextField
                 label={t("Message (Optional)")}
                 value={message}
                 maxLength={INVITE_MESSAGE_MAX}

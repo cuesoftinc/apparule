@@ -4,6 +4,7 @@
 // · source chip (scan/manual) · confidence normal / low (<0.7 chip) ·
 // with/without history sparkline (bespoke SVG — no chart kits, reuse
 // policy). Tap → history sheet (wired by the vault view).
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { Camera, Pencil } from "lucide-react";
 import { formatAgoPhrase, formatCm } from "@/lib/format";
@@ -40,7 +41,7 @@ export function MeasurementCard({
   const lowConfidence = confidence !== null && confidence < 0.7;
   const SourceIcon = source === "scan" ? Camera : Pencil;
   return (
-    <button
+    <Pressable
       type="button"
       onClick={onClick}
       data-source={source}
@@ -82,7 +83,7 @@ export function MeasurementCard({
           {t("Updated")} {formatAgoPhrase(updatedAt)}
         </span>
       ) : null}
-    </button>
+    </Pressable>
   );
 }
 

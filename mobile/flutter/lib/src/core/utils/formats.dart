@@ -4,6 +4,7 @@
 // TEXT always pairs these with `FontFeature.tabularFigures()` (design.md §2
 // Type; c-series inventory tnum note). Money lives in `money.dart`.
 
+import 'package:apparule/l10n/generated/app_localizations.dart';
 import 'package:apparule/src/core/utils/format_locale.dart';
 import 'package:intl/intl.dart';
 
@@ -92,12 +93,41 @@ String _trimTrailingZero(double value) {
       : value.toString();
 }
 
-/// `snake_case` measurement names → "Snake Case" display labels (web
-/// `humanizeMeasureName` parity).
-/// Sentence-case label from a snake_case measure name — the canvas idiom
-/// ('Shoulder width', 'Shoulder to bust point'), A-10. Title-casing every
-/// word was a client-side divergence from the canvas.
-String humanizeMeasureName(String name) {
+/// The display label of a measurement name from the backend (`under_bust`).
+/// With [l10n] a known name reads in the app language; any other name, or no
+/// [l10n], reads as the sentence-case words of the snake_case name
+/// ('Shoulder to bust point'), the canvas idiom (A-10).
+String humanizeMeasureName(String name, [AppLocalizations? l10n]) {
+  if (l10n != null) {
+    final known = switch (name) {
+      'shoulder' => l10n.measureNameShoulder,
+      'bust' => l10n.measureNameBust,
+      'under_bust' => l10n.measureNameUnderBust,
+      'bust_span' => l10n.measureNameBustSpan,
+      'waist' => l10n.measureNameWaist,
+      'hip' => l10n.measureNameHip,
+      'shoulder_to_bust_point' => l10n.measureNameShoulderToBustPoint,
+      'shoulder_to_under_bust' => l10n.measureNameShoulderToUnderBust,
+      'shoulder_to_waist' => l10n.measureNameShoulderToWaist,
+      'half_length' => l10n.measureNameHalfLength,
+      'waist_to_knee' => l10n.measureNameWaistToKnee,
+      'gown_length' => l10n.measureNameGownLength,
+      'skirt_length' => l10n.measureNameSkirtLength,
+      'trouser_length' => l10n.measureNameTrouserLength,
+      'thigh' => l10n.measureNameThigh,
+      'knee' => l10n.measureNameKnee,
+      'sleeve_length' => l10n.measureNameSleeveLength,
+      'sleeve_width' => l10n.measureNameSleeveWidth,
+      'chest' => l10n.measureNameChest,
+      'top_length' => l10n.measureNameTopLength,
+      'shin' => l10n.measureNameShin,
+      'trouser_inseam' => l10n.measureNameTrouserInseam,
+      'biceps' => l10n.measureNameBiceps,
+      'neck' => l10n.measureNameNeck,
+      _ => null,
+    };
+    if (known != null) return known;
+  }
   final words = name.split('_').where((word) => word.isNotEmpty).join(' ');
   if (words.isEmpty) return words;
   return words[0].toUpperCase() + words.substring(1);

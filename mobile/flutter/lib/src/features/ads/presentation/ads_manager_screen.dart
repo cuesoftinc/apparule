@@ -143,7 +143,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         ? const <Widget>[]
         : <Widget>[
             Button(
-              label: AdsText.newCampaign,
+              label: context.l10n.adsNewCampaign,
               icon: AppIcons.plus,
               expand: true,
               onPressed: () => const AdsCreateRoute().push<void>(context),
@@ -153,16 +153,16 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
     // ground stands between the list and a button at the window's foot.
     final inline = isYouWide(context);
     final manager = AppScreen(
-      title: AdsText.managerTitle,
+      title: context.l10n.adsManagerTitle,
       onBack: () =>
           context.canPop() ? context.pop() : const ProfileRoute().go(context),
-      backLabel: AdsText.back,
+      backLabel: context.l10n.screenBackLabel,
       headerActionWidth: 96,
       // Receipts are what was paid; a store build shows status and results.
       headerAction: denied || !buy
           ? null
           : AppHeaderAction(
-              label: AdsText.receipts,
+              label: context.l10n.adsReceipts,
               onPressed: () => const AdReceiptsRoute().push<void>(context),
             ),
       actions: inline ? const <Widget>[] : create,
@@ -174,12 +174,12 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
             picture: YouStatePictures.looks,
             child: EmptyStateBody(
               kind: EmptyStateKind.adsNoCampaigns,
-              title: buy ? null : 'No campaigns',
+              title: buy ? null : context.l10n.adsNoCampaignsTitle,
               body: adsOn
                   ? null
                   : buy
-                  ? 'Boosting posts isn’t available yet.'
-                  : 'Boosting posts isn’t available.',
+                  ? context.l10n.adsBoostSoon
+                  : context.l10n.adsBoostOff,
               onCta: adsOn
                   ? () => const AdsCreateRoute().push<void>(context)
                   : null,
@@ -203,8 +203,8 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         ),
         AsyncError() => YouLoadFailed(
           picture: YouStatePictures.looks,
-          message: AdsText.loadFailed,
-          retryLabel: AdsText.retry,
+          message: context.l10n.adsLoadFailed,
+          retryLabel: context.l10n.screenRetry,
           onRetry: () => ref.invalidate(adsCampaignsProvider),
         ),
         _ => const _Skeleton(),
@@ -250,7 +250,12 @@ class _Skeleton extends StatelessWidget {
     physics: const NeverScrollableScrollPhysics(),
     padding: appScrollPadding(
       context,
-      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
+      ),
     ),
     children: const <Widget>[
       AppBone(height: 16, width: 90),
@@ -297,18 +302,19 @@ class _Body extends ConsumerWidget {
     final type = context.appType;
     final colors = context.appColors;
     String filterLabel(_Filter f) => switch (f) {
-      _Filter.all => AdsText.filterAll,
-      _Filter.active => AdsText.filterActive,
-      _Filter.scheduled => AdsText.filterScheduled,
-      _Filter.ended => AdsText.filterEnded,
+      _Filter.all => context.l10n.adsFilterAll,
+      _Filter.active => context.l10n.adsStatusActive,
+      _Filter.scheduled => context.l10n.adsStatusScheduled,
+      _Filter.ended => context.l10n.adsStatusEnded,
     };
     Widget row(Campaign c) {
       final selected = c.id == open;
       final rowWidget = CampaignRow(
         name: c.name,
         status: campaignRowStatus(c.status),
-        statusLabel: campaignStatusLabel(c),
+        statusLabel: campaignStatusLabel(context.l10n, c),
         spendLine: campaignSpendLine(
+          context.l10n,
           c,
           buy: ref.capabilityAllows(Capability.buyPromotion),
         ),
@@ -345,18 +351,26 @@ class _Body extends ConsumerWidget {
       },
       child: ListView(
         shrinkWrap: actions.isNotEmpty,
-        padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+        ),
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              0,
+              AppSpaceTokens.s20,
+              0,
+            ),
             child: Text(
-              AdsText.last30Days,
+              context.l10n.adsLast30Days,
               style: type.caption.copyWith(color: colors.textSecondary),
             ),
           ),
           const SizedBox(height: AppSpaceTokens.s24),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             child: Row(
               children: <Widget>[
                 Expanded(
@@ -385,7 +399,9 @@ class _Body extends ConsumerWidget {
             height: 40,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s20,
+              ),
               children: <Widget>[
                 for (final f in _Filter.values) ...<Widget>[
                   AppChip(
@@ -403,7 +419,7 @@ class _Body extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.all(AppSpaceTokens.s24),
               child: Text(
-                'No campaigns here.',
+                context.l10n.adsNoCampaignsHere,
                 textAlign: TextAlign.center,
                 style: type.body.copyWith(color: colors.textSecondary),
               ),

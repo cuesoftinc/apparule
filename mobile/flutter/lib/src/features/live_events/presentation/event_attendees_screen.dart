@@ -258,8 +258,8 @@ class _AttendeesSkeleton extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: AppSpaceTokens.s8,
                           children: <Widget>[
-                            LiveBar(width: 160, height: 14),
-                            LiveBar(width: 100, height: 12),
+                            LiveBar(width: 160, height: AppSpaceTokens.s14),
+                            LiveBar(width: 100, height: AppSpaceTokens.s12),
                           ],
                         ),
                       ],

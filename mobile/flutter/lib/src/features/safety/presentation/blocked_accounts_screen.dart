@@ -146,7 +146,7 @@ class _BlockedRowState extends ConsumerState<_BlockedRow> {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
+              spacing: AppSpaceTokens.s2,
               children: <Widget>[
                 Text(
                   account.displayName,

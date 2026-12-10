@@ -2,9 +2,10 @@
 
 // Estimate Card (Figma): the reach, the impressions and the total a budget
 // buys, with the rate it is worked out at.
+import { Pressable } from "@/components/ui/Pressable";
 import type { EstimateState } from "@/controllers/use-ad-draft";
 import { formatMoney } from "@/lib/format";
-import { Bone } from "./AdsSkeleton";
+import { Bone } from "@/components/ui/Skeleton";
 import {
   formatAmountPlain,
   formatImpressions,
@@ -124,13 +125,13 @@ export function EstimateCard({
           {state.status === "error" && onRetry ? (
             <>
               {" "}
-              <button
+              <Pressable
                 type="button"
                 onClick={onRetry}
                 className="cursor-pointer font-semibold underline"
               >
                 {t("Try Again")}
-              </button>
+              </Pressable>
             </>
           ) : null}
         </p>

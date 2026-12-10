@@ -1,0 +1,1 @@
+Golden fixtures copied from cuesoftinc/observability v2.25.0 (spec/fixtures); the Python log formatter in each api service is tested against them. telemetry.py is the one canonical formatter, copied byte for byte into each Python service.

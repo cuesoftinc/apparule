@@ -4,6 +4,8 @@
 // uploading (progress) / error (size · type) · tiles ×≤10 with drag-reorder
 // handle, alt-text indicator, remove. Create flow limits [Decided]: images
 // only, ≤10 items, ≤10MB each, JPEG/PNG/WebP.
+import { FileInput } from "@/components/ui/Input";
+import { Pressable } from "./Pressable";
 import { useRef } from "react";
 import clsx from "clsx";
 import { AlertTriangle, GripVertical, ImagePlus, Text, X } from "lucide-react";
@@ -40,7 +42,7 @@ export function MediaDropzone({
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className={className} data-state={state}>
-      <button
+      <Pressable
         type="button"
         disabled={disabled || state === "uploading"}
         onClick={() => inputRef.current?.click()}
@@ -100,10 +102,9 @@ export function MediaDropzone({
             </span>
           </>
         )}
-      </button>
-      <input
+      </Pressable>
+      <FileInput
         ref={inputRef}
-        type="file"
         accept="image/jpeg,image/png,image/webp"
         multiple
         hidden
@@ -150,15 +151,15 @@ export function MediaUploadTile({
       >
         <GripVertical size={12} />
       </span>
-      <button
+      <Pressable
         type="button"
         aria-label={t("Remove image")}
         onClick={onRemove}
         className="absolute end-1 top-1 grid size-5 place-items-center rounded-pill bg-black/40 text-white hover:bg-black/60"
       >
         <X size={12} />
-      </button>
-      <button
+      </Pressable>
+      <Pressable
         type="button"
         onClick={onEditAlt}
         aria-label={altText ? t("Edit alt text") : t("Add alt text")}
@@ -170,7 +171,7 @@ export function MediaUploadTile({
         <Text size={10} />
 
         {t("ALT")}
-      </button>
+      </Pressable>
     </div>
   );
 }

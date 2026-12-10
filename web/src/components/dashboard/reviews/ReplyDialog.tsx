@@ -58,14 +58,14 @@ export function ReplyDialog({
         />
         <footer className="flex gap-2">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
             {t("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             disabled={!text}

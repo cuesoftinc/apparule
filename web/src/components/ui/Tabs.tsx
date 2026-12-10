@@ -3,6 +3,7 @@
 // Tabs — design.md §8.2b (as built 2026-07-17): active: first / second ·
 // kind: text ("As customer / As designer") / icon (grid `icon/grid-3x3` ·
 // saved) · underline indicator.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { Bookmark, Grid3x3 } from "lucide-react";
 
@@ -46,7 +47,7 @@ export function Tabs({
       {items.map((item) => {
         const isActive = active === item.key;
         return (
-          <button
+          <Pressable
             key={item.key}
             role="tab"
             type="button"
@@ -67,7 +68,7 @@ export function Tabs({
                 className="absolute inset-x-0 bottom-0 h-0.5 bg-text"
               />
             ) : null}
-          </button>
+          </Pressable>
         );
       })}
     </div>

@@ -59,7 +59,9 @@ class AppResendRow extends StatelessWidget {
           if (counting)
             Flexible(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s8,
+                ),
                 child: Text(
                   countdownLabel!,
                   textAlign: TextAlign.center,
@@ -80,7 +82,9 @@ class AppResendRow extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: <Widget>[
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpaceTokens.s8,
+                        ),
                         child: Center(
                           child: Text(
                             resendLabel,

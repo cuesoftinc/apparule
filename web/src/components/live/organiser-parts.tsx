@@ -2,6 +2,7 @@
 
 // Parts the organiser pages share (R23): a pill link, an event's status badge,
 // and the 3:4 event card with its action pills and its skeleton (R34, R35).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
@@ -61,7 +62,7 @@ export function PillButton({
   "aria-label"?: string;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       onClick={onClick}
       disabled={disabled}
@@ -73,7 +74,7 @@ export function PillButton({
       {...rest}
     >
       {children}
-    </button>
+    </Pressable>
   );
 }
 

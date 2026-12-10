@@ -3,6 +3,7 @@
 // Tag Models (R24): search the models, pick up to five, and the chosen ones
 // show as removable chips. Done hands the picks to the create-look flow, which
 // saves them with the look.
+import { Pressable } from "@/components/ui/Pressable";
 import { Check } from "lucide-react";
 import clsx from "clsx";
 import { Avatar } from "@/components/ui/Avatar";
@@ -84,7 +85,7 @@ function Picker({
               const blocked = !picked && picker.full;
               return (
                 <li key={m.person.username}>
-                  <button
+                  <Pressable
                     type="button"
                     aria-pressed={picked}
                     disabled={blocked}
@@ -112,7 +113,7 @@ function Picker({
                     {picked ? (
                       <Check size={20} className="text-accent" aria-hidden />
                     ) : null}
-                  </button>
+                  </Pressable>
                 </li>
               );
             })}
@@ -186,13 +187,15 @@ export function TaggedModelsField({
             }
           />
         ))}
-        <button
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           onClick={onOpen}
-          className="inline-flex h-8 cursor-pointer items-center rounded-pill border border-border bg-bg px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {value.length === 0 ? t("Add Models") : t("Edit")}
-        </button>
+        </Button>
       </div>
       <p className="text-micro text-text-2">
         {t("Up to")} {MAX_MODEL_TAGS} {t("models who wore this look.")}

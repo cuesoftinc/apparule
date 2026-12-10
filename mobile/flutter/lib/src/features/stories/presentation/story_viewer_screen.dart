@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -123,7 +124,7 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
     _count = people.length;
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.black,
+      backgroundColor: AppFixedColors.mediaBlack,
       body: StoryGround(
         child: _strip(
           card,

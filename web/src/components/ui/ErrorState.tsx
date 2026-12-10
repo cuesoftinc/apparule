@@ -48,7 +48,7 @@ export function ErrorState({
         className={clsx(
           "font-display text-text",
           master
-            ? "text-[18px] font-medium leading-[22px]"
+            ? "text-body-lg font-medium leading-[22px]"
             : "text-body-lg font-bold",
         )}
       >
@@ -63,13 +63,15 @@ export function ErrorState({
         {body}
       </p>
       {master ? (
-        <button
+        <Button
+          kind="primary"
+          size="md"
           type="button"
           onClick={onRetry}
-          className="mt-1 h-11 min-w-40 whitespace-nowrap rounded-card bg-accent px-6 text-[15px] font-bold leading-5 text-on-accent transition-[background-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:scale-[0.98] active:bg-accent-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="mt-1"
         >
           {retryLabel}
-        </button>
+        </Button>
       ) : (
         <Button size="sm" className="mt-2" onClick={onRetry}>
           {retryLabel}

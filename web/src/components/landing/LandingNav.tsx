@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
@@ -82,7 +83,7 @@ export function LandingNav({
                 : "border-ln-line bg-ln-ground",
         )}
       >
-        <Container className="flex items-center justify-between gap-[8px]">
+        <Container className="flex items-center justify-between gap-2">
           <a
             href={`${homeHref}#top`}
             aria-label="Apparule, back to the top"
@@ -90,7 +91,7 @@ export function LandingNav({
           >
             <BrandWordmark className="block h-[28px] w-auto" />
           </a>
-          <ul className="m-0 hidden list-none items-center gap-[8px] p-0 min-[834px]:flex">
+          <ul className="m-0 hidden list-none items-center gap-2 p-0 min-[834px]:flex">
             {links.map((link) => (
               <li
                 key={link.label}
@@ -100,7 +101,7 @@ export function LandingNav({
                   href={`${homeHref}${link.href}`}
                   className={clsx(
                     ty("link"),
-                    "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
+                    "block rounded-lg px-3 py-3 whitespace-nowrap",
                     CONTROL,
                     STATE.link,
                   )}
@@ -110,7 +111,7 @@ export function LandingNav({
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-[8px]">
+          <div className="flex items-center gap-2">
             <LandingButton
               href={`${homeHref}#get-the-app`}
               size="nav"
@@ -118,7 +119,7 @@ export function LandingNav({
             >
               Get the App
             </LandingButton>
-            <button
+            <Pressable
               ref={menuButton}
               type="button"
               aria-label="Menu"
@@ -129,7 +130,7 @@ export function LandingNav({
               className={clsx(MENU_CONTROL, hiddenWhenWide(openSource))}
             >
               <Glyph name="menu" />
-            </button>
+            </Pressable>
           </div>
         </Container>
       </nav>

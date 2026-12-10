@@ -11,7 +11,6 @@ import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
-import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,7 +54,7 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
     final c = state.value;
     final buttons = <Widget>[
       Button(
-        label: AdsText.endCampaign,
+        label: context.l10n.adsEndCampaign,
         kind: ButtonKind.destructive,
         expand: true,
         loading: _ending,
@@ -76,11 +75,11 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
     return YouMediaScaffold(
       media: YouCoverImage(image: c == null ? null : campaignImage(c)),
       child: AppScreen(
-        title: AdsText.endCampaign,
+        title: context.l10n.adsEndCampaign,
         onBack: () => context.canPop()
             ? context.pop()
             : AdsCampaignRoute(id: widget.id).go(context),
-        backLabel: AdsText.back,
+        backLabel: context.l10n.screenBackLabel,
         actions: inline ? const <Widget>[] : youActions(context, buttons),
         body: switch (state) {
           AsyncData(:final value) => _Body(
@@ -89,7 +88,7 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
           ),
           AsyncError() => YouLoadFailed(
             message: context.l10n.copy022,
-            retryLabel: AdsText.retry,
+            retryLabel: context.l10n.screenRetry,
             onRetry: () => ref.invalidate(adsCampaignProvider(widget.id)),
           ),
           _ => _Body(actions: inline ? buttons : const <Widget>[]),
@@ -123,42 +122,46 @@ class _Body extends StatelessWidget {
     final refund = c == null ? null : _refund(c);
     final list = ListView(
       shrinkWrap: actions.isNotEmpty,
-      padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
       children: <Widget>[
         if (c != null)
           CampaignHeaderRow(
             campaign: c,
             onPressed: () => AdsCampaignRoute(id: c.id).push<void>(context),
           ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+          ),
           child: Text(
-            'If You End It',
-            style: TextStyle(fontWeight: FontWeight.w600),
+            context.l10n.adsIfYouEndIt,
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
-        const AdListRow(
-          icon: AppIcons.eye,
-          text: 'Your ad stops showing right away',
-        ),
+        AdListRow(icon: AppIcons.eye, text: context.l10n.adsEndStopsNow),
         AdListRow(
           icon: LucideIcons.creditCard,
           text: refund == null
-              ? 'You have no unspent budget to refund.'
-              : 'Unspent $refund is refunded to your original payment '
-                    'method within 1 business day.',
+              ? context.l10n.adsEndNoRefund
+              : context.l10n.adsEndRefund(refund),
         ),
-        const AdListRow(
+        AdListRow(
           icon: LucideIcons.chartColumn,
-          text: 'Results stay in your ads manager',
+          text: context.l10n.adsEndResultsStay,
         ),
         const SizedBox(height: AppSpaceTokens.s16),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
           child: AppBannerRow(
             icon: AppIcons.alert,
-            title: 'You cannot restart an ended campaign',
-            message: 'You can copy it into a new campaign any time.',
+            title: context.l10n.adsEndNoRestartTitle,
+            message: context.l10n.adsEndNoRestartBody,
             tone: BannerTone.warn,
           ),
         ),

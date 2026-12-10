@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/chat_composer.dart';
@@ -79,14 +80,14 @@ class ChatThreadView extends StatefulWidget {
     this.aboveComposer,
     this.onLongPress,
     this.deliveryLabels,
-    this.composerHint = 'Message',
-    this.composerDisabledHint = 'You can’t message this account',
+    this.composerHint,
+    this.composerDisabledHint,
     this.showComposer = true,
     this.showDates = true,
     this.composerFocus,
     this.empty,
-    this.todayLabel = 'Today',
-    this.yesterdayLabel = 'Yesterday',
+    this.todayLabel,
+    this.yesterdayLabel,
     this.platform,
     this.ground,
     super.key,
@@ -124,8 +125,8 @@ class ChatThreadView extends StatefulWidget {
 
   /// Delivery wording under sent bubbles; the part's English when null.
   final Map<MessageDelivery, String>? deliveryLabels;
-  final String composerHint;
-  final String composerDisabledHint;
+  final String? composerHint;
+  final String? composerDisabledHint;
 
   /// False draws no composer (a request waiting to be accepted).
   final bool showComposer;
@@ -136,8 +137,8 @@ class ChatThreadView extends StatefulWidget {
 
   /// Drawn in place of the list when there are no items.
   final Widget? empty;
-  final String todayLabel;
-  final String yesterdayLabel;
+  final String? todayLabel;
+  final String? yesterdayLabel;
   final AppPlatform? platform;
 
   @override
@@ -170,8 +171,8 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(at.year, at.month, at.day);
     final diff = today.difference(day).inDays;
-    if (diff == 0) return widget.todayLabel;
-    if (diff == 1) return widget.yesterdayLabel;
+    if (diff == 0) return widget.todayLabel ?? context.l10n.chatToday;
+    if (diff == 1) return widget.yesterdayLabel ?? context.l10n.chatYesterday;
     return formatMonthDay(at);
   }
 
@@ -234,8 +235,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
             onReply: widget.onReply == null
                 ? null
                 : () => widget.onReply!(item.id),
-            deliveryLabels:
-                widget.deliveryLabels ?? MessageBubble.defaultDeliveryLabels,
+            deliveryLabels: widget.deliveryLabels,
             onLongPress: widget.onLongPress == null
                 ? null
                 : () => widget.onLongPress!(item.id),
@@ -250,7 +250,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
       rows.add(
         const Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16 + 32,
+            horizontal: AppSpaceTokens.s16 + AppSpaceTokens.s32,
             vertical: AppSpaceTokens.s4,
           ),
           child: Align(

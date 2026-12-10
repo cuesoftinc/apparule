@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -11,7 +12,7 @@ class UploadSlot extends StatelessWidget {
     required this.onPressed,
     this.image,
     this.onRemove,
-    this.removeLabel = 'Remove',
+    this.removeLabel,
     this.size = 104,
     super.key,
   });
@@ -20,7 +21,7 @@ class UploadSlot extends StatelessWidget {
   final VoidCallback? onPressed;
   final ImageProvider<Object>? image;
   final VoidCallback? onRemove;
-  final String removeLabel;
+  final String? removeLabel;
   final double size;
 
   @override
@@ -50,7 +51,7 @@ class UploadSlot extends StatelessWidget {
                           children: <Widget>[
                             Icon(
                               AppIcons.plus,
-                              size: 24,
+                              size: AppSpaceTokens.s24,
                               color: colors.textSecondary,
                             ),
                             const SizedBox(height: AppSpaceTokens.s4),
@@ -74,20 +75,20 @@ class UploadSlot extends StatelessWidget {
               child: AppTapArea(
                 onPressed: onRemove,
                 radius: BorderRadius.circular(context.appRadii.full),
-                semanticLabel: removeLabel,
+                semanticLabel: removeLabel ?? context.l10n.uiARemove,
                 builder: (context, state) => SizedBox.square(
                   dimension: 44,
                   child: Center(
                     child: Container(
-                      width: 24,
-                      height: 24,
+                      width: AppSpaceTokens.s24,
+                      height: AppSpaceTokens.s24,
                       decoration: BoxDecoration(
                         color: colors.glassPill,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         AppIcons.close,
-                        size: 14,
+                        size: AppSpaceTokens.s14,
                         color: colors.textOnMedia,
                       ),
                     ),

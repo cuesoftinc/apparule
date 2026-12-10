@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useBlock } from "@/controllers/use-moderation";
 import { Avatar } from "@/components/ui/Avatar";
 import { useOptionalToasts } from "../toast-context";
-import { DialogAction } from "../vault/DialogAction";
+import { Button } from "@/components/ui/Button";
 import { VaultDialog } from "../vault/VaultDialog";
 import { BannerRow } from "./BannerRow";
 import { useT } from "@/i18n/I18nProvider";
@@ -91,7 +91,7 @@ export function BlockDialog({
             {t("Check your connection and try again.")}
           </BannerRow>
         ) : null}
-        <div className="flex items-center gap-3 pb-[15px] pt-[5px]">
+        <div className="flex items-center gap-3 pb-4 pt-1">
           <Avatar
             size={44}
             src={target.avatarUrl}
@@ -110,9 +110,8 @@ export function BlockDialog({
             "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
           )}
         </p>
-        <DialogAction
-          kind="danger"
-          size="xl"
+        <Button
+          kind="destructive"
           className="w-full"
           disabled={working}
           onClick={() => void submit()}
@@ -126,15 +125,14 @@ export function BlockDialog({
               {t("Block")} {target.name}
             </>
           )}
-        </DialogAction>
-        <DialogAction
+        </Button>
+        <Button
           kind="secondary"
-          size="xl"
           className="mt-3.5 w-full"
           onClick={() => change(false)}
         >
           {t("Cancel")}
-        </DialogAction>
+        </Button>
       </div>
     </VaultDialog>
   );

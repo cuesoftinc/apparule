@@ -193,7 +193,7 @@ class ProfileHeader extends StatelessWidget {
                       kind: designer && !following && !loading
                           ? ButtonKind.primary
                           : ButtonKind.secondary,
-                      size: ButtonSize.profile,
+                      size: ButtonSize.md,
                       expand: true,
                       platform: platform,
                     ),
@@ -206,7 +206,7 @@ class ProfileHeader extends StatelessWidget {
                   label: secondaryLabel,
                   onPressed: onSecondary,
                   kind: ButtonKind.secondary,
-                  size: ButtonSize.profile,
+                  size: ButtonSize.md,
                   expand: true,
                   platform: platform,
                 ),

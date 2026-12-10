@@ -6,14 +6,15 @@
 // lines and the chat actions (ruling C115): remove the message or the picked
 // lines, restrict or suspend the sender or the picked member, and in a group
 // remove them.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, User } from "lucide-react";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/format";
 import type { ModerationAction, ModerationActionInput, Report } from "@/models";
-import { Bone } from "../settings/PaneParts";
-import { DialogAction } from "../vault/DialogAction";
+import { Bone } from "@/components/ui/Skeleton";
+import { Button } from "@/components/ui/Button";
 import { HeldMessages, MemberPicker, heldSenders } from "./HeldMessages";
 import {
   aftermath,
@@ -46,7 +47,7 @@ function ContextRow({ title, body }: { title: string; body: string }) {
         aria-hidden
         className="shrink-0 text-text"
       />
-      <div className="flex min-w-0 flex-col gap-[3px]">
+      <div className="flex min-w-0 flex-col gap-1">
         <p className="text-body text-text">{title}</p>
         <p className="text-micro text-text-2">{body}</p>
       </div>
@@ -66,7 +67,7 @@ function Subject({ report }: { report: Report }) {
     return (
       <figure
         data-testid="report-subject"
-        className="relative mx-4 mb-[7px] mt-[15px] h-80 w-[180px] overflow-hidden rounded-[20px] bg-immersive text-on-media"
+        className="relative mx-4 mb-2 mt-4 h-80 w-[180px] overflow-hidden rounded-2xl bg-immersive text-on-media"
       >
         <Image
           src={p.thumb_url}
@@ -116,7 +117,7 @@ function Subject({ report }: { report: Report }) {
   return (
     <blockquote
       data-testid="report-subject"
-      className="mx-4 mb-[7px] mt-[15px] max-w-[360px] rounded-card bg-raised px-4 py-3"
+      className="mx-4 mb-2 mt-4 max-w-[360px] rounded-card bg-raised px-4 py-3"
     >
       <p className="text-body text-text">{p.text}</p>
       {p.author_username ? (
@@ -160,7 +161,7 @@ interface ChatAction {
   label: string;
   action: ModerationAction;
   input?: ModerationActionInput;
-  kind: "danger" | "secondary";
+  kind: "destructive" | "secondary";
   disabled: boolean;
 }
 
@@ -176,7 +177,7 @@ function chatActionsFor(
         key: "remove",
         label: N_("Remove Message"),
         action: "remove_message",
-        kind: "danger",
+        kind: "destructive",
         disabled: false,
       },
       {
@@ -212,7 +213,7 @@ function chatActionsFor(
       label: N_("Remove Messages"),
       action: "remove_message",
       input: { message_ids: [...picked] },
-      kind: "danger",
+      kind: "destructive",
       disabled: picked.size === 0,
     },
     {
@@ -313,7 +314,7 @@ export function ReportDetail({
       // from 744 the section titles and rows meet the pane's content edge,
       // as the Settings panes do; from 880 the article fills the pane and
       // its actions are the pane's footer (REPORT_ACTIONS)
-      className="w-full max-w-[720px] px-4 pb-24 pt-[19px] md:px-0 md:pb-10 md:pt-0 min-[880px]:flex min-[880px]:max-w-none min-[880px]:flex-1 min-[880px]:flex-col min-[880px]:pb-0"
+      className="w-full max-w-[720px] px-4 pb-24 pt-5 md:px-0 md:pb-10 md:pt-0 min-[880px]:flex min-[880px]:max-w-none min-[880px]:flex-1 min-[880px]:flex-col min-[880px]:pb-0"
     >
       <SectionTitle>{detailHeading(report)}</SectionTitle>
       <Subject report={report} />
@@ -346,12 +347,12 @@ export function ReportDetail({
         <div
           data-testid="report-actions"
           className={clsx(
-            "grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3",
+            "grid grid-cols-2 items-center gap-3 px-0 pb-2 pt-2 min-[560px]:grid-cols-3",
             REPORT_ACTIONS,
           )}
         >
           {chatActions.map((a) => (
-            <DialogAction
+            <Button
               key={a.key}
               kind={a.kind}
               loading={pending === a.key}
@@ -359,9 +360,9 @@ export function ReportDetail({
               onClick={() => void run(a.key, a.action, a.input)}
             >
               {a.label}
-            </DialogAction>
+            </Button>
           ))}
-          <button
+          <Pressable
             type="button"
             disabled={pending !== null}
             onClick={() => void run("dismiss", "dismiss")}
@@ -372,35 +373,35 @@ export function ReportDetail({
             )}
           >
             {t("Dismiss")}
-          </button>
+          </Pressable>
         </div>
       ) : open ? (
         <div
           data-testid="report-actions"
           className={clsx(
-            "grid grid-cols-2 items-center gap-3 px-0 pb-[7px] pt-[7px] min-[560px]:grid-cols-3 md:px-4",
+            "grid grid-cols-2 items-center gap-3 px-0 pb-2 pt-2 min-[560px]:grid-cols-3 md:px-4",
             REPORT_ACTIONS,
           )}
         >
           {hide && hideAction ? (
-            <DialogAction
-              kind="danger"
+            <Button
+              kind="destructive"
               loading={pending === hideAction}
               disabled={pending !== null}
               onClick={() => void run(hideAction, hideAction)}
             >
               {hide}
-            </DialogAction>
+            </Button>
           ) : null}
-          <DialogAction
-            kind={suspendFirst ? "danger" : "secondary"}
+          <Button
+            kind={suspendFirst ? "destructive" : "secondary"}
             loading={pending === "suspend_account"}
             disabled={pending !== null}
             onClick={() => void run("suspend_account", "suspend_account")}
           >
             {t("Suspend Account")}
-          </DialogAction>
-          <button
+          </Button>
+          <Pressable
             type="button"
             disabled={pending !== null}
             onClick={() => void run("dismiss", "dismiss")}
@@ -411,7 +412,7 @@ export function ReportDetail({
             )}
           >
             {t("Dismiss")}
-          </button>
+          </Pressable>
         </div>
       ) : report.action ? (
         <p
@@ -442,7 +443,7 @@ export function ReportDetail({
               aria-hidden
               className="shrink-0 text-text"
             />
-            <div className="flex flex-col gap-[3px]">
+            <div className="flex flex-col gap-1">
               <p className="text-body text-text">{entry.title}</p>
               <p className="text-micro text-text-2">{entry.stamp}</p>
             </div>
@@ -474,13 +475,13 @@ export function ReportSkeleton() {
       className="flex w-full flex-col"
     >
       {title("w-28")}
-      <Bone className="mx-4 mb-[7px] mt-[15px] h-80 w-[180px] rounded-[20px]" />
+      <Bone className="mx-4 mb-2 mt-4 h-80 w-[180px] rounded-2xl" />
       {title("w-36")}
       <div className="mt-2">
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex min-h-[68px] items-center gap-3.5 px-4">
             <Bone className="size-6 shrink-0 rounded-md" />
-            <div className="flex min-w-0 flex-col gap-[3px]">
+            <div className="flex min-w-0 flex-col gap-1">
               <span className="flex h-5 items-center">
                 <Bone className="h-3 w-24 rounded-pill" />
               </span>

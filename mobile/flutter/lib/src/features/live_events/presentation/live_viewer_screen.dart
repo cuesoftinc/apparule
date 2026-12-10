@@ -314,8 +314,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
             : stream.startsAt == null
             ? l10n.liveViewerNotLiveBodyNoTime
             : l10n.liveViewerNotLiveBody(
-                '${liveDay(stream.startsAt!)} at '
-                '${liveTime(stream.startsAt!)}',
+                l10n.miscLiveDayAt(
+                  liveDay(stream.startsAt!),
+                  liveTime(stream.startsAt!),
+                ),
               ),
         actionLabel: stream.eventId == null || _reminded
             ? null
@@ -336,8 +338,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
               : stream.startsAt == null
               ? l10n.liveViewerNotLiveBodyNoTime
               : l10n.liveViewerNotLiveBody(
-                  '${liveDay(stream.startsAt!)} at '
-                  '${liveTime(stream.startsAt!)}',
+                  l10n.miscLiveDayAt(
+                    liveDay(stream.startsAt!),
+                    liveTime(stream.startsAt!),
+                  ),
                 ),
           actionLabel: stream.eventId == null ? null : l10n.liveViewerRemind,
           onAction: stream.eventId == null || _reminded

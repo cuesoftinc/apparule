@@ -96,7 +96,7 @@ class EventPressScreen extends ConsumerWidget {
                               ),
                               Button(
                                 label: l10n.pressDecline,
-                                kind: ButtonKind.tonal,
+                                kind: ButtonKind.secondary,
                                 size: ButtonSize.sm,
                                 onPressed: () =>
                                     unawaited(decide(request, approve: false)),

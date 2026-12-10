@@ -5,6 +5,7 @@
 // notifications heart and messages). C61: the bar floats over content that stays visible around it, with
 // no fade, scrim or fill below; the content column carries a bottom inset.
 // The bar is the app's 358 px pill, centred: it never stretches with the window.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Link from "next/link";
 import {
@@ -123,7 +124,7 @@ export function PhoneHomeHeader({
   return (
     <header className="grid h-14 grid-cols-[88px_1fr_88px] items-center px-2 md:hidden">
       <div className="flex">
-        <button
+        <Pressable
           type="button"
           aria-label={t("Create")}
           aria-haspopup="menu"
@@ -131,7 +132,7 @@ export function PhoneHomeHeader({
           className={side}
         >
           <Plus size={24} />
-        </button>
+        </Pressable>
       </div>
       <BrandWordmark className="mx-auto block h-6 w-auto" />
       <div className="flex justify-end">

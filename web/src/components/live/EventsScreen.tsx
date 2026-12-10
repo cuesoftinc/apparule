@@ -13,7 +13,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
-import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import {
   EVENT_CITIES,
@@ -75,13 +75,13 @@ function Chips({
           : []),
         ...CHIPS,
       ].map((c) => (
-        <ChoiceChip
+        <Chip
           key={c.label}
           label={c.label}
           aria-disabled={disabled || undefined}
           tabIndex={disabled ? -1 : undefined}
           className={disabled ? "pointer-events-none" : undefined}
-          selected={sameFilter(filter, c.filter)}
+          kind={sameFilter(filter, c.filter) ? "selected" : "default"}
           onClick={() => onChange(c.filter)}
         />
       ))}

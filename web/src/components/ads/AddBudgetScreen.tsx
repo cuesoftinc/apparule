@@ -12,8 +12,9 @@ import type { AdEstimate, AdRateCard } from "@/models/entities/ads";
 import type { EstimateState } from "@/controllers/use-ad-draft";
 import { AdPayBox } from "./AdPayBox";
 import { SummaryRows, amountRows } from "./AdSummary";
-import { LineInput } from "./AdsFields";
-import { AdsBody, AdsPage, AdsState, ButtonLink } from "./AdsPage";
+import { TextField } from "@/components/ui/FormFields";
+import { AdsBody, AdsPage, AdsState } from "./AdsPage";
+import { ButtonLink } from "@/components/ui/Button";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
 import { CampaignRow } from "./CampaignRow";
@@ -243,7 +244,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
             href={`${ADS_HOME}/${campaign.id}`}
             className="px-0 md:-ms-3"
           />
-          <LineInput
+          <TextField
             className="mt-6"
             label={t("Extra Budget")}
             prefix={currencySymbol(campaign.currency)}

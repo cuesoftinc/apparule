@@ -64,9 +64,9 @@ class MessageBubble extends StatelessWidget {
     this.showAvatar = false,
     this.card,
     this.storyImage,
-    this.storyLabel = 'Replied to a story',
-    this.deliveryLabels = defaultDeliveryLabels,
-    this.retryLabel = 'Retry',
+    this.storyLabel,
+    this.deliveryLabels,
+    this.retryLabel,
     this.reaction,
     this.photos = const <ImageProvider<Object>>[],
     this.onPhotoTap,
@@ -78,13 +78,14 @@ class MessageBubble extends StatelessWidget {
   });
 
   /// The delivery wording: no Seen line, read receipts are not ruled.
-  static const Map<MessageDelivery, String> defaultDeliveryLabels =
-      <MessageDelivery, String>{
-        MessageDelivery.sending: 'Sending…',
-        MessageDelivery.sent: 'Sent',
-        MessageDelivery.failed: 'Not sent. Tap to retry',
-        MessageDelivery.read: 'Sent',
-      };
+  static Map<MessageDelivery, String> defaultDeliveryLabelsFor(
+    AppLocalizations l10n,
+  ) => <MessageDelivery, String>{
+    MessageDelivery.sending: l10n.chatSending,
+    MessageDelivery.sent: l10n.chatDelivered,
+    MessageDelivery.failed: l10n.chatNotSent,
+    MessageDelivery.read: l10n.chatDelivered,
+  };
 
   final MessageSide side;
   final MessageKind kind;
@@ -95,9 +96,9 @@ class MessageBubble extends StatelessWidget {
   final bool showAvatar;
   final Widget? card;
   final ImageProvider<Object>? storyImage;
-  final String storyLabel;
-  final Map<MessageDelivery, String> deliveryLabels;
-  final String retryLabel;
+  final String? storyLabel;
+  final Map<MessageDelivery, String>? deliveryLabels;
+  final String? retryLabel;
   final VoidCallback? onRetry;
   final VoidCallback? onLongPress;
 
@@ -121,6 +122,8 @@ class MessageBubble extends StatelessWidget {
     final sent = side == MessageSide.sent;
     if (kind == MessageKind.system) return DateDivider(label: text ?? '');
     final failed = delivery == MessageDelivery.failed;
+    final deliveryLabels =
+        this.deliveryLabels ?? defaultDeliveryLabelsFor(context.l10n);
     final body = switch (kind) {
       MessageKind.sharedLook || MessageKind.orderCard => ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 260),
@@ -130,7 +133,7 @@ class MessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            storyLabel,
+            storyLabel ?? context.l10n.uiBRepliedToStory,
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: AppSpaceTokens.s6),
@@ -216,7 +219,7 @@ class MessageBubble extends StatelessWidget {
             Padding(
               padding: EdgeInsetsDirectional.only(
                 top: AppSpaceTokens.s4,
-                start: sent ? 0 : 24 + AppSpaceTokens.s8,
+                start: sent ? 0 : AppSpaceTokens.s24 + AppSpaceTokens.s8,
               ),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -235,7 +238,7 @@ class MessageBubble extends StatelessWidget {
             AppTapArea(
               onPressed: onRetry,
               radius: BorderRadius.circular(context.appRadii.sm),
-              semanticLabel: retryLabel,
+              semanticLabel: retryLabel ?? context.l10n.screenRetry,
               builder: (context, state) => Padding(
                 padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
                 child: Row(

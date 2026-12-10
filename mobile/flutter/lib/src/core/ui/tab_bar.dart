@@ -1,5 +1,7 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:ui' show ImageFilter;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -14,18 +16,24 @@ import 'package:material_ui/material_ui.dart';
 /// Messages, Orders and Notifications are not tabs: Messages and
 /// Notifications open from the top of Home, Orders from You.
 enum AppTab {
-  home(AppIcons.home, 'Home'),
-  discover(AppIcons.discover, 'Discover'),
-  measure(AppIcons.ruler, 'Measure'),
-  reels(AppIcons.reels, 'Reels'),
-  you(AppIcons.user, 'You');
+  home(AppIcons.home),
+  discover(AppIcons.discover),
+  measure(AppIcons.ruler),
+  reels(AppIcons.reels),
+  you(AppIcons.user);
 
-  const AppTab(this.icon, this.label);
+  const AppTab(this.icon);
 
   final IconData icon;
 
   /// The accessible name; the bar draws icons only.
-  final String label;
+  String label(AppLocalizations l10n) => switch (this) {
+    AppTab.home => l10n.uiANavHome,
+    AppTab.discover => l10n.uiANavDiscover,
+    AppTab.measure => l10n.uiANavMeasure,
+    reels => l10n.uiANavReels,
+    AppTab.you => l10n.uiANavYou,
+  };
 }
 
 /// AppTabBar — the Figma `Tab Bar` set (17:269). iOS: a floating glass pill
@@ -39,7 +47,7 @@ class AppTabBar extends StatelessWidget {
     required this.onSelect,
     this.tabs = AppTab.values,
     this.youImage,
-    this.youName = 'You',
+    this.youName,
     this.onMedia = false,
     this.platform,
     super.key,
@@ -55,7 +63,7 @@ class AppTabBar extends StatelessWidget {
   /// pop-to-root concern).
   final ValueChanged<AppTab> onSelect;
   final ImageProvider<Object>? youImage;
-  final String youName;
+  final String? youName;
 
   /// Over full-bleed media (the Reels tab): the media pill on iOS and the
   /// immersive surface on Android.
@@ -92,7 +100,10 @@ class _IosBar extends StatelessWidget {
         PlatformVersion.isIOS26OrLater;
     final pillWidth = 2 * _inset + _tabWidth * bar.tabs.length;
     final items = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _inset, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _inset,
+        vertical: AppSpaceTokens.s4,
+      ),
       child: Row(
         children: <Widget>[
           for (final tab in bar.tabs)
@@ -170,7 +181,7 @@ class _AndroidBar extends StatelessWidget {
         child: SizedBox(
           height: 64,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s4),
             child: Row(
               children: <Widget>[
                 for (final tab in bar.tabs)
@@ -209,14 +220,14 @@ class _TabItem extends StatelessWidget {
               ),
             ),
             child: Avatar(
-              name: bar.youName,
+              name: bar.youName ?? context.l10n.uiANavYou,
               size: AvatarSize.xs,
               image: bar.youImage,
             ),
           )
         : Icon(tab.icon, size: 24, color: ink);
     return Semantics(
-      label: tab.label,
+      label: tab.label(context.l10n),
       selected: active,
       button: true,
       excludeSemantics: true,

@@ -84,7 +84,7 @@ export function EventPressScreen({ id }: { id: string }) {
                     </Button>
                     <Button
                       size="sm"
-                      kind="tonal"
+                      kind="secondary"
                       loading={press.busy}
                       onClick={() => void press.decide(pass.id, false)}
                     >

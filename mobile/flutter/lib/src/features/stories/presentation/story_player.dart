@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
@@ -493,7 +494,7 @@ class _SeenByStrip extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpaceTokens.s16),
             Flexible(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

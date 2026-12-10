@@ -104,6 +104,18 @@ const nextMessage = (ws: WebSocket) =>
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
 describe("gateway", () => {
+  it("serves the release it runs at /version", async () => {
+    await start();
+    const res = await fetch(`http://127.0.0.1:${port}/version`);
+    expect(res.status).toBe(200);
+    expect(Object.keys(await res.json()).sort()).toEqual([
+      "commit",
+      "env",
+      "service",
+      "version",
+    ]);
+  });
+
   it("answers health and readiness", async () => {
     await start();
     const base = `http://127.0.0.1:${port}`;

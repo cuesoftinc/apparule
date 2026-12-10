@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -7,16 +8,23 @@ import 'package:material_ui/material_ui.dart';
 /// The `TransactionRow` kind axis: payout, escrow held, fee line (10%). The
 /// glyph and label ride the enum.
 enum TransactionKind {
-  payout(LucideIcons.creditCard, 'Payout'),
-  escrowHeld(LucideIcons.shieldCheck, 'Escrow Held'),
-  escrowFrozen(LucideIcons.shieldAlert, 'Frozen During a Dispute'),
-  refund(LucideIcons.undo2, 'Refund to the Shopper'),
-  feeLine(LucideIcons.info, 'Platform Fee (10%)');
+  payout(LucideIcons.creditCard),
+  escrowHeld(LucideIcons.shieldCheck),
+  escrowFrozen(LucideIcons.shieldAlert),
+  refund(LucideIcons.undo2),
+  feeLine(LucideIcons.info);
 
-  const TransactionKind(this.icon, this.label);
+  const TransactionKind(this.icon);
 
   final IconData icon;
-  final String label;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    TransactionKind.payout => l10n.uiATransactionPayout,
+    TransactionKind.escrowHeld => l10n.uiATransactionEscrowHeld,
+    TransactionKind.escrowFrozen => l10n.uiATransactionEscrowFrozen,
+    TransactionKind.refund => l10n.uiATransactionRefund,
+    TransactionKind.feeLine => l10n.uiATransactionFeeLine,
+  };
 }
 
 /// TransactionRow — an earnings ledger row in the Figma `Info Row` anatomy:
@@ -76,9 +84,10 @@ class TransactionRow extends StatelessWidget {
       currency: currency,
       disambiguate: disambiguate,
     );
+    final kindLabel = kind.label(context.l10n);
     final line =
         label ??
-        (orderNumber == null ? kind.label : '${kind.label} · $orderNumber');
+        (orderNumber == null ? kindLabel : '$kindLabel · $orderNumber');
     final meta = <String>[?providerRef, ?dateLabel].join(' · ');
 
     return DecoratedBox(
@@ -105,7 +114,7 @@ class TransactionRow extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: AppSpaceTokens.s2,
                 children: <Widget>[
                   Text(
                     line,

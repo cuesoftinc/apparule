@@ -3,6 +3,7 @@
 // The parts of the posting dialogs (Figma "Posting", "Publishing" and "Not
 // Accepted"): the progress row with its thumbnail, stage text and bar, and the
 // refusal body with its review and replace buttons.
+import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -44,7 +45,7 @@ export function PostingRow({
     >
       <span
         aria-hidden
-        className="h-[70px] w-14 shrink-0 overflow-hidden rounded-[8px] bg-raised"
+        className="h-[70px] w-14 shrink-0 overflow-hidden rounded-lg bg-raised"
       >
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
@@ -94,22 +95,25 @@ export function PostingRow({
         )}
       </div>
       {failed ? (
-        <button
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           onClick={onTryAgain}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="shrink-0"
         >
           {t("Try Again")}
-        </button>
+        </Button>
       ) : (
-        <button
+        <IconButton
+          size="md"
           type="button"
           aria-label={cancelLabel}
           onClick={onCancel}
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="shrink-0"
         >
           <X size={22} aria-hidden />
-        </button>
+        </IconButton>
       )}
     </div>
   );
@@ -147,7 +151,7 @@ export function NotAcceptedBody({
       <div className="flex items-center gap-3 px-4 py-4 md:px-8">
         <span
           aria-hidden
-          className="h-[70px] w-14 shrink-0 overflow-hidden rounded-[8px] bg-raised"
+          className="h-[70px] w-14 shrink-0 overflow-hidden rounded-lg bg-raised"
         >
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
@@ -162,13 +166,15 @@ export function NotAcceptedBody({
             {t("Couldn’t process this")} {media}
           </span>
         </div>
-        <button
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           onClick={onTryAgain}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="shrink-0"
         >
           {t("Try Again")}
-        </button>
+        </Button>
       </div>
       <p className="px-4 text-body text-text-2 ">{message}</p>
       {review === "sent" ? (
@@ -184,7 +190,7 @@ export function NotAcceptedBody({
       <div className="flex gap-3 px-4 pt-4 ">
         {canAppeal && review !== "sent" ? (
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             loading={review === "asking"}
             onClick={onReview}

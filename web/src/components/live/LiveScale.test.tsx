@@ -37,7 +37,7 @@ import { useHostRunway } from "@/controllers/use-live-scale";
 import {
   HighlightsPanel,
   LoadNotice,
-  LookCard,
+  LiveLookCard,
   LookRail,
   RunwayControls,
   RunwayNote,
@@ -103,7 +103,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("LookRail and LookCard", () => {
+describe("LookRail and LiveLookCard", () => {
   it("lists the running order and marks the look on the runway", () => {
     render(
       <LookRail
@@ -138,7 +138,7 @@ describe("LookRail and LookCard", () => {
   });
 
   it("offers Order This for a priced look and the look's page for any", () => {
-    render(<LookCard look={look(1)} onClose={() => undefined} />);
+    render(<LiveLookCard look={look(1)} onClose={() => undefined} />);
     expect(screen.getByRole("link", { name: "Order This" })).toHaveAttribute(
       "href",
       "/p/post-1",
@@ -153,17 +153,17 @@ describe("LookRail and LookCard", () => {
   it("offers Try On only once the web Try On route exists and the look has a garment", () => {
     tryOn.on = false;
     const { rerender } = render(
-      <LookCard look={look(1)} onClose={() => undefined} />,
+      <LiveLookCard look={look(1)} onClose={() => undefined} />,
     );
     expect(screen.queryByRole("link", { name: "Try On" })).toBeNull();
     tryOn.on = true;
-    rerender(<LookCard look={look(1)} onClose={() => undefined} />);
+    rerender(<LiveLookCard look={look(1)} onClose={() => undefined} />);
     expect(screen.getByRole("link", { name: "Try On" })).toHaveAttribute(
       "href",
       "/dashboard/try-on/post-1",
     );
     rerender(
-      <LookCard
+      <LiveLookCard
         look={look(1, { try_on_ready: false })}
         onClose={() => undefined}
       />,
@@ -174,7 +174,7 @@ describe("LookRail and LookCard", () => {
 
   it("offers no Order This for a look with no price", () => {
     render(
-      <LookCard
+      <LiveLookCard
         look={look(3, { price_minor: null, currency: null, orderable: false })}
         onClose={() => undefined}
       />,

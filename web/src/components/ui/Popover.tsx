@@ -4,6 +4,7 @@
 // with-icon · contexts: PostCard ⋯ overflow (report/share), copy-link
 // (MI-9 desktop), recent-searches dropdown. Desktop popover; mobile
 // surfaces reuse rows inside a Sheet. Radix popover supplies behavior.
+import { Pressable } from "./Pressable";
 import * as RadixPopover from "@radix-ui/react-popover";
 import clsx from "clsx";
 import { type ComponentType, type ReactNode } from "react";
@@ -64,7 +65,7 @@ export function MenuItem({
   testId,
 }: MenuItemProps) {
   return (
-    <button
+    <Pressable
       type="button"
       role="menuitem"
       data-testid={testId}
@@ -79,6 +80,6 @@ export function MenuItem({
     >
       {Icon ? <Icon size={18} className="shrink-0" /> : null}
       {label}
-    </button>
+    </Pressable>
   );
 }

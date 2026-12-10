@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
@@ -111,7 +112,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
               entries: <ProfileMenuEntry>[
                 ProfileMenuEntry(
                   AppIcons.share,
-                  'Share Profile',
+                  context.l10n.miscShareProfile,
                   () => unawaited(shareProfile(context, profile.username)),
                 ),
                 if (profile.isDesigner &&
@@ -198,7 +199,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           ? null
           : ProfileShellBar(
               youImage: seedMediaImageOrNull(viewer?.avatarUrl),
-              youName: viewer?.displayName ?? 'You',
+              youName: viewer?.displayName ?? context.l10n.reviewByYou,
             ),
       body: SafeArea(
         bottom: false,
@@ -298,8 +299,9 @@ class _PublicBody extends ConsumerWidget {
     final meta = profile.isDesigner
         ? <String?>[
             profile.locality,
-            'Made to Measure',
-            if (state.leadDays case final days?) 'Ready in $days days',
+            context.l10n.feedMadeToMeasure,
+            if (state.leadDays case final days?)
+              context.l10n.tryOnReadyIn(days),
           ].whereType<String>().join(' · ')
         : profile.locality;
 
@@ -374,7 +376,9 @@ class _PublicBody extends ConsumerWidget {
             children: <Widget>[
               profileHeader,
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s8,
+                ),
                 child: ReviewsEntry(
                   scope: DesignerReviews(profile.username),
                   designerName: profile.username,

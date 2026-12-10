@@ -260,7 +260,12 @@ describe("VaultView page", () => {
       configurable: true,
     });
     renderView();
-    fireEvent.click(screen.getByTestId("vault-copy-swaves"));
+    fireEvent.pointerDown(screen.getByTestId("more-menu"), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(screen.getByTestId("more-menu"));
+    fireEvent.click(await screen.findByTestId("vault-copy-swaves"));
     const text = writeText.mock.calls[0]![0] as string;
     expect(text.split("\n")[0]).toBe("Template: Women");
     expect(text).toMatch(/^Shoulder: \d+\.\d (cm|in)$/m);

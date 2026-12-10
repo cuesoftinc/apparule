@@ -111,14 +111,14 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
       } else {
         setState(() {
           _pay = CheckoutState.error;
-          _message = 'We have not received your payment yet. Try again.';
+          _message = context.l10n.adsPaymentNotReceived;
         });
       }
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _pay = CheckoutState.error;
-        _message = paymentErrorText(error);
+        _message = paymentErrorText(context.l10n, error);
       });
     }
   }
@@ -143,16 +143,16 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
     return YouMediaScaffold(
       media: YouCoverImage(image: c == null ? null : campaignImage(c)),
       child: AppScreen(
-        title: AdsText.addBudget,
+        title: context.l10n.adsAddBudget,
         onBack: () => context.canPop()
             ? context.pop()
             : AdsCampaignRoute(id: widget.id).go(context),
-        backLabel: AdsText.back,
+        backLabel: context.l10n.screenBackLabel,
         body: c == null
             ? (ref.watch(adsCampaignProvider(widget.id)).hasError
                   ? YouLoadFailed(
                       message: context.l10n.copy022,
-                      retryLabel: AdsText.retry,
+                      retryLabel: context.l10n.screenRetry,
                       onRetry: () =>
                           ref.invalidate(adsCampaignProvider(widget.id)),
                     )
@@ -160,7 +160,12 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                       physics: const NeverScrollableScrollPhysics(),
                       padding: appScrollPadding(
                         context,
-                        const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                        const EdgeInsets.fromLTRB(
+                          AppSpaceTokens.s20,
+                          AppSpaceTokens.s12,
+                          AppSpaceTokens.s20,
+                          AppSpaceTokens.s24,
+                        ),
                       ),
                       children: const <Widget>[
                         AppBone(height: 56),
@@ -173,7 +178,7 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
             : ListView(
                 padding: appScrollPadding(
                   context,
-                  const EdgeInsets.only(bottom: 24),
+                  const EdgeInsets.only(bottom: AppSpaceTokens.s24),
                 ),
                 children: <Widget>[
                   CampaignHeaderRow(
@@ -182,20 +187,28 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                         AdsCampaignRoute(id: c.id).push<void>(context),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     child: MoneyInput(
                       label: context.l10n.copy037,
                       controller: _amount,
                       currency: c.currency,
                       leading: true,
-                      helperText: minimum > 0 ? 'Minimum $minimumText' : null,
-                      errorText: below ? 'The minimum is $minimumText' : null,
+                      helperText: minimum > 0
+                          ? context.l10n.adsMinimumHelper(minimumText)
+                          : null,
+                      errorText: below
+                          ? context.l10n.adsMinimumError(minimumText)
+                          : null,
                       onChanged: (v) => _changed(c, v),
                     ),
                   ),
                   const SizedBox(height: AppSpaceTokens.s20),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     child: EstimatePanel(
                       currency: c.currency,
                       budgetMinor: minor ?? 0,
@@ -205,7 +218,9 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                   ),
                   const SizedBox(height: AppSpaceTokens.s20),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     // An iPad window: the box at its designed width.
                     child: youDesignedWidth(
                       context,
@@ -214,8 +229,8 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                         amount: amountText,
                         title: context.l10n.copy038,
                         actionLabel: _pay == CheckoutState.error
-                            ? 'Try Again'
-                            : 'Pay $amountText',
+                            ? context.l10n.adsTryAgain
+                            : context.l10n.adsPayAmount(amountText),
                         message: _message,
                         onAction: minor == null || below || _estimating
                             ? null

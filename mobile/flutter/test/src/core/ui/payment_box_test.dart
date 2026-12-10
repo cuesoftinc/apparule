@@ -30,6 +30,16 @@ void main() {
       );
     }
 
+    testWidgets('its words follow the chosen language', (tester) async {
+      await tester.pumpApp(
+        box(state: PaymentBoxState.disputeFrozen, role: PaymentRole.customer),
+        locale: const Locale('ar'),
+      );
+
+      expect(find.text('Funds frozen'), findsNothing);
+      expect(find.text('الأموال مجمّدة'), findsOneWidget);
+    });
+
     testWidgets('quoted × customer itemizes the fee and pays', (tester) async {
       var pays = 0;
       await tester.pumpApp(

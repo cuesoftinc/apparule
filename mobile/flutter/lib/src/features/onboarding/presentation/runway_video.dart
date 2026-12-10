@@ -442,7 +442,7 @@ class _RunwayScrubState extends State<_RunwayScrub> {
                             PositionedDirectional(
                               start:
                                   width * widget.fraction -
-                                  _RunwayScrub.thumb / 2,
+                                  _RunwayScrub.thumb / AppSpaceTokens.s2,
                               child: Container(
                                 width: _RunwayScrub.thumb,
                                 height: _RunwayScrub.thumb,

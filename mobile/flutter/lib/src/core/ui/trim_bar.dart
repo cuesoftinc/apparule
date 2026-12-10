@@ -1,3 +1,6 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,11 +17,11 @@ class TrimBar extends StatelessWidget {
     required this.clip,
     required this.onChanged,
     this.frames = const <ImageProvider<Object>?>[null, null, null, null, null],
-    this.startText = _start,
-    this.endText = _end,
-    this.keptText = _kept,
-    this.startHandleLabel = 'Trim start',
-    this.endHandleLabel = 'Trim end',
+    this.startText,
+    this.endText,
+    this.keptText,
+    this.startHandleLabel,
+    this.endHandleLabel,
     super.key,
   });
 
@@ -29,15 +32,11 @@ class TrimBar extends StatelessWidget {
   final List<ImageProvider<Object>?> frames;
 
   /// The words of the row under the strip and of the two handles.
-  final String Function(String time) startText;
-  final String Function(String time) endText;
-  final String Function(int seconds) keptText;
-  final String startHandleLabel;
-  final String endHandleLabel;
-
-  static String _start(String time) => 'Start $time';
-  static String _end(String time) => 'End $time';
-  static String _kept(int seconds) => '$seconds s selected';
+  final String Function(String time)? startText;
+  final String Function(String time)? endText;
+  final String Function(int seconds)? keptText;
+  final String? startHandleLabel;
+  final String? endHandleLabel;
 
   static const double _handle = 44;
   static const double _stripHeight = 56;
@@ -109,7 +108,7 @@ class TrimBar extends StatelessWidget {
                             border: Border.symmetric(
                               horizontal: BorderSide(
                                 color: colors.accentDefault,
-                                width: 2,
+                                width: AppSpaceTokens.s2,
                               ),
                             ),
                           ),
@@ -118,7 +117,8 @@ class TrimBar extends StatelessWidget {
                     ),
                     _Handle(
                       left: left,
-                      semanticLabel: startHandleLabel,
+                      semanticLabel:
+                          startHandleLabel ?? context.l10n.reelTrimStartLabel,
                       leading: true,
                       onDrag: (dx) => onChanged(
                         (start + dx / width).clamp(0.0, end - minFraction),
@@ -127,7 +127,8 @@ class TrimBar extends StatelessWidget {
                     ),
                     _Handle(
                       left: right - _handle,
-                      semanticLabel: endHandleLabel,
+                      semanticLabel:
+                          endHandleLabel ?? context.l10n.reelTrimEndLabel,
                       leading: false,
                       onDrag: (dx) => onChanged(
                         start,
@@ -140,13 +141,13 @@ class TrimBar extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpaceTokens.s8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Flexible(
               child: Text(
-                startText(clock(startAt)),
+                (startText ?? context.l10n.reelTrimStart)(clock(startAt)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: type.caption.copyWith(color: colors.textSecondary),
@@ -154,7 +155,7 @@ class TrimBar extends StatelessWidget {
             ),
             Flexible(
               child: Text(
-                keptText(kept),
+                (keptText ?? context.l10n.reelTrimSelected)(kept),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: type.label.copyWith(color: colors.accentText),
@@ -162,7 +163,7 @@ class TrimBar extends StatelessWidget {
             ),
             Flexible(
               child: Text(
-                endText(clock(endAt)),
+                (endText ?? context.l10n.reelTrimEnd)(clock(endAt)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: type.caption.copyWith(color: colors.textSecondary),
@@ -214,7 +215,7 @@ class _Handle extends StatelessWidget {
                 width: 8,
                 decoration: BoxDecoration(
                   color: colors.accentDefault,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppRadiusTokens.xs),
                 ),
                 child: Center(
                   child: Icon(

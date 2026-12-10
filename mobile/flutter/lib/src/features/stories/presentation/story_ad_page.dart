@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/story_ad_frame.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -119,38 +121,29 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
           image: seedMediaImage(url),
           fit: BoxFit.cover,
           excludeFromSemantics: true,
-          loadingBuilder: (context, child, event) =>
-              event == null ? child : const ColoredBox(color: Colors.black),
+          loadingBuilder: (context, child, event) => event == null
+              ? child
+              : const ColoredBox(color: AppFixedColors.mediaBlack),
           errorBuilder: (context, error, stack) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) setState(() => _failed = true);
             });
-            return const ColoredBox(color: Colors.black);
+            return const ColoredBox(color: AppFixedColors.mediaBlack);
           },
         ),
         advertiser: ad.advertiser,
         advertiserImage: seedMediaImageOrNull(ad.advertiserAvatar),
         headline: ad.headline,
-        ctaLabel: adCtaLabel(ad.cta),
+        ctaLabel: adCtaLabel(ad.cta, context.l10n),
         onCta: _cta,
         onClose: widget.onClose,
         segments: 1,
         progress: _progress.value,
         onWhy: () => unawaited(
-          showAdWhy(
-            context,
-            serveId: ad.serveId,
-            ad: ad,
-            onHidden: _hidden,
-          ),
+          showAdWhy(context, serveId: ad.serveId, ad: ad, onHidden: _hidden),
         ),
         onMenu: () => unawaited(
-          showAdMenu(
-            context,
-            serveId: ad.serveId,
-            ad: ad,
-            onHidden: _hidden,
-          ),
+          showAdMenu(context, serveId: ad.serveId, ad: ad, onHidden: _hidden),
         ),
       ),
     );
@@ -173,10 +166,10 @@ class _Problem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              'Could not load this ad',
+              context.l10n.adsStoryLoadFailed,
               style: type.title.copyWith(color: colors.textOnMedia),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpaceTokens.s16),
             Button(
               label: context.l10n.chatPhotoViewerClose,
               kind: ButtonKind.secondary,

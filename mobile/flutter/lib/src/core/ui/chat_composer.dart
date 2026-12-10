@@ -18,8 +18,8 @@ class ChatComposer extends StatelessWidget {
     required this.onSend,
     required this.onCamera,
     this.state = ChatComposerState.empty,
-    this.hint = 'Message',
-    this.disabledHint = 'You can’t message this account',
+    this.hint,
+    this.disabledHint,
     this.showCamera = true,
     this.onLibrary,
     this.hasAttachment = false,
@@ -45,8 +45,8 @@ class ChatComposer extends StatelessWidget {
   /// Photos are waiting to be sent: the send button shows without text.
   final bool hasAttachment;
   final ChatComposerState state;
-  final String hint;
-  final String disabledHint;
+  final String? hint;
+  final String? disabledHint;
   final FocusNode? focusNode;
   final AppPlatform? platform;
 
@@ -149,7 +149,10 @@ class ChatComposer extends StatelessWidget {
                             horizontal: AppSpaceTokens.s8,
                             vertical: AppSpaceTokens.s12,
                           ),
-                          hintText: disabled ? disabledHint : hint,
+                          hintText: disabled
+                              ? (disabledHint ??
+                                    context.l10n.chatComposerBlocked)
+                              : (hint ?? context.l10n.chatComposerHint),
                           hintStyle: type.body.copyWith(
                             color: colors.textSecondary,
                           ),

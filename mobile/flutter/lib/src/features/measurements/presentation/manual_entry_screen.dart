@@ -96,22 +96,32 @@ class ManualEntryScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: AppSpaceTokens.s16),
-                        Button(
-                          label: l10n.manualTemplateWomen,
-                          kind: ButtonKind.secondary,
-                          expand: true,
-                          loading: state.saving,
-                          onPressed: () =>
-                              viewModel.pickTemplate(MeasurementTemplate.women),
-                        ),
-                        const SizedBox(height: AppSpaceTokens.s12),
-                        Button(
-                          label: l10n.manualTemplateMen,
-                          kind: ButtonKind.secondary,
-                          expand: true,
-                          loading: state.saving,
-                          onPressed: () =>
-                              viewModel.pickTemplate(MeasurementTemplate.men),
+                        Row(
+                          spacing: AppSpaceTokens.s12,
+                          children: <Widget>[
+                            Expanded(
+                              child: Button(
+                                label: l10n.manualTemplateWomen,
+                                kind: ButtonKind.secondary,
+                                expand: true,
+                                loading: state.saving,
+                                onPressed: () => viewModel.pickTemplate(
+                                  MeasurementTemplate.women,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Button(
+                                label: l10n.manualTemplateMen,
+                                kind: ButtonKind.secondary,
+                                expand: true,
+                                loading: state.saving,
+                                onPressed: () => viewModel.pickTemplate(
+                                  MeasurementTemplate.men,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     )

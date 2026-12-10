@@ -54,9 +54,8 @@ Future<void> bootJourneyApp(
     earningsRepository: earningsRepository,
     preferences: <String, Object>{
       // A returning account has answered the age question.
-      if (signedIn || ageAnswered)
-        AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
-            true,
+      AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
+          signedIn || ageAnswered,
     },
   );
   await $.pumpAndTrySettle();

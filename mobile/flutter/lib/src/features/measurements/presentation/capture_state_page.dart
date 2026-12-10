@@ -129,8 +129,8 @@ class CaptureStatePage extends StatelessWidget {
       CaptureProblem.uploadsOff => (
         StateMessageKind.empty,
         Capability.uploadsImages.icon,
-        Capability.uploadsImages.unavailableTitle,
-        Capability.uploadsImages.unavailableBody,
+        Capability.uploadsImages.unavailableTitle(context.l10n),
+        Capability.uploadsImages.unavailableBody(context.l10n),
         false,
       ),
     };
