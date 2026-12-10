@@ -16,6 +16,7 @@ import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
+import 'package:apparule/src/features/push/presentation/push_host.dart';
 import 'package:apparule/src/routing/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -164,9 +165,12 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
         builder: (context, child) => ParentConsentListener(
-          child: AdaptiveHost(
+          child: PushHost(
             router: router,
-            child: _formatLocaleBuilder(context, child),
+            child: AdaptiveHost(
+              router: router,
+              child: _formatLocaleBuilder(context, child),
+            ),
           ),
         ),
       );
