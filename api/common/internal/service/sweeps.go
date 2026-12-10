@@ -3,10 +3,12 @@ package service
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -61,8 +63,57 @@ func (s *Services) EscrowTimeout(ctx context.Context, tx pgx.Tx, id string) erro
 		fmt.Sprintf("Order #%s was refunded: work didn't start within 14 days", o.OrderNumber), nil); err != nil {
 		return err
 	}
+	if err := s.recordStrike(ctx, tx, o); err != nil {
+		return err
+	}
 	return s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change",
 		fmt.Sprintf("Order #%s is being refunded", o.OrderNumber), nil)
+}
+
+// recordStrike counts the refund against the designer (flows/designer.md §3);
+// the third uncleared strike in 90 days pauses their posts until staff clear it.
+func (s *Services) recordStrike(ctx context.Context, tx pgx.Tx, o *repository.OrderRow) error {
+	strikes, err := repository.RecordDesignerStrike(ctx, tx, o.Designer.ID, o.ID)
+	if err != nil || strikes < repository.StrikesBeforePause {
+		return err
+	}
+	opened, err := repository.PauseDesigner(ctx, tx, o.Designer.ID)
+	if err != nil || !opened {
+		return err
+	}
+	return s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
+		"Your posts are paused: three orders were refunded for not starting in 90 days. Support will review your profile", nil)
+}
+
+// ClearDesignerPause is staff lifting a designer's pause and clearing the
+// strikes that caused it.
+func (s *Services) ClearDesignerPause(ctx context.Context, p *Principal, username string) error {
+	if !p.IsStaff {
+		return newErr(http.StatusForbidden, "forbidden", "Clearing a pause is staff-only")
+	}
+	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		cleared, err := repository.ClearDesignerStrikes(ctx, tx, username, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if !cleared {
+			return conflict("not_paused", "This designer is not paused")
+		}
+		return nil
+	})
+}
+
+// PausedDesigners lists the paused designers for staff.
+func (s *Services) PausedDesigners(ctx context.Context, p *Principal, pg Paging) (any, error) {
+	if !p.IsStaff {
+		return nil, newErr(http.StatusForbidden, "forbidden", "The paused list is staff-only")
+	}
+	var list []model.PausedDesigner
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		list, err = repository.PausedDesigners(ctx, tx, pg.Offset, pg.Limit+1)
+		return err
+	})
+	return page(list, pg), err
 }
 
 // AutoConfirm delivers an order shipped 14 days ago (A-7).

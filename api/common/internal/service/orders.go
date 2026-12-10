@@ -161,6 +161,12 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if designer.PayoutAccount.KYCState != "verified" || author.AccountID == p.AccountID {
 			return conflict("post_unavailable", "This outfit is no longer available")
 		}
+		// Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
+		if paused, err := repository.DesignerPausedAt(ctx, tx, designer.ID); err != nil {
+			return err
+		} else if paused != nil {
+			return conflict("post_unavailable", "This outfit is no longer available")
+		}
 		session, err := repository.GetSession(ctx, tx, in.SessionID)
 		if err != nil || session.CustomerID != p.SelfCustomerID || session.Status != "complete" {
 			return &Error{Status: http.StatusUnprocessableEntity, Code: "snapshot_invalid", Message: "The selected measurement session is not usable"}

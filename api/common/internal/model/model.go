@@ -85,6 +85,8 @@ type DesignerFlags struct {
 	KYCComplete bool `json:"kyc_complete"`
 	// PayoutsAvailable is false for an account the API never pays (the store review account).
 	PayoutsAvailable bool `json:"payouts_available"`
+	// PausedAt is set while three escrow-timeout strikes in 90 days hold the designer's posts from new requests, until staff clear it.
+	PausedAt *time.Time `json:"paused_at"`
 }
 
 // Sign-in methods an account is keyed on.
@@ -509,6 +511,14 @@ type OrderPost struct {
 type Dispute struct {
 	Reason string  `json:"reason"`
 	Detail *string `json:"detail"`
+}
+
+// PausedDesigner is a designer whose posts take no new requests until staff clear the pause.
+type PausedDesigner struct {
+	Username    string    `json:"username"`
+	DisplayName string    `json:"display_name"`
+	PausedAt    time.Time `json:"paused_at"`
+	Strikes     int       `json:"strikes"`
 }
 
 type Order struct {

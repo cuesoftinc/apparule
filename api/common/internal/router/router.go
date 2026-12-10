@@ -274,6 +274,10 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
 		"GET /api/v1/moderation/disputes":               h.Disputes,
 
+		// Designer pause (flows/designer.md §3): staff list and clear it.
+		"GET /api/v1/moderation/paused-designers":                  h.PausedDesigners,
+		"POST /api/v1/moderation/designers/{username}/clear-pause": h.ClearDesignerPause,
+
 		// Live, events and fashion weeks (api.md §2.9). The event page, its
 		// calendar and the fashion weeks are readable without signing in
 		// (middleware.Authenticate lets those reads through).
