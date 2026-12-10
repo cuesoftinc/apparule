@@ -155,6 +155,9 @@ type ParentConsent struct {
 }
 
 // ── The vault ───────────────────────────────────────────────────────────
+	// AgreedVersions are the terms and privacy versions the parent's approval
+	// covers; null until a parent approves.
+	AgreedVersions map[string]string `json:"agreed_versions"`
 
 type Measurement struct {
 	ID         string   `json:"id"`

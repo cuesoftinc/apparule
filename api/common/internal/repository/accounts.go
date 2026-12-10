@@ -312,6 +312,11 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 	req, err := CurrentConsentRequest(ctx, tx, accountID)
 	switch {
 	case errors.Is(err, ErrNotFound):
+	if state == ParentConsentApproved {
+		if out.AgreedVersions, err = ParentAgreedVersions(ctx, tx, accountID); err != nil {
+			return nil, err
+		}
+	}
 		return out, nil
 	case err != nil:
 		return nil, err
