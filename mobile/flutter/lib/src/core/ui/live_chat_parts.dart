@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -58,7 +59,9 @@ class LiveCommentRow extends StatelessWidget {
                       const SizedBox(width: AppSpaceTokens.s6),
                       Container(
                         height: 18,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpaceTokens.s8,
+                        ),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: colors.violetSoft,
@@ -69,7 +72,7 @@ class LiveCommentRow extends StatelessWidget {
                         child: Text(
                           hostLabel,
                           style: type.caption.copyWith(
-                            color: const Color(0xFF1E2433),
+                            color: AppFixedColors.darkInk,
                           ),
                         ),
                       ),

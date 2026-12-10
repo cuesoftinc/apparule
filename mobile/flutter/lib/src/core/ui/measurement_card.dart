@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -62,7 +63,7 @@ class MeasurementCard extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
           decoration: BoxDecoration(
             color: colors.bgElev,
             border: Border.all(color: colors.border),
@@ -83,10 +84,12 @@ class MeasurementCard extends StatelessWidget {
                       style: typography.caption13.copyWith(color: colors.text2),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpaceTokens.s8),
                   Container(
                     height: 20,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s8,
+                    ),
                     decoration: BoxDecoration(
                       border: Border.all(color: colors.border),
                       borderRadius: BorderRadius.circular(radii.pill),
@@ -101,7 +104,7 @@ class MeasurementCard extends StatelessWidget {
                           size: 12,
                           color: colors.text2,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpaceTokens.s4),
                         Text(
                           source == MeasurementSource.scan ? 'Scan' : 'Manual',
                           style: typography.micro12.copyWith(
@@ -114,7 +117,7 @@ class MeasurementCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpaceTokens.s8),
               Text(
                 formatCm(valueCm, unit),
                 style: typography.title20SemiBold.copyWith(
@@ -125,10 +128,12 @@ class MeasurementCard extends StatelessWidget {
                 ),
               ),
               if (lowConfidence) ...<Widget>[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpaceTokens.s8),
                 Container(
                   height: 20,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s8,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.warn.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(radii.pill),
@@ -146,7 +151,7 @@ class MeasurementCard extends StatelessWidget {
                 ),
               ],
               if (history != null && history.length > 1) ...<Widget>[
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpaceTokens.s4),
                 // Bespoke sparkline — accent-gradient trend, 168×32.
                 CustomPaint(
                   size: const Size(168, 32),
@@ -158,7 +163,7 @@ class MeasurementCard extends StatelessWidget {
                 ),
               ],
               if (updatedLabel != null) ...<Widget>[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpaceTokens.s8),
                 Text(
                   updatedLabel!,
                   style: typography.micro12.copyWith(color: colors.text2),

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +19,7 @@ class ViewerCountChip extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
         decoration: BoxDecoration(
           color: colors.overlayScrim,
           borderRadius: BorderRadius.circular(context.appRadii.full),
@@ -27,7 +28,7 @@ class ViewerCountChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(AppIcons.eye, size: 14, color: colors.textOnMedia),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpaceTokens.s4),
             Text(
               count,
               style: context.appType.label.copyWith(color: colors.textOnMedia),

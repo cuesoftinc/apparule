@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,7 +44,9 @@ class RsvpControl extends StatelessWidget {
             child: AnimatedContainer(
               duration: duration,
               height: 32,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
               decoration: BoxDecoration(
                 color: on ? colors.accentDefault : null,
                 borderRadius: BorderRadius.circular(context.appRadii.full),
@@ -56,7 +59,7 @@ class RsvpControl extends StatelessWidget {
                 children: <Widget>[
                   if (on) ...<Widget>[
                     Icon(AppIcons.check, size: 14, color: colors.textOnAccent),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpaceTokens.s4),
                   ],
                   // Large text in a narrow pane: the label ends in an
                   // ellipsis inside the pill, never past it.
@@ -81,8 +84,8 @@ class RsvpControl extends StatelessWidget {
     // The second pill moves under the first when large text leaves no
     // room for both on one line.
     return Wrap(
-      spacing: 4,
-      runSpacing: 4,
+      spacing: AppSpaceTokens.s4,
+      runSpacing: AppSpaceTokens.s4,
       children: <Widget>[
         pill(Rsvp.interested, interestedLabel),
         pill(Rsvp.going, goingLabel),

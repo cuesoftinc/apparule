@@ -154,7 +154,7 @@ class SkeletonRow extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
-                  vertical: 6,
+                  vertical: AppSpaceTokens.s6,
                 ),
                 child: Row(
                   children: <Widget>[
@@ -179,7 +179,7 @@ class SkeletonRow extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
-                  vertical: 10,
+                  vertical: AppSpaceTokens.s10,
                 ),
                 child: Row(
                   spacing: AppSpaceTokens.s16,

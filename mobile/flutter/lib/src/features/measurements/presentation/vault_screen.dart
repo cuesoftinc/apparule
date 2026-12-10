@@ -5,6 +5,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -544,17 +545,14 @@ class _VaultBody extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpaceTokens.s8,
-              // An iPad window: one line at the end, each at its designed size.
-              children: youActions(context, <Widget>[
-                Button(
-                  label: l10n.vaultRetake,
-                  expand: true,
-                  onPressed: () =>
-                      unawaited(showCaptureOptionsSheet(context, ref)),
-                ),
+            ActionGroup(
+              primary: Button(
+                label: l10n.vaultRetake,
+                expand: true,
+                onPressed: () =>
+                    unawaited(showCaptureOptionsSheet(context, ref)),
+              ),
+              secondaries: <Button>[
                 // R9: the values as Swaves' paste reader reads them, in the
                 // unit on screen.
                 if (swavesText.isNotEmpty)
@@ -581,7 +579,7 @@ class _VaultBody extends ConsumerWidget {
                     ),
                   ),
                 ),
-              ]),
+              ],
             ),
           ],
         );

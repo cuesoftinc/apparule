@@ -342,6 +342,7 @@ class _LookFormState extends ConsumerState<_LookForm> {
         if (widget.look.priceMinor != null)
           Button(
             label: l10n.wholesaleLookRemove,
+            kind: ButtonKind.quietDanger,
             expand: true,
             onPressed: _saving ? null : () => unawaited(_remove()),
           ),

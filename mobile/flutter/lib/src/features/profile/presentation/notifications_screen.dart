@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
@@ -296,7 +297,7 @@ class _NotificationRow extends ConsumerWidget {
       background: Container(
         color: colors.stateDanger.withValues(alpha: 0.12),
         alignment: AlignmentDirectional.centerEnd,
-        padding: const EdgeInsetsDirectional.only(end: 24),
+        padding: const EdgeInsetsDirectional.only(end: AppSpaceTokens.s24),
         child: Icon(LucideIcons.trash2, color: colors.stateDanger),
       ),
       child: row,

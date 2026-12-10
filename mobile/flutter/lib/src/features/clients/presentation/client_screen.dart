@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/action_group.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -311,17 +313,15 @@ class _ClientBody extends ConsumerWidget {
                 unit: unit,
                 template: template,
               );
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpaceTokens.s8,
-                children: youActions(context, <Widget>[
-                  Button(
-                    label: entries.isEmpty
-                        ? l10n.clientTakeMeasurements
-                        : l10n.clientMeasureAgain,
-                    expand: true,
-                    onPressed: () => unawaited(_measure(context, ref)),
-                  ),
+              return ActionGroup(
+                primary: Button(
+                  label: entries.isEmpty
+                      ? l10n.clientTakeMeasurements
+                      : l10n.clientMeasureAgain,
+                  expand: true,
+                  onPressed: () => unawaited(_measure(context, ref)),
+                ),
+                secondaries: <Button>[
                   if (swaves.isNotEmpty)
                     Button(
                       label: l10n.vaultCopyForSwaves,
@@ -336,7 +336,7 @@ class _ClientBody extends ConsumerWidget {
                       expand: true,
                       onPressed: () => unawaited(share(swaves)),
                     ),
-                ]),
+                ],
               );
             },
           ),
@@ -493,10 +493,12 @@ class _SessionRow extends StatelessWidget {
             ),
           ),
           if (onDelete != null)
-            IconButton(
-              tooltip: l10n.clientDelete,
+            AppIconButton(
+              semanticLabel: l10n.clientDelete,
               onPressed: onDelete,
-              icon: Icon(AppIcons.trash, size: 20, color: colors.textSecondary),
+              icon: AppIcons.trash,
+              style: AppIconButtonStyle.bare,
+              iconColor: colors.textSecondary,
             ),
         ],
       ),

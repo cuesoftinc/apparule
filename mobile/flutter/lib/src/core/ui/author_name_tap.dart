@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/widgets.dart';
 
@@ -18,7 +19,7 @@ class AuthorNameTap extends StatelessWidget {
     if (onPressed == null) return child;
     return AppTapArea(
       onPressed: onPressed,
-      radius: BorderRadius.circular(4),
+      radius: BorderRadius.circular(AppRadiusTokens.xs),
       builder: (context, state) => child,
     );
   }

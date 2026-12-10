@@ -216,10 +216,12 @@ class AppFlatRow extends StatelessWidget {
           // A row ending in a 44 px control keeps the 56 px row (6 px sides).
           padding: EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s16,
-            vertical: _kind == _FlatRowKind.trailing ? 6 : AppSpaceTokens.s8,
+            vertical: _kind == _FlatRowKind.trailing
+                ? AppSpaceTokens.s6
+                : AppSpaceTokens.s8,
           ),
           child: Row(
-            spacing: 14,
+            spacing: AppSpaceTokens.s14,
             children: <Widget>[
               if (icon != null)
                 Icon(

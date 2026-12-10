@@ -250,7 +250,12 @@ class _Skeleton extends StatelessWidget {
     physics: const NeverScrollableScrollPhysics(),
     padding: appScrollPadding(
       context,
-      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
+      ),
     ),
     children: const <Widget>[
       AppBone(height: 16, width: 90),
@@ -345,10 +350,18 @@ class _Body extends ConsumerWidget {
       },
       child: ListView(
         shrinkWrap: actions.isNotEmpty,
-        padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+        ),
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              0,
+              AppSpaceTokens.s20,
+              0,
+            ),
             child: Text(
               AdsText.last30Days,
               style: type.caption.copyWith(color: colors.textSecondary),
@@ -356,7 +369,7 @@ class _Body extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpaceTokens.s24),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             child: Row(
               children: <Widget>[
                 Expanded(
@@ -385,7 +398,9 @@ class _Body extends ConsumerWidget {
             height: 40,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s20,
+              ),
               children: <Widget>[
                 for (final f in _Filter.values) ...<Widget>[
                   AppChip(

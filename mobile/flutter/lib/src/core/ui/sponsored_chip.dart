@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +19,7 @@ class SponsoredChip extends StatelessWidget {
     final radius = BorderRadius.circular(context.appRadii.full);
     final pill = Container(
       height: 26,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
       decoration: BoxDecoration(
         color: colors.glassPill,
         borderRadius: radius,
@@ -28,7 +29,7 @@ class SponsoredChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Icon(AppIcons.megaphone, size: 12, color: colors.textOnMedia),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpaceTokens.s4),
           Text(
             label,
             maxLines: 1,

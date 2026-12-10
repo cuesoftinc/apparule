@@ -91,8 +91,10 @@ class LiveTile extends StatelessWidget {
                     kind: LiveBadgeKind.replay,
                   ),
                   LiveTileKind.upcoming => Container(
-                    height: 24,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    height: AppSpaceTokens.s24,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s8,
+                    ),
                     decoration: BoxDecoration(
                       color: colors.overlayScrim,
                       borderRadius: BorderRadius.circular(
@@ -104,7 +106,7 @@ class LiveTile extends StatelessWidget {
                       children: <Widget>[
                         Icon(
                           AppIcons.calendar,
-                          size: 12,
+                          size: AppSpaceTokens.s12,
                           color: colors.textOnMedia,
                         ),
                         const SizedBox(width: AppSpaceTokens.s4),
@@ -125,8 +127,8 @@ class LiveTile extends StatelessWidget {
                   child: ViewerCountChip(count: meta),
                 ),
               PositionedDirectional(
-                start: 10,
-                bottom: 10,
+                start: AppSpaceTokens.s10,
+                bottom: AppSpaceTokens.s10,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[

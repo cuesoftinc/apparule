@@ -214,6 +214,7 @@ class _MeasurementSharingScreenState
                 ),
                 Button(
                   label: l10n.sharingShare,
+                  matchField: true,
                   loading: _busy,
                   onPressed: _designer.text.trim().isEmpty
                       ? null

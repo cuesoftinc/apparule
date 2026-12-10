@@ -110,7 +110,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             : ListView(
                 padding: appScrollPadding(
                   context,
-                  const EdgeInsets.only(bottom: 24),
+                  const EdgeInsets.only(bottom: AppSpaceTokens.s24),
                 ),
                 children: <Widget>[
                   CampaignHeaderRow(
@@ -172,7 +172,12 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
       ),
       if (vatReasonLine(vat) != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s4,
+            AppSpaceTokens.s16,
+            0,
+          ),
           child: Text(
             vatReasonLine(vat)!,
             style: type.caption.copyWith(color: colors.textSecondary),
@@ -192,7 +197,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     return <Widget>[
       const SizedBox(height: AppSpaceTokens.s16),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
         // An iPad window: the box at its designed width, from the start.
         child: youDesignedWidth(
           context,
@@ -215,7 +220,12 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s20,
+          0,
+        ),
         child: Text(
           'Card details are entered with our payment provider.',
           style: type.caption.copyWith(color: colors.textSecondary),
@@ -233,7 +243,12 @@ class _Loading extends StatelessWidget {
     physics: const NeverScrollableScrollPhysics(),
     padding: appScrollPadding(
       context,
-      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
+      ),
     ),
     children: const <Widget>[
       AppBone(height: 56),

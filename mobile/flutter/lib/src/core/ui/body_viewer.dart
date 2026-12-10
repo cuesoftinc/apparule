@@ -203,8 +203,12 @@ class BodyViewer3D extends StatefulWidget {
     this.surfaceBuilder = modelViewerSurface,
     this.height = 440,
     this.previewLabel = '3D Preview',
+    this.flat = false,
     super.key,
   });
+
+  /// Edge to edge: no border, no radius, on the page ground.
+  final bool flat;
 
   /// An `assets/...` key, `file://` URI or `https://` URL of a .glb.
   final String modelSource;
@@ -275,11 +279,13 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
     return Container(
       height: widget.height,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: colors.bgSurface,
-        border: Border.all(color: colors.lineHairline),
-        borderRadius: BorderRadius.circular(radii.xl),
-      ),
+      decoration: widget.flat
+          ? const BoxDecoration()
+          : BoxDecoration(
+              color: colors.bgSurface,
+              border: Border.all(color: colors.lineHairline),
+              borderRadius: BorderRadius.circular(radii.xl),
+            ),
       child: Column(
         children: <Widget>[
           Expanded(

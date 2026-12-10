@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -527,7 +528,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
 
 /// The remove dot / uploading strip scrim: an over-media surface, so it
 /// stays dark ink in both themes (tokens would invert it off the photo).
-const Color _onMediaScrim = Color(0xCC111111);
+const Color _onMediaScrim = AppFixedColors.onMediaScrim;
 
 /// The empty-state dashed add-zone: full width, 120 tall, centred plus and
 /// label, with the pressed, hover and focus states of every control.

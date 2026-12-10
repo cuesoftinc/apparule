@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/adaptive/media_fill.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -386,7 +387,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           children: <Widget>[
             Button(
               label: l10n.pressKitTitle,
-              kind: ButtonKind.tonal,
+              kind: ButtonKind.secondary,
               size: ButtonSize.sm,
               onPressed: () => unawaited(
                 EventPressKitRoute(id: event.id).push<void>(context),
@@ -395,7 +396,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (ref.watch(myRolesProvider).value?.contains(pressRole) ?? false)
               Button(
                 label: l10n.pressRequestPass,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () =>
                     unawaited(requestPressPass(context, ref, event.id)),
@@ -410,7 +411,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (open)
               Button(
                 label: l10n.eventViewAttendees,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () => unawaited(
                   EventAttendeesRoute(id: event.id).push<void>(context),
@@ -419,7 +420,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (editable)
               Button(
                 label: l10n.organiserEditEvent,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () =>
                     unawaited(EventEditRoute(id: event.id).push<void>(context)),
@@ -427,7 +428,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (status != EventStatus.cancelled)
               Button(
                 label: l10n.pressEventTools,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () => unawaited(
                   EventPressRoute(id: event.id).push<void>(context),
@@ -436,7 +437,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (status != EventStatus.cancelled)
               Button(
                 label: l10n.ticketTitle,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () => unawaited(
                   EventTicketsRoute(id: event.id).push<void>(context),
@@ -445,7 +446,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (editable)
               Button(
                 label: l10n.inviteTitle,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () => unawaited(
                   EventInvitesRoute(id: event.id).push<void>(context),
@@ -630,7 +631,7 @@ class _TicketBlock extends StatelessWidget {
         LiveButtonBox(
           child: Button(
             label: soldOut ? l10n.ticketSoldOutButton : l10n.ticketGet,
-            kind: ButtonKind.tonal,
+            kind: ButtonKind.secondary,
             expand: true,
             onPressed: soldOut ? null : onGet,
           ),
@@ -737,10 +738,12 @@ class _Plain extends StatelessWidget {
               height: 44,
               child: PaneBack.inPane(context)
                   ? null
-                  : IconButton(
-                      tooltip: context.l10n.liveBack,
+                  : AppIconButton(
+                      semanticLabel: context.l10n.liveBack,
                       onPressed: () => leaveScreen(context),
-                      icon: const Icon(AppIcons.chevronLeft),
+                      icon: AppIcons.chevronLeft,
+                      style: AppIconButtonStyle.bare,
+                      size: AppIconButtonSize.l,
                     ),
             ),
             Expanded(
@@ -976,8 +979,10 @@ class _WideEvent extends StatelessWidget {
               builder: (context, box) => SizedBox(
                 height: MediaQuery.textScalerOf(context).scale(64),
                 child: OverflowBox(
-                  minWidth: box.maxWidth + 2 * AppSpaceTokens.s16,
-                  maxWidth: box.maxWidth + 2 * AppSpaceTokens.s16,
+                  minWidth:
+                      box.maxWidth + AppSpaceTokens.s2 * AppSpaceTokens.s16,
+                  maxWidth:
+                      box.maxWidth + AppSpaceTokens.s2 * AppSpaceTokens.s16,
                   child: h,
                 ),
               ),

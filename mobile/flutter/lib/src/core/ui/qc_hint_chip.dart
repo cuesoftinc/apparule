@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -127,13 +129,16 @@ class QCHintChip extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s12,
+          vertical: AppSpaceTokens.s8,
+        ),
         decoration: BoxDecoration(
           color: colors.text,
           borderRadius: BorderRadius.circular(radii.pill),
           boxShadow: const <BoxShadow>[
             BoxShadow(
-              color: Color(0x40000000),
+              color: AppFixedColors.shadowChip,
               offset: Offset(0, 4),
               blurRadius: 6,
             ),
@@ -143,7 +148,7 @@ class QCHintChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(code.icon, size: 16, color: colors.bg),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpaceTokens.s8),
             Flexible(
               child: Text(
                 code.guidanceFor(pose),

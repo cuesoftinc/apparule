@@ -82,7 +82,7 @@ class StoryTray extends StatelessWidget {
           if (loading) return const _TrayItemSkeleton();
           if (index == shown.length) {
             return Padding(
-              padding: const EdgeInsets.only(top: 13),
+              padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
               child: Text(
                 emptyHint!,
                 style: type.caption.copyWith(color: colors.textSecondary),

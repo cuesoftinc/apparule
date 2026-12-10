@@ -27,7 +27,7 @@ import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -686,7 +686,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
               physics: const NeverScrollableScrollPhysics(),
               padding: appScrollPadding(
                 context,
-                const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s20,
+                  AppSpaceTokens.s12,
+                  AppSpaceTokens.s20,
+                  AppSpaceTokens.s24,
+                ),
               ),
               children: const <Widget>[
                 AppBone(height: 24, width: 200),
@@ -704,7 +709,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           : ListView(
               padding: appScrollPadding(
                 context,
-                const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s20,
+                  0,
+                  AppSpaceTokens.s20,
+                  AppSpaceTokens.s24,
+                ),
               ),
               children: <Widget>[
                 indicator,
@@ -775,7 +785,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         Text(title, style: type.heading.copyWith(color: colors.textPrimary)),
         if (body != null)
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
             child: Text(
               body,
               style: type.body.copyWith(color: colors.textSecondary),
@@ -832,20 +842,23 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         hintText: 'Ankara wrap dress, made to measure',
       ),
       Padding(
-        padding: const EdgeInsets.only(top: 4, bottom: 8),
+        padding: const EdgeInsets.only(
+          top: AppSpaceTokens.s4,
+          bottom: AppSpaceTokens.s8,
+        ),
         child: Text(
           '${headline.length} of 40 characters',
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
       ),
-      UnderlineSelect(
+      AppSelectField(
         label: context.l10n.copy027,
         value: _ctas.firstWhere((c) => c.$1 == _cta).$2,
         onPressed: _pickCta,
       ),
       if (_error != null)
         Padding(
-          padding: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
           child: AppBanner(message: _error!, tone: BannerTone.error),
         ),
     ];
@@ -976,7 +989,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       Row(
         children: <Widget>[
           Expanded(
-            child: UnderlineSelect(
+            child: AppSelectField(
               label: context.l10n.eventCreateLocation,
               value: country,
               onPressed: _pickCountry,
@@ -984,7 +997,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           ),
           const SizedBox(width: AppSpaceTokens.s16),
           const Expanded(
-            child: UnderlineSelect(
+            child: AppSelectField(
               label: 'Age Range',
               value: '18 and over',
               onPressed: null,
@@ -1004,7 +1017,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       ),
       if (_audience.kind == AdAudience.interests && _audience.styleTags.isEmpty)
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
           child: Text(
             'Pick at least one interest.',
             style: type.caption.copyWith(color: colors.stateDanger),
@@ -1050,7 +1063,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
       Builder(
-        builder: (field) => UnderlineSelect(
+        builder: (field) => AppSelectField(
           label: context.l10n.copy025,
           value: _currency.isEmpty ? null : '$name ($symbol)',
           hintText: AdsText.chooseCurrency,
@@ -1075,7 +1088,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         children: <Widget>[
           Expanded(
             child: Builder(
-              builder: (field) => UnderlineSelect(
+              builder: (field) => AppSelectField(
                 label: context.l10n.copy033,
                 value: _dateText(_start),
                 onPressed: () => _pickDate(field, start: true),
@@ -1085,7 +1098,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           const SizedBox(width: AppSpaceTokens.s16),
           Expanded(
             child: Builder(
-              builder: (field) => UnderlineSelect(
+              builder: (field) => AppSelectField(
                 label: context.l10n.copy034,
                 value: _dateText(_end),
                 onPressed: () => _pickDate(field, start: false),
@@ -1096,7 +1109,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       ),
       const SizedBox(height: AppSpaceTokens.s16),
       Builder(
-        builder: (field) => UnderlineSelect(
+        builder: (field) => AppSelectField(
           label: context.l10n.copy026,
           value: AppTimeSheet.formatTime(
             TimeOfDay(hour: _start.hour, minute: _start.minute),
@@ -1208,7 +1221,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       ),
       if (vatReasonLine(vat) != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s4,
+            AppSpaceTokens.s16,
+            0,
+          ),
           child: Text(
             vatReasonLine(vat)!,
             style: type.caption.copyWith(color: colors.textSecondary),
@@ -1224,7 +1242,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       ),
       if (_error != null)
         Padding(
-          padding: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
           child: AppBanner(message: _error!, tone: BannerTone.error),
         ),
     ];

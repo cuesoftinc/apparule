@@ -78,7 +78,7 @@ class AppFitReadout extends StatelessWidget {
                       color: tight ? colors.stateTight : colors.stateFits,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpaceTokens.s2),
                   Text(
                     detail,
                     maxLines: wrap ? null : 1,

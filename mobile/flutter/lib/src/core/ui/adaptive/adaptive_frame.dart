@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -75,7 +76,7 @@ class AdaptiveFrame extends StatelessWidget {
       size: size,
       leftInset: leftInset,
       child: ColoredBox(
-        color: ground ?? const Color(0x00000000),
+        color: ground ?? AppFixedColors.clear,
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[

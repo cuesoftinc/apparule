@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -881,11 +882,7 @@ class _FitTable extends StatelessWidget {
           ),
           const SizedBox(height: AppSpaceTokens.s8),
           for (final (index, readout) in readouts.indexed) ...<Widget>[
-            if (index > 0)
-              ColoredBox(
-                color: colors.lineHairline,
-                child: const SizedBox(height: 1),
-              ),
+            if (index > 0) const AppDivider(),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: _rowHeight),
               child: Padding(
@@ -899,7 +896,7 @@ class _FitTable extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
+                        spacing: AppSpaceTokens.s2,
                         children: <Widget>[
                           Text(
                             _regionLabel(context, readout.region),

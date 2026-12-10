@@ -185,7 +185,12 @@ class CampaignDetailSkeleton extends StatelessWidget {
     physics: const NeverScrollableScrollPhysics(),
     padding: appScrollPadding(
       context,
-      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
+      ),
     ),
     children: const <Widget>[
       AppBone(height: 56),
@@ -281,7 +286,7 @@ class _Body extends ConsumerWidget {
               '${formatMoney(c.budgetMinor, currency: c.currency)} spent'
         : 'Budget spent';
     final chart = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
       child: DailyChart(
         title: context.l10n.copy011,
         caption: hasData
@@ -297,7 +302,12 @@ class _Body extends ConsumerWidget {
       ),
     );
     final noReach = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        0,
+      ),
       child: Text(
         'No reach yet. Numbers appear once your ad starts running.',
         textAlign: TextAlign.center,
@@ -306,7 +316,7 @@ class _Body extends ConsumerWidget {
     );
     final details = <Widget>[
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
         child: Text(
           'Details',
           style: type.label.copyWith(color: colors.textPrimary),
@@ -314,7 +324,7 @@ class _Body extends ConsumerWidget {
       ),
       const SizedBox(height: AppSpaceTokens.s8),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
         child: AppInfoRow(
           icon: AppIcons.megaphone,
           title: context.l10n.copy012,
@@ -323,7 +333,7 @@ class _Body extends ConsumerWidget {
       ),
       if (c.startsAt != null)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
           child: AppInfoRow(
             icon: AppIcons.calendar,
             title: context.l10n.copy013,
@@ -333,12 +343,20 @@ class _Body extends ConsumerWidget {
     ];
     final list = ListView(
       shrinkWrap: actions.isNotEmpty,
-      padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
       children: <Widget>[
         CampaignHeaderRow(campaign: c, onPressed: campaignRowTap(context, c)),
         if (c.status == CampaignStatus.paused)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              0,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+            ),
             child: AppBannerRow(
               icon: AppIcons.alert,
               title: context.l10n.copy014,
@@ -356,7 +374,9 @@ class _Body extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     child: SpendBar(
                       spentLabel: spent,
                       percentLabel: percent,
@@ -371,7 +391,9 @@ class _Body extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpaceTokens.s20),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     child: Row(
                       children: <Widget>[
                         Expanded(
@@ -423,7 +445,9 @@ class _Body extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     child: SpendBar(
                       spentLabel: spent,
                       percentLabel: percent,
@@ -438,7 +462,9 @@ class _Body extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpaceTokens.s20),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     child: Row(
                       children: <Widget>[
                         Expanded(

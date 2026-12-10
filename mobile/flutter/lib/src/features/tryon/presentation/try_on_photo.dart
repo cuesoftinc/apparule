@@ -312,7 +312,7 @@ class _ConsentBody extends StatelessWidget {
         const SizedBox(height: AppSpaceTokens.s8),
         Button(
           label: l10n.tryOnConsentNotNow,
-          kind: ButtonKind.quiet,
+          kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(false),
         ),
@@ -363,7 +363,7 @@ class _DeleteBody extends StatelessWidget {
         const SizedBox(height: AppSpaceTokens.s8),
         Button(
           label: l10n.tryOnDeleteCancel,
-          kind: ButtonKind.quiet,
+          kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(false),
         ),

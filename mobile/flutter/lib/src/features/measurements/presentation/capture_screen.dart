@@ -8,6 +8,7 @@ import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
@@ -1410,7 +1411,12 @@ class _DevScenarioList extends ConsumerWidget {
             (CapturePose.side, l10n.captureDevScenarioSide),
           ]) ...<Widget>[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s12,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s4,
+              ),
               child: Text(
                 header,
                 style: typography.micro12.copyWith(
@@ -1427,8 +1433,8 @@ class _DevScenarioList extends ConsumerWidget {
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+                    horizontal: AppSpaceTokens.s16,
+                    vertical: AppSpaceTokens.s10,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -1456,8 +1462,8 @@ class _DevScenarioList extends ConsumerWidget {
       ),
       AsyncError() => const SizedBox.shrink(),
       _ => const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
+        padding: EdgeInsets.all(AppSpaceTokens.s24),
+        child: Center(child: AppSpinner()),
       ),
     };
   }

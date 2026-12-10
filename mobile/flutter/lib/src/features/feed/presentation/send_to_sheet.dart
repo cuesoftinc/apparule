@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -276,7 +277,6 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.appColors;
     final query = _search.text.trim();
     final searching = query.isNotEmpty;
     final people = ref.watch(messagePeopleProvider(query));
@@ -329,10 +329,7 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
             children: _rows(context, people, searching),
           ),
         ),
-        ColoredBox(
-          color: colors.lineHairline,
-          child: const SizedBox(height: 1),
-        ),
+        const AppDivider(),
         if (_selected.isNotEmpty)
           _sendFooter(context)
         else

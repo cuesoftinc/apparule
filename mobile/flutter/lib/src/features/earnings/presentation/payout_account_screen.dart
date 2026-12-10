@@ -222,7 +222,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
+                    spacing: AppSpaceTokens.s2,
                     children: <Widget>[
                       Text(
                         l10n.payoutFailedTitle,
@@ -330,7 +330,12 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
       body: ListView(
         padding: appScrollPadding(
           context,
-          const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s24,
+          ),
         ),
         children: unavailable ? <Widget>[status] : fields,
       ),

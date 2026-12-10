@@ -7,6 +7,9 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart'
+    show MeasureStage;
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -73,6 +76,8 @@ class MeasurementsView extends StatefulWidget {
     this.actions,
     this.actionsBuilder,
     this.top,
+    this.stage,
+    this.footerBuilder,
     this.animate = false,
     super.key,
   });
@@ -80,6 +85,14 @@ class MeasurementsView extends StatefulWidget {
   /// Drawn first in the scrolling list, above the read-out and the unit
   /// switch, which then scroll with it (the iPad portrait vault's 3D body).
   final Widget? top;
+
+  /// On a phone, the body fills the room under a compact header and the
+  /// readout, switches, rows and [footerBuilder] ride in a sheet pulled up
+  /// over it; the actions stay pinned in one row under both.
+  final Widget? stage;
+
+  /// Like [footer], drawn for the unit the rows show now; wins over it.
+  final Widget Function(MeasureUnit unit)? footerBuilder;
 
   final String title;
 
@@ -204,22 +217,67 @@ class _MeasurementsViewState extends State<MeasurementsView> {
 
     final actions = widget.actionsBuilder?.call(_unit) ?? widget.actions;
     final inline = actions != null && isYouWide(context);
+    final footer = widget.footerBuilder?.call(_unit) ?? widget.footer;
+    final stage = widget.stage;
+    if (stage != null && !isYouWide(context)) {
+      return _StageLayout(
+        title: widget.title,
+        eyebrow: widget.eyebrow,
+        heading: widget.heading,
+        stage: stage,
+        sheetChildren: <Widget>[
+          ?readout,
+          switches,
+          for (final row in rows) _side(row),
+          if (footer != null) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s12),
+            _side(footer),
+            const SizedBox(height: AppSpaceTokens.s12),
+          ],
+        ],
+        actions: actions,
+      );
+    }
     return Column(
       children: <Widget>[
-        AppHeader(
-          style: AppHeaderStyle.largeTitle,
-          title: widget.title,
-          eyebrow: context.windowClass.isExpanded ? null : widget.eyebrow,
-          heading: widget.heading,
-          onBack: widget.onBack,
-          backLabel: l10n.captureBack,
-          trailing: widget.trailingLabel == null
-              ? null
-              : AppHeaderAction(
-                  label: widget.trailingLabel!,
-                  onPressed: widget.onTrailing,
+        if (stage != null)
+          // A body stage on a wide window: the compact bar, with the
+          // freshness line under it, instead of the large title band.
+          Column(
+            children: <Widget>[
+              AppHeader(title: widget.title),
+              if (widget.eyebrow != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s20,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      widget.eyebrow!,
+                      style: context.appType.caption.copyWith(
+                        color: context.appColors.textSecondary,
+                      ),
+                    ),
+                  ),
                 ),
-        ),
+            ],
+          )
+        else
+          AppHeader(
+            style: AppHeaderStyle.largeTitle,
+            title: widget.title,
+            eyebrow: context.windowClass.isExpanded ? null : widget.eyebrow,
+            heading: widget.heading,
+            onBack: widget.onBack,
+            backLabel: l10n.captureBack,
+            trailing: widget.trailingLabel == null
+                ? null
+                : AppHeaderAction(
+                    label: widget.trailingLabel!,
+                    onPressed: widget.onTrailing,
+                  ),
+          ),
         if (top == null) ...<Widget>[?readout, switches],
         // An iPad window: the buttons directly under the list (they stay at
         // the foot once the rows scroll), never pinned under a band of
@@ -234,7 +292,11 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                 ? const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20)
                 : EdgeInsets.zero,
             children: <Widget>[
-              if (top != null) ...<Widget>[_side(top), ?readout, switches],
+              if (top != null) ...<Widget>[
+                stage != null ? top : _side(top),
+                ?readout,
+                switches,
+              ],
               // An iPad window: the rows in two columns where they fit.
               if (isYouWide(context))
                 _side(
@@ -243,9 +305,9 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                 )
               else
                 for (final row in rows) _side(row, when: top != null),
-              if (widget.footer != null) ...<Widget>[
+              if (footer != null) ...<Widget>[
                 const SizedBox(height: AppSpaceTokens.s12),
-                _side(widget.footer!, when: top != null),
+                _side(footer, when: top != null),
                 const SizedBox(height: AppSpaceTokens.s12),
               ],
             ],
@@ -258,6 +320,125 @@ class _MeasurementsViewState extends State<MeasurementsView> {
               AppSpaceTokens.s8,
               AppSpaceTokens.s20,
               AppSpaceTokens.s4,
+            ),
+            child: actions,
+          ),
+      ],
+    );
+  }
+}
+
+/// Phone Measure layout: compact header, the body filling the room, a sheet
+/// peeking at the foot (handle and heading) that pulls up over the body, and
+/// one compact row of actions under it.
+class _StageLayout extends StatelessWidget {
+  const _StageLayout({
+    required this.title,
+    required this.heading,
+    required this.stage,
+    required this.sheetChildren,
+    required this.actions,
+    this.eyebrow,
+  });
+
+  final String title;
+  final String? eyebrow;
+  final String heading;
+  final Widget stage;
+  final List<Widget> sheetChildren;
+  final Widget? actions;
+
+  static const double _peek = 64;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return Column(
+      children: <Widget>[
+        AppHeader(title: title),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final peek = (_peek / box.maxHeight).clamp(0.05, 0.5);
+              // Tabs, the photo note and the peek stay clear of the stage.
+              final room = (box.maxHeight - _peek - 112).clamp(200.0, 560.0);
+              return Stack(
+                children: <Widget>[
+                  Positioned.fill(
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: MeasureStage(height: room, child: stage),
+                    ),
+                  ),
+                  DraggableScrollableSheet(
+                    initialChildSize: peek,
+                    minChildSize: peek,
+                    maxChildSize: 0.92,
+                    snap: true,
+                    builder: (context, controller) => DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.bgSurface,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(context.appRadii.lg),
+                        ),
+                        border: Border(
+                          top: BorderSide(color: colors.lineHairline),
+                        ),
+                      ),
+                      child: ListView(
+                        controller: controller,
+                        padding: EdgeInsets.zero,
+                        children: <Widget>[
+                          SizedBox(
+                            height: _peek,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: <Widget>[
+                                Container(
+                                  width: 36,
+                                  height: AppSpaceTokens.s4,
+                                  decoration: BoxDecoration(
+                                    color: colors.lineStrong,
+                                    borderRadius: BorderRadius.circular(
+                                      context.appRadii.full,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpaceTokens.s8),
+                                Text(
+                                  heading,
+                                  style: type.bodyStrong.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                if (eyebrow != null)
+                                  Text(
+                                    eyebrow!,
+                                    style: type.caption.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          ...sheetChildren,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        if (actions != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
             ),
             child: actions,
           ),

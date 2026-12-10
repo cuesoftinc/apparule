@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
@@ -298,7 +300,10 @@ class _RailItem extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: colors.accentDefault,
                         shape: BoxShape.circle,
-                        border: Border.all(color: colors.glassBar, width: 2),
+                        border: Border.all(
+                          color: colors.glassBar,
+                          width: AppSpaceTokens.s2,
+                        ),
                       ),
                     ),
                   ),
@@ -349,7 +354,7 @@ class _AndroidRailItem extends StatelessWidget {
       excludeSemantics: true,
       child: AppTapArea(
         onPressed: () => rail.onSelect(item),
-        radius: BorderRadius.circular(16),
+        radius: BorderRadius.circular(AppRadiusTokens.lg),
         isButton: false,
         excludeSemantics: false,
         dim: false,
@@ -365,7 +370,7 @@ class _AndroidRailItem extends StatelessWidget {
                 children: <Widget>[
                   Container(
                     width: 56,
-                    height: 32,
+                    height: AppSpaceTokens.s32,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: selected ? colors.accentTint : null,
@@ -375,18 +380,18 @@ class _AndroidRailItem extends StatelessWidget {
                   ),
                   if (dot)
                     PositionedDirectional(
-                      end: 12,
-                      top: -2,
+                      end: AppSpaceTokens.s12,
+                      top: -AppSpaceTokens.s2,
                       child: ExcludeSemantics(
                         child: Container(
-                          width: 12,
-                          height: 12,
+                          width: AppSpaceTokens.s12,
+                          height: AppSpaceTokens.s12,
                           decoration: BoxDecoration(
                             color: colors.accentDefault,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: colors.bgSurface,
-                              width: 2,
+                              width: AppSpaceTokens.s2,
                             ),
                           ),
                         ),
@@ -394,7 +399,7 @@ class _AndroidRailItem extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpaceTokens.s2),
               MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.25,
                 child: Text(

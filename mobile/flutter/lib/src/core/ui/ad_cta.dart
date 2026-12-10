@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -47,7 +48,7 @@ class AdCta extends StatelessWidget {
               Text(
                 label,
                 style: context.appType.button.copyWith(
-                  color: const Color(0xFF1E2433),
+                  color: AppFixedColors.darkInk,
                 ),
               )
             else
@@ -65,7 +66,7 @@ class AdCta extends StatelessWidget {
             Icon(
               AppIcons.chevronRight,
               size: 16,
-              color: story ? const Color(0xFF1E2433) : colors.accentPressed,
+              color: story ? AppFixedColors.darkInk : colors.accentPressed,
             ),
           ],
         ),

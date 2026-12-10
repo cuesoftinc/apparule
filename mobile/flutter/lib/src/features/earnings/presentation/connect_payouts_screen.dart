@@ -136,7 +136,12 @@ class _ConnectPayoutsScreenState extends ConsumerState<ConnectPayoutsScreen>
       body: ListView(
         padding: appScrollPadding(
           context,
-          const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s24,
+          ),
         ),
         children: <Widget>[body],
       ),

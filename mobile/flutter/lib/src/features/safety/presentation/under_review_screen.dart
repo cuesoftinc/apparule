@@ -233,7 +233,7 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
                         const SizedBox(
                           width:
                               AdaptiveMetrics.columnGap -
-                              2 * AppSpaceTokens.s16,
+                              AppSpaceTokens.s2 * AppSpaceTokens.s16,
                         ),
                         Expanded(
                           child: Column(
@@ -447,7 +447,7 @@ class _Ready extends ConsumerWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
+                    spacing: AppSpaceTokens.s2,
                     children: <Widget>[
                       Text(
                         title,

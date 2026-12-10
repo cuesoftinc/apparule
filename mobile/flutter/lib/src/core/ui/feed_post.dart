@@ -269,8 +269,8 @@ class _FeedPostState extends State<FeedPost> {
       padding: const EdgeInsetsDirectional.only(
         start: AppSpaceTokens.s12,
         end: AppSpaceTokens.s4,
-        top: 2,
-        bottom: 2,
+        top: AppSpaceTokens.s2,
+        bottom: AppSpaceTokens.s2,
       ),
       child: Row(
         children: <Widget>[
@@ -321,7 +321,9 @@ class _FeedPostState extends State<FeedPost> {
                 child: Center(
                   child: Container(
                     height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s12,
+                    ),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(

@@ -319,7 +319,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
           AdsText.noAccess,
           style: type.title.copyWith(color: colors.textPrimary),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpaceTokens.s8),
         Text(
           AdsText.noAccessBody,
           style: type.body.copyWith(color: colors.textSecondary),
@@ -342,7 +342,11 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[...parts, const SizedBox(height: 16), become],
+        children: <Widget>[
+          ...parts,
+          const SizedBox(height: AppSpaceTokens.s16),
+          become,
+        ],
       );
     }
     final post = _post;
@@ -357,14 +361,14 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
             AdsText.chooseCurrency,
             style: type.label.copyWith(color: colors.textPrimary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           CurrencyPicker(
             selected: '',
             options: adCurrencyChoices(card),
             onChanged: (c) => unawaited(_chooseCurrency(c)),
           ),
           if (_error != null) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
               'Could not load that currency. Try again.',
               style: type.caption.copyWith(color: colors.stateDanger),
@@ -397,7 +401,11 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[title, const SizedBox(height: 16), retry],
+          children: <Widget>[
+            title,
+            const SizedBox(height: AppSpaceTokens.s16),
+            retry,
+          ],
         );
       }
       if (widget.wide) {
@@ -427,7 +435,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
                     fit: BoxFit.cover,
                   ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -448,7 +456,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
           ),
         ],
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpaceTokens.s16),
       Row(
         children: <Widget>[
           Text(
@@ -492,9 +500,9 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
           ),
         ],
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppSpaceTokens.s12),
       Row(
-        spacing: 8,
+        spacing: AppSpaceTokens.s8,
         children: <Widget>[
           for (var i = 0; i < _days.length; i++)
             AppChip(
@@ -518,7 +526,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         loading: _estimating && _estimate == null,
       ),
       if (_error != null) ...<Widget>[
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpaceTokens.s8),
         Text(
           'Could not boost this post. Try again.',
           style: type.caption.copyWith(color: colors.stateDanger),
@@ -561,9 +569,9 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         ...controls,
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpaceTokens.s16),
         ...estimate,
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpaceTokens.s16),
         boost,
       ],
     );

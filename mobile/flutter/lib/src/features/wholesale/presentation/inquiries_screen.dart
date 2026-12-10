@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
@@ -231,12 +232,12 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                         label: _quoting
                             ? l10n.inquiryQuoteOff
                             : l10n.inquiryQuote,
-                        kind: ButtonKind.tonal,
+                        kind: ButtonKind.secondary,
                         onPressed: () => setState(() => _quoting = !_quoting),
                       ),
                     Button(
                       label: l10n.inquiryClose,
-                      kind: ButtonKind.tonal,
+                      kind: ButtonKind.secondary,
                       onPressed: () => unawaited(_close(inquiry)),
                     ),
                   ],
@@ -275,7 +276,7 @@ class _Bubble extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 320),
         decoration: BoxDecoration(
           color: mine ? colors.accentTint : colors.bgRaised,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadiusTokens.md),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

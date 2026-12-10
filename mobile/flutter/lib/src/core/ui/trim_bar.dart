@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -109,7 +111,7 @@ class TrimBar extends StatelessWidget {
                             border: Border.symmetric(
                               horizontal: BorderSide(
                                 color: colors.accentDefault,
-                                width: 2,
+                                width: AppSpaceTokens.s2,
                               ),
                             ),
                           ),
@@ -140,7 +142,7 @@ class TrimBar extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpaceTokens.s8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
@@ -214,7 +216,7 @@ class _Handle extends StatelessWidget {
                 width: 8,
                 decoration: BoxDecoration(
                   color: colors.accentDefault,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppRadiusTokens.xs),
                 ),
                 child: Center(
                   child: Icon(

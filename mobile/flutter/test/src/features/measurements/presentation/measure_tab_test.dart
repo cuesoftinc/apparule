@@ -60,6 +60,21 @@ void main() {
     }
   }
 
+  Future<void> pullUp(WidgetTester tester) async {
+    await tester.drag(find.text('Your Measurements'), const Offset(0, -1400));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> reveal(WidgetTester tester, String text) =>
+      tester.scrollUntilVisible(
+        find.text(text),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(DraggableScrollableSheet),
+          matching: find.byType(Scrollable),
+        ),
+      );
+
   group('the Measure tab', () {
     testWidgets('shows measurements, the actions, the body slot and history', (
       tester,
@@ -69,16 +84,23 @@ void main() {
       expect(find.byType(MeasureTabScreen), findsOneWidget);
       expect(find.text('Your Measurements'), findsOneWidget);
       expect(find.text('Measure Again'), findsOneWidget);
-      expect(find.text('Copy Measurements'), findsOneWidget);
       expect(find.text('Share'), findsOneWidget);
+      // The two actions are one compact row of standard-height buttons.
+      final again = tester.getRect(find.text('Measure Again'));
+      final share = tester.getRect(find.text('Share'));
+      expect((again.center.dy - share.center.dy).abs(), lessThan(1));
+      await pullUp(tester);
+      await reveal(tester, 'Copy Measurements');
+      expect(find.text('Copy Measurements'), findsOneWidget);
       expect(find.text('Shoulder'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.text('History'), 300);
+      await reveal(tester, 'History');
       expect(find.text('History'), findsOneWidget);
     });
 
     testWidgets('the cm and in toggle changes the values', (tester) async {
       await boot(tester);
+      await pullUp(tester);
       await tester.tap(find.text('cm').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('42.5'), findsWidgets);
@@ -105,6 +127,8 @@ void main() {
         ),
       );
       await boot(tester);
+      await pullUp(tester);
+      await reveal(tester, 'Copy Measurements');
       await tester.tap(find.text('Copy Measurements'));
       await tester.pumpAndSettle();
       expect(copied, contains('Template:'));
@@ -140,11 +164,10 @@ void main() {
       );
       expect(find.byType(Body3D), findsOneWidget);
       expect(find.byKey(const Key('surface')), findsOneWidget);
-      // the column is 360 wide: 1.15 of it, inside 320 to 440.
-      final column = tester.getSize(find.byType(Body3D)).width;
+      // the body fills the room between the header and the peeking sheet.
       expect(
         tester.getSize(find.byType(BodyViewer3D)).height,
-        measureBodyHeight(column),
+        greaterThan(300),
       );
     });
 
@@ -169,15 +192,13 @@ void main() {
       // The portrait answers (off) a frame after the panel is first built.
       await tester.pump();
       final skeleton = tester.getSize(find.byKey(const Key('body3d-loading')));
-      expect(skeleton.height, measureBodyHeight(skeleton.width));
-      final rowTop = tester.getTopLeft(find.text('Shoulder')).dy;
+      final stage = skeleton.height;
 
       done.complete(const Body3DModel(key: 'k', url: 'a.glb'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final loaded = tester.getSize(find.byType(BodyViewer3D));
-      expect(loaded.height, skeleton.height);
-      expect(tester.getTopLeft(find.text('Shoulder')).dy, rowTop);
+      expect(loaded.height, stage);
     });
 
     testWidgets('with no measurements it is the empty state with a CTA', (

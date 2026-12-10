@@ -216,7 +216,7 @@ class MessageBubble extends StatelessWidget {
             Padding(
               padding: EdgeInsetsDirectional.only(
                 top: AppSpaceTokens.s4,
-                start: sent ? 0 : 24 + AppSpaceTokens.s8,
+                start: sent ? 0 : AppSpaceTokens.s24 + AppSpaceTokens.s8,
               ),
               child: Container(
                 padding: const EdgeInsets.symmetric(

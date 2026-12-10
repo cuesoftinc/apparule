@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/height_unit_controller.dart'
     show deviceRegionProvider;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
@@ -16,7 +17,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart'
@@ -212,7 +213,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       children: <Widget>[
         Expanded(
           child: Builder(
-            builder: (field) => UnderlineSelect(
+            builder: (field) => AppSelectField(
               label: l10n.eventCreateDate,
               value: liveDayYear(_day ?? now),
               onPressed: () => unawaited(_pickDay(field, now)),
@@ -221,7 +222,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         ),
         Expanded(
           child: Builder(
-            builder: (field) => UnderlineSelect(
+            builder: (field) => AppSelectField(
               label: l10n.eventCreateTime,
               value: AppTimeSheet.formatTime(_time),
               onPressed: () => unawaited(_pickTime(field)),
@@ -246,7 +247,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                 : null,
             onChanged: (_) => setState(() {}),
           );
-    final week = UnderlineSelect(
+    final week = AppSelectField(
       label: l10n.eventCreateWeek,
       value: _week?.name,
       hintText: l10n.eventCreateWeekHint,
@@ -434,11 +435,10 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: LinearProgressIndicator(
+              child: AppProgressBar(
                 value: progress,
-                minHeight: 3,
-                color: colors.accentDefault,
-                backgroundColor: Colors.transparent,
+                height: 3,
+                trackColor: Colors.transparent,
               ),
             ),
         ],

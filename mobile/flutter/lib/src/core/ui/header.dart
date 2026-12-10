@@ -343,7 +343,10 @@ extension on AppHeader {
       ],
     );
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: inset, vertical: ios ? 0 : 2),
+      padding: EdgeInsets.symmetric(
+        horizontal: inset,
+        vertical: ios ? 0 : AppSpaceTokens.s2,
+      ),
       // A pane mid-transition can be narrower than the two slots: they
       // share what is there (a third each at most) and never overflow.
       child: LayoutBuilder(

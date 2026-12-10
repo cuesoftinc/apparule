@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,7 +60,9 @@ class CaptureResults extends StatelessWidget {
             ),
             Container(
               height: 24,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s8,
+              ),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: (lowCount > 0 ? colors.warn : colors.success).withValues(
@@ -77,10 +80,10 @@ class CaptureResults extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpaceTokens.s16),
         for (var i = 0; i < children.length; i++)
           Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpaceTokens.s12),
             child: reducedMotion
                 ? children[i]
                 : _RiseIn(
@@ -90,7 +93,7 @@ class CaptureResults extends StatelessWidget {
                     child: children[i],
                   ),
           ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpaceTokens.s16),
         Row(
           children: <Widget>[
             Expanded(
@@ -101,10 +104,10 @@ class CaptureResults extends StatelessWidget {
                 expand: true,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpaceTokens.s8),
             Button(
               label: context.l10n.vaultRetake,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.secondary,
               onPressed: saving ? null : onRetake,
             ),
           ],

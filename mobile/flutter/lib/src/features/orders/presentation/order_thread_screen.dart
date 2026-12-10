@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -111,7 +112,12 @@ class _ThreadCard extends ConsumerWidget {
         .firstOrNull;
     if (order == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(kPadInset, 8, kPadInset, 0),
+      padding: const EdgeInsets.fromLTRB(
+        kPadInset,
+        AppSpaceTokens.s8,
+        kPadInset,
+        0,
+      ),
       child: PadOrderSummary(
         order: order,
         onPressed: () =>

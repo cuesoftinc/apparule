@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -46,7 +47,7 @@ class OrderCurrencyNote extends ConsumerWidget {
     ];
     if (lines.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
       child: Text(
         lines.join(' · '),
         style: context.appType.caption.copyWith(

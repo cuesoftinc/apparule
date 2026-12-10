@@ -455,7 +455,7 @@ void main() {
         await pump(tester);
         final next = find.widgetWithText(Button, 'Next');
         final size = tester.getSize(next);
-        expect(size.height, 52);
+        expect(size.height, 44);
         expect(size.width, _iosPhone.width - 32);
         expect(
           _buttonDecoration(tester).borderRadius,

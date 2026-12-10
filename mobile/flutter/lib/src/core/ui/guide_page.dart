@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -54,7 +55,7 @@ class GuidePage extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: GuideIllustration(step: step),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpaceTokens.s24),
         GuideCopy(title: title, bullets: bullets),
       ],
     );
@@ -107,9 +108,9 @@ class GuideCopy extends StatelessWidget {
           title,
           style: typography.title20SemiBold.copyWith(color: colors.text),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpaceTokens.s12),
         for (final (index, bullet) in bullets.indexed) ...<Widget>[
-          if (index > 0) const SizedBox(height: 8),
+          if (index > 0) const SizedBox(height: AppSpaceTokens.s8),
           Text(bullet, style: typography.body14.copyWith(color: colors.text2)),
         ],
       ],
@@ -206,7 +207,10 @@ class _DiagramChip extends StatelessWidget {
       start: left,
       top: top,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s12,
+          vertical: AppSpaceTokens.s6,
+        ),
         decoration: BoxDecoration(
           color: colors.bg,
           border: Border.all(color: colors.border),

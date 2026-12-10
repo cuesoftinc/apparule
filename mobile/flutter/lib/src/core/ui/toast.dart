@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -77,7 +78,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppToastOn(
         ),
       ),
       behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0x00000000),
+      backgroundColor: AppFixedColors.clear,
       elevation: 0,
       padding: EdgeInsets.zero,
       margin: const EdgeInsets.fromLTRB(

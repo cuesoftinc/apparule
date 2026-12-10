@@ -1,11 +1,15 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppTextField — the Figma `Input` set (16:56): a label, a 52 px field
-/// ruled by a bottom hairline, an optional unit suffix and a helper line. States Default / Hover / Focus
-/// / Filled / Error / Disabled are runtime state: hover follows the pointer,
+/// The one field height: boxed text fields and selects share it.
+const double kFieldMinHeight = 48;
+
+/// AppTextField — the one boxed text field: a label, a 48 px box with the
+/// medium radius, an optional unit suffix and a helper line. States Default
+/// / Hover / Focus / Filled / Error / Disabled are runtime state: hover follows the pointer,
 /// focus follows the focus node, Filled is a non-empty value, Error is a
 /// non-null [errorText] (which replaces [helperText]) and Disabled is
 /// `enabled: false`.
@@ -136,11 +140,8 @@ class _AppTextFieldState extends State<AppTextField> {
     } else if (focused) {
       borderColor = colors.focusRing;
       borderWidth = 2;
-    } else if (hovered) {
-      borderColor = colors.lineStrong;
-      borderWidth = 1;
     } else {
-      borderColor = colors.lineHairline;
+      borderColor = hovered ? colors.textSecondary : colors.lineStrong;
       borderWidth = 1;
     }
 
@@ -148,14 +149,15 @@ class _AppTextFieldState extends State<AppTextField> {
     final helper = widget.errorText ?? widget.helperText;
 
     final field = Container(
-      constraints: const BoxConstraints(minHeight: 52),
+      constraints: const BoxConstraints(minHeight: kFieldMinHeight),
       padding: EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
         vertical: multiline ? AppSpaceTokens.s12 : 0,
       ),
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: borderColor, width: borderWidth),
-        ),
+        color: colors.bgSurface,
+        borderRadius: BorderRadius.circular(context.appRadii.md),
+        border: Border.all(color: borderColor, width: borderWidth),
       ),
       child: Row(
         children: <Widget>[

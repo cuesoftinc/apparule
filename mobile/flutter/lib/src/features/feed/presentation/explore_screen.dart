@@ -410,7 +410,9 @@ class _Centered extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: 2 * lift + tabBarClearance(context)),
+    padding: EdgeInsets.only(
+      bottom: AppSpaceTokens.s2 * lift + tabBarClearance(context),
+    ),
     child: Center(child: SingleChildScrollView(child: child)),
   );
 }
@@ -442,7 +444,7 @@ class _DiscoverSkeleton extends StatelessWidget {
                   horizontal: AppSpaceTokens.s16 + inset,
                 ),
                 children: <Widget>[
-                  for (var i = 0; i < (inset > 0 ? 6 : 3); i++)
+                  for (var i = 0; i < (inset > 0 ? AppSpaceTokens.s6 : 3); i++)
                     const Padding(
                       padding: EdgeInsetsDirectional.only(
                         end: AppSpaceTokens.s8,
