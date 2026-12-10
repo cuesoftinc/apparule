@@ -53,6 +53,7 @@ jobs:
               - *workflow
               - 'api/common/**'
               - 'docs/api/openapi.yaml'
+              - 'scripts/check-api-contract.py'
               - 'docs/flows/**'
               - 'docs/deploy-runbook.md'
               - 'api/uploads/src/kafka/**'
@@ -223,6 +224,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Test the API contract check
+        working-directory: .
+        run: make test-check-api-contract
+
+      - name: Check router.go and openapi.yaml agree
+        working-directory: .
+        run: make check-api-contract
 
       - name: Setup Go
         uses: actions/setup-go@v7
