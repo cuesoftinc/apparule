@@ -715,7 +715,7 @@ func AdCandidates(ctx context.Context, tx pgx.Tx, viewerID, placement string, li
 			&c.BudgetMinor, &c.SpentMinor, &c.PendingBudgetMinor, &c.DailyCapMinor, &c.FrequencyCap,
 			&feed, &story, &c.StartsAt, &c.EndsAt, &c.PaidAt, &c.CommerceState, &c.RefundRequestedAt, &c.CreatedAt,
 			&c.CreativeID, &c.CreativeKind, &c.Creative.PostID, &c.Creative.MediaID, &c.MediaKey, &c.Creative.Headline, &c.Creative.CTA,
-			&c.Creative.ReviewState, &c.Creative.RejectionReason, &c.VatRateBps, &c.VatReason,
+			&c.Creative.ReviewState, &c.Creative.RejectionReason, &c.VatRateBps, &c.VatReason, &c.PaidVia,
 			&c.AdvertiserUsername, &c.AdvertiserName, &c.AdvertiserAvatarKey, &c.TodayFeed, &c.TodayStory)
 		if err != nil {
 			return nil, err

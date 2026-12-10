@@ -70,7 +70,7 @@ func (s *Services) appleTier(c *repository.AdCampaignRow, amount int64) (iap.Tie
 		return iap.Tier{}, newErr(http.StatusBadGateway, "provider_unavailable", "Payment isn't available for this currency yet")
 	}
 	if c.Currency != iap.Currency {
-		return iap.Tier{}, conflict("iap_currency_unsupported", "This campaign can't be bought with the App Store. Pay for it on the web")
+		return iap.Tier{}, conflict("iap_currency_unsupported", "This campaign can't be bought with the App Store. Use the web for it")
 	}
 	tier, ok := iap.ByBudget(amount)
 	if !ok {
@@ -276,6 +276,11 @@ func (s *Services) onAppleRefund(ctx context.Context, tx pgx.Tx, nid uuid.UUID, 
 	}
 	back := ch.AmountMinor - ch.RefundedMinor
 	outcomeID := uuid.NewSHA1(iapNamespace, []byte("refund:"+nid.String())).String()
+	reason := "apple_refund"
+	payload, _ := json.Marshal(map[string]string{"notification": nid.String(), "transaction": t.TransactionID, "reference": ch.Reference})
+	if _, err := repository.RecordAdOutcome(ctx, tx, outcomeID, "ad_refund_by_apple", c.ID, &reason, payload); err != nil {
+		return "", err
+	}
 	if err := repository.AppendAdLedger(ctx, tx, outcomeID, c.ID, ch.Currency,
 		[]repository.LedgerLine{{Account: "ad_escrow", Amount: -back}, {Account: "ad_refund", Amount: back}}); err != nil {
 		return "", err
@@ -283,14 +288,15 @@ func (s *Services) onAppleRefund(ctx context.Context, tx pgx.Tx, nid uuid.UUID, 
 	if err := repository.SetAdChargeState(ctx, tx, ch.ID, "refunded", nil, &ch.AmountMinor); err != nil {
 		return "", err
 	}
-	c.BudgetMinor = max(c.BudgetMinor-back, c.SpentMinor)
+	// A budget is at least one minor unit, so a campaign whose every payment was refunded keeps that one and has nothing left to serve.
+	c.BudgetMinor = max(c.BudgetMinor-back, c.SpentMinor, 1)
 	c.PendingBudgetMinor = nil
 	text := fmt.Sprintf("Apple refunded the payment for %s, so its budget was reduced", c.Name)
 	live := c.Status == "active" || c.Status == "scheduled" || c.Status == "paused"
 	switch {
 	case ch.Kind == "budget" && live:
-		reason := "dispute"
-		c.Status, c.PausedReason = "paused", &reason
+		paused := "dispute"
+		c.Status, c.PausedReason = "paused", &paused
 		text = fmt.Sprintf("Apple refunded the payment for %s, so the ad is paused", c.Name)
 	case c.BudgetMinor <= c.SpentMinor && live:
 		c.Status, c.PausedReason = "budget_used", nil
