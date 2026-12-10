@@ -2,7 +2,7 @@
 # It calls the repo's own make targets (docs/mobile-release.md); Xcode signs automatically with the App Store Connect API key, so no
 # certificate or provisioning profile is stored here.
 #
-# Needs, in the `Mobile Stores` GitHub environment (the owner creates them; none is created here):
+# Needs these repository secrets and variables (the owner creates them; none is created here):
 #   secrets   ASC_KEY_P8                      the App Store Connect API key (.p8 text)
 #   variables ASC_KEY_ID, ASC_ISSUER_ID       that key's id and its issuer id
 #             DD_APPLICATION_ID, DD_CLIENT_TOKEN  optional, public Datadog RUM values; RUM stays off without both
@@ -26,7 +26,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: macos-latest
     timeout-minutes: 90
-    environment: Mobile Stores
     steps:
       # The build number is the commit count of the checkout, so the history is needed.
       - name: Checkout
