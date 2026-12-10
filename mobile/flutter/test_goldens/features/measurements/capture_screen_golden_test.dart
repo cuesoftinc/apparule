@@ -1,6 +1,7 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
@@ -245,6 +246,31 @@ void main() {
                   step: CaptureStep.results,
                   heightCm: 168,
                   session: _resultsFixture,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  themedGoldenTest(
+    'CaptureScreen photo processing off',
+    fileName: 'capture_screen_photo_processing_off',
+    builder: () => GoldenTestGroup(
+      columns: 1,
+      children: <GoldenTestScenario>[
+        GoldenTestScenario(
+          name: '409 ai_processing_off — Privacy switch or tape entry',
+          child: screenFrame(
+            const CaptureScreen(),
+            overrides: <Override>[
+              _fixedState(
+                const CaptureState(
+                  step: CaptureStep.unavailable,
+                  heightCm: 168,
+                  problem: CaptureProblem.photoProcessingOff,
                 ),
               ),
             ],

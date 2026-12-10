@@ -21,6 +21,7 @@ import 'package:apparule/src/features/measurements/presentation/manual_entry_scr
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
+import 'package:apparule/src/features/profile/presentation/privacy_settings_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -671,6 +672,43 @@ void main() {
       expect(find.text(sentence), findsOneWidget);
       expect(find.text('Try Again'), findsNothing);
       expect(find.text('Continue'), findsNothing);
+      await tester.tap(find.text('Enter Manually Instead'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ManualEntryScreen), findsOneWidget);
+    });
+
+    testWidgets('a capture refused for the Privacy switch leads to the switch '
+        'and keeps tape entry', (tester) async {
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'ai_processing_off',
+          CaptureProblem.photoProcessingOff,
+        ),
+      );
+      expect(find.text('Photo processing is off'), findsOneWidget);
+      expect(find.text('Try Again'), findsNothing);
+      expect(find.text('Continue'), findsNothing);
+      expect(find.text('Enter Manually Instead'), findsOneWidget);
+      await tester.tap(find.text('Open Privacy Settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PrivacySettingsScreen), findsOneWidget);
+      expect(
+        find.text('Process My Photos to Estimate Measurements'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the Privacy state offers tape entry beside the switch', (
+      tester,
+    ) async {
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'ai_processing_off',
+          CaptureProblem.photoProcessingOff,
+        ),
+      );
       await tester.tap(find.text('Enter Manually Instead'));
       await tester.pumpAndSettle();
       expect(find.byType(ManualEntryScreen), findsOneWidget);

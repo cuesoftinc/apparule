@@ -94,6 +94,14 @@ const List<_State> _states = <_State>[
     'Photo uploads are paused',
   ),
   _State(
+    'photo processing off',
+    CaptureUnavailableException(
+      'ai_processing_off',
+      CaptureProblem.photoProcessingOff,
+    ),
+    'Photo processing is off',
+  ),
+  _State(
     'limit reached',
     CaptureUnavailableException(
       'rate_limited',

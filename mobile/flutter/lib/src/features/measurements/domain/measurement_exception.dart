@@ -55,6 +55,10 @@ enum CaptureProblem {
 
   /// This deployment takes no photos (503 `capability_unavailable`).
   uploadsOff,
+
+  /// The account turned "Process My Photos to Estimate Measurements" off in
+  /// Privacy settings (409 `ai_processing_off`); tape entry stays open.
+  photoProcessingOff,
 }
 
 /// A capture that could not be measured for a reason no QC hint names.

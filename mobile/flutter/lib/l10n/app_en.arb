@@ -504,6 +504,12 @@
   "@capturePausedBody": {
     "description": "Shown only when the API's own pause sentence (which names when it ends) is missing."
   },
+  "capturePhotoProcessingOffTitle": "Photo processing is off",
+  "capturePhotoProcessingOffBody": "Measuring by camera needs “Process My Photos to Estimate Measurements” in Privacy settings. Turn it on to measure by camera, or enter the measurements by hand.",
+  "@capturePhotoProcessingOffBody": {
+    "description": "Shown when the API answers 409 ai_processing_off to a camera capture; the action opens the Privacy switch."
+  },
+  "capturePhotoProcessingOffAction": "Open Privacy Settings",
   "vaultUnsavedCapture": "1 unsaved capture",
   "@vaultUnsavedCapture": {
     "description": "C7 chip for the capture kept on the phone because its photos were never measured (flows/vault.md §1); opens the capture, which sends them again."
