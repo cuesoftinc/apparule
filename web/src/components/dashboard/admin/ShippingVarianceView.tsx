@@ -112,7 +112,7 @@ export function ShippingVarianceView() {
               {Object.entries(load.report.totals).map(([currency, cents]) => (
                 <div key={currency}>
                   <dt className="text-caption text-text-2">
-                    {tNow("Net cost, {currency}", { currency: currency })}
+                    {tNow("Net cost")}
                   </dt>
                   <dd className="tnum text-title font-semibold text-text">
                     {formatMoney(cents, currency)}

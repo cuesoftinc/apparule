@@ -10829,11 +10829,11 @@
     "ar": "حتى الآن كلفت كل بطاقة ما دفعه المشتري مقابل الشحن."
   },
   "webText1532": {
-    "en": "Net cost, {currency}",
-    "fr": "Coût net, {currency}",
-    "pt": "Custo líquido, {currency}",
-    "sw": "Gharama halisi, {currency}",
-    "ar": "صافي التكلفة، {currency}"
+    "en": "Net cost",
+    "fr": "Coût net",
+    "pt": "Custo líquido",
+    "sw": "Gharama halisi",
+    "ar": "صافي التكلفة"
   },
   "webText1533": {
     "en": "Labels",

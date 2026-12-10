@@ -35,7 +35,7 @@ describe("ShippingVarianceView", () => {
     expect(screen.getByTestId("variance-skeleton")).toBeInTheDocument();
     expect(await screen.findAllByTestId("variance-row")).toHaveLength(2);
     expect(screen.getByTestId("variance-totals")).toHaveTextContent(
-      "Net cost, NGN",
+      /Net cost.*₦136,000/,
     );
     expect(screen.getByText("Order APR-1033")).toBeInTheDocument();
   });
