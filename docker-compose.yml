@@ -491,6 +491,7 @@ services:
     entrypoint: ["./liveprovider"]
     environment:
       <<: *common-env
+      LIVE_PROVIDER: mediamtx
       LIVE_PUBLIC_HOST: ${LIVE_PUBLIC_HOST:-localhost}
       LIVE_RTMP_PORT: "1935"
       LIVE_HLS_PORT: "8888"

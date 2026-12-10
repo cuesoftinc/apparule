@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -75,7 +76,7 @@ func run() error {
 
 	mux := http.NewServeMux()
 	var handle kafka.Handler
-	switch envOr("LIVE_PROVIDER", "mediamtx") {
+	switch mode := os.Getenv("LIVE_PROVIDER"); mode {
 	case "cloudflare", "fake":
 		var be liveprovider.Backend = liveprovider.NewFake()
 		if os.Getenv("LIVE_PROVIDER") == "cloudflare" {
@@ -93,19 +94,25 @@ func run() error {
 			mux.Handle("POST /webhook", liveprovider.WebhookOff())
 			gateways = append(gateways, gw)
 		}
-	default:
+	case "mediamtx":
+		mtx := os.Getenv("MEDIAMTX_API")
+		if mtx == "" {
+			return errors.New("LIVE_PROVIDER=mediamtx needs MEDIAMTX_API")
+		}
 		provider := liveprovider.New(liveprovider.Config{
 			PublicHost: envOr("LIVE_PUBLIC_HOST", "localhost"),
 			RTMPPort:   envInt("LIVE_RTMP_PORT", 1935),
 			HLSPort:    envInt("LIVE_HLS_PORT", 8888),
 			// MediaMTX writes each stream here; empty turns replays off.
 			RecordingsDir: os.Getenv("LIVE_RECORDINGS_DIR"),
-		}, store, liveprovider.NewMediaMTX(envOr("MEDIAMTX_API", "http://mediamtx:9997")), liveprovider.KafkaEmitter{Producer: producer})
+		}, store, liveprovider.NewMediaMTX(mtx), liveprovider.KafkaEmitter{Producer: producer})
 		handle = func(ctx context.Context, data json.RawMessage) error {
 			return provider.OnRequest(ctx, kafka.RequestID(ctx), data)
 		}
 		mux.Handle("POST /auth", liveprovider.AuthHandler(provider))
 		pollers = append(pollers, provider)
+	default:
+		return fmt.Errorf("LIVE_PROVIDER %q is not cloudflare, fake or mediamtx", mode)
 	}
 
 	handlers := map[string]kafka.Handler{
