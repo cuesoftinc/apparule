@@ -245,13 +245,15 @@ gateway answers `503` with `Retry-After` while the bus is away.
 - **X-6 Environments & deploy gating (RATIFIED 2026-07-16, revised
   2026-10-27 and 2026-12-08)**: two environments, secrets in your secrets
   manager. **Staging** (`stg`, the sandbox): "Deploy on merge to main", a
-  merge to `main` that touches `api/**` deploys the API services; the
+  merge to `main` that touches `api/**` deploys the API services (one that touches `web/**`
+  builds the web image); the
   `Sandbox` GitHub environment holds the deploy identity. **Production**
   (`prd`, project `apparule-website`, owner 2026-12-08: "I said you can
   proceed with the production setup"): only a published GitHub release of a
   tag `vX.Y.Z` on `main` deploys, through `release-production.yml` in the
   protected `Production` environment, promoting the digests staging already
-  deployed; CI itself never deploys. ☑
+  deployed, and `release-images.yml` tags those tested images `X.Y.Z` on Docker Hub (the
+  Helm chart carries the same version); CI itself never deploys. ☑
 - **X-7 Transactional email (RATIFIED 2026-07-16)**: **Brevo REST
   API** for all product email (alert emails, money-event receipts, purge
   confirmations…) — `BREVO_API_KEY`, `BREVO_FROM_EMAIL`,

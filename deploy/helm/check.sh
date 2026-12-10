@@ -21,6 +21,18 @@ refuses() { # name, expected message, args...
   case $? in 0) bad "$name (rendered)" ;; *) case $out in *"$want"*) ok "$name" ;; *) bad "$name (wrong error: $out)" ;; esac ;; esac
 }
 
+# The chart is versioned with the release: version and appVersion are one X.Y.Z, never older than the newest CHANGELOG release.
+chart_version=$(sed -n 's/^version: //p' "$here/Chart.yaml" | tr -d '"')
+chart_app=$(sed -n 's/^appVersion: //p' "$here/Chart.yaml" | tr -d '"')
+newest=$(sed -n 's/^## \[\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\].*/\1/p' "$here/../../CHANGELOG.md" | head -n 1)
+case $chart_version in [0-9]*.[0-9]*.[0-9]*) ok "the chart version is X.Y.Z" ;; *) bad "the chart version is X.Y.Z (got '$chart_version')" ;; esac
+[ "$chart_version" = "$chart_app" ] && ok "version and appVersion agree" || bad "version and appVersion agree ($chart_version, $chart_app)"
+if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$newest" "$chart_app" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$chart_app" ]; then
+  ok "the chart is not older than the CHANGELOG release $newest"
+else
+  bad "the chart ($chart_app) is older than the newest CHANGELOG release '$newest'"
+fi
+
 renders "the chart renders"
 renders "the chart renders with values.yaml" -f "$here/values.yaml"
 renders "the chart renders with values.yaml and values-local.yaml" -f "$here/values.yaml" -f "$here/values-local.yaml"

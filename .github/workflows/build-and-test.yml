@@ -126,6 +126,7 @@ jobs:
             helm:
               - *workflow
               - 'deploy/helm/**'
+              - 'CHANGELOG.md'
             # A dependency audit reruns when what it reads changes; a push to main and a manual run pick up new advisories.
             audit_go:
               - *workflow
@@ -292,6 +293,9 @@ jobs:
 
       - name: Check the production release trigger
         run: make check-production-release
+
+      - name: Test the release image version tags
+        run: make test-release-image-tags
 
       - name: Test production release scripts
         run: make test-production-release-scripts
