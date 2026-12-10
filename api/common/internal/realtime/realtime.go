@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9/maintnotifications"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 )
@@ -31,7 +32,9 @@ func New(cfg config.Redis) *Redis {
 	if cfg.Host == "" {
 		return nil
 	}
-	opts := &redis.Options{Addr: cfg.Host + ":" + cfg.Port, Username: cfg.Username, Password: cfg.Password, DB: cfg.DB}
+	opts := &redis.Options{Addr: cfg.Host + ":" + cfg.Port, Username: cfg.Username, Password: cfg.Password, DB: cfg.DB,
+		// Aiven Valkey refuses CLIENT MAINT_NOTIFICATIONS.
+		MaintNotificationsConfig: &maintnotifications.Config{Mode: maintnotifications.ModeDisabled}}
 	if cfg.TLS {
 		opts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9/maintnotifications"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 )
@@ -30,6 +31,8 @@ func New(cfg config.Redis) *Limiter {
 		Username: cfg.Username,
 		Password: cfg.Password,
 		DB:       cfg.DB,
+		// Aiven Valkey refuses CLIENT MAINT_NOTIFICATIONS.
+		MaintNotificationsConfig: &maintnotifications.Config{Mode: maintnotifications.ModeDisabled},
 	}
 	if cfg.TLS {
 		opts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}

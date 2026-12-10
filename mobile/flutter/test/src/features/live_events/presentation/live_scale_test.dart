@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:apparule/src/features/live_events/presentation/live_scale_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

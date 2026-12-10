@@ -3,9 +3,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Datadog RUM behind one seam (the way `CameraService` hides the camera):
-/// screens and repositories never import the SDK. The fake is the default, so
-/// tests and local runs send nothing; `bootstrap` overrides it with the real
-/// one when `DD_CLIENT_TOKEN` and `DD_APPLICATION_ID` are defined.
+/// screens and repositories never import the SDK. The off service is the
+/// default, so tests and local runs send nothing; `bootstrap` overrides it with
+/// the real one when `DD_CLIENT_TOKEN` and `DD_APPLICATION_ID` are defined.
 abstract class TelemetryService {
   /// Whether events are being sent.
   bool get isActive;
@@ -22,10 +22,9 @@ abstract class TelemetryService {
   void setAccount(String? accountId);
 }
 
-/// Sends nothing and remembers the calls, for tests and local runs.
-class TelemetryServiceFake implements TelemetryService {
-  final List<String?> accounts = <String?>[];
-  final List<Dio> instrumented = <Dio>[];
+/// Sends nothing: the service until `bootstrap` installs RUM.
+class TelemetryServiceOff implements TelemetryService {
+  const TelemetryServiceOff();
 
   @override
   bool get isActive => false;
@@ -34,12 +33,12 @@ class TelemetryServiceFake implements TelemetryService {
   NavigatorObserver? get navigatorObserver => null;
 
   @override
-  void instrumentHttp(Dio dio) => instrumented.add(dio);
+  void instrumentHttp(Dio dio) {}
 
   @override
-  void setAccount(String? accountId) => accounts.add(accountId);
+  void setAccount(String? accountId) {}
 }
 
 final telemetryServiceProvider = Provider<TelemetryService>(
-  (ref) => TelemetryServiceFake(),
+  (ref) => const TelemetryServiceOff(),
 );
