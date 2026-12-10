@@ -12,3 +12,12 @@ env:
   - variable: DD_UPLOAD_SOURCEMAPS
     value: "true"
     availability: [BUILD]
+  - variable: DD_SERVICE
+    value: apparule-website
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_DD_SERVICE
+    value: apparule-website
+    availability: [BUILD, RUNTIME]
+  - variable: DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED
+    value: "true"
+    availability: [RUNTIME]
