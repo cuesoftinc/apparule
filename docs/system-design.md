@@ -640,9 +640,16 @@ contract; it does not redesign it:
 1. Generate `docs/api/openapi.yaml` from those routes and models. It
    becomes the source for Scalar (`/docs/api`) and for request validation
    in `common` and `uploads`.
-2. **Contract tests:** run the web's controller and model suites with the
-   API base pointed at a compose stack, next to the mock. Divergence fails
-   CI.
+2. **Contract tests:** the compose journey (`web/e2e-compose`, CI job
+   `compose-journey`, `make test-compose`) boots the stack with the Stripe
+   emulator, signs in a customer and a designer with `make mint-session`
+   (`api/common/cmd/mintsession`: test-only, in no image, refused without
+   `MINT_SESSION_CONFIRM=local-test` and for any database but the local
+   one), and runs the post, capture with a retake, request, quote and
+   stubbed pay steps twice, on the mock and on the stack. The divergence
+   check compares the replies by shape at every step: a difference not in
+   the journey's table of known divergences fails CI, and so does a listed
+   one that has gone.
 3. Change the mock once, for §6.1. Creating a session takes JSON only and
    returns `201 {session_id, upload_ticket}`; the photos go to
    `POST /api/v1/uploads`, which returns `202`; the session gains

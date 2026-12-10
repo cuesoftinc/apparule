@@ -30,7 +30,7 @@ SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 # seed-sandbox and seed-sandbox-remove plan unless CONFIRM=sandbox; DATABASE_URL and STORAGE_* come from Doppler apparule/stg (ruling C76).
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
-.PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
+.PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
         test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
@@ -79,6 +79,16 @@ seed-reels-fetch: ## Download and cut the stock seed clips listed in reel_source
 seed-reels: ## Build the seed Reels' HLS ladders into dev/seed/reels (SEED_REELS_SRC=<folder>; needs ffmpeg; not in git)
 	@test -d '$(SEED_REELS_SRC)' || { echo "seed-reels: $(SEED_REELS_SRC) not found; set SEED_REELS_SRC" >&2; exit 2; }
 	scripts/seed-reels.sh '$(SEED_REELS_SRC)' '$(SEED_REELS_DIR)'
+
+mint-session: ## Print a signed-in session for a local test account: make mint-session EMAIL=ada@example.test [DESIGNER=1] (local stack only)
+	@test -n "$(EMAIL)" || { echo "mint-session: set EMAIL=<address>" >&2; exit 2; }
+	@cd api/common && MINT_SESSION_CONFIRM=local-test DATABASE_URL="$$SEED_DATABASE_URL" JWT_SECRET="$$JWT_SECRET" go run ./cmd/mintsession -email '$(EMAIL)' $(if $(DESIGNER),-designer)
+
+test-compose: ## Run the compose journey (mock against the stack) on a running stack with the Stripe emulator; needs JWT_SECRET in the environment
+	@test -n "$$JWT_SECRET" || { echo "test-compose: export JWT_SECRET (the stack's)" >&2; exit 2; }
+	CUSTOMER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-customer@apparule.test | jq -r .access_token) \
+	DESIGNER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 | jq -r .access_token) \
+	sh -c 'cd web && npx playwright test -c playwright.compose.config.ts'
 
 seed-local: ## Fill the running local stack with the international synthetic seed: designers, shoppers, posts, orders (local only; safe to rerun)
 	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-local: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }

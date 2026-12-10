@@ -76,6 +76,14 @@ and listed in the output. Phones load images from presigned URLs, so set
 `STORAGE_ENDPOINT=<this machine's LAN address>:8333` in `.env` first (the
 target warns when it is not).
 
+`make mint-session EMAIL=ada@apparule.test [DESIGNER=1]` prints a signed-in
+session (`access_token`) for a test account of the local stack, so a script
+or browser starts signed in without Google or the emailed code. It needs
+`JWT_SECRET` (the stack's) in the environment, takes the database from
+`SEED_DATABASE_URL`, refuses any database but the local one and is built into
+no image. `make test-compose` mints a customer and a designer and runs the
+compose journey, which needs the stack up with `make up-stripe-emulator`.
+
 For the web alone on fixtures (no backend), build with
 `NEXT_PUBLIC_TEST_MODE=true`: the app runs on its in-app mock server.
 

@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/sessionmint"
 )
 
 // handoffSetup is a signed-in account with a fresh handoff behind the real
@@ -187,4 +189,86 @@ func TestConcurrentFirstSignInsMakeOneAccount(t *testing.T) {
 		})
 		oneAccount(t, e, ids)
 	})
+}
+
+// The test-only session command (cmd/mintsession, issue 430): the token it
+// signs is the one a sign-in signs, so the API accepts it like any session.
+func TestAMintedSessionIsAcceptedLikeASignIn(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	cfg := &sessionmint.Config{DatabaseURL: "unused", JWTSecret: e.s.Config.Auth.JWTSecret, TTL: time.Hour}
+
+	ada, err := sessionmint.Mint(ctx, e.db, cfg, sessionmint.Account{Email: "Ada@Example.test", Username: "ada"}, e.clock.now())
+	if err != nil || !ada.Created || ada.Username != "ada" {
+		t.Fatalf("mint = %+v, %v", ada, err)
+	}
+	claims, err := auth.ParseToken(cfg.JWTSecret, ada.Token)
+	if err != nil || claims.Subject != ada.AccountID {
+		t.Fatalf("claims = %+v, %v", claims, err)
+	}
+	p, err := e.s.ResolveSession(ctx, claims)
+	if err != nil || p.AccountID != ada.AccountID || p.Email != "ada@example.test" || p.DesignerID != nil {
+		t.Fatalf("principal = %+v, %v", p, err)
+	}
+	if ok := e.consentGiven(t, ada.AccountID); !ok {
+		t.Fatal("the account has not accepted the terms and privacy policy, so a capture would be refused")
+	}
+
+	again, err := sessionmint.Mint(ctx, e.db, cfg, sessionmint.Account{Email: "ada@example.test", Username: "someone-else"}, e.clock.now())
+	if err != nil || again.Created || again.AccountID != ada.AccountID || again.Username != "ada" {
+		t.Fatalf("a second mint = %+v, %v: want the same account, untouched", again, err)
+	}
+	if e.accountCount(t) != 1 {
+		t.Fatalf("%d accounts, want 1", e.accountCount(t))
+	}
+
+	designer, err := sessionmint.Mint(ctx, e.db, cfg, sessionmint.Account{Email: "dee@example.test", Username: "dee", Designer: true}, e.clock.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, _ = auth.ParseToken(cfg.JWTSecret, designer.Token)
+	dp, err := e.s.ResolveSession(ctx, claims)
+	if err != nil || dp.DesignerID == nil || !dp.KYCVerified {
+		t.Fatalf("designer principal = %+v, %v: want a designer with verified payout details", dp, err)
+	}
+
+	// A revoke ends a minted session like any other.
+	if _, err := e.s.RevokeSession(ctx, ada.AccountID, claims0(t, cfg, ada.Token).SessionEpoch); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ResolveSession(ctx, claims0(t, cfg, ada.Token)); !errors.Is(err, auth.ErrSessionInvalid) {
+		t.Fatalf("a revoked minted session resolved: %v", err)
+	}
+}
+
+func claims0(t *testing.T, cfg *sessionmint.Config, token string) *auth.Claims {
+	t.Helper()
+	c, err := auth.ParseToken(cfg.JWTSecret, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func (e *signinEnv) consentGiven(t *testing.T, accountID string) bool {
+	t.Helper()
+	return e.one(t, `SELECT count(DISTINCT document) FROM consent_record WHERE account_id = $1 AND document IN ('tos','privacy')`, accountID) == 2
+}
+
+func TestNoSessionIsMintedForASuspendedOrSeededAccount(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	cfg := &sessionmint.Config{JWTSecret: e.s.Config.Auth.JWTSecret, TTL: time.Hour}
+	for name, set := range map[string]string{"suspended": `suspended_at = now()`, "seeded": `seed_set = 'intl-2026-12'`} {
+		t.Run(name, func(t *testing.T) {
+			email := name + "@apparule.test"
+			if _, err := sessionmint.Mint(ctx, e.db, cfg, sessionmint.Account{Email: email}, e.clock.now()); err != nil {
+				t.Fatal(err)
+			}
+			e.execAll(t, []any{`UPDATE account SET ` + set + ` WHERE email = $1`, email})
+			if got, err := sessionmint.Mint(ctx, e.db, cfg, sessionmint.Account{Email: email}, e.clock.now()); err == nil {
+				t.Fatalf("minted %+v for a %s account", got, name)
+			}
+		})
+	}
 }

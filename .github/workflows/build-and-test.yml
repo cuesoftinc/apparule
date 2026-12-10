@@ -35,6 +35,7 @@ jobs:
       media: ${{ steps.scope.outputs.media }}
       web: ${{ steps.scope.outputs.web }}
       web_e2e: ${{ steps.scope.outputs.web_e2e }}
+      compose_journey: ${{ steps.scope.outputs.compose_journey }}
       mobile: ${{ steps.scope.outputs.mobile }}
       terraform: ${{ steps.scope.outputs.terraform }}
     steps:
@@ -109,6 +110,14 @@ jobs:
               - *contract
               - 'web/**'
               - 'docs/api/openapi.yaml'
+            compose_journey:
+              - *workflow
+              - *contract
+              - 'api/**'
+              - 'web/**'
+              - 'docker-compose.yml'
+              - 'deploy/docker/**'
+              - 'Makefile'
             mobile:
               - *workflow
               - 'mobile/**'
@@ -134,7 +143,7 @@ jobs:
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
-          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform; do
+          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e compose_journey mobile terraform; do
             if [ "$all" = true ]; then
               value=true
             else
@@ -617,6 +626,99 @@ jobs:
           path: web/playwright-report
           retention-days: 7
 
+  compose-journey:
+    name: web · compose journey against the stack
+    needs: changes
+    if: needs.changes.outputs.compose_journey == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      GOPRIVATE: github.com/cuesoftinc/*
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_PACKAGES_TOKEN }}@github.com/.insteadOf
+      GIT_CONFIG_VALUE_0: https://github.com/
+      # The stack's own throwaway secrets; the Stripe and Paystack emulators stand in for both providers (docker-compose.yml).
+      PAYSTACK_CURRENCIES: XOF
+      STRIPE_SECRET_KEY: sk_test_local
+      STRIPE_WEBHOOK_SECRET: whsec_local
+      STRIPE_API_BASE: http://stripe-emulator:8091
+      COMMERCE_PAYSTACK_SECRET_KEY: sk_test_local
+      PAYSTACK_BASE_URL: http://paystack-emulator:8092
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: api/common/go.mod
+          cache-dependency-path: api/common/go.sum
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Write the stack's .env
+        run: |
+          cp .env.example .env
+          {
+            echo "GOOGLE_CLIENT_ID=ci-not-used"
+            echo "GOOGLE_CLIENT_SECRET=ci-not-used"
+            echo "JWT_SECRET=$(openssl rand -base64 48)"
+            echo "SESSION_SECRET=$(openssl rand -base64 48)"
+          } >> .env
+          # The later lines win over the empty ones copied from the example.
+          grep -c '^JWT_SECRET=.\+' .env
+
+      - name: Start the stack
+        # The stack answers on 8080 and 8082; --wait returns when every service with a health check is healthy.
+        run: |
+          docker compose --profile stripe-emulator up --build -d --wait --wait-timeout 900 \
+            postgres kafka kafka-init redis seaweedfs common uploads segmentation moderation commerce stripe-emulator paystack-emulator
+
+      - name: Mint the customer and designer sessions
+        run: |
+          set -euo pipefail
+          export JWT_SECRET="$(grep '^JWT_SECRET=' .env | tail -1 | cut -d= -f2-)"
+          echo "CUSTOMER_TOKEN=$(make -s --no-print-directory mint-session EMAIL=journey-customer@apparule.test | jq -r .access_token)" >> "$GITHUB_ENV"
+          echo "DESIGNER_TOKEN=$(make -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 | jq -r .access_token)" >> "$GITHUB_ENV"
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build the web (TEST_MODE, the mock side)
+        working-directory: web
+        run: npm run build
+        env:
+          NEXT_PUBLIC_TEST_MODE: "true"
+          NEXT_PUBLIC_MEDIA_URL: https://staging-media.apparule.com
+
+      - name: Install Playwright browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Compose journey
+        working-directory: web
+        run: npx playwright test -c playwright.compose.config.ts
+        env:
+          CI: "true"
+          STACK_API: http://127.0.0.1:8080
+          STACK_UPLOADS: http://127.0.0.1:8082
+
+      - name: Stack logs
+        if: failure()
+        run: docker compose --profile stripe-emulator logs --no-color --tail 300 common uploads segmentation commerce
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose --profile stripe-emulator down -v
+
   web-e2e-open-source:
     name: web · landing guards, open-source edition
     needs: changes
@@ -834,7 +936,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, release-identity, credential-scripts, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
+    needs: [changes, release-identity, credential-scripts, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
