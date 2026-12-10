@@ -161,6 +161,12 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if designer.PayoutAccount.KYCState != "verified" || author.AccountID == p.AccountID {
 			return conflict("post_unavailable", "This outfit is no longer available")
 		}
+		// Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
+		if paused, err := repository.DesignerPausedAt(ctx, tx, designer.ID); err != nil {
+			return err
+		} else if paused != nil {
+			return conflict("post_unavailable", "This outfit is no longer available")
+		}
 		session, err := repository.GetSession(ctx, tx, in.SessionID)
 		if err != nil || session.CustomerID != p.SelfCustomerID || session.Status != "complete" {
 			return &Error{Status: http.StatusUnprocessableEntity, Code: "snapshot_invalid", Message: "The selected measurement session is not usable"}
@@ -672,7 +678,25 @@ func (s *Services) deliver(ctx context.Context, tx pgx.Tx, o *repository.OrderRo
 		fmt.Sprintf("Order #%s was delivered; your payout is on its way", o.OrderNumber), nil)
 }
 
-var disputeReasons = map[string]bool{"not_received": true, "not_as_described": true, "size_wrong": true, "other": true}
+var disputeReasons = map[string]bool{"not_received": true, "not_as_described": true, "size_wrong": true, "other": true, "overdue": true}
+
+// RefundOpenAfter is how long past its due_at an unshipped order waits before
+// the shopper may ask for a refund (order-lifecycle.md §1).
+const RefundOpenAfter = 14 * 24 * time.Hour
+
+// refundOpen is true while the sweep's refund_open event stands on a paid or
+// in-progress order.
+func refundOpen(o *repository.OrderRow) bool {
+	if o.Status != "paid" && o.Status != "in_progress" {
+		return false
+	}
+	for _, e := range o.Events {
+		if e.Kind == "refund_open" {
+			return true
+		}
+	}
+	return false
+}
 
 // Dispute freezes the payout (either party, before delivery confirm).
 func (s *Services) Dispute(ctx context.Context, p *Principal, id, reason string, detail *string) (*model.Order, error) {
@@ -683,6 +707,9 @@ func (s *Services) Dispute(ctx context.Context, p *Principal, id, reason string,
 		actor, other := "customer", o.DesignerAccountID
 		if o.DesignerAccountID == p.AccountID {
 			actor, other = "designer", o.CustomerAccountID
+		}
+		if reason == "overdue" && (actor != "customer" || !refundOpen(o)) {
+			return conflict("refund_not_open", "A refund can be requested 14 days after the due date")
 		}
 		if err := s.move(ctx, tx, o, "disputed", actor, repository.OrderChange{DisputeReason: &reason, DisputeDetail: detail}); err != nil {
 			return err

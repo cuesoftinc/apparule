@@ -1197,6 +1197,40 @@
   "disputeReasonNotAsDescribed": "Not as described",
   "disputeReasonSizeWrong": "Size doesn’t fit",
   "disputeReasonOther": "Something else",
+  "disputeReasonOverdue": "Refund requested, order overdue",
+  "refundAvailableTitle": "Refund available",
+  "refundAvailableLine": "This order is more than 14 days past its due date. You can ask for your payment back, or keep waiting for {name}.",
+  "@refundAvailableLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refundOpenTitle": "Refund open",
+  "refundOpenLine": "This order is more than 14 days past its due date, so {customer} can ask for a refund. Ship it, or message them.",
+  "@refundOpenLine": {
+    "placeholders": {
+      "customer": {
+        "type": "String"
+      }
+    }
+  },
+  "requestRefundButton": "Request Refund",
+  "requestRefundTitle": "Request Refund?",
+  "requestRefundBody": "Support will review it and your payment stays held until they decide. {designer} is told.",
+  "@requestRefundBody": {
+    "placeholders": {
+      "designer": {
+        "type": "String"
+      }
+    }
+  },
+  "pausedBannerTitle": "Your posts are paused",
+  "pausedBannerLine": "Three orders were refunded for not starting within 90 days, so new requests are on hold. Support will review your profile.",
+  "timelineDueDateReached": "Due Date Reached",
+  "timelineOneWeekOverdue": "One Week Overdue",
+  "timelineRefundOpened": "Refund Opened",
   "declineTitle": "Decline This Request",
   "declineReasonLabel": "Reason",
   "declineNoteLabel": "Add a Note (Optional)",

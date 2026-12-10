@@ -536,6 +536,16 @@ func (h *Handlers) Disputes(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+func (h *Handlers) PausedDesigners(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.PausedDesigners(r.Context(), principal(r), paging(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) ClearDesignerPause(w http.ResponseWriter, r *http.Request) {
+	err := h.S.ClearDesignerPause(r.Context(), principal(r), r.PathValue("username"))
+	h.respond(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+}
+
 func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Outcome     string `json:"outcome"`

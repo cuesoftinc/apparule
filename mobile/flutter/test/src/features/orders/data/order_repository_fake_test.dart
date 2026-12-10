@@ -191,6 +191,48 @@ void main() {
       },
     );
 
+    test(
+      'the overdue refund opens only after the sweep, for the shopper',
+      () async {
+        final fresh = await fake().order('req-apr-1042');
+        expect(fresh.refundOpen, isFalse);
+        expect(
+          () => fake().openDispute('req-apr-1042', DisputeReason.overdue),
+          throwsStateError,
+        );
+
+        final overdue = OrderRepositoryFake(
+          overdueOrderIds: const <String>{'req-apr-1042'},
+        );
+        final open = await overdue.order('req-apr-1042');
+        expect(open.refundOpen, isTrue);
+        expect(open.events.last.kind, 'refund_open');
+        expect(open.events.last.actor, 'system');
+
+        // The designer cannot ask for the shopper's refund.
+        final designer = OrderRepositoryFake(
+          viewer: 'maisonadaora',
+          overdueOrderIds: const <String>{'req-apr-1042'},
+        );
+        expect(
+          () => designer.openDispute('req-apr-1042', DisputeReason.overdue),
+          throwsStateError,
+        );
+
+        final disputed = await overdue.openDispute(
+          'req-apr-1042',
+          DisputeReason.overdue,
+        );
+        expect(disputed.status, OrderStatus.disputed);
+        expect(disputed.dispute?.reason, DisputeReason.overdue);
+        expect(disputed.refundOpen, isFalse);
+        expect(
+          DisputeReason.formValues,
+          isNot(contains(DisputeReason.overdue)),
+        );
+      },
+    );
+
     test('designer-only actions are refused for the customer', () async {
       final repository = fake();
       expect(

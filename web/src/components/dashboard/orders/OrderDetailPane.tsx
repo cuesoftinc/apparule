@@ -63,6 +63,7 @@ type Dialog =
   | "ship"
   | "cancel"
   | "confirm"
+  | "refund"
   | "review"
   | "reply";
 
@@ -180,6 +181,8 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         return setDialog("cancel");
       case "confirm":
         return setDialog("confirm");
+      case "refund":
+        return setDialog("refund");
       case "review":
         return setDialog("review");
     }
@@ -356,6 +359,19 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         }
         destructive
         onConfirm={() => run(N_("cancel"), () => detail.cancel())}
+      />
+      <ConfirmDialog
+        open={dialog === "refund"}
+        onOpenChange={(open) => setDialog(open ? "refund" : null)}
+        title={t("Request Refund?")}
+        body={t(
+          "Support will review it and your payment stays held until they decide. {designer} is told.",
+          { designer: order.designer.username },
+        )}
+        confirmLabel={t("Request Refund")}
+        onConfirm={() =>
+          run(N_("request the refund"), () => detail.dispute("overdue"))
+        }
       />
       <ConfirmDialog
         open={dialog === "confirm"}

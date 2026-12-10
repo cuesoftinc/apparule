@@ -9,13 +9,14 @@ import { fixtureOrder } from "@/components/ui/fixtures";
 const useOrdersMock = vi.fn();
 const push = vi.fn();
 let designerEnabled = false;
+let pausedAt: string | null = null;
 let pathname = "/dashboard/orders";
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     status: "signed_in",
     account: {
       username: "kiki.adeyemi",
-      designer: { enabled: designerEnabled },
+      designer: { enabled: designerEnabled, paused_at: pausedAt },
     },
   }),
 }));
@@ -63,6 +64,7 @@ describe("OrdersFrame", () => {
     useOrdersMock.mockReset();
     push.mockReset();
     designerEnabled = false;
+    pausedAt = null;
     pathname = "/dashboard/orders";
   });
 
@@ -199,5 +201,20 @@ describe("OrdersFrame", () => {
       name: "Back to profile",
     });
     expect(back.className).toContain("md:hidden");
+  });
+
+  it("a paused designer sees the paused banner over the orders; others do not", () => {
+    designerEnabled = true;
+    pausedAt = "2026-12-01T09:00:00Z";
+    show([order("1")]);
+    expect(screen.getByTestId("paused-banner")).toHaveTextContent(
+      "Your posts are paused",
+    );
+  });
+
+  it("no banner without a pause", () => {
+    designerEnabled = true;
+    show([order("1")]);
+    expect(screen.queryByTestId("paused-banner")).toBeNull();
   });
 });

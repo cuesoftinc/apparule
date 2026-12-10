@@ -7,8 +7,10 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
+import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -28,6 +30,7 @@ import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
+import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart';
 import 'package:apparule/src/features/orders/presentation/order_currency_note.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
@@ -397,6 +400,16 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 const SizedBox(height: AppSpaceTokens.s16),
                 _DisputeNote(key: _disputeSectionKey, dispute: dispute),
               ],
+              if (refundNotice(context.l10n, order)
+                  case final notice?) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s16),
+                AppBannerRow(
+                  title: notice.title,
+                  message: notice.body,
+                  icon: AppIcons.alertCircle,
+                  tone: BannerTone.warn,
+                ),
+              ],
               const SizedBox(height: AppSpaceTokens.s16),
               _Actions(order: order, viewModel: _viewModel),
               OrderReviewSection(order: order),
@@ -686,7 +699,7 @@ class _Timeline extends StatelessWidget {
       'declined' => l10n.timelineDeclined,
       'refunded' => l10n.timelineRefunded,
       'cancelled' => l10n.timelineCancelled,
-      final other => other,
+      final other => clockEventLabel(l10n, other) ?? other,
     };
   }
 
@@ -881,6 +894,24 @@ class _Actions extends StatelessWidget {
     }
   }
 
+  /// The shopper's one-tap refund 14 days past the due date: asked first,
+  /// then sent as an overdue dispute that support reviews.
+  Future<void> _requestRefund(BuildContext context) async {
+    final l10n = context.l10n;
+    final confirmed = await showOrderConfirmSheet(
+      context,
+      title: l10n.requestRefundTitle,
+      body: l10n.requestRefundBody(order.designer.username),
+      confirmLabel: l10n.requestRefundButton,
+    );
+    if ((confirmed ?? false) && context.mounted) {
+      await runAction(
+        context,
+        () => viewModel.openDispute(DisputeReason.overdue),
+      );
+    }
+  }
+
   Future<void> _decline(BuildContext context) async {
     final result = await showDeclineSheet(context);
     if (result != null && context.mounted) {
@@ -959,6 +990,15 @@ class _Actions extends StatelessWidget {
     final children = <Widget>[];
 
     if (customer) {
+      if (order.refundOpen) {
+        children.add(
+          Button(
+            label: l10n.requestRefundButton,
+            expand: true,
+            onPressed: () => unawaited(_requestRefund(context)),
+          ),
+        );
+      }
       if (order.status == OrderStatus.shipped) {
         children.add(
           Button(

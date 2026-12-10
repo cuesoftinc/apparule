@@ -16,6 +16,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -213,8 +214,22 @@ class _OwnBody extends ConsumerWidget {
     final l10n = context.l10n;
     // Items held back for a person to check: the banner opens the first.
     final held = ref.watch(underReviewListProvider).value;
+    // Three escrow-timeout strikes in 90 days hold the designer's posts from
+    // new requests until staff clear it.
+    final paused =
+        state.designerEnabled &&
+        ref.watch(designerStatusProvider).value?.pausedAt != null;
     return CustomScrollView(
       slivers: <Widget>[
+        if (paused)
+          SliverToBoxAdapter(
+            child: AppBannerRow(
+              title: l10n.pausedBannerTitle,
+              message: l10n.pausedBannerLine,
+              icon: AppIcons.alertCircle,
+              tone: BannerTone.warn,
+            ),
+          ),
         if (held != null && held.isNotEmpty)
           SliverToBoxAdapter(
             child: AppBannerRow(

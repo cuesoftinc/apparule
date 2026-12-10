@@ -281,6 +281,11 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	_ = json.Unmarshal(prefs, &a.NotificationPrefs)
 	_ = json.Unmarshal(privacy, &a.PrivacyPrefs)
 	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified", PayoutsAvailable: !review}
+	if designerID != nil {
+		if a.Designer.PausedAt, err = DesignerPausedAt(ctx, tx, *designerID); err != nil {
+			return nil, err
+		}
+	}
 	consent, err := ListConsent(ctx, tx, accountID)
 	if err != nil {
 		return nil, err

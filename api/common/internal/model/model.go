@@ -85,6 +85,8 @@ type DesignerFlags struct {
 	KYCComplete bool `json:"kyc_complete"`
 	// PayoutsAvailable is false for an account the API never pays (the store review account).
 	PayoutsAvailable bool `json:"payouts_available"`
+	// PausedAt is set while three escrow-timeout strikes in 90 days hold the designer's posts from new requests, until staff clear it.
+	PausedAt *time.Time `json:"paused_at"`
 }
 
 // Sign-in methods an account is keyed on.
@@ -511,6 +513,14 @@ type Dispute struct {
 	Detail *string `json:"detail"`
 }
 
+// PausedDesigner is a designer whose posts take no new requests until staff clear the pause.
+type PausedDesigner struct {
+	Username    string    `json:"username"`
+	DisplayName string    `json:"display_name"`
+	PausedAt    time.Time `json:"paused_at"`
+	Strikes     int       `json:"strikes"`
+}
+
 type Order struct {
 	ID            string       `json:"id"`
 	OrderNumber   string       `json:"order_number"`
@@ -542,7 +552,10 @@ type Order struct {
 	Review   *Review `json:"review,omitempty"`
 	// AutoReleaseAt is when a shipped order confirms itself and the payment is released.
 	AutoReleaseAt *time.Time `json:"auto_release_at"`
-	CreatedAt     time.Time  `json:"created_at"`
+	// RefundOpen is true once a paid or in-progress order is 14 days past its due_at: the shopper may
+	// ask for a refund with one tap (a dispute of reason overdue).
+	RefundOpen bool      `json:"refund_open"`
+	CreatedAt  time.Time `json:"created_at"`
 	// Set by POST /requests/{id}/pay while the charge is pending.
 	Checkout *Checkout `json:"checkout,omitempty"`
 }

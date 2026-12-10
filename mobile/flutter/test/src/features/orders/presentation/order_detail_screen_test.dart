@@ -22,12 +22,9 @@ import '../../../../helpers/reduced_motion.dart';
 /// a kept order of a deleted customer.
 class _ErasedSnapshotOrders extends OrderRepositoryFake {
   @override
-  Future<Order> order(String id) async =>
-      (await super.order(
-        id,
-      )).copyWith(
-        snapshot: const OrderSnapshot(method: '', measurements: []),
-      );
+  Future<Order> order(String id) async => (await super.order(id)).copyWith(
+    snapshot: const OrderSnapshot(method: '', measurements: []),
+  );
 }
 
 /// C8 detail over the seeded fake: MI-14 TimelineConnector timeline,
@@ -163,6 +160,84 @@ void main() {
       expect(order.status, OrderStatus.disputed);
       // The PICKED reason — never a silently-applied default.
       expect(order.dispute?.reason, DisputeReason.notAsDescribed);
+    });
+  });
+
+  group('#APR-1042 fifteen days past due (refund open)', () {
+    OrderRepositoryFake overdue({String viewer = 'temi.adeyemi'}) =>
+        OrderRepositoryFake(
+          viewer: viewer,
+          overdueOrderIds: const <String>{'req-apr-1042'},
+        );
+
+    testWidgets('the shopper sees the refund banner and the timeline row', (
+      tester,
+    ) async {
+      await bootToOrder(tester, 'req-apr-1042', repository: overdue());
+
+      expect(find.text('Refund available'), findsOneWidget);
+      expect(
+        find.textContaining('more than 14 days past its due date'),
+        findsOneWidget,
+      );
+      expect(find.text('Request Refund'), findsOneWidget);
+      expect(find.text('Refund Opened'), findsOneWidget);
+    });
+
+    testWidgets('Request Refund asks first, then opens an overdue dispute', (
+      tester,
+    ) async {
+      final repository = await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: overdue(),
+      );
+
+      await tester.tap(find.text('Request Refund'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Sheet), findsOneWidget);
+      expect(inSheet('Request Refund?'), findsOneWidget);
+      // Asking is not sending.
+      expect(
+        (await repository.order('req-apr-1042')).status,
+        OrderStatus.inProgress,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Sheet),
+          matching: find.text('Request Refund'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(pill('Disputed'), findsOneWidget);
+      final order = await repository.order('req-apr-1042');
+      expect(order.status, OrderStatus.disputed);
+      expect(order.dispute?.reason, DisputeReason.overdue);
+      expect(order.refundOpen, isFalse);
+    });
+
+    testWidgets('the designer is told, and has no refund button', (
+      tester,
+    ) async {
+      await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: overdue(viewer: 'maisonadaora'),
+      );
+
+      expect(find.text('Refund open'), findsOneWidget);
+      expect(find.text('Request Refund'), findsNothing);
+    });
+
+    testWidgets('an order that is not 14 days late offers no refund', (
+      tester,
+    ) async {
+      await bootToOrder(tester, 'req-apr-1042');
+
+      expect(find.text('Refund available'), findsNothing);
+      expect(find.text('Request Refund'), findsNothing);
     });
   });
 

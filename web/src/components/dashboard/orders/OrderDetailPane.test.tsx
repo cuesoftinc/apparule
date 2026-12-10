@@ -332,4 +332,43 @@ describe("OrderDetailPane", () => {
     );
     expect(push).toHaveBeenCalledWith("/dashboard/orders");
   });
+
+  it("past due_at+14 the shopper sees the refund banner and Request Refund, and sends it as an overdue dispute after asking", async () => {
+    const api = show(orderApi(orderAt("in_progress", { refund_open: true })));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent(
+      "Refund available",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Request Refund" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/payment stays held/);
+    expect(api.dispute).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Request Refund" }),
+    );
+    expect(api.dispute).toHaveBeenCalledWith("overdue");
+  });
+
+  it.each(["paid", "in_progress"] as const)(
+    "a %s order that is not yet 14 days late offers no refund",
+    (status) => {
+      show(orderApi(orderAt(status)));
+      expect(
+        screen.queryByRole("button", { name: "Request Refund" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("order-banner")).not.toHaveTextContent(
+        "Refund available",
+      );
+    },
+  );
+
+  it("the designer is told the refund is open and is offered no refund button", () => {
+    viewer = "amara.designs";
+    show(orderApi(orderAt("paid", { refund_open: true })));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent("Refund open");
+    expect(
+      screen.queryByRole("button", { name: "Request Refund" }),
+    ).not.toBeInTheDocument();
+  });
 });

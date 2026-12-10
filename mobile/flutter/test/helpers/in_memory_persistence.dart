@@ -36,11 +36,24 @@ class InMemoryPersistenceService extends PersistenceService {
     side: null,
   );
 
+  /// The request stepper's draft, in memory.
+  String? requestDraft;
+
   @override
   Future<void> clearSessionToken() async {
     sessionToken = null;
     await clearCaptureDraft();
+    await clearRequestDraft();
   }
+
+  @override
+  Future<String?> readRequestDraft() async => requestDraft;
+
+  @override
+  Future<void> writeRequestDraft(String json) async => requestDraft = json;
+
+  @override
+  Future<void> clearRequestDraft() async => requestDraft = null;
 
   @override
   Future<({String? meta, String? front, String? side})>

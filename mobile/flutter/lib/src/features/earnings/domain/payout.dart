@@ -37,6 +37,10 @@ abstract class DesignerStatus with _$DesignerStatus {
     String? bio,
     PayoutAccount? payoutAccount,
     @Default(true) bool payoutsAvailable,
+
+    /// Set while three escrow-timeout strikes in 90 days hold the designer's
+    /// posts from new requests (GET /me designer.paused_at).
+    DateTime? pausedAt,
   }) = _DesignerStatus;
 }
 
