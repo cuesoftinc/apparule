@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// The persistent five-tab shell: Home, Discover, Measure, Reels, You
 /// (R6; Figma `Tab Bar`, C43), hosting the StatefulShellRoute's branch
-/// navigators over [AppTabBar]. Branch order equals [AppTab] order. On iOS
-/// the body extends behind the floating glass pill (C42).
+/// navigators over [AppTabBar]. Branch order equals [AppTab] order. The body
+/// extends behind the floating pill on both platforms (C42, R113).
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.navigationShell,
@@ -31,7 +31,6 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ios = AppPlatform.resolve(context, platform).isIos;
     final active = AppTab.values[navigationShell.currentIndex];
     final onMedia = active == AppTab.reels;
     final bar = AppTabBar(
@@ -56,7 +55,7 @@ class AppShell extends StatelessWidget {
       // Reels keeps its player at size under the keyboard; its comments
       // panel lifts its own composer.
       resizeToAvoidBottomInset: !(rail && onMedia),
-      extendBody: ios && !rail,
+      extendBody: !rail,
       body: navigationShell,
       // Reels is always drawn on its dark immersive ground, in Light too.
       bottomNavigationBar: rail

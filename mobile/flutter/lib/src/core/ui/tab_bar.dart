@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -39,8 +40,9 @@ enum AppTab {
 /// AppTabBar — the Figma `Tab Bar` set (17:269). iOS: a floating glass pill
 /// over the content, which shows through and around it (C61), the active tab
 /// in a 64 x 42 accent-tint capsule; native Liquid Glass on iOS 26 and
-/// later (C62). Android: a flat docked bar with a 56 x 32 accent-tint
-/// indicator. The You tab shows the viewer's avatar.
+/// later (C62). Android: the same pill, solid with a soft shadow and no
+/// blur (R113), the content scrolling behind and around it. The You tab
+/// shows the viewer's avatar.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     required this.active,
@@ -108,7 +110,7 @@ class _IosBar extends StatelessWidget {
         children: <Widget>[
           for (final tab in bar.tabs)
             Expanded(
-              child: _TabItem(bar: bar, tab: tab, ios: true),
+              child: _TabItem(bar: bar, tab: tab),
             ),
         ],
       ),
@@ -168,47 +170,77 @@ class _AndroidBar extends StatelessWidget {
 
   final AppTabBar bar;
 
+  /// The pill keeps this much clear at each side of the screen.
+  static const double _sideGap = AppSpaceTokens.s16;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: bar.onMedia ? colors.bgImmersive : colors.bgSurface,
-        border: Border(top: BorderSide(color: colors.lineHairline)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s4),
-            child: Row(
-              children: <Widget>[
-                for (final tab in bar.tabs)
-                  Expanded(
-                    child: _TabItem(bar: bar, tab: tab, ios: false),
+    final radius = BorderRadius.circular(context.appRadii.full);
+    // The iOS pill's 19 above the screen's edge, or the system bar's top
+    // (gesture or buttons) when that is higher.
+    final bottom = math.max(
+      _IosBar._bottomGap,
+      MediaQuery.viewPaddingOf(context).bottom,
+    );
+    final natural = 2 * _IosBar._inset + _IosBar._tabWidth * bar.tabs.length;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = math.min(natural, constraints.maxWidth - 2 * _sideGap);
+          return Center(
+            heightFactor: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: bar.onMedia ? colors.bgImmersive : colors.bgSurface,
+                borderRadius: radius,
+                border: Border.all(color: colors.lineHairline),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: colors.overlayShadow,
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
                   ),
-              ],
+                ],
+              ),
+              child: SizedBox(
+                width: width,
+                height: _IosBar._pillHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: _IosBar._inset,
+                    vertical: AppSpaceTokens.s4,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      for (final tab in bar.tabs)
+                        Expanded(
+                          child: _TabItem(bar: bar, tab: tab),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
 class _TabItem extends StatelessWidget {
-  const _TabItem({required this.bar, required this.tab, required this.ios});
+  const _TabItem({required this.bar, required this.tab});
 
   final AppTabBar bar;
   final AppTab tab;
-  final bool ios;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final active = tab == bar.active;
-    final capsule = ios ? const Size(64, 42) : const Size(56, 32);
+    const capsule = Size(64, 42);
     final radius = BorderRadius.circular(context.appRadii.full);
     final ink = active ? colors.accentPressed : colors.textPrimary;
     final glyph = tab == AppTab.you
@@ -238,7 +270,7 @@ class _TabItem extends StatelessWidget {
         excludeSemantics: false,
         dim: false,
         builder: (context, state) => SizedBox(
-          height: ios ? 50 : 64,
+          height: 50,
           child: Center(
             child: Stack(
               clipBehavior: Clip.none,
