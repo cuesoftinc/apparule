@@ -172,6 +172,90 @@ jobs:
             echo "$name=$value" >> "$GITHUB_OUTPUT"
           done
 
+  # The images a pull request builds, read from the release workflow's own service table so the two never differ: a service
+  # whose Dockerfile or inputs the pull request changes, plus common when only this workflow changes.
+  image-plan:
+    name: images · which a pull request builds
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      images: ${{ steps.plan.outputs.images }}
+    steps:
+      - name: Checkout the service table
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/workflows/release.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Plan the image builds
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+          services=$(yq '.env.SERVICES' .github/workflows/release.yml | jq -c .)
+          [ "$(jq length <<<"$services")" -gt 0 ] || { echo "::error::no service in release.yml's SERVICES"; exit 1; }
+          if ! [[ "$CHANGED_FILES" =~ ^[0-9]+$ ]] || [ "$CHANGED_FILES" -ge 3000 ]; then
+            echo "::notice::Changed-file count is '$CHANGED_FILES'; building every image"
+            echo "images=$services" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          plan='[]'
+          while read -r svc; do
+            name=$(jq -r .service <<<"$svc")
+            mapfile -t inputs < <(jq -r '.paths[], .file' <<<"$svc")
+            [ "$name" = web ] || inputs+=(.dockerignore)
+            hit=false
+            for input in "${inputs[@]}"; do
+              if grep -Eq "^${input//./\\.}(/|$)" <<<"$files"; then hit=true; fi
+            done
+            if [ "$name" = common ] && grep -qx '.github/workflows/build-and-test.yml' <<<"$files"; then hit=true; fi
+            if [ "$hit" = true ]; then
+              echo "$name: inputs changed; building"
+              plan=$(jq -c --argjson s "$svc" '. + [$s]' <<<"$plan")
+            fi
+          done < <(jq -c '.[]' <<<"$services")
+          echo "images=$plan" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: images · build ${{ matrix.service }} (not pushed)
+    needs: image-plan
+    if: needs.image-plan.outputs.images != '[]' && needs.image-plan.outputs.images != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.image-plan.outputs.images) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # The cache is the release workflow's own per-service scope, so a build here starts from what main last built.
+      - name: Build ${{ matrix.service }}
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          build-args: ${{ matrix.build_args }}
+          secrets: |
+            gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
+            node_auth_token=${{ secrets.GH_PACKAGES_TOKEN }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
   release-identity:
     name: release · DD_VERSION and Artifact Registry on every deploy
     runs-on: ubuntu-latest
@@ -952,7 +1036,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
+    needs: [changes, image-plan, images, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
