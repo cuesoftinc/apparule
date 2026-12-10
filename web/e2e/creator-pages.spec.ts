@@ -52,9 +52,13 @@ const parts = (page: Page) =>
     return { parts: boxes, column };
   });
 
+// The Go Live preview is one 9:16 tile that never grows past 280 px; the other pictures span the column.
+const PICTURE_CAP: Record<string, number> = { "/dashboard/live/go": 280 };
+
 function sideBySideFaults(
   width: number,
   read: { parts: Box[]; column: number },
+  route: string,
 ): string[] {
   const out: string[] = [];
   if (read.parts.length !== 2)
@@ -73,8 +77,9 @@ function sideBySideFaults(
   } else {
     if (picture.bottom > fields.top + 1)
       out.push("the picture does not sit above the fields");
-    if (Math.abs(picture.width - read.column) > 1)
-      out.push(`the picture is ${picture.width} wide, not the column`);
+    const want = Math.min(read.column, PICTURE_CAP[route] ?? read.column);
+    if (Math.abs(picture.width - want) > 1)
+      out.push(`the picture is ${picture.width} wide, not ${want}`);
   }
   return out;
 }
@@ -92,7 +97,7 @@ for (const { route, title } of PAGES) {
       ).toBeVisible();
       await expect(page.locator("[data-page-body] form")).toBeVisible();
       await page.waitForTimeout(300);
-      expect(sideBySideFaults(width, await parts(page))).toEqual([]);
+      expect(sideBySideFaults(width, await parts(page), route)).toEqual([]);
     });
   }
 
@@ -127,7 +132,11 @@ test("the check fails a form squeezed into one column at 1440", async ({
     content: "[data-page-body] form{display:block!important}",
   });
   await page.waitForTimeout(200);
-  const found = sideBySideFaults(1440, await parts(page)).join("\n");
+  const found = sideBySideFaults(
+    1440,
+    await parts(page),
+    "/dashboard/live/go",
+  ).join("\n");
   expect(found).toContain("do not sit beside the picture");
 });
 

@@ -123,15 +123,31 @@ for (const width of [1440, 393] as const)
       if (shows === 0) out.push("no Fashion Weeks show stage found");
       if (reduced) {
         const cards = await visit(page, "#fashion-weeks [data-gallery-card]");
-        const stills = await page
-          .locator("#fashion-weeks [data-gallery-card] [data-event-still]")
-          .evaluateAll((els) =>
-            els.map((el) => (el as HTMLImageElement).naturalWidth > 0),
-          );
         if (cards === 0) out.push("the Reduce Motion gallery shows no card");
-        if (stills.length !== cards || stills.some((ok) => !ok))
+        // the stills are lazy and served from the media host: each is given time to arrive once its card is in view
+        const stills = page.locator(
+          "#fashion-weeks [data-gallery-card] [data-event-still]",
+        );
+        let missing = 0;
+        for (let i = 0; i < cards; i += 1) {
+          const still = stills.nth(i);
+          await still.scrollIntoViewIfNeeded();
+          const loaded = await expect
+            .poll(
+              () =>
+                still.evaluate((el) => (el as HTMLImageElement).naturalWidth),
+              { timeout: 15_000 },
+            )
+            .toBeGreaterThan(0)
+            .then(
+              () => true,
+              () => false,
+            );
+          if (!loaded) missing += 1;
+        }
+        if ((await stills.count()) !== cards || missing > 0)
           out.push(
-            `the Reduce Motion gallery: ${stills.filter((ok) => !ok).length} of ${cards} stills not loaded`,
+            `the Reduce Motion gallery: ${missing} of ${cards} stills not loaded`,
           );
       }
 

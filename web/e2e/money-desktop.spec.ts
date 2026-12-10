@@ -232,7 +232,7 @@ test.describe("order panes", () => {
       await signIn(page);
       await page.goto(`${ORDER}/thread`);
       await expect(page.getByTestId("order-card")).toBeAttached();
-      const form = await box(page, "form:has(#thread-draft)");
+      const form = await box(page, "[data-testid=order-thread-pane] form");
       const list = await box(page, "[data-testid=order-thread]");
       const view = page.viewportSize()!;
       expect(bottom(form)).toBeLessThanOrEqual(view.height);
@@ -646,7 +646,7 @@ test.describe("the checks fail what they guard", () => {
         "[data-testid=order-thread-pane]{position:sticky!important;top:0!important;height:100vh!important}",
     });
     await page.waitForTimeout(200);
-    const form = await box(page, "form:has(#thread-draft)");
+    const form = await box(page, "[data-testid=order-thread-pane] form");
     expect(bottom(form)).toBeGreaterThan(900);
   });
 });

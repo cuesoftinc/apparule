@@ -71,7 +71,7 @@ async function cameraReady(page: Page) {
   );
 }
 
-test("the designer's Create menu lists Story, Look, Reel and Go Live; Look opens the composer", async ({
+test("the designer's Create menu lists Story, Look, Reel, Sketch to 3D and Go Live; Look opens the composer", async ({
   page,
 }) => {
   await signIn(page, DESIGNER);
@@ -82,7 +82,7 @@ test("the designer's Create menu lists Story, Look, Reel and Go Live; Look opens
     .click();
   await expect(
     page.getByRole("menu", { name: "Create" }).getByRole("menuitem"),
-  ).toHaveText(["Story", "Look", "Reel", "Go Live"]);
+  ).toHaveText(["Story", "Look", "Reel", "Sketch to 3D", "Go Live"]);
   await page.getByRole("menuitem", { name: "Look" }).click();
   await page.waitForURL("**/dashboard/create");
   await expect(

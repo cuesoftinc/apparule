@@ -6,8 +6,10 @@
 // beside it rather than a 353 px card floating in a wide row. The loading
 // frame draws the card where the loaded card sits.
 import { expect, test, type Page } from "@playwright/test";
+import { answerPhotoConsent } from "./photo-consent";
 
 async function signIn(page: Page) {
+  await answerPhotoConsent(page);
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");
@@ -344,7 +346,10 @@ for (const width of [1440, 1024, 834, 744]) {
         title: textLeft(panel.querySelector("h2")),
         names: rows.map((row) => textLeft(row.querySelector("span"))),
         download: textLeft(download ?? null),
-        share: textLeft(document.querySelector('[data-testid="vault-share"]')),
+        // Copy and Share Measurements sit on one row: the row starts on the column edge with Copy
+        share: textLeft(
+          document.querySelector('[data-testid="vault-copy-swaves"]'),
+        ),
         help: textRight(help ?? null),
         right: content.right,
         clipped: grid.scrollHeight - grid.clientHeight,
@@ -360,7 +365,7 @@ for (const width of [1440, 1024, 834, 744]) {
     };
     r.names.forEach((x, i) => off(`row ${i + 1}`, x));
     off("Download My Data", r.download);
-    off("Share Measurements", r.share);
+    off("Copy Measurements", r.share);
     if (r.names.length === 0) out.push("no measurement rows read");
     if (r.help === null || Math.abs(r.help - r.right) > 1)
       out.push(

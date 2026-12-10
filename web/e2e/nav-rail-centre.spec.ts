@@ -84,7 +84,7 @@ const centred = (gaps: { above: number; below: number; footerInset: number }) =>
 
 function moved(rest: Box[], open: Box[]): string[] {
   const out: string[] = [];
-  if (rest.length < 13) out.push(`only ${rest.length} rail parts read`);
+  if (rest.length < 12) out.push(`only ${rest.length} rail parts read`);
   if (open.length !== rest.length) out.push("the open rail has other parts");
   rest.forEach((a, i) => {
     const b = open[i];
@@ -143,7 +143,7 @@ test("Escape closes the open rail and a pointer still on it does not reopen it",
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
-  const explore = rail(page).getByRole("link", { name: "Explore" });
+  const explore = rail(page).getByRole("link", { name: "Discover" });
   const box = (await explore.boundingBox())!;
   const y = box.y + box.height / 2;
   // start over the content: Playwright's pointer begins at 0,0, on the rail

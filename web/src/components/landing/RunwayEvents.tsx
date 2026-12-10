@@ -313,7 +313,11 @@ function Stage() {
       if (layer) {
         layer.style.opacity = weight.toFixed(3);
         layer.style.visibility = weight > 0.001 ? "visible" : "hidden";
-        layer.style.transform = `scale(${(1 + PUSH * (1 - weight)).toFixed(4)})`;
+        // the push settles to no transform at rest, whole or hidden
+        layer.style.transform =
+          weight > 0.001 && weight < 0.999
+            ? `scale(${(1 + PUSH * (1 - weight)).toFixed(4)})`
+            : "none";
       }
       const caption = captions.current[i];
       if (caption) {
@@ -435,7 +439,7 @@ function Stage() {
                   height={720}
                   alt=""
                   decoding="async"
-                  loading={i === 0 ? "eager" : "lazy"}
+                  loading="lazy"
                   draggable={false}
                   data-scene-poster="end"
                   className={FILL}

@@ -301,7 +301,7 @@ export function PostCard({
         className="px-1.5"
       />
 
-      <div className="flex items-center gap-2 px-4 pb-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-1">
         <span className="tnum font-display text-body-lg font-bold text-text">
           {post.base_price_cents !== null
             ? formatMoney(post.base_price_cents, post.currency)

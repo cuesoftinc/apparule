@@ -12,6 +12,7 @@
 //    dashboard route reflows cleanly (no document side-scroll, no element
 //    escaping the viewport outside a fitting scroll container).
 import { expect, test, type Page } from "@playwright/test";
+import { answerPhotoConsent } from "./photo-consent";
 
 const DASHBOARD_ROUTES = [
   "/dashboard",
@@ -32,6 +33,7 @@ const DASHBOARD_ROUTES = [
 ];
 
 async function signIn(page: Page) {
+  await answerPhotoConsent(page);
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");

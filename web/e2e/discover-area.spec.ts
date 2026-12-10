@@ -351,7 +351,10 @@ test.describe("permalink", () => {
     await expect(
       page.getByRole("link", { name: "Sign In to Request" }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Get the App" })).toBeVisible();
+    // the nav and the banner both carry the link
+    await expect(
+      page.getByRole("link", { name: "Get the App" }).first(),
+    ).toBeVisible();
     await expect(page.getByTestId("post-comment").first()).toBeVisible();
     await expect(page.getByLabel("Add a comment")).toHaveCount(0);
     await page.getByRole("link", { name: "Sign In to Request" }).click();

@@ -60,14 +60,14 @@ test.describe("manager at 1440", () => {
     expect(await docOverflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test("the Profile tab stays lit and the status chips narrow the list", async ({
+  test("the You tab stays lit and the status chips narrow the list", async ({
     page,
   }) => {
     await openAs(page, "/dashboard/ads");
     await expect(
       page
         .getByRole("navigation", { name: "Primary" })
-        .getByRole("link", { name: "Profile" }),
+        .getByRole("link", { name: "You" }),
     ).toHaveAttribute("aria-current", "page");
     const list = page.getByRole("list", { name: "Campaigns" });
     await page.getByRole("button", { name: "Scheduled" }).click();
