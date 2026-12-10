@@ -6,6 +6,8 @@ referencing==0.37.0
 minio==7.2.20
 google-cloud-storage==3.17.1
 anthropic[vertex]>=0.60
+google-auth>=2
+requests>=2
 pyyaml>=6.0
 # Optional: pose landmarks of the photos (POSE_MODEL), used by tryon.texture
 # mediapipe
