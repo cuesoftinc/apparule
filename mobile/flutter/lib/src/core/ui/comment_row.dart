@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
@@ -115,7 +116,7 @@ class CommentRow extends StatelessWidget {
                           Flexible(
                             child: AuthorNameTap(
                               onPressed: onAuthor,
-                              child: Text(
+                              child: UserText(
                                 name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -159,6 +160,7 @@ class CommentRow extends StatelessWidget {
                       ),
                     ),
                     Text.rich(
+                      textDirection: contentDirection(text),
                       _withMention(
                         text,
                         type.body.copyWith(color: textInk),

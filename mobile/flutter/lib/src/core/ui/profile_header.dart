@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -148,7 +149,7 @@ class ProfileHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpaceTokens.s12),
-          Text(
+          UserText(
             name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -156,7 +157,7 @@ class ProfileHeader extends StatelessWidget {
           ),
           if (bio != null) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s2),
-            Text(
+            UserText(
               bio!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

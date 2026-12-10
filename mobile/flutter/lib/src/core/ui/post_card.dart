@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/ui/action_row.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -467,6 +468,7 @@ class _CaptionState extends State<_Caption> {
     return GestureDetector(
       onTap: showMore ? widget.onMore : null,
       child: Text.rich(
+        textDirection: contentDirection(widget.caption),
         TextSpan(
           children: <InlineSpan>[
             TextSpan(
