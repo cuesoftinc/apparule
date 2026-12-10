@@ -558,7 +558,9 @@ class _SummaryCard extends StatelessWidget {
                   onPressed: () => PublicProfileRoute(
                     username: counterpartyUsername,
                   ).push<void>(context),
-                  semanticLabel: 'View $counterpartyUsername profile',
+                  semanticLabel: context.l10n.feedViewProfile(
+                    counterpartyUsername,
+                  ),
                   excludeSemantics: true,
                   builder: (context, state) => Text(
                     counterparty,

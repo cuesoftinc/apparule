@@ -2339,5 +2339,17 @@
   "payBoxFrozenBodyDesigner": "يبقى الدفع مجمّدًا بينما يراجع الدعم النزاع",
   "payBoxViewDispute": "عرض النزاع",
   "payBoxRespondDispute": "الرد على النزاع",
-  "payBoxExplainer": "تبقى أموالك لدى Apparule وليس لدى المصمم حتى تؤكد التسليم. إذا حدث أي خلل، يمكنك فتح نزاع واسترداد أموالك."
+  "payBoxExplainer": "تبقى أموالك لدى Apparule وليس لدى المصمم حتى تؤكد التسليم. إذا حدث أي خلل، يمكنك فتح نزاع واسترداد أموالك.",
+  "miscShopReadFailed": "تعذّرت قراءة متجرك.",
+  "miscSomethingWrongTryAgain": "حدث خطأ ما. حاول مرة أخرى.",
+  "miscShopConnectEyebrow": "ربط متجر Cueprise",
+  "miscShopConnectedLead": "تظهر قطعك الجاهزة على ملفك الشخصي في تبويب المتجر.",
+  "miscShopConnectLead": "أضف عنوان https لواجهة API الخاصة بمتجرك. ستظهر بعدها قطعك الجاهزة على ملفك الشخصي.",
+  "miscShareProfile": "مشاركة الملف الشخصي",
+  "miscShareStoryDetail": "تُشارَك لمدة 24 ساعة",
+  "miscSharePostDetail": "انشر إطلالة للبيع",
+  "miscShareReelDetail": "حتى 20 ثانية",
+  "miscShoeEu": "مقاس أوروبي {size}",
+  "miscLiveDayAt": "{day} الساعة {time}",
+  "miscDateRangeTo": "{from} إلى {to}"
 }

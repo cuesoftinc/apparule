@@ -2339,5 +2339,17 @@
   "payBoxFrozenBodyDesigner": "O pagamento fica congelado enquanto o suporte analisa a disputa",
   "payBoxViewDispute": "Ver disputa",
   "payBoxRespondDispute": "Responder à disputa",
-  "payBoxExplainer": "Seu dinheiro fica com a Apparule, não com o estilista, até você confirmar a entrega. Se algo der errado, você pode abrir uma disputa e ser reembolsado."
+  "payBoxExplainer": "Seu dinheiro fica com a Apparule, não com o estilista, até você confirmar a entrega. Se algo der errado, você pode abrir uma disputa e ser reembolsado.",
+  "miscShopReadFailed": "Não foi possível ler a sua loja.",
+  "miscSomethingWrongTryAgain": "Algo correu mal. Tente novamente.",
+  "miscShopConnectEyebrow": "Ligar uma loja Cueprise",
+  "miscShopConnectedLead": "Os seus artigos prontos a vestir aparecem no seu perfil, no separador Loja.",
+  "miscShopConnectLead": "Adicione o endereço https da API da sua loja. Os seus artigos prontos a vestir passam a aparecer no seu perfil.",
+  "miscShareProfile": "Partilhar Perfil",
+  "miscShareStoryDetail": "Partilhado durante 24 horas",
+  "miscSharePostDetail": "Publicar um look à venda",
+  "miscShareReelDetail": "Até 20 segundos",
+  "miscShoeEu": "EU {size}",
+  "miscLiveDayAt": "{day} às {time}",
+  "miscDateRangeTo": "{from} a {to}"
 }

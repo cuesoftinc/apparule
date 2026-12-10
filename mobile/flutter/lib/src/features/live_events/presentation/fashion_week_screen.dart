@@ -163,7 +163,7 @@ class FashionWeekCardHeader extends StatelessWidget {
     child: LiveCardBox(
       child: FashionWeekCard(
         name: week.name,
-        range: liveDateRange(week.first, week.last),
+        range: liveDateRange(context.l10n, week.first, week.last),
         place: week.city,
         cover: livePicture(cover),
         eventsLabel: counts,

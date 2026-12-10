@@ -49,7 +49,7 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
       final mine = await ref.read(shopRepositoryProvider).mine();
       if (mounted) setState(() => _mine = mine);
     } on Object {
-      if (mounted) setState(() => _error = 'Couldn’t read your store.');
+      if (mounted) setState(() => _error = context.l10n.miscShopReadFailed);
     }
   }
 
@@ -65,7 +65,8 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
     } on ShopConnectException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on Object {
-      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
+      if (mounted)
+        setState(() => _error = context.l10n.miscSomethingWrongTryAgain);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -81,15 +82,16 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
     return AuthStepScaffold(
       header: AppHeader(
         title: context.l10n.copy060,
-        backLabel: 'Back',
+        backLabel: context.l10n.screenBackLabel,
         onBack: () => context.pop(),
       ),
       lead: AppPageLead(
-        eyebrow: connected ? mine!.storeName : 'Connect a Cueprise Store',
+        eyebrow: connected
+            ? mine!.storeName
+            : context.l10n.miscShopConnectEyebrow,
         subtitle: connected
-            ? 'Your ready-made items show on your profile in the Shop tab.'
-            : 'Add the https address of your store’s API. Your ready-made '
-                  'items then show on your profile.',
+            ? context.l10n.miscShopConnectedLead
+            : context.l10n.miscShopConnectLead,
       ),
       body: connected
           ? const SizedBox.shrink()

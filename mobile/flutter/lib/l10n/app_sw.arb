@@ -2339,5 +2339,17 @@
   "payBoxFrozenBodyDesigner": "Malipo yanabaki yamezuiwa wakati msaada unakagua mgogoro",
   "payBoxViewDispute": "Tazama mgogoro",
   "payBoxRespondDispute": "Jibu mgogoro",
-  "payBoxExplainer": "Pesa yako inabaki na Apparule — si mbunifu — hadi uthibitishe uwasilishaji. Kukiwa na tatizo, unaweza kufungua mgogoro na kurejeshewa."
+  "payBoxExplainer": "Pesa yako inabaki na Apparule — si mbunifu — hadi uthibitishe uwasilishaji. Kukiwa na tatizo, unaweza kufungua mgogoro na kurejeshewa.",
+  "miscShopReadFailed": "Imeshindwa kusoma duka lako.",
+  "miscSomethingWrongTryAgain": "Kuna hitilafu. Jaribu tena.",
+  "miscShopConnectEyebrow": "Unganisha Duka la Cueprise",
+  "miscShopConnectedLead": "Bidhaa zako zilizotengenezwa tayari zinaonekana kwenye wasifu wako, kwenye kichupo cha Duka.",
+  "miscShopConnectLead": "Weka anwani ya https ya API ya duka lako. Bidhaa zako zilizotengenezwa tayari zitaonekana kwenye wasifu wako.",
+  "miscShareProfile": "Shiriki Wasifu",
+  "miscShareStoryDetail": "Inashirikiwa kwa saa 24",
+  "miscSharePostDetail": "Chapisha vazi la kuuza",
+  "miscShareReelDetail": "Hadi sekunde 20",
+  "miscShoeEu": "EU {size}",
+  "miscLiveDayAt": "{day} saa {time}",
+  "miscDateRangeTo": "{from} hadi {to}"
 }

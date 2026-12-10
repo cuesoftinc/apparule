@@ -346,7 +346,7 @@ Widget _ownHeader(BuildContext context, WidgetRef ref, OwnProfileState state) {
         : null,
     primaryLabel: context.l10n.profileEditProfile,
     onPrimary: () => const EditProfileRoute().push<void>(context),
-    secondaryLabel: 'Share Profile',
+    secondaryLabel: context.l10n.miscShareProfile,
     onSecondary: () => unawaited(shareProfile(context, profile.username)),
   );
 }

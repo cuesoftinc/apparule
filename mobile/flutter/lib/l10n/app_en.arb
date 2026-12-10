@@ -5354,5 +5354,44 @@
   "payBoxFrozenBodyDesigner": "The payment stays frozen while support reviews the dispute",
   "payBoxViewDispute": "View dispute",
   "payBoxRespondDispute": "Respond to dispute",
-  "payBoxExplainer": "Your money stays with Apparule — not the designer — until you confirm delivery. If anything goes wrong, you can open a dispute and get refunded."
+  "payBoxExplainer": "Your money stays with Apparule — not the designer — until you confirm delivery. If anything goes wrong, you can open a dispute and get refunded.",
+  "miscShopReadFailed": "Couldn’t read your store.",
+  "miscSomethingWrongTryAgain": "Something went wrong. Try again.",
+  "miscShopConnectEyebrow": "Connect a Cueprise Store",
+  "miscShopConnectedLead": "Your ready-made items show on your profile in the Shop tab.",
+  "miscShopConnectLead": "Add the https address of your store’s API. Your ready-made items then show on your profile.",
+  "miscShareProfile": "Share Profile",
+  "miscShareStoryDetail": "Shared for 24 hours",
+  "miscSharePostDetail": "Post a look for sale",
+  "miscShareReelDetail": "Up to 20 seconds",
+  "miscShoeEu": "EU {size}",
+  "@miscShoeEu": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "miscLiveDayAt": "{day} at {time}",
+  "@miscLiveDayAt": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "miscDateRangeTo": "{from} to {to}",
+  "@miscDateRangeTo": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  }
 }

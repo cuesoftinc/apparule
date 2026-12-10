@@ -2339,5 +2339,17 @@
   "payBoxFrozenBodyDesigner": "Le paiement reste gelé pendant que l’assistance examine le litige",
   "payBoxViewDispute": "Voir le litige",
   "payBoxRespondDispute": "Répondre au litige",
-  "payBoxExplainer": "Votre argent reste chez Apparule, pas chez le créateur, jusqu’à ce que vous confirmiez la livraison. En cas de problème, vous pouvez ouvrir un litige et être remboursé."
+  "payBoxExplainer": "Votre argent reste chez Apparule, pas chez le créateur, jusqu’à ce que vous confirmiez la livraison. En cas de problème, vous pouvez ouvrir un litige et être remboursé.",
+  "miscShopReadFailed": "Impossible de lire votre boutique.",
+  "miscSomethingWrongTryAgain": "Un problème est survenu. Réessayez.",
+  "miscShopConnectEyebrow": "Connecter une boutique Cueprise",
+  "miscShopConnectedLead": "Vos articles prêts à porter s’affichent sur votre profil, dans l’onglet Boutique.",
+  "miscShopConnectLead": "Ajoutez l’adresse https de l’API de votre boutique. Vos articles prêts à porter s’affichent alors sur votre profil.",
+  "miscShareProfile": "Partager le profil",
+  "miscShareStoryDetail": "Partagée pendant 24 heures",
+  "miscSharePostDetail": "Publier un look à vendre",
+  "miscShareReelDetail": "Jusqu’à 20 secondes",
+  "miscShoeEu": "EU {size}",
+  "miscLiveDayAt": "{day} à {time}",
+  "miscDateRangeTo": "{from} au {to}"
 }
