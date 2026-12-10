@@ -1,9 +1,9 @@
 // The one support destination of every Apparule product (web, app, store listings), the public deletion page and the child safety standards.
-import { OPEN_SOURCE_URL, absoluteUrl } from "@/lib/site";
+import { COMMERCIAL_URL, OPEN_SOURCE_URL, absoluteUrl } from "@/lib/site";
 
 export const SUPPORT_PATH = "/support";
-// The address the mobile app and both store listings give: the one live host.
-export const APP_SUPPORT_URL = `${OPEN_SOURCE_URL}${SUPPORT_PATH}`;
+// The address the mobile app and both store listings give: the production host.
+export const APP_SUPPORT_URL = `${COMMERCIAL_URL}${SUPPORT_PATH}`;
 export const DELETE_ACCOUNT_PATH = "/delete-account";
 // The deletion page the app's Delete Account screen opens, on the one live host.
 export const APP_DELETE_ACCOUNT_URL = `${OPEN_SOURCE_URL}${DELETE_ACCOUNT_PATH}`;
