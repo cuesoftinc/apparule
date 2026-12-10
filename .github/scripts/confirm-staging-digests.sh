@@ -14,7 +14,7 @@ confirmed=0
 for pair in "$@"; do
   svc=${pair%%=*}
   want=${pair#*=}
-  [[ "$svc" =~ ^[a-z]+$ && "$want" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "'$pair' is not <service>=sha256:<digest>"
+  [[ "$svc" =~ ^[a-z][a-z-]*$ && "$want" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "'$pair' is not <service>=sha256:<digest>"
   ref="${source_prefix}/apparule-api-${svc}:${tested::12}"
   now=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty' || true)
   [ -n "$now" ] || fail "$ref no longer resolves"

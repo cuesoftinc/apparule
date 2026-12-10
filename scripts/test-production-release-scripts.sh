@@ -198,6 +198,10 @@ run_confirm() { env PATH="$work/bin:$PATH" "$confirm" "$B" "$@" >"$STATE/out" 2>
 # shellcheck disable=SC2046 # one argument per service
 { fresh; run_confirm $(pairs); s=$?; }
 check "confirm: tags that still hold the digests staging ran pass" 0 $s "confirmed 5 tags"
+
+# shellcheck disable=SC2046 # one argument per service
+{ fresh; echo "docker.io/cuesoft/apparule-api-live-provider:${B::12} $D" >>"$STATE/registry"; run_confirm $(pairs) "live-provider=$D"; s=$?; }
+check "confirm: a hyphenated service such as live-provider is a valid pair" 0 $s "confirmed 6 tags"
 # shellcheck disable=SC2046 # one argument per service
 { fresh; echo "docker.io/cuesoft/apparule-api-uploads:${B::12} $OTHER" >>"$STATE/registry"; run_confirm $(pairs); s=$?; }
 check "confirm: a tag moved after the staging run refuses" 1 $s "now resolves to $OTHER, not $D"
