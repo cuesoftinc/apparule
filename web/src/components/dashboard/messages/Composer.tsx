@@ -5,6 +5,7 @@
 // is text. A locked chat swaps the input for its reason ("You’re no longer in
 // this group"). A reply in progress shows above the field.
 import clsx from "clsx";
+import { blobSrc } from "@/lib/blob-url";
 import { Camera, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MAX_MESSAGE_PHOTOS } from "@/models";
@@ -135,7 +136,7 @@ export function Composer({
             <li key={`${p.file.name}-${i}`} className="relative shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
               <img
-                src={p.url}
+                src={blobSrc(p.url)}
                 alt={t("Photo {number} to send", { number: i + 1 })}
                 className="size-16 rounded-card bg-raised object-cover"
               />

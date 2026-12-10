@@ -5,6 +5,7 @@
 // attached to a post so shoppers can try it on. Draw, then Submit; the list
 // of the designer's sketches reads its status until each is ready.
 import { useRef, useState } from "react";
+import { blobSrc } from "@/lib/blob-url";
 import clsx from "clsx";
 import Link from "next/link";
 import { Undo2 } from "lucide-react";
@@ -316,7 +317,7 @@ export function SketchStudioView() {
               <div className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file */}
                 <img
-                  src={upload.url}
+                  src={blobSrc(upload.url)}
                   alt={tNow("Your uploaded sketch")}
                   data-testid="sketch-upload-preview"
                   className="aspect-[4/5] w-full rounded-card border border-border bg-white object-contain"

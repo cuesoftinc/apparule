@@ -105,7 +105,7 @@ export function FeedPost({
         </span>
         <span
           aria-hidden="true"
-          className="grid min-h-11 min-w-11 place-items-center"
+          className="grid min-h-11 min-w-9 place-items-center"
         >
           <Glyph name="menu" />
         </span>

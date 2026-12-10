@@ -59,4 +59,4 @@ export function negotiate(
  * else the browser's languages, so a right-to-left page never flashes left to
  * right. Kept in step with `negotiate` and `dirOf`.
  */
-export const localeInitScript = `(function(){try{var s=["en","fr","pt","sw","ar"],l=null;try{l=localStorage.getItem(${JSON.stringify(LOCALE_STORAGE_KEY)})}catch(e){}if(s.indexOf(l)<0){l="en";var n=navigator.languages||[navigator.language];for(var i=0;i<n.length;i++){var b=String(n[i]).toLowerCase().split("-")[0];if(s.indexOf(b)>=0){l=b;break}}}var d=document.documentElement;d.lang=l;d.dir=l==="ar"?"rtl":"ltr"}catch(e){}})()`;
+export const localeInitScript = `(function(){try{var s=["en","fr","pt","sw","ar"],l=null;try{l=localStorage.getItem("${LOCALE_STORAGE_KEY}")}catch(e){}if(s.indexOf(l)<0){l="en";var n=navigator.languages||[navigator.language];for(var i=0;i<n.length;i++){var b=String(n[i]).toLowerCase().split("-")[0];if(s.indexOf(b)>=0){l=b;break}}}var d=document.documentElement;d.lang=l;d.dir=l==="ar"?"rtl":"ltr"}catch(e){}})()`;
