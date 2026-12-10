@@ -92,6 +92,17 @@ func FindAccountByEmail(ctx context.Context, tx pgx.Tx, email string) (string, e
 	return id, translate(err)
 }
 
+// SetStaff sets is_staff on the account with this email (any case) and returns
+// its id, and whether the flag changed.
+func SetStaff(ctx context.Context, tx pgx.Tx, email string, staff bool) (string, bool, error) {
+	id, err := FindAccountByEmail(ctx, tx, email)
+	if err != nil {
+		return "", false, err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE account SET is_staff = $2 WHERE id = $1 AND is_staff <> $2`, id, staff)
+	return id, tag.RowsAffected() > 0, translate(err)
+}
+
 // BindGoogleSub links an existing account to the Google subject that proved its email.
 func BindGoogleSub(ctx context.Context, tx pgx.Tx, accountID, sub string) error {
 	_, err := tx.Exec(ctx, `UPDATE account SET google_sub = $2 WHERE id = $1`, accountID, sub)
