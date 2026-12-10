@@ -10,7 +10,8 @@ import clsx from "clsx";
 // URL missing).
 export const STORE_URLS: Record<"appStore" | "googlePlay", string | null> = {
   appStore: null,
-  googlePlay: null,
+  googlePlay:
+    "https://play.google.com/store/apps/details?id=io.cuesoft.apparule",
 };
 
 type Store = keyof typeof STORE_URLS;

@@ -358,7 +358,11 @@ describe("LandingPage", () => {
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(follows(header, badges)).toBe(true);
     expect(follows(badges, devices[0])).toBe(true);
-    expect(within(badges as HTMLElement).getAllByRole("img")).toHaveLength(2);
+    const inBadges = within(badges as HTMLElement);
+    expect(
+      inBadges.queryAllByRole("img").length +
+        inBadges.queryAllByRole("link").length,
+    ).toBe(2);
     // the iPhone's Reels and the Android's feed, each on its clip's stage
     expect(GET_PHONES.map((clip) => clip.id)).toEqual([
       "reels-ios",
