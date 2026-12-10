@@ -95,8 +95,8 @@ Google sign-in only (X-1). `common` runs the OAuth flow itself (flows/auth.md
 4. For the Flutter app: sign-in uses the same API flow, so no Firebase
    config is needed for it; set the flavor's `API_URL` to the same host
    as the redirect URI in step 1 (the sign-in state cookie must reach the
-   callback). `flutterfire configure` per flavor (needs `firebase login`)
-   is only for push.
+   callback). Push needs the flavor's Firebase project values, not
+   `flutterfire configure` output (§9.3 steps 1 to 3).
 
 `common` needs no service-account JSON for sign-in.
 
@@ -704,6 +704,26 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
    `apparule-website` serves a rollout of the release commit. The stack keeps that backend's rollouts disabled; that
    switch stays as it is.
 4. Resuming the sweeps (`paused: false`) is an IaC change in the stack, applied after step 2.
+
+### 9.3 Mobile push and proving pushes and money emails (sandbox)
+
+Prepared only: nothing below has been run, and nothing sends a real push or email until the owner runs it.
+
+Owner steps before the app can receive a push (the code reads only public values):
+
+1. **Firebase console, project that owns the apps**: register an iOS app and an Android app with bundle id and package `io.cuesoft.apparule` (one project per flavor). Copy the web API key, project id, sender id and the two app ids.
+2. **Doppler `apparule-mobile` (configs `stg` and `prd`)**: set `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID` (cuesoft-iac writes the project; `make mobile-store-env` reads each key by name, docs/mobile-release.md). A build with any of them missing has push off.
+3. **iOS**: Apple Developer, Keys, create an APNs authentication key (`.p8`), upload it with its key id and team id `NRV8VYHXC8` in the Firebase console, Project settings, Cloud Messaging. In Xcode add the Push Notifications capability to Runner so `aps-environment` is in the entitlements (the Background Modes entry `remote-notification` is already in `Info.plist`). Test on a real iPhone: the simulator has no APNs token.
+4. **Android**: nothing else; `POST_NOTIFICATIONS` is declared and the app asks on first sign-in (Android 13 and later).
+5. Commerce already holds `roles/firebasecloudmessaging.admin` (§5) and `GOOGLE_CLOUD_PROJECT` (§6); it must name the Firebase project of step 1.
+
+Proof that commerce sends (ticket "Prove pushes and money emails on sandbox"; paste the evidence under each step when run):
+
+1. Settings: `GOOGLE_CLOUD_PROJECT` and `BREVO_API_KEY`, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME` set on `apparule-api-commerce` in Doppler `apparule/stg`, then the service redeployed.
+2. Read the start log in Cloud Logging, service `apparule-api-commerce`: the `starting` line must show `push=true` and `email=true` (it shows `false` while a setting is blank).
+3. Push: sign in on a phone with a build carrying the Firebase values (a `stg` build installed from the integration commit) as a test account; confirm the token reached the account (`POST /me/devices` returned 204 in the API logs). Place one request, quote it from a second test account, and read the `notification delivered` log (`kind=quote`) plus the banner on the phone; tap it and confirm C8 opens. Send nothing to a seed account: the seed's addresses are reserved and skipped.
+4. Money email: complete one test payout on the sandbox Stripe account, then read the `notification delivered` log (`kind=payout`) and the message in the Brevo log (Transactional, Logs) for the test inbox; Brevo shows delivered, not only accepted. The email goes only to an address the owner controls; reserved `.test` addresses are dropped on purpose (`email not sent: reserved address`).
+5. Record in this section: date, commit, the `push=true email=true` log line, the phone banner time, the Brevo message id. Remove the test requests and the test device token (sign out drops it) the same turn.
 
 ## 10. Day-2
 
