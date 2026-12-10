@@ -5,6 +5,8 @@
 // tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
 // The banks are the API's for the profile's own country: with no country the
 // pane asks for one, and where payouts do not reach yet it says so.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import { activeLocale } from "@/i18n/active";
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
@@ -22,15 +24,13 @@ import { useToasts } from "../toast-context";
 import type { PayoutBanks } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import {
-  Bone,
   DesignerOnlyState,
-  FormSkeleton,
-  LineField,
-  lineInputClass,
+  PaneFormSkeleton,
   PANE_FORM,
   PaneError,
   PaneHeader,
 } from "./PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
@@ -224,7 +224,7 @@ export function PayoutAccountPane() {
           {t("Payout details can't be added to this account.")}
         </div>
       ) : where.phase === "loading" ? (
-        <FormSkeleton intro={2} fields={["line", "helper"]} />
+        <PaneFormSkeleton intro={2} fields={["line", "helper"]} />
       ) : where.phase === "failed" ? (
         <PaneError
           title={t("Your banks couldn’t be loaded")}
@@ -275,10 +275,9 @@ export function PayoutAccountPane() {
                       "Payouts go to a bank account in your verified name. We check it with Paystack.",
                     )}
               </p>
-              <LineField label={t("Bank")}>
+              <Field label={t("Bank")}>
                 {() => (
                   <Select
-                    variant="line"
                     aria-label={t("Bank")}
                     options={options}
                     value={bankCode}
@@ -286,13 +285,13 @@ export function PayoutAccountPane() {
                     onValueChange={(v) => edit(() => setPicked(v))}
                   />
                 )}
-              </LineField>
-              <LineField
+              </Field>
+              <Field
                 label={t("Account Number")}
                 helper={digits.length === 0 ? t("10 digits") : undefined}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
                     id={id}
                     aria-describedby={describedBy}
                     inputMode="numeric"
@@ -302,10 +301,9 @@ export function PayoutAccountPane() {
                     onChange={(e) =>
                       edit(() => setAccountNumber(e.target.value))
                     }
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
+              </Field>
 
               {resolution.phase === "resolved" ? (
                 <div

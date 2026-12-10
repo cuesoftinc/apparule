@@ -11,7 +11,7 @@ import { usePress } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccreditationState, PressProfile } from "@/models/entities/trade";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine, VerificationBlock } from "./TradeParts";
 
@@ -104,7 +104,7 @@ function PressForm({ initial }: { initial: PressProfile | null }) {
             busy={press.busy}
             onRequest={press.requestVerification}
           />
-          <SectionHead>{t("pressPassesSection")}</SectionHead>
+          <GroupTitle>{t("pressPassesSection")}</GroupTitle>
           {press.passes.length === 0 ? (
             <p className="px-4 text-body text-text-2">
               {t("pressPassesEmpty")}

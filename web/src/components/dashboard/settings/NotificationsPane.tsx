@@ -17,7 +17,7 @@ import type { NotificationPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
@@ -79,7 +79,7 @@ export function NotificationsPane() {
         <div className="flex flex-col">
           {GROUPS.map((group) => (
             <div key={group.title} role="group" aria-label={group.title}>
-              <SectionHead>{group.title}</SectionHead>
+              <GroupTitle>{group.title}</GroupTitle>
               {group.rows.map(({ key, title, icon }) => (
                 <SettingsRow
                   key={key}

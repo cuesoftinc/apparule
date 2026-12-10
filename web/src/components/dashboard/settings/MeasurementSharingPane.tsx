@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/Input";
 import { shareLine } from "@/components/dashboard/studio/clients/client-book-data";
 import { useToasts } from "../toast-context";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -103,7 +103,7 @@ export function MeasurementSharingPane() {
             )}
           </p>
           {requests.length > 0 ? (
-            <SectionHead>{t("Requests")}</SectionHead>
+            <GroupTitle>{t("Requests")}</GroupTitle>
           ) : null}
           {requests.map((share) => (
             <SettingsRow
@@ -142,7 +142,7 @@ export function MeasurementSharingPane() {
               }
             />
           ))}
-          <SectionHead>{t("Sharing With")}</SectionHead>
+          <GroupTitle>{t("Sharing With")}</GroupTitle>
           {active.length === 0 ? (
             <p className="px-4 pb-2 text-body text-text-2">
               {t("No designer can see your measurements.")}
@@ -157,7 +157,7 @@ export function MeasurementSharingPane() {
                 testId="share-active"
                 trailing={
                   <Button
-                    kind="danger"
+                    kind="quietDanger"
                     size="sm"
                     loading={busy === share.id}
                     onClick={() =>
@@ -174,7 +174,7 @@ export function MeasurementSharingPane() {
               />
             ))
           )}
-          <SectionHead>{t("Share With a Designer")}</SectionHead>
+          <GroupTitle>{t("Share With a Designer")}</GroupTitle>
           <form
             className="flex flex-col gap-2 px-4 pb-4"
             onSubmit={(e) => {
@@ -198,13 +198,12 @@ export function MeasurementSharingPane() {
                 kind="primary"
                 loading={busy === "new"}
                 disabled={designer.trim() === ""}
-                className="h-11"
               >
                 {t("Share")}
               </Button>
             </div>
           </form>
-          {ended.length > 0 ? <SectionHead>{t("Stopped")}</SectionHead> : null}
+          {ended.length > 0 ? <GroupTitle>{t("Stopped")}</GroupTitle> : null}
           {ended.map((share) => (
             <SettingsRow
               key={share.id}

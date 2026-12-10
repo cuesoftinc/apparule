@@ -3,6 +3,8 @@
 // Become a Designer (B8, C13): brand name, location and link, the terms, then
 // Submit Application enables the designer profile. Submitted, Error and
 // Loading are states of the same pane.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,13 +14,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useDesignerApplication } from "@/controllers/use-designer-application";
 import { payoutsAvailable } from "@/models";
 import { Button } from "@/components/ui/Button";
-import {
-  LineField,
-  lineInputClass,
-  ListSkeleton,
-  PANE_FORM,
-  PaneHeader,
-} from "./PaneParts";
+import { ListSkeleton, PANE_FORM, PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -136,12 +132,13 @@ export function BecomeDesignerPane() {
             <ListSkeleton />
           ) : (
             <>
-              <LineField
+              <Field
                 label={t("Brand Name")}
                 error={application.fieldError ?? undefined}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
+                    invalid={Boolean(application.fieldError)}
                     id={id}
                     aria-describedby={describedBy}
                     value={brandName}
@@ -149,38 +146,35 @@ export function BecomeDesignerPane() {
                     maxLength={60}
                     autoComplete="organization"
                     onChange={(e) => setBrandName(e.target.value)}
-                    className={lineInputClass(Boolean(application.fieldError))}
                   />
                 )}
-              </LineField>
-              <LineField label={t("Location")}>
+              </Field>
+              <Field label={t("Location")}>
                 {({ id }) => (
-                  <input
+                  <Input
                     id={id}
                     value={location}
                     disabled={submitting}
                     maxLength={80}
                     onChange={(e) => setLocation(e.target.value)}
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
-              <LineField
+              </Field>
+              <Field
                 label={t("Instagram or Website")}
                 helper={t("Customers see this on your profile.")}
               >
                 {({ id, describedBy }) => (
-                  <input
+                  <Input
                     id={id}
                     aria-describedby={describedBy}
                     value={link}
                     disabled={submitting}
                     maxLength={120}
                     onChange={(e) => setLink(e.target.value)}
-                    className={lineInputClass()}
                   />
                 )}
-              </LineField>
+              </Field>
               <div className="mt-2 flex items-center gap-3 border-y border-border px-3 py-4">
                 <Pressable
                   type="button"
@@ -190,7 +184,7 @@ export function BecomeDesignerPane() {
                   disabled={submitting}
                   onClick={() => setAgreed((v) => !v)}
                   className={clsx(
-                    "grid size-5 shrink-0 cursor-pointer place-items-center rounded-[6px] border transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                    "grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border transition-colors duration-120 ease-standard motion-reduce:transition-none",
                     agreed
                       ? "border-accent-start bg-accent-start text-on-accent"
                       : "border-text-2/50 bg-transparent",

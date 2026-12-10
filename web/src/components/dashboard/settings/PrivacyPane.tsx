@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
 import { BlockedAccountsSection } from "./BlockedAccountsSection";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
@@ -80,7 +80,7 @@ export function PrivacyPane() {
         />
       ) : (
         <div className="flex flex-col">
-          <SectionHead>{t("Consent")}</SectionHead>
+          <GroupTitle>{t("Consent")}</GroupTitle>
           <SettingsRow
             icon={User}
             title={t("Help Improve Measurements")}
@@ -108,7 +108,7 @@ export function PrivacyPane() {
             }
           />
           <BlockedAccountsSection />
-          <SectionHead>{t("Consent History")}</SectionHead>
+          <GroupTitle>{t("Consent History")}</GroupTitle>
           {history.length === 0 ? (
             <p className="px-4 py-2 text-body text-text-2">
               {t("No consent records yet.")}

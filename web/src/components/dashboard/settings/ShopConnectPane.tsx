@@ -2,6 +2,8 @@
 
 // Cueprise Store: a designer connects the https address of their store's API,
 // and its ready-made items show on their profile as a Shop tab (R33).
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
@@ -11,13 +13,7 @@ import type { Shop } from "@/models";
 import { shopRepo } from "@/models/repositories/shop-repo";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
-import {
-  DesignerOnlyState,
-  LineField,
-  lineInputClass,
-  PANE_FORM,
-  PaneHeader,
-} from "./PaneParts";
+import { DesignerOnlyState, PANE_FORM, PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -96,7 +92,7 @@ export function ShopConnectPane() {
             {t("Your ready-made items show on your profile in the Shop tab.")}
           </p>
           <Button
-            kind="tonal"
+            kind="secondary"
             disabled={busy}
             onClick={() => void disconnect()}
           >
@@ -116,12 +112,11 @@ export function ShopConnectPane() {
               "Add the https address of your store’s API. Your ready-made items then show on your profile.",
             )}
           </p>
-          <LineField label={t("Store API address")}>
+          <Field label={t("Store API address")}>
             {({ id, describedBy }) => (
-              <input
+              <Input
                 id={id}
                 aria-describedby={describedBy}
-                className={lineInputClass(false)}
                 type="url"
                 inputMode="url"
                 placeholder={t("https://api.yourstore.com")}
@@ -129,13 +124,12 @@ export function ShopConnectPane() {
                 onChange={(e) => setApiUrl(e.target.value)}
               />
             )}
-          </LineField>
-          <LineField label={t("Storefront address (optional)")}>
+          </Field>
+          <Field label={t("Storefront address (optional)")}>
             {({ id, describedBy }) => (
-              <input
+              <Input
                 id={id}
                 aria-describedby={describedBy}
-                className={lineInputClass(false)}
                 type="url"
                 inputMode="url"
                 placeholder={t("https://yourstore.com")}
@@ -143,7 +137,7 @@ export function ShopConnectPane() {
                 onChange={(e) => setStorefront(e.target.value)}
               />
             )}
-          </LineField>
+          </Field>
           {error ? (
             <p role="alert" className="text-body text-error">
               {error}

@@ -2,6 +2,7 @@
 
 // A designer's press kit: biography, contacts for verified press, whether
 // visitors see it, and the approved pictures.
+import { FileInput } from "@/components/ui/Input";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, X } from "lucide-react";
@@ -12,7 +13,7 @@ import { usePressKit } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressKit } from "@/models/entities/trade";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
 
@@ -98,7 +99,7 @@ export function KitForm({
           {t("pressSave")}
         </Button>
       </div>
-      <SectionHead>{t("pressKitImages")}</SectionHead>
+      <GroupTitle>{t("pressKitImages")}</GroupTitle>
       {imageFailed ? (
         <div className="px-4 pb-2">
           <Banner tone="warn">{t("webKitImageFailed")}</Banner>
@@ -118,9 +119,8 @@ export function KitForm({
           />
         ))
       )}
-      <input
+      <FileInput
         ref={files}
-        type="file"
         accept="image/*"
         hidden
         data-testid="kit-image-input"
@@ -133,7 +133,7 @@ export function KitForm({
       />
       <div className="px-4 pt-3">
         <Button
-          kind="tonal"
+          kind="secondary"
           loading={kit.busy}
           onClick={() => files.current?.click()}
         >

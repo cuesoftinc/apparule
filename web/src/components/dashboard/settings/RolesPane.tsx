@@ -11,7 +11,7 @@ import { ROLE_BLURB, ROLE_LABEL, useRoles } from "@/controllers/use-roles";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccountRole } from "@/models/entities/account";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 
 const ICON = {
@@ -53,7 +53,7 @@ export function RolesPane() {
               <Banner tone="warn">{roles.failure}</Banner>
             </div>
           ) : null}
-          <SectionHead>{t("Roles")}</SectionHead>
+          <GroupTitle>{t("Roles")}</GroupTitle>
           {ORDER.map((role) => {
             const blocked = roles.blockedReason(role);
             const on = roles.roles.includes(role);

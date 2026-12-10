@@ -2,6 +2,8 @@
 
 // Edit Profile (B7, C9): name, username and, for designers, the bio. The
 // username can change once in 30 days; the bio is designer-scoped.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,9 +13,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
 import {
-  FormSkeleton,
-  LineField,
-  lineInputClass,
+  PaneFormSkeleton,
   PaneError,
   PaneHeader,
   PANE_FORM,
@@ -90,7 +90,7 @@ export function EditProfilePane() {
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton
+        <PaneFormSkeleton
           avatar
           fields={designer ? ["line", "helper", "tall"] : ["line", "helper"]}
         />
@@ -117,25 +117,24 @@ export function EditProfilePane() {
               name={account.display_name}
             />
           </div>
-          <LineField label={t("Name")}>
+          <Field label={t("Name")}>
             {({ id }) => (
-              <input
+              <Input
                 id={id}
                 value={shownName}
                 maxLength={60}
                 autoComplete="name"
                 onChange={(e) => setName(e.target.value)}
-                className={lineInputClass()}
               />
             )}
-          </LineField>
-          <LineField
+          </Field>
+          <Field
             label={t("Username")}
             helper={profileAddress(shownUsername)}
             error={problem?.includes("username") ? problem : undefined}
           >
             {({ id, describedBy }) => (
-              <input
+              <Input
                 id={id}
                 aria-describedby={describedBy}
                 value={shownUsername}
@@ -147,25 +146,24 @@ export function EditProfilePane() {
                   setProblem(null);
                   setUsername(e.target.value.toLowerCase());
                 }}
-                className={lineInputClass(
-                  Boolean(problem?.includes("username")),
-                )}
+                invalid={Boolean(problem?.includes("username"))}
               />
             )}
-          </LineField>
+          </Field>
           {designer ? (
-            <LineField label={t("Bio")}>
+            <Field label={t("Bio")}>
               {({ id }) => (
-                <textarea
+                <Input
+                  kind="textarea"
+                  counter={false}
                   id={id}
                   value={shownBio}
                   maxLength={BIO_MAX}
                   rows={2}
                   onChange={(e) => setBio(e.target.value)}
-                  className={`${lineInputClass()} h-auto min-h-14 resize-none py-4`}
                 />
               )}
-            </LineField>
+            </Field>
           ) : null}
           {problem && !problem.includes("username") ? (
             <p role="alert" className="text-caption text-error">
