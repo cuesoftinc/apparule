@@ -88,6 +88,7 @@ export function Pill({
 }) {
   return (
     <span
+      data-display=""
       data-pop=""
       className={clsx(
         "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1",
@@ -557,6 +558,7 @@ export function Section({
       id={id}
       aria-labelledby={labelledBy}
       data-section=""
+      data-band={tint ? "tint" : undefined}
       data-tone={ground}
       data-screen={screen || undefined}
       className={clsx(

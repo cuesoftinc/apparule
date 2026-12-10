@@ -13,12 +13,7 @@ import { FeatureCard, Section, SectionHeader } from "./parts";
 export function HowItWorks() {
   const copy = SECTION_COPY.how;
   return (
-    <Section
-      id="how-it-works"
-      tone="ground"
-      screen
-      labelledBy="how-heading"
-    >
+    <Section id="how-it-works" tone="ground" screen labelledBy="how-heading">
       <div className="flex flex-col gap-10">
         <SectionHeader {...copy} titleId="how-heading" />
         <ol

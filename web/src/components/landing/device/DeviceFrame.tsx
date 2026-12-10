@@ -118,7 +118,9 @@ export function DeviceFrame({
         size === "fluid" ? "w-full min-w-0" : "shrink-0",
         className,
       )}
-      style={size === "fluid" ? undefined : { width: `var(--ln-device-${size})` }}
+      style={
+        size === "fluid" ? undefined : { width: `var(--ln-device-${size})` }
+      }
     >
       <div
         data-device-frame=""
