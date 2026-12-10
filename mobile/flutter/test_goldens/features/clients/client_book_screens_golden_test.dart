@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:alchemist/alchemist.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
@@ -136,9 +138,11 @@ class _ClientForState extends State<_ClientFor> {
   @override
   void initState() {
     super.initState();
-    widget.book.clients(query: widget.search).then((found) {
-      if (mounted) setState(() => _id = found.single.id);
-    });
+    unawaited(
+      widget.book.clients(query: widget.search).then((found) {
+        if (mounted) setState(() => _id = found.single.id);
+      }),
+    );
   }
 
   @override
