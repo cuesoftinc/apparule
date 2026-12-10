@@ -3,9 +3,9 @@
 // Replaces the root layout when it throws, so it carries its own <html> and the
 // global stylesheet, and no provider: copy here is provider-less, the
 // translation context does not exist at this level, so useT answers in English.
-import Link from "next/link";
 import "./globals.css";
 import ReportNextjsError from "@/components/templates/observability/report-nextjs-error";
+import { ButtonLink } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
 
 export default function GlobalError({
@@ -32,12 +32,9 @@ export default function GlobalError({
               "An unexpected error interrupted this screen — your data is safe.",
             )}
           </p>
-          <Link
-            href="/"
-            className="inline-flex h-12 items-center justify-center rounded-card border border-border bg-bg-elev px-4 text-[15px] font-bold text-text"
-          >
+          <ButtonLink href="/" kind="secondary">
             {t("Back Home")}
-          </Link>
+          </ButtonLink>
         </main>
       </body>
     </html>

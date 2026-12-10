@@ -771,9 +771,7 @@ class _RunwayTile extends StatelessWidget {
       image: seedMediaImageOrNull(card.posterAsset),
       meta: card.meta,
       onPressed: () => unawaited(
-        (card.isEvent
-                ? EventRoute(id: card.id)
-                : LiveViewerRoute(id: card.id))
+        (card.isEvent ? EventRoute(id: card.id) : LiveViewerRoute(id: card.id))
             .push<void>(context),
       ),
     );

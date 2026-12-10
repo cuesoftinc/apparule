@@ -65,10 +65,11 @@ describe("Delete Your Apparule Account", () => {
   });
 
   it("gives the app's own path, read from the app's strings", () => {
-    const tab = source(
+    source(
       "mobile/flutter/lib/src/core/ui/tab_bar.dart",
-      /you\(AppIcons\.user, '([^']+)'\)/,
+      /AppTab\.you => l10n\.(uiANavYou),/,
     );
+    const tab = arb("uiANavYou");
     const settings = arb("settingsTitle");
     const accountData = arb("settingsAccountDataRow");
     const row = arb("accountDataDelete");
