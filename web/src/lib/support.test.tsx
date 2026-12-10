@@ -83,8 +83,8 @@ describe("the support link", () => {
     expect(SUPPORT_URL).toBe(SUPPORT_PATH);
   });
 
-  it("is the open-source host's support page for the app and the store listings", () => {
-    expect(APP_SUPPORT_URL).toBe("https://apparule.cuesoft.io/support");
+  it("is the production host's support page for the app and the store listings", () => {
+    expect(APP_SUPPORT_URL).toBe("https://apparule.com/support");
     const dart = readFileSync(
       join(REPO, "mobile/flutter/lib/src/core/support_link.dart"),
       "utf8",
@@ -96,7 +96,7 @@ describe("the support link", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "");
     expect(supportUrl()).toBe("https://apparule.com/support");
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
-    expect(supportUrl()).toBe(APP_SUPPORT_URL);
+    expect(supportUrl()).toBe("https://apparule.cuesoft.io/support");
     vi.unstubAllEnvs();
   });
 

@@ -158,9 +158,6 @@ export function BodyPanel({
           ring={freshnessRing(freshness)}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body font-semibold text-text">
-            {t("Your Measurements")}
-          </span>
           <span className="truncate text-caption text-text-2">
             <span>{measuredLabel}</span> ·{" "}
             <span className="md:hidden">
