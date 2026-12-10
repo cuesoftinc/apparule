@@ -745,6 +745,10 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
   `reason` and, on `auth.review_signin.request_refused`, the `source`; then change the code. Logs reach Datadog on the
   export schedule, so read the same lines in Cloud Logging (`jsonPayload.event`) when Datadog has not caught up.
 
+## 10a. Datadog traces on request-based CPU
+
+common, commerce and media keep request-based CPU (owner ruling R95, no warm instance), so CPU is throttled once a response ends. Each flushes finished spans before the last byte of the response: common after the handler returns (`flushTracesBeforeResponse`), commerce and media at the final response message (`FlushBeforeResponseEnd`); probes are skipped. Remaining loss risk: the span of the request being answered closes after that point and ships with the next request's flush or the tracer's own tick, so the last request before an instance scales to zero can lose its root span unless SIGTERM reaches the process (`obs.Stop` and ddtrace's exit hook flush then). serverless-init has its own buffer with the same limit. Logs are not affected: they go to stdout and Cloud Logging.
+
 ## 11. Not built yet
 
 The Flutter app's remote repositories (waiting on the API wave and the flavors' `API_URL`),
