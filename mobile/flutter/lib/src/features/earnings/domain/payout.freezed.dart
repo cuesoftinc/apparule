@@ -287,7 +287,9 @@ as KycState,
 /// @nodoc
 mixin _$DesignerStatus {
 
- bool get enabled; String? get username; String? get displayName; String? get bio; PayoutAccount? get payoutAccount; bool get payoutsAvailable; DateTime? get pausedAt;
+ bool get enabled; String? get username; String? get displayName; String? get bio; PayoutAccount? get payoutAccount; bool get payoutsAvailable;/// Set while three escrow-timeout strikes in 90 days hold the designer's
+/// posts from new requests (GET /me designer.paused_at).
+ DateTime? get pausedAt;
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -441,10 +443,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable,  DateTime? pausedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DesignerStatus() when $default != null:
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable,_that.pausedAt);case _:
   return orElse();
 
 }
@@ -462,10 +464,10 @@ return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.p
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable,  DateTime? pausedAt)  $default,) {final _that = this;
 switch (_that) {
 case _DesignerStatus():
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable,_that.pausedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -482,10 +484,10 @@ return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.p
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable,  DateTime? pausedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _DesignerStatus() when $default != null:
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable,_that.pausedAt);case _:
   return null;
 
 }
@@ -506,6 +508,8 @@ class _DesignerStatus implements DesignerStatus {
 @override final  String? bio;
 @override final  PayoutAccount? payoutAccount;
 @override@JsonKey() final  bool payoutsAvailable;
+/// Set while three escrow-timeout strikes in 90 days hold the designer's
+/// posts from new requests (GET /me designer.paused_at).
 @override final  DateTime? pausedAt;
 
 /// Create a copy of DesignerStatus
