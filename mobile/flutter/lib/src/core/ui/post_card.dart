@@ -278,7 +278,7 @@ class _PostCardState extends State<PostCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    '${_groupedCount(widget.likeCount)} likes',
+                    context.l10n.uiBLikeCount(_groupedCount(widget.likeCount)),
                     style: typography.body14.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colors.text,
@@ -301,7 +301,7 @@ class _PostCardState extends State<PostCard> {
                       child: GestureDetector(
                         onTap: widget.onComment,
                         child: Text(
-                          'View all ${widget.commentCount} comments',
+                          context.l10n.postViewAllComments(widget.commentCount),
                           style: typography.body14.copyWith(
                             color: colors.text2,
                           ),
@@ -404,7 +404,7 @@ class _HeaderIdentity extends StatelessWidget {
       // pattern) — the inner username text is visual.
       container: true,
       excludeSemantics: true,
-      label: 'View $username profile',
+      label: context.l10n.feedViewProfile(username),
       button: true,
       onTap: onTap,
       child: InkWell(onTap: onTap, child: identity),
@@ -473,13 +473,13 @@ class _CaptionState extends State<_Caption> {
               text: '${widget.username} ',
               recognizer: linkedUsername ? _usernameRecognizer : null,
               semanticsLabel: linkedUsername
-                  ? 'View ${widget.username} profile'
+                  ? context.l10n.feedViewProfile(widget.username)
                   : null,
             ),
             TextSpan(text: widget.caption),
             if (showMore)
               TextSpan(
-                text: ' more',
+                text: ' ${context.l10n.homeCaptionMore}',
                 style: style.copyWith(
                   fontWeight: FontWeight.w400,
                   color: colors.text2,

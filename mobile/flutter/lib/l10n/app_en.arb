@@ -5393,5 +5393,103 @@
         "type": "String"
       }
     }
-  }
+  },
+  "uiBFollowName": "Follow {name}",
+  "@uiBFollowName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBUnsave": "Unsave",
+  "uiBLikeCount": "{count} likes",
+  "@uiBLikeCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBLikedCount": "Liked. {count} likes",
+  "@uiBLikedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBRepliedToStory": "Replied to a story",
+  "uiBStoryProgress": "Story {current} of {count}",
+  "@uiBStoryProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "uiBPercentValue": "{percent} percent",
+  "@uiBPercentValue": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "uiBWatching": "{count} watching",
+  "@uiBWatching": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBMuteMic": "Mute microphone",
+  "uiBUnmuteMic": "Unmute microphone",
+  "uiBCameraOff": "Turn camera off",
+  "uiBCameraOn": "Turn camera on",
+  "uiBReactHeart": "React heart",
+  "uiBReactApplause": "React applause",
+  "uiBReactFire": "React fire",
+  "uiBReactEmoji": "React {emoji}",
+  "@uiBReactEmoji": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBConversation": "{name}, {preview}, {time}",
+  "@uiBConversation": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "preview": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBConversationUnread": "{name}, {preview}, {time}, unread",
+  "@uiBConversationUnread": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "preview": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBLiveBadge": "LIVE",
+  "uiBReplied": "Replied"
 }

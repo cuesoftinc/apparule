@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,7 +21,9 @@ class LiveBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final live = kind == LiveBadgeKind.live;
-    final text = label ?? (live ? 'LIVE' : 'Replay');
+    final text =
+        label ??
+        (live ? context.l10n.uiBLiveBadge : context.l10n.liveViewerReplay);
     return Semantics(
       label: text,
       excludeSemantics: true,

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,7 +22,7 @@ class StoryProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Semantics(
-      label: 'Story ${current + 1} of $count',
+      label: context.l10n.uiBStoryProgress(current + 1, count),
       excludeSemantics: true,
       child: SizedBox(
         height: 15,

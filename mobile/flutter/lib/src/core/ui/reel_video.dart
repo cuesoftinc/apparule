@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
@@ -34,8 +35,8 @@ class ReelVideo extends ConsumerStatefulWidget {
     this.priority = 1,
     this.onProgress,
     this.onBuffering,
-    this.playLabel = 'Play',
-    this.retryLabel = 'Tap to retry',
+    this.playLabel,
+    this.retryLabel,
     super.key,
   });
 
@@ -57,8 +58,8 @@ class ReelVideo extends ConsumerStatefulWidget {
   /// The clip should be playing but is waiting for its first frame or for
   /// more data.
   final ValueChanged<bool>? onBuffering;
-  final String playLabel;
-  final String retryLabel;
+  final String? playLabel;
+  final String? retryLabel;
 
   @override
   ConsumerState<ReelVideo> createState() => _ReelVideoState();
@@ -316,7 +317,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
             child: AppTapArea(
               onPressed: _retry,
               radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: widget.retryLabel,
+              semanticLabel: widget.retryLabel ?? context.l10n.reelsVideoRetry,
               builder: (context, state) => Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
@@ -328,7 +329,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
                   border: Border.all(color: colors.glassRim),
                 ),
                 child: Text(
-                  widget.retryLabel,
+                  widget.retryLabel ?? context.l10n.reelsVideoRetry,
                   style: context.appType.label.copyWith(
                     color: colors.textOnMedia,
                   ),
@@ -341,7 +342,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
             child: AppTapArea(
               onPressed: _startByTap,
               radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: widget.playLabel,
+              semanticLabel: widget.playLabel ?? context.l10n.reelsVideoPlay,
               builder: (context, state) => Container(
                 width: 64,
                 height: 64,

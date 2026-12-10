@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
@@ -14,10 +15,10 @@ class CoverPicker extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     this.onUpload,
-    this.title = 'Cover',
-    this.hint = 'Pick a frame or upload',
-    this.uploadLabel = 'Upload a cover',
-    this.frameLabel = _frame,
+    this.title,
+    this.hint,
+    this.uploadLabel,
+    this.frameLabel,
     super.key,
   });
 
@@ -29,12 +30,10 @@ class CoverPicker extends StatelessWidget {
   final VoidCallback? onUpload;
 
   /// The words of the head, the frames and the upload tile.
-  final String title;
-  final String hint;
-  final String uploadLabel;
-  final String Function(int number) frameLabel;
-
-  static String _frame(int number) => 'Cover $number';
+  final String? title;
+  final String? hint;
+  final String? uploadLabel;
+  final String Function(int number)? frameLabel;
 
   /// As many columns as 62 px frames fit 8 px apart, the count the picker
   /// has always shown at each width; the tiles take the picture grid shape.
@@ -52,12 +51,15 @@ class CoverPicker extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
-            Text(title, style: type.label.copyWith(color: colors.textPrimary)),
+            Text(
+              title ?? context.l10n.reelCoverLabel,
+              style: type.label.copyWith(color: colors.textPrimary),
+            ),
             const SizedBox(width: AppSpaceTokens.s12),
             // The hint gives way first: it wraps at large text sizes.
             Flexible(
               child: Text(
-                hint,
+                hint ?? context.l10n.reelCoverHint,
                 textAlign: TextAlign.end,
                 style: type.caption.copyWith(color: colors.textSecondary),
               ),
@@ -80,7 +82,8 @@ class CoverPicker extends StatelessWidget {
                   ? AppTapArea(
                       onPressed: onUpload,
                       radius: BorderRadius.zero,
-                      semanticLabel: uploadLabel,
+                      semanticLabel:
+                          uploadLabel ?? context.l10n.reelCoverUpload,
                       builder: (context, state) => CustomPaint(
                         painter: _DashedRect(color: colors.lineStrong),
                         child: SizedBox.expand(
@@ -95,7 +98,9 @@ class CoverPicker extends StatelessWidget {
                   : AppTapArea(
                       onPressed: () => onSelect(i),
                       radius: BorderRadius.zero,
-                      semanticLabel: frameLabel(i + 1),
+                      semanticLabel:
+                          frameLabel?.call(i + 1) ??
+                          context.l10n.reelCoverFrame(i + 1),
                       selected: i == selected,
                       builder: (context, state) => Stack(
                         fit: StackFit.expand,
