@@ -8,6 +8,7 @@ import asyncio
 import logging
 import signal
 import time
+from collections.abc import Callable
 
 from . import health, logs, processor
 from .blobs import open_blobs
@@ -22,6 +23,7 @@ from .idle import Activity, leave_when_idle
 from .kafka_io import Consumer, KafkaSender
 from .remote import FitFront, RemoteBody
 from .render_handler import RenderHandler, make_provider
+from .startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from .store import from_config
 from .topics import GARMENT_REQUESTED, RENDER_REQUESTED
 
@@ -70,6 +72,24 @@ def settle_with(consumer, loop, activity: Activity, budget: float, poll: float =
     return settle
 
 
+async def start_bus(config: Config, sender, consumer, gate: BrokerGate | None = None) -> Callable[[], None]:
+    """Starts the producer and the consumer, waiting for the network instead of exiting while a new instance's first packets are dropped; returns the undo of the connect gate."""
+    gate = gate or BrokerGate()
+    restore = gate.install()
+
+    async def brokers_ready(until: float) -> bool:
+        return await gate.wait_for_brokers(config.kafka_broker_list, until)
+
+    try:
+        deadline = time.monotonic() + BUDGET_SECONDS
+        await connect_with_retry("producer", sender.start, deadline, ready=brokers_ready)
+        await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
+    except BaseException:
+        restore()
+        raise
+    return restore
+
+
 async def run(config: Config) -> None:
     contract = Contract(config.contract_dir)
     store = from_config(config)
@@ -95,8 +115,7 @@ async def run(config: Config) -> None:
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop.set)
-    await sender.start()
-    await consumer.start()
+    restore_connects = await start_bus(config, sender, consumer)
     log.info("tryon worker started", extra={"group": config.kafka_group, "port": config.port})
     leaver = asyncio.create_task(leave_when_idle(activity, config.idle_exit, stop))
     try:
@@ -107,6 +126,7 @@ async def run(config: Config) -> None:
             garments.cancel()
         await consumer.stop()
         await sender.stop()
+        restore_connects()
         server.shutdown()
 
 
