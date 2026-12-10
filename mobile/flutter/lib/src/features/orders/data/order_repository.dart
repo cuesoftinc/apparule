@@ -23,6 +23,15 @@ abstract class OrderRepository {
   /// thread (web store parity — gives MI-17 a real payoff over fakes).
   Future<ThreadMessage> sendMessage(String orderId, String body);
 
+  /// Sends one photo (a device or bundled path) with an optional caption.
+  /// The photo goes up through the order's attachment ticket and is named in
+  /// the message by its media id.
+  Future<ThreadMessage> sendPhoto(
+    String orderId,
+    String path, {
+    String body = '',
+  });
+
   /// C5 submit: freezes the measurement snapshot the caller picked
   /// (order-lifecycle.md §1 — later vault changes never mutate an order).
   /// The post/designer summary arrives as plain values because

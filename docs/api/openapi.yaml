@@ -322,7 +322,7 @@ paths:
   /api/v1/sessions/{id}/measurements:
     patch: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Append manual corrections (append-only, source=manual_correction)", responses: { "200": { description: Session } } }
   /api/v1/sessions/{id}/exports:
-    post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export, requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] } } } } } }, responses: { "201": { description: Signed URL (TTL) } } }
+    post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export, requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] } } } } } }, responses: { "201": { description: Signed URL (TTL) }, "429": { description: "rate_limited: 20 exports a day per account (Retry-After)" } } }
 
   /api/v1/feed:
     get:
@@ -478,7 +478,7 @@ paths:
   /api/v1/moderation/designers/{username}/clear-pause:
     post: { tags: [requests], summary: "Staff: lift a designer's pause and clear the strikes behind it; 409 not_paused when they are not paused", parameters: [{ name: username, in: path, required: true, schema: { type: string } }], responses: { "200": { description: OK }, "403": { description: forbidden }, "409": { description: not_paused } } }
   /api/v1/requests/{id}/messages:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Thread message: text (<=1000 chars) and/or up to 10 photos uploaded through /attachments/tickets (media_ids in order; image_url names one), optionally replying to an earlier message of the thread (reply_to_id); text is required without photos. Each message lists attachments [{id, url}], image_url (the first) and reply_to {id, kind, preview, sender?, deleted}; 422 for an empty message, a photo not yours or already posted, or a reply to a message of another thread; 403 for photos in a blocked thread", requestBody: { content: { application/json: { schema: { type: object, properties: { body: { type: string, maxLength: 1000 }, image_url: { type: [string, "null"] }, media_ids: { type: array, maxItems: 10, items: { type: string } }, reply_to_id: { type: string } } } } } }, responses: { "201": { description: Message } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Thread message: text (<=1000 chars) and/or up to 10 photos uploaded through /attachments/tickets (media_ids in order; image_url names one), optionally replying to an earlier message of the thread (reply_to_id); text is required without photos. Each message lists attachments [{id, url}], image_url (the first) and reply_to {id, kind, preview, sender?, deleted}; 422 for an empty message, a photo not yours or already posted, or a reply to a message of another thread; 403 for photos in a blocked thread", requestBody: { content: { application/json: { schema: { type: object, properties: { body: { type: string, maxLength: 1000 }, image_url: { type: [string, "null"] }, media_ids: { type: array, maxItems: 10, items: { type: string } }, reply_to_id: { type: string } } } } } }, responses: { "201": { description: Message }, "429": { description: "rate_limited: 30 thread messages a minute per account (Retry-After)" } } }
     get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: Thread, responses: { "200": { description: Page } } }
 
   /api/v1/requests/{id}/attachments/tickets:
@@ -696,6 +696,8 @@ paths:
         "200": {"description": "Page"}
   /api/v1/notifications/read:
     post: { tags: [notifications], summary: Mark read (clears badges), responses: { "204": { description: OK } } }
+  /api/v1/notifications/{id}:
+    delete: { tags: [notifications], summary: "Dismiss one of the caller's own notifications (idempotent: 204 whether or not it is still there; a row of another account is never touched). Not open to a held 13_17 account", parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { "204": { description: Dismissed } } }
 
   /api/v1/instance-requests:
     post: { tags: [cloud], parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }], summary: Request a cloud instance (consent-gated), responses: { "202": { description: Queued } } }

@@ -358,6 +358,31 @@ void main() {
     });
   });
 
+  test('sendPhoto adds an own photo message with its caption and no scripted '
+      'reply', () async {
+    final repository = fake();
+    final before = await repository.messages('req-apr-1031');
+
+    final sent = await repository.sendPhoto(
+      'req-apr-1031',
+      '/social/looks/ytc-co-ord.jpg',
+      body: ' Ivory please ',
+    );
+
+    expect(sent.own, isTrue);
+    expect(sent.body, 'Ivory please');
+    expect(sent.imageUrl, '/social/looks/ytc-co-ord.jpg');
+    final after = await repository.messages('req-apr-1031');
+    expect(after, hasLength(before.length + 1));
+    expect(after.last.id, sent.id);
+
+    repository.failNext = Exception('server 500');
+    await expectLater(
+      repository.sendPhoto('req-apr-1031', '/social/looks/ytc-co-ord.jpg'),
+      throwsException,
+    );
+  });
+
   test(
     'a prod bundle (no dev seeds) degrades to an empty order book',
     () async {

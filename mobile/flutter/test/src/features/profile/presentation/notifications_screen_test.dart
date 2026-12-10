@@ -115,6 +115,24 @@ void main() {
     expect(remaining.map((n) => n.id), isNot(contains('ntf-4')));
   });
 
+  testWidgets('a clear the server refuses brings the row back with a toast', (
+    tester,
+  ) async {
+    final repository = NotificationRepositoryFake(now: fixedNow)
+      ..failNext = Exception('server 500');
+    await boot(tester, notificationRepository: repository);
+    await openNotifications(tester);
+
+    final row = find.textContaining('liked your comment on Night set');
+    await tester.drag(row, const Offset(-500, 0));
+    await tester.pumpAndSettle();
+
+    expect(row, findsOneWidget);
+    expect(find.text('Something went wrong — try again.'), findsOneWidget);
+    final remaining = await repository.notifications();
+    expect(remaining.map((n) => n.id), contains('ntf-4'));
+  });
+
   testWidgets('an order-kind row deep-links into C8 detail', (tester) async {
     await boot(tester);
     await openNotifications(tester);

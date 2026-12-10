@@ -65,6 +65,51 @@ void main() {
     expect(profile?.privacyPrefs.aiProcessing, isTrue);
   });
 
+  test(
+    'the consent ledger is the account\'s own, in the order the API gives',
+    () async {
+      final rig = RecordingDio(
+        (options, body) => jsonReply(200, <String, Object?>{
+          ..._account,
+          'consent': <Map<String, String>>[
+            <String, String>{
+              'document': 'tos',
+              'version': '1',
+              'accepted_at': '2026-12-01T09:30:00Z',
+            },
+            <String, String>{
+              'document': 'privacy',
+              'version': '1',
+              'accepted_at': '2026-12-01T09:30:01Z',
+            },
+          ],
+        }),
+      );
+      final profile = await ProfileRepositoryApi(dio: rig.dio).me();
+
+      expect(profile?.consent.map((record) => record.document), <String>[
+        'tos',
+        'privacy',
+      ]);
+      expect(profile?.consent.first.version, '1');
+      expect(
+        profile?.consent.last.acceptedAt,
+        DateTime.utc(2026, 12, 1, 9, 30, 1),
+      );
+    },
+  );
+
+  test('an account with no consent lines reads an empty ledger', () async {
+    final rig = RecordingDio(
+      (options, body) => jsonReply(200, <String, Object?>{
+        for (final entry in _account.entries)
+          if (entry.key != 'consent') entry.key: entry.value,
+      }),
+    );
+
+    expect((await ProfileRepositoryApi(dio: rig.dio).me())?.consent, isEmpty);
+  });
+
   test('me maps sign_in_method onto how the account signs in', () async {
     Future<SignInMethod?> methodFor(Object? wire) async {
       final rig = RecordingDio(

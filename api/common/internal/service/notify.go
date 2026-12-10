@@ -140,6 +140,11 @@ func (s *Services) MarkNotificationsRead(ctx context.Context, p *Principal, ids 
 	return s.as(ctx, p, func(tx pgx.Tx) error { return repository.MarkRead(ctx, tx, p.AccountID, ids) })
 }
 
+// DismissNotification deletes the caller's own notification; idempotent.
+func (s *Services) DismissNotification(ctx context.Context, p *Principal, id string) error {
+	return s.as(ctx, p, func(tx pgx.Tx) error { return repository.DeleteNotification(ctx, tx, p.AccountID, id) })
+}
+
 func (s *Services) SetDevice(ctx context.Context, p *Principal, token, platform string) error {
 	if token == "" || (platform != "android" && platform != "ios" && platform != "web") {
 		return invalid("token and platform (android|ios|web) are required")

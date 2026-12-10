@@ -3,6 +3,7 @@ import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -27,7 +28,9 @@ class OrderRepositoryApi implements OrderRepository {
     Future<bool> Function(Uri url)? openCheckout,
     this._payTimeout = const Duration(minutes: 10),
     this._payInterval = const Duration(seconds: 3),
-  }) : _openCheckout = openCheckout ?? _openExternal;
+    MediaUploader? uploader,
+  }) : _openCheckout = openCheckout ?? _openExternal,
+       _uploader = uploader ?? MediaUploader(_dio);
 
   static const String _mePath = '/api/v1/me';
   static const String _requestsPath = '/api/v1/requests';
@@ -37,6 +40,7 @@ class OrderRepositoryApi implements OrderRepository {
   final Future<bool> Function(Uri url) _openCheckout;
   final Duration _payTimeout;
   final Duration _payInterval;
+  final MediaUploader _uploader;
   String? _viewerId;
 
   Future<String> _viewer() async {
@@ -148,16 +152,51 @@ class OrderRepositoryApi implements OrderRepository {
     return _message(response.data!, viewer);
   }
 
+  @override
+  Future<ThreadMessage> sendPhoto(
+    String orderId,
+    String path, {
+    String body = '',
+  }) async {
+    final viewer = await _viewer();
+    final ids = await _uploader.uploadAll(<UploadSource>[
+      UploadSource(path),
+    ], ticketPath: '$_requestsPath/$orderId/attachments/tickets');
+    final caption = body.trim();
+    final response = await _dio.post<Map<String, dynamic>>(
+      '$_requestsPath/$orderId/messages',
+      data: <String, Object?>{
+        'media_ids': ids,
+        if (caption.isNotEmpty) 'body': caption,
+      },
+    );
+    return _message(response.data!, viewer);
+  }
+
   static ThreadMessage _message(Map<String, dynamic> json, String viewer) =>
       ThreadMessage(
         id: json['id'] as String,
         orderId: json['request_id'] as String,
         authorId: json['author_id'] as String,
-        body: json['body'] as String,
-        imageUrl: json['image_url'] as String?,
+        body: json['body'] as String? ?? '',
+        imageUrl: _firstPhoto(json),
         createdAt: DateTime.parse(json['created_at'] as String),
         own: json['author_id'] == viewer,
       );
+
+  /// The message's first photo: the attachment list, else the single
+  /// `image_url` the API keeps beside it.
+  static String? _firstPhoto(Map<String, dynamic> json) {
+    final attachments = json['attachments'];
+    if (attachments is List<dynamic>) {
+      for (final a in attachments) {
+        if (a is Map<String, dynamic> && a['url'] is String) {
+          return a['url'] as String;
+        }
+      }
+    }
+    return json['image_url'] as String?;
+  }
 
   @override
   Future<Order> submitRequest({
