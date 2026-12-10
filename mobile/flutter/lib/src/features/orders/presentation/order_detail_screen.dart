@@ -6,6 +6,7 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -867,6 +868,8 @@ class _SnapshotCard extends StatelessWidget {
               l10n.orderSnapshotFrozen(formatDayMonth(order.createdAt)),
               style: typography.caption.copyWith(color: colors.textSecondary),
             ),
+            const SizedBox(height: AppSpaceTokens.s4),
+            const AccuracyDisclaimer(),
           ],
         ],
       ),

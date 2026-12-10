@@ -15,9 +15,15 @@ export const CHILD_SAFETY_PATH = "/child-safety";
 export const SUPPORT_EMAIL = "hello@cuesoft.io";
 export const SUPPORT_PHONES = ["+1 302 670 7551", "+234 915 880 1821"] as const;
 
+// The privacy section: what Apparule collects, who sees a snapshot, the 30-day photo retention and the rights links.
+export const PRIVACY_PATH = "/privacy";
+
 export const HELP_CENTRE_URL = "https://cuesoft.gitbook.io/apparule";
 export const PRIVACY_NOTICE_URL = "https://privacy.cuesoft.io/apparule/";
 export const TERMS_URL = "https://terms.cuesoft.io/apparule/";
+/** A section of the full notice, by its heading's anchor. */
+export const privacyNoticeSection = (anchor: string) =>
+  `${PRIVACY_NOTICE_URL}#${anchor}`;
 
 /** The support page's address on this deployment, for llms.txt and the sitemap. */
 export function supportUrl(): string {

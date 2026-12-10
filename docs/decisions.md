@@ -155,6 +155,22 @@ checks, calibrated on a held-out set ([flows/upload-gate.md §7](flows/upload-ga
 
 ☑ Ratified as ruling C25 (3 Dec 2026)
 
+## A-13 · Photo processing and nearby recommendations are account settings
+
+**Recommendation ⭐:** the two privacy switches the phone has always shown,
+**Process My Photos to Estimate Measurements** (`ai_processing`) and **Use My
+City for Nearby Recommendations** (`nearby_recommendations`), are account
+settings in `privacy_prefs`, not consent documents: both on until the person
+switches them off, read and written by `GET /me` and `PATCH /me`, and an off
+`ai_processing` refuses a camera capture with `409 ai_processing_off` while
+manual entry stays open. Web Settings, Privacy carries the same two switches as
+the phone. They are separate from `model_training`, which is a consent document
+(its latest record wins, withdrawals are records, and only accounts aged 18 and
+over can grant it) and so shows in the consent history.
+[api.md §2.1](api.md)
+
+Decided 10 Dec 2026 (#354, #469)
+
 ## System design (S-1 … S-15)
 
 > **RATIFIED 2026-10-20 (boss).** The decisions in

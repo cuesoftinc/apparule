@@ -26,14 +26,15 @@ import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
-const unitWord = (system: UnitSystem) => (system === "metric" ? "cm" : "in");
+export const unitWord = (system: UnitSystem) =>
+  system === "metric" ? "cm" : "in";
 
-const round1 = (n: number) => Math.round(n * 10) / 10;
+export const round1 = (n: number) => Math.round(n * 10) / 10;
 
-const cmToText = (cm: number, system: UnitSystem) =>
+export const cmToText = (cm: number, system: UnitSystem) =>
   round1(system === "metric" ? cm : cm / CM_PER_IN).toFixed(1);
 
-const textToCm = (text: string, system: UnitSystem): number | null => {
+export const textToCm = (text: string, system: UnitSystem): number | null => {
   if (text.trim() === "") return null;
   const n = Number(text);
   if (!Number.isFinite(n) || n <= 0) return null;

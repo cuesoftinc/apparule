@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -229,6 +230,8 @@ class _MeasurementsViewState extends State<MeasurementsView> {
           ?readout,
           switches,
           for (final row in rows) _side(row),
+          const SizedBox(height: AppSpaceTokens.s12),
+          _side(const AccuracyDisclaimer()),
           if (footer != null) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s12),
             _side(footer),
@@ -305,6 +308,8 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                 )
               else
                 for (final row in rows) _side(row, when: top != null),
+              const SizedBox(height: AppSpaceTokens.s12),
+              _side(const AccuracyDisclaimer(), when: top != null),
               if (footer != null) ...<Widget>[
                 const SizedBox(height: AppSpaceTokens.s12),
                 _side(footer, when: top != null),

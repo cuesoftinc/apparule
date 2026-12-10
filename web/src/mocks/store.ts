@@ -827,6 +827,31 @@ export class MockStore {
         ...patch.notification_prefs,
       };
     }
+    if (
+      patch.privacy_prefs?.model_training !== undefined &&
+      patch.privacy_prefs.model_training !==
+        account.privacy_prefs.model_training
+    ) {
+      // Only 18 and over can grant it (api accounts.go: minor_not_eligible).
+      if (patch.privacy_prefs.model_training && account.age_band === "13_17") {
+        throw new MockApiError(
+          "forbidden",
+          "Model training is for accounts aged 18 and over",
+          403,
+          { reason: "minor_not_eligible" },
+        );
+      }
+      // A change is a new consent record; the latest decision wins (api accounts.go).
+      account.consent = [
+        ...account.consent.filter((c) => c.document !== "model_training"),
+        {
+          document: "model_training",
+          version: "1",
+          granted: patch.privacy_prefs.model_training,
+          accepted_at: new Date().toISOString(),
+        },
+      ];
+    }
     if (patch.privacy_prefs !== undefined) {
       account.privacy_prefs = {
         ...account.privacy_prefs,
@@ -1927,7 +1952,14 @@ export class MockStore {
       })),
       pipeline_meta: {
         model_version: "mp2d-v2.3",
-        qc: "pass",
+        // capture-qc.md §3: a photo named height_suspect stands for results
+        // that do not fit the typed height.
+        qc: {
+          thresholds_version: "mock",
+          height_suspect: `${input.filenameFront} ${input.filenameSide}`
+            .toLowerCase()
+            .includes("height_suspect"),
+        },
         weight_missing: input.input_weight_kg == null,
       },
       created_at: new Date().toISOString(),
@@ -2013,6 +2045,14 @@ export class MockStore {
       (s) => s.id === sessionId && this.sessionVisible(s, account),
     );
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
+    // flows/vault.md §2: the API holds every value to 10-200 cm.
+    if (corrections.some((c) => !(c.value_cm >= 10 && c.value_cm <= 200))) {
+      throw new MockApiError(
+        "validation_failed",
+        "Values must be 10-200 cm",
+        422,
+      );
+    }
     for (const c of corrections) {
       session.measurements.push({
         id: id("m"),

@@ -166,6 +166,18 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         : null;
   }
 
+  /// `pipeline_meta.qc.height_suspect` (capture-qc.md §3); a plain
+  /// `height_suspect` beside the other meta flags reads the same.
+  static bool? _heightSuspect(Map<String, dynamic> json) {
+    final meta = json['pipeline_meta'] ?? json['meta'];
+    if (meta is! Map<String, dynamic>) return null;
+    final qc = meta['qc'];
+    final flag = qc is Map<String, dynamic>
+        ? qc['height_suspect']
+        : meta['height_suspect'];
+    return flag is bool ? flag : null;
+  }
+
   MeasurementSession _session(Map<String, dynamic> json) {
     final rows = <String, Measurement>{};
     for (final raw in json['measurements'] as List<dynamic>? ?? <dynamic>[]) {
@@ -196,6 +208,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       inputHeightCm: (json['input_height_cm'] as num?)?.toDouble(),
       inputWeightKg: (json['input_weight_kg'] as num?)?.toDouble(),
       weightMissingFlag: _weightMissing(json),
+      heightSuspectFlag: _heightSuspect(json),
       createdAt: DateTime.parse(json['created_at'] as String),
       measurements: rows.values.toList(),
     );

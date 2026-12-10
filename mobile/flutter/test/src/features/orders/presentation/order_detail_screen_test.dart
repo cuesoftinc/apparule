@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
@@ -91,6 +92,7 @@ void main() {
       expect(find.text('Measurement Snapshot'), findsOneWidget);
       expect(find.text('16.7 in'), findsOneWidget);
       expect(find.text('38.0 in'), findsOneWidget);
+      expect(find.byType(AccuracyDisclaimer), findsOneWidget);
 
       // MI-17 thread narrates the order.
       expect(find.textContaining('Fabric cut today'), findsOneWidget);
@@ -112,6 +114,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Frozen'), findsNothing);
+      expect(find.byType(AccuracyDisclaimer), findsNothing);
       expect(find.text('16.7 in'), findsNothing);
       expect(find.textContaining('0001'), findsNothing);
     });

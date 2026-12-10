@@ -18,6 +18,7 @@ Map<String, dynamic> _session({
   String status = 'pending_save',
   List<Map<String, dynamic>>? measurements,
   Map<String, dynamic>? qc,
+  Map<String, dynamic>? pipelineMeta,
   String? errorCode,
 }) => {
   'id': id,
@@ -37,6 +38,7 @@ Map<String, dynamic> _session({
         },
       ],
   'qc': ?qc,
+  'pipeline_meta': ?pipelineMeta,
   'error_code': ?errorCode,
 };
 
@@ -210,6 +212,30 @@ void main() {
       });
     },
   );
+
+  test('the height flag is read from pipeline_meta.qc', () async {
+    sessionReads = [
+      _session(
+        pipelineMeta: {
+          'qc': {'thresholds_version': '1', 'height_suspect': true},
+        },
+      ),
+    ];
+    final flagged = await submit();
+    expect(flagged.heightSuspect, isTrue);
+
+    sessionReads = [
+      _session(
+        pipelineMeta: {
+          'qc': {'thresholds_version': '1', 'height_suspect': false},
+        },
+      ),
+    ];
+    expect((await submit()).heightSuspect, isFalse);
+
+    sessionReads = [_session()];
+    expect((await submit()).heightSuspect, isFalse);
+  });
 
   test('a relative ticket url resolves against the API origin', () async {
     api = StubAdapter((options, body) {

@@ -24,6 +24,7 @@ import {
 import { useOrder } from "@/controllers/use-orders";
 import { formatCm, formatMoney } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { DECLINE_REASONS, DISPUTE_REASONS } from "./OrderDialogs";
 import { useViewerRole } from "./order-pane-data";
@@ -165,6 +166,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
                 </li>
               ))}
             </ul>
+            <AccuracyDisclaimer className="px-4 py-2" />
           </>
         )}
         {order.fabric || order.colour || order.target_date ? (

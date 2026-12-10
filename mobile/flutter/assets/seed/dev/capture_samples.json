@@ -9,6 +9,13 @@
       "pose": "front"
     },
     {
+      "id": "pass_height_suspect",
+      "label": "Pass — results do not fit the typed height",
+      "metrics": {},
+      "height_suspect": true,
+      "pose": "front"
+    },
+    {
       "id": "qc_undecodable_image",
       "label": "QC fail — undecodable image",
       "metrics": {

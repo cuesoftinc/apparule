@@ -182,6 +182,21 @@ void main() {
     );
   });
 
+  group('height plausibility (capture-qc.md §3)', () {
+    test('the height-suspect scenario comes back flagged', () async {
+      final session = await submit(repository(), front: 'pass_height_suspect');
+
+      expect(session.status, SessionStatus.pendingSave);
+      expect(session.heightSuspect, isTrue);
+    });
+
+    test('any other scenario is not flagged', () async {
+      final session = await submit(repository());
+
+      expect(session.heightSuspect, isFalse);
+    });
+  });
+
   group('per-pose QC — every capture-qc.md code, reproduced by rule', () {
     // One scenario per fail code (capture_samples.json); the repository
     // runs the REAL per-pose threshold tables, so each expectation

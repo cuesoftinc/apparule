@@ -480,6 +480,39 @@ describe("profile", () => {
     ).toBe(true);
   });
 
+  it("model training is off until granted; each change is a new consent record", () => {
+    expect(store.me("kiki.adeyemi").privacy_prefs.model_training).toBe(false);
+    store.updateMe("kiki.adeyemi", { privacy_prefs: { model_training: true } });
+    const grant = store
+      .consentFor("kiki.adeyemi")
+      .find((c) => c.document === "model_training");
+    expect(grant).toMatchObject({ granted: true, version: "1" });
+    store.updateMe("kiki.adeyemi", {
+      privacy_prefs: { model_training: false },
+    });
+    const withdrawn = store
+      .consentFor("kiki.adeyemi")
+      .filter((c) => c.document === "model_training");
+    expect(withdrawn).toHaveLength(1);
+    expect(withdrawn[0]).toMatchObject({ granted: false });
+  });
+
+  it("model training cannot be granted by a 13 to 17 account", () => {
+    expect(store.me("kiki.adeyemi").privacy_prefs.model_training).toBe(false);
+    // The seed has no band; set the teen band on the stored account.
+    store.accountByUsername("kiki.adeyemi").age_band = "13_17";
+    expect(() =>
+      store.updateMe("kiki.adeyemi", {
+        privacy_prefs: { model_training: true },
+      }),
+    ).toThrow(expect.objectContaining({ code: "forbidden", status: 403 }));
+    expect(
+      store
+        .consentFor("kiki.adeyemi")
+        .some((c) => c.document === "model_training"),
+    ).toBe(false);
+  });
+
   it("rejects taken usernames with name_taken", () => {
     expect(() =>
       store.updateMe("kiki.adeyemi", { username: "maisonbisi" }),
@@ -571,6 +604,53 @@ describe("profile", () => {
         filenameSide: "side.jpg",
       }),
     ).toThrow(expect.objectContaining({ code: "template_required" }));
+  });
+
+  it("F2-4: a photo named height_suspect comes back flagged, any other does not", () => {
+    const flagged = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "height_suspect-front.jpg",
+      filenameSide: "side.jpg",
+    });
+    expect(flagged.pipeline_meta.qc).toMatchObject({ height_suspect: true });
+    const plain = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "front.jpg",
+      filenameSide: "side.jpg",
+    });
+    expect(plain.pipeline_meta.qc).toMatchObject({ height_suspect: false });
+  });
+
+  it("F2-5: a correction is appended after the scan's own row and the API's 10-200 cm holds", () => {
+    const session = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "front.jpg",
+      filenameSide: "side.jpg",
+    });
+    const before = session.measurements.length;
+    const corrected = store.appendCorrections(session.id, "kiki.adeyemi", [
+      { name: "waist", value_cm: 71.4 },
+    ]);
+    expect(corrected.measurements).toHaveLength(before + 1);
+    expect(corrected.measurements.at(-1)).toMatchObject({
+      name: "waist",
+      value_cm: 71.4,
+      source: "manual_correction",
+    });
+    expect(
+      corrected.measurements.filter(
+        (m) => m.name === "waist" && m.source === "pipeline",
+      ),
+    ).toHaveLength(1);
+    for (const value_cm of [9.9, 200.1, Number.NaN]) {
+      expect(() =>
+        store.appendCorrections(session.id, "kiki.adeyemi", [
+          { name: "waist", value_cm },
+        ]),
+      ).toThrow(
+        expect.objectContaining({ code: "validation_failed", status: 422 }),
+      );
+    }
   });
 
   it("errors are MockApiError instances (envelope-able)", () => {

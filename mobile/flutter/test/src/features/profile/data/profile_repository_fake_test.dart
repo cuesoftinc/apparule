@@ -97,6 +97,34 @@ void main() {
       expect((await repository.me())!.privacyPrefs.aiProcessing, isFalse);
     });
 
+    test('model training is off until granted; each change is a new consent '
+        'record and the latest one is kept', () async {
+      final repository = fake();
+      final me = await repository.me();
+      expect(me!.privacyPrefs.modelTraining, isFalse);
+      expect(me.consent.any((c) => c.document == 'model_training'), isFalse);
+
+      await repository.setPrivacyPrefs(
+        me.privacyPrefs.copyWith(modelTraining: true),
+      );
+      var records = (await repository.me())!.consent.where(
+        (c) => c.document == 'model_training',
+      );
+      expect(records, hasLength(1));
+
+      // The same answer adds no record; a withdrawal replaces the grant.
+      await repository.setPrivacyPrefs(
+        (await repository.me())!.privacyPrefs.copyWith(modelTraining: true),
+      );
+      await repository.setPrivacyPrefs(
+        (await repository.me())!.privacyPrefs.copyWith(modelTraining: false),
+      );
+      final after = (await repository.me())!;
+      records = after.consent.where((c) => c.document == 'model_training');
+      expect(records, hasLength(1));
+      expect(after.privacyPrefs.modelTraining, isFalse);
+    });
+
     test('requestDeletion flips the account to deletion-pending', () async {
       final repository = fake();
       final updated = await repository.requestDeletion();

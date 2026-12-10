@@ -620,6 +620,14 @@
   "@measureLessAccurate": {
     "description": "R38: shown on a scan result that was measured without a weight."
   },
+  "measureHeightSuspect": "Double-check your height. These results don’t look right for the height you entered.",
+  "@measureHeightSuspect": {
+    "description": "F2-4: the hint on a result whose size does not fit the typed height (capture-qc.md section 3)."
+  },
+  "measureAccuracyDisclaimer": "Measurements are estimates, and decisions about making a garment are yours.",
+  "@measureAccuracyDisclaimer": {
+    "description": "PRD-6: the one accuracy line wherever measurements render (vault, capture results, order snapshot)."
+  },
   "measureTabTitle": "Measure",
   "@measureTabTitle": {
     "description": "R13: the Measure tab's header title and its bar label."
@@ -1614,6 +1622,8 @@
   "privacyAiSection": "AI Processing",
   "privacyAiToggle": "Process My Photos to Estimate Measurements",
   "privacyAiHelper": "Required for camera capture. Manual entry stays available if you turn this off.",
+  "privacyTrainingToggle": "Help Improve Measurements",
+  "privacyTrainingHelper": "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
   "privacyRetentionSection": "Photo Retention",
   "privacyRetentionBody": "Capture photos are deleted automatically 30 days after a session is saved. Your measurements are kept until you delete them.",
   "@privacyRetentionBody": {
@@ -1635,6 +1645,22 @@
   },
   "privacyConsentTos": "Terms of service",
   "privacyConsentPrivacy": "Privacy policy",
+  "privacyConsentTrainingGranted": "Help Improve Measurements — granted {date}",
+  "@privacyConsentTrainingGranted": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "privacyConsentTrainingWithdrawn": "Help Improve Measurements — withdrawn {date}",
+  "@privacyConsentTrainingWithdrawn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "accountDataYourData": "Your Data",
   "accountDataDownload": "Download My Data",
   "accountDataExportQueued": "Export requested — we’ll email a link within 24 hours.",

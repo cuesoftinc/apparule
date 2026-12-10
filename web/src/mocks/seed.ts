@@ -63,7 +63,12 @@ function defaultPrefs() {
 }
 
 function defaultPrivacy() {
-  return { model_training: false, share_links: false };
+  return {
+    ai_processing: true,
+    nearby_recommendations: true,
+    model_training: false,
+    share_links: false,
+  };
 }
 
 // ---------------------------------------------------------------------------

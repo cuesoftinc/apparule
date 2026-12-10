@@ -288,6 +288,14 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		keys = append(keys, k...)
 		counts["capture_images"] = int64(len(k))
 
+		// A withdrawn model_training consent takes that person's items out of the training set.
+		k, err = repository.DropWithdrawnTraining(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("training set: %w", err)
+		}
+		keys = append(keys, k...)
+		counts["training_items"] = int64(len(k))
+
 		// Unused uploads (composer batches never posted, attachments never sent).
 		stale, err := repository.StaleMedia(ctx, tx, 24*time.Hour)
 		if err != nil {

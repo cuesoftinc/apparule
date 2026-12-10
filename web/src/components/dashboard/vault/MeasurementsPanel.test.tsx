@@ -55,6 +55,11 @@ const glyphSvg = () =>
     .innerHTML.replace(/ class="[^"]*"/, "");
 
 describe("MeasurementsPanel", () => {
+  it("says the measurements are estimates", () => {
+    setup();
+    expect(screen.getByTestId("accuracy-disclaimer")).toBeInTheDocument();
+  });
+
   it("lists the women's fields with values, dashes for what is missing", () => {
     setup();
     const grid = screen.getByTestId("vault-grid");

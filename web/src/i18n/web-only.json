@@ -5851,6 +5851,76 @@
     "sw": "{name} {text}, tazama historia",
     "ar": "{name} {text}، عرض السجل"
   },
+  "webCorrected": {
+    "en": "Corrected",
+    "fr": "Corrigé",
+    "pt": "Corrigido",
+    "sw": "Imesahihishwa",
+    "ar": "مصحح"
+  },
+  "webCorrect": {
+    "en": "Correct",
+    "fr": "Corriger",
+    "pt": "Corrigir",
+    "sw": "Sahihisha",
+    "ar": "تصحيح"
+  },
+  "webSaveCorrection": {
+    "en": "Save Correction",
+    "fr": "Enregistrer la correction",
+    "pt": "Guardar Correção",
+    "sw": "Hifadhi Marekebisho",
+    "ar": "حفظ التصحيح"
+  },
+  "webCorrectAria": {
+    "en": "Correct {name}",
+    "fr": "Corriger {name}",
+    "pt": "Corrigir {name}",
+    "sw": "Sahihisha {name}",
+    "ar": "تصحيح {name}"
+  },
+  "webMeasureOriginal": {
+    "en": "Original {value}",
+    "fr": "Valeur d’origine {value}",
+    "pt": "Original {value}",
+    "sw": "Asili {value}",
+    "ar": "الأصلي {value}"
+  },
+  "webMeasureValues": {
+    "en": "Values",
+    "fr": "Valeurs",
+    "pt": "Valores",
+    "sw": "Thamani",
+    "ar": "القيم"
+  },
+  "webCorrectionRange": {
+    "en": "Enter a value between {min} and {max}.",
+    "fr": "Saisissez une valeur entre {min} et {max}.",
+    "pt": "Introduza um valor entre {min} e {max}.",
+    "sw": "Weka thamani kati ya {min} na {max}.",
+    "ar": "أدخل قيمة بين {min} و{max}."
+  },
+  "webCorrectionSaved": {
+    "en": "Measurement corrected",
+    "fr": "Mesure corrigée",
+    "pt": "Medida corrigida",
+    "sw": "Kipimo kimesahihishwa",
+    "ar": "تم تصحيح القياس"
+  },
+  "webCorrectionFailed": {
+    "en": "Couldn’t save the correction — try again.",
+    "fr": "Impossible d’enregistrer la correction — réessayez.",
+    "pt": "Não foi possível guardar a correção — tente novamente.",
+    "sw": "Imeshindwa kuhifadhi marekebisho — jaribu tena.",
+    "ar": "تعذّر حفظ التصحيح — حاول مرة أخرى."
+  },
+  "webRowCorrected": {
+    "en": "{name} {text}, corrected, view history",
+    "fr": "{name} {text}, corrigé, voir l’historique",
+    "pt": "{name} {text}, corrigido, ver histórico",
+    "sw": "{name} {text}, imesahihishwa, tazama historia",
+    "ar": "{name} {text}، مصحح، عرض السجل"
+  },
   "webText0822": {
     "en": "Optional. Adds accuracy to their girth measures.",
     "fr": "Facultatif. Améliore la précision de ses tours de taille et de poitrine.",
@@ -8525,6 +8595,13 @@
     "sw": "Tumia picha na vipimo vyangu kufunza modeli. Imezimwa hadi uiwashe, na unaweza kujiondoa wakati wowote.",
     "ar": "استخدام صوري وقياساتي لتدريب النموذج. متوقف حتى تفعّله، ويمكنك السحب في أي وقت."
   },
+  "webModelTrainingMinor": {
+    "en": "Only accounts aged 18 and over can switch this on.",
+    "fr": "Seuls les comptes de 18 ans et plus peuvent l’activer.",
+    "pt": "Só as contas com 18 anos ou mais o podem ativar.",
+    "sw": "Ni akaunti za miaka 18 na zaidi tu zinazoweza kuiwasha.",
+    "ar": "يمكن للحسابات التي أعمارها 18 عامًا فأكثر فقط تشغيل هذا."
+  },
   "webText1203": {
     "en": "Let people open looks you share by link",
     "fr": "Autoriser l’ouverture des looks que vous partagez par lien",
@@ -8538,6 +8615,13 @@
     "pt": "Aceite em {value}",
     "sw": "Imekubaliwa {value}",
     "ar": "تم القبول في {value}"
+  },
+  "webConsentWithdrawn": {
+    "en": "Withdrawn {value}",
+    "fr": "Retiré le {value}",
+    "pt": "Retirado em {value}",
+    "sw": "Imeondolewa {value}",
+    "ar": "تم السحب في {value}"
   },
   "webText1205": {
     "en": "Only the host reads the guest list.",

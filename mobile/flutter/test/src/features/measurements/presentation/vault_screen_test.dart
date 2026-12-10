@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/chip.dart';
@@ -87,6 +88,10 @@ void main() {
     expect(find.byType(AppMeasurementRow, skipOffstage: false), findsWidgets);
     expect(find.text('Shoulder'), findsOneWidget);
     expect(find.text('Bust'), findsOneWidget);
+    expect(
+      find.byType(AccuracyDisclaimer, skipOffstage: false),
+      findsOneWidget,
+    );
 
     // Latest values lead their rows (42.5 cm canonical, inches by default,
     // A-9); the 0.68 waist reads as Verify.

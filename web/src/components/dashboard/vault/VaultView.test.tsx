@@ -115,6 +115,7 @@ function vaultState(over: Record<string, unknown> = {}) {
     reload: vi.fn(),
     refresh: vi.fn().mockResolvedValue(undefined),
     addManualSession: vi.fn().mockResolvedValue(old),
+    correctMeasurement: vi.fn().mockResolvedValue(scan),
     deleteSession: vi.fn().mockResolvedValue(undefined),
     exportSession: vi
       .fn()
@@ -316,6 +317,84 @@ describe("VaultView history", () => {
       expect(state.deleteSession).toHaveBeenCalledWith("scan"),
     );
     expect(await screen.findByText("Session deleted")).toBeInTheDocument();
+  });
+});
+
+describe("VaultView corrections (F2-5)", () => {
+  const corrected: MeasurementSession = {
+    ...scan,
+    measurements: [
+      ...scan.measurements,
+      {
+        id: "scan-bust-fix",
+        session_id: "scan",
+        name: "bust",
+        value_cm: 95.3,
+        source: "manual_correction",
+        confidence: null,
+      },
+    ],
+  };
+
+  it("the card shows the corrected value with a Corrected chip, the original in history", () => {
+    useVaultMock.mockReturnValue(vaultState({ sessions: [corrected, old] }));
+    renderView();
+    const bust = screen.getByTestId("measure-row-bust");
+    expect(bust).toHaveTextContent("37.5 in");
+    expect(within(bust).getByTestId("corrected-chip")).toHaveTextContent(
+      "Corrected",
+    );
+    expect(
+      within(screen.getByTestId("measure-row-shoulder")).queryByTestId(
+        "corrected-chip",
+      ),
+    ).toBeNull();
+    fireEvent.click(bust);
+    expect(screen.getByTestId("original-bust")).toHaveTextContent(
+      "Original 36.5 in",
+    );
+  });
+
+  it("a corrected low-confidence field no longer asks to be verified", () => {
+    const lowWaist = {
+      ...scan,
+      measurements: [
+        ...scan.measurements,
+        {
+          id: "scan-waist-fix",
+          session_id: "scan",
+          name: "waist",
+          value_cm: 75,
+          source: "manual_correction" as const,
+          confidence: null,
+        },
+      ],
+    };
+    useVaultMock.mockReturnValue(vaultState({ sessions: [lowWaist, old] }));
+    renderView();
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "High Confidence",
+    );
+  });
+
+  it("History offers Correct, saves through the vault and tells the person", async () => {
+    const state = vaultState();
+    useVaultMock.mockReturnValue(state);
+    renderView();
+    fireEvent.click(screen.getByTestId("measure-row-shoulder"));
+    fireEvent.click(screen.getByRole("button", { name: "Correct Waist" }));
+    fireEvent.change(screen.getByTestId("correct-waist"), {
+      target: { value: "30" },
+    });
+    fireEvent.click(screen.getByTestId("correct-save-waist"));
+    await waitFor(() =>
+      expect(state.correctMeasurement).toHaveBeenCalledWith("scan", [
+        { name: "waist", value_cm: 76.2 },
+      ]),
+    );
+    expect(
+      await screen.findByText("Measurement corrected"),
+    ).toBeInTheDocument();
   });
 });
 
