@@ -154,6 +154,12 @@ export function ModerationView() {
         >
           {t("Disputes")}
         </Link>
+        <Link
+          href="/dashboard/admin/money"
+          className="mx-4 w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline md:mx-0 md:mt-1"
+        >
+          {t("Money")}
+        </Link>
         {ready ? (
           <PageToolbar label={t("Report lists")}>
             <QueueTabs tab={tab} openCount={open.length} onChange={setTab} />

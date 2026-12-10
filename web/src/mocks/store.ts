@@ -47,6 +47,7 @@ import { currencyExponent } from "@/lib/format";
 import { currencyOfCountry } from "@/models/entities/reference";
 import { MOCK_COUNTRIES } from "./countries";
 import { ClientBook } from "./client-book";
+import { MoneyOutcomes } from "./money-outcomes";
 import { MockApiError } from "./http";
 import { modelTagsFor } from "./model-tags";
 import {
@@ -557,6 +558,7 @@ export class MockStore {
   notifications: Notification[] = deepClone(seedNotifications);
   /** The tailor client book and its measurement shares (R21, R5). */
   clientBook = new ClientBook(this);
+  money = new MoneyOutcomes(this);
   /** Report id → every account whose report joined that open row. */
   private reporters = new Map<string, Set<string>>();
   reports: Report[] = deepClone(seedReports);

@@ -10,6 +10,7 @@ import type {
   ReviewStatus,
   DisputeOutcome,
   StaffDispute,
+  StaffMoneyOutcome,
   UnderReviewItem,
 } from "../entities/moderation";
 
@@ -60,6 +61,19 @@ export const moderationRepo = {
     apiFetch<Page<StaffDispute>>(
       `/v1/moderation/disputes${cursor ? `?cursor=${cursor}` : ""}`,
     ),
+
+  /** GET /api/v1/moderation/money — staff only; money outcomes nobody has resolved. */
+  moneyOutcomes: (cursor?: string) =>
+    apiFetch<Page<StaffMoneyOutcome>>(
+      `/v1/moderation/money${cursor ? `?cursor=${cursor}` : ""}`,
+    ),
+
+  /** POST /api/v1/moderation/money/{id}/resolve — closes it with a note (1 to 500 characters). */
+  resolveMoney: (id: string, note: string) =>
+    apiFetch<StaffMoneyOutcome>(`/v1/moderation/money/${id}/resolve`, {
+      method: "POST",
+      json: { note },
+    }),
 
   /**
    * POST /api/v1/moderation/requests/{id}/resolve — release the payout to the

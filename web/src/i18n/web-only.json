@@ -11583,5 +11583,173 @@
     "pt": "Próxima foto",
     "sw": "Picha Inayofuata",
     "ar": "الصورة التالية"
+  },
+  "webText1638": {
+    "en": "Money Outcomes",
+    "fr": "Mouvements d’argent",
+    "pt": "Movimentos de dinheiro",
+    "sw": "Matokeo ya fedha",
+    "ar": "نتائج الأموال"
+  },
+  "webText1639": {
+    "en": "Money",
+    "fr": "Argent",
+    "pt": "Dinheiro",
+    "sw": "Fedha",
+    "ar": "الأموال"
+  },
+  "webText1640": {
+    "en": "Age",
+    "fr": "Ancienneté",
+    "pt": "Idade",
+    "sw": "Muda",
+    "ar": "المدة"
+  },
+  "webText1641": {
+    "en": "Resolve",
+    "fr": "Résoudre",
+    "pt": "Resolver",
+    "sw": "Tatua",
+    "ar": "حل"
+  },
+  "webText1642": {
+    "en": "Resolve Money Outcome",
+    "fr": "Résoudre le mouvement d’argent",
+    "pt": "Resolver o movimento de dinheiro",
+    "sw": "Tatua matokeo ya fedha",
+    "ar": "حل نتيجة الأموال"
+  },
+  "webText1643": {
+    "en": "Resolution note",
+    "fr": "Note de résolution",
+    "pt": "Nota de resolução",
+    "sw": "Maelezo ya utatuzi",
+    "ar": "ملاحظة الحل"
+  },
+  "webText1644": {
+    "en": "What did you settle with the provider?",
+    "fr": "Qu’avez-vous réglé avec le prestataire ?",
+    "pt": "O que resolveu com o prestador?",
+    "sw": "Ulitatua nini na mtoa huduma?",
+    "ar": "ماذا سوّيت مع مزوّد الخدمة؟"
+  },
+  "webText1645": {
+    "en": "Money outcomes are for Apparule staff",
+    "fr": "Les mouvements d’argent sont réservés à l’équipe Apparule",
+    "pt": "Os movimentos de dinheiro são só para a equipa Apparule",
+    "sw": "Matokeo ya fedha ni kwa wafanyakazi wa Apparule",
+    "ar": "نتائج الأموال لفريق Apparule فقط"
+  },
+  "webText1646": {
+    "en": "Sign in with a staff account to resolve money outcomes.",
+    "fr": "Connectez-vous avec un compte d’équipe pour résoudre les mouvements d’argent.",
+    "pt": "Inicie sessão com uma conta da equipa para resolver os movimentos de dinheiro.",
+    "sw": "Ingia kwa akaunti ya mfanyakazi ili kutatua matokeo ya fedha.",
+    "ar": "سجّل الدخول بحساب فريق لحل نتائج الأموال."
+  },
+  "webText1647": {
+    "en": "Couldn’t load the money outcomes",
+    "fr": "Impossible de charger les mouvements d’argent",
+    "pt": "Não foi possível carregar os movimentos de dinheiro",
+    "sw": "Imeshindwa kupakia matokeo ya fedha",
+    "ar": "تعذّر تحميل نتائج الأموال"
+  },
+  "webText1648": {
+    "en": "Nothing needs a person",
+    "fr": "Rien ne demande une personne",
+    "pt": "Nada precisa de uma pessoa",
+    "sw": "Hakuna kinachohitaji mtu",
+    "ar": "لا شيء يحتاج إلى شخص"
+  },
+  "webText1649": {
+    "en": "Money outcomes staff must settle show up here.",
+    "fr": "Les mouvements d’argent que l’équipe doit régler apparaissent ici.",
+    "pt": "Os movimentos de dinheiro que a equipa tem de resolver aparecem aqui.",
+    "sw": "Matokeo ya fedha ambayo wafanyakazi lazima watatue yanaonekana hapa.",
+    "ar": "نتائج الأموال التي على الفريق حلها تظهر هنا."
+  },
+  "webText1650": {
+    "en": "Payment mismatch",
+    "fr": "Écart de paiement",
+    "pt": "Divergência de pagamento",
+    "sw": "Tofauti ya malipo",
+    "ar": "عدم تطابق الدفع"
+  },
+  "webText1651": {
+    "en": "Charge rejected",
+    "fr": "Débit refusé",
+    "pt": "Cobrança recusada",
+    "sw": "Malipo yamekataliwa",
+    "ar": "تم رفض الخصم"
+  },
+  "webText1652": {
+    "en": "Payout failed",
+    "fr": "Versement échoué",
+    "pt": "Pagamento falhou",
+    "sw": "Malipo kwa mbunifu yameshindwa",
+    "ar": "فشل الدفع للمصمم"
+  },
+  "webText1653": {
+    "en": "Refund failed",
+    "fr": "Remboursement échoué",
+    "pt": "Reembolso falhou",
+    "sw": "Marejesho yameshindwa",
+    "ar": "فشل الاسترداد"
+  },
+  "webText1654": {
+    "en": "Ad charge rejected",
+    "fr": "Débit de la pub refusé",
+    "pt": "Cobrança do anúncio recusada",
+    "sw": "Malipo ya tangazo yamekataliwa",
+    "ar": "تم رفض خصم الإعلان"
+  },
+  "webText1655": {
+    "en": "Ad refund failed",
+    "fr": "Remboursement de la pub échoué",
+    "pt": "Reembolso do anúncio falhou",
+    "sw": "Marejesho ya tangazo yameshindwa",
+    "ar": "فشل استرداد الإعلان"
+  },
+  "webText1656": {
+    "en": "Refund owed",
+    "fr": "Remboursement dû",
+    "pt": "Reembolso devido",
+    "sw": "Marejesho yanadaiwa",
+    "ar": "استرداد مستحق"
+  },
+  "webText1657": {
+    "en": "Not applied",
+    "fr": "Non appliqué",
+    "pt": "Não aplicado",
+    "sw": "Haikutekelezwa",
+    "ar": "لم يُطبَّق"
+  },
+  "webText1658": {
+    "en": "Money outcome resolved.",
+    "fr": "Mouvement d’argent résolu.",
+    "pt": "Movimento de dinheiro resolvido.",
+    "sw": "Matokeo ya fedha yametatuliwa.",
+    "ar": "تم حل نتيجة الأموال."
+  },
+  "webText1659": {
+    "en": "Couldn’t resolve — try again.",
+    "fr": "Résolution impossible — réessayez.",
+    "pt": "Não foi possível resolver — tente de novo.",
+    "sw": "Imeshindwa kutatua — jaribu tena.",
+    "ar": "تعذّر الحل — حاول مرة أخرى."
+  },
+  "webText1660": {
+    "en": "Someone already resolved this one.",
+    "fr": "Quelqu’un l’a déjà résolu.",
+    "pt": "Alguém já resolveu este.",
+    "sw": "Mtu ameshaitatua hii.",
+    "ar": "سبق أن حلّها شخص آخر."
+  },
+  "webText1661": {
+    "en": "Money outcomes",
+    "fr": "Mouvements d’argent",
+    "pt": "Movimentos de dinheiro",
+    "sw": "Matokeo ya fedha",
+    "ar": "نتائج الأموال"
   }
 }

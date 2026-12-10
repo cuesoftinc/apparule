@@ -1871,3 +1871,39 @@ describe("staff settle disputes (R48)", () => {
     expect(done.payment?.state).toBe("refunded");
   });
 });
+
+describe("staff resolve money outcomes", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+
+  it("lists unresolved outcomes for staff only, longest waiting first", () => {
+    expect(() => store.money.list("amara.designs")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    const list = store.money.list(staff());
+    expect(list.length).toBeGreaterThan(0);
+    const times = list.map((r) => r.created_at);
+    expect(times).toEqual([...times].sort());
+  });
+
+  it("resolve needs a note, closes the row once, and denies non-staff", () => {
+    const id = store.money.list(staff())[0].id;
+    expect(() => store.money.resolve(id, "amara.designs", "x")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    for (const bad of ["", "   ", "x".repeat(501)]) {
+      expect(() => store.money.resolve(id, staff(), bad)).toThrow(
+        expect.objectContaining({ code: "validation_failed" }),
+      );
+    }
+    expect(() => store.money.resolve("nope", staff(), "ok")).toThrow(
+      expect.objectContaining({ status: 404 }),
+    );
+    const done = store.money.resolve(id, staff(), " settled ");
+    expect(done.resolved_note).toBe("settled");
+    expect(done.resolved_at).not.toBeNull();
+    expect(store.money.list(staff()).map((r) => r.id)).not.toContain(id);
+    expect(() => store.money.resolve(id, staff(), "again")).toThrow(
+      expect.objectContaining({ code: "already_resolved" }),
+    );
+  });
+});
