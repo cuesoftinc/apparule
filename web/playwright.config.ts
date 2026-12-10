@@ -9,6 +9,9 @@ import { defineConfig, devices } from "@playwright/test";
  * first and runs against `next start`; local runs use the dev server.
  */
 const PORT = Number(process.env.PW_PORT ?? 3311);
+// The show media is served from R2 (web/src/components/landing/media.ts): the server and the specs read the same host, as the CI build does.
+const MEDIA_URL = (process.env.NEXT_PUBLIC_MEDIA_URL ??=
+  "https://staging-media.apparule.com");
 const WEBKIT_SPECS =
   /(native-control|reduce-motion-header|layout-shift|header-glass|runway-scene)\.spec\.ts/;
 
@@ -50,6 +53,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       NEXT_PUBLIC_TEST_MODE: "true",
+      NEXT_PUBLIC_MEDIA_URL: MEDIA_URL,
     },
   },
 });

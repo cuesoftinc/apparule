@@ -17,28 +17,22 @@ export function VaultSkeleton() {
       className="grid gap-x-9 gap-y-4 md:gap-y-10 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]"
     >
       <span className="sr-only">{t("Loading your measurements")}</span>
-      <div aria-hidden className="hidden flex-col gap-2 md:flex">
-        <div className="mb-2 flex min-h-10 items-center">
+      <div aria-hidden className="hidden flex-col gap-3 md:flex">
+        <div className="mb-1 flex min-h-10 items-center">
           <span className="font-display text-title font-semibold text-text">
             {t("Your 3D Body")}
           </span>
         </div>
-        <div
-          data-summary-card=""
-          className="flex items-center gap-4 rounded-card border border-border p-4"
-        >
-          <span className="size-11 shrink-0 rounded-pill bg-border/50" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex h-[21px] items-center">
-              <span className={`h-3 w-36 ${BLOCK}`} />
-            </span>
-            <span className="flex h-[18px] items-center">
-              <span className={`h-2.5 w-28 ${BLOCK}`} />
-            </span>
+        <div data-summary-card="" className="flex items-center gap-3">
+          <span className="size-8 shrink-0 rounded-pill bg-border/50" />
+          <span className="flex h-4 min-w-0 flex-1 items-center gap-2">
+            <span className={`h-2.5 w-24 ${BLOCK}`} />
+            <span className={`h-2.5 w-28 ${BLOCK}`} />
           </span>
-          <span className={`h-3 w-14 ${BLOCK}`} />
         </div>
-        <div className={`h-3.5 w-40 ${BLOCK}`} />
+        <div className="flex items-center gap-2">
+          <span className={`h-9 w-24 rounded-pill ${BLOCK}`} />
+        </div>
         <div data-preview-row="" className={PREVIEW_ROW}>
           <div className="mt-6 w-full rounded-3xl border border-border p-3.5">
             <div

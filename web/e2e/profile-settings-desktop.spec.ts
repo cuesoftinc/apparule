@@ -96,7 +96,7 @@ async function splitFaults(
 /**
  * A pane's title row from 744 starts at the pane's content edge: the page
  * column's edge while the pane is alone (under 880), 16 px into the pane
- * slot beside the list; a back arrow's 40 px target sits 16 px out so its
+ * slot beside the list; a back arrow's 44 px target sits 18 px out so its
  * glyph meets the edge, as every drill-in's arrow (desktop-scaffold.spec.ts).
  * Under 744 the title is centred (the phone header).
  */
@@ -133,7 +133,7 @@ async function paneTitleFaults(
   const edge = width < 880 ? r.column : r.slot.left + 16;
   if (width >= 880 && r.arrow !== null)
     out.push("a back arrow beside the list");
-  if (r.arrow !== null && Math.abs(r.arrow - (edge - 16)) > 1)
+  if (r.arrow !== null && Math.abs(r.arrow - (edge - 18)) > 1)
     out.push(`the pane arrow starts ${r.arrow - edge} px off the edge`);
   if (r.arrow === null && Math.abs(r.title.left - edge) > 1)
     out.push(`the pane title starts ${r.title.left - edge} px off the edge`);

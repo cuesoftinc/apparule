@@ -450,7 +450,7 @@ function Stage() {
               ) : null}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/70 via-black/35 to-transparent"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/75 via-black/50 to-transparent"
               />
               <div
                 ref={(node) => {

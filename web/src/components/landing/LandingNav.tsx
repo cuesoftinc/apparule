@@ -23,6 +23,7 @@ import { Container, LandingButton } from "./parts";
 // backdrop blur (§1.5, the page's one backdrop filter); once the hero has
 // passed, the page's ground and the hairline (D100).
 // With `solid` it is sticky and always takes the blurred ground and hairline.
+// ui-standard: px-locked (spacing in px so 200% text does not outgrow the 64 px bar)
 export function LandingNav({
   homeHref = "",
   solid = false,
@@ -83,7 +84,7 @@ export function LandingNav({
                 : "border-ln-line bg-ln-ground",
         )}
       >
-        <Container className="flex items-center justify-between gap-2">
+        <Container className="flex items-center justify-between gap-[8px]">
           <a
             href={`${homeHref}#top`}
             aria-label="Apparule, back to the top"
@@ -91,7 +92,7 @@ export function LandingNav({
           >
             <BrandWordmark className="block h-[28px] w-auto" />
           </a>
-          <ul className="m-0 hidden list-none items-center gap-2 p-0 min-[834px]:flex">
+          <ul className="m-0 hidden list-none items-center gap-[8px] p-0 min-[834px]:flex">
             {links.map((link) => (
               <li
                 key={link.label}
@@ -101,7 +102,7 @@ export function LandingNav({
                   href={`${homeHref}${link.href}`}
                   className={clsx(
                     ty("link"),
-                    "block rounded-lg px-3 py-3 whitespace-nowrap",
+                    "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
                     CONTROL,
                     STATE.link,
                   )}
@@ -111,7 +112,7 @@ export function LandingNav({
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-[8px]">
             <LandingButton
               href={`${homeHref}#get-the-app`}
               size="nav"

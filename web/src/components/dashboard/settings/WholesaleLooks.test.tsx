@@ -45,7 +45,7 @@ describe("WholesaleLooks", () => {
     );
     render(<WholesaleLooks />);
     expect(screen.getByText("Ankara Wrap Dress")).toBeInTheDocument();
-    expect(screen.getByText("From 1 pieces")).toBeInTheDocument();
+    expect(screen.getByText("From 1 piece")).toBeInTheDocument();
     expect(screen.getByText(/From 6 pieces/)).toBeInTheDocument();
   });
 

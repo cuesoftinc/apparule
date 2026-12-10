@@ -146,7 +146,7 @@ export function BodyPanel({
     >
       {/* 16 to the card, as the Measurements column's title to its banner,
           so both columns start on one line. */}
-      <SectionTitle className="hidden md:mb-2 md:flex">
+      <SectionTitle className="hidden md:mb-1 md:flex">
         {t("Your 3D Body")}
       </SectionTitle>
 

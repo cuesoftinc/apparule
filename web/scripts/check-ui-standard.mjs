@@ -7,7 +7,8 @@
  * Rules:
  *   raw-element      <button>, <input>, <select>, <textarea> only inside the
  *                    standard parts listed in RAW_OK
- *   off-token        arbitrary text sizes, radii, spacing and colours
+ *   off-token        arbitrary text sizes, radii, spacing and colours (a file
+ *                    marked "ui-standard: px-locked" may keep px spacing)
  *   mixed-input      underline (line) fields beside boxed fields
  *   two-primaries    more than one primary Button in a ButtonGroup
  *   stacked-buttons  two or more Buttons stacked in a column
@@ -170,7 +171,9 @@ for (const file of files) {
   const inParts = rel.startsWith(PARTS);
 
   // off-token + mixed-input: scanned over the text of the file
+  const pxLocked = text.includes("ui-standard: px-locked");
   for (const [re, label] of OFF_TOKEN) {
+    if (pxLocked && label === "arbitrary spacing") continue;
     for (const m of text.matchAll(re)) {
       const line = text.slice(0, m.index).split("\n").length;
       findings.push({

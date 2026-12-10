@@ -67,7 +67,7 @@ export function Field({
   const note = error ?? helper;
   return (
     <div className={clsx("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-caption font-semibold text-text">
+      <label htmlFor={id} className="text-body font-semibold text-text">
         {label}
       </label>
       {children({ id, describedBy: note ? noteId : undefined })}

@@ -1,6 +1,9 @@
 // Web area 9: Settings, Become a Designer, Payout Account and Earnings
 // (Figma Web 09), run in TEST_MODE against the in-app mock server.
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 test.describe.configure({ mode: "serial" });
 

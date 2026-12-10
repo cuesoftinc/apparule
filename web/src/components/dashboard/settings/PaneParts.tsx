@@ -47,7 +47,7 @@ export function PaneHeader({
           aria-label={backLabel}
           className={clsx(
             "absolute start-3 top-[26px] shrink-0",
-            "md:static md:-ms-4",
+            "md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5",
             hideBackOnWide && "min-[880px]:hidden",
           )}
         >

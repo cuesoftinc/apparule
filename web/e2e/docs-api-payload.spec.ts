@@ -32,7 +32,7 @@ interface PayloadProfile {
 }
 
 const PRODUCTS: Record<string, PayloadProfile> = {
-  apparule: { budgetKiB: 268, apiTitle: "Apparule API" },
+  "apparule-website": { budgetKiB: 268, apiTitle: "Apparule API" },
   expendit: { budgetKiB: 303, apiTitle: "Expendit API" },
   upstat: { budgetKiB: 264, apiTitle: "Upstat HTTP API" },
 };

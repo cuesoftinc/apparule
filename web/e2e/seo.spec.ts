@@ -31,7 +31,7 @@ interface SeoProfile {
 const OPEN_SOURCE = process.env.NEXT_PUBLIC_EDITION === "open-source";
 
 const PRODUCTS: Record<string, SeoProfile> = {
-  apparule: {
+  "apparule-website": {
     base: OPEN_SOURCE ? "https://apparule.cuesoft.io" : "https://apparule.com",
     sitemapRoutes: ["/", "/docs/api"],
     faviconSha256:
@@ -193,7 +193,9 @@ test("web manifest is linked, resolves, and carries the product identity", async
   };
 
   // The manifest name carries the product (`package.json` name)…
-  expect(manifest.name?.toLowerCase()).toContain(pkgName.toLowerCase());
+  expect(manifest.name?.toLowerCase()).toContain(
+    pkgName.replace(/-website$/, "").toLowerCase(),
+  );
 
   // …and every declared icon actually resolves.
   expect(manifest.icons?.length ?? 0).toBeGreaterThan(0);

@@ -3,6 +3,9 @@
 // builds on the one before it.
 import { expect, test, type Page } from "@playwright/test";
 import { answerPhotoConsent, dismissPhotoConsent } from "./photo-consent";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 test.describe.configure({ mode: "serial" });
 
