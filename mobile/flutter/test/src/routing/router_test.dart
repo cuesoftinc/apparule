@@ -11,6 +11,7 @@ import 'package:apparule/src/features/auth/presentation/email_request_screen.dar
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
@@ -48,6 +49,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import '../../helpers/open_create_chooser.dart';
+import '../../helpers/reduced_motion.dart';
 import '../adaptive/adaptive_helpers.dart';
 
 /// The seeded account has answered the age question.
@@ -110,6 +112,65 @@ void main() {
 
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(AgeConsentScreen), findsNothing);
+    });
+
+    testWidgets('a shared post link opened signed out opens that post after '
+        'sign-in', (tester) async {
+      disableTestAnimations(tester);
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpBootedApp(tester);
+      expect(find.byType(SignInScreen), findsOneWidget);
+
+      routerOf(tester).go('/p/post-iyabo-agbada-royal');
+      await tester.pumpAndSettle();
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(find.byType(PostDetailScreen), findsNothing);
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PostDetailScreen), findsOneWidget);
+      expect(find.byType(SignInScreen), findsNothing);
+    });
+
+    testWidgets('a shared post link survives the age step of a first '
+        'sign-in', (tester) async {
+      disableTestAnimations(tester);
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpBootedApp(
+        tester,
+        preferences: <String, Object>{_temiAnswered: false},
+      );
+
+      routerOf(tester).go('/p/post-iyabo-agbada-royal');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AgeConsentScreen), findsOneWidget);
+
+      await tester.tap(find.text('I am 18 or older'));
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PostDetailScreen), findsOneWidget);
+      expect(find.byType(AgeConsentScreen), findsNothing);
+    });
+
+    testWidgets('a plain sign-in with no link lands on the feed', (
+      tester,
+    ) async {
+      await pumpBootedApp(tester, reducedMotion: true);
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(PostDetailScreen), findsNothing);
     });
 
     testWidgets('the email steps stay reachable while signed out', (
