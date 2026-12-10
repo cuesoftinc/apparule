@@ -4535,5 +4535,7 @@
   "webText1666": "Écrire à l’acheteur et au styliste",
   "webText1667": "Envoi impossible — réessayez.",
   "webText1668": "L’ouverture de cette commande est conservée dans le journal d’audit.",
-  "webText1669": "Cette action est irréversible. Régler la commande {orderNumber} ainsi ?"
+  "webText1669": "Cette action est irréversible. Régler la commande {orderNumber} ainsi ?",
+  "webText1670": "Le traitement des photos est désactivé",
+  "webText1671": "Activez le traitement des photos dans Confidentialité et consentement pour mesurer par caméra, ou saisissez vos mesures manuellement."
 }

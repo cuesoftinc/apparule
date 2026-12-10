@@ -4535,5 +4535,7 @@
   "webText1666": "Escrever ao comprador e ao estilista",
   "webText1667": "Não foi possível enviar — tente de novo.",
   "webText1668": "A abertura desta encomenda fica guardada no registo de auditoria.",
-  "webText1669": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?"
+  "webText1669": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?",
+  "webText1670": "O processamento de fotos está desativado",
+  "webText1671": "Ative o processamento de fotos em Privacidade e consentimento para medir pela câmara, ou introduza as suas medidas manualmente."
 }

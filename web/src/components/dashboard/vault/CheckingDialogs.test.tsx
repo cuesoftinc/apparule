@@ -156,6 +156,31 @@ describe("UploadErrorDialog for what the gateway and the API answer", () => {
   });
 });
 
+describe("UploadErrorDialog when photo processing is off", () => {
+  it("says so, links to Privacy and Consent, and keeps tape entry open", () => {
+    const onEnterManually = vi.fn();
+    render(
+      <UploadErrorDialog
+        open
+        onOpenChange={vi.fn()}
+        problem={{ kind: "photo_processing_off" }}
+        onRetry={vi.fn()}
+        onEnterManually={onEnterManually}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveAttribute("data-problem", "photo_processing_off");
+    expect(alert).toHaveTextContent("Photo processing is off");
+    expect(alert).toHaveTextContent("Turn on photo processing");
+    expect(
+      screen.getByRole("link", { name: "Privacy and Consent" }),
+    ).toHaveAttribute("href", "/dashboard/settings/privacy");
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enter Manually" }));
+    expect(onEnterManually).toHaveBeenCalled();
+  });
+});
+
 describe("UploadErrorDialog for photos that are in but were not measured", () => {
   it.each([
     [

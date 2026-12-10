@@ -12199,5 +12199,19 @@
     "pt": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?",
     "sw": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?",
     "ar": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟"
+  },
+  "webText1670": {
+    "en": "Photo processing is off",
+    "fr": "Le traitement des photos est désactivé",
+    "pt": "O processamento de fotos está desativado",
+    "sw": "Uchakataji wa picha umezimwa",
+    "ar": "معالجة الصور متوقفة"
+  },
+  "webText1671": {
+    "en": "Turn on photo processing in Privacy and Consent to measure by camera, or enter your measurements by hand.",
+    "fr": "Activez le traitement des photos dans Confidentialité et consentement pour mesurer par caméra, ou saisissez vos mesures manuellement.",
+    "pt": "Ative o processamento de fotos em Privacidade e consentimento para medir pela câmara, ou introduza as suas medidas manualmente.",
+    "sw": "Washa uchakataji wa picha katika Faragha na idhini ili kupima kwa kamera, au weka vipimo vyako kwa mkono.",
+    "ar": "فعّل معالجة الصور في الخصوصية والموافقة للقياس بالكاميرا، أو أدخل مقاساتك يدوياً."
   }
 }

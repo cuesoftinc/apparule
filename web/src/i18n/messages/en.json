@@ -4535,5 +4535,7 @@
   "webText1666": "Write to the shopper and the designer",
   "webText1667": "Couldn’t send — try again.",
   "webText1668": "Opening this order is kept in the audit trail.",
-  "webText1669": "This cannot be undone. Settle order {orderNumber} this way?"
+  "webText1669": "This cannot be undone. Settle order {orderNumber} this way?",
+  "webText1670": "Photo processing is off",
+  "webText1671": "Turn on photo processing in Privacy and Consent to measure by camera, or enter your measurements by hand."
 }
