@@ -7,7 +7,7 @@ import { Flag, MessageSquareReply } from "lucide-react";
 import type { Review } from "@/models";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatAgoPhrase } from "@/lib/format";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { Stars } from "./Stars";
 import { useT } from "@/i18n/I18nProvider";
 

@@ -2,6 +2,7 @@
 
 // A Try On state that is not the picture or the 3D stage: a plain message and
 // one way on, in the stage's own frame so nothing shifts (no dead end).
+import { ButtonLink } from "@/components/ui/Button";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { TRY_ON_STAGE_HEIGHT, TryOnLayout } from "./TryOnLayout";
@@ -64,12 +65,14 @@ export function TryOnNotice({ postHref, ...card }: TryOnNoticeProps) {
     <TryOnLayout
       stage={<TryOnNoticeCard {...card} />}
       controls={
-        <Link
+        <ButtonLink
+          kind="ghost"
+          size="md"
           href={postHref}
-          className="inline-flex h-11 w-fit cursor-pointer items-center rounded-card px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+          className="w-fit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {tNow("View Post")}
-        </Link>
+        </ButtonLink>
       }
     />
   );

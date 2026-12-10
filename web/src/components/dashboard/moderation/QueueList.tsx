@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { ChevronRight, User } from "lucide-react";
 import Link from "next/link";
 import type { Report } from "@/models";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { rowMeta, rowTitle } from "./labels";
 import { SELECTED_ROW } from "@/components/ui/selected-row";
 import { useT } from "@/i18n/I18nProvider";
@@ -107,7 +107,7 @@ export function QueueRows({
                 aria-hidden
                 className="shrink-0 text-text"
               />
-              <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-body text-text">{rowTitle(report)}</span>
                 <span className="truncate text-micro text-text-2">
                   {rowMeta(report)}
@@ -182,7 +182,7 @@ export function QueueSkeleton() {
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="flex min-h-14 items-center gap-3.5 px-4 py-2">
             <Bone className="size-6 shrink-0 rounded-md" />
-            <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
               <LineBone line="h-5" bone="w-40 max-w-full" />
               <LineBone line="h-4" bone="w-24" />
             </div>

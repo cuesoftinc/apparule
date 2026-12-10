@@ -4,6 +4,7 @@
 // quote (price + due date, due_at ≥ today+1), decline-with-reason (reason
 // required — flows/designer.md §2), mark shipped (tracking optional) and the
 // generic confirm (cancel, reject quote, confirm delivery).
+import { Field } from "@/components/ui/FormRow";
 import { useState } from "react";
 import type { DeclineReason, DisputeReason } from "@/models";
 import { Button } from "@/components/ui/Button";
@@ -11,10 +12,6 @@ import { DateInput, minDueDate } from "@/components/ui/DateInput";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
-import {
-  LineField,
-  lineInputClass,
-} from "@/components/dashboard/settings/PaneParts";
 import { inputToMinor, minorToInput } from "@/lib/format";
 import { N_, tNow } from "@/i18n/marker";
 
@@ -77,7 +74,7 @@ export function QuoteDialog({
           }).finally(() => setBusy(false));
         }}
       >
-        <LineField label={tNow("Price")}>
+        <Field label={tNow("Price")}>
           {({ id }) => (
             <Input
               id={id}
@@ -89,8 +86,8 @@ export function QuoteDialog({
               onChange={(e) => setAmount(e.target.value)}
             />
           )}
-        </LineField>
-        <LineField label={tNow("Due date")} helper={tNow("At least tomorrow")}>
+        </Field>
+        <Field label={tNow("Due date")} helper={tNow("At least tomorrow")}>
           {() => (
             <DateInput
               aria-label={tNow("Due date")}
@@ -99,10 +96,10 @@ export function QuoteDialog({
               minDate={minDueDate()}
             />
           )}
-        </LineField>
+        </Field>
         <footer className="flex gap-2">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
@@ -149,10 +146,9 @@ export function DeclineDialog({
           onSubmit({ reason, note }).finally(() => setBusy(false));
         }}
       >
-        <LineField label={tNow("Reason")}>
+        <Field label={tNow("Reason")}>
           {() => (
             <Select
-              variant="line"
               aria-label={tNow("Decline reason")}
               placeholder={tNow("Why are you declining?")}
               options={DECLINE_REASONS}
@@ -160,26 +156,25 @@ export function DeclineDialog({
               onValueChange={(v) => setReason(v as DeclineReason)}
             />
           )}
-        </LineField>
-        <LineField
+        </Field>
+        <Field
           label={tNow("Note (optional)")}
           helper={tNow("The customer sees this with the reason.")}
         >
           {({ id, describedBy }) => (
-            <input
+            <Input
               id={id}
               aria-describedby={describedBy}
               maxLength={500}
               placeholder={tNow("Add a note")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className={lineInputClass()}
             />
           )}
-        </LineField>
+        </Field>
         <footer className="flex gap-2 pt-1">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
@@ -235,21 +230,20 @@ export function ShipDialog({
             )}
           </p>
         ) : (
-          <LineField label={tNow("Tracking number (optional)")}>
+          <Field label={tNow("Tracking number (optional)")}>
             {({ id }) => (
-              <input
+              <Input
                 id={id}
                 placeholder={tNow("GIG-0000-LAG")}
                 value={tracking}
                 onChange={(e) => setTracking(e.target.value)}
-                className={lineInputClass()}
               />
             )}
-          </LineField>
+          </Field>
         )}
         <footer className="flex gap-2 pt-1">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
@@ -299,7 +293,7 @@ export function ConfirmDialog({
         <p className="text-body text-text-2">{body}</p>
         <footer className="flex gap-2">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >

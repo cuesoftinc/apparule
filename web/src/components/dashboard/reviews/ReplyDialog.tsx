@@ -58,7 +58,7 @@ export function ReplyDialog({
         />
         <footer className="flex gap-2">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >

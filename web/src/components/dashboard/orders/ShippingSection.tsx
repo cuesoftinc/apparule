@@ -14,7 +14,7 @@ import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { NoticeRow } from "@/components/ui/NoticeRow";
 import { AddressDialog } from "./AddressDialog";
-import { Bone } from "./OrdersSkeletons";
+import { Bone } from "@/components/ui/Skeleton";
 import { PaneSection } from "./OrderPane";
 import { tNow } from "@/i18n/marker";
 
@@ -153,8 +153,8 @@ export function ShippingSection({
           />
           <div className="px-4 md:px-0">
             <Button
-              kind="tonal"
-              className="h-11 self-start px-5"
+              kind="secondary"
+              className="self-start"
               onClick={() => setEditing(true)}
             >
               {tNow("Edit Address")}
@@ -165,7 +165,7 @@ export function ShippingSection({
       {!asking && problem?.kind === "again" ? (
         <div className="flex flex-col gap-3 px-4 md:px-0">
           <p className="text-body text-text-2">{problem.message}</p>
-          <Button kind="tonal" className="h-11 self-start px-5" onClick={ask}>
+          <Button kind="secondary" className="self-start" onClick={ask}>
             {tNow("Try Again")}
           </Button>
         </div>

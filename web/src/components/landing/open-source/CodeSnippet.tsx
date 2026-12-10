@@ -101,7 +101,7 @@ export function CodeSnippet({
   return (
     <div
       className={clsx(
-        "flex min-w-0 flex-col rounded-[20px] border border-ln-line bg-ln-raised",
+        "flex min-w-0 flex-col rounded-2xl border border-ln-line bg-ln-raised",
         CARD_INSET,
         className,
       )}

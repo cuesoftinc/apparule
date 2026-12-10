@@ -562,7 +562,7 @@ export function ArchitectureDiagram() {
           !unavailable && height ? { height: height + reserve } : undefined
         }
         className={clsx(
-          "relative w-full overflow-hidden rounded-[20px] border border-ln-line bg-ln-raised",
+          "relative w-full overflow-hidden rounded-2xl border border-ln-line bg-ln-raised",
           !unavailable && !height && "h-[640px] lg:h-[620px]",
         )}
       >

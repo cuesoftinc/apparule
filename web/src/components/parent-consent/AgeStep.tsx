@@ -5,6 +5,7 @@
 // agrees to the terms alone; 13 to 17 gives a parent or guardian's address and
 // ticks that they were asked, and the API emails them a link to approve the
 // account (the 6 Nov ruling). Leaving signs out, as on the phone.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
@@ -147,23 +148,19 @@ export function AgeStep() {
           ) : null}
 
           <div className="flex flex-col gap-2 pt-3">
-            <Button
-              type="submit"
-              loading={step.busy}
-              disabled={!canSubmit}
-              className="w-full"
-            >
-              {teen ? t("Send Consent Request") : t("Continue")}
-            </Button>
-            <Button
-              kind="text"
-              className="w-full"
-              onClick={() => {
-                void signOut().then(() => router.replace("/signin"));
-              }}
-            >
-              {t("Back")}
-            </Button>
+            <ButtonGroup fill>
+              <Button type="submit" loading={step.busy} disabled={!canSubmit}>
+                {teen ? t("Send Consent Request") : t("Continue")}
+              </Button>
+              <Button
+                kind="ghost"
+                onClick={() => {
+                  void signOut().then(() => router.replace("/signin"));
+                }}
+              >
+                {t("Back")}
+              </Button>
+            </ButtonGroup>
           </div>
         </form>
       </div>

@@ -127,7 +127,7 @@ export function LandingButton({
       className={clsx(
         "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button)",
         size === "nav"
-          ? "px-[20px]"
+          ? "px-5"
           : variant === "ghost"
             ? "px-4 min-[744px]:px-5"
             : "px-5",

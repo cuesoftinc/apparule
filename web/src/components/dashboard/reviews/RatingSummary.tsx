@@ -2,7 +2,7 @@
 
 // RatingSummary — the average, the count and how many gave each star count.
 import type { RatingSummary as Rating } from "@/models";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { Stars } from "./Stars";
 import { useT } from "@/i18n/I18nProvider";
 

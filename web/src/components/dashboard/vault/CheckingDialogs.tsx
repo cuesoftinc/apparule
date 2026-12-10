@@ -17,7 +17,7 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CaptureProblem } from "@/controllers/use-capture";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
-import { DialogAction } from "./DialogAction";
+import { Button } from "@/components/ui/Button";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -263,16 +263,16 @@ export function UploadErrorDialog({
         <p className="max-w-[320px] text-body text-text-2">{body}</p>
         <div className="mt-3 flex flex-wrap justify-center gap-3">
           {copy.retry ? (
-            <DialogAction kind="primary" onClick={onRetry}>
+            <Button kind="primary" onClick={onRetry}>
               {t("Try Again")}
-            </DialogAction>
+            </Button>
           ) : null}
-          <DialogAction
+          <Button
             kind={copy.retry ? "secondary" : "primary"}
             onClick={onEnterManually}
           >
             {t("Enter Manually")}
-          </DialogAction>
+          </Button>
         </div>
       </div>
     </VaultDialog>

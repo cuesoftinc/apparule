@@ -8,7 +8,7 @@ import type { ShippingAddress } from "@/models";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { AddressDialog, fromShipping, toShipping } from "./AddressDialog";
-import { Bone } from "./OrdersSkeletons";
+import { Bone } from "@/components/ui/Skeleton";
 import { PaneSection } from "./OrderPane";
 import { tNow } from "@/i18n/marker";
 

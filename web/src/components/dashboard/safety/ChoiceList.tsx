@@ -5,7 +5,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useRef } from "react";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface Choice {

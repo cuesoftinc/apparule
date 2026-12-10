@@ -3,6 +3,7 @@
 // Under Review (Figma Web 12, flows/trust-safety.md §1): the owner of a held
 // post sees why it is hidden, where its review stands and what happens next.
 // Loading, error and no-access (anyone but the owner) have their own frames.
+import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
 import { Bell, Eye, Flag, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -18,8 +19,8 @@ import {
   PageHeader,
   PageState,
 } from "@/components/dashboard/page-scaffold";
-import { DialogAction } from "../vault/DialogAction";
-import { Bone } from "../settings/PaneParts";
+import { Button } from "@/components/ui/Button";
+import { Bone } from "@/components/ui/Skeleton";
 import { BannerRow } from "./BannerRow";
 import { StatePanel } from "./StatePanel";
 import { useT } from "@/i18n/I18nProvider";
@@ -51,24 +52,24 @@ function Actions({
 }) {
   const t = useT();
   return (
-    <div className="flex flex-col items-stretch gap-[18px] pt-12 md:flex-row md:items-center md:gap-4 md:pt-8">
-      <DialogAction
+    <div className="flex flex-col items-stretch gap-5 pt-12 md:flex-row md:items-center md:gap-4 md:pt-8">
+      <Button
         kind={loading ? "secondary" : "primary"}
-        size="xl"
         disabled={loading}
         className="w-full md:w-auto md:min-w-[240px]"
         onClick={onBack}
       >
         {t("Back to Profile")}
-      </DialogAction>
-      <a
+      </Button>
+      <ButtonLink
+        kind="ghost"
         href={GUIDELINES_HREF}
         target="_blank"
         rel="noreferrer"
-        className="mx-auto inline-flex h-10 cursor-pointer items-center rounded-card px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:mx-0"
+        className="mx-auto md:mx-0"
       >
         {t("Read Community Guidelines")}
-      </a>
+      </ButtonLink>
     </div>
   );
 }
@@ -290,7 +291,7 @@ export function UnderReviewView({ postId }: { postId: string }) {
               actionLabel={t("Back to Profile")}
               actionKind="tonal"
               onAction={toProfile}
-              className="max-md:pt-[210px]"
+              className="max-md:pt-53"
             />
           </PageState>
         ) : error || !review ? (
@@ -301,7 +302,7 @@ export function UnderReviewView({ postId }: { postId: string }) {
               body={t("Check your connection and try again.")}
               actionLabel={t("Try Again")}
               onAction={() => void reload()}
-              className="max-md:pt-[205px]"
+              className="max-md:pt-51"
             />
           </PageState>
         ) : (

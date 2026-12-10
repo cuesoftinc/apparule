@@ -196,7 +196,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
             {actions.map((action) => (
               <Button
                 key={action.key}
-                kind={action.primary ? "primary" : "tonal"}
+                kind={action.primary ? "primary" : "secondary"}
                 className="w-full"
                 loading={action.key === "pay" && paying}
                 disabled={

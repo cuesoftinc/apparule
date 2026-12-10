@@ -40,9 +40,9 @@ export function VaultSkeleton() {
         </div>
         <div className={`h-3.5 w-40 ${BLOCK}`} />
         <div data-preview-row="" className={PREVIEW_ROW}>
-          <div className="mt-6 w-full rounded-[24px] border border-border p-3.5">
+          <div className="mt-6 w-full rounded-3xl border border-border p-3.5">
             <div
-              className={`mt-8 aspect-[200/327] w-[200px] rounded-[16px] ${BLOCK}`}
+              className={`mt-8 aspect-[200/327] w-[200px] rounded-2xl ${BLOCK}`}
             />
             <div className="h-[52px]" />
           </div>

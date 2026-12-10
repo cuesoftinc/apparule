@@ -20,7 +20,7 @@ import {
   PageState,
 } from "@/components/dashboard/page-scaffold";
 import { StatePanel } from "../safety/StatePanel";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
 import { DISPUTE_REASONS } from "../orders/OrderDialogs";
 import { useT } from "@/i18n/I18nProvider";
@@ -175,7 +175,7 @@ function SettleSheet({
           })}
         </p>
         <footer className="flex gap-2">
-          <Button kind="tonal" className="flex-1" onClick={onClose}>
+          <Button kind="secondary" className="flex-1" onClick={onClose}>
             {t("Cancel")}
           </Button>
           <Button
@@ -250,7 +250,7 @@ function DisputeRow({
       </div>
       {dispute.order_status === undefined ||
       dispute.order_status === "disputed" ? (
-        <Button kind="tonal" onClick={onSettle} className="md:shrink-0">
+        <Button kind="secondary" onClick={onSettle} className="md:shrink-0">
           {t("Settle")}
         </Button>
       ) : (

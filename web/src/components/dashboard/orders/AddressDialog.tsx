@@ -105,7 +105,7 @@ export function AddressDialog({
         />
         <footer className="flex gap-2 pt-1">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >

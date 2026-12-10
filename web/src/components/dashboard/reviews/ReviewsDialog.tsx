@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Sheet } from "@/components/ui/Sheet";
 import { ReportDialog } from "../safety/ReportDialog";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
 import { ReplyDialog } from "./ReplyDialog";
 import { ReviewCard, ReviewCardSkeleton } from "./ReviewCard";
@@ -90,7 +90,7 @@ export function ReviewsDialog({
               </div>
               {page.next_cursor ? (
                 <Button
-                  kind="tonal"
+                  kind="secondary"
                   loading={reviews.moreBusy}
                   onClick={() => void reviews.more()}
                 >

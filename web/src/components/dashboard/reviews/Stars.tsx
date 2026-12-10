@@ -2,7 +2,7 @@
 
 // Stars — a rating from 1 to 5: the read-only row, and the picker the review
 // form uses (five radio buttons, pointer cursor, visible focus ring).
-import { Pressable } from "@/components/ui/Pressable";
+import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
 import { Star } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
@@ -57,14 +57,15 @@ export function StarPicker({
         className="flex items-center gap-1"
       >
         {[1, 2, 3, 4, 5].map((n) => (
-          <Pressable
+          <IconButton
+            size="md"
             key={n}
             type="button"
             role="radio"
             aria-checked={value === n}
             aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
             onClick={() => onChange(n)}
-            className="grid size-11 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none"
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start"
           >
             <Star
               size={28}
@@ -75,7 +76,7 @@ export function StarPicker({
                   : "fill-transparent text-text-2/60"
               }
             />
-          </Pressable>
+          </IconButton>
         ))}
       </div>
       <span className="text-caption text-text-2" aria-live="polite">

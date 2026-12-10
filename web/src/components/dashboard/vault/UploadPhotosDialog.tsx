@@ -5,7 +5,7 @@
 import { Check, CircleAlert } from "lucide-react";
 import clsx from "clsx";
 import type { CapturePose, QcFailure } from "@/controllers/use-capture";
-import { DialogAction } from "./DialogAction";
+import { Button } from "@/components/ui/Button";
 import { PoseDropzone } from "./PoseDropzone";
 import { qcRows } from "./qc-rows";
 import { VaultDialog } from "./VaultDialog";
@@ -125,17 +125,17 @@ export function UploadPhotosDialog({
           </ul>
         ) : null}
         <div className="grid grid-cols-2 gap-4">
-          <DialogAction kind="secondary" onClick={() => onOpenChange(false)}>
+          <Button kind="secondary" onClick={() => onOpenChange(false)}>
             {t("Cancel")}
-          </DialogAction>
-          <DialogAction
+          </Button>
+          <Button
             kind="primary"
             disabled={!ready}
             onClick={onMeasure}
             data-testid="measure-me"
           >
             {t("Measure Me")}
-          </DialogAction>
+          </Button>
         </div>
       </div>
     </VaultDialog>

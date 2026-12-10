@@ -16,11 +16,8 @@ import clsx from "clsx";
 import { ChevronLeft, Lock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
-import {
-  Bone,
-  OrderActionSkeleton,
-  OrderDetailSkeleton,
-} from "./OrdersSkeletons";
+import { OrderActionSkeleton, OrderDetailSkeleton } from "./OrdersSkeletons";
+import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -188,7 +185,7 @@ export function OrderPaneNoAccess({
         <p className="max-w-80 text-body text-text-2">
           {t("Only the buyer and the designer can see an order.")}
         </p>
-        <Button kind="tonal" size="sm" className="mt-2" onClick={onBack}>
+        <Button kind="secondary" size="sm" className="mt-2" onClick={onBack}>
           {t("Back to Orders")}
         </Button>
       </div>

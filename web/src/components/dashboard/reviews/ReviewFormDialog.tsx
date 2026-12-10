@@ -3,6 +3,7 @@
 // ReviewFormDialog — the shopper rates a delivered order: stars, words and up
 // to three photos, once. Photos go up through the same upload path as a
 // thread attachment and the safety check.
+import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
@@ -153,9 +154,8 @@ export function ReviewFormDialog({
               </Pressable>
             ) : null}
           </div>
-          <input
+          <FileInput
             ref={picker}
-            type="file"
             accept="image/jpeg,image/png,image/webp"
             multiple
             hidden
@@ -181,7 +181,7 @@ export function ReviewFormDialog({
         ) : null}
         <footer className="flex gap-2">
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >

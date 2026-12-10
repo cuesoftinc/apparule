@@ -17,7 +17,7 @@ export function unorphan(text: string): string {
 const TITLE = "text-balance";
 
 const CARD =
-  "flex min-w-0 flex-col items-start gap-3 rounded-[20px] border border-ln-line bg-ln-surface p-6";
+  "flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-ln-line bg-ln-surface p-6";
 
 /** A titled card of the public pages: the Feature Card's icon, title and line, then its own content. */
 export function InfoCard({
@@ -135,7 +135,7 @@ export function FactList({
       data-list="facts"
       aria-labelledby={labelledBy}
       className={clsx(
-        "m-0 flex list-none flex-col rounded-[20px] border border-ln-line bg-ln-raised px-4 py-1",
+        "m-0 flex list-none flex-col rounded-2xl border border-ln-line bg-ln-raised px-4 py-1",
         className,
       )}
     >
@@ -220,7 +220,7 @@ export function LinkList({
     <Reveal
       as="ul"
       aria-labelledby={labelledBy}
-      className="m-0 flex list-none flex-col rounded-[20px] border border-ln-line bg-ln-raised p-1"
+      className="m-0 flex list-none flex-col rounded-2xl border border-ln-line bg-ln-raised p-1"
     >
       {links.map((link, index) => {
         const inner = (

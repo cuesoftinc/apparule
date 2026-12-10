@@ -12,7 +12,7 @@ import {
   type UnitSystem,
 } from "@/lib/height";
 import { weightKgFromText, weightTextFromKg } from "@/lib/weight";
-import { DialogAction } from "./DialogAction";
+import { Button } from "@/components/ui/Button";
 import { HeightField, UnitSwitch, WeightField } from "./fields";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
@@ -88,9 +88,9 @@ function HeightForm({
           invalid={weightInvalid}
         />
       ) : null}
-      <DialogAction kind="primary" type="submit" size="lg" className="w-full">
+      <Button kind="primary" type="submit" className="w-full">
         {actionLabel}
-      </DialogAction>
+      </Button>
     </form>
   );
 }

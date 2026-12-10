@@ -4,10 +4,12 @@
 // made into a 3D garment, and a ready one is previewed on the Try On stage and
 // attached to a post so shoppers can try it on. Draw, then Submit; the list
 // of the designer's sketches reads its status until each is ready.
+import { ButtonLink } from "@/components/ui/Button";
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
+import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState } from "react";
 import clsx from "clsx";
-import Link from "next/link";
 import { Undo2 } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { useSketches } from "@/controllers/use-sketches";
@@ -113,7 +115,7 @@ function SketchRow({
       </div>
       {sketch.status === "ready" && sketch.glb_url ? (
         <Button
-          kind={selected ? "tonal" : "secondary"}
+          kind={selected ? "secondary" : "secondary"}
           size="sm"
           aria-pressed={selected}
           onClick={onPreview}
@@ -295,12 +297,14 @@ export function SketchStudioView() {
                 "Become a designer to turn your sketches into 3D garments that shoppers can try on.",
               )}
             </p>
-            <Link
+            <ButtonLink
+              kind="primary"
+              size="md"
               href="/dashboard/designer/onboarding"
-              className="inline-flex h-11 cursor-pointer items-center rounded-card bg-accent px-4 text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+              className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               {tNow("Become a Designer")}
-            </Link>
+            </ButtonLink>
           </div>
         </PageBody>
       </AppPage>
@@ -423,9 +427,8 @@ export function SketchStudioView() {
                 onValueChange={setWearer}
               />
             </div>
-            <input
+            <FileInput
               ref={fileInput}
-              type="file"
               accept="image/png,image/jpeg,image/webp"
               hidden
               data-testid="sketch-file"
@@ -434,16 +437,21 @@ export function SketchStudioView() {
                 e.target.value = "";
               }}
             />
-            <Button kind="secondary" onClick={() => fileInput.current?.click()}>
-              {tNow("Upload Sketch")}
-            </Button>
-            <Button
-              disabled={!canSubmit}
-              loading={submitting}
-              onClick={() => void submit()}
-            >
-              {tNow("Submit")}
-            </Button>
+            <ButtonGroup fill>
+              <Button
+                kind="secondary"
+                onClick={() => fileInput.current?.click()}
+              >
+                {tNow("Upload Sketch")}
+              </Button>
+              <Button
+                disabled={!canSubmit}
+                loading={submitting}
+                onClick={() => void submit()}
+              >
+                {tNow("Submit")}
+              </Button>
+            </ButtonGroup>
           </div>
         </div>
 

@@ -35,7 +35,7 @@ const pickable = clsx(
 
 function LineBody({ line }: { line: EvidenceLine }) {
   return (
-    <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="text-body text-text">{lineText(line)}</span>
       <span className="truncate text-micro text-text-2">
         {[line.sender ? `@${line.sender}` : "Deleted account"]

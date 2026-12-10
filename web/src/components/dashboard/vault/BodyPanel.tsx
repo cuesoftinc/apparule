@@ -7,6 +7,7 @@
 // figures. Height opens Edit Height.
 import { Pressable } from "@/components/ui/Pressable";
 import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
 import { SectionTitle } from "@/components/dashboard/page-scaffold";
@@ -151,7 +152,7 @@ export function BodyPanel({
 
       <div data-summary-card="" className="flex items-center gap-3">
         <Avatar
-          size={36}
+          size={32}
           name={accountName}
           src={avatarSrc}
           ring={freshnessRing(freshness)}
@@ -205,7 +206,7 @@ export function BodyPanel({
 
       <div data-preview-row="" className={PREVIEW_ROW}>
         {previewSlot ? null : (
-          <div className="relative mt-6 w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
+          <div className="relative mt-6 w-full rounded-3xl border border-border bg-bg-elev p-3.5 pb-2">
             {photoShown ? null : (
               <span className="absolute end-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
                 {tNow("3D Preview")}
@@ -267,20 +268,12 @@ export function BodyPanel({
                 className="mt-4 flex justify-center gap-1"
               >
                 {VIEWS.map((v) => (
-                  <Pressable
+                  <Chip
                     key={v}
-                    type="button"
-                    aria-pressed={view === v}
+                    label={VIEW_LABEL[v]}
+                    kind={view === v ? "selected" : "default"}
                     onClick={() => setView(v)}
-                    className={clsx(
-                      "h-9 min-w-14 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                      view === v
-                        ? "bg-accent-start/14 text-text"
-                        : "text-text-2 hover:bg-border/40 active:bg-border/70",
-                    )}
-                  >
-                    {VIEW_LABEL[v]}
-                  </Pressable>
+                  />
                 ))}
               </div>
             )}

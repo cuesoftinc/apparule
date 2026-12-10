@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import type { ShippingVarianceReport } from "@/models";
 import { ordersRepo } from "@/models/repositories/orders-repo";
-import { Bone } from "@/components/dashboard/orders/OrdersSkeletons";
+import { Bone } from "@/components/ui/Skeleton";
 import {
   AppPage,
   PageBody,

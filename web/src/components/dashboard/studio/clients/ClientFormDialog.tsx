@@ -2,14 +2,15 @@
 
 // Add or edit a client (R21): name, contact, notes and the measurement set
 // their numbers are taken against.
+import { Chip } from "@/components/ui/Chip";
 import { useState } from "react";
 import { Banner } from "@/components/ui/Banner";
 import { FormRow } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import type { ClientInput } from "@/models/entities/client-book";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
-import { Pill } from "@/components/dashboard/vault/MeasurementsPanel";
-import { DialogAction } from "@/components/dashboard/vault/DialogAction";
+
+import { Button } from "@/components/ui/Button";
 import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
@@ -117,33 +118,31 @@ export function ClientFormDialog({
               aria-label={t("Measurement set")}
               className="flex gap-1"
             >
-              <Pill
-                selected={template === "women"}
+              <Chip
+                kind={template === "women" ? "selected" : "default"}
                 onClick={() => setTemplate("women")}
-              >
-                {t("Women")}
-              </Pill>
-              <Pill
-                selected={template === "men"}
+                label={t("Women")}
+              />
+              <Chip
+                kind={template === "men" ? "selected" : "default"}
                 onClick={() => setTemplate("men")}
-              >
-                {t("Men")}
-              </Pill>
+                label={t("Men")}
+              />
             </div>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
-          <DialogAction kind="secondary" onClick={() => onOpenChange(false)}>
+          <Button kind="secondary" onClick={() => onOpenChange(false)}>
             {t("Cancel")}
-          </DialogAction>
-          <DialogAction
-            type="submit"
+          </Button>
+          <Button
             kind="primary"
+            type="submit"
             loading={busy}
             data-testid="client-save"
           >
             {actionLabel}
-          </DialogAction>
+          </Button>
         </div>
       </form>
     </VaultDialog>

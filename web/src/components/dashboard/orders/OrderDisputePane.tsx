@@ -4,6 +4,8 @@
 // as underline fields, the submit pinned to the foot of the pane. A failed
 // submit keeps the form and shows the error row on top (the Dispute Error
 // frame). The payout stays frozen until support resolves it.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { DisputeReason } from "@/models";
@@ -11,10 +13,6 @@ import { useOrder } from "@/controllers/use-orders";
 import { Button } from "@/components/ui/Button";
 import { NoticeRow } from "@/components/ui/NoticeRow";
 import { Select } from "@/components/ui/Select";
-import {
-  LineField,
-  lineInputClass,
-} from "@/components/dashboard/settings/PaneParts";
 import { DISPUTE_REASONS } from "./OrderDialogs";
 import {
   OrderPane,
@@ -115,10 +113,9 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
             flush
           />
         ) : null}
-        <LineField label={t("Reason")}>
+        <Field label={t("Reason")}>
           {() => (
             <Select
-              variant="line"
               aria-label={t("Dispute reason")}
               placeholder={t("What went wrong?")}
               options={DISPUTE_REASONS}
@@ -126,23 +123,22 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
               onValueChange={(v) => setReason(v as DisputeReason)}
             />
           )}
-        </LineField>
-        <LineField
+        </Field>
+        <Field
           label={t("Details")}
           helper={t("The designer and Apparule support will both see this.")}
         >
           {({ id, describedBy }) => (
-            <input
+            <Input
               id={id}
               aria-describedby={describedBy}
               maxLength={500}
               placeholder={t("Tell us what happened")}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              className={lineInputClass()}
             />
           )}
-        </LineField>
+        </Field>
       </form>
     </OrderPane>
   );

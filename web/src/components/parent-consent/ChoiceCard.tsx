@@ -79,7 +79,7 @@ export function TickRow({
       <span
         aria-hidden
         className={clsx(
-          "grid size-5 shrink-0 place-items-center rounded-[6px] border-[1.5px]",
+          "grid size-5 shrink-0 place-items-center rounded-md border-[1.5px]",
           checked ? "border-accent bg-accent text-on-accent" : "border-text-2",
         )}
       >
