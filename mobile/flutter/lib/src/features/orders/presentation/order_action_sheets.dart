@@ -30,6 +30,7 @@ String disputeReasonLabel(BuildContext context, DisputeReason reason) {
     DisputeReason.notAsDescribed => l10n.disputeReasonNotAsDescribed,
     DisputeReason.sizeWrong => l10n.disputeReasonSizeWrong,
     DisputeReason.other => l10n.disputeReasonOther,
+    DisputeReason.overdue => l10n.disputeReasonOverdue,
   };
 }
 
@@ -205,7 +206,7 @@ class _DisputeFormState extends State<_DisputeForm> {
         _ReasonSelect<DisputeReason>(
           label: l10n.disputeReasonLabel,
           value: _reason,
-          values: DisputeReason.values,
+          values: DisputeReason.formValues,
           labelOf: disputeReasonLabel,
           onChanged: (reason) => setState(() => _reason = reason),
           hint: l10n.disputeReasonPlaceholder,

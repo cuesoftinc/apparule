@@ -87,11 +87,21 @@ enum DisputeReason {
   notReceived('not_received'),
   notAsDescribed('not_as_described'),
   sizeWrong('size_wrong'),
-  other('other');
+  other('other'),
+
+  /// The shopper's refund once the order is 14 days past its due date; the
+  /// dispute form never lists it.
+  overdue('overdue');
 
   const DisputeReason(this.wireName);
 
   final String wireName;
+
+  /// The reasons the dispute form offers.
+  static List<DisputeReason> get formValues => <DisputeReason>[
+    for (final reason in values)
+      if (reason != overdue) reason,
+  ];
 
   static DisputeReason fromWireName(String name) =>
       values.firstWhere((reason) => reason.wireName == name);
@@ -260,6 +270,13 @@ abstract class Order with _$Order {
   }) = _Order;
 
   const Order._();
+
+  /// A paid or in-progress order 14 days past its due date: the sweep has
+  /// recorded `refund_open` and the shopper may ask for a refund (API
+  /// `refund_open`).
+  bool get refundOpen =>
+      (status == OrderStatus.paid || status == OrderStatus.inProgress) &&
+      events.any((event) => event.kind == 'refund_open');
 
   /// The headline amount a C8 row shows — quote once one exists, the
   /// customer's budget before that.

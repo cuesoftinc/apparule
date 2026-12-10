@@ -179,6 +179,51 @@ void main() {
     expect(order.currency, isEmpty);
   });
 
+  test(
+    'the refund opens on a paid or in-progress order with the sweep event',
+    () {
+      Map<String, dynamic> overdueJson(String status) => {
+        ..._order(status: status),
+        'events': [
+          {
+            'kind': 'requested',
+            'actor': 'temi',
+            'created_at': '2026-12-01T10:00:00Z',
+          },
+          {
+            'kind': 'refund_open',
+            'actor': 'system',
+            'created_at': '2026-12-20T08:00:00Z',
+          },
+        ],
+      };
+
+      expect(
+        orderFromJson(
+          overdueJson('in_progress'),
+          OrderRole.customer,
+        ).refundOpen,
+        isTrue,
+      );
+      expect(
+        orderFromJson(overdueJson('paid'), OrderRole.customer).refundOpen,
+        isTrue,
+      );
+      // Shipped orders no longer take the refund, and a plain order never did.
+      expect(
+        orderFromJson(overdueJson('shipped'), OrderRole.customer).refundOpen,
+        isFalse,
+      );
+      expect(
+        orderFromJson(
+          _order(status: 'in_progress'),
+          OrderRole.customer,
+        ).refundOpen,
+        isFalse,
+      );
+    },
+  );
+
   test('an erased measurement copy reads with no method, date or values', () {
     final order = orderFromJson({
       ..._order(),
@@ -236,6 +281,9 @@ void main() {
           'reason': 'not_received',
           'detail': 'Never came',
         });
+
+        await repository.openDispute('r-1', DisputeReason.overdue);
+        expect(posted('/dispute'), {'reason': 'overdue'});
 
         await repository.confirmDelivery('r-1');
         await repository.cancel('r-1');
@@ -430,10 +478,7 @@ void main() {
       String? colourId,
     }) => build().submitRequest(
       post: const OrderPostSummary(id: 'p-1', caption: 'c', thumbUrl: ''),
-      designer: const OrderParty(
-        id: 'u-designer',
-        username: 'iyabo.asooke',
-      ),
+      designer: const OrderParty(id: 'u-designer', username: 'iyabo.asooke'),
       snapshot: OrderSnapshot(
         method: 'scan',
         measuredAt: DateTime(2026, 11, 20),
