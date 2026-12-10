@@ -93,7 +93,7 @@ export function UnitField({
       <label
         htmlFor={id}
         className={clsx(
-          "text-caption font-semibold text-text",
+          "text-body font-semibold text-text",
           hideLabel && "sr-only",
         )}
       >

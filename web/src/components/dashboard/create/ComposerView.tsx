@@ -250,11 +250,11 @@ export function ComposerView() {
               aria-required
             />
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <h2
                 id="style-tags-title"
                 data-field-label=""
-                className="text-micro font-semibold text-text"
+                className="text-body font-semibold text-text"
               >
                 {t("Style Tags")}
               </h2>
