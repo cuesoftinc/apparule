@@ -29,7 +29,11 @@ enum Capability {
   tryOnRender('try_on_render'),
 
   /// The rendered views (and live model) of a person's own body.
-  bodyViews('body_views');
+  bodyViews('body_views'),
+
+  /// Press and buyer accounts: the staff verification queue, the badge, press
+  /// access to live shows, press kit downloads and wholesale orders.
+  pressBuyers('press_buyers');
 
   const Capability(this.wire);
 
@@ -76,6 +80,7 @@ class Capabilities {
     this.postsSnapshot = false,
     this.tryOnRender = true,
     this.bodyViews = true,
+    this.pressBuyers = true,
   });
 
   factory Capabilities.fromJson(Map<String, dynamic> json) => Capabilities(
@@ -89,6 +94,7 @@ class Capabilities {
     postsSnapshot: json['posts_snapshot'] == true,
     tryOnRender: json['try_on_render'] == true,
     bodyViews: json['body_views'] == true,
+    pressBuyers: json['press_buyers'] == true,
   );
 
   /// Every part on: the fakes and tests.
@@ -109,6 +115,7 @@ class Capabilities {
   final bool buyPromotion;
   final bool tryOnRender;
   final bool bodyViews;
+  final bool pressBuyers;
 
   Map<String, bool> toJson() => <String, bool>{
     for (final capability in Capability.values)
@@ -126,6 +133,7 @@ class Capabilities {
     Capability.buyPromotion => buyPromotion,
     Capability.tryOnRender => tryOnRender,
     Capability.bodyViews => bodyViews,
+    Capability.pressBuyers => pressBuyers,
   };
 
   @override
@@ -140,7 +148,8 @@ class Capabilities {
       other.buyPromotion == buyPromotion &&
       other.postsSnapshot == postsSnapshot &&
       other.tryOnRender == tryOnRender &&
-      other.bodyViews == bodyViews;
+      other.bodyViews == bodyViews &&
+      other.pressBuyers == pressBuyers;
 
   @override
   int get hashCode => Object.hash(
@@ -154,6 +163,7 @@ class Capabilities {
     postsSnapshot,
     tryOnRender,
     bodyViews,
+    pressBuyers,
   );
 }
 

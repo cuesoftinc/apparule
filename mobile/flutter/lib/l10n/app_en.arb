@@ -6298,5 +6298,262 @@
   "adsRejectProhibitedProduct": "The ad is for a product we do not allow",
   "adsRejectTextPolicy": "The words in the ad break our text policy",
   "adsRejectLowQuality": "The picture is too low quality",
-  "adsRejectReviewFailed": "The ad did not pass review"
+  "adsRejectReviewFailed": "The ad did not pass review",
+  "capabilityOffPressBuyersTitle": "Press and buyer accounts aren’t available yet",
+  "capabilityOffPressBuyersBody": "Everything else works as usual.",
+  "staffVerificationsTitle": "Verification Queue",
+  "staffVerificationsMeta": "Approve press and buyer accounts",
+  "staffVerificationsEmpty": "No accounts in this list",
+  "staffVerificationsLoadFailed": "Couldn’t load the queue",
+  "staffKindPress": "Press",
+  "staffKindBuyer": "Buyers",
+  "staffStatePending": "Pending",
+  "staffStateVerified": "Verified",
+  "staffStateRejected": "Rejected",
+  "staffStateUnverified": "Unverified",
+  "staffEvidenceLink": "Open Proof Link",
+  "staffEvidenceNote": "Note from the applicant: {note}",
+  "@staffEvidenceNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "staffEvidenceNone": "No proof was attached",
+  "staffDecisionNote": "Staff note: {note}",
+  "@staffDecisionNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "staffReject": "Reject",
+  "staffRejectTitle": "Reject Account",
+  "staffRejectNote": "Reason for the Applicant",
+  "staffRejectNoteHint": "Say what proof is missing",
+  "staffRejectSend": "Reject Account",
+  "staffApprovedToast": "Account approved",
+  "staffRejectedToast": "Account rejected",
+  "staffDecisionFailed": "Couldn’t save the decision — try again.",
+  "staffAlreadyDecided": "Someone already decided this one",
+  "roleVerifiedPress": "Verified Press",
+  "roleVerifiedBuyer": "Verified Buyer",
+  "pressProfileTitle": "Press Profile",
+  "pressProfileMissing": "This account has no press profile",
+  "pressProfileOutletLink": "Visit Outlet Website",
+  "pressAccessRequest": "Request Press Access",
+  "pressAccessRequested": "Press Access Requested",
+  "pressAccessApproved": "Press Access Approved",
+  "pressAccessJoin": "Join Stream",
+  "pressAccessWithdraw": "Withdraw Request",
+  "pressAccessDeclined": "The host declined your request",
+  "pressAccessDeclinedNote": "The host declined your request: {note}",
+  "@pressAccessDeclinedNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "pressAccessNeedsVerify": "Staff must verify your press account before you can ask for access.",
+  "pressAccessOpenSettings": "Open Press Settings",
+  "pressKitLookbook": "Lookbook",
+  "pressKitLookbookEmpty": "No lookbook pages",
+  "pressKitAddLookbook": "Add Lookbook Page",
+  "pressKitLookbookPage": "Lookbook page",
+  "pressKitDownload": "Download",
+  "pressKitDownloadAll": "Download All",
+  "pressKitDownloadsLocked": "Downloads open once staff verify your press account",
+  "pressKitDownloadFailed": "Couldn’t get the download — try again.",
+  "pressKitDownloadsCopied": "Download links copied",
+  "pressKitFull": "This kit is full — remove a file first",
+  "wholesaleQtyAdd": "Add one in size {size}",
+  "@wholesaleQtyAdd": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleQtyRemove": "Remove one in size {size}",
+  "@wholesaleQtyRemove": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleQtySize": "Size {size}",
+  "@wholesaleQtySize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleSummaryTitle": "Your Order",
+  "wholesaleSummaryEmpty": "Pick sizes and quantities to build an order",
+  "wholesaleSummaryUnits": "{units, plural, one{{units} piece} other{{units} pieces}}",
+  "@wholesaleSummaryUnits": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleSummaryTotal": "Total: {amount}",
+  "@wholesaleSummaryTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleShortLook": "{caption} needs at least {units, plural, one{{units} piece} other{{units} pieces}}",
+  "@wholesaleShortLook": {
+    "placeholders": {
+      "caption": {
+        "type": "String"
+      },
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleShortOrderUnits": "Add {units, plural, one{{units} more piece} other{{units} more pieces}} to reach the minimum order",
+  "@wholesaleShortOrderUnits": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleShortOrderValue": "Add {amount} more to reach the minimum order value",
+  "@wholesaleShortOrderValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleMixedCurrency": "Looks in one order must share a currency",
+  "wholesaleOrderNote": "Note for the Designer",
+  "wholesaleSendOrder": "Send Order",
+  "wholesaleOrderSentToast": "Order sent",
+  "wholesaleOrderFailed": "Couldn’t send the order — try again.",
+  "wholesaleErrOrderUnits": "The order has {total} pieces; the designer’s minimum is {min}",
+  "@wholesaleErrOrderUnits": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleErrOrderValue": "The order comes to {total}; the designer’s minimum is {min}",
+  "@wholesaleErrOrderValue": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleRequestSample": "Request Sample",
+  "wholesaleSampleTitle": "Request a Sample",
+  "wholesaleSampleSize": "Size",
+  "wholesaleSampleNote": "Note for the Designer",
+  "wholesaleSampleSentToast": "Sample requested",
+  "wholesaleSampleFailed": "Couldn’t send the request — try again.",
+  "wholesaleExportLineSheet": "Export Line Sheet",
+  "wholesaleLineSheetCopied": "Line sheet copied",
+  "wholesaleLineSheetFailed": "Couldn’t export the line sheet — try again.",
+  "wholesaleBuyerUnverified": "Orders and samples open once staff verify your buyer account",
+  "wholesaleOrdersTitle": "Orders and Samples",
+  "wholesaleOrdersMeta": "Bulk orders and sample requests",
+  "wholesaleTabOrders": "Orders",
+  "wholesaleTabSamples": "Samples",
+  "wholesaleOrdersEmpty": "No orders yet",
+  "wholesaleSamplesEmpty": "No sample requests yet",
+  "wholesaleOrdersLoadFailed": "Couldn’t load your orders",
+  "wholesaleOrderSummary": "{units, plural, one{{units} piece} other{{units} pieces}} · {amount}",
+  "@wholesaleOrderSummary": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderStateRequested": "Requested",
+  "orderStateAccepted": "Accepted",
+  "orderStateDeclined": "Declined",
+  "orderStateCancelled": "Cancelled",
+  "orderStateFulfilled": "Fulfilled",
+  "sampleStateApproved": "Approved",
+  "sampleStateShipped": "Shipped",
+  "orderDetailTitle": "Order",
+  "sampleDetailTitle": "Sample Request",
+  "orderMissing": "This order is not available",
+  "sampleMissing": "This sample request is not available",
+  "orderLineDetail": "{size} · {quantity} × {price}",
+  "@orderLineDetail": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "orderBuyerNote": "Buyer’s note: {note}",
+  "@orderBuyerNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "orderDecisionNote": "Designer’s note: {note}",
+  "@orderDecisionNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "orderCancel": "Cancel Order",
+  "orderFulfill": "Mark Fulfilled",
+  "orderAcceptTitle": "Accept Order",
+  "orderAcceptNote": "Note for the Buyer",
+  "orderDeclineTitle": "Decline Order",
+  "orderDeclineNote": "Reason for the Buyer",
+  "orderDeclineHint": "Say why you can’t take this order",
+  "orderInvalidAccept": "Enter a price above zero for every line and a lead time in whole days",
+  "orderAcceptedToast": "Order accepted",
+  "orderDeclinedToast": "Order declined",
+  "orderCancelledToast": "Order cancelled",
+  "orderFulfilledToast": "Order marked fulfilled",
+  "orderActionFailed": "Couldn’t update this — try again.",
+  "orderAlreadyMoved": "The other side already updated this one",
+  "sampleApproveTitle": "Approve Sample",
+  "sampleDeclineTitle": "Decline Sample",
+  "sampleDeclineHint": "Say why you can’t send this sample",
+  "sampleShipTitle": "Mark Shipped",
+  "sampleShipNote": "Shipping Note or Tracking",
+  "sampleApprovedToast": "Sample approved",
+  "sampleDeclinedToast": "Sample declined",
+  "sampleShippedToast": "Sample marked shipped"
 }
