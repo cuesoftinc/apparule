@@ -55,7 +55,7 @@ describe("BodyPane", () => {
 
   it("saves a new choice on the account", async () => {
     render(<BodyPane />);
-    await userEvent.click(screen.getByRole("radio", { name: /Unisex Body/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /Unisex/ }));
     await waitFor(() =>
       expect(data.updateAccount).toHaveBeenCalledWith({
         body_choice: "neutral",
@@ -79,7 +79,7 @@ describe("BodyPane", () => {
       updateAccount: vi.fn().mockRejectedValue(new Error("down")),
     });
     render(<BodyPane />);
-    await userEvent.click(screen.getByRole("radio", { name: /Unisex Body/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /Unisex/ }));
     await waitFor(() =>
       expect(showToast).toHaveBeenCalledWith({
         kind: "error",

@@ -39,7 +39,7 @@ import { N_ } from "@/i18n/marker";
 const BODY_LABEL = {
   women: N_("Woman"),
   men: N_("Man"),
-  neutral: N_("Unisex Body"),
+  neutral: N_("Unisex"),
 } as const;
 
 const THEME_LABEL = {

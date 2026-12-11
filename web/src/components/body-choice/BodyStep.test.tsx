@@ -28,12 +28,12 @@ beforeEach(() => {
 });
 
 describe("BodyStep", () => {
-  it("asks which body to show, with Woman, Man and Unisex Body", () => {
+  it("asks which body to show, with Woman, Man and Unisex", () => {
     render(<BodyStep />);
     expect(
       screen.getByRole("heading", { name: "Which Body Should We Show You?" }),
     ).toBeInTheDocument();
-    for (const name of ["Woman", "Man", "Unisex Body"]) {
+    for (const name of ["Woman", "Man", "Unisex"]) {
       expect(
         screen.getByRole("radio", { name: new RegExp(name) }),
       ).toBeVisible();

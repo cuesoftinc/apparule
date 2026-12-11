@@ -53,12 +53,14 @@ export function BodyChoiceOptions({
           detail={option.detail}
           selected={selected === option.value}
           leading={
-            <BodySilhouette
-              choice={option.value}
-              className={
-                selected === option.value ? "text-accent" : "text-text-2"
-              }
-            />
+            <span className="grid h-16 w-10 shrink-0 place-items-center">
+              <BodySilhouette
+                choice={option.value}
+                className={
+                  selected === option.value ? "text-accent" : "text-text-2"
+                }
+              />
+            </span>
           }
           onSelect={() => onChange(option.value)}
         />
