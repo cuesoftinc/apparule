@@ -38,6 +38,8 @@ log = logging.getLogger("segmentation")
 
 # What a cold start handles before it opens its port: the captures waiting for it, a few fits at 1 vCPU, inside the start-up probe's 600 s.
 START_DRAIN_SECONDS = 60.0
+# A body build is fitted for minutes inside one handler: the body consumer may go this long between polls.
+BODY_POLL_INTERVAL_MS = 15 * 60 * 1000
 
 
 @asynccontextmanager
@@ -85,23 +87,25 @@ async def lifespan(app: FastAPI):
         await waker.settle(topics.CAPTURE_MEASURED)
         log.info("capture failed; result sent", extra={"step": "capture.measured", "session_id": msg["session_id"], "status": "failed", "error_code": "pipeline_error"})
 
+    # Body builds run for minutes: their own group and consumer, so a build never holds the capture pool's lane (a capture keeps its capacity).
     bodies = BodyBuilds(BodyMesher(), producer, waker, store, settings.storage_prefix)
-
-    async def on_any_failure(event: str, msg: dict, request_id: str | None) -> None:
-        await (bodies.on_failure if event == topics.BODY_MESH_REQUESTED else on_failure)(event, msg, request_id)
-
-    consumer = Consumer(
-        "capture",
-        {topics.CAPTURE_READY: on_capture_ready, topics.BODY_MESH_REQUESTED: bodies.on_requested},
+    consumer = Consumer("capture", {topics.CAPTURE_READY: on_capture_ready}, settings, contract, store, on_failure, background=not settings.on_cloud_run)
+    body_consumer = Consumer(
+        "body",
+        {topics.BODY_MESH_REQUESTED: bodies.on_requested},
         settings,
         contract,
         store,
-        on_any_failure,
+        bodies.on_failure,
         background=not settings.on_cloud_run,
+        group_id=f"{settings.kafka_group}-body",
+        max_poll_interval_ms=BODY_POLL_INTERVAL_MS,
     )
 
     async def run_settle(budget: float) -> dict:
-        return {"caught_up": await consumer.drain(budget)}
+        # A build already running in another settle request is not waited for: this one answers for the captures.
+        captures, builds = await asyncio.gather(consumer.drain(budget), body_consumer.drain_unless_busy(budget))
+        return {"caught_up": captures and builds}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
 
@@ -115,7 +119,8 @@ async def lifespan(app: FastAPI):
         deadline = time.monotonic() + BUDGET_SECONDS
         await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
         await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
-        app.state.consumers = [consumer]
+        await connect_with_retry("body consumer", body_consumer.start, deadline, ready=brokers_ready)
+        app.state.consumers = [consumer, body_consumer]
         if settings.on_cloud_run:
             # A cold start has CPU until the port opens; the settle that started it may already have been given up by common.
             started = time.monotonic()
@@ -124,6 +129,7 @@ async def lifespan(app: FastAPI):
         try:
             yield
         finally:
+            await body_consumer.stop()
             await consumer.stop()
             await producer.stop()
             analyzer.close()

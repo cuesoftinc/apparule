@@ -10,6 +10,7 @@ cold instance starts is measured during the start, before any settle request can
 
 import asyncio
 import json
+import threading
 import time
 from collections import defaultdict
 from types import SimpleNamespace
@@ -24,7 +25,7 @@ from app import main
 from kafka import consumer as consumer_module
 from kafka import envelope
 from kafka import producer as producer_module
-from kafka.topics import CAPTURE_MEASURED, CAPTURE_READY, TOPIC_REQUESTS, TOPIC_RESULTS
+from kafka.topics import BODY_MESH_REQUESTED, BODY_MESH_RESULT, CAPTURE_MEASURED, CAPTURE_READY, TOPIC_REQUESTS, TOPIC_RESULTS
 from pipeline import CapturePipeline
 from tests.bounded import hard_timeout
 from tests.conftest import CONTRACT_DIR, MemoryStore, example
@@ -260,3 +261,51 @@ async def test_a_capture_waiting_for_a_cold_instance_is_measured_before_its_port
         assert (result["session_id"], result["status"], result["method"]) == (capture["session_id"], "measured", "anny_fit_v1")
         [call] = service.calls
         assert call["at"] >= FIT_SECONDS and call["results"] == [service.broker.topics[TOPIC_RESULTS][0]["data_ref"]["key"]]
+
+
+class SlowMesher:
+    """A body build that runs until the test lets it go."""
+
+    def __init__(self):
+        self.started, self.release = threading.Event(), threading.Event()
+
+    def glb(self, sex, height_cm, girths, look):
+        self.started.set()
+        assert self.release.wait(10), "the build was never released"
+        return "k", b"glTF"
+
+
+@hard_timeout
+async def test_a_capture_is_measured_while_a_body_build_is_running(service, monkeypatch):
+    """A body build holds its own consumer and its settle request; a capture settled meanwhile is measured and answered at once."""
+    mesher = SlowMesher()
+    monkeypatch.setattr(main, "BodyMesher", lambda: mesher)
+    service.pipeline.fit = Fit(service.store)
+    contract = main.Contract(str(CONTRACT_DIR))
+    body = {
+        "customer_id": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
+        "key": "9f86d081884c7d659a2feaa0c55ad015-3a7bd3e2360a",
+        "height_cm": 170,
+        "measurements": {"bust": 92, "waist": 74, "hip": 100},
+        "sex": "women",
+        "hair": "bob",
+        "hair_colour": "black",
+        "skin_tone": "medium",
+    }
+    service.broker.topics[TOPIC_REQUESTS].append(await envelope.wrap(BODY_MESH_REQUESTED, body, contract, service.store, "apparule/test", "build-1"))
+    headers = {"Authorization": "Bearer common-token"}
+    app = FastAPI()
+    async with main.lifespan(app), httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=SEGMENTATION) as client:
+        build = asyncio.create_task(client.post("/internal/settle", headers=headers))
+        while not mesher.started.is_set():
+            await asyncio.sleep(0.01)
+        capture = await publish_capture(service)
+        service.started["at"] = time.monotonic()
+        measured = await client.post("/internal/settle", headers=headers)
+        assert measured.status_code == 200 and not build.done(), "the capture's settle must not wait for the build"
+        [result] = [r for r in await results(service) if r.get("session_id")]
+        assert (result["session_id"], result["status"]) == (capture["session_id"], "measured")
+        mesher.release.set()
+        assert (await build).status_code == 200
+        done = [v for v in service.broker.topics[TOPIC_RESULTS] if v["type"] == BODY_MESH_RESULT]
+        assert len(done) == 1

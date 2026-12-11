@@ -15,7 +15,7 @@ and `/ready`, and the work arrives over Kafka.
    `measured` with the values, `failed_qc` with `{code, pose}` and which
    poses were accepted, or `failed` when an image is gone.
 
-It also fits 3D bodies: `apparule.body.mesh_requested` (one measurement set, sex and look) is fitted on Anny, the .glb is written under
+It also fits 3D bodies, on their own consumer and group (`apparule-segmentation-body`) so a build of minutes never holds a capture's lane: `apparule.body.mesh_requested` (one measurement set, sex and look) is fitted on Anny, the .glb is written under
 `compute/` and `apparule.body.mesh_result` points at it, or says why the build failed. It keeps no state: no database, no Redis.
 
 ## The method (`mediapipe_2d_v2`)
