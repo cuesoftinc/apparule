@@ -135,6 +135,13 @@ type Auth struct {
 	// guess yet still gets its first). Another client's guesses never count.
 	EmailCodeMaxAttempts   int
 	EmailCodeDailyFailures int
+	// The review address (REVIEW_SIGNIN_EMAIL) has its own request caps, an hour and a day, applied per address and per
+	// requester in place of the ordinary ones; zero takes the defaults (10 and 30). ReviewSignInFailureLimit is how many wrong
+	// guesses at the review address, over all client bindings in 24 hours, switch the fixed code off for the rest of the
+	// window; zero takes the default (10).
+	EmailCodeReviewHour      int
+	EmailCodeReviewDay       int
+	ReviewSignInFailureLimit int
 	// Verify calls per hour: a source with EmailVerifySourceHour calls that did
 	// not redeem a code (counted when each call arrives) is refused until the
 	// hour ends (a right code from any other source still redeems), and every
@@ -519,6 +526,9 @@ func Load() (*Config, error) {
 		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
 		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
 		EmailCodeDailyFailures:    atoi(os.Getenv("EMAIL_CODE_DAILY_FAILURE_LIMIT"), 20),
+		EmailCodeReviewHour:       atoi(os.Getenv("EMAIL_CODE_REVIEW_HOURLY_LIMIT"), 10),
+		EmailCodeReviewDay:        atoi(os.Getenv("EMAIL_CODE_REVIEW_DAILY_LIMIT"), 30),
+		ReviewSignInFailureLimit:  atoi(os.Getenv("REVIEW_SIGNIN_FAILURE_LIMIT"), 10),
 		EmailVerifySourceHour:     atoi(os.Getenv("EMAIL_VERIFY_SOURCE_HOURLY_LIMIT"), 60),
 		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 30000),
 		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),

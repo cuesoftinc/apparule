@@ -106,6 +106,22 @@ func CountEmailFailures(ctx context.Context, tx pgx.Tx, email, bindingHash strin
 	return n, err
 }
 
+// RecordReviewFailure appends one failed verify at the review address and drops rows a day old.
+func RecordReviewFailure(ctx context.Context, tx pgx.Tx, email string, now time.Time) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM review_signin_failure WHERE created_at < $1`, now.Add(-24*time.Hour)); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO review_signin_failure (email, created_at) VALUES ($1, $2)`, email, now)
+	return translate(err)
+}
+
+// CountReviewFailures is how many failed verifies the review address took since the cutoff, over every client binding.
+func CountReviewFailures(ctx context.Context, tx pgx.Tx, email string, since time.Time) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM review_signin_failure WHERE email = $1 AND created_at > $2`, email, since).Scan(&n)
+	return n, err
+}
+
 // LockLiveEmailCodes reads and holds the codes of an address that a guess with
 // this binding may be tried on: unused, unexpired and under the attempt cap,
 // newest first; with freshOnly, only those that have taken no wrong guess yet.
