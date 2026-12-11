@@ -64,7 +64,7 @@ class StoryTray extends StatelessWidget {
         : items;
     // The caption line grows with the text scale; the tray grows with it.
     final captionLine =
-        (type.caption.fontSize ?? 12) * (type.caption.height ?? 1);
+        (type.micro12.fontSize ?? 12) * (type.micro12.height ?? 1);
     final extra =
         MediaQuery.textScalerOf(context).scale(captionLine) - captionLine;
     return SizedBox(
@@ -113,10 +113,10 @@ class StoryTray extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   strutStyle: StrutStyle.fromTextStyle(
-                    type.caption,
+                    type.micro12,
                     forceStrutHeight: true,
                   ),
-                  style: type.caption.copyWith(
+                  style: type.micro12.copyWith(
                     color: seen ? colors.textSecondary : colors.textPrimary,
                   ),
                 ),

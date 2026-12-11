@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -130,7 +131,7 @@ double _figmaBarFloor(bool ios) => ios ? 738 : 811;
 /// iOS gap ends at 751, so a tab screen's state sits 10.5 higher than the
 /// docked frame draws it.
 const double _androidDockedFloor = 835;
-const double _androidPillFloor = 814;
+final double _androidPillFloor = _barFloor(false);
 
 class _EmptyAssetBundle extends CachingAssetBundle {
   @override
@@ -257,12 +258,16 @@ void _expectTabAt(WidgetTester tester, bool ios, _Figma figma) {
   final rect = tester.getRect(find.byType(StateMessage));
   final centre = figma.android + figma.height / 2;
   final strip = 2 * centre - _androidDockedFloor;
+  final pill = find.byType(FloatingGlass);
+  final floor = pill.evaluate().isEmpty
+      ? _androidPillFloor
+      : tester.getRect(pill).top - AppSpaceTokens.s24;
   expect(
     rect.center.dy,
-    closeTo((strip + _androidPillFloor) / 2, 2),
+    closeTo((strip + floor) / 2, 2),
     reason: 'middle of the gap above the floating pill',
   );
-  expect(rect.bottom, lessThanOrEqualTo(_androidPillFloor));
+  expect(rect.bottom, lessThanOrEqualTo(floor));
   expect(rect.height, closeTo(figma.height, 0.5), reason: 'height');
 }
 

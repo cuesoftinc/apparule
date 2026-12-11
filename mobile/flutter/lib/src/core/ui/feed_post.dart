@@ -613,30 +613,57 @@ class _FeedPostState extends State<FeedPost> {
   Widget _caption(BuildContext context) {
     final colors = context.appColors;
     final style = context.appType.body.copyWith(color: colors.textPrimary);
+    // The author's name leads the caption in semibold, as on Instagram; the
+    // words stay the same.
+    final lead = TextSpan(
+      text: '${widget.authorName} ',
+      style: context.appType.name.copyWith(color: colors.textPrimary),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.caption, style: style),
+          text: TextSpan(
+            style: style,
+            children: <InlineSpan>[
+              lead,
+              TextSpan(text: widget.caption),
+            ],
+          ),
           maxLines: 2,
           textDirection: Directionality.of(context),
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
+        final direction = contentDirection(widget.caption);
         if (!overflows || _expanded) {
-          return UserText(widget.caption, style: style);
+          return Text.rich(
+            TextSpan(
+              style: style,
+              children: <InlineSpan>[
+                lead,
+                TextSpan(text: widget.caption),
+              ],
+            ),
+            textDirection: direction,
+          );
         }
-        final cut = painter
-            .getPositionForOffset(
-              Offset(constraints.maxWidth - 56, painter.height - 4),
-            )
-            .offset;
+        final prefix = lead.text!.length;
+        final cut =
+            (painter
+                        .getPositionForOffset(
+                          Offset(constraints.maxWidth - 56, painter.height - 4),
+                        )
+                        .offset -
+                    prefix)
+                .clamp(0, widget.caption.length);
         return GestureDetector(
           onTap: () => setState(() => _expanded = true),
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Text.rich(
-              textDirection: contentDirection(widget.caption),
+              textDirection: direction,
               TextSpan(
                 children: <InlineSpan>[
+                  lead,
                   TextSpan(
                     text: '${widget.caption.substring(0, cut).trimRight()}… ',
                   ),

@@ -634,7 +634,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
   TextStyle get body16 => body;
   TextStyle get body14 => body;
   TextStyle get caption13 => caption;
-  TextStyle get micro12 => caption;
+  TextStyle get micro12 => AppTypeTokens.micro;
 
   @override
   AppTypography copyWith({
