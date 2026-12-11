@@ -8,6 +8,7 @@ import 'package:apparule/src/features/profile/data/profile_repository_fake.dart'
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/profile/presentation/body_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
+import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(body.reads, greaterThan(before));
+  });
+
+  test('a choice made before the account was read is kept', () async {
+    final profile = ProfileRepositoryFake(now: () => pinned);
+    final container = ProviderContainer(
+      overrides: <Override>[
+        profileRepositoryProvider.overrideWithValue(profile),
+      ],
+    );
+    addTearDown(container.dispose);
+    final held = container.listen(settingsViewModelProvider, (_, _) {});
+    addTearDown(held.close);
+
+    await container
+        .read(settingsViewModelProvider.notifier)
+        .setBodyChoice(BodyChoice.women);
+
+    expect((await profile.me())?.bodyChoice, BodyChoice.women);
+    expect(
+      (await container.read(settingsViewModelProvider.future))?.bodyChoice,
+      BodyChoice.women,
+    );
   });
 
   testWidgets('the Settings root lists Body with the body chosen, and opens '
