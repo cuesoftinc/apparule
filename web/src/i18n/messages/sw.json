@@ -5324,5 +5324,7 @@
   "lnOpenSourceMITLicensedSelf": "Chanzo huria · leseni ya MIT · Jiendeshee kwa mstari mmoja",
   "lnPhotoOf": "Picha ya {name}",
   "lnSamplePostBy": "Chapisho la mfano la {designer}",
-  "lnApparuleWhereFashionWalks": "Apparule — Mahali mitindo inapotembea"
+  "lnApparuleWhereFashionWalks": "Apparule — Mahali mitindo inapotembea",
+  "lnComingSoon": "Inakuja hivi karibuni",
+  "lnStoreComingSoon": "{store}, inakuja hivi karibuni"
 }

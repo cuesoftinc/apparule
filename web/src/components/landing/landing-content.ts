@@ -352,7 +352,10 @@ export const FOOTER = {
       links: [
         { label: N_("Privacy policy"), href: PRIVACY_NOTICE_URL },
         { label: N_("Terms of use"), href: TERMS_URL },
-        { label: N_("Age and parent consent"), href: PRIVACY_NOTICE_URL },
+        {
+          label: N_("Age and parent consent"),
+          href: `${CHILD_SAFETY_PATH}#who-can-use-apparule`,
+        },
       ],
     },
     {

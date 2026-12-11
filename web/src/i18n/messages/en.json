@@ -5324,5 +5324,7 @@
   "lnOpenSourceMITLicensedSelf": "Open-source · MIT licensed · Self-host in one line",
   "lnPhotoOf": "Photo of {name}",
   "lnSamplePostBy": "Sample post by {designer}",
-  "lnApparuleWhereFashionWalks": "Apparule — Where Fashion Walks"
+  "lnApparuleWhereFashionWalks": "Apparule — Where Fashion Walks",
+  "lnComingSoon": "Coming soon",
+  "lnStoreComingSoon": "{store}, coming soon"
 }

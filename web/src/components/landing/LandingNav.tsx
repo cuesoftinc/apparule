@@ -21,7 +21,7 @@ import { Container, LandingButton } from "./parts";
 // open-source edition keeps Menu up to 1279, so its four extra sections are
 // reachable from the nav at every width (C84, C87). On the home page it floats
 // over the hero (#top, C106): clear at the top with no border; after 8 px of
-// scroll it is the shared floating glass (FloatingBar: the ground at 80% under
+// scroll it is the shared floating glass (FloatingBar: the ground at 88% under
 // a 24 px blur and a 1.8 saturation, content showing through, R127) with a
 // hairline at its foot, over the hero and past it. The page's one backdrop
 // filter.
@@ -88,13 +88,13 @@ export function LandingNav({
         aria-label={N_("Home")}
         data-state={scrolled ? "scrolled" : "top"}
         data-over={overHero ? "hero" : "page"}
-        data-ground={solid ? undefined : under}
+        data-ground={solid || !overHero ? undefined : under}
         className={clsx(
           "top-0 z-10 flex h-(--landing-nav-h) items-center rounded-none border-x-0 border-t-0 border-b border-solid",
           solid ? "sticky" : "fixed inset-x-0",
           "transition-[background-color,border-color,backdrop-filter] duration-(--ap-duration-slow) ease-standard motion-reduce:transition-none",
           scrolled
-            ? "border-ln-line/60 bg-ln-ground/80 [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground"
+            ? "border-ln-line/60 bg-ln-ground/88 [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground"
             : "border-transparent bg-transparent backdrop-filter-none",
         )}
       >

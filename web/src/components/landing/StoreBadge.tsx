@@ -1,4 +1,4 @@
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 import clsx from "clsx";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
@@ -93,16 +93,29 @@ export function StoreBadge({
   className?: string;
 }) {
   const href = STORE_URLS[store];
-  const frame = clsx("inline-flex items-center rounded-lg", className);
+  const frame = "inline-flex items-center rounded-lg";
   if (!href) {
     return (
-      <span
-        role="img"
-        aria-label={LABEL[store]}
-        data-display=""
-        className={frame}
-      >
-        <Artwork store={store} />
+      <span className={clsx("relative inline-flex", className)}>
+        <span
+          role="img"
+          tabIndex={0}
+          aria-label={tNow("{store}, coming soon", { store: LABEL[store] })}
+          data-display=""
+          className={clsx(
+            frame,
+            "cursor-not-allowed",
+            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ln-accent",
+          )}
+        >
+          <Artwork store={store} />
+        </span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -end-2 -top-3 rounded-full border border-ln-line bg-ln-raised px-2 py-0.5 font-ln-body text-[11px] leading-4 font-semibold whitespace-nowrap text-ln-text"
+        >
+          {N_("Coming soon")}
+        </span>
       </span>
     );
   }
@@ -112,6 +125,7 @@ export function StoreBadge({
       aria-label={LABEL[store]}
       className={clsx(
         frame,
+        className,
         "cursor-pointer outline-offset-2",
         "hover:outline-2 hover:outline-ln-line-strong active:outline-2 active:outline-ln-text-2",
         "focus-visible:outline-2 focus-visible:outline-ln-accent",

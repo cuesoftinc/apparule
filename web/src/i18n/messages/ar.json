@@ -5324,5 +5324,7 @@
   "lnOpenSourceMITLicensedSelf": "مفتوح المصدر · برخصة MIT · استضافة ذاتية بسطر واحد",
   "lnPhotoOf": "صورة {name}",
   "lnSamplePostBy": "منشور تجريبي من {designer}",
-  "lnApparuleWhereFashionWalks": "Apparule — حيث تسير الموضة"
+  "lnApparuleWhereFashionWalks": "Apparule — حيث تسير الموضة",
+  "lnComingSoon": "قريبًا",
+  "lnStoreComingSoon": "{store}، قريبًا"
 }

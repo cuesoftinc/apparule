@@ -16035,5 +16035,19 @@
     "pt": "Apparule — Onde a moda desfila",
     "sw": "Apparule — Mahali mitindo inapotembea",
     "ar": "Apparule — حيث تسير الموضة"
+  },
+  "lnComingSoon": {
+    "en": "Coming soon",
+    "fr": "Bientôt disponible",
+    "pt": "Em breve",
+    "sw": "Inakuja hivi karibuni",
+    "ar": "قريبًا"
+  },
+  "lnStoreComingSoon": {
+    "en": "{store}, coming soon",
+    "fr": "{store}, bientôt disponible",
+    "pt": "{store}, em breve",
+    "sw": "{store}, inakuja hivi karibuni",
+    "ar": "{store}، قريبًا"
   }
 }

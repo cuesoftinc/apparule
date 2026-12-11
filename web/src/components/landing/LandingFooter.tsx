@@ -1,5 +1,6 @@
 // ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import { N_ } from "@/i18n/marker";
+import type { CSSProperties } from "react";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
@@ -37,7 +38,10 @@ export function LandingFooter({
               {FOOTER.tagline}
             </p>
           </Reveal>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:flex lg:gap-0">
+          <div
+            style={{ "--cols": columns.length } as CSSProperties}
+            className="-ms-2 grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:ms-0 lg:w-full lg:max-w-[760px] lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+          >
             {columns.map((column) => (
               <Reveal
                 as="nav"
@@ -83,17 +87,7 @@ export function LandingFooter({
         >
           <p className="m-0 text-pretty">
             {legal.before}
-            <a
-              href={legal.href}
-              target="_blank"
-              rel="noreferrer"
-              className={clsx(
-                "rounded-sm whitespace-nowrap hover:text-ln-text",
-                CONTROL,
-              )}
-            >
-              {legal.company}
-            </a>
+            <span className="whitespace-nowrap">{legal.company}</span>
             {legal.middle}
             <a
               href={legal.href}
