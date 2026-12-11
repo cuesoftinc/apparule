@@ -46,7 +46,7 @@ class Arrays:
             measures=self.measures,
             params=self.params,
             arm_deg=self.arm_deg,
-            weight_kg=self.masses
+            weight_kg=self.masses,
         )
 
     @property
