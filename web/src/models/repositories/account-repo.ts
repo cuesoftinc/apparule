@@ -3,6 +3,7 @@
 import { apiFetch } from "@/lib/api";
 import type {
   Account,
+  BodyChoice,
   ConsentRecord,
   NotificationPrefs,
   ConsentDecision,
@@ -21,6 +22,8 @@ export interface AccountPatch {
   privacy_prefs?: Partial<PrivacyPrefs>;
   /** A-10 one-time chooser / settings edit — persists the manual field set. */
   measurement_template?: MeasurementTemplate;
+  /** R118: the body the 3D models show; Woman, Man or the unisex body. */
+  body_choice?: BodyChoice;
 }
 
 /** The API's defaults: a switch an older API leaves out reads as these, never as undefined. */

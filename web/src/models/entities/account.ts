@@ -80,6 +80,9 @@ export interface ParentConsentLink {
 /** What else an account can be besides a shopper (GET /me `roles`). */
 export type AccountRole = "organiser" | "model" | "press" | "buyer";
 
+/** The body the 3D models show: Woman, Man or the unisex body (R118). */
+export type BodyChoice = "women" | "men" | "neutral";
+
 export interface Account {
   id: string;
   google_sub: string;
@@ -122,6 +125,12 @@ export interface Account {
    * sheet's one-time chooser (or settings) sets it.
    */
   measurement_template: MeasurementTemplate | null;
+  /**
+   * The body the 3D models show (R118), set by onboarding and Settings. An
+   * account that never chose reads its template's body, else neutral; absent
+   * on older mocks, which read as that too.
+   */
+  body_choice?: BodyChoice;
   notification_prefs: NotificationPrefs;
   privacy_prefs: PrivacyPrefs;
   consent: ConsentRecord[];
@@ -133,4 +142,11 @@ export function payoutsAvailable(
   account: Pick<Account, "designer"> | null | undefined,
 ): boolean {
   return account?.designer.payouts_available !== false;
+}
+
+/** The body an account's 3D models show: its choice, else its template's body, else the unisex one. */
+export function bodyChoiceOf(
+  account: Pick<Account, "body_choice" | "measurement_template"> | null,
+): BodyChoice {
+  return account?.body_choice ?? account?.measurement_template ?? "neutral";
 }

@@ -42,6 +42,7 @@ import type {
   UserSummary,
 } from "@/models";
 import { PARENT_CONSENT_NOTICES, canTransition, rateTotal } from "@/models";
+import { bodyChoiceOf } from "@/models/entities/account";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
@@ -696,6 +697,7 @@ export class MockStore {
       ...account,
       display_name: designer?.display_name ?? account.display_name,
       bio: designer ? (designer.bio ?? account.bio) : account.bio,
+      body_choice: bodyChoiceOf(account),
     });
   }
 
@@ -709,6 +711,7 @@ export class MockStore {
         | "bio"
         | "profile_location"
         | "measurement_template"
+        | "body_choice"
       >
     > & {
       /** Partial per-event toggles — merged over the existing prefs. */
@@ -795,6 +798,17 @@ export class MockStore {
       );
     }
 
+    if (
+      patch.body_choice !== undefined &&
+      !["women", "men", "neutral"].includes(patch.body_choice)
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "body_choice must be women, men or neutral",
+        422,
+      );
+    }
+
     if (renaming !== null) {
       this.rename(account.username, renaming);
       this.usernameChangedAt.set(account.id, Date.now());
@@ -860,6 +874,13 @@ export class MockStore {
     }
     if (patch.measurement_template !== undefined) {
       account.measurement_template = patch.measurement_template;
+    }
+    if (patch.body_choice !== undefined) {
+      account.body_choice = patch.body_choice;
+      // The measurement set starts from the body chosen; one already set stays.
+      if (patch.body_choice !== "neutral" && !account.measurement_template) {
+        account.measurement_template = patch.body_choice;
+      }
     }
     return deepClone(account);
   }

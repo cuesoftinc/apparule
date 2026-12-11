@@ -12199,5 +12199,26 @@
     "pt": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?",
     "sw": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?",
     "ar": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟"
+  },
+  "webText1670": {
+    "en": "Body saved",
+    "fr": "Corps enregistré",
+    "pt": "Corpo guardado",
+    "sw": "Mwili umehifadhiwa",
+    "ar": "تم حفظ الجسم"
+  },
+  "webText1671": {
+    "en": "Couldn't save your body",
+    "fr": "Impossible d’enregistrer votre corps",
+    "pt": "Não foi possível guardar o teu corpo",
+    "sw": "Imeshindwa kuhifadhi mwili wako",
+    "ar": "تعذّر حفظ جسمك"
+  },
+  "webText1672": {
+    "en": "Couldn't load your body",
+    "fr": "Impossible de charger votre corps",
+    "pt": "Não foi possível carregar o teu corpo",
+    "sw": "Imeshindwa kupakia mwili wako",
+    "ar": "تعذّر تحميل جسمك"
   }
 }

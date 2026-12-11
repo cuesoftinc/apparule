@@ -39,6 +39,7 @@ export type SettingsPane =
   | "press-kit"
   | "inquiries"
   | "appearance"
+  | "body"
   | "designer"
   | "payout"
   | "shop"
@@ -144,6 +145,14 @@ export const APPEARANCE_ITEM: SettingsNavItem = {
   icon: Eye,
 };
 
+export const BODY_ITEM: SettingsNavItem = {
+  pane: "body",
+  title: N_("Body"),
+  subtitle: N_("The body your 3D models show"),
+  href: "/dashboard/settings/body",
+  icon: User,
+};
+
 export const HEIGHT_ICON = Ruler;
 export const HELP_ICON = MessageSquare;
 
@@ -229,6 +238,7 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
     "press-kit",
     "inquiries",
     "appearance",
+    "body",
     "designer",
     "payout",
     "shop",

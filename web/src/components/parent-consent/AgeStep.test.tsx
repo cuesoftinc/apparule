@@ -27,6 +27,7 @@ beforeEach(() => {
   refreshAccount.mockReset().mockResolvedValue(undefined);
   signOut.mockReset().mockResolvedValue(undefined);
   replace.mockReset();
+  window.sessionStorage.clear();
 });
 
 describe("AgeStep", () => {
@@ -61,6 +62,33 @@ describe("AgeStep", () => {
 
     expect(setAgeBand).toHaveBeenCalledWith("18_plus", undefined);
     expect(refreshAccount).toHaveBeenCalled();
+  });
+
+  it("an adult answer owes the body step; a teen answer does not", async () => {
+    setAgeBand.mockResolvedValue({ id: "acc-1", age_band: "18_plus" });
+    const adult = render(<AgeStep />);
+    await userEvent.click(
+      screen.getByRole("radio", { name: /I am 18 or older/ }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(window.sessionStorage.getItem("apparule.body-step")).toBe("acc-1");
+    adult.unmount();
+
+    window.sessionStorage.clear();
+    setAgeBand.mockResolvedValue({ id: "acc-2", age_band: "13_17" });
+    render(<AgeStep />);
+    await userEvent.click(screen.getByRole("radio", { name: /I am 13 to 17/ }));
+    await userEvent.type(
+      screen.getByLabelText("Parent or Guardian Email"),
+      "mum@example.com",
+    );
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /I have asked/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send Consent Request" }),
+    );
+    expect(window.sessionStorage.getItem("apparule.body-step")).toBeNull();
   });
 
   it("13 to 17 needs the address and the tick, then sends the address", async () => {
