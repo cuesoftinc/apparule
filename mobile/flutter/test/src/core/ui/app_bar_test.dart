@@ -16,6 +16,7 @@ void main() {
 
       final wordmark = tester.widget<BrandWordmark>(find.byType(BrandWordmark));
       expect(wordmark.semanticsLabel, 'Apparule');
+      expect(wordmark.kind, BrandWordmarkKind.app);
       expect(find.bySemanticsLabel('Back'), findsNothing);
     });
 

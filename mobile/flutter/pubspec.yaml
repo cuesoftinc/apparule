@@ -197,6 +197,8 @@ flutter:
         - asset: assets/fonts/PhosphorFill.ttf
     - family: Space Grotesk
       fonts:
+        - asset: assets/fonts/SpaceGrotesk-Regular.ttf
+          weight: 400
         - asset: assets/fonts/SpaceGrotesk-Medium.ttf
           weight: 500
         - asset: assets/fonts/SpaceGrotesk-Bold.ttf
