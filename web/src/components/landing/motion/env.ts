@@ -59,6 +59,19 @@ interface NetworkInformation {
   effectiveType?: string;
 }
 
+/** Save-Data or a 2g connection only: the show walks still play on the 3g a browser reports from a high round-trip time. */
+export function constrainedConnection(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const connection = (
+    navigator as Navigator & { connection?: NetworkInformation }
+  ).connection;
+  if (!connection) return false;
+  return (
+    connection.saveData === true ||
+    /^(slow-2g|2g)$/.test(connection.effectiveType ?? "")
+  );
+}
+
 /** Save-Data, or a 2g or 3g connection: recordings wait for a press. */
 export function slowConnection(): boolean {
   if (typeof navigator === "undefined") return false;

@@ -11,6 +11,7 @@ import {
   eventPictureFull,
   type RunwayEvent,
 } from "./runway-events";
+import { RUNWAY_PLACEHOLDERS } from "./runway-placeholders";
 
 // A show's four pictures (the runway, front row, photographers' pit, backstage)
 // as a strip of small thumbnails under its caption: four small squares on
@@ -159,9 +160,12 @@ function Viewer({
 export function EventPictures({
   event,
   className,
+  eager = false,
 }: {
   event: RunwayEvent;
   className?: string;
+  /** Fetch the thumbnails now (the show is on screen or next to it) instead of when they near the window. */
+  eager?: boolean;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const close = useCallback(() => setOpen(null), []);
@@ -189,7 +193,10 @@ export function EventPictures({
                 width={600}
                 height={400}
                 alt=""
-                loading="lazy"
+                loading={eager ? "eager" : "lazy"}
+                style={{
+                  backgroundColor: RUNWAY_PLACEHOLDERS[event.art]?.tone,
+                }}
                 decoding="async"
                 draggable={false}
                 className="block size-full object-cover"

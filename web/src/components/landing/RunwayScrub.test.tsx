@@ -4,6 +4,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunwayScrub } from "./RunwayScrub";
 import { RUNWAY_EVENTS } from "./runway-events";
+import { revised } from "./media";
 
 const EMERALD = RUNWAY_EVENTS.find((e) => e.art === "emerald")!.clip;
 
@@ -67,7 +68,7 @@ describe("RunwayScrub", () => {
     notify([{ isIntersecting: true }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(
-      `${EMERALD.dir}/${EMERALD.id}-480.webm`,
+      revised(`${EMERALD.dir}/${EMERALD.id}-480.webm`),
     );
     notify([{ isIntersecting: true }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);

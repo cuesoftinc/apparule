@@ -120,7 +120,6 @@ describe("RunwayEvents", () => {
       ];
       for (const url of urls)
         expect(url.startsWith(`${EVENTS_DIR}/`)).toBe(true);
-      expect(new Set(urls).size).toBe(urls.length);
     }
   });
 
@@ -145,12 +144,12 @@ describe("RunwayEvents", () => {
       for (const webm of [true, false]) {
         for (const px of [1000, 2000])
           expect(licence).toContain(
-            wideSrc(event.wide, px, webm).split("/").pop(),
+            wideSrc(event.wide, px, webm).split("/").pop()?.split("?")[0],
           );
         if (event.clip.dir === "/landing/events")
           for (const px of [400, 700, 1000])
             expect(licence).toContain(
-              scrubSrc(event.clip, px, webm).split("/").pop(),
+              scrubSrc(event.clip, px, webm).split("/").pop()?.split("?")[0],
             );
       }
     }

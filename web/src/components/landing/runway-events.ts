@@ -10,7 +10,7 @@
 // `-full.avif` at 1600 by 1067), `<art>-still.avif` and `<art>-wide-still.avif`, upload
 // them to the media buckets with `make landing-media-upload` (see media.ts), list
 // them in public/landing/events/ASSET-LICENSES.md, and add one entry here.
-import { EVENTS_DIR } from "./media";
+import { EVENTS_DIR, revised } from "./media";
 import type { RunwayClip } from "./runway-clips";
 
 export type EventPictureKind = "venue" | "front" | "pit" | "backstage";
@@ -47,25 +47,27 @@ export interface RunwayEvent {
 
 const SHAPE = { aspect: 720 / 1280, seconds: 10 } as const;
 
-function walk(art: string, name: string): RunwayClip {
+function walk(art: string, name: string, native1080 = false): RunwayClip {
   return {
     id: `${art}-crop`,
     dir: EVENTS_DIR,
     fashionWeek: name,
-    poster: `${EVENTS_DIR}/${art}-crop-first.avif`,
+    poster: revised(`${EVENTS_DIR}/${art}-crop-first.avif`),
     ...SHAPE,
+    native1080,
   };
 }
 
 const WIDE_SHAPE = { aspect: 16 / 9, seconds: 10 } as const;
 
-function wideWalk(art: string, name: string): RunwayClip {
+function wideWalk(art: string, name: string, native1080 = false): RunwayClip {
   return {
     id: `${art}-wide`,
     dir: EVENTS_DIR,
     fashionWeek: name,
-    poster: `${EVENTS_DIR}/${art}-wide-first.avif`,
+    poster: revised(`${EVENTS_DIR}/${art}-wide-first.avif`),
     ...WIDE_SHAPE,
+    native1080,
   };
 }
 
@@ -78,8 +80,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Abeokuta",
     venue: "Ake Palace grounds",
     look: "Indigo Adire Blouse and Wrapper",
-    clip: walk("egba", "Egbaliganza"),
-    wide: wideWalk("egba", "Egbaliganza"),
+    clip: walk("egba", "Egbaliganza", true),
+    wide: wideWalk("egba", "Egbaliganza", true),
   },
   {
     id: "woven-threads",
@@ -89,8 +91,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Lagos",
     venue: "Kofo Abayomi Street, Victoria Island",
     look: "Hand-Woven Raffia and Aso-Oke Dress",
-    clip: walk("woven", "Woven Threads"),
-    wide: wideWalk("woven", "Woven Threads"),
+    clip: walk("woven", "Woven Threads", true),
+    wide: wideWalk("woven", "Woven Threads", true),
   },
   {
     id: "epic-fashion-week",
@@ -195,7 +197,7 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
 
 /** The show's still for Reduce Motion: the model mid-runway. */
 export function eventStill(art: string): string {
-  return `${EVENTS_DIR}/${art}-still.avif`;
+  return revised(`${EVENTS_DIR}/${art}-still.avif`);
 }
 
 /** A generated picture of a show's venue, 600 by 400, for the strip's thumbnails. */
@@ -210,5 +212,5 @@ export function eventPictureFull(art: string, kind: EventPictureKind): string {
 
 /** The show's wide still for Reduce Motion: the model mid-runway, 16:9. */
 export function eventWideStill(art: string): string {
-  return `${EVENTS_DIR}/${art}-wide-still.avif`;
+  return revised(`${EVENTS_DIR}/${art}-wide-still.avif`);
 }

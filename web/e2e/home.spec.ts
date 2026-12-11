@@ -66,6 +66,8 @@ test.describe("Landing: fashion weeks and runways", () => {
   test("the stage pins under the nav and scrubs every show's walk with the scroll, forward and back, without a layout shift", async ({
     page,
   }) => {
+    // eleven walks, each fetched whole and scrubbed forward and back
+    test.slow();
     await trackLayoutShift(page);
     await page.goto("/");
     const section = page.locator("#fashion-weeks");
@@ -100,7 +102,7 @@ test.describe("Landing: fashion weeks and runways", () => {
       await expect(
         here.getByRole("link", { name: /Remind Me/ }),
       ).toHaveAttribute("href", "#get-the-app");
-      expect(await opacityOf(here)).toBeGreaterThan(0.99);
+      await expect.poll(() => opacityOf(here)).toBeGreaterThan(0.99);
       pinned.push(
         await stage.evaluate((node) =>
           Math.round(node.getBoundingClientRect().top),
@@ -109,6 +111,10 @@ test.describe("Landing: fashion weeks and runways", () => {
 
       // forward: the model walks toward the visitor as the scroll goes down the show
       await scrollToShows(page, i + 0.2);
+      // the walk follows the scroll, so read it once it has settled near a fifth of its ten seconds
+      await expect
+        .poll(() => walkTime(section, event.id), { timeout: 10_000 })
+        .toBeGreaterThan(1.2);
       await expect
         .poll(() => walkTime(section, event.id), { timeout: 10_000 })
         .toBeLessThan(3.5);
@@ -125,23 +131,67 @@ test.describe("Landing: fashion weeks and runways", () => {
     }
     expect(new Set(pinned).size, `the stage stays pinned: ${pinned}`).toBe(1);
 
-    // across each cross-fade the next show is part-way up over the one leaving, which is still whole
+    // a show holds whole until the last 0.18 of its scroll: at rest exactly one show is on screen, at full strength with its caption
+    for (let i = 0; i < N; i++) {
+      for (const at of [i + 0.1, i + 0.5, i + 0.8]) {
+        await scrollToShows(page, at);
+        const shown = await page.evaluate(
+          ([ids]) =>
+            (ids as string[]).map((id) => {
+              const el = document.querySelector<HTMLElement>(
+                `[data-event="${id}"]`,
+              )!;
+              const caption = el.querySelector<HTMLElement>("[data-caption]")!;
+              return [
+                parseFloat(getComputedStyle(el).opacity),
+                parseFloat(getComputedStyle(caption).opacity),
+              ];
+            }),
+          [RUNWAY_EVENTS.map((e) => e.id)],
+        );
+        expect(
+          shown.map(([layerOpacity]) => layerOpacity > 0.001),
+          `at ${at} only show ${i} is on screen: ${JSON.stringify(shown)}`,
+        ).toEqual(RUNWAY_EVENTS.map((_, k) => k === i));
+        expect(
+          shown[i],
+          `show ${i} and its caption are whole at ${at}`,
+        ).toEqual([1, 1]);
+      }
+    }
+    // inside the window the next show is part-way up over the one leaving, which stays whole; read before the settle
     for (let i = 0; i < N - 1; i++) {
-      await scrollToShows(page, i + 1);
-      const incoming = layer(section, RUNWAY_EVENTS[i + 1].id);
-      await expect
-        .poll(() => opacityOf(incoming), {
-          message: `show ${i + 1} is part-way through the cross-fade`,
-          timeout: 5_000,
-        })
-        .toBeGreaterThan(0.25);
-      expect(await opacityOf(incoming)).toBeLessThan(0.75);
+      await scrollToShows(page, i + 0.91);
+      const [coming, leaving] = await page.evaluate(
+        async ([from, to]) => {
+          await new Promise((r) => requestAnimationFrame(() => r(null)));
+          const read = (id: string) =>
+            parseFloat(
+              getComputedStyle(document.querySelector(`[data-event="${id}"]`)!)
+                .opacity,
+            );
+          return [read(to), read(from)];
+        },
+        [RUNWAY_EVENTS[i].id, RUNWAY_EVENTS[i + 1].id],
+      );
       expect(
-        await opacityOf(layer(section, RUNWAY_EVENTS[i].id)),
-      ).toBeGreaterThan(0.99);
+        coming,
+        `show ${i + 1} is part-way through the cross-fade`,
+      ).toBeGreaterThan(0.25);
+      expect(coming).toBeLessThan(0.75);
+      expect(leaving).toBeGreaterThan(0.99);
+      // stopped there, it eases to the nearer show
+      await expect
+        .poll(() => opacityOf(layer(section, RUNWAY_EVENTS[i + 1].id)), {
+          timeout: 3_000,
+        })
+        .toBeGreaterThan(0.99);
     }
 
-    // a walk of the whole section, top to bottom, adds no layout shift
+    // a walk of the whole section, top to bottom, adds no layout shift (the shifts of the page's own load are not the walk's)
+    const cls = () =>
+      page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+    const before = await cls();
     await page.evaluate(async () => {
       const el = document.querySelector("#fashion-weeks")!;
       const top = el.getBoundingClientRect().top + window.scrollY;
@@ -150,9 +200,7 @@ test.describe("Landing: fashion weeks and runways", () => {
         await new Promise((resolve) => setTimeout(resolve, 16));
       }
     });
-    expect(
-      await page.evaluate(() => (window as unknown as { __cls: number }).__cls),
-    ).toBeLessThan(0.001);
+    expect((await cls()) - before).toBeLessThan(0.001);
   });
 
   test("only the active show and its neighbours load video, one file each", async ({
