@@ -10,6 +10,9 @@ export interface DesignerProfile {
   display_name: string;
   bio: string;
   avatar_url: string | null;
+  /** Staff verified this account's press or buyer role (R122); omitted when false. */
+  press_verified?: boolean;
+  buyer_verified?: boolean;
   /** Paystack provider ref + KYC state. */
   payout_account: {
     provider_ref: string | null;

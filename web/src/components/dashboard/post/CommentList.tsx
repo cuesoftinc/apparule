@@ -10,6 +10,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { CircleAlert, Heart, MessageCircle } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
+import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { Button } from "@/components/ui/Button";
 import { formatAgo, formatCount } from "@/lib/format";
 import type {
@@ -96,6 +97,7 @@ function Row({
           >
             {comment.author.username}
           </Link>
+          <RoleBadges person={comment.author} />
           <span className="text-text-2">
             {posting ? t("Posting…") : formatAgo(comment.created_at)}
           </span>
