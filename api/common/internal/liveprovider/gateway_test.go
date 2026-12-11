@@ -2,8 +2,12 @@ package liveprovider
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -238,11 +242,11 @@ func TestCloudflareAdapterSpeaksTheDocumentedShapes(t *testing.T) {
 		t.Fatalf("channel: %+v", ch)
 	}
 	rec, err := cf.Recording(ctx, "in1")
-	if err != nil || string(rec.MP4) != "bytes of /dl/vid1.mp4" || rec.DurationS != 754 {
+	if err != nil || readAll(t, rec) != "bytes of /dl/vid1.mp4" || rec.DurationS != 754 {
 		t.Fatalf("recording: %v %+v", err, rec)
 	}
 	clip, err := cf.Clip(ctx, "in1", 30, 60)
-	if err != nil || string(clip.MP4) != "bytes of /dl/clip1.mp4" || clip.DurationS != 30 {
+	if err != nil || readAll(t, clip) != "bytes of /dl/clip1.mp4" || clip.DurationS != 30 {
 		t.Fatalf("clip: %v %+v", err, clip)
 	}
 	if err := cf.Close(ctx, "in1"); err != nil {
@@ -385,5 +389,197 @@ func TestCloudflareConnectedReadsTheNewestRecordingState(t *testing.T) {
 	state = "ready"
 	if on, _ := cf.Connected(context.Background(), "in1"); on {
 		t.Fatal("a finished recording reads as connected")
+	}
+}
+
+func readAll(t *testing.T, v Video) string {
+	t.Helper()
+	if v.Body == nil {
+		return string(v.MP4)
+	}
+	defer v.Body.Close()
+	raw, err := io.ReadAll(v.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// Cloudflare Notifications carry the shared secret in Cf-Webhook-Auth, with no Webhook-Signature.
+func TestWebhookAcceptsCloudflareNotificationsSecret(t *testing.T) {
+	g, out, _ := newGateway(t, NewFake())
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	srv := httptest.NewServer(WebhookHandler(g, "whsec", nil))
+	defer srv.Close()
+	body := `{"data":{"event_type":"live_input.connected","input_id":"fake-1"}}`
+	post := func(secret string) int {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader(body))
+		if secret != "" {
+			req.Header.Set("cf-webhook-auth", secret)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := post("wrong"); code != 401 {
+		t.Fatalf("a wrong secret: %d", code)
+	}
+	if code := post(""); code != 401 {
+		t.Fatalf("no credential: %d", code)
+	}
+	if got := out.states(); len(got) != 1 {
+		t.Fatalf("a refused delivery reached the lane: %v", got)
+	}
+	if code := post("whsec"); code != 204 {
+		t.Fatalf("the shared secret: %d", code)
+	}
+	if got := out.states(); got[len(got)-1] != "ingest_connected" {
+		t.Fatalf("states %v", got)
+	}
+}
+
+// Where a webhook reports the encoder the poller still fetches a recording that was not ready, and leaves the encoder alone.
+func TestRecordingsOnlyPollFetchesRecordingsButNotTheEncoder(t *testing.T) {
+	be := NewFake()
+	g, out, _ := newGateway(t, be)
+	g.cfg.RecordingsOnly = true
+	g.cfg.RecordingWait = 0
+	ctx := context.Background()
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	be.Channels["fake-1"].Live = true
+	if err := g.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.states(); len(got) != 1 {
+		t.Fatalf("the poller reported the encoder the webhook owns: %v", got)
+	}
+	be.Channels["fake-1"].Recording = nil
+	ask(t, g, Request{StreamID: streamID, Action: "end", Reason: "host"})
+	be.Channels["fake-1"].Recording = []byte("mp4")
+	if err := g.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.states(); got[len(got)-1] != "recording_ready" {
+		t.Fatalf("a pending recording was not fetched in webhook mode: %v", got)
+	}
+}
+
+// streamBlobs counts what it is streamed without keeping it, as a bucket writer would.
+type streamBlobs struct {
+	memBlobs
+	streamed int64
+	puts     int
+}
+
+func (s *streamBlobs) Put(ctx context.Context, key string, data []byte, ct string) error {
+	s.puts++
+	return s.memBlobs.Put(ctx, key, data, ct)
+}
+
+func (s *streamBlobs) PutStream(_ context.Context, _ string, r io.Reader, _ string) (int64, error) {
+	n, err := io.Copy(io.Discard, r)
+	s.streamed = n
+	return n, err
+}
+
+type longVideo struct {
+	Backend
+	size int64
+}
+
+func (l longVideo) Recording(context.Context, string) (Video, error) {
+	return Video{Body: io.NopCloser(io.LimitReader(zeros{}, l.size)), DurationS: 7200}, nil
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+// A recording longer than the old 2 GiB read cap is stored whole, streamed, never buffered.
+func TestARecordingPastTwoGiBIsStreamedToStorageWhole(t *testing.T) {
+	const size = 2<<30 + 1<<20
+	blobs, out := &streamBlobs{}, &fakeOut{}
+	g := NewGateway(GatewayConfig{RecordingWait: time.Second, Poll: time.Millisecond}, longVideo{Backend: NewFake(), size: size}, blobs, out)
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	ask(t, g, Request{StreamID: streamID, Action: "end", Reason: "host"})
+	got := out.sent[len(out.sent)-1].msg
+	if got.State != "recording_ready" || got.Recording == nil || int64(got.Recording.Size) != size || blobs.streamed != size {
+		t.Fatalf("recording: %+v streamed %d", got, blobs.streamed)
+	}
+	if want := sha256.Sum256(nil); got.Recording.SHA256 == hex.EncodeToString(want[:]) || len(got.Recording.SHA256) != 64 {
+		t.Fatalf("digest %q", got.Recording.SHA256)
+	}
+}
+
+// Where storage cannot stream, a recording too big to buffer fails loudly instead of being cut short.
+func TestARecordingTooBigToBufferFailsInsteadOfTruncating(t *testing.T) {
+	blobs, out := &memBlobs{}, &fakeOut{}
+	g := NewGateway(GatewayConfig{RecordingWait: time.Second, Poll: time.Millisecond}, longVideo{Backend: NewFake(), size: maxBuffered + 10}, blobs, out)
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	raw, _ := json.Marshal(Request{StreamID: streamID, Action: "end", Reason: "host"})
+	if err := g.OnRequest(context.Background(), "end", raw); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("a recording past the buffer limit: %v", err)
+	}
+	for key := range blobs.data {
+		if strings.HasSuffix(key, "recording.mp4") {
+			t.Fatalf("a truncated recording was stored: %s", key)
+		}
+	}
+}
+
+// A show still in progress is clipped from its live recording, not from the input's id.
+func TestCloudflareClipsAShowInProgressFromItsLiveRecording(t *testing.T) {
+	var clippedFrom string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/accounts/acct/stream/live_inputs/in1/videos", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"success":true,"result":[{"uid":"live1","status":{"state":"live-inprogress"}}]}`)
+	})
+	mux.HandleFunc("/accounts/acct/stream/clip", func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		clippedFrom, _ = body["clippedFromVideoUID"].(string)
+		fmt.Fprint(w, `{"success":true,"result":{"uid":"clip1"}}`)
+	})
+	mux.HandleFunc("/accounts/acct/stream/clip1/downloads", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"success":true,"result":{"default":{"status":"ready","url":"http://`+r.Host+`/dl/c.mp4"}}}`)
+	})
+	mux.HandleFunc("/dl/", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "clip bytes") })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	cf := NewCloudflare("acct", "tok", "abc")
+	cf.Base, cf.Pause, cf.Wait = srv.URL, time.Millisecond, time.Second
+	v, err := cf.Clip(context.Background(), "in1", 10, 40)
+	if err != nil || readAll(t, v) != "clip bytes" {
+		t.Fatalf("clip: %v", err)
+	}
+	if clippedFrom != "live1" {
+		t.Fatalf("clipped from %q, want the live recording live1", clippedFrom)
+	}
+}
+
+// With a signing key set, new inputs require a token to play; without one they stay open.
+func TestCloudflareInputsRequireSignedPlaybackOnlyWhenSigningIsSetUp(t *testing.T) {
+	var got []any
+	mux := http.NewServeMux()
+	mux.HandleFunc("/accounts/acct/stream/live_inputs", func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		got = append(got, body["recording"].(map[string]any)["requireSignedURLs"])
+		fmt.Fprint(w, `{"success":true,"result":{"uid":"in1","rtmps":{"url":"u","streamKey":"k"}}}`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	for _, signed := range []bool{false, true} {
+		cf := NewCloudflare("acct", "tok", "abc")
+		cf.Base, cf.SignedPlayback = srv.URL, signed
+		if _, err := cf.Open(context.Background(), ChannelSpec{StreamID: streamID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(got) != 2 || got[0] != false || got[1] != true {
+		t.Fatalf("requireSignedURLs by setting: %v", got)
 	}
 }

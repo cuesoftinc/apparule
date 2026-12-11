@@ -166,6 +166,18 @@ func (s *gcsStore) Put(ctx context.Context, key string, data []byte, contentType
 	return w.Close()
 }
 
+// PutStream writes a body of unknown length and returns the bytes written.
+func (s *gcsStore) PutStream(ctx context.Context, key string, r io.Reader, contentType string) (int64, error) {
+	w := s.bucket.Object(key).NewWriter(ctx)
+	w.ContentType = contentType
+	n, err := io.Copy(w, r)
+	if err != nil {
+		_ = w.Close()
+		return n, err
+	}
+	return n, w.Close()
+}
+
 func (s *gcsStore) Get(ctx context.Context, key string) ([]byte, error) {
 	r, err := s.bucket.Object(key).NewReader(ctx)
 	if errors.Is(err, gcs.ErrObjectNotExist) {
@@ -229,6 +241,12 @@ func (s *s3Store) Prefix() string { return s.prefix }
 func (s *s3Store) Put(ctx context.Context, key string, data []byte, contentType string) error {
 	_, err := s.client.PutObject(ctx, s.bucket, key, bytes.NewReader(data), int64(len(data)), minio.PutObjectOptions{ContentType: contentType})
 	return err
+}
+
+// PutStream writes a body of unknown length (multipart) and returns the bytes written.
+func (s *s3Store) PutStream(ctx context.Context, key string, r io.Reader, contentType string) (int64, error) {
+	info, err := s.client.PutObject(ctx, s.bucket, key, r, -1, minio.PutObjectOptions{ContentType: contentType})
+	return info.Size, err
 }
 
 func (s *s3Store) Get(ctx context.Context, key string) ([]byte, error) {
