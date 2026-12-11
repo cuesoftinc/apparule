@@ -2,14 +2,7 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
-import {
-  CONTROL,
-  EDGE,
-  INK,
-  MEASURE,
-  STATE,
-  ty,
-} from "./landing-type";
+import { CONTROL, EDGE, INK, MEASURE, STATE, ty } from "./landing-type";
 import { Counter } from "./motion/Counter";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
