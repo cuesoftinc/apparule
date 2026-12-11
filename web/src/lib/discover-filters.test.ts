@@ -8,6 +8,7 @@ import { readFxTable, type FxTable } from "@/models/entities/fx";
 import { MOCK_FX_RATES } from "@/mocks/fx-rates";
 import {
   applyFilters,
+  CATEGORY_PARAM,
   bandCurrencyFor,
   bandEdges,
   bandLabel,
@@ -102,38 +103,42 @@ describe("applyFilters", () => {
     }),
   ];
 
-  it("keeps a category's tags and drops the rest", () => {
+  it("leaves the category to the server and keeps every loaded post", () => {
     const f = { ...DEFAULT_FILTERS, category: "ankara" as const };
-    expect(
-      applyFilters(posts, f, { searching: false, rates }).map((p) => p.id),
-    ).toEqual(["a"]);
+    expect(applyFilters(posts, f, { rates }).map((p) => p.id)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
   });
 
-  it("a search skips the category tags", () => {
-    const f = { ...DEFAULT_FILTERS, category: "ankara" as const };
-    expect(applyFilters(posts, f, { searching: true, rates })).toHaveLength(3);
+  it("sends each chip as the category the API takes", () => {
+    expect(CATEGORY_PARAM).toEqual({
+      women: "women",
+      men: "men",
+      ankara: "ankara",
+      asoOke: "aso_oke",
+    });
   });
 
   it("narrows by city and by price band in the chosen currency", () => {
     expect(
-      applyFilters(
-        posts,
-        { ...DEFAULT_FILTERS, city: "Abuja" },
-        { searching: false, rates },
-      ).map((p) => p.id),
+      applyFilters(posts, { ...DEFAULT_FILTERS, city: "Abuja" }, { rates }).map(
+        (p) => p.id,
+      ),
     ).toEqual(["b"]);
     expect(
       applyFilters(
         posts,
         { ...DEFAULT_FILTERS, band: "mid", currency: "NGN" },
-        { searching: false, rates },
+        { rates },
       ).map((p) => p.id),
     ).toEqual(["b"]);
     expect(
       applyFilters(
         posts,
         { ...DEFAULT_FILTERS, band: "mid", currency: "USD" },
-        { searching: false, rates },
+        { rates },
       ),
     ).toEqual([]);
     // With no rates known a band keeps nothing: no edges are assumed.
@@ -141,18 +146,16 @@ describe("applyFilters", () => {
       applyFilters(
         posts,
         { ...DEFAULT_FILTERS, band: "mid", currency: "NGN" },
-        { searching: false, rates: null },
+        { rates: null },
       ),
     ).toEqual([]);
   });
 
   it("sorts, with quote-on-request posts last for price", () => {
     const run = (sort: typeof DEFAULT_FILTERS.sort) =>
-      applyFilters(
-        posts,
-        { ...DEFAULT_FILTERS, sort },
-        { searching: false, rates },
-      ).map((p) => p.id);
+      applyFilters(posts, { ...DEFAULT_FILTERS, sort }, { rates }).map(
+        (p) => p.id,
+      );
     expect(run("mostLiked")).toEqual(["b", "c", "a"]);
     expect(run("newest")[0]).toBe("b");
     expect(run("priceLow")).toEqual(["a", "b", "c"]);
@@ -234,5 +237,22 @@ describe("no currency is assumed (C72)", () => {
       q: "gown",
       near_me: true,
     });
+  });
+
+  it("GET /explore is sent the category chip, and none while a search is on", () => {
+    const men = {
+      ...DEFAULT_FILTERS,
+      fitsYou: false,
+      category: "men" as const,
+    };
+    expect(exploreQuery(null, men)).toEqual({
+      q: undefined,
+      category: "men",
+      near_me: undefined,
+    });
+    const aso = { ...men, category: "asoOke" as const };
+    expect(exploreQuery(null, aso).category).toBe("aso_oke");
+    expect(exploreQuery("gown", men).category).toBeUndefined();
+    expect(exploreQuery(null, DEFAULT_FILTERS).category).toBeUndefined();
   });
 });
