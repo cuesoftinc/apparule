@@ -25,6 +25,9 @@ const List<Size> _windows = <Size>[
   Size(1024, 2400),
 ];
 
+/// A caption's line height (13 px type on an 18 line).
+const double _captionLine = 18;
+
 const double _tolerance = 1;
 
 /// The streams and events wait on [gate] until it completes.
@@ -317,12 +320,12 @@ void main() {
           reason: 'row columns',
         );
         // A row's meta line wraps by its content in a narrow column, so the
-        // height may differ by that one line.
+        // height may differ by that one caption line.
         _expectSame(
           loadedRows.first,
           skeletonRows.first,
           'first row',
-          heightSlack: 13,
+          heightSlack: _captionLine + _tolerance,
         );
       });
     });
