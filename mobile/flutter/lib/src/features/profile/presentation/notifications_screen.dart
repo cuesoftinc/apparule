@@ -194,7 +194,8 @@ class _NotificationsBody extends ConsumerWidget {
             ),
         ],
         if (earlier.isNotEmpty) ...<Widget>[
-          if (fresh.isNotEmpty) const SizedBox(height: AppLayoutTokens.blockGap),
+          if (fresh.isNotEmpty)
+            const SizedBox(height: AppLayoutTokens.blockGap),
           AppSectionHead(l10n.notificationsEarlier),
           for (final n in earlier)
             _NotificationRow(
