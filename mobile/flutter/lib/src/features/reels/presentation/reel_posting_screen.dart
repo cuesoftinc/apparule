@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -214,11 +215,14 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       onBack: _back,
       actions: <Widget>[action],
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s40,
-          AppSpaceTokens.s16,
-          0,
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s40,
+            AppSpaceTokens.s16,
+            0,
+          ),
         ),
         child: Column(
           children: <Widget>[

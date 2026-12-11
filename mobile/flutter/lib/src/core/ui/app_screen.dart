@@ -26,13 +26,13 @@ import 'package:material_ui/material_ui.dart';
 /// `FloatingBarHost`, so the body runs the full height under them and its
 /// scrollers stop their last row clear with `appScrollPadding`.
 ///
-/// When the body is one vertical scroller that starts at the header's edge,
+/// When the body is one vertical scroller that pads for the header
+/// (`appScrollPadding`), starts at its edge and has more to show than fits,
 /// the header floats over it: it hides as the list scrolls down, floats back
-/// as it scrolls up and is always shown at the top, and the body gets the
-/// header's height as its top inset (`appScrollPadding`, or the
-/// `MediaQuery` padding of a list that sets none). Any other body (a form in
-/// a column, a list under a row of chips) keeps the header docked above it.
-/// [hideHeaderOnScroll] false keeps it docked for a screen that needs a
+/// as it scrolls up and is always shown at the top, and the body gets its
+/// height as the top inset. Any other body (a form in a column, a list under
+/// a row of chips, a list that does not pad) keeps the header docked above
+/// it. [hideHeaderOnScroll] false keeps it docked for a screen that needs a
 /// fixed header.
 class AppScreen extends StatefulWidget {
   const AppScreen({
@@ -108,12 +108,16 @@ class _AppScreenState extends State<AppScreen>
   /// the header's edge); otherwise it is docked above the body.
   bool _floating = false;
 
+  /// A scroller in the body pads for the header (it read `AppScreenInset`).
+  bool _padsForHeader = false;
+
   @override
   void didUpdateWidget(AppScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final changed =
         oldWidget.body.runtimeType != widget.body.runtimeType ||
         oldWidget.body.key != widget.body.key;
+    if (changed) _padsForHeader = false;
     if (changed || !widget.hideHeaderOnScroll) _floating = false;
   }
 
@@ -129,6 +133,8 @@ class _AppScreenState extends State<AppScreen>
     _later(() {});
   }
 
+  void _readByScroller() => _padsForHeader = true;
+
   void _later(VoidCallback change) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(change);
@@ -143,7 +149,14 @@ class _AppScreenState extends State<AppScreen>
     }
     final body = _bodyKey.currentContext?.findRenderObject();
     final scroller = n.context.findRenderObject();
+    final position = Scrollable.maybeOf(n.context)?.position;
+    final moves =
+        _padsForHeader &&
+        n.metrics.maxScrollExtent > 0 &&
+        position != null &&
+        position.physics.shouldAcceptUserOffset(position);
     final fills =
+        moves &&
         body is RenderBox &&
         scroller is RenderBox &&
         body.hasSize &&
@@ -198,6 +211,7 @@ class _AppScreenState extends State<AppScreen>
     final media = MediaQuery.of(context);
     Widget body = AppScreenInset(
       top: top,
+      onRead: _readByScroller,
       child: MediaQuery(
         data: media.copyWith(
           padding: media.padding.copyWith(top: top > 0 ? top : null),

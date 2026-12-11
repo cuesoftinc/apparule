@@ -4,14 +4,25 @@ import 'package:material_ui/material_ui.dart';
 
 /// AppScreenInset — the room an `AppScreen` header floating over its body
 /// takes at the top of the body, for the scrollers inside it. Zero while the
-/// header is docked above the body.
+/// header is docked above the body. Reading it ([topOf], which
+/// `appScrollPadding` does) tells the screen a scroller pads for its header,
+/// the only kind of body the header floats over.
 class AppScreenInset extends InheritedWidget {
-  const AppScreenInset({required this.top, required super.child, super.key});
+  const AppScreenInset({
+    required this.top,
+    required this.onRead,
+    required super.child,
+    super.key,
+  });
 
   final double top;
+  final VoidCallback onRead;
 
-  static double topOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppScreenInset>()?.top ?? 0;
+  static double topOf(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AppScreenInset>();
+    scope?.onRead();
+    return scope?.top ?? 0;
+  }
 
   @override
   bool updateShouldNotify(AppScreenInset oldWidget) => top != oldWidget.top;

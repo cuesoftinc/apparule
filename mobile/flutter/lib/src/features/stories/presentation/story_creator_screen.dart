@@ -20,6 +20,7 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -1279,11 +1280,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       onBack: () => setState(_backToEdit),
       actions: <Widget>[action],
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s40,
-          AppSpaceTokens.s16,
-          0,
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s40,
+            AppSpaceTokens.s16,
+            0,
+          ),
         ),
         child: Column(
           children: <Widget>[

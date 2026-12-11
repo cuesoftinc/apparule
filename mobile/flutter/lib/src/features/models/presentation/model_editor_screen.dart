@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -233,11 +234,14 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
         ),
       ],
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          0,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s24,
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            0,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s24,
+          ),
         ),
         children: <Widget>[
           if (!(ref.watch(signedInViewerProvider).value?.isAdult ?? true))
