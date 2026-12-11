@@ -147,7 +147,7 @@ export function HistoryDialog({
                         data-testid="history-active"
                         className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text"
                       >
-                        <Play size={12} aria-hidden fill="currentColor" />
+                        <Play size={12} aria-hidden filled />
 
                         {t("Active")}
                       </span>

@@ -10,7 +10,6 @@ import {
   Lock,
   type IconComponent,
 } from "@/components/icons";
-import type { ComponentType } from "react";
 import { Button } from "@/components/ui/Button";
 
 export type CreatorStateKind = "error" | "camera" | "locked";
@@ -45,7 +44,7 @@ export function CreatorState({
   /** Which state a test or a picture is looking at. */
   state: string;
   /** A glyph other than the kind's own. */
-  icon?: ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
+  icon?: IconComponent;
   actionTestId?: string;
   className?: string;
 }) {
