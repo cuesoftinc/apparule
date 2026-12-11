@@ -129,3 +129,29 @@
   --ap-type-price-line: 20px;
   --ap-type-price-weight: 700;
 }
+:root {
+  --ap-glass-bar: #FFFFFF;
+  --ap-glass-pill: #0E1220A6;
+  --ap-glass-rim: #FFFFFF33;
+  --ap-glass-tint: #FFFFFF80;
+  --ap-glass-edge: #FFFFFFBF;
+  --ap-shadow: #0E122024;
+}
+[data-theme="dark"] {
+  --ap-glass-bar: #242B3B;
+  --ap-glass-pill: #0E1220A6;
+  --ap-glass-rim: #FFFFFF33;
+  --ap-glass-tint: #242B3B80;
+  --ap-glass-edge: #FFFFFF38;
+  --ap-shadow: #0E122024;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ap-glass-bar: #242B3B;
+    --ap-glass-pill: #0E1220A6;
+    --ap-glass-rim: #FFFFFF33;
+    --ap-glass-tint: #242B3B80;
+    --ap-glass-edge: #FFFFFF38;
+    --ap-shadow: #0E122024;
+  }
+}

@@ -12,6 +12,14 @@ import 'dart:io';
 
 const _defaultTokensPath = 'design/tokens/apparule.tokens.json';
 const _outDir = 'lib/src/core/theme/tokens';
+const _webGlassColors = <String>[
+  'glass-bar',
+  'glass-pill',
+  'glass-rim',
+  'glass-tint',
+  'glass-edge',
+  'overlay-shadow',
+];
 const _webCss = '../../web/src/design/language.generated.css';
 
 void main(List<String> args) {
@@ -295,6 +303,24 @@ void _writeWebCss(Map<String, dynamic> tokens) {
       ..writeln('  --ap-type-$token-weight: ${style['weight']};');
   });
   b.writeln('}');
+  // The glass colours are new to the web, so they come from the JSON in both
+  // themes (the older web colours stay in tokens.css).
+  final colors = _section(tokens, 'color');
+  String glass(String mode) => [
+    for (final token in _webGlassColors)
+      '  --ap-${token.replaceFirst('overlay-', '')}: '
+          '${(colors[token]! as Map<String, dynamic>)[mode]};',
+  ].join('\n');
+  b
+    ..writeln(':root {\n${glass('light')}\n}')
+    ..writeln('[data-theme="dark"] {\n${glass('dark')}\n}')
+    ..writeln(
+      '@media (prefers-color-scheme: dark) {\n'
+      '  :root:not([data-theme="light"]) {\n'
+      '${glass('dark').replaceAll('\n  ', '\n    ').replaceFirst('  --', '    --')}\n'
+      '  }\n'
+      '}',
+    );
   File(_webCss).writeAsStringSync('${b.toString().trimRight()}\n');
   stdout.writeln('  wrote $_webCss');
 }
