@@ -48,9 +48,12 @@ final Provider<String?> openNotificationPostProvider = Provider<String?>((ref) {
 /// Notifications on an iPad window with room for two panes (portrait too):
 /// the list, and the post a row opened beside it (the first post row is
 /// open until another is chosen). The Figma list pane is 409 of the 1006
-/// beside the rail (300 at the least); the post stands centred in the pane
-/// beside it, sized so the whole post (picture, actions, price, caption and
-/// comments) shows on one screen (Figma 958:24964), with no line between.
+/// beside the rail (300 at the least). A pane of [besideMin] or more (a
+/// landscape window) holds the post's landscape recipe across its width, the
+/// media left and the details and comments right (C84); a narrower pane holds
+/// the post centred, sized so the whole post (picture, actions, price,
+/// caption and comments) shows on one screen (Figma 958:24964), with no line
+/// between.
 /// A pane taller than the whole post (portrait) carries the post's comments
 /// under it to the pane's foot, as the iPad post page does beside its
 /// picture, so the pane never stops half way down the screen.
@@ -82,6 +85,10 @@ class NotificationsSplit extends ConsumerWidget {
   /// line, two caption lines, the comments link and the time (290 of the
   /// Figma frame's 744, under its 24 status bar).
   static const double postChrome = 290;
+
+  /// The pane width from which the post takes its landscape recipe (media
+  /// left, details and comments right) across the whole pane.
+  static const double besideMin = 520;
 
   /// The least room under the post that takes its comments: the Comments
   /// title and two comment rows.
@@ -141,6 +148,20 @@ class NotificationsSplit extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               final top = MediaQuery.paddingOf(context).top;
+              if (open != null && box.maxWidth >= besideMin) {
+                final inner = MediaQuery.of(context);
+                return MediaQuery(
+                  data: inner.copyWith(
+                    size: Size(box.maxWidth, inner.size.height),
+                  ),
+                  child: PostDetailScreen(
+                    key: ValueKey<String>(open),
+                    postId: open,
+                    embedded: true,
+                    beside: true,
+                  ),
+                );
+              }
               final width = postWidth(box.maxWidth, box.maxHeight - top);
               final inner = MediaQuery.of(context);
               final post = top + postHeight(width);
