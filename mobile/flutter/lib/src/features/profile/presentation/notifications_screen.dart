@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -194,6 +194,7 @@ class _NotificationsBody extends ConsumerWidget {
             ),
         ],
         if (earlier.isNotEmpty) ...<Widget>[
+          if (fresh.isNotEmpty) const SizedBox(height: AppLayoutTokens.blockGap),
           AppSectionHead(l10n.notificationsEarlier),
           for (final n in earlier)
             _NotificationRow(
@@ -315,7 +316,9 @@ class _NotificationRow extends ConsumerWidget {
       background: Container(
         color: colors.stateDanger.withValues(alpha: 0.12),
         alignment: AlignmentDirectional.centerEnd,
-        padding: const EdgeInsetsDirectional.only(end: AppSpaceTokens.s24),
+        padding: const EdgeInsetsDirectional.only(
+          end: AppLayoutTokens.pageMargin,
+        ),
         child: Icon(AppIcons.trash, color: colors.stateDanger),
       ),
       child: row,
