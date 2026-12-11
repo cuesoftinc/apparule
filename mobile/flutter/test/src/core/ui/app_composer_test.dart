@@ -34,6 +34,8 @@ void main() {
         String? sentLabel,
         List<Widget> leading = const <Widget>[],
         List<Widget> trailing = const <Widget>[],
+        List<Widget> outside = const <Widget>[],
+        String? sendText,
         Brightness brightness = Brightness.light,
       }) => pumpComponent(
         tester,
@@ -51,6 +53,8 @@ void main() {
             hasAttachment: hasAttachment,
             leading: leading,
             trailing: trailing,
+            outside: outside,
+            sendText: sendText,
           ),
         ),
         brightness: brightness,
@@ -254,8 +258,51 @@ void main() {
       testWidgets('the comment variant carries the viewer avatar', (
         tester,
       ) async {
-        await pump(tester, leading: const <Widget>[AppComposerAvatar()]);
+        await pump(tester, outside: const <Widget>[AppComposerAvatar()]);
         expect(find.byIcon(AppIcons.user), findsOneWidget);
+        final avatar = tester.getRect(find.byType(AppComposerAvatar));
+        final pill = tester.getRect(find.byType(FloatingGlass));
+        expect(avatar.size, const Size.square(40));
+        expect(avatar.right, lessThan(pill.left));
+      });
+
+      testWidgets('the pill is the field grey, the camera a solid disc', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          leading: <Widget>[
+            AppComposerAction(
+              icon: AppIcons.camera,
+              label: 'Camera',
+              style: AppComposerActionStyle.disc,
+              onPressed: () {},
+            ),
+          ],
+        );
+        final colors = colorsOf(Brightness.light);
+        expect(
+          tester.widget<FloatingGlass>(find.byType(FloatingGlass)).fill,
+          colors.bgGround,
+        );
+        final disc = find.descendant(
+          of: find.byType(AppComposer),
+          matching: fillOf(colors.accentDefault),
+        );
+        expect(tester.getSize(disc), const Size.square(AppComposer.discSize));
+      });
+
+      testWidgets('a comment sends with the word, not the arrow', (
+        tester,
+      ) async {
+        await pump(tester, sendText: 'Post');
+        expect(find.text('Post'), findsNothing);
+        await tester.enterText(find.byType(TextField), 'Lovely');
+        await tester.pump();
+        expect(find.text('Post'), findsOneWidget);
+        expect(find.byIcon(AppIcons.arrowUp), findsNothing);
+        await tester.tap(find.text('Post'));
+        expect(sent, <String>['Lovely']);
       });
 
       testWidgets('focus draws a ring around the pill', (tester) async {

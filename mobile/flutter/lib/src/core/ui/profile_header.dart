@@ -26,10 +26,11 @@ class ProfileStat {
   final VoidCallback? onPressed;
 }
 
-/// ProfileHeader — the Figma `Profile Header` set (528:4038): the 86 px
-/// Story Ring avatar, three stats (Looks, Followers, Following) 20 px beside
-/// it, name, one-line bio, a meta line (city, Made to Measure, lead time) and
-/// two 44 px buttons, all on the 20 page margin. Own: Edit Profile and Share
+/// ProfileHeader — the Figma `Profile Header` set (528:4038), as Instagram's:
+/// the 86 px Story Ring avatar, three stats (Looks, Followers, Following) in
+/// semibold 16 over 13 beside it, name, a bio of up to three lines, a meta
+/// line (city, Made to Measure, lead time) and two equal grey 40 px buttons,
+/// all on the 20 page margin. Own: Edit Profile and Share
 /// Profile, the avatar with the add badge. Designer: Follow (or Following)
 /// and Message, the avatar ringed when a story is live. A null
 /// [primaryLabel] draws the second button alone (a shopper has nothing to
@@ -135,7 +136,9 @@ class ProfileHeader extends StatelessWidget {
                                 Text(
                                   stat.figure,
                                   maxLines: 1,
-                                  style: type.price.copyWith(
+                                  style: type.name.copyWith(
+                                    fontSize: 16,
+                                    height: 20 / 16,
                                     color: colors.textPrimary,
                                   ),
                                 ),
@@ -185,7 +188,7 @@ class ProfileHeader extends StatelessWidget {
             const SizedBox(height: AppSpaceTokens.s4),
             UserText(
               bio!,
-              maxLines: 1,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: type.body.copyWith(color: colors.textPrimary),
             ),
@@ -219,7 +222,8 @@ class ProfileHeader extends StatelessWidget {
                       onPressed: loading ? null : onPrimary,
                       kind: designer && !following && !loading
                           ? ButtonKind.primary
-                          : ButtonKind.secondary,
+                          : ButtonKind.tonal,
+                      size: ButtonSize.sm,
                       expand: true,
                       platform: platform,
                     ),
@@ -231,7 +235,8 @@ class ProfileHeader extends StatelessWidget {
                 child: Button(
                   label: secondaryLabel,
                   onPressed: onSecondary,
-                  kind: ButtonKind.secondary,
+                  kind: ButtonKind.tonal,
+                  size: ButtonSize.sm,
                   expand: true,
                   platform: platform,
                 ),

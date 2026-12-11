@@ -55,6 +55,7 @@ class FeedPost extends StatefulWidget {
     this.saved = false,
     this.reposted = false,
     this.likeCount,
+    this.likedLine,
     this.commentCount,
     this.repostCount,
     this.shareCount,
@@ -110,6 +111,9 @@ class FeedPost extends StatefulWidget {
   final bool saved;
   final bool reposted;
   final String? likeCount;
+
+  /// The bold line under the actions ("27 likes"); none when null.
+  final String? likedLine;
   final String? commentCount;
   final String? repostCount;
   final String? shareCount;
@@ -133,6 +137,9 @@ class FeedPost extends StatefulWidget {
   /// Below this width (an iPad grid card, C84) the action row draws each
   /// count under its glyph, so the four actions keep one line.
   static const double stackedActionsBelow = 380;
+
+  /// Instagram's side margin of a post's header, text and actions.
+  static const double sideMargin = AppSpaceTokens.s16;
 
   @override
   State<FeedPost> createState() => _FeedPostState();
@@ -225,11 +232,12 @@ class _FeedPostState extends State<FeedPost> {
           if (showDetails && sponsored && widget.ctaLabel != null)
             _cta(context),
           if (showDetails) _actions(context, sponsored),
+          if (showDetails && widget.likedLine != null) _likes(context),
           if (showDetails && widget.price != null) _priceRow(context),
           if (showDetails)
             Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppLayoutTokens.pageMargin,
+                horizontal: FeedPost.sideMargin,
               ),
               child: _caption(context),
             ),
@@ -243,26 +251,26 @@ class _FeedPostState extends State<FeedPost> {
                   minHeight: AppLayoutTokens.touchTarget,
                 ),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppLayoutTokens.pageMargin,
+                  horizontal: FeedPost.sideMargin,
                 ),
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   widget.commentsLabel!,
-                  style: type.caption.copyWith(color: colors.textSecondary),
+                  style: type.body.copyWith(color: colors.textSecondary),
                 ),
               ),
             ),
           if (showDetails)
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppLayoutTokens.pageMargin,
+                FeedPost.sideMargin,
                 0,
-                AppLayoutTokens.pageMargin,
-                AppSpaceTokens.s24,
+                FeedPost.sideMargin,
+                AppSpaceTokens.s28,
               ),
               child: Text(
                 widget.age,
-                style: type.caption.copyWith(color: colors.textSecondary),
+                style: type.micro12.copyWith(color: colors.textSecondary),
               ),
             ),
         ],
@@ -275,10 +283,10 @@ class _FeedPostState extends State<FeedPost> {
     final type = context.appType;
     return Padding(
       padding: const EdgeInsetsDirectional.only(
-        start: AppLayoutTokens.pageMargin,
-        end: AppSpaceTokens.s8,
-        top: AppSpaceTokens.s8,
-        bottom: AppSpaceTokens.s8,
+        start: FeedPost.sideMargin,
+        end: AppSpaceTokens.s4,
+        top: AppSpaceTokens.s6,
+        bottom: AppSpaceTokens.s6,
       ),
       child: Row(
         children: <Widget>[
@@ -286,10 +294,10 @@ class _FeedPostState extends State<FeedPost> {
             name: widget.authorName,
             image: widget.authorImage,
             kind: widget.ring,
-            size: StoryRingSize.s,
+            size: StoryRingSize.post,
             onPressed: widget.onAuthor,
           ),
-          const SizedBox(width: AppSpaceTokens.s12),
+          const SizedBox(width: AppSpaceTokens.s10),
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
@@ -310,7 +318,7 @@ class _FeedPostState extends State<FeedPost> {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: type.caption.copyWith(
+                        style: type.micro12.copyWith(
                           color: colors.textSecondary,
                         ),
                       ),
@@ -435,10 +443,10 @@ class _FeedPostState extends State<FeedPost> {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s8,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s8,
+        AppSpaceTokens.s2,
         AppSpaceTokens.s4,
+        0,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -525,10 +533,10 @@ class _FeedPostState extends State<FeedPost> {
   Widget _inlineActions(BuildContext context, bool sponsored) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s8,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s8,
+        AppSpaceTokens.s2,
         AppSpaceTokens.s4,
+        0,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -576,15 +584,32 @@ class _FeedPostState extends State<FeedPost> {
     );
   }
 
+  Widget _likes(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      FeedPost.sideMargin,
+      AppSpaceTokens.s4,
+      FeedPost.sideMargin,
+      AppSpaceTokens.s4,
+    ),
+    child: Text(
+      widget.likedLine!,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.appType.name.copyWith(
+        color: context.appColors.textPrimary,
+      ),
+    ),
+  );
+
   Widget _priceRow(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppLayoutTokens.pageMargin,
+        FeedPost.sideMargin,
         AppSpaceTokens.s4,
-        AppLayoutTokens.pageMargin,
-        AppSpaceTokens.s12,
+        FeedPost.sideMargin,
+        AppSpaceTokens.s8,
       ),
       child: Wrap(
         spacing: AppSpaceTokens.s8,

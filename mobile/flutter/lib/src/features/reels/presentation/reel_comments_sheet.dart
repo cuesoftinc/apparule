@@ -25,6 +25,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -367,7 +368,8 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                           focusNode: _focus,
                           hint: l10n.reelsCommentsPlaceholder,
                           sendLabel: l10n.reelsCommentsSend,
-                          leading: const <Widget>[AppComposerAvatar()],
+                          outside: const <Widget>[ViewerComposerAvatar()],
+                          sendText: l10n.composerPost,
                           onSend: (_) => unawaited(_send()),
                         ),
                       ],

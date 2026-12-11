@@ -26,6 +26,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
@@ -501,7 +502,8 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
             focusNode: _composerFocus,
             hint: l10n.postAddComment,
             sendLabel: l10n.commentsSendLabel,
-            leading: const <Widget>[AppComposerAvatar()],
+            outside: const <Widget>[ViewerComposerAvatar()],
+            sendText: l10n.composerPost,
             onSend: (_) => unawaited(_send()),
           ),
         ],

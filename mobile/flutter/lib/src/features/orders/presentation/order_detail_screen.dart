@@ -1511,7 +1511,7 @@ class _ComposerState extends ConsumerState<_Composer> {
           hint: l10n.orderThreadHint(counterparty),
           sendLabel: l10n.orderThreadSendLabel,
           hasAttachment: _staged.isNotEmpty,
-          leading: <Widget>[
+          trailing: <Widget>[
             AppComposerAction(
               icon: AppIcons.image,
               label: l10n.chatAttachLibrary,

@@ -297,6 +297,47 @@
     }
   }
 
+  /* Instagram's field grey: the composers' pill and the tonal button. */
+  .ap-field-fill {
+    background: var(--ap-bg-ground);
+  }
+  [data-theme="dark"] .ap-field-fill {
+    background: var(--ap-bg-raised);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .ap-field-fill {
+      background: var(--ap-bg-raised);
+    }
+  }
+  /* The composer pill is that grey over the glass: blur and saturation stay,
+     with no rim and no shadow. */
+  .ap-glass-field {
+    border-color: transparent;
+    box-shadow: none;
+    background: var(--ap-bg-ground);
+  }
+  [data-theme="dark"] .ap-glass-field {
+    background: var(--ap-bg-raised);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .ap-glass-field {
+      background: var(--ap-bg-raised);
+    }
+  }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .ap-glass-field {
+      background: color-mix(in srgb, var(--ap-bg-ground) 82%, transparent);
+    }
+    [data-theme="dark"] .ap-glass-field {
+      background: color-mix(in srgb, var(--ap-bg-raised) 82%, transparent);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .ap-glass-field {
+        background: color-mix(in srgb, var(--ap-bg-raised) 82%, transparent);
+      }
+    }
+  }
+
   /* Where a bar docks. fixed: the screen's foot; absolute: the foot of its
      positioned parent; sticky: held above the foot of its scroller; inline:
      in the flow with the bar margins. */

@@ -953,7 +953,7 @@
   "chatStatusRequestSent": "Demande envoyée",
   "chatToday": "Aujourd’hui",
   "chatYesterday": "Hier",
-  "chatComposerHint": "Message",
+  "chatComposerHint": "Message…",
   "chatComposerRemoved": "Vous ne faites plus partie de ce groupe",
   "chatComposerBlocked": "Vous ne pouvez pas écrire à ce compte",
   "chatLoadFailedTitle": "Impossible de charger les nouveaux messages",

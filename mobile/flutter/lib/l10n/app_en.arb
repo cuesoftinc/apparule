@@ -2585,7 +2585,7 @@
   "@chatYesterday": {
     "description": "Date divider."
   },
-  "chatComposerHint": "Message",
+  "chatComposerHint": "Message…",
   "@chatComposerHint": {
     "description": "Composer hint."
   },

@@ -2,8 +2,9 @@
 
 // Phone chrome (< 744 px): the tab items of the floating glass bar (Home ·
 // Discover · Measure · Reels · You; the bar itself is ui/TabBar) and the Home
-// header (create plus, wordmark centred, notifications heart and messages),
-// which slides away on scroll down and returns on scroll up.
+// header (the wordmark at the left; create plus, notifications heart and
+// messages at the right), which slides away on scroll down and returns on
+// scroll up.
 import { Pressable } from "@/components/ui/Pressable";
 import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import type { TabBarItemSpec } from "@/components/ui/TabBar";
@@ -71,7 +72,7 @@ export function phoneTabItems({
   return items.filter((item) => reels || item.key !== "reels");
 }
 
-/** Home header (R16): create plus left, wordmark centred, heart and messages right. */
+/** Home header (R16): the wordmark left; create plus, heart and messages right. */
 export function PhoneHomeHeader({
   onCreate,
   unread,
@@ -88,9 +89,10 @@ export function PhoneHomeHeader({
   return (
     <header
       {...barProps}
-      className="ap-glass-top sticky top-0 z-10 grid h-top-bar grid-cols-[88px_1fr_88px] items-center px-3 md:hidden"
+      className="ap-glass-top sticky top-0 z-10 flex h-top-bar items-center justify-between ps-4 pe-2 md:hidden"
     >
-      <div className="flex">
+      <BrandWordmark className="block h-7 w-auto" />
+      <div className="flex justify-end">
         <Pressable
           type="button"
           aria-label={t("Create")}
@@ -100,9 +102,6 @@ export function PhoneHomeHeader({
         >
           <Plus size={24} />
         </Pressable>
-      </div>
-      <BrandWordmark className="mx-auto block h-6 w-auto" />
-      <div className="flex justify-end">
         <Link
           href="/dashboard/notifications"
           prefetch={false}

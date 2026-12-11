@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 /// The Figma `Story Ring` Kind axis (276:910).
 enum StoryRingKind { unseen, seen, live, ownAdd }
 
-/// The Figma `Story Ring` Size axis: L 72, S 44, and XL 86 for a profile
-/// header (Instagram's avatar).
+/// The Figma `Story Ring` Size axis: L 72, S 44, XL 86 for a profile header
+/// (Instagram's avatar) and Post 40 for a feed post's header (a 32 photo in
+/// its ring).
 enum StoryRingSize {
   xl(86, 74),
   l(72, 60),
-  s(44, 24);
+  s(44, 24),
+  post(40, 32);
 
   const StoryRingSize(this.box, this.photo);
 
@@ -96,7 +98,11 @@ class StoryRing extends StatelessWidget {
                   child: ExcludeSemantics(
                     child: Avatar(
                       name: name,
-                      size: large ? AvatarSize.s56 : AvatarSize.xs,
+                      size: switch (size) {
+                        StoryRingSize.post => AvatarSize.s32,
+                        StoryRingSize.s => AvatarSize.xs,
+                        _ => AvatarSize.s56,
+                      },
                     ),
                   ),
                 ),
@@ -123,7 +129,7 @@ class StoryRing extends StatelessWidget {
                 ),
               ),
             ),
-          if (kind == StoryRingKind.live && large)
+          if (kind == StoryRingKind.live && large && size != StoryRingSize.post)
             const Positioned(bottom: 0, child: LiveBadge()),
         ],
       ),

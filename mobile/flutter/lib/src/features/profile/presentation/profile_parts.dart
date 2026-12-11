@@ -25,7 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// The loading drawing of a profile: the loaded layout's geometry (86 px
-/// avatar and three stats, name, bio and two 44 px buttons, the 48 px tab
+/// avatar and three stats, name, bio and two 40 px buttons, the 48 px tab
 /// strip, then the tile grid).
 class ProfileHeaderSkeleton extends StatelessWidget {
   const ProfileHeaderSkeleton({this.shortcuts = false, super.key});
@@ -186,9 +186,9 @@ class ProfileHeaderBlockSkeleton extends StatelessWidget {
           SizedBox(height: AppLayoutTokens.blockGap),
           Row(
             children: <Widget>[
-              Expanded(child: Skeleton.block(width: 0, height: 44)),
+              Expanded(child: Skeleton.block(width: 0, height: 40)),
               SizedBox(width: AppLayoutTokens.itemGap),
-              Expanded(child: Skeleton.block(width: 0, height: 44)),
+              Expanded(child: Skeleton.block(width: 0, height: 40)),
             ],
           ),
         ],

@@ -3,7 +3,8 @@
 // ProfileHeader — Figma "Profile Header" (528:4038): the 72px Story Ring
 // avatar with three stats (Looks, Followers, Following) 20px beside it, the
 // name, a one-line bio, a meta line (city · Made to Measure · lead time) and
-// two 44px buttons. Own: Edit Profile and Share Profile, the avatar with its
+// two 36px grey buttons. The stats are semibold 16 over 13, the bio runs to
+// three lines. Own: Edit Profile and Share Profile, the avatar with its
 // add badge. Another account: Follow (or Following) and Message, the avatar
 // ringed while it has a story. No primary draws the secondary button alone
 // (a shopper has nothing to follow). From 744 (the web page) the avatar
@@ -57,8 +58,8 @@ function ActionButton({ action }: { action: ProfileAction }) {
   const accent = action.tone === "accent";
   return (
     <Button
-      kind={accent ? "primary" : "secondary"}
-      size="md"
+      kind={accent ? "primary" : "tonal"}
+      size="sm"
       type="button"
       onClick={action.onClick}
       disabled={action.disabled}
@@ -73,10 +74,12 @@ function ActionButton({ action }: { action: ProfileAction }) {
 function StatBody({ stat }: { stat: ProfileStat }) {
   return (
     <>
-      <span className="tnum font-display text-body-lg font-bold leading-5 text-text">
+      <span className="tnum font-display text-body-lg font-semibold leading-5 text-text">
         {formatCount(stat.figure)}
       </span>
-      <span className="text-micro text-text-2 md:text-body">{stat.label}</span>
+      <span className="text-caption text-text-2 md:text-body">
+        {stat.label}
+      </span>
     </>
   );
 }
@@ -158,7 +161,7 @@ export function ProfileHeader({
           {badges}
         </div>
         {bio ? (
-          <p className="truncate text-body leading-[21px] text-text md:whitespace-normal">
+          <p className="line-clamp-3 text-body leading-[21px] text-text">
             {bio}
           </p>
         ) : null}
@@ -204,8 +207,8 @@ export function ProfileHeaderSkeleton({ className }: { className?: string }) {
         <SkeletonBlock className="h-3.5 w-64 max-w-full rounded-card" />
       </div>
       <div className="flex gap-2 md:col-start-2 md:row-start-3">
-        <SkeletonBlock className="h-11 flex-1 rounded-card md:w-40 md:flex-none" />
-        <SkeletonBlock className="h-11 flex-1 rounded-card md:w-40 md:flex-none" />
+        <SkeletonBlock className="h-9 flex-1 rounded-card md:w-40 md:flex-none" />
+        <SkeletonBlock className="h-9 flex-1 rounded-card md:w-40 md:flex-none" />
       </div>
     </div>
   );
