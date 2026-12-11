@@ -31,7 +31,7 @@ const saved = new Map<
   { conversation: Conversation; messages: ChatMessage[] }
 >();
 
-export type SendState = "sending" | "sent" | "failed";
+export type SendState = "sending" | "starting" | "sent" | "failed";
 export type SendResult = "sent" | "failed" | "request_pending";
 
 export interface ChatEntry {
@@ -48,7 +48,7 @@ interface Pending {
   previews: string[];
   reply_to_id: string | null;
   created_at: string;
-  state: "sending" | "failed";
+  state: "sending" | "starting" | "failed";
 }
 
 function refreshInbox() {
@@ -209,7 +209,15 @@ export function useConversation(id: string, viewerId: string | null) {
       try {
         const photos = entry.files.length > 0;
         const mediaIds = photos
-          ? await messagesRepo.uploadPhotos(id, entry.files)
+          ? await messagesRepo.uploadPhotos(id, entry.files, () =>
+              setPending((prev) =>
+                prev.map((p) =>
+                  p.key === entry.key
+                    ? { ...p, state: "starting" as const }
+                    : p,
+                ),
+              ),
+            )
           : [];
         const sent = await messagesRepo.send(
           id,

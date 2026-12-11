@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { ImagePlus, X } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
+import { SafetyStartingLine } from "@/components/ui/SafetyStartingLine";
 import { Switch } from "@/components/ui/Switch";
 import { usePressKit } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
@@ -145,6 +146,9 @@ export function KitForm({
           {t("webKitAddImage")}
         </Button>
       </div>
+      {kit.safetyStarting ? (
+        <SafetyStartingLine className="px-page pt-2 text-caption text-text-2" />
+      ) : null}
       <GroupTitle>{t("Lookbook")}</GroupTitle>
       {pageFailed ? (
         <div className="px-4 pb-2">

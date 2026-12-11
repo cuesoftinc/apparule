@@ -104,8 +104,11 @@ export const pressRepo = {
       method: "DELETE",
     }),
   /** A kit picture goes up as an `event_cover` upload. */
-  uploadPicture: (image: File) =>
-    postsRepo.uploadMedia(image, { kind: "event_cover" }),
+  uploadPicture: (image: File, onSafetyCheckStarting?: () => void) =>
+    postsRepo.uploadMedia(image, {
+      kind: "event_cover",
+      onSafetyCheckStarting,
+    }),
 };
 
 export const buyerRepo = {

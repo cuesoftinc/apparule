@@ -68,8 +68,16 @@ export const modelsRepo = {
     }),
 
   /** A portfolio picture goes up as an `event_cover` upload. */
-  uploadPicture: (image: File, onProgress?: (fraction: number) => void) =>
-    postsRepo.uploadMedia(image, { kind: "event_cover", onProgress }),
+  uploadPicture: (
+    image: File,
+    onProgress?: (fraction: number) => void,
+    onSafetyCheckStarting?: () => void,
+  ) =>
+    postsRepo.uploadMedia(image, {
+      kind: "event_cover",
+      onProgress,
+      onSafetyCheckStarting,
+    }),
 
   /** POST /models/{username}/bookings (Idempotency-Key). */
   book: (username: string, body: BookingWrite, key = idempotencyKey()) =>
