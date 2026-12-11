@@ -1,29 +1,29 @@
 import clsx from "clsx";
 
-// Type roles of the landing (Figma text styles), Phone, Tablet and Desktop.
-// Phone sizes are the phone frame's own (Display 36 and 26 headings, Body 14
-// lead); Desktop is the desktop frame's (Landing Hero 64, Landing Section 40,
-// Landing Lead 18). Tablet sits between. A role carries no text colour: `ty`
+// Type roles of the landing, Phone, Tablet and Desktop (R127: weights 600 on
+// headings and buttons, display line height 1.06 to 1.11 from 40 px up,
+// tracking tighter as the size grows, as Apple steps it). Tablet sits between. A role carries no text colour: `ty`
 // adds the role's own ink or the one the caller names, so an element never
 // holds two text-colour utilities.
 export const TYPE = {
-  eyebrow: "font-ln-body text-[12px] leading-4 font-semibold",
-  hero: "font-ln-display font-bold text-[36px] leading-[42px] min-[744px]:text-[52px] min-[744px]:leading-[58px] lg:text-[64px] lg:leading-[68px]",
+  eyebrow: "font-ln-body text-[12px] leading-4 font-semibold tracking-[0.02em]",
+  hero: "font-ln-display font-semibold tracking-[-0.012em] text-[36px] leading-[40px] min-[744px]:text-[52px] min-[744px]:leading-[56px] min-[744px]:tracking-[-0.018em] lg:text-[64px] lg:leading-[68px] lg:tracking-[-0.022em]",
   section:
-    "font-ln-display font-bold text-[26px] leading-8 min-[744px]:text-[34px] min-[744px]:leading-10 lg:text-[40px] lg:leading-[46px]",
-  lead: "font-ln-body font-normal text-[14px] leading-[21px] min-[744px]:text-base min-[744px]:leading-6 lg:text-[18px] lg:leading-7",
-  heading: "font-ln-display font-medium text-[18px] leading-[22px]",
+    "font-ln-display font-semibold tracking-[-0.01em] text-[26px] leading-8 min-[744px]:text-[34px] min-[744px]:leading-10 min-[744px]:tracking-[-0.015em] lg:text-[40px] lg:leading-[46px] lg:tracking-[-0.02em]",
+  lead: "font-ln-body font-normal text-[15px] leading-[22px] min-[744px]:text-[17px] min-[744px]:leading-[26px] lg:text-[19px] lg:leading-[30px]",
+  heading:
+    "font-ln-display font-semibold tracking-[-0.005em] text-[18px] leading-[22px]",
   body: "font-ln-body font-normal text-[14px] leading-[21px]",
   bodyPrimary: "font-ln-body font-normal text-[14px] leading-[21px]",
   bodyStrong: "font-ln-body font-semibold text-[14px] leading-5",
   caption: "font-ln-body font-normal text-[12px] leading-4",
   captionPrimary: "font-ln-body font-normal text-[12px] leading-4",
   label: "font-ln-body font-semibold text-[12px] leading-4",
-  button: "font-ln-body font-bold text-[15px] leading-5",
+  button: "font-ln-body font-semibold text-[15px] leading-5",
   code: "font-ln-mono font-normal text-[13px] leading-5",
-  name: "font-ln-display font-bold text-[14px] leading-5",
+  name: "font-ln-display font-semibold text-[14px] leading-5",
   price:
-    "font-ln-display font-bold text-base leading-5 [font-variant-numeric:tabular-nums]",
+    "font-ln-display font-semibold text-base leading-5 [font-variant-numeric:tabular-nums]",
   count:
     "font-ln-display font-medium text-[14px] leading-5 text-center [font-variant-numeric:tabular-nums]",
   money: "font-ln-display font-medium text-[18px] leading-[22px]",

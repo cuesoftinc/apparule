@@ -2,14 +2,7 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
-import {
-  CONTROL,
-  EDGE,
-  INK,
-  MEASURE,
-  STATE,
-  ty,
-} from "./landing-type";
+import { CONTROL, EDGE, INK, MEASURE, STATE, ty } from "./landing-type";
 import { Counter } from "./motion/Counter";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
@@ -136,7 +129,7 @@ export function LandingButton({
       href={href}
       data-variant={variant}
       className={clsx(
-        "inline-flex min-w-11 items-center justify-center gap-2 rounded-xl px-5",
+        "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button) px-5",
         size === "nav" ? "h-[40px]" : "h-[52px]",
         ty("button"),
         CONTROL,
@@ -214,7 +207,8 @@ export function SectionHeader({
 
 // ---- Cards -----------------------------------------------------------------
 
-const CARD = "overflow-hidden rounded-2xl border border-ln-line bg-ln-surface";
+const CARD =
+  "overflow-hidden rounded-(--ap-radius-xl) border border-ln-line bg-ln-surface";
 
 /**
  * Story Ring, Unseen, size S (Figma Story Ring 276:892): a 44 px target, a
@@ -271,7 +265,7 @@ export function FeedPost({
   eager?: boolean;
   sizes: string;
   className?: string;
-  /** Header and picture only, as the hero shows the post. */
+  /** Header and picture only, as the hero shows the post: the picture takes the height the card is given. */
   peek?: boolean;
   /** Spans more than one grid row (checked by the grid test). */
   span?: boolean;
@@ -300,7 +294,9 @@ export function FeedPost({
       <div
         className={clsx(
           "w-full overflow-hidden",
-          peek ? "aspect-[320/334]" : "aspect-[393/491.25]",
+          peek
+            ? "relative min-h-40 flex-1 min-[744px]:min-h-48"
+            : "aspect-[393/491.25]",
         )}
       >
         <LandingImage
@@ -308,7 +304,7 @@ export function FeedPost({
           alt={post.alt}
           sizes={sizes}
           eager={eager}
-          className="size-full object-cover"
+          className={clsx("size-full object-cover", peek && "absolute inset-0")}
           position={post.position}
         />
       </div>
@@ -493,7 +489,7 @@ export function FeatureCard({
   );
 }
 
-/** Content column of every section: 1200 px, 16 px gutter on phones, 32 from tablets. */
+/** Content column of every section: 1200 px, 20 px page margin on phones (R127), 32 from tablets. */
 export function Container({
   children,
   className,
@@ -504,7 +500,7 @@ export function Container({
   return (
     <div
       className={clsx(
-        "mx-auto w-full max-w-[1264px] px-4 min-[744px]:px-8",
+        "mx-auto w-full max-w-[1264px] px-5 min-[744px]:px-8",
         className,
       )}
     >
@@ -532,6 +528,7 @@ export function Section({
   tint = false,
   padding = true,
   screen = false,
+  fill = false,
   labelledBy,
   children,
   className,
@@ -544,6 +541,8 @@ export function Section({
   padding?: boolean;
   /** At least one screen tall, content centred. */
   screen?: boolean;
+  /** The content takes the section's whole height (a hero whose art fills what the copy leaves). */
+  fill?: boolean;
   labelledBy?: string;
   children: ReactNode;
   className?: string;
@@ -571,7 +570,9 @@ export function Section({
       <div className="ln-backdrop" aria-hidden="true">
         <Parallax amplitude={90} className="ln-glow" />
       </div>
-      <Container>{children}</Container>
+      <Container className={fill ? "flex min-h-0 flex-1 flex-col" : undefined}>
+        {children}
+      </Container>
     </Reveal>
   );
 }

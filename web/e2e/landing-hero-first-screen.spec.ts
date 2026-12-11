@@ -126,11 +126,10 @@ function alpha(colour: string): number {
 }
 
 // The breathing room above and below the hero's content: the --ap-space-24
-// spacing token from 744 px (read from the page, the token the hero's padding
-// uses), the phone section padding (2.5rem) below.
+// spacing token at every width (read from the page, the token the hero's
+// padding uses).
 const ROOM_TOKEN = "--ap-space-24";
-const roomPx = (width: number, rootPx: number, tokenPx: number) =>
-  width < 744 ? 2.5 * rootPx : tokenPx;
+const roomPx = (_width: number, _rootPx: number, tokenPx: number) => tokenPx;
 
 async function measureFirstScreen(
   browser: Browser,
@@ -393,7 +392,7 @@ for (const view of HYDRATION_VIEWS) {
   });
 }
 
-test("1440x900: scrolled over the hero the nav is the surface at 85% over a blur, past it the surface and a hairline", async ({
+test("1440x900: scrolled, over the hero and past it, the nav is the floating glass: the ground at 80% over a blur and a saturation lift, a hairline at its foot", async ({
   browser,
   baseURL,
 }) => {
@@ -420,11 +419,15 @@ test("1440x900: scrolled over the hero the nav is the surface at 85% over a blur
     });
     expect(
       alpha(veil.bg),
-      `${theme}: the veil is 85% (${veil.bg})`,
-    ).toBeCloseTo(0.85, 2);
+      `${theme}: the veil is 80% (${veil.bg})`,
+    ).toBeCloseTo(0.8, 2);
     expect(veil.filter, `${theme}: the veil blurs what is under it`).toContain(
       "blur",
     );
+    expect(
+      veil.filter,
+      `${theme}: the veil lifts the saturation of what is under it`,
+    ).toContain("saturate");
     await page.evaluate(() => {
       const hero = document.getElementById("top")!;
       window.scrollTo(
@@ -436,16 +439,25 @@ test("1440x900: scrolled over the hero the nav is the surface at 85% over a blur
     await page.waitForTimeout(350);
     const past = await nav.evaluate((el) => {
       const cs = getComputedStyle(el);
-      return { bg: cs.backgroundColor, line: cs.borderBottomColor };
+      return {
+        bg: cs.backgroundColor,
+        line: cs.borderBottomColor,
+        filter:
+          cs.backdropFilter || cs.getPropertyValue("-webkit-backdrop-filter"),
+      };
     });
     expect(
       alpha(past.bg),
-      `${theme}: past the hero the bar is the surface (${past.bg})`,
-    ).toBe(1);
+      `${theme}: past the hero the bar is still glass (${past.bg})`,
+    ).toBeCloseTo(0.8, 2);
+    expect(
+      past.filter,
+      `${theme}: past the hero the bar still blurs what is under it`,
+    ).toContain("blur");
     expect(
       alpha(past.line),
       `${theme}: past the hero the bar carries its hairline`,
-    ).toBe(1);
+    ).toBeGreaterThan(0);
     read += 1;
     await context.close();
   }

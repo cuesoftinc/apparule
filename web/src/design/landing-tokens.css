@@ -83,7 +83,7 @@
   /* grid (§1.1): columns, gutter and the side margin of the content */
   --ln-cols: 4;
   --ln-gutter: 16px;
-  --ln-margin: 16px;
+  --ln-margin: 20px;
   /* rhythm (§1.2) */
   --ln-section-y: 88px;
   --ln-header-gap: 40px;
@@ -98,7 +98,7 @@
   /* shapes (§1.4) */
   --ln-radius-card: 20px;
   --ln-radius-film: 24px;
-  --ln-radius-button: 12px;
+  --ln-radius-button: 999px;
   /* devices (§1.7): frame widths; the height follows the bezel */
   --ln-device-single: 260px;
   --ln-device-pair: 260px;
