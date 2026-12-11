@@ -86,6 +86,14 @@ func (s *Services) legacyPrice(ctx context.Context, p *Principal, cents int64) (
 	return &cents, code, nil
 }
 
+// hlsURL is the API-served playlist URL of a master key, when the API serves playlists.
+func (s *Services) hlsURL(key string) (string, bool) {
+	if s.HLS == nil {
+		return "", false
+	}
+	return s.HLS.ManifestURL(key)
+}
+
 // signReels signs the poster and playback URLs a read left as keys.
 func (s *Services) signReels(ctx context.Context, reels []model.Reel) {
 	sign := s.mediaURL(ctx)
@@ -95,7 +103,9 @@ func (s *Services) signReels(ctx context.Context, reels []model.Reel) {
 			v.Playback.PosterURL = sign(v.PosterKey)
 		}
 		if v.ManifestKey != "" {
-			if u, err := s.Store.SignedURL(ctx, v.ManifestKey, manifestTTL); err == nil {
+			if u, ok := s.hlsURL(v.ManifestKey); ok {
+				v.Playback.ManifestURL = u
+			} else if u, err := s.Store.SignedURL(ctx, v.ManifestKey, manifestTTL); err == nil {
 				v.Playback.ManifestURL = u
 			}
 		}
