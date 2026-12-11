@@ -66,8 +66,7 @@ void main() {
           child: screenFrame(const ComposerScreen()),
         ),
         GoldenTestScenario(
-          name:
-              'ready — 3 tiles, caption, suggested audience and tags, Post armed',
+          name: 'ready — suggested audience and tags, Post armed',
           child: screenFrame(
             const ComposerScreen(initialMedia: media, initialCaption: caption),
           ),
