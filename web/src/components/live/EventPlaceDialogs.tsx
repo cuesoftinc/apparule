@@ -6,6 +6,10 @@ import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useState } from "react";
 import { TextField } from "@/components/ui/FormFields";
+import { FormRow } from "@/components/ui/FormRow";
+import { Select } from "@/components/ui/Select";
+import { useCountries } from "@/controllers/use-countries";
+import { countryOf, countryOptions } from "@/models/entities/reference";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/Switch";
@@ -40,17 +44,19 @@ function PlaceForm({
 }) {
   const t = useT();
   const [online, setOnline] = useState(initial.online);
+  const countries = useCountries();
   const [venue, setVenue] = useState(initial.venue);
+  // A country saved by name (older events) reads as its code.
+  const country = countryOf(countries, venue.country)?.code ?? venue.country;
   // A venue needs its name, city and country, as the API does.
   const ready =
-    online ||
-    [venue.name, venue.city, venue.country].every((v) => v.trim() !== "");
+    online || [venue.name, venue.city, country].every((v) => v.trim() !== "");
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) onApply({ online, venue });
+        if (ready) onApply({ online, venue: { ...venue, country } });
       }}
     >
       <div className="flex items-center justify-between gap-3 py-1">
@@ -74,11 +80,16 @@ function PlaceForm({
             value={venue.city}
             onChange={(e) => setVenue({ ...venue, city: e.target.value })}
           />
-          <TextField
-            label={t("Country")}
-            value={venue.country}
-            onChange={(e) => setVenue({ ...venue, country: e.target.value })}
-          />
+          <FormRow label={t("Country")}>
+            <Select
+              aria-label={t("Country")}
+              options={countryOptions(countries, country)}
+              value={country || undefined}
+              onValueChange={(code) => setVenue({ ...venue, country: code })}
+              placeholder={t("Select your country")}
+              disabled={countries === null}
+            />
+          </FormRow>
         </>
       )}
       <Button type="submit" className="mt-2 w-full" disabled={!ready}>
