@@ -8,6 +8,7 @@
 // display none. The check can fail: a video that shows its controls, or that
 // has lost the class, is seen by it. The page is also scanned for any native
 // select, datalist, date, time or date-time control.
+import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { RUNWAY_EVENTS } from "../src/components/landing/runway-events";
@@ -20,6 +21,19 @@ const VIEWS = WIDTHS.filter((view) =>
 const SHOWS = RUNWAY_EVENTS.map((e) => e.id);
 const FIRST = SHOWS[0];
 const HIDE_BADGE = "nextjs-portal{display:none !important}";
+
+// The walks are 4 to 6 MB each; WebKit on Linux crashes decoding them, and this spec reads controls, not footage. Every walk file is answered with a 10 s clip of the same two containers, so the page runs its own live path (fetch, blob, seek, draw) on every engine.
+const WALK_FILES = /\/events\/[^/]+\.(webm|mp4)$/;
+async function tinyWalks(page: Page) {
+  await page.route(WALK_FILES, (route) => {
+    const webm = route.request().url().endsWith(".webm");
+    return route.fulfill({
+      path: path.join(__dirname, "fixtures", webm ? "walk.webm" : "walk.mp4"),
+      contentType: webm ? "video/webm" : "video/mp4",
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+}
 
 /** Every video tag of an HTML string, with its attributes. */
 function videoTags(html: string): string[] {
@@ -118,6 +132,7 @@ async function openLive(
 ) {
   const context = await browser.newContext(viewOptions(baseURL, view));
   const page = await context.newPage();
+  await tinyWalks(page);
   await page.goto("/");
   await page.addStyleTag({ content: HIDE_BADGE });
   await page.locator("[data-events]").waitFor();

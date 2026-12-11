@@ -5,7 +5,8 @@
 // fingerprint; any moved, resized or recoloured paint changes it. Digits and
 // relative-time words are masked so the seed's "2h ago" does not drift it,
 // and every run of digits is drawn as one "0" before the boxes are read, so
-// a stamp relative to the clock ("9 Dec 2026, 03:20") keeps its width.
+// a stamp relative to the clock ("9 Dec 2026, 03:20") keeps its width; its
+// month name is masked, so the baseline holds in every month.
 import type { Page } from "@playwright/test";
 
 export const fingerprint = (page: Page) =>
@@ -29,6 +30,8 @@ export const fingerprint = (page: Page) =>
           /\b(second|minute|hour|day|week|month|year)s?\b|\b#\s?(s|m|h|d|w|mo|y)\b/g,
           "T",
         )
+        // a stamp taken from the clock ("# Oct #") reads the month of the day the run is on
+        .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, "M")
         .slice(0, 48);
     const lines: string[] = [];
     for (const el of Array.from(document.body.querySelectorAll("*"))) {

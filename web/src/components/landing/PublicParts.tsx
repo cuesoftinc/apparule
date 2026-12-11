@@ -4,15 +4,12 @@ import { CheckMark, Glyph } from "./landing-glyphs";
 import { FOCUS, INK, MOTION, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import type { PublicFact, PublicLink } from "./public-pages-content";
-import { IconWrap, type IconName } from "./parts";
+import { IconWrap, unorphan, type IconName } from "./parts";
 
 // Wrapped text of the public pages never leaves one word alone on its last line.
 export const PROSE = "text-pretty";
 
-/** Binds a line's last two words, so its last line never holds one word where text-pretty still leaves one. */
-export function unorphan(text: string): string {
-  return text.replace(/\s+(\S+)\s*$/, "\u00a0$1");
-}
+export { unorphan };
 // A title is one or two short lines: balanced, its last line never holds one word, whatever the font metrics.
 const TITLE = "text-balance";
 

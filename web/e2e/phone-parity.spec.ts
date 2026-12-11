@@ -14,6 +14,10 @@
 // Home, Discover, Measure, Reels, You, and the header's heart and messages.
 // Rewritten 10 Dec 2026 for the web component standard (R86 to R90): outline
 // secondaries, compact 44 and 36 px buttons, 14 px button text, boxed fields.
+// Rewritten 11 Dec 2026 on Linux, where CI runs: the 10 Dec baseline had text
+// 2 to 6 px narrower than CI draws, so every key failed in CI and three pages
+// wrapped a line differently. Only widths, x positions and those wraps
+// changed; the clock's month name is now masked.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";

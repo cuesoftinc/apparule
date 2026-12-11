@@ -123,7 +123,7 @@ test.describe("Landing — navigation and calls to action", () => {
     await expect(nav).toHaveAttribute("data-state", "top");
   });
 
-  test("Get the App scrolls to the badges; Join as a Designer goes to /signin; badges are pictures until a listing exists", async ({
+  test("Get the App scrolls to the badges; Join as a Designer goes to /signin; a badge is a picture until its listing exists", async ({
     page,
   }) => {
     await open(page);
@@ -132,12 +132,22 @@ test.describe("Landing — navigation and calls to action", () => {
       .getByRole("link", { name: "Get the App" })
       .click();
     await expect(page.locator("#get-the-app")).toBeInViewport();
-    // no store listing yet: a badge is not a control
+    // Google Play is listed (STORE_URLS), so its badge is a link to the listing
+    await expect(
+      page.getByRole("link", { name: "Get it on Google Play" }),
+    ).toHaveCount(2);
+    await expect(
+      page.getByRole("link", { name: "Get it on Google Play" }).first(),
+    ).toHaveAttribute(
+      "href",
+      "https://play.google.com/store/apps/details?id=io.cuesoft.apparule",
+    );
+    // the App Store has no listing yet: its badge is not a control
     await expect(
       page.getByRole("img", { name: "Download on the App Store" }),
     ).toHaveCount(2);
     await expect(
-      page.getByRole("link", { name: /App Store|Google Play/ }),
+      page.getByRole("link", { name: "Download on the App Store" }),
     ).toHaveCount(0);
     await page.goto("/");
     await page.getByRole("link", { name: "Join as a Designer" }).click();
