@@ -66,13 +66,13 @@ describe("AgeStep", () => {
 
   it("an adult answer owes the body step; a teen answer does not", async () => {
     setAgeBand.mockResolvedValue({ id: "acc-1", age_band: "18_plus" });
-    const adult = render(<AgeStep />);
+    const view = render(<AgeStep />);
     await userEvent.click(
       screen.getByRole("radio", { name: /I am 18 or older/ }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(window.sessionStorage.getItem("apparule.body-step")).toBe("acc-1");
-    adult.unmount();
+    view.unmount();
 
     window.sessionStorage.clear();
     setAgeBand.mockResolvedValue({ id: "acc-2", age_band: "13_17" });
