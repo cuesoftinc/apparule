@@ -196,6 +196,54 @@ func TestBackfillQueuesEveryPublishedPhotoPostOnceAndNothingElse(t *testing.T) {
 	}
 }
 
+func TestBackfillRequeuesOpenGarmentsOnlyWhenAsked(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	lost := e.garmentPost(t, ada, "Request the worker dropped")
+	done := e.garmentPost(t, ada, "Already converted")
+	first := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(first) != 2 {
+		t.Fatalf("two posts queued %d", len(first))
+	}
+	oldJob := map[string]string{}
+	for _, g := range first {
+		oldJob[g["post_id"].(string)] = g["job_id"].(string)
+	}
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, oldJob[done], garmentReady(done, oldJob[done]), e.s.OnGarmentResult)
+
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.outbox(t, kafka.EventTryOnGarmentRequested); len(got) != 0 {
+		t.Fatalf("a backfill that was not asked to requeue queued %d", len(got))
+	}
+
+	e.s.Config.TryOn.RequeueGarments = true
+	defer func() { e.s.Config.TryOn.RequeueGarments = false }()
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(got) != 1 || got[0]["post_id"] != lost || got[0]["job_id"] == oldJob[lost] {
+		t.Fatalf("requeue sent %v, want one new job for %s", got, lost)
+	}
+	newJob := got[0]["job_id"].(string)
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'queued' AND job_id = $2`, lost, newJob); n != 1 {
+		t.Fatalf("the row does not hold the new job: %d", n)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'ready'`, done); n != 1 {
+		t.Fatalf("a ready garment was touched: %d", n)
+	}
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, oldJob[lost], garmentReady(lost, oldJob[lost]), e.s.OnGarmentResult)
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'queued'`, lost); n != 1 {
+		t.Fatalf("the dropped job's late result changed the row: %d", n)
+	}
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, newJob, garmentReady(lost, newJob), e.s.OnGarmentResult)
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'ready'`, lost); n != 1 {
+		t.Fatalf("the new job's result did not finish the row: %d", n)
+	}
+}
+
 func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) {
 	e := srSetup(t)
 	ada, viewer := e.designer(t, "ada"), e.user(t, "viewer")

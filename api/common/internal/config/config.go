@@ -338,6 +338,8 @@ type TryOn struct {
 	RendersPerDay          int
 	RendersPerPostHour     int
 	RendersPerPortraitHour int
+	// RequeueGarments is GARMENT3D_BACKFILL_REQUEUE=queued: the garment3d_backfill job also queues again every post whose garment is still queued or processing, for requests the worker never answered.
+	RequeueGarments bool
 }
 
 // Stripe is the Stripe account behind ad payments in the currencies Paystack
@@ -495,6 +497,7 @@ func Load() (*Config, error) {
 			RendersPerDay:          atoi(os.Getenv("TRYON_RENDERS_PER_DAY"), 20),
 			RendersPerPostHour:     atoi(os.Getenv("TRYON_RENDERS_PER_POST_HOUR"), 5),
 			RendersPerPortraitHour: atoi(os.Getenv("TRYON_RENDERS_PER_PORTRAIT_HOUR"), 3),
+			RequeueGarments:        strings.TrimSpace(os.Getenv("GARMENT3D_BACKFILL_REQUEUE")) == "queued",
 		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5
