@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-11
+
 ### Fixed
 
 - Reels finish processing in production; every release deploys the media service.
