@@ -17,6 +17,9 @@ export interface PopoverProps {
   align?: "start" | "center" | "end";
   /** Test/gallery hook. */
   defaultOpen?: boolean;
+  /** Controlled: the caller closes it when a row is chosen. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function Popover({
@@ -25,9 +28,15 @@ export function Popover({
   side = "bottom",
   align = "end",
   defaultOpen,
+  open,
+  onOpenChange,
 }: PopoverProps) {
   return (
-    <RadixPopover.Root defaultOpen={defaultOpen}>
+    <RadixPopover.Root
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       <RadixPopover.Portal>
         <RadixPopover.Content
