@@ -16,9 +16,6 @@ class InMemoryPersistenceService extends PersistenceService {
     side: null,
   );
 
-  /// The request stepper's draft, kept in memory.
-  String? requestDraft;
-
   /// Seed-fake engagement overlay slots — in-memory so the default
   /// `PostRepositoryFake` (persistence seam bound in di.dart) never
   /// touches SharedPreferences in golden scenarios.
@@ -48,17 +45,7 @@ class InMemoryPersistenceService extends PersistenceService {
   Future<void> clearSessionToken() async {
     sessionToken = null;
     await clearCaptureDraft();
-    await clearRequestDraft();
   }
-
-  @override
-  Future<String?> readRequestDraft() async => requestDraft;
-
-  @override
-  Future<void> writeRequestDraft(String json) async => requestDraft = json;
-
-  @override
-  Future<void> clearRequestDraft() async => requestDraft = null;
 
   @override
   Future<({String? meta, String? front, String? side})>
