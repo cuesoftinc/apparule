@@ -103,6 +103,8 @@ const securityHeaders = (development: boolean) => [
 ];
 
 const baseConfig: NextConfig = {
+  // The production build type-checks app code only; tests import next.config, which App Hosting's adapter replaces.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // Browser sourcemaps are uploaded to Datadog in the build and then removed.
   productionBrowserSourceMaps: true,
   env: {
