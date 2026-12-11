@@ -447,11 +447,12 @@ screen with a fixed code.
   form, and no log line carries it or the address.
 - The code request for that address passes the same proof check (no
   exemption: review devices run the store builds, which carry App Attest and
-  Play Integrity), the same address lock and the source and overall limits, and
-  writes the same row, but the resend gap and the per-address and per-requester
-  caps, which only keep an inbox from being flooded, do not apply to it, so a
-  reviewer can ask again and again,
-  and the code it stores is 32 random bytes nobody holds, nothing is sent, and
+  Play Integrity), the same address lock and limits (with the resend gap and the
+  same answers), except that the address takes its own, higher request caps in
+  place of the per-address and per-requester ones, `EMAIL_CODE_REVIEW_HOURLY_LIMIT`
+  (10) and `EMAIL_CODE_REVIEW_DAILY_LIMIT` (30), so a reviewer who tries a few
+  times is not told "too many tries", and writes the same row,
+  but the code it stores is 32 random bytes nobody holds, nothing is sent, and
   the answer waits as long as a send takes on that instance (one of its last 32
   sends, picked at random; 300 to 500 ms before its first). The answer and its
   timing are those of any address. One difference stays: while Brevo is
@@ -486,19 +487,26 @@ screen with a fixed code.
 - One audit line per use, each with its own `event`: `auth.review_signin.enabled`
   (at start), `auth.review_signin.requested` (with the source hash),
   `auth.review_signin.request_refused` (with the source hash; `reason`
-  `source_limit`, `global_limit`, `human_proof`, `malformed_binding` or `email_unavailable`),
+  `resend_gap`, `requester_limit`, `address_limit`, `source_limit`,
+  `global_limit`, `human_proof`, `malformed_binding` or `email_unavailable`),
   `auth.review_signin.failed` (`reason` `wrong_code`; `no_live_request`, the
   right code with no live request of that binding, never asked, expired or
   spent; `malformed_binding`; or `verify_limit`, refused by the source's verify
-  limit before the database), `auth.review_signin.signed_in` (with the
-  account) and `auth.review_signin.refused` (the right code, but the account at
+  limit before the database), `auth.review_signin.locked_out` (a warn
+  line: the fixed code was entered after the address took
+  `REVIEW_SIGNIN_FAILURE_LIMIT` wrong guesses, 10 by default, over every binding
+  in 24 hours; it is answered as a wrong code), `auth.review_signin.signed_in`
+  (with the account) and `auth.review_signin.refused` (the right code, but the account at
   the address cannot sign in this way; `reason` is `no_account`, `not_marked`
   or `suspended`). Suspending the account stops it at once.
-- Its strength is the request limits, since the code is six digits and does not
-  change by itself: a source takes at most `EMAIL_CODE_SOURCE_HOURLY_LIMIT`
-  requests an hour (the address has no cap of its own), each tried at most
-  `EMAIL_CODE_MAX_ATTEMPTS` times, and the overall hourly limit bounds every
-  source together. Every guess
+- Its strength is the request limits and a lockout, since the code is six digits
+  and does not change by itself: the address takes at most
+  `EMAIL_CODE_REVIEW_DAILY_LIMIT` requests a day, each tried at most
+  `EMAIL_CODE_MAX_ATTEMPTS` times, and once `REVIEW_SIGNIN_FAILURE_LIMIT` wrong
+  guesses (10 by default) have been made at the address over every binding in 24
+  hours, the fixed code stops opening the account until the window passes, so a
+  guesser who opens bindings one after another gets at most about 10 tries a
+  day, a 1 in 100,000 chance of finding the code. Every guess
   that does not sign in is one `failed` or `refused` line, which the monitor in
   the [deploy runbook](../deploy-runbook.md#101-store-review-sign-in) counts. The settings
   stay set while an app is in review on either store; change the code after

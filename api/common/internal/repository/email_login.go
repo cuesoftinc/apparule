@@ -19,9 +19,6 @@ type EmailCodeLimits struct {
 	PerSourceHour    int
 	GlobalHour       int
 	ResendGap        time.Duration
-	// ExemptAddress skips the resend gap and the per-address and per-requester caps, which only keep an inbox from being
-	// flooded; it is set for the store review address, which is sent nothing. The source and global limits still apply.
-	ExemptAddress bool
 }
 
 // EmailCodeVerdict says why a code request was refused.
@@ -65,11 +62,11 @@ func CountEmailCodes(ctx context.Context, tx pgx.Tx, email, sourceHash string, n
 		return EmailCodeAllowed, err
 	}
 	switch {
-	case !l.ExemptAddress && latest != nil && now.Sub(*latest) < l.ResendGap:
+	case latest != nil && now.Sub(*latest) < l.ResendGap:
 		return EmailCodeTooSoon, nil
-	case !l.ExemptAddress && (perRequester >= l.PerRequesterHour || perRequesterDay >= l.PerRequesterDay):
+	case perRequester >= l.PerRequesterHour, perRequesterDay >= l.PerRequesterDay:
 		return EmailCodeRequesterLimit, nil
-	case !l.ExemptAddress && (perEmail >= l.PerEmailHour || perEmailDay >= l.PerEmailDay):
+	case perEmail >= l.PerEmailHour, perEmailDay >= l.PerEmailDay:
 		return EmailCodeEmailLimit, nil
 	case perSource >= l.PerSourceHour:
 		return EmailCodeSourceLimit, nil
@@ -106,6 +103,15 @@ func CountEmailFailures(ctx context.Context, tx pgx.Tx, email, bindingHash strin
 	var n int
 	err := tx.QueryRow(ctx, `SELECT COALESCE(sum(attempts), 0)::int FROM email_login_code
 		WHERE email = $1 AND binding_hash = $2 AND created_at > $3`, email, bindingHash, since).Scan(&n)
+	return n, err
+}
+
+// CountEmailFailuresAll is how many wrong guesses an address took since the cutoff over every client binding: for each
+// binding the most any one of its codes took, since a guess counts against every live code of its binding.
+func CountEmailFailuresAll(ctx context.Context, tx pgx.Tx, email string, since time.Time) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT COALESCE(sum(m), 0)::int FROM (
+			SELECT max(attempts) AS m FROM email_login_code WHERE email = $1 AND created_at > $2 GROUP BY binding_hash) t`, email, since).Scan(&n)
 	return n, err
 }
 

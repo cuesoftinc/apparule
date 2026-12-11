@@ -216,13 +216,10 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 // a secret the client made: the code can be tried only with it, so a request by
 // someone else neither ends a code already sent nor lets them guess it.
 //
-// The review address (REVIEW_SIGNIN_EMAIL, while the fixed code is set) goes
-// through the same checks and write, but what it stores is a code nobody holds,
-// nothing is sent, and the answer waits as long as a send takes, so its timing
-// does not tell it from another address. The limits that keep an inbox from
-// being flooded (the resend gap, the per-address and per-requester caps) do not
-// apply to it, since no inbox is written to and a reviewer must be able to ask
-// again; the source and overall limits do.
+// The review address (REVIEW_SIGNIN_EMAIL) goes through the same checks, limits
+// (its per-address and per-requester caps are higher: ReviewRequestCaps) and write, but what it stores is a code nobody holds, nothing is sent, and the
+// answer waits as long as a send takes, so neither the answer nor its timing
+// tells it from another address.
 func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sourceHash string) error {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) {
@@ -255,7 +252,11 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		PerEmailHour: a.EmailCodePerEmailHour, PerEmailDay: a.EmailCodePerEmailDay, PerRequesterHour: a.EmailCodePerRequesterHour,
 		PerRequesterDay: a.EmailCodePerRequesterDay,
 		PerSourceHour:   a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
-		ExemptAddress: review,
+	}
+	if review {
+		// The review address has its own, higher caps; the resend gap and every other limit are the ordinary ones.
+		hour, day := a.ReviewRequestCaps()
+		limits.PerEmailHour, limits.PerEmailDay, limits.PerRequesterHour, limits.PerRequesterDay = hour, day, hour, day
 	}
 	now := s.Now()
 	var refused error
@@ -349,7 +350,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	}
 	fixed := a.ReviewSignInCodeMatches(code)
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
-	good, viaReview := false, false
+	good, viaReview, locked := false, false, false
 	var reviewID, refusal string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		now := s.Now()
@@ -372,6 +373,15 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 				}
 			}
 			if review && fixed && len(live) > 0 {
+				// Wrong guesses at the address over every binding in a day switch the fixed code off, so a guesser who opens
+				// bindings one after another still has only so many tries; a right guess is then answered as a wrong one.
+				wrong, err := repository.CountEmailFailuresAll(ctx, tx, email, now.Add(-24*time.Hour))
+				if err != nil {
+					return err
+				}
+				if locked = wrong >= a.ReviewFailureLimit(); locked {
+					return repository.RecordEmailCodeFailure(ctx, tx, live)
+				}
 				if reviewID, refusal, err = repository.ReviewAccountAt(ctx, tx, email); err != nil {
 					return err
 				}
@@ -389,6 +399,10 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	case review && refusal != "":
 		auditReview(ctx, slog.LevelError, EventReviewRefused, "review sign-in refused: the account at the review address is not the review account",
 			"reason", refusal, "account", reviewID)
+		return "", auth.ErrEmailCodeInvalid
+	case review && locked:
+		auditReview(ctx, slog.LevelWarn, EventReviewLockedOut, "review sign-in: the fixed code is off for 24 hours after repeated wrong codes",
+			"limit", a.ReviewFailureLimit())
 		return "", auth.ErrEmailCodeInvalid
 	case review && !good:
 		why := ReviewFailedWrongCode
