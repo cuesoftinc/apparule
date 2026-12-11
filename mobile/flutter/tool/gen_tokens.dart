@@ -238,7 +238,7 @@ String _languageTokens({
   doubles('AppIconTokens', 'Icon sizes.', icon);
   doubles(
     'AppScrollTokens',
-    'Bar scroll behaviour: distances in dp, velocity in dp per second.',
+    'Bar scroll: distances in dp, scale a ratio, velocity in dp per second.',
     scroll,
   );
   buffer
@@ -264,7 +264,9 @@ void _writeWebCss(Map<String, dynamic> tokens) {
   );
   // Lengths are px; counts, ratios, alphas and velocities are unitless.
   String unit(String token) =>
-      RegExp(r'(lines|saturation|alpha|velocity-min)$').hasMatch(token)
+      RegExp(
+        r'(lines|saturation|alpha|velocity-min|shrink-scale)$',
+      ).hasMatch(token)
       ? ''
       : 'px';
   void px(String prefix, Map<String, dynamic> section) {

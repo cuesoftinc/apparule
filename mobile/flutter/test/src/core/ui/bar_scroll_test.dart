@@ -1,72 +1,242 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-ScrollUpdateNotification _update(
-  BuildContext context, {
-  required double pixels,
-  required double delta,
-}) => ScrollUpdateNotification(
-  metrics: FixedScrollMetrics(
-    minScrollExtent: 0,
-    maxScrollExtent: 5000,
-    pixels: pixels,
-    viewportDimension: 800,
-    axisDirection: AxisDirection.down,
-    devicePixelRatio: 1,
-  ),
-  context: context,
-  scrollDelta: delta,
-);
+const Size _phone = Size(393, 852);
+const Key _list = ValueKey('list');
+const Key _bar = ValueKey('top bar');
 
-Future<(BarScrollController, BuildContext)> _setUp(
+/// Owns the one controller the way the shell does, with a tab screen's top
+/// bar over a list and the tab bar under it.
+class _Harness extends StatefulWidget {
+  const _Harness({
+    required this.platform,
+    this.onMedia = false,
+    this.scoped = true,
+    this.short = false,
+  });
+
+  final TargetPlatform platform;
+  final bool onMedia;
+  final bool scoped;
+  final bool short;
+
+  @override
+  State<_Harness> createState() => _HarnessState();
+}
+
+class _HarnessState extends State<_Harness>
+    with SingleTickerProviderStateMixin {
+  late final BarScrollController controller = BarScrollController(vsync: this);
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scaffold = Scaffold(
+      extendBody: true,
+      body: TopBarHost(
+        ground: AppTheme.light().scaffoldBackgroundColor,
+        bar: const SizedBox(key: _bar, height: 56, child: Text('top bar')),
+        body: ListView.builder(
+          key: _list,
+          itemCount: widget.short ? 1 : 60,
+          itemBuilder: (context, i) =>
+              SizedBox(height: 80, child: Text('row $i')),
+        ),
+      ),
+      bottomNavigationBar: AppTabBar(
+        active: widget.onMedia ? AppTab.reels : AppTab.home,
+        onMedia: widget.onMedia,
+        onSelect: (_) {},
+      ),
+    );
+    return MaterialApp(
+      theme: AppTheme.light().copyWith(platform: widget.platform),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: widget.scoped
+          ? BarScrollScope(controller: controller, child: scaffold)
+          : scaffold,
+    );
+  }
+}
+
+Future<void> _pump(
   WidgetTester tester,
-) async {
-  await tester.pumpWidget(const SizedBox());
-  final controller = BarScrollController(vsync: const TestVSync());
-  addTearDown(controller.dispose);
-  return (controller, tester.element(find.byType(SizedBox)));
+  TargetPlatform platform, {
+  bool onMedia = false,
+  bool scoped = true,
+  bool short = false,
+}) async {
+  tester.view
+    ..physicalSize = _phone
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    _Harness(
+      platform: platform,
+      onMedia: onMedia,
+      scoped: scoped,
+      short: short,
+    ),
+  );
+  await tester.pump();
+}
+
+double _pillWidth(WidgetTester tester) =>
+    tester.getSize(find.byType(FloatingGlass)).width;
+
+double _topBarOpacity(WidgetTester tester) => tester
+    .widget<Opacity>(
+      find.ancestor(of: find.byKey(_bar), matching: find.byType(Opacity)).first,
+    )
+    .opacity;
+
+Future<void> _scroll(WidgetTester tester, double dy) async {
+  await tester.drag(find.byKey(_list), Offset(0, -dy));
+  await tester.pump();
 }
 
 void main() {
-  testWidgets('scrolling down hides the bar, scrolling up brings it back', (
-    tester,
-  ) async {
-    final (controller, context) = await _setUp(tester);
-    controller.handle(_update(context, pixels: 200, delta: 30));
-    expect(controller.hidden, greaterThan(0));
-    controller.handle(_update(context, pixels: 330, delta: 130));
+  group('the top bar on a tab screen', () {
+    testWidgets('is shown at the top and runs the list under it', (
+      tester,
+    ) async {
+      await _pump(tester, TargetPlatform.android);
+      expect(_topBarOpacity(tester), 1);
+      final bar = tester.getRect(find.byKey(_bar));
+      expect(bar.top, 0);
+      // The list's first row starts right under the bar, not beside it.
+      expect(tester.getTopLeft(find.text('row 0')).dy, bar.bottom);
+      expect(tester.getRect(find.byKey(_list)).top, 0);
+    });
+
+    testWidgets('hides on scroll down and floats back on scroll up', (
+      tester,
+    ) async {
+      await _pump(tester, TargetPlatform.android);
+      await _scroll(tester, 300);
+      await tester.pumpAndSettle();
+      expect(_topBarOpacity(tester), 0);
+      expect(tester.getRect(find.byKey(_bar)).bottom, lessThanOrEqualTo(0));
+
+      await _scroll(tester, -40);
+      await tester.pumpAndSettle();
+      expect(_topBarOpacity(tester), 1);
+      expect(tester.getRect(find.byKey(_bar)).top, 0);
+    });
+
+    testWidgets('is always shown at the top of the list again', (
+      tester,
+    ) async {
+      await _pump(tester, TargetPlatform.android);
+      await _scroll(tester, 300);
+      await tester.pumpAndSettle();
+      expect(_topBarOpacity(tester), 0);
+      await tester.fling(find.byKey(_list), const Offset(0, 4000), 4000);
+      await tester.pumpAndSettle();
+      expect(_topBarOpacity(tester), 1);
+    });
+
+    testWidgets('reveals over a shorter distance than it hides', (
+      tester,
+    ) async {
+      await _pump(tester, TargetPlatform.android);
+      await _scroll(tester, AppScrollTokens.hideDistance / 2);
+      final half = _topBarOpacity(tester);
+      expect(half, closeTo(0.5, 0.05));
+      await _scroll(tester, -AppScrollTokens.revealDistance / 2);
+      expect(_topBarOpacity(tester), closeTo(1, 0.05));
+    });
+
+    testWidgets('stays shown with no scope and when the list cannot scroll', (
+      tester,
+    ) async {
+      await _pump(tester, TargetPlatform.android, scoped: false);
+      await _scroll(tester, 300);
+      await tester.pumpAndSettle();
+      expect(find.byType(Opacity), findsNothing);
+      expect(tester.getRect(find.byKey(_bar)).top, 0);
+
+      await _pump(tester, TargetPlatform.android, short: true);
+      await tester.pumpAndSettle();
+      expect(_topBarOpacity(tester), 1);
+    });
+  });
+
+  for (final platform in <TargetPlatform>[
+    TargetPlatform.iOS,
+    TargetPlatform.android,
+  ]) {
+    final ios = platform == TargetPlatform.iOS;
+    group('the tab bar while scrolling (${platform.name})', () {
+      testWidgets(
+        ios ? 'tightens on scroll down and returns' : 'never shrinks',
+        (tester) async {
+          await _pump(tester, platform);
+          final full = _pillWidth(tester);
+          await _scroll(tester, 300);
+          await tester.pumpAndSettle();
+          final scrolled = _pillWidth(tester);
+          if (ios) {
+            const item =
+                AppLayoutTokens.barItemWidth * AppScrollTokens.shrinkScale;
+            expect(
+              scrolled,
+              closeTo(2 * AppLayoutTokens.barInset + item * 5, 0.01),
+            );
+            expect(scrolled, lessThan(full));
+          } else {
+            expect(scrolled, full);
+          }
+          await _scroll(tester, -60);
+          await tester.pumpAndSettle();
+          expect(_pillWidth(tester), full);
+        },
+      );
+    });
+  }
+
+  testWidgets('Reels (onMedia) never tightens or hides', (tester) async {
+    await _pump(tester, TargetPlatform.iOS, onMedia: true);
+    final full = _pillWidth(tester);
+    await _scroll(tester, 300);
+    await tester.pumpAndSettle();
+    expect(_pillWidth(tester), full);
+  });
+
+  testWidgets('a tightened tab keeps a 48 touch target', (tester) async {
+    await _pump(tester, TargetPlatform.iOS);
+    await _scroll(tester, 300);
+    await tester.pumpAndSettle();
+    final size = tester.getSize(find.bySemanticsLabel('Measure'));
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('reset shows both bars at once', (tester) async {
+    await _pump(tester, TargetPlatform.iOS);
+    await _scroll(tester, 300);
+    await tester.pumpAndSettle();
+    final controller = tester
+        .state<_HarnessState>(find.byType(_Harness))
+        .controller;
     expect(controller.hidden, 1);
-    controller.handle(_update(context, pixels: 320, delta: -10));
-    expect(controller.hidden, lessThan(1));
-    controller.handle(_update(context, pixels: 200, delta: -120));
+    expect(controller.shrunk, 1);
+    controller.reset();
+    await tester.pump();
     expect(controller.hidden, 0);
-  });
-
-  testWidgets('at the top of the list the bar is always shown', (tester) async {
-    final (controller, context) = await _setUp(tester);
-    controller.handle(_update(context, pixels: 100, delta: 100));
-    expect(controller.hidden, greaterThan(0));
-    controller.handle(_update(context, pixels: 0, delta: 40));
-    expect(controller.hidden, 0);
-  });
-
-  testWidgets('a horizontal scroller never moves the bar', (tester) async {
-    final (controller, context) = await _setUp(tester);
-    controller.handle(
-      ScrollUpdateNotification(
-        metrics: FixedScrollMetrics(
-          minScrollExtent: 0,
-          maxScrollExtent: 5000,
-          pixels: 200,
-          viewportDimension: 800,
-          axisDirection: AxisDirection.right,
-          devicePixelRatio: 1,
-        ),
-        context: context,
-        scrollDelta: 80,
-      ),
-    );
-    expect(controller.hidden, 0);
+    expect(controller.shrunk, 0);
   });
 }

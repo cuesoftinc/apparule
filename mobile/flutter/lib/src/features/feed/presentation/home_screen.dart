@@ -6,6 +6,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
@@ -87,61 +88,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       backgroundColor: context.appColors.bgSurface,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: <Widget>[
-            AppHeader(
-              style: AppHeaderStyle.home,
-              sideSlot: 88,
-              leading: context.windowClass.hasRail
-                  ? null
-                  : AppIconButton(
-                      icon: AppIcons.plus,
-                      size: AppIconButtonSize.l,
-                      style: AppIconButtonStyle.bare,
-                      semanticLabel: l10n.homeCreateLabel,
-                      onPressed: () => unawaited(showCreateChooser(context)),
-                    ),
-              center: const BrandWordmark(height: 20),
-              trailing: context.windowClass.hasRail
-                  ? null
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        AppIconButton(
-                          icon: AppIcons.heart,
-                          size: AppIconButtonSize.l,
-                          style: AppIconButtonStyle.bare,
-                          unreadDot: unread,
-                          semanticLabel: l10n.feedNotificationsLabel,
-                          onPressed: () =>
-                              const NotificationsRoute().push<void>(context),
-                        ),
-                        AppIconButton(
-                          icon: AppIcons.messages,
-                          size: AppIconButtonSize.l,
-                          style: AppIconButtonStyle.bare,
-                          unreadDot: ordersBadge > 0 || unreadChats > 0,
-                          semanticLabel: ordersBadge > 0 || unreadChats > 0
-                              ? l10n.homeMessagesUnreadLabel
-                              : l10n.homeMessagesLabel,
-                          onPressed: () =>
-                              const MessagesRoute().push<void>(context),
-                        ),
-                      ],
-                    ),
-              bottom: AppFeedTabs<FeedTab>(
-                tabs: <(FeedTab, String)>[
-                  (FeedTab.following, l10n.feedTabFollowing),
-                  (FeedTab.forYou, l10n.feedTabForYou),
-                ],
-                selected: _tab,
-                onChanged: (tab) => setState(() => _tab = tab),
-              ),
+        child: TopBarHost(
+          ground: context.appColors.bgSurface,
+          hides: context.windowClass.isCompact,
+          bar: AppHeader(
+            style: AppHeaderStyle.home,
+            sideSlot: 88,
+            leading: context.windowClass.hasRail
+                ? null
+                : AppIconButton(
+                    icon: AppIcons.plus,
+                    size: AppIconButtonSize.l,
+                    style: AppIconButtonStyle.bare,
+                    semanticLabel: l10n.homeCreateLabel,
+                    onPressed: () => unawaited(showCreateChooser(context)),
+                  ),
+            center: const BrandWordmark(height: 20),
+            trailing: context.windowClass.hasRail
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      AppIconButton(
+                        icon: AppIcons.heart,
+                        size: AppIconButtonSize.l,
+                        style: AppIconButtonStyle.bare,
+                        unreadDot: unread,
+                        semanticLabel: l10n.feedNotificationsLabel,
+                        onPressed: () =>
+                            const NotificationsRoute().push<void>(context),
+                      ),
+                      AppIconButton(
+                        icon: AppIcons.messages,
+                        size: AppIconButtonSize.l,
+                        style: AppIconButtonStyle.bare,
+                        unreadDot: ordersBadge > 0 || unreadChats > 0,
+                        semanticLabel: ordersBadge > 0 || unreadChats > 0
+                            ? l10n.homeMessagesUnreadLabel
+                            : l10n.homeMessagesLabel,
+                        onPressed: () =>
+                            const MessagesRoute().push<void>(context),
+                      ),
+                    ],
+                  ),
+            bottom: AppFeedTabs<FeedTab>(
+              tabs: <(FeedTab, String)>[
+                (FeedTab.following, l10n.feedTabFollowing),
+                (FeedTab.forYou, l10n.feedTabForYou),
+              ],
+              selected: _tab,
+              onChanged: (tab) => setState(() => _tab = tab),
             ),
-            Expanded(
-              child: _HomeList(key: ValueKey<FeedTab>(_tab), tab: _tab),
-            ),
-          ],
+          ),
+          body: _HomeList(key: ValueKey<FeedTab>(_tab), tab: _tab),
         ),
       ),
     );
