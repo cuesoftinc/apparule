@@ -9,17 +9,20 @@ part of 'edit_profile_view_model.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// The C9 edit-profile ViewModel — loads the current account for the
-/// form's initial values; [save] persists and re-derives the C9 header.
+/// form's initial values; [save] persists and re-derives the C9 header;
+/// [setAvatar] and [removeAvatar] change the photo at once, apart from Save.
 
 @ProviderFor(EditProfileViewModel)
 final editProfileViewModelProvider = EditProfileViewModelProvider._();
 
 /// The C9 edit-profile ViewModel — loads the current account for the
-/// form's initial values; [save] persists and re-derives the C9 header.
+/// form's initial values; [save] persists and re-derives the C9 header;
+/// [setAvatar] and [removeAvatar] change the photo at once, apart from Save.
 final class EditProfileViewModelProvider
     extends $AsyncNotifierProvider<EditProfileViewModel, Profile?> {
   /// The C9 edit-profile ViewModel — loads the current account for the
-  /// form's initial values; [save] persists and re-derives the C9 header.
+  /// form's initial values; [save] persists and re-derives the C9 header;
+  /// [setAvatar] and [removeAvatar] change the photo at once, apart from Save.
   EditProfileViewModelProvider._()
     : super(
         from: null,
@@ -40,10 +43,11 @@ final class EditProfileViewModelProvider
 }
 
 String _$editProfileViewModelHash() =>
-    r'25a71da3bb37415ffdaf647c489893ec1a578e56';
+    r'9c2cbe8406b27ac7d4660634abcb1640d2a68b5d';
 
 /// The C9 edit-profile ViewModel — loads the current account for the
-/// form's initial values; [save] persists and re-derives the C9 header.
+/// form's initial values; [save] persists and re-derives the C9 header;
+/// [setAvatar] and [removeAvatar] change the photo at once, apart from Save.
 
 abstract class _$EditProfileViewModel extends $AsyncNotifier<Profile?> {
   FutureOr<Profile?> build();
