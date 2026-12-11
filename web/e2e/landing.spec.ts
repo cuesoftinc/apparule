@@ -270,7 +270,7 @@ test.describe("Landing — states", () => {
     { name: "iPad portrait", width: 744, height: 1133 },
     { name: "phone", width: 390, height: 844 },
   ]) {
-    test(`${view.name}: the first scene card starts one section gap under the subtitle, pins below the nav and fits the window`, async ({
+    test(`${view.name}: the first scene is a pinned one-screen stage with its card centred under the nav, inside the window`, async ({
       page,
     }) => {
       await open(page, view.width, view.height);
@@ -292,10 +292,10 @@ test.describe("Landing — states", () => {
           card: card.height,
         };
       });
-      // the normal section spacing (40 px) separates the subtitle from the card, and the stage is the card
+      // the card sits at least the normal section spacing (40 px) under the subtitle, and the stage is one screen tall (R127: pinned 100svh stage)
       expect(first.gap).toBeGreaterThanOrEqual(40);
-      expect(first.gap).toBeLessThanOrEqual(41);
-      expect(Math.abs(first.stage - first.card)).toBeLessThanOrEqual(1);
+      expect(Math.abs(first.stage - view.height)).toBeLessThanOrEqual(1);
+      expect(first.card).toBeLessThanOrEqual(first.stage);
       for (const id of ["garment", "body"]) {
         await page.evaluate((scene) => {
           const track = document.querySelector<HTMLElement>(

@@ -60,7 +60,7 @@ const SEEK_EPSILON = 1 / 60;
 /** Time constant of the follow, in seconds: the picture trails the scroll a little, never jumps. */
 const FOLLOW_S = 0.1;
 
-const STAGE_HEIGHT = "calc(100svh - var(--landing-nav-h))";
+const STAGE_HEIGHT = "100svh";
 
 const FILL = "absolute inset-0 block size-full object-cover";
 
@@ -396,7 +396,7 @@ function Stage() {
         role="group"
         aria-roledescription="carousel"
         aria-label="Fashion weeks and runways"
-        className="sticky top-(--landing-nav-h) isolate overflow-hidden bg-black"
+        className="sticky top-0 isolate h-screen overflow-hidden bg-black"
         style={{ height: STAGE_HEIGHT }}
       >
         {RUNWAY_EVENTS.map((event, i) => {
@@ -511,7 +511,7 @@ function StreamingOnMedia({ event }: { event: RunwayEvent }) {
           href="#get-the-app"
           aria-label={`Remind Me about ${event.name}`}
           className={clsx(
-            "inline-flex h-10 min-w-11 items-center justify-center rounded-xl bg-white/90 px-5 text-black hover:bg-white active:bg-white/80",
+            "inline-flex h-10 min-w-11 items-center justify-center rounded-(--ln-radius-button) bg-white/90 px-5 text-black hover:bg-white active:bg-white/80",
             ty("button"),
             CONTROL,
           )}

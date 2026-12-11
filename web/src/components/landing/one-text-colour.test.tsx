@@ -7,6 +7,7 @@ import { classConflicts, colourUtility } from "@/lib/class-conflicts";
 import { ForDesigners } from "./ForDesigners";
 import { GetTheApp } from "./GetTheApp";
 import { Hero } from "./Hero";
+import { HeroArt } from "./HeroArt";
 import { HowItWorks } from "./HowItWorks";
 import { LandingFooter } from "./LandingFooter";
 import { LandingImage } from "./LandingImage";
@@ -26,6 +27,7 @@ import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
 import { ChildSafetyPage } from "./ChildSafetyPage";
 import { DeleteAccountPage } from "./DeleteAccountPage";
+import { PrivacyPage } from "./PrivacyPage";
 import { PublicPage } from "./PublicPage";
 import {
   FactList,
@@ -305,6 +307,7 @@ const PARTS: Record<string, ReactElement> = {
   ),
   Counter: <Counter text="$1,200" />,
   Parallax: <Parallax amplitude={24}>x</Parallax>,
+  HeroArt: <HeroArt>x</HeroArt>,
   Reveal: (
     <>
       <Reveal tilt>x</Reveal>
@@ -374,6 +377,7 @@ const PARTS: Record<string, ReactElement> = {
     />
   ),
   ChildSafetyPage: <ChildSafetyPage />,
+  PrivacyPage: <PrivacyPage />,
   DeleteAccountPage: <DeleteAccountPage />,
   SupportPage: <SupportPage />,
 };
