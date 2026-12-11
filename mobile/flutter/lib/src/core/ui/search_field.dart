@@ -1,10 +1,11 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// SearchField — the Figma `Search Field` set (278:1432): a 44 px pill with
+/// SearchField — the Figma `Search Field` set (278:1432): a 48 px pill with
 /// a magnifier, the query and, when set, a filter control (Inbox) or a
 /// clear control once filled. States Default, Hover, Focus, Filled and
 /// Disabled follow the pointer, focus, the text and [enabled].
@@ -61,9 +62,9 @@ class _SearchFieldState extends State<SearchField> {
             return Opacity(
               opacity: widget.enabled ? 1 : 0.4,
               child: Container(
-                height: 44,
+                height: AppLayoutTokens.controlHeight,
                 padding: const EdgeInsetsDirectional.only(
-                  start: AppSpaceTokens.s12,
+                  start: AppSpaceTokens.s16,
                 ),
                 decoration: BoxDecoration(
                   color: _hovered ? colors.bgSurface : colors.bgRaised,
@@ -77,10 +78,10 @@ class _SearchFieldState extends State<SearchField> {
                   children: <Widget>[
                     Icon(
                       AppIcons.search,
-                      size: 20,
+                      size: 22,
                       color: colors.textSecondary,
                     ),
-                    const SizedBox(width: AppSpaceTokens.s8),
+                    const SizedBox(width: AppSpaceTokens.s12),
                     Expanded(
                       child: TextField(
                         controller: widget.controller,
@@ -114,7 +115,7 @@ class _SearchFieldState extends State<SearchField> {
                             widget.clearLabel ?? context.l10n.uiASearchClear,
                         dim: false,
                         builder: (context, state) => SizedBox.square(
-                          dimension: 44,
+                          dimension: AppLayoutTokens.touchTarget,
                           child: Icon(
                             AppIcons.close,
                             size: 18,
@@ -130,7 +131,7 @@ class _SearchFieldState extends State<SearchField> {
                             widget.filterLabel ?? context.l10n.uiASearchFilter,
                         dim: false,
                         builder: (context, state) => SizedBox.square(
-                          dimension: 44,
+                          dimension: AppLayoutTokens.touchTarget,
                           child: Icon(
                             AppIcons.filter,
                             size: 20,

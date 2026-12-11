@@ -45,63 +45,63 @@ typedef _Figma = ({double ios, double android, double height, _Place place});
 enum _Place { top, centre, tab }
 
 const _Figma _following = (
-  ios: 318,
-  android: 288,
+  ios: 352,
+  android: 322,
   height: 272,
   place: _Place.top,
 );
 const _Figma _orders = (
-  ios: 312,
+  ios: 318,
   android: 337.5,
   height: 272,
   place: _Place.tab,
 );
 const _Figma _notifications = (
-  ios: 310,
+  ios: 316,
   android: 335.5,
   height: 216,
   place: _Place.tab,
 );
 const _Figma _discover = (
-  ios: 328.5,
+  ios: 332.5,
   android: 350,
   height: 251,
   place: _Place.tab,
 );
 const _Figma _request = (
-  ios: 319,
-  android: 339.5,
+  ios: 325,
+  android: 343.5,
   height: 272,
   place: _Place.centre,
 );
 const _Figma _inbox = (
-  ios: 340,
+  ios: 348,
   android: 365.5,
   height: 272,
   place: _Place.tab,
 );
 const _Figma _requests = (
-  ios: 368,
+  ios: 376,
   android: 393.5,
   height: 216,
   place: _Place.tab,
 );
 const _Figma _newMessage = (
-  ios: 388,
-  android: 408,
+  ios: 395.5,
+  android: 414,
   height: 195,
   place: _Place.centre,
 );
 const _Figma _reels = (ios: 256, android: 288, height: 272, place: _Place.top);
 const _Figma _postGone = (
-  ios: 260,
-  android: 296,
+  ios: 272,
+  android: 304,
   height: 272,
   place: _Place.top,
 );
 const _Figma _orderGone = (
-  ios: 319,
-  android: 340,
+  ios: 325,
+  android: 343.5,
   height: 272,
   place: _Place.centre,
 );
@@ -330,7 +330,7 @@ void main() {
       routerOf(tester).go(const OrdersRoute().location);
       await tester.pumpAndSettle();
       _expectTabAt(tester, ios, _orders);
-      if (ios) _expectInGap(tester, 158);
+      if (ios) _expectInGap(tester, 170);
     });
 
     _screen('$tag Notifications', (tester) async {
@@ -341,7 +341,7 @@ void main() {
       unawaited(routerOf(tester).push(const NotificationsRoute().location));
       await tester.pumpAndSettle();
       _expectTabAt(tester, ios, _notifications);
-      if (ios) _expectInGap(tester, 98);
+      if (ios) _expectInGap(tester, 110);
     });
 
     _screen('$tag Discover no results', (tester) async {
@@ -352,7 +352,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       _expectTabAt(tester, ios, _discover);
-      if (ios) _expectInGap(tester, 170);
+      if (ios) _expectInGap(tester, 178);
     });
 
     _screen('$tag Request an Outfit step 1', (tester) async {

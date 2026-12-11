@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -93,7 +94,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           hides: context.windowClass.isCompact,
           bar: AppHeader(
             style: AppHeaderStyle.home,
-            sideSlot: 88,
+            sideSlot: 2 * AppLayoutTokens.touchTarget,
             leading: context.windowClass.hasRail
                 ? null
                 : AppIconButton(
@@ -218,8 +219,8 @@ class _HomeList extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(
               top: 76,
-              left: AppSpaceTokens.s16,
-              right: AppSpaceTokens.s16,
+              left: AppLayoutTokens.pageMargin,
+              right: AppLayoutTokens.pageMargin,
             ),
             child: EmptyState(
               kind: tab == FeedTab.forYou
@@ -255,8 +256,8 @@ class _HomeList extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(
               top: 106,
-              left: AppSpaceTokens.s16,
-              right: AppSpaceTokens.s16,
+              left: AppLayoutTokens.pageMargin,
+              right: AppLayoutTokens.pageMargin,
             ),
             child: StateMessage(
               kind: StateMessageKind.error,
@@ -326,7 +327,7 @@ class _WideHomeList extends ConsumerWidget {
     final l10n = context.l10n;
     Widget trayRow(StoryTrayState state) => tray(state);
     Widget centred(Widget child) => SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpaceTokens.s16),
+      padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
       child: child,
     );
 

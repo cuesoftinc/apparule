@@ -1,6 +1,9 @@
 package liveprovider
 
-import "context"
+import (
+	"context"
+	"io"
+)
 
 // Backend is the seam to a managed live service (Cloudflare Stream, Mux, a
 // fake in tests). A Gateway turns live.requested into calls on it and what it
@@ -48,8 +51,10 @@ type Channel struct {
 	PlaybackKind string
 }
 
-// Video is a video the backend produced.
+// Video is a video the backend produced: bytes in MP4, or a stream in Body
+// that the reader closes (a long show does not fit in memory).
 type Video struct {
 	MP4       []byte
+	Body      io.ReadCloser
 	DurationS int
 }

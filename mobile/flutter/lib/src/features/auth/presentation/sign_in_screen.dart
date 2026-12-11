@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -105,7 +106,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     );
 
     final promise = Column(
-      spacing: AppSpaceTokens.s6,
+      spacing: AppSpaceTokens.s8,
       children: <Widget>[
         const BrandMark(size: 32),
         Text(
@@ -121,7 +122,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ],
     );
     final methods = Column(
-      spacing: AppSpaceTokens.s8,
+      spacing: AppSpaceTokens.s12,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (providers != null) ...<Widget>[
@@ -178,7 +179,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
     return Scaffold(
       body: SafeArea(
-        minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+        minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
         child: CustomScrollView(
           slivers: <Widget>[
             SliverFillRemaining(
@@ -200,18 +201,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s16,
-                      AppSpaceTokens.s20,
-                      AppSpaceTokens.s8,
+                      AppLayoutTokens.pageMargin,
+                      AppSpaceTokens.s24,
+                      AppLayoutTokens.pageMargin,
+                      AppSpaceTokens.s12,
                     ),
                     child: promise,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s16,
-                      AppSpaceTokens.s8,
-                      AppSpaceTokens.s16,
+                      AppLayoutTokens.pageMargin,
+                      AppSpaceTokens.s12,
+                      AppLayoutTokens.pageMargin,
                       0,
                     ),
                     child: methods,

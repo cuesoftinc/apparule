@@ -74,9 +74,9 @@ void main() {
       );
     }
 
-    testWidgets('is 32 px tall', (tester) async {
+    testWidgets('is 36 px tall', (tester) async {
       await pumpComponent(tester, AppChip(label: 'Dresses', onPressed: () {}));
-      expect(tester.getSize(find.byType(AppChip)).height, 32);
+      expect(tester.getSize(find.byType(AppChip)).height, 36);
     });
 
     testWidgets('announces selected', (tester) async {
