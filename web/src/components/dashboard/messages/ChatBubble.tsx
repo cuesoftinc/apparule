@@ -9,7 +9,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
-import { Ban, CircleAlert, Ellipsis, Reply } from "lucide-react";
+import { Ban, CircleAlert, Ellipsis, Reply } from "@/components/icons";
 import { useRef, useState } from "react";
 import type { ChatMessage } from "@/models";
 import type { ChatEntry } from "@/controllers/use-conversation";

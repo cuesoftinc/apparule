@@ -8,6 +8,7 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -28,7 +29,6 @@ import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The eight reactions of the Figma Reels Comments Sheet.
@@ -310,7 +310,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                         AsyncError() => Center(
                           child: StateMessage(
                             kind: StateMessageKind.error,
-                            icon: LucideIcons.circleAlert,
+                            icon: AppIcons.alertCircle,
                             title: l10n.reelsCommentsError,
                             body: l10n.reelsErrorBody,
                             actionLabel: l10n.homeTryAgain,

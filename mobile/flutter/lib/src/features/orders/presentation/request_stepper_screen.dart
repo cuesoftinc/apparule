@@ -6,6 +6,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
@@ -41,7 +42,6 @@ import 'package:apparule/src/features/orders/presentation/request_view_model.dar
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Soft warning (web `use-request-stepper.ts` isTurnaroundTight parity):
@@ -913,7 +913,7 @@ class _DetailsStep extends StatelessWidget {
         Builder(
           builder: (field) => AppSelectField(
             label: l10n.requestNeedByLabel,
-            icon: LucideIcons.calendar,
+            icon: AppIcons.calendar,
             value: needBy == null ? null : formatMonthDayYear(needBy!),
             hintText: l10n.requestNeedByHint,
             onPressed: () => _pickNeedBy(context, anchor: field),
@@ -1145,8 +1145,8 @@ class _ReviewStepState extends State<_ReviewStep> {
                         ),
                         Icon(
                           _snapshotOpen
-                              ? LucideIcons.chevronUp
-                              : LucideIcons.chevronDown,
+                              ? AppIcons.chevronUp
+                              : AppIcons.chevronDown,
                           size: 20,
                           color: colors.textSecondary,
                         ),
@@ -1284,7 +1284,7 @@ class _SuccessView extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: Icon(
-                    LucideIcons.check,
+                    AppIcons.check,
                     size: 48,
                     color: colors.stateFits,
                   ),

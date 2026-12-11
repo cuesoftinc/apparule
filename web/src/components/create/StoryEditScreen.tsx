@@ -11,12 +11,12 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
   ChevronRight,
-  MoreHorizontal,
+  Ellipsis,
   Shirt,
   Sparkles,
   Type,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CapturedMedia } from "@/controllers/use-creator-camera";
 import { formatMoney } from "@/lib/format";
@@ -57,7 +57,6 @@ function Tool({
     >
       <Icon
         size={22}
-        strokeWidth={1.8}
         aria-hidden
         className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
       />
@@ -149,7 +148,7 @@ export function StoryEditScreen({
           onClick={onClose}
           className="absolute start-3 top-3 z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none md:start-[calc(50%-231px+8px)]"
         >
-          <X size={22} strokeWidth={1.8} aria-hidden />
+          <X size={22} aria-hidden />
         </Pressable>
         <div className="w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-bg-elev md:w-[398px]">
           <CreatorState
@@ -234,7 +233,7 @@ export function StoryEditScreen({
               : "text-text hover:bg-hover active:bg-pressed",
           )}
         >
-          <X size={22} strokeWidth={1.8} aria-hidden />
+          <X size={22} aria-hidden />
         </Pressable>
 
         {shown ? (
@@ -254,7 +253,7 @@ export function StoryEditScreen({
                 />
               ) : null}
               <Tool icon={Sparkles} label={t("Effects")} disabled />
-              <Tool icon={MoreHorizontal} label={t("More")} disabled />
+              <Tool icon={Ellipsis} label={t("More")} disabled />
             </div>
 
             <div className="absolute inset-x-4 bottom-[100px] z-20 flex flex-col items-start gap-3">
@@ -346,7 +345,7 @@ export function StoryEditScreen({
                   onClick={onPost}
                   className="grid size-11 cursor-pointer place-items-center rounded-pill bg-on-media text-immersive transition-transform duration-120 ease-standard hover:bg-on-media-soft active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
                 >
-                  <ChevronRight size={22} strokeWidth={2} aria-hidden />
+                  <ChevronRight size={22} aria-hidden />
                 </Pressable>
               </div>
             </div>

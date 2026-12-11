@@ -7,8 +7,8 @@ import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The MI-10 stepper header spec (Figma 50:256): a full-bleed 4px progress
@@ -292,7 +292,7 @@ class Sheet extends StatelessWidget {
                             width: 36,
                             height: 36,
                             child: Icon(
-                              LucideIcons.x,
+                              AppIcons.close,
                               size: 24,
                               color: colors.text,
                             ),

@@ -5,7 +5,14 @@
 // stacked group photos, name over a status line (Active now, Message request,
 // Request sent, or "12 members"), and the more control. A group's more
 // control opens Group Info; a direct chat's opens View Profile, Report, Block, Delete Conversation.
-import { ChevronLeft, Ellipsis, Flag, Ban, Trash2, User } from "lucide-react";
+import {
+  ChevronLeft,
+  Ellipsis,
+  Flag,
+  Ban,
+  Trash2,
+  User,
+} from "@/components/icons";
 import Link from "next/link";
 import type { AccountRef } from "@/models";
 import { MenuItem, Popover } from "@/components/ui/Popover";

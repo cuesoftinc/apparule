@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
-  AlertCircle,
+  CircleAlert,
   Ban,
   CalendarDays,
   FileText,
@@ -20,7 +20,7 @@ import {
   Shirt,
   StickyNote,
   Truck,
-} from "lucide-react";
+} from "@/components/icons";
 import { useOrder } from "@/controllers/use-orders";
 import { formatCm, formatMoney } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
@@ -294,7 +294,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
           <>
             <PaneSection bled>{t("Dispute")}</PaneSection>
             <SettingsRow
-              icon={AlertCircle}
+              icon={CircleAlert}
               title={t("Dispute")}
               subtitle={dispute}
             />

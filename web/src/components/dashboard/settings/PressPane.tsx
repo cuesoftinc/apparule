@@ -4,7 +4,7 @@
 // asked for and the early access replays.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Newspaper, Play, X } from "lucide-react";
+import { Newspaper, Play, X } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { usePress } from "@/controllers/use-trade";

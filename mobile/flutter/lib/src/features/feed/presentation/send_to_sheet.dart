@@ -29,7 +29,6 @@ import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -287,7 +286,7 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
         if (_failed)
           AppBannerRow(
             message: l10n.sendToFailed,
-            icon: LucideIcons.circleAlert,
+            icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),
         Padding(
@@ -385,7 +384,7 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
             padding: const EdgeInsets.all(AppSpaceTokens.s16),
             child: StateMessage(
               kind: StateMessageKind.error,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               title: l10n.sendToLoadFailed,
               actionLabel: l10n.newMessageErrorAction,
               onAction: () =>
@@ -484,13 +483,13 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
       children: <Widget>[
         MenuItem(
           dense: true,
-          icon: LucideIcons.link,
+          icon: AppIcons.link,
           label: l10n.shareLinkOnly,
           onPressed: () => pick(_Outside.link),
         ),
         MenuItem(
           dense: true,
-          icon: LucideIcons.ruler,
+          icon: AppIcons.ruler,
           label: l10n.shareLinkWithMeasurements,
           onPressed: () => pick(_Outside.measurements),
         ),

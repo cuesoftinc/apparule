@@ -32,7 +32,6 @@ import 'package:apparule/src/features/reviews/presentation/order_review_section.
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum _Page { order, details, dispute }
@@ -1225,7 +1224,7 @@ class _Details extends StatelessWidget {
           ]),
         if (order.notes.isNotEmpty)
           card(l10n.padDetailsNotes, <Widget>[
-            row(LucideIcons.fileText, l10n.padDetailsNotes, order.notes),
+            row(AppIcons.fileText, l10n.padDetailsNotes, order.notes),
           ]),
       ],
     );

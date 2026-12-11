@@ -4,7 +4,7 @@
 // (alternating bubbles), the "Say hello" intro of an empty chat and the
 // "Couldn’t load new messages" banner above saved messages.
 import { ButtonLink } from "@/components/ui/Button";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Face } from "./parts";
 import { useT } from "@/i18n/I18nProvider";

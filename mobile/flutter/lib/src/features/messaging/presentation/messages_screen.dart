@@ -27,7 +27,6 @@ import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 export 'package:apparule/src/features/messaging/presentation/messaging_providers.dart'
@@ -192,7 +191,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                       ),
                       child: StateMessage(
                         kind: StateMessageKind.error,
-                        icon: LucideIcons.circleAlert,
+                        icon: AppIcons.alertCircle,
                         title: requests && !context.windowClass.isCompact
                             ? l10n.messagesRequestsErrorTitle
                             : l10n.messagesErrorTitle,
@@ -254,7 +253,7 @@ class _Rows extends ConsumerWidget {
           padding: EdgeInsets.only(bottom: tabBarClearance(context)),
           child: StateMessage(
             kind: StateMessageKind.empty,
-            icon: empty ? AppIcons.messages : LucideIcons.searchX,
+            icon: empty ? AppIcons.messages : AppIcons.searchOff,
             title: !empty
                 ? l10n.messagesNoMatchTitle
                 : requests

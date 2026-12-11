@@ -5,7 +5,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { MessageSquare, X } from "lucide-react";
+import { MessageSquare, X } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { useBuyer } from "@/controllers/use-trade";

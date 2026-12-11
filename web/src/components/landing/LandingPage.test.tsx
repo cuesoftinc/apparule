@@ -136,7 +136,7 @@ describe("LandingPage", () => {
 
   it("draws every icon from the Figma set: no library icon, Save is the hanger, rings are solid", () => {
     const { container } = render(<LandingPage />);
-    expect(container.querySelectorAll("svg.lucide")).toHaveLength(0);
+    expect(container.querySelectorAll("svg[data-app-icon]")).toHaveLength(0);
     expect(
       container.querySelectorAll("svg[data-glyph]").length,
     ).toBeGreaterThan(12);

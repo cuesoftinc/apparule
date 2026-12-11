@@ -33,7 +33,6 @@ import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens the comments of a post: the full-height route on a phone, and from
@@ -421,7 +420,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
       AsyncError() => Center(
         child: StateMessage(
           kind: StateMessageKind.error,
-          icon: LucideIcons.circleAlert,
+          icon: AppIcons.alertCircle,
           title: l10n.commentsErrorTitle,
           body: l10n.homeErrorBody,
           actionLabel: l10n.homeTryAgain,

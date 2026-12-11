@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -26,7 +27,6 @@ import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Earnings and payouts: the balance explainer as the header subtitle, the
@@ -77,7 +77,7 @@ class EarningsScreen extends ConsumerWidget {
               when value.availableCents > 0 &&
                   ref.watch(earningsRepositoryProvider).canRequestPayout =>
             AppIconButton(
-              icon: LucideIcons.ellipsis,
+              icon: AppIcons.more,
               plain: true,
               semanticLabel: l10n.earningsRequestPayoutTitle,
               onPressed: requestPayout,
@@ -236,7 +236,7 @@ class _EarningsBody extends ConsumerWidget {
                       spacing: AppSpaceTokens.s12,
                       children: <Widget>[
                         AppInfoRow(
-                          icon: LucideIcons.landmark,
+                          icon: AppIcons.bank,
                           title:
                               '${account.bankName} ••• ${account.accountLast4}',
                           detail: account.accountName,
@@ -269,7 +269,7 @@ class _EarningsBody extends ConsumerWidget {
                 else if (!(status?.payoutsAvailable ?? true))
                   AppSurface(
                     child: AppInfoRow(
-                      icon: LucideIcons.landmark,
+                      icon: AppIcons.bank,
                       title: l10n.payoutTitle,
                       detail: l10n.earningsPayoutsUnavailable,
                     ),
@@ -281,7 +281,7 @@ class _EarningsBody extends ConsumerWidget {
                       spacing: AppSpaceTokens.s12,
                       children: <Widget>[
                         AppInfoRow(
-                          icon: LucideIcons.landmark,
+                          icon: AppIcons.bank,
                           title: l10n.payoutTitle,
                           detail: l10n.earningsNoAccount,
                         ),
@@ -432,7 +432,7 @@ class _ConnectSurface extends StatelessWidget {
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
           AppInfoRow(
-            icon: LucideIcons.landmark,
+            icon: AppIcons.bank,
             title: l10n.payoutTitle,
             detail: switch (state) {
               null => ' ',

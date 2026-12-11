@@ -12,8 +12,8 @@ import {
   Ruler,
   ServerCrash,
   ShieldAlert,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { useEffect, useState } from "react";
 import type { CaptureProblem } from "@/controllers/use-capture";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
@@ -111,7 +111,7 @@ export function CheckingDialog({
 }
 
 type ProblemCopy = {
-  icon: LucideIcon;
+  icon: IconComponent;
   title: string;
   body: string;
   retry: boolean;

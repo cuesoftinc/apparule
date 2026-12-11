@@ -6,7 +6,7 @@
 // member the account actions act on.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check, MessageSquare, User } from "lucide-react";
+import { Check, MessageSquare, User } from "@/components/icons";
 import type { EvidenceLine } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -69,7 +69,6 @@ export function HeldMessages({
             >
               <MessageSquare
                 size={24}
-                strokeWidth={1.5}
                 aria-hidden
                 className="shrink-0 text-text"
               />
@@ -89,7 +88,6 @@ export function HeldMessages({
             >
               <MessageSquare
                 size={24}
-                strokeWidth={1.5}
                 aria-hidden
                 className="shrink-0 text-text"
               />
@@ -137,12 +135,7 @@ export function MemberPicker({
           onClick={() => onPick(username)}
           className={clsx(rowClass, pickable)}
         >
-          <User
-            size={24}
-            strokeWidth={1.5}
-            aria-hidden
-            className="shrink-0 text-text"
-          />
+          <User size={24} aria-hidden className="shrink-0 text-text" />
           <span className="min-w-0 flex-1 truncate text-body text-text">
             @{username}
           </span>

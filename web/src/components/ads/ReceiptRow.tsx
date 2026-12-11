@@ -3,7 +3,7 @@
 // Receipt Row (Figma): a bars glyph, the campaign, its date, number and VAT
 // note, and the amount paid in its currency.
 import Link from "next/link";
-import { ChartNoAxesColumn, ChevronRight } from "lucide-react";
+import { ChartNoAxesColumn, ChevronRight } from "@/components/icons";
 import { formatMoney } from "@/lib/format";
 import { formatVatRate } from "@/lib/ads-vat";
 import type { AdReceipt } from "@/models/entities/ads";

@@ -1,10 +1,10 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/utils/money.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `PaymentBox` set's `state` axis (90:1103).
@@ -186,7 +186,7 @@ class PaymentBox extends StatelessWidget {
                     end: AppSpaceTokens.s8,
                   ),
                   child: Icon(
-                    LucideIcons.info,
+                    AppIcons.info,
                     size: 16,
                     color: colors.textSecondary,
                   ),
@@ -243,7 +243,7 @@ class PaymentBox extends StatelessWidget {
               );
       case PaymentBoxState.escrowHeld:
         return _PaymentShape(
-          icon: LucideIcons.shieldCheck,
+          icon: AppIcons.shieldCheck,
           iconTone: _IconTone.success,
           headline: customer
               ? l10n.payBoxEscrowHeadlineCustomer
@@ -255,13 +255,13 @@ class PaymentBox extends StatelessWidget {
       case PaymentBoxState.released:
         return customer
             ? _PaymentShape(
-                icon: LucideIcons.check,
+                icon: AppIcons.check,
                 iconTone: _IconTone.success,
                 headline: l10n.payBoxReleasedHeadline,
                 body: l10n.payBoxReleasedBody,
               )
             : _PaymentShape(
-                icon: LucideIcons.check,
+                icon: AppIcons.check,
                 iconTone: _IconTone.success,
                 headline: l10n.payBoxReleasedDesignerHeadline(net),
                 body: l10n.payBoxReleasedDesignerBody,
@@ -270,20 +270,20 @@ class PaymentBox extends StatelessWidget {
       case PaymentBoxState.refunded:
         return customer
             ? _PaymentShape(
-                icon: LucideIcons.clock,
+                icon: AppIcons.clock,
                 iconTone: _IconTone.warn,
                 headline: l10n.payBoxRefundedHeadline(price),
                 body: l10n.payBoxRefundedBody,
               )
             : _PaymentShape(
-                icon: LucideIcons.clock,
+                icon: AppIcons.clock,
                 iconTone: _IconTone.warn,
                 headline: l10n.payBoxRefundedDesignerHeadline,
                 body: l10n.payBoxRefundedDesignerBody,
               );
       case PaymentBoxState.disputeFrozen:
         return _PaymentShape(
-          icon: LucideIcons.triangleAlert,
+          icon: AppIcons.alert,
           iconTone: _IconTone.error,
           headline: l10n.payBoxFrozenHeadline,
           body: customer

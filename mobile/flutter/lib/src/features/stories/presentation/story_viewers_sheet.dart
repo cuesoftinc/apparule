@@ -23,7 +23,6 @@ import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens the Figma `Story Viewers` sheet (547:48922 iOS, 560:13699 Android)
@@ -88,7 +87,7 @@ class StoryViewersSheet extends ConsumerWidget {
         return centred(
           StateMessage(
             kind: StateMessageKind.error,
-            icon: LucideIcons.circleAlert,
+            icon: AppIcons.alertCircle,
             title: l10n.storyViewersErrorTitle,
             body: l10n.storyLoadErrorBody,
             actionLabel: l10n.homeTryAgain,

@@ -13,7 +13,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
-import { CircleAlert, ChevronRight, Heart, Send, Shirt, X } from "lucide-react";
+import {
+  CircleAlert,
+  ChevronRight,
+  Heart,
+  Send,
+  Shirt,
+  X,
+} from "@/components/icons";
 import type { Story, StoryStop } from "@/models";
 import { formatAgo, formatMoney } from "@/lib/format";
 import { storiesRepo } from "@/models/repositories/stories-repo";
@@ -536,11 +543,7 @@ function ViewerBody({
                 pressed={hearted}
                 onClick={() => void sendReply({ reaction: "heart" })}
               >
-                <Heart
-                  size={24}
-                  aria-hidden
-                  className={clsx(hearted && "fill-on-media")}
-                />
+                <Heart size={24} aria-hidden filled={hearted} />
               </IconControl>
               <IconControl
                 label={t("Send reply")}

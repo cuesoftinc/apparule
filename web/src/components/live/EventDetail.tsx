@@ -21,7 +21,7 @@ import {
   Ellipsis,
   MapPin,
   Users,
-} from "lucide-react";
+} from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Chip } from "@/components/ui/Chip";

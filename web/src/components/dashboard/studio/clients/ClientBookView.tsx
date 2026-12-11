@@ -5,7 +5,7 @@
 // adds a client here and opens one to measure them or ask them to share.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, UserRound } from "lucide-react";
+import { Plus, UserRound } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useClientList } from "@/controllers/use-client-book";
 import type { ClientSort } from "@/models/entities/client-book";

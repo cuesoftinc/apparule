@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/utils/formats.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `MeasurementCard` set's `source` axis (48:208).
@@ -100,8 +100,8 @@ class MeasurementCard extends StatelessWidget {
                       children: <Widget>[
                         Icon(
                           source == MeasurementSource.scan
-                              ? LucideIcons.camera
-                              : LucideIcons.pencil,
+                              ? AppIcons.camera
+                              : AppIcons.edit,
                           size: 12,
                           color: colors.text2,
                         ),

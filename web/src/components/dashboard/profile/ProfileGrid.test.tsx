@@ -1,5 +1,5 @@
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/icons";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

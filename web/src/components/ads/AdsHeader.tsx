@@ -4,7 +4,7 @@
 // optional action on the right (Receipts, End).
 import { Pressable } from "@/components/ui/Pressable";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { N_ } from "@/i18n/marker";

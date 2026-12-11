@@ -32,7 +32,7 @@
   --ap-layout-bar-margin: 16px;
   --ap-layout-bar-bottom: 16px;
   --ap-layout-bar-safe-overlap: 8px;
-  --ap-layout-bar-height: 64px;
+  --ap-layout-bar-height: 60px;
   --ap-layout-bar-item-width: 64px;
   --ap-layout-bar-inset: 8px;
   --ap-layout-composer-height: 52px;
@@ -92,40 +92,72 @@
   --ap-type-title-size: 26px;
   --ap-type-title-line: 32px;
   --ap-type-title-weight: 700;
-  --ap-type-heading-size: 18px;
-  --ap-type-heading-line: 22px;
+  --ap-type-heading-size: 20px;
+  --ap-type-heading-line: 26px;
   --ap-type-heading-weight: 500;
   --ap-type-bar-title-size: 17px;
   --ap-type-bar-title-line: 22px;
   --ap-type-bar-title-weight: 700;
-  --ap-type-body-size: 14px;
-  --ap-type-body-line: 21px;
+  --ap-type-body-size: 15px;
+  --ap-type-body-line: 22px;
   --ap-type-body-weight: 400;
-  --ap-type-body-strong-size: 14px;
-  --ap-type-body-strong-line: 20px;
+  --ap-type-body-lg-size: 17px;
+  --ap-type-body-lg-line: 24px;
+  --ap-type-body-lg-weight: 400;
+  --ap-type-body-strong-size: 15px;
+  --ap-type-body-strong-line: 22px;
   --ap-type-body-strong-weight: 600;
-  --ap-type-label-size: 12px;
+  --ap-type-label-size: 13px;
   --ap-type-label-line: 16px;
   --ap-type-label-weight: 600;
-  --ap-type-caption-size: 12px;
-  --ap-type-caption-line: 16px;
+  --ap-type-caption-size: 13px;
+  --ap-type-caption-line: 18px;
   --ap-type-caption-weight: 400;
+  --ap-type-micro-size: 12px;
+  --ap-type-micro-line: 16px;
+  --ap-type-micro-weight: 400;
   --ap-type-measure-figure-size: 20px;
   --ap-type-measure-figure-line: 24px;
   --ap-type-measure-figure-weight: 500;
   --ap-type-button-size: 15px;
   --ap-type-button-line: 20px;
   --ap-type-button-weight: 700;
-  --ap-type-name-size: 14px;
+  --ap-type-name-size: 15px;
   --ap-type-name-line: 20px;
   --ap-type-name-weight: 700;
-  --ap-type-count-size: 12px;
+  --ap-type-count-size: 13px;
   --ap-type-count-line: 16px;
   --ap-type-count-weight: 500;
-  --ap-type-count-large-size: 14px;
+  --ap-type-count-large-size: 15px;
   --ap-type-count-large-line: 20px;
   --ap-type-count-large-weight: 500;
-  --ap-type-price-size: 16px;
-  --ap-type-price-line: 20px;
+  --ap-type-price-size: 17px;
+  --ap-type-price-line: 22px;
   --ap-type-price-weight: 700;
+}
+:root {
+  --ap-glass-bar: #FFFFFF;
+  --ap-glass-pill: #0E1220A6;
+  --ap-glass-rim: #FFFFFF33;
+  --ap-glass-tint: #FFFFFF80;
+  --ap-glass-edge: #FFFFFFBF;
+  --ap-shadow: #0E122024;
+}
+[data-theme="dark"] {
+  --ap-glass-bar: #242B3B;
+  --ap-glass-pill: #0E1220A6;
+  --ap-glass-rim: #FFFFFF33;
+  --ap-glass-tint: #242B3B80;
+  --ap-glass-edge: #FFFFFF38;
+  --ap-shadow: #0E122024;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ap-glass-bar: #242B3B;
+    --ap-glass-pill: #0E1220A6;
+    --ap-glass-rim: #FFFFFF33;
+    --ap-glass-tint: #242B3B80;
+    --ap-glass-edge: #FFFFFF38;
+    --ap-shadow: #0E122024;
+  }
 }

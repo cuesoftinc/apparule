@@ -6,7 +6,7 @@
 // the title at the content edge, the tiles a grid across the column and the
 // fashion weeks side by side; states centre in the space left. Under 744
 // the phone layout is kept as drawn.
-import { Radio } from "lucide-react";
+import { Radio } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Chip } from "@/components/ui/Chip";

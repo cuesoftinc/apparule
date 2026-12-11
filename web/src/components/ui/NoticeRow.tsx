@@ -4,12 +4,12 @@
 // above a hairline. Order status (bell, check, alert), the stale-snapshot
 // warning and failed submits all use it.
 import clsx from "clsx";
-import { AlertCircle, Bell, Check } from "lucide-react";
+import { CircleAlert, Bell, Check } from "@/components/icons";
 
 export type NoticeIcon = "bell" | "check" | "alert";
 export type NoticeTone = "accent" | "success" | "warn" | "error";
 
-const ICON = { bell: Bell, check: Check, alert: AlertCircle } as const;
+const ICON = { bell: Bell, check: Check, alert: CircleAlert } as const;
 
 export interface NoticeRowProps {
   icon: NoticeIcon;
@@ -55,7 +55,6 @@ export function NoticeRow({
       >
         <Icon
           size={24}
-          strokeWidth={1.5}
           aria-hidden
           className={clsx(
             "shrink-0",

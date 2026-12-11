@@ -8,7 +8,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "@/components/icons";
 import type { InboxItem } from "@/models";
 import { Face, UnreadDot, formatInboxAge } from "./parts";
 import { useT } from "@/i18n/I18nProvider";

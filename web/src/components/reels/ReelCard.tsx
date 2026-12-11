@@ -19,7 +19,7 @@ import {
   Send,
   Volume2,
   VolumeX,
-} from "lucide-react";
+} from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
@@ -273,7 +273,8 @@ export function ReelCard({
         >
           <Heart
             size={24}
-            className={clsx(reel.liked && "fill-like text-like")}
+            filled={reel.liked}
+            className={clsx(reel.liked && "text-like")}
           />
         </CountButton>
         <CountButton

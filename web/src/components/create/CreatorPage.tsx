@@ -11,7 +11,7 @@
 // readable width.
 import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";

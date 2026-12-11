@@ -11,7 +11,6 @@ import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/try_on_pill.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ReelPlayer — the Figma `Reel Player` set (277:2242): one full-bleed
@@ -387,7 +386,7 @@ class ReelPlayer extends StatelessWidget {
                   child: Row(
                     children: <Widget>[
                       Icon(
-                        LucideIcons.stickyNote,
+                        AppIcons.note,
                         size: 14,
                         color: colors.textOnMediaSoft,
                       ),

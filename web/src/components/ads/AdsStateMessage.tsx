@@ -9,13 +9,13 @@ import {
   Lock,
   Megaphone,
   WifiOff,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 
 export type AdsStateKind = "empty" | "error" | "offline" | "denied" | "no-post";
 
-const ICON: Record<AdsStateKind, { icon: LucideIcon; circle: string }> = {
+const ICON: Record<AdsStateKind, { icon: IconComponent; circle: string }> = {
   empty: { icon: Megaphone, circle: "bg-accent-tint text-accent" },
   "no-post": { icon: Megaphone, circle: "bg-accent-tint text-accent" },
   error: { icon: CircleAlert, circle: "bg-raised text-error" },
@@ -41,7 +41,7 @@ export function AdsStateMessage({
   onAction?: () => void;
   actionHref?: string;
   /** Replaces the kind's glyph (live and events screens draw their own). */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   className?: string;
   /** The width the body wraps at. */
   bodyClassName?: string;

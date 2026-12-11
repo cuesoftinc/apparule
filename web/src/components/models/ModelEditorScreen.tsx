@@ -6,7 +6,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CalendarDays, Camera, Plus } from "lucide-react";
+import { CalendarDays, Camera, Plus } from "@/components/icons";
 import { labelYmd, ymd } from "@/components/ads/calendar-days";
 import {
   AppPage,

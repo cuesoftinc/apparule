@@ -8,7 +8,7 @@
 // the whole body, its state centred in the space left. Under 744 the phone
 // layout is kept as drawn.
 import clsx from "clsx";
-import { Calendar } from "lucide-react";
+import { Calendar } from "@/components/icons";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";

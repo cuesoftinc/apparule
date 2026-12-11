@@ -40,7 +40,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Chat: the Figma `Chat` frames. The header with the person (or group),
@@ -513,7 +512,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                       child: SingleChildScrollView(
                         child: StateMessage(
                           kind: StateMessageKind.error,
-                          icon: LucideIcons.circleAlert,
+                          icon: AppIcons.alertCircle,
                           title:
                               !context.windowClass.isCompact &&
                                   _listed()?.kind == ConversationKind.request
@@ -835,7 +834,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ? AppBannerRow(
               title: l10n.chatLoadFailedTitle,
               message: l10n.chatLoadFailedBody,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               tone: BannerTone.error,
             )
           : null,

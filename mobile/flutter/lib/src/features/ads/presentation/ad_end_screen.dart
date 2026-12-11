@@ -15,7 +15,6 @@ import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// End Campaign: what ending does (the ad stops at once, the unspent budget
@@ -146,15 +145,12 @@ class _Body extends StatelessWidget {
         ),
         AdListRow(icon: AppIcons.eye, text: context.l10n.adsEndStopsNow),
         AdListRow(
-          icon: LucideIcons.creditCard,
+          icon: AppIcons.creditCard,
           text: refund == null
               ? context.l10n.adsEndNoRefund
               : context.l10n.adsEndRefund(refund),
         ),
-        AdListRow(
-          icon: LucideIcons.chartColumn,
-          text: context.l10n.adsEndResultsStay,
-        ),
+        AdListRow(icon: AppIcons.chart, text: context.l10n.adsEndResultsStay),
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),

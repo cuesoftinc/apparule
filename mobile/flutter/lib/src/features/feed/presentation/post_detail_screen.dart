@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart' show FeedPostPart;
@@ -36,7 +37,6 @@ import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Post Detail: the Figma `Post Detail` frames. An inline "Post" header, the
@@ -146,7 +146,7 @@ class PostDetailScreen extends ConsumerWidget {
       AsyncError() => card(
         StateMessage(
           kind: StateMessageKind.error,
-          icon: LucideIcons.circleAlert,
+          icon: AppIcons.alertCircle,
           title: l10n.postErrorTitle,
           body: l10n.homeErrorBody,
           actionLabel: l10n.homeTryAgain,
@@ -532,9 +532,7 @@ class _PostPortrait extends StatelessWidget {
                     margin,
                     0,
                   ),
-                  sliver: const SliverToBoxAdapter(
-                    child: AppDivider(),
-                  ),
+                  sliver: const SliverToBoxAdapter(child: AppDivider()),
                 ),
                 SliverToBoxAdapter(child: commentsTitle),
                 SliverPadding(

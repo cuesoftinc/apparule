@@ -4,7 +4,7 @@
 // and the sales summary. Each row is a designed
 // part, with the currency chosen in a dialog, never a native select.
 import { Pressable } from "@/components/ui/Pressable";
-import { Lock, Ticket } from "lucide-react";
+import { Lock, Ticket } from "@/components/icons";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsCurrencyDialog } from "@/components/ads/AdsCurrencyDialog";

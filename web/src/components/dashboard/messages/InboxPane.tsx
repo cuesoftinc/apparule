@@ -17,7 +17,7 @@ import {
   Send,
   SlidersHorizontal,
   SquarePen,
-} from "lucide-react";
+} from "@/components/icons";
 import { useRouter } from "next/navigation";
 import type { InboxItem } from "@/models";
 import type { InboxFolder } from "@/models/repositories/messages-repo";

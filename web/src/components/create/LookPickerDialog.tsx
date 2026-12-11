@@ -5,7 +5,7 @@
 // clear the tag, a skeleton while the looks load and a retry when they fail.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check, Shirt } from "lucide-react";
+import { Check, Shirt } from "@/components/icons";
 import Image from "next/image";
 import type { OwnLook, OwnLooksState } from "@/controllers/use-own-looks";
 import { formatMoney } from "@/lib/format";
@@ -67,7 +67,7 @@ function Row({
             : "border-line-strong",
         )}
       >
-        {selected ? <Check size={14} strokeWidth={3} /> : null}
+        {selected ? <Check size={14} /> : null}
       </span>
     </Pressable>
   );

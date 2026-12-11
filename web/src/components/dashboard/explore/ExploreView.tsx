@@ -11,7 +11,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import type { Post, Reel } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useExplore } from "@/controllers/use-explore";

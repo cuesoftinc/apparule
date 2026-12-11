@@ -26,9 +26,9 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle heading = TextStyle(
     fontFamily: 'Space Grotesk',
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: FontWeight.w500,
-    height: 22 / 18,
+    height: 26 / 20,
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
@@ -42,29 +42,45 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle body = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: FontWeight.w400,
-    height: 21 / 14,
+    height: 22 / 15,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle bodyLg = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 17,
+    fontWeight: FontWeight.w400,
+    height: 24 / 17,
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle bodyStrong = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
-    height: 20 / 14,
+    height: 22 / 15,
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle label = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: FontWeight.w600,
-    height: 16 / 12,
+    height: 16 / 13,
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle caption = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    height: 18 / 13,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const TextStyle micro = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
     fontSize: 12,
     fontWeight: FontWeight.w400,
@@ -90,33 +106,33 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle name = TextStyle(
     fontFamily: 'Space Grotesk',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: FontWeight.w700,
-    height: 20 / 14,
+    height: 20 / 15,
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle count = TextStyle(
     fontFamily: 'Space Grotesk',
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: FontWeight.w500,
-    height: 16 / 12,
+    height: 16 / 13,
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle countLarge = TextStyle(
     fontFamily: 'Space Grotesk',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: FontWeight.w500,
-    height: 20 / 14,
+    height: 20 / 15,
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle price = TextStyle(
     fontFamily: 'Space Grotesk',
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: FontWeight.w700,
-    height: 20 / 16,
+    height: 22 / 17,
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );

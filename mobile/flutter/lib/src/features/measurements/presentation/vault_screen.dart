@@ -8,6 +8,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/chip.dart';
@@ -40,7 +41,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -787,13 +787,13 @@ class _SessionRow extends ConsumerWidget {
           // Per-session export (D50, F2-9): PDF or CSV, handed to the
           // system share sheet.
           AppIconButton(
-            icon: LucideIcons.download,
+            icon: AppIcons.download,
             size: AppIconButtonSize.s,
             semanticLabel: l10n.vaultExportSession,
             onPressed: () => unawaited(_exportSession(context, ref, session)),
           ),
           AppIconButton(
-            icon: LucideIcons.trash2,
+            icon: AppIcons.trash,
             size: AppIconButtonSize.s,
             iconColor: colors.stateDanger,
             semanticLabel: l10n.vaultDeleteSession,
@@ -907,17 +907,17 @@ class _ShareOptionsSheet extends StatelessWidget {
       children: <Widget>[
         _ExportOptionRow(
           label: l10n.vaultShareText,
-          icon: LucideIcons.messageSquare,
+          icon: AppIcons.comment,
           onTap: () => Navigator.of(context).pop(_ShareFormat.text),
         ),
         _ExportOptionRow(
           label: l10n.vaultExportPdf,
-          icon: LucideIcons.fileText,
+          icon: AppIcons.fileText,
           onTap: () => Navigator.of(context).pop(_ShareFormat.pdf),
         ),
         _ExportOptionRow(
           label: l10n.vaultExportCsv,
-          icon: LucideIcons.fileSpreadsheet,
+          icon: AppIcons.fileCsv,
           onTap: () => Navigator.of(context).pop(_ShareFormat.csv),
         ),
       ],
@@ -938,12 +938,12 @@ class _ExportOptionsSheet extends StatelessWidget {
       children: <Widget>[
         _ExportOptionRow(
           label: l10n.vaultExportPdf,
-          icon: LucideIcons.fileText,
+          icon: AppIcons.fileText,
           onTap: () => Navigator.of(context).pop(_ExportFormat.pdf),
         ),
         _ExportOptionRow(
           label: l10n.vaultExportCsv,
-          icon: LucideIcons.fileSpreadsheet,
+          icon: AppIcons.fileCsv,
           onTap: () => Navigator.of(context).pop(_ExportFormat.csv),
         ),
       ],
@@ -996,7 +996,7 @@ class _ExportOptionRow extends StatelessWidget {
                     ),
                   ),
                   Icon(
-                    LucideIcons.chevronRight,
+                    AppIcons.chevronRight,
                     size: 16,
                     color: colors.textSecondary,
                   ),

@@ -19,8 +19,8 @@ import {
   SlidersHorizontal,
   Users,
   X,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { useRef, useState } from "react";
 import type { Conversation, Recipient } from "@/models";
 import { Button } from "@/components/ui/Button";
@@ -98,7 +98,7 @@ function Notice({
   action?: React.ReactNode;
   tone?: "accent" | "error";
   /** The accent glyph; Figma draws Search for no match and Users for no one to add. */
-  icon?: LucideIcon;
+  icon?: IconComponent;
 }) {
   return (
     <div

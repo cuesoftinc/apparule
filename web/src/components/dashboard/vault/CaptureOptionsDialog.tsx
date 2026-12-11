@@ -8,8 +8,8 @@ import {
   ImageUp,
   Info,
   Ruler,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { useCapability } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { VaultDialog } from "./VaultDialog";
@@ -23,7 +23,7 @@ const OPTIONS: {
   mode: CaptureMode;
   title: string;
   detail: string;
-  icon: LucideIcon;
+  icon: IconComponent;
 }[] = [
   {
     mode: "photo-upload",

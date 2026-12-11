@@ -47,12 +47,13 @@ describe("landing cards: icons", () => {
     for (const svg of container.querySelectorAll("svg[data-glyph]")) {
       expect(svg.getAttribute("stroke-width")).toBe("1.75");
       expect(svg.getAttribute("stroke-linecap")).toBe("round");
-      expect(svg.getAttribute("class")).not.toContain("lucide");
+      expect(svg.hasAttribute("data-app-icon")).toBe(false);
     }
     const sources = ["parts.tsx", "Hero.tsx", "Trust.tsx"].map((file) =>
       readFileSync(join(__dirname, file), "utf8"),
     );
-    for (const source of sources) expect(source).not.toContain("lucide-react");
+    for (const source of sources)
+      expect(source).not.toMatch(/from "@\/components\/icons"/);
   });
 });
 

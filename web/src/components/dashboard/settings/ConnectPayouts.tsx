@@ -6,7 +6,7 @@
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check } from "lucide-react";
+import { CircleAlert, Check } from "@/components/icons";
 import { ApiError } from "@/lib/api";
 import type { ConnectStatus } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
@@ -146,7 +146,7 @@ export function ConnectPayouts({ country }: { country: string }) {
         {connect.state === "active" ? (
           <Check size={20} aria-hidden className="text-success" />
         ) : (
-          <AlertCircle size={20} aria-hidden className="text-text-2" />
+          <CircleAlert size={20} aria-hidden className="text-text-2" />
         )}
         {
           {

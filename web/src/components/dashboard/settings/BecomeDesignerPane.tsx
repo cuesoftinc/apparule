@@ -9,7 +9,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { AlertCircle, Check } from "lucide-react";
+import { CircleAlert, Check } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useDesignerApplication } from "@/controllers/use-designer-application";
 import { payoutsAvailable } from "@/models";
@@ -34,7 +34,7 @@ function Sent({
       className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center"
     >
       <span className="mb-2 grid size-16 place-items-center rounded-pill bg-accent-start/12 text-accent-start">
-        <Check size={28} strokeWidth={1.5} aria-hidden />
+        <Check size={28} aria-hidden />
       </span>
       <p className="font-display text-body-lg font-semibold text-text">
         {title}
@@ -113,7 +113,7 @@ export function BecomeDesignerPane() {
               data-testid="application-error"
               className="flex items-start gap-3 border-b border-border py-3"
             >
-              <AlertCircle
+              <CircleAlert
                 size={20}
                 aria-hidden
                 className="mt-0.5 shrink-0 text-error"
@@ -190,9 +190,7 @@ export function BecomeDesignerPane() {
                       : "border-text-2/50 bg-transparent",
                   )}
                 >
-                  {agreed ? (
-                    <Check size={14} strokeWidth={3} aria-hidden />
-                  ) : null}
+                  {agreed ? <Check size={14} aria-hidden /> : null}
                 </Pressable>
                 <span className="text-body-lg text-text">
                   {t("I agree to the Designer terms")}

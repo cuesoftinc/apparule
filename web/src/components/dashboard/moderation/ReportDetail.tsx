@@ -8,7 +8,7 @@
 // remove them.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check, User } from "lucide-react";
+import { Check, User } from "@/components/icons";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/format";
@@ -41,12 +41,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
 function ContextRow({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex min-h-[68px] items-center gap-3.5 px-4">
-      <User
-        size={24}
-        strokeWidth={1.5}
-        aria-hidden
-        className="shrink-0 text-text"
-      />
+      <User size={24} aria-hidden className="shrink-0 text-text" />
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-body text-text">{title}</p>
         <p className="text-micro text-text-2">{body}</p>
@@ -420,12 +415,7 @@ export function ReportDetail({
           data-testid="report-aftermath"
           className="-mt-2 mb-2 flex min-h-[74px] items-center gap-3 border-b border-border px-4 text-body font-semibold text-text"
         >
-          <Check
-            size={24}
-            strokeWidth={1.5}
-            aria-hidden
-            className="shrink-0 text-success"
-          />
+          <Check size={24} aria-hidden className="shrink-0 text-success" />
           {aftermath(report.action, report)}
         </p>
       ) : null}
@@ -437,12 +427,7 @@ export function ReportDetail({
             key={entry.title}
             className="flex min-h-[68px] items-center gap-3.5 px-4"
           >
-            <User
-              size={24}
-              strokeWidth={1.5}
-              aria-hidden
-              className="shrink-0 text-text"
-            />
+            <User size={24} aria-hidden className="shrink-0 text-text" />
             <div className="flex flex-col gap-1">
               <p className="text-body text-text">{entry.title}</p>
               <p className="text-micro text-text-2">{entry.stamp}</p>

@@ -7,7 +7,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { type FormEvent, type RefObject } from "react";
-import { Send, User, X } from "lucide-react";
+import { Send, User, X } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import {
   COMMENT_MAX,

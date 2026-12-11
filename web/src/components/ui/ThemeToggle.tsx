@@ -7,8 +7,7 @@
 // the marketing nav; NavRail reuses the cycle/icon/label primitives with
 // its own rail-item styling.
 import { N_ } from "@/i18n/marker";
-import { Monitor, Moon, Sun } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Monitor, Moon, Sun, type IconComponent } from "@/components/icons";
 import { IconButton } from "@/components/ui/IconButton";
 import { useTheme, type ThemePreference } from "@/design/ThemeProvider";
 
@@ -19,7 +18,7 @@ export const THEME_CYCLE: Record<ThemePreference, ThemePreference> = {
   system: "light",
 };
 
-export const THEME_ICONS: Record<ThemePreference, LucideIcon> = {
+export const THEME_ICONS: Record<ThemePreference, IconComponent> = {
   light: Sun,
   dark: Moon,
   system: Monitor,

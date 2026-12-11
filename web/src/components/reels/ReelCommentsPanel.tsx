@@ -17,7 +17,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import clsx from "clsx";
-import { CircleAlert, Heart, MessageCircle, Send, X } from "lucide-react";
+import { CircleAlert, Heart, MessageCircle, Send, X } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { Button } from "@/components/ui/Button";
@@ -149,7 +149,8 @@ function Row({
       >
         <Heart
           size={20}
-          className={clsx(comment.liked && "fill-like text-like")}
+          filled={comment.liked}
+          className={clsx(comment.liked && "text-like")}
         />
         <span className="text-caption tabular-nums">{comment.like_count}</span>
       </Pressable>

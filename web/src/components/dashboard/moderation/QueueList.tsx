@@ -4,7 +4,7 @@
 // tabs and one row per reported subject.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { ChevronRight, User } from "lucide-react";
+import { ChevronRight, User } from "@/components/icons";
 import Link from "next/link";
 import type { Report } from "@/models";
 import { Bone } from "@/components/ui/Skeleton";
@@ -101,12 +101,7 @@ export function QueueRows({
                   "max-[879px]:bg-accent-start/12 max-[879px]:hover:bg-accent-start/16",
               )}
             >
-              <User
-                size={24}
-                strokeWidth={1.5}
-                aria-hidden
-                className="shrink-0 text-text"
-              />
+              <User size={24} aria-hidden className="shrink-0 text-text" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-body text-text">{rowTitle(report)}</span>
                 <span className="truncate text-micro text-text-2">

@@ -6,7 +6,7 @@
 // requester is notified on every change. Staff only.
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Shield } from "lucide-react";
+import { Shield } from "@/components/icons";
 import { useInstanceQueue } from "@/controllers/use-instance-queue";
 import {
   INSTANCE_MOVES,

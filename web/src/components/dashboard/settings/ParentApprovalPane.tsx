@@ -6,7 +6,7 @@
 // pane, and the whole screen of a held account (ParentHold).
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileText, Lock, Mail, Trash2 } from "lucide-react";
+import { ArrowLeft, FileText, Lock, Mail, Trash2 } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";

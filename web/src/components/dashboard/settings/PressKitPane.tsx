@@ -5,7 +5,7 @@
 import { FileInput } from "@/components/ui/Input";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, X } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";

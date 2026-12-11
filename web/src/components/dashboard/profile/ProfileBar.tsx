@@ -9,7 +9,7 @@
 // Create and More sit at the right. One element at every width, so the page
 // carries one h1 and one of each control.
 import clsx from "clsx";
-import { ChevronDown, ChevronLeft, Ellipsis, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, Ellipsis, Plus } from "@/components/icons";
 import { IconButton } from "@/components/ui/IconButton";
 import { useT } from "@/i18n/I18nProvider";
 

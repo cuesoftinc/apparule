@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -9,7 +10,6 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The card a story plays in on a medium or expanded window: a 9:16 card
@@ -318,7 +318,7 @@ class StoryProblemView extends StatelessWidget {
     final m = StoryMetrics(context);
     final message = StateMessage(
       kind: gone ? StateMessageKind.empty : StateMessageKind.error,
-      icon: gone ? LucideIcons.lock : LucideIcons.circleAlert,
+      icon: gone ? AppIcons.lock : AppIcons.alertCircle,
       title: title,
       body: body,
       actionLabel: actionLabel,

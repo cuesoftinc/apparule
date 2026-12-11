@@ -12,7 +12,7 @@
 // (story rail) · 96 → 86.
 import clsx from "clsx";
 import Image from "next/image";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import type { Freshness } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -128,7 +128,6 @@ export function Avatar({
         >
           <Check
             size={size >= 96 ? 17 : size >= 56 ? 12 : 8}
-            strokeWidth={3}
             aria-label={t("Verified designer")}
           />
         </span>
