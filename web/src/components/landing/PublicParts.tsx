@@ -39,6 +39,9 @@ export function PublicHeader({
   return (
     <SectionHeader
       {...rest}
+      pattern={
+        rest.pattern ?? (rest.headingLevel === "h1" ? "centred" : undefined)
+      }
       prose={prose}
       eyebrow={eyebrow ? t(eyebrow) : undefined}
       title={t(title)}
@@ -73,7 +76,7 @@ export function InfoCard({
 }) {
   const say = useSay();
   return (
-    <Reveal className={className}>
+    <Reveal fill className={className}>
       <article className={CARD}>
         <IconWrap name={icon} />
         <Heading className={clsx(ty("heading"), "w-full")}>{title}</Heading>
