@@ -44,7 +44,7 @@ describe("SessionExpiryGuard", () => {
     expire();
     expect(auth.signOut).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("Your session ended")).toBeInTheDocument();
+    expect(screen.getByText("Your Session Ended")).toBeInTheDocument();
     expect(
       screen.getByText(/photos in your composer are not saved/),
     ).toBeInTheDocument();
