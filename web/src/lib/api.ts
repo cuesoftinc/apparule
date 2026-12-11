@@ -170,6 +170,9 @@ function uploadWithProgress(
   });
 }
 
+/** GETs in flight by url, caller and language, so concurrent identical reads share one call. */
+const sharedReads = new Map<string, Promise<{ res: Response; text: string }>>();
+
 /**
  * Perform a request against the versioned API surface.
  * `path` is relative to the base, e.g. `/v1/feed`; an absolute `/api/…`
@@ -200,36 +203,67 @@ export async function apiFetch<T>(
   };
   const method =
     rest.method ?? (onUploadProgress && rest.body ? "POST" : "GET");
-  let res: Response;
-  try {
-    res =
-      onUploadProgress && rest.body
-        ? await uploadWithProgress(url, {
-            method,
-            headers: requestHeaders,
-            body: rest.body,
-            onProgress: onUploadProgress,
-            signal: rest.signal,
-          })
-        : await fetch(url, {
-            ...rest,
-            headers: requestHeaders,
-            ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
-          });
-  } catch (failure) {
-    const aborted =
-      failure instanceof DOMException && failure.name === "AbortError";
-    if (!aborted) {
-      reportFailedCall(method, path, requestId, { code: "network_error" });
+  const exchange = async (): Promise<{ res: Response; text: string }> => {
+    let sent: Response;
+    try {
+      sent =
+        onUploadProgress && rest.body
+          ? await uploadWithProgress(url, {
+              method,
+              headers: requestHeaders,
+              body: rest.body,
+              onProgress: onUploadProgress,
+              signal: rest.signal,
+            })
+          : await fetch(url, {
+              ...rest,
+              headers: requestHeaders,
+              ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
+            });
+    } catch (failure) {
+      const aborted =
+        failure instanceof DOMException && failure.name === "AbortError";
+      if (!aborted) {
+        reportFailedCall(method, path, requestId, { code: "network_error" });
+      }
+      throw failure;
     }
-    throw failure;
+    return { res: sent, text: sent.status === 204 ? "" : await sent.text() };
+  };
+
+  // A read already in flight is shared, so screens that ask for the same data
+  // at once cost one call; any write ends the sharing, so a read after it is fresh.
+  const shareKey =
+    method === "GET" && !rest.body && !rest.signal && !onUploadProgress
+      ? [
+          url,
+          token ?? "",
+          actor ?? "",
+          JSON.stringify(headers ?? {}),
+          requestHeaders["accept-language"],
+        ].join("\n")
+      : null;
+  if (method !== "GET") sharedReads.clear();
+  let flight = shareKey ? sharedReads.get(shareKey) : undefined;
+  if (!flight) {
+    flight = exchange();
+    if (shareKey) {
+      sharedReads.set(shareKey, flight);
+      const forget = () => {
+        if (sharedReads.get(shareKey) === flight) sharedReads.delete(shareKey);
+      };
+      flight.then(forget, forget);
+    } else if (method !== "GET") {
+      const forget = () => sharedReads.clear();
+      flight.then(forget, forget);
+    }
   }
+  const { res, text } = await flight;
 
   if (res.status === 204) {
     return undefined as T;
   }
 
-  const text = await res.text();
   let parsed: unknown = undefined;
   if (text.length > 0) {
     try {
