@@ -20,7 +20,13 @@ export type NotificationKind =
   // What staff decided on a report the account filed (flows/trust-safety.md §1).
   | "report_update"
   // A cloud instance request changed status (payload the request id).
-  | "instance_request";
+  | "instance_request"
+  // A wholesale order or sample request came in, or the designer answered it
+  // (payload the order or request id).
+  | "wholesale_order"
+  | "wholesale_order_decision"
+  | "sample_request"
+  | "sample_decision";
 
 /** The parent approval notices: they open Parent Approval and read the account again. */
 export const PARENT_CONSENT_NOTICES: readonly NotificationKind[] = [

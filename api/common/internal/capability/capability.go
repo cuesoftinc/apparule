@@ -27,6 +27,8 @@ const (
 	// TryOn3D is fitting a shopper's own 3D body to a look's 3D garment
 	// (POST /posts/{id}/try-on/fit); on where TRYON_URL names the worker.
 	TryOn3D Name = "try_on_3d"
+	// PressBuyers is the verified press and buyer accounts, their press kits, wholesale orders and samples; on wherever these routes are served.
+	PressBuyers Name = "press_buyers"
 )
 
 // StoreHeader names the app store a native build was published through
@@ -45,11 +47,12 @@ type Report struct {
 	TryOnRender   bool `json:"try_on_render"`
 	BodyViews     bool `json:"body_views"`
 	TryOn3D       bool `json:"try_on_3d"`
+	PressBuyers   bool `json:"press_buyers"`
 }
 
 // All is every capability on: tests, fakes and a stack that runs everything.
 func All() Report {
-	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, TryOnRender: true, BodyViews: true, BuyPromotion: true, TryOn3D: true}
+	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, TryOnRender: true, BodyViews: true, BuyPromotion: true, TryOn3D: true, PressBuyers: true}
 }
 
 // Has reports whether n is on.
@@ -75,6 +78,8 @@ func (r Report) Has(n Name) bool {
 		return r.BodyViews
 	case TryOn3D:
 		return r.TryOn3D
+	case PressBuyers:
+		return r.PressBuyers
 	}
 	return false
 }
@@ -102,6 +107,8 @@ func (n Name) Message() string {
 		return "3D body views aren't available on this site yet"
 	case TryOn3D:
 		return "Try On in 3D isn't available on this site yet"
+	case PressBuyers:
+		return "Press and buyer accounts aren't available on this site yet"
 	}
 	return "This isn't available on this site yet"
 }
@@ -146,6 +153,8 @@ func From(s Settings) Report {
 		TryOnRender:   Switched(s.TryOnRender),
 		// A boost is an ad, so it is bought only where ads are checked.
 		BuyPromotion: images,
+		// The press and buyer routes are part of every deployment of this service.
+		PressBuyers: true,
 	}
 }
 

@@ -36,3 +36,24 @@ final FutureProvider<List<WholesaleLook>> myWholesaleLooksProvider =
     FutureProvider.autoDispose<List<WholesaleLook>>(
       (ref) => ref.watch(wholesaleRepositoryProvider).myLooks(),
     );
+
+/// Every order the account is a party to, newest first.
+final FutureProvider<List<WholesaleOrder>> wholesaleOrdersProvider =
+    FutureProvider.autoDispose<List<WholesaleOrder>>(
+      (ref) => ref.watch(wholesaleRepositoryProvider).orders(),
+    );
+
+final FutureProviderFamily<WholesaleOrder, String> wholesaleOrderProvider =
+    FutureProvider.autoDispose.family<WholesaleOrder, String>(
+      (ref, id) => ref.watch(wholesaleRepositoryProvider).order(id),
+    );
+
+final FutureProvider<List<SampleRequest>> sampleRequestsProvider =
+    FutureProvider.autoDispose<List<SampleRequest>>(
+      (ref) => ref.watch(wholesaleRepositoryProvider).samples(),
+    );
+
+final FutureProviderFamily<SampleRequest, String> sampleRequestProvider =
+    FutureProvider.autoDispose.family<SampleRequest, String>(
+      (ref, id) => ref.watch(wholesaleRepositoryProvider).sample(id),
+    );

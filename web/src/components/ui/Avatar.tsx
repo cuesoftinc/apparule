@@ -12,9 +12,9 @@
 // (story rail) · 96 → 86.
 import clsx from "clsx";
 import Image from "next/image";
-import { Check } from "lucide-react";
 import type { Freshness } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
+import { VerifiedDisc } from "./VerifiedBadge";
 
 export type AvatarSize = 32 | 40 | 44 | 56 | 64 | 96;
 export type AvatarRing = "none" | "gradient" | "amber" | "gray";
@@ -118,20 +118,14 @@ export function Avatar({
       {verified ? (
         // Figma master: accent-gradient disc, 2px bg keyline, white check,
         // flush to the bottom-right corner (14px at 32/44 → 28px at 96).
-        <span
-          data-testid="verified-badge"
-          title={t("Verified designer")}
+        <VerifiedDisc
+          label={t("Verified designer")}
+          iconSize={size >= 96 ? 17 : size >= 56 ? 12 : 8}
           className={clsx(
-            "absolute bottom-0 end-0 grid place-items-center rounded-pill border-2 border-bg bg-accent-gradient text-on-accent",
+            "absolute bottom-0 end-0",
             size >= 96 ? "size-7" : size >= 56 ? "size-5" : "size-3.5",
           )}
-        >
-          <Check
-            size={size >= 96 ? 17 : size >= 56 ? 12 : 8}
-            strokeWidth={3}
-            aria-label={t("Verified designer")}
-          />
-        </span>
+        />
       ) : null}
     </span>
   );

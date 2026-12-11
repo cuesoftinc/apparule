@@ -1042,6 +1042,34 @@
     "sw": "Mbunifu amejibu maoni yako",
     "ar": "ردّ المصمم على مراجعتك"
   },
+  "n.sample_approved": {
+    "en": "Your sample request was approved",
+    "fr": "Votre demande d’échantillon a été approuvée",
+    "pt": "O teu pedido de amostra foi aprovado",
+    "sw": "Ombi lako la sampuli limeidhinishwa",
+    "ar": "تمت الموافقة على طلب العينة الخاص بك"
+  },
+  "n.sample_declined": {
+    "en": "Your sample request was declined: {note}",
+    "fr": "Votre demande d’échantillon a été refusée : {note}",
+    "pt": "O teu pedido de amostra foi recusado: {note}",
+    "sw": "Ombi lako la sampuli limekataliwa: {note}",
+    "ar": "تم رفض طلب العينة الخاص بك: {note}"
+  },
+  "n.sample_requested": {
+    "en": "{store} asked for a sample of {item} in {size}",
+    "fr": "{store} a demandé un échantillon de {item} en {size}",
+    "pt": "{store} pediu uma amostra de {item} em {size}",
+    "sw": "{store} imeomba sampuli ya {item} katika {size}",
+    "ar": "طلب {store} عينة من {item} بمقاس {size}"
+  },
+  "n.sample_shipped": {
+    "en": "Your sample was shipped",
+    "fr": "Votre échantillon a été expédié",
+    "pt": "A tua amostra foi enviada",
+    "sw": "Sampuli yako imesafirishwa",
+    "ar": "تم شحن عينتك"
+  },
   "n.share_request": {
     "en": "{user} asked to see your measurements",
     "fr": "{user} a demandé à voir vos mensurations",
@@ -1132,6 +1160,41 @@
     "pt": "{store} enviou um pedido de venda por grosso: {subject}",
     "sw": "{store} imetuma ombi la jumla: {subject}",
     "ar": "أرسل {store} استفسار جملة: {subject}"
+  },
+  "n.wholesale_order_accepted": {
+    "en": "Your wholesale order was accepted",
+    "fr": "Votre commande en gros a été acceptée",
+    "pt": "A tua encomenda por grosso foi aceite",
+    "sw": "Oda yako ya jumla imekubaliwa",
+    "ar": "تم قبول طلب الجملة الخاص بك"
+  },
+  "n.wholesale_order_cancelled": {
+    "en": "{store} cancelled a wholesale order",
+    "fr": "{store} a annulé une commande en gros",
+    "pt": "{store} cancelou uma encomenda por grosso",
+    "sw": "{store} imeghairi oda ya jumla",
+    "ar": "ألغى {store} طلب جملة"
+  },
+  "n.wholesale_order_declined": {
+    "en": "Your wholesale order was declined: {note}",
+    "fr": "Votre commande en gros a été refusée : {note}",
+    "pt": "A tua encomenda por grosso foi recusada: {note}",
+    "sw": "Oda yako ya jumla imekataliwa: {note}",
+    "ar": "تم رفض طلب الجملة الخاص بك: {note}"
+  },
+  "n.wholesale_order_fulfilled": {
+    "en": "Your wholesale order was marked fulfilled",
+    "fr": "Votre commande en gros a été marquée comme exécutée",
+    "pt": "A tua encomenda por grosso foi marcada como cumprida",
+    "sw": "Oda yako ya jumla imewekwa kuwa imetimizwa",
+    "ar": "تم تحديد طلب الجملة الخاص بك كمنفَّذ"
+  },
+  "n.wholesale_order_sent": {
+    "en": "{store} sent a wholesale order of {units} units",
+    "fr": "{store} a envoyé une commande en gros de {units} unités",
+    "pt": "{store} enviou uma encomenda por grosso de {units} unidades",
+    "sw": "{store} imetuma oda ya jumla ya vitengo {units}",
+    "ar": "أرسل {store} طلب جملة بـ {units} وحدة"
   },
   "n.wholesale_reply": {
     "en": "{user} replied to {subject}",

@@ -281,6 +281,35 @@ export async function apiFetch<T>(
   return parsed as T;
 }
 
+/**
+ * GET a file the bearer guards (a CSV attachment) and return its bytes. A
+ * refusal throws the same ApiError as apiFetch.
+ */
+export async function apiFetchBlob(path: string): Promise<Blob> {
+  const actor = testModeActor();
+  const token = !env.testMode && tokenSource ? await tokenSource() : null;
+  const res = await fetch(`${apiBasePath()}${path}`, {
+    headers: {
+      "x-request-id": newRequestId(),
+      ...(actor ? { "x-mock-actor": actor } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (res.ok) return res.blob();
+  let envelope: ErrorEnvelope | undefined;
+  try {
+    envelope = JSON.parse(await res.text()) as ErrorEnvelope;
+  } catch {
+    envelope = undefined;
+  }
+  throw new ApiError(
+    envelope?.error?.code ?? "unknown_error",
+    envelope?.error?.message || `API ${path} failed`,
+    res.status,
+    envelope?.error?.details,
+  );
+}
+
 /** Cursor-paginated list shape (api.md §4 — `?cursor=` + `limit`). */
 export interface Page<T> {
   items: T[];

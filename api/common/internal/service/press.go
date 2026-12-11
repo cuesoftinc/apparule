@@ -301,7 +301,7 @@ func (s *Services) DecideVerification(ctx context.Context, p *Principal, kind, u
 			if status == "rejected" {
 				text = say("n."+kind+"_verification_rejected", "why", why)
 			}
-			if err := notify(ctx, tx, note{To: id, Kind: kind + "_verification", PayloadRef: id, RefKind: "account", Msg: text}); err != nil {
+			if err := notify(ctx, tx, note{To: id, Kind: kind + "_verification", PayloadRef: id, RefKind: "account", Msg: text, Email: true}); err != nil {
 				return err
 			}
 			items, err := repository.VerificationQueue(ctx, tx, kind, status, 0, 500)
@@ -480,7 +480,7 @@ func (s *Services) DecideAccreditation(ctx context.Context, p *Principal, id str
 				return err
 			}
 			if err := notify(ctx, tx, note{To: a.PressID, Kind: "press_accreditation_decision", PayloadRef: e.ID, RefKind: "event",
-				Msg: say("n.accreditation_"+verb, "event", e.Title)}); err != nil {
+				Msg: say("n.accreditation_"+verb, "event", e.Title), Email: true}); err != nil {
 				return err
 			}
 			row, err := repository.AccreditationByID(ctx, tx, a.ID, false)

@@ -63,8 +63,10 @@ import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/press/presentation/event_press_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_kit_screen.dart';
+import 'package:apparule/src/features/press/presentation/press_profile_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_replays_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_screen.dart';
+import 'package:apparule/src/features/press/presentation/staff_verifications_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/body_choice_screen.dart';
 import 'package:apparule/src/features/profile/presentation/designer_studio_screen.dart';
@@ -91,6 +93,9 @@ import 'package:apparule/src/features/stories/presentation/story_viewer_screen.d
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/buyer_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/inquiries_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/order_detail_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/orders_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/sample_detail_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/wholesale_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/wholesale_settings_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1217,6 +1222,27 @@ class PressReplaysRoute extends GoRouteData with $PressReplaysRoute {
       const PressReplaysScreen();
 }
 
+@TypedGoRoute<PressProfileRoute>(path: '/press-profile/:username')
+class PressProfileRoute extends GoRouteData with $PressProfileRoute {
+  const PressProfileRoute({required this.username});
+
+  final String username;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      PressProfileScreen(username: username);
+}
+
+@TypedGoRoute<StaffVerificationsRoute>(path: '/staff/verifications')
+class StaffVerificationsRoute extends GoRouteData
+    with $StaffVerificationsRoute {
+  const StaffVerificationsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const StaffVerificationsScreen();
+}
+
 @TypedGoRoute<DesignerPressKitRoute>(path: '/press-kit/designer/:username')
 class DesignerPressKitRoute extends GoRouteData with $DesignerPressKitRoute {
   const DesignerPressKitRoute({required this.username});
@@ -1257,6 +1283,37 @@ class BuyerRoute extends GoRouteData with $BuyerRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const BuyerScreen();
+}
+
+@TypedGoRoute<WholesaleOrdersRoute>(path: '/wholesale/orders')
+class WholesaleOrdersRoute extends GoRouteData with $WholesaleOrdersRoute {
+  const WholesaleOrdersRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const WholesaleOrdersScreen();
+}
+
+@TypedGoRoute<WholesaleOrderRoute>(path: '/wholesale/orders/:id')
+class WholesaleOrderRoute extends GoRouteData with $WholesaleOrderRoute {
+  const WholesaleOrderRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      WholesaleOrderScreen(id: id);
+}
+
+@TypedGoRoute<SampleRequestRoute>(path: '/wholesale/samples/:id')
+class SampleRequestRoute extends GoRouteData with $SampleRequestRoute {
+  const SampleRequestRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      SampleRequestScreen(id: id);
 }
 
 @TypedGoRoute<InquiriesRoute>(path: '/wholesale/inquiries')

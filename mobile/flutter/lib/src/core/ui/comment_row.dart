@@ -3,6 +3,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/role_badge.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
@@ -35,6 +36,9 @@ class CommentRow extends StatelessWidget {
     this.replyLabel,
     this.replyText,
     this.profileLabel,
+    this.pressVerified = false,
+    this.buyerVerified = false,
+    this.onPressVerified,
     this.ring = StoryRingKind.seen,
     this.onLike,
     this.onReply,
@@ -63,6 +67,13 @@ class CommentRow extends StatelessWidget {
 
   /// Accessible name of the avatar; "View name profile" when null.
   final String? profileLabel;
+
+  /// The author is verified press or a verified buyer: a mark by the name.
+  final bool pressVerified;
+  final bool buyerVerified;
+
+  /// Opens the author's press profile from the press mark.
+  final VoidCallback? onPressVerified;
   final StoryRingKind ring;
   final VoidCallback? onLike;
   final VoidCallback? onReply;
@@ -128,6 +139,14 @@ class CommentRow extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if (pressVerified || buyerVerified) ...<Widget>[
+                            const SizedBox(width: AppSpaceTokens.s4),
+                            RoleVerifiedMarks(
+                              pressVerified: pressVerified,
+                              buyerVerified: buyerVerified,
+                              onPressedPress: onPressVerified,
+                            ),
+                          ],
                           const SizedBox(width: AppSpaceTokens.s6),
                           Text(age, style: type.caption.copyWith(color: soft)),
                           if (author) ...<Widget>[

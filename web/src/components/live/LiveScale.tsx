@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Button } from "@/components/ui/Button";
 import { useHighlights, useHostRunway } from "@/controllers/use-live-scale";
@@ -187,10 +187,13 @@ export function TicketGate({
   title,
   eventId,
   back,
+  children,
 }: {
   title: string;
   eventId: string | null;
   back: { label: string; href: string };
+  /** What else may open the room (a press account's request for access). */
+  children?: ReactNode;
 }) {
   return (
     <StatePage
@@ -213,6 +216,7 @@ export function TicketGate({
           eventId ? `/dashboard/events/${eventId}` : "/dashboard/events"
         }
       />
+      {children}
     </StatePage>
   );
 }

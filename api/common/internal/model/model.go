@@ -337,9 +337,11 @@ type Post struct {
 }
 
 type CommentAuthor struct {
-	ID        string  `json:"id"`
-	Username  string  `json:"username"`
-	AvatarURL *string `json:"avatar_url"`
+	ID            string  `json:"id"`
+	Username      string  `json:"username"`
+	AvatarURL     *string `json:"avatar_url"`
+	PressVerified bool    `json:"press_verified,omitempty"`
+	BuyerVerified bool    `json:"buyer_verified,omitempty"`
 }
 
 type Comment struct {
@@ -431,6 +433,8 @@ type ProfileAccount struct {
 	FollowersCount int       `json:"followers_count"`
 	FollowingCount int       `json:"following_count"`
 	PostsCount     int       `json:"posts_count"`
+	PressVerified  bool      `json:"press_verified,omitempty"`
+	BuyerVerified  bool      `json:"buyer_verified,omitempty"`
 }
 
 // PublicProfile is the designer or user form of GET /profiles/{username}.

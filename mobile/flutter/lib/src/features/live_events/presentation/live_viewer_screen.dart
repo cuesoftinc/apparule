@@ -32,6 +32,7 @@ import 'package:apparule/src/features/live_events/presentation/live_screen_kit.d
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
+import 'package:apparule/src/features/press/presentation/press_access_panel.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -271,15 +272,25 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     if (error is LiveTicketRequired) {
       return LivePage(
         title: l10n.liveViewerTitle,
-        body: LiveStateView.noAccess(
-          title: l10n.liveTicketTitle,
-          body: l10n.liveTicketBody(error.title),
-          actionLabel: l10n.liveTicketGet,
-          onAction: () => unawaited(
-            error.eventId == null
-                ? const EventsRoute().push<void>(context)
-                : EventRoute(id: error.eventId!).push<void>(context),
-          ),
+        body: Column(
+          children: <Widget>[
+            Expanded(
+              child: LiveStateView.noAccess(
+                title: l10n.liveTicketTitle,
+                body: l10n.liveTicketBody(error.title),
+                actionLabel: l10n.liveTicketGet,
+                onAction: () => unawaited(
+                  error.eventId == null
+                      ? const EventsRoute().push<void>(context)
+                      : EventRoute(id: error.eventId!).push<void>(context),
+                ),
+              ),
+            ),
+            PressAccessPanel(
+              streamId: widget.id,
+              onJoin: () => unawaited(_load()),
+            ),
+          ],
         ),
       );
     }
@@ -680,6 +691,11 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
               name: c.author,
               image: livePicture(c.avatarAsset),
               text: c.text,
+              pressVerified: c.pressVerified,
+              buyerVerified: c.buyerVerified,
+              onPressVerified: () => unawaited(
+                PressProfileRoute(username: c.author).push<void>(context),
+              ),
               kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
             ),
           ),
@@ -870,6 +886,13 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                       name: c.author,
                       image: livePicture(c.avatarAsset),
                       text: c.text,
+                      pressVerified: c.pressVerified,
+                      buyerVerified: c.buyerVerified,
+                      onPressVerified: () => unawaited(
+                        PressProfileRoute(
+                          username: c.author,
+                        ).push<void>(context),
+                      ),
                       kind: c.isHost
                           ? LiveCommentKind.host
                           : LiveCommentKind.comment,
