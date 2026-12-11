@@ -1,8 +1,9 @@
 // The frame of the signed-out pages (sign-in and the sign-in callback),
 // designed for each width [7 Dec 2026, C84, C87]: under 744 the phone's
 // single column with 16 px edges (C91); from 744 the Welcome Hero
-// photograph across the top, as tall as the width allows while the form
-// still fits under it, with the form at a readable 400 px below; from 1024
+// photograph across the top, 38% of the screen's height (never under 18 rem
+// or over 79% of its width), so the form sits well above the fold at a
+// readable 400 px below; from 1024
 // the photograph fills the left half, edge to edge and the full height,
 // with the form centred on both axes in the right half, as wide sign-in
 // pages draw it (the owner's reference is Instagram web). The form column
@@ -60,7 +61,7 @@ export function AuthFrame({
     >
       <figure
         data-auth-hero=""
-        className="relative hidden h-[max(52vw,min(79vw,calc(100dvh-480px)))] shrink-0 overflow-hidden bg-raised [container-type:size] md:block lg:sticky lg:top-0 lg:h-dvh"
+        className="relative hidden h-[clamp(18rem,38dvh,79vw)] shrink-0 overflow-hidden bg-raised [container-type:size] md:block lg:sticky lg:top-0 lg:h-dvh"
       >
         <Image
           src={HERO.src}

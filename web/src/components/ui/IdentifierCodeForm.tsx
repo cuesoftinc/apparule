@@ -235,6 +235,7 @@ export function IdentifierCodeForm({
           value={typed}
           onChange={(e) => onType(e.target.value)}
           readOnly={busy}
+          invalid={!!shownError}
         />
       ) : (
         <>
@@ -250,6 +251,7 @@ export function IdentifierCodeForm({
             aria-label={t("Six-digit code")}
             placeholder="123456"
             maxLength={6}
+            invalid={!!shownError}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
             disabled={busy}
@@ -266,11 +268,14 @@ export function IdentifierCodeForm({
         />
       ) : null}
 
-      {shownError ? (
-        <p role="alert" className="text-center text-caption text-error">
-          {shownError}
-        </p>
-      ) : null}
+      {/* the message has its place whether or not it is shown, so the form never jumps */}
+      <div className="min-h-4">
+        {shownError ? (
+          <p role="alert" className="text-center text-caption text-error">
+            {shownError}
+          </p>
+        ) : null}
+      </div>
 
       <Button type="submit" loading={busy} className="w-full">
         {step === "identifier" ? t("Continue") : t("Sign In")}
