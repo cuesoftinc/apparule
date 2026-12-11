@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Portrait Reels keep their shape; silent clips transcode.
+
 ## [1.1.3] - 2026-12-11
 
 ### Fixed
