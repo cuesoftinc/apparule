@@ -12311,5 +12311,1356 @@
     "pt": "Não foi possível carregar o teu corpo",
     "sw": "Imeshindwa kupakia mwili wako",
     "ar": "تعذّر تحميل جسمك"
+  },
+  "publicDeleteYourApparuleAccount": {
+    "en": "Delete Your Apparule Account",
+    "fr": "Supprimer votre compte Apparule",
+    "pt": "Eliminar a tua conta Apparule",
+    "sw": "Futa akaunti yako ya Apparule",
+    "ar": "حذف حسابك على Apparule"
+  },
+  "publicHowToDeleteYourApparule": {
+    "en": "How to delete your Apparule account and its data in the app or on the web, what is deleted and what is kept.",
+    "fr": "Comment supprimer votre compte Apparule et ses données dans l’application ou sur le web, ce qui est supprimé et ce qui est conservé.",
+    "pt": "Como eliminar a tua conta Apparule e os respetivos dados na aplicação ou na web, o que é eliminado e o que é mantido.",
+    "sw": "Jinsi ya kufuta akaunti yako ya Apparule na data yake kwenye programu au kwenye wavuti, kinachofutwa na kinachohifadhiwa.",
+    "ar": "كيفية حذف حسابك على Apparule وبياناته من التطبيق أو من الويب، وما الذي يُحذف وما الذي يُحتفظ به."
+  },
+  "publicApparuleIsAProductOf": {
+    "en": "Apparule is a product of Cuesoft Inc. You can delete your account and the data it holds at any time, in the app or on the web.",
+    "fr": "Apparule est un produit de Cuesoft Inc. Vous pouvez supprimer votre compte et les données qu’il contient à tout moment, dans l’application ou sur le web.",
+    "pt": "A Apparule é um produto da Cuesoft Inc. Podes eliminar a tua conta e os dados que ela contém a qualquer momento, na aplicação ou na web.",
+    "sw": "Apparule ni bidhaa ya Cuesoft Inc. Unaweza kufuta akaunti yako na data iliyomo wakati wowote, kwenye programu au kwenye wavuti.",
+    "ar": "Apparule منتج من منتجات Cuesoft Inc. يمكنك حذف حسابك والبيانات التي يحتويها في أي وقت، من التطبيق أو من الويب."
+  },
+  "publicInTheApp": {
+    "en": "In the App",
+    "fr": "Dans l’application",
+    "pt": "Na aplicação",
+    "sw": "Kwenye programu",
+    "ar": "في التطبيق"
+  },
+  "publicOnYourPhoneOrTablet": {
+    "en": "On your phone or tablet:",
+    "fr": "Sur votre téléphone ou votre tablette :",
+    "pt": "No teu telemóvel ou tablet:",
+    "sw": "Kwenye simu au kompyuta kibao yako:",
+    "ar": "على هاتفك أو جهازك اللوحي:"
+  },
+  "publicOpenApparuleAndGoTo": {
+    "en": "Open Apparule and go to the You tab.",
+    "fr": "Ouvrez Apparule et allez dans l’onglet Vous.",
+    "pt": "Abre a Apparule e vai ao separador Tu.",
+    "sw": "Fungua Apparule kisha nenda kwenye kichupo cha Wewe.",
+    "ar": "افتح Apparule وانتقل إلى تبويب أنت."
+  },
+  "publicTapSettingsThenAccountAnd": {
+    "en": "Tap Settings, then Account and Data.",
+    "fr": "Touchez Réglages, puis Compte et données.",
+    "pt": "Toca em Definições e depois em Conta e dados.",
+    "sw": "Gusa Mipangilio, kisha Akaunti na data.",
+    "ar": "اضغط على الإعدادات، ثم الحساب والبيانات."
+  },
+  "publicTapDeleteAccountThenDelete": {
+    "en": "Tap Delete Account, then Delete My Account.",
+    "fr": "Touchez Supprimer le compte, puis Supprimer mon compte.",
+    "pt": "Toca em Eliminar conta e depois em Eliminar a minha conta.",
+    "sw": "Gusa Futa akaunti, kisha Futa akaunti yangu.",
+    "ar": "اضغط على حذف الحساب، ثم حذف حسابي."
+  },
+  "publicTypeDeleteAndTapDelete": {
+    "en": "Type DELETE and tap Delete My Account.",
+    "fr": "Saisissez DELETE et touchez Supprimer mon compte.",
+    "pt": "Escreve DELETE e toca em Eliminar a minha conta.",
+    "sw": "Andika DELETE kisha gusa Futa akaunti yangu.",
+    "ar": "اكتب DELETE ثم اضغط على حذف حسابي."
+  },
+  "publicOnTheWeb": {
+    "en": "On the Web",
+    "fr": "Sur le web",
+    "pt": "Na web",
+    "sw": "Kwenye wavuti",
+    "ar": "على الويب"
+  },
+  "publicInAnyBrowser": {
+    "en": "In any browser:",
+    "fr": "Dans n’importe quel navigateur :",
+    "pt": "Em qualquer navegador:",
+    "sw": "Kwenye kivinjari chochote:",
+    "ar": "في أي متصفح:"
+  },
+  "publicSignInToApparuleOn": {
+    "en": "Sign in to Apparule on this site.",
+    "fr": "Connectez-vous à Apparule sur ce site.",
+    "pt": "Inicia sessão na Apparule neste site.",
+    "sw": "Ingia kwenye Apparule kwenye tovuti hii.",
+    "ar": "سجّل الدخول إلى Apparule على هذا الموقع."
+  },
+  "publicOpenSettingsThenAccountAnd": {
+    "en": "Open Settings, then Account and Data.",
+    "fr": "Ouvrez Réglages, puis Compte et données.",
+    "pt": "Abre Definições e depois Conta e dados.",
+    "sw": "Fungua Mipangilio, kisha Akaunti na data.",
+    "ar": "افتح الإعدادات، ثم الحساب والبيانات."
+  },
+  "publicChooseDeleteAccountThenDelete": {
+    "en": "Choose Delete Account, then Delete My Account.",
+    "fr": "Choisissez Supprimer le compte, puis Supprimer mon compte.",
+    "pt": "Escolhe Eliminar conta e depois Eliminar a minha conta.",
+    "sw": "Chagua Futa akaunti, kisha Futa akaunti yangu.",
+    "ar": "اختر حذف الحساب، ثم حذف حسابي."
+  },
+  "publicTypeDeleteAndChooseDelete": {
+    "en": "Type DELETE and choose Delete My Account.",
+    "fr": "Saisissez DELETE et choisissez Supprimer mon compte.",
+    "pt": "Escreve DELETE e escolhe Eliminar a minha conta.",
+    "sw": "Andika DELETE kisha chagua Futa akaunti yangu.",
+    "ar": "اكتب DELETE ثم اختر حذف حسابي."
+  },
+  "publicOpenDeleteAccount": {
+    "en": "Open Delete Account",
+    "fr": "Ouvrir Supprimer le compte",
+    "pt": "Abrir Eliminar conta",
+    "sw": "Fungua Futa akaunti",
+    "ar": "افتح حذف الحساب"
+  },
+  "publicByEmail": {
+    "en": "By Email",
+    "fr": "Par e-mail",
+    "pt": "Por e-mail",
+    "sw": "Kwa barua pepe",
+    "ar": "عبر البريد الإلكتروني"
+  },
+  "publicNoLongerHaveTheApp": {
+    "en": "No longer have the app, or can’t sign in? Email hello@cuesoft.io from the address you sign in with and ask us to delete your account. We answer within one month.",
+    "fr": "Vous n’avez plus l’application ou vous ne parvenez pas à vous connecter ? Écrivez à hello@cuesoft.io depuis l’adresse avec laquelle vous vous connectez et demandez-nous de supprimer votre compte. Nous répondons sous un mois.",
+    "pt": "Já não tens a aplicação ou não consegues iniciar sessão? Envia um e-mail para hello@cuesoft.io a partir do endereço com que inicias sessão e pede-nos que eliminemos a tua conta. Respondemos no prazo de um mês.",
+    "sw": "Huna tena programu, au huwezi kuingia? Tuandikie barua pepe kwa hello@cuesoft.io kutoka anwani unayotumia kuingia na utuombe tufute akaunti yako. Tunajibu ndani ya mwezi mmoja.",
+    "ar": "لم يعد التطبيق لديك، أو لا تستطيع تسجيل الدخول؟ راسلنا عبر hello@cuesoft.io من العنوان الذي تسجّل الدخول به واطلب منا حذف حسابك. نرد خلال شهر واحد."
+  },
+  "publicAfterYouAsk": {
+    "en": "After You Ask",
+    "fr": "Après votre demande",
+    "pt": "Depois do teu pedido",
+    "sw": "Baada ya kuomba",
+    "ar": "بعد طلبك"
+  },
+  "publicDeletedAfter30Days": {
+    "en": "Deleted after 30 days",
+    "fr": "Supprimé après 30 jours",
+    "pt": "Eliminada após 30 dias",
+    "sw": "Hufutwa baada ya siku 30",
+    "ar": "الحذف بعد 30 يومًا"
+  },
+  "publicYourAccountIsDeleted30": {
+    "en": "Your account is deleted 30 days after you ask. Signing in before then cancels the deletion.",
+    "fr": "Votre compte est supprimé 30 jours après votre demande. Si vous vous connectez avant, la suppression est annulée.",
+    "pt": "A tua conta é eliminada 30 dias depois de o pedires. Se iniciares sessão antes disso, a eliminação é cancelada.",
+    "sw": "Akaunti yako hufutwa siku 30 baada ya kuomba. Ukiingia kabla ya hapo, ufutaji hughairiwa.",
+    "ar": "يُحذف حسابك بعد 30 يومًا من طلبك. تسجيل الدخول قبل ذلك يلغي الحذف."
+  },
+  "publicOpenOrdersComeFirst": {
+    "en": "Open orders come first",
+    "fr": "Les commandes ouvertes passent en premier",
+    "pt": "Primeiro, as encomendas em aberto",
+    "sw": "Oda zilizo wazi kwanza",
+    "ar": "الطلبات المفتوحة أولًا"
+  },
+  "publicYouCanTDeleteYour": {
+    "en": "You can’t delete your account while an order is open or a payout is pending. Finish or cancel it first.",
+    "fr": "Vous ne pouvez pas supprimer votre compte tant qu’une commande est ouverte ou qu’un versement est en attente. Terminez-la ou annulez-la d’abord.",
+    "pt": "Não podes eliminar a tua conta enquanto houver uma encomenda em aberto ou um pagamento pendente. Conclui ou cancela primeiro.",
+    "sw": "Huwezi kufuta akaunti yako ikiwa kuna oda iliyo wazi au malipo yanayosubiri. Kamilisha au ghairi kwanza.",
+    "ar": "لا يمكنك حذف حسابك أثناء وجود طلب مفتوح أو دفعة معلّقة. أنهِ ذلك أو ألغِه أولًا."
+  },
+  "publicReportsDonTDelayIt": {
+    "en": "Reports don’t delay it",
+    "fr": "Les signalements ne la retardent pas",
+    "pt": "As denúncias não a atrasam",
+    "sw": "Ripoti hazichelewesha ufutaji",
+    "ar": "البلاغات لا تؤخر الحذف"
+  },
+  "publicAReportAboutYourAccount": {
+    "en": "A report about your account or what you posted doesn’t delay the deletion. For its review, the report keeps your name, what it names and the copies it holds as evidence for no more than 30 days from the report, then stays without them.",
+    "fr": "Un signalement concernant votre compte ou ce que vous avez publié ne retarde pas la suppression. Pour son examen, le signalement conserve votre nom, ce qu’il désigne et les copies qu’il contient à titre de preuve pendant 30 jours au plus à compter du signalement, puis il subsiste sans eux.",
+    "pt": "Uma denúncia sobre a tua conta ou sobre o que publicaste não atrasa a eliminação. Para a sua análise, a denúncia guarda o teu nome, aquilo que identifica e as cópias que contém como prova durante no máximo 30 dias a contar da denúncia, e depois permanece sem eles.",
+    "sw": "Ripoti kuhusu akaunti yako au ulichochapisha haichelewesha ufutaji. Kwa ajili ya mapitio yake, ripoti huhifadhi jina lako, kinachotajwa ndani yake na nakala inazoshikilia kama ushahidi kwa siku zisizozidi 30 tangu ripoti, kisha hubaki bila hivyo.",
+    "ar": "لا يؤخّر البلاغ المتعلق بحسابك أو بما نشرته الحذف. ولأغراض مراجعته، يحتفظ البلاغ باسمك وبما يذكره وبالنسخ التي يحتوي عليها كدليل لمدة لا تزيد على 30 يومًا من تاريخ البلاغ، ثم يبقى من دونها."
+  },
+  "publicAppleSignInIsEnded": {
+    "en": "Apple sign-in is ended",
+    "fr": "La connexion avec Apple est terminée",
+    "pt": "O início de sessão com a Apple é terminado",
+    "sw": "Kuingia kwa Apple kunakomeshwa",
+    "ar": "يُنهى تسجيل الدخول عبر Apple"
+  },
+  "publicIfYouSignedInWith": {
+    "en": "If you signed in with Apple, we also end Apparule’s access to your Apple ID.",
+    "fr": "Si vous avez utilisé Apple pour vous connecter, nous mettons aussi fin à l’accès d’Apparule à votre Apple ID.",
+    "pt": "Se iniciaste sessão com a Apple, também terminamos o acesso da Apparule ao teu Apple ID.",
+    "sw": "Ikiwa uliingia kwa Apple, pia tunamaliza ufikiaji wa Apparule kwenye Apple ID yako.",
+    "ar": "إذا سجّلت الدخول عبر Apple، فإننا ننهي أيضًا وصول Apparule إلى Apple ID الخاص بك."
+  },
+  "publicKeepACopyFirst": {
+    "en": "Keep a copy first",
+    "fr": "Gardez d’abord une copie",
+    "pt": "Guarda primeiro uma cópia",
+    "sw": "Hifadhi nakala kwanza",
+    "ar": "احتفظ بنسخة أولًا"
+  },
+  "publicToKeepYourDataChoose": {
+    "en": "To keep your data, choose Download My Data in Account and Data before you delete.",
+    "fr": "Pour conserver vos données, choisissez Télécharger mes données dans Compte et données avant de supprimer.",
+    "pt": "Para guardares os teus dados, escolhe Transferir os meus dados em Conta e dados antes de eliminares.",
+    "sw": "Ili kuhifadhi data yako, chagua Pakua data yangu kwenye Akaunti na data kabla ya kufuta.",
+    "ar": "للاحتفاظ ببياناتك، اختر تنزيل بياناتي في الحساب والبيانات قبل الحذف."
+  },
+  "publicWhatIsDeleted": {
+    "en": "What Is Deleted",
+    "fr": "Ce qui est supprimé",
+    "pt": "O que é eliminado",
+    "sw": "Kinachofutwa",
+    "ar": "ما الذي يُحذف"
+  },
+  "publicTheApparulePrivacyNoticeExplains": {
+    "en": "The Apparule Privacy Notice explains what Apparule holds and why.",
+    "fr": "L’avis de confidentialité d’Apparule explique ce qu’Apparule détient et pourquoi.",
+    "pt": "O aviso de privacidade da Apparule explica o que a Apparule guarda e porquê.",
+    "sw": "Taarifa ya faragha ya Apparule inaeleza Apparule inahifadhi nini na kwa nini.",
+    "ar": "يوضح إشعار الخصوصية الخاص بـ Apparule ما تحتفظ به Apparule ولماذا."
+  },
+  "publicReadThePrivacyNotice": {
+    "en": "Read the Privacy Notice",
+    "fr": "Lire l’avis de confidentialité",
+    "pt": "Ler o aviso de privacidade",
+    "sw": "Soma taarifa ya faragha",
+    "ar": "اقرأ إشعار الخصوصية"
+  },
+  "publicApparuleSupport": {
+    "en": "Apparule Support",
+    "fr": "Assistance Apparule",
+    "pt": "Apoio Apparule",
+    "sw": "Usaidizi wa Apparule",
+    "ar": "دعم Apparule"
+  },
+  "publicContactTheTeamBehindApparule": {
+    "en": "Contact the team behind Apparule about your account, an order or the app, by email or phone.",
+    "fr": "Contactez l’équipe derrière Apparule au sujet de votre compte, d’une commande ou de l’application, par e-mail ou par téléphone.",
+    "pt": "Contacta a equipa por trás da Apparule sobre a tua conta, uma encomenda ou a aplicação, por e-mail ou telefone.",
+    "sw": "Wasiliana na timu iliyo nyuma ya Apparule kuhusu akaunti yako, oda au programu, kwa barua pepe au simu.",
+    "ar": "تواصل مع الفريق القائم على Apparule بشأن حسابك أو أحد الطلبات أو التطبيق، عبر البريد الإلكتروني أو الهاتف."
+  },
+  "publicApparuleIsAProductOf2": {
+    "en": "Apparule is a product of Cuesoft Inc. Write or call us about your account, an order or the app.",
+    "fr": "Apparule est un produit de Cuesoft Inc. Écrivez-nous ou appelez-nous au sujet de votre compte, d’une commande ou de l’application.",
+    "pt": "A Apparule é um produto da Cuesoft Inc. Escreve-nos ou liga-nos sobre a tua conta, uma encomenda ou a aplicação.",
+    "sw": "Apparule ni bidhaa ya Cuesoft Inc. Tuandikie au utupigie simu kuhusu akaunti yako, oda au programu.",
+    "ar": "Apparule منتج من منتجات Cuesoft Inc. راسلنا أو اتصل بنا بشأن حسابك أو أحد الطلبات أو التطبيق."
+  },
+  "publicEmailUs": {
+    "en": "Email Us",
+    "fr": "Envoyez-nous un e-mail",
+    "pt": "Envia-nos um e-mail",
+    "sw": "Tuandikie barua pepe",
+    "ar": "راسلنا عبر البريد الإلكتروني"
+  },
+  "publicWriteFromTheAddressYou": {
+    "en": "Write from the address you sign in with, so we can find your account.",
+    "fr": "Écrivez depuis l’adresse avec laquelle vous vous connectez, afin que nous puissions retrouver votre compte.",
+    "pt": "Escreve a partir do endereço com que inicias sessão, para podermos encontrar a tua conta.",
+    "sw": "Andika kutoka anwani unayotumia kuingia, ili tuweze kupata akaunti yako.",
+    "ar": "راسلنا من العنوان الذي تسجّل الدخول به، حتى نتمكن من العثور على حسابك."
+  },
+  "publicCallUs": {
+    "en": "Call Us",
+    "fr": "Appelez-nous",
+    "pt": "Liga-nos",
+    "sw": "Tupigie simu",
+    "ar": "اتصل بنا"
+  },
+  "publicForApparuleQuestionsAndDisputes": {
+    "en": "For Apparule questions and disputes.",
+    "fr": "Pour les questions et litiges concernant Apparule.",
+    "pt": "Para questões e litígios relativos à Apparule.",
+    "sw": "Kwa maswali na mizozo kuhusu Apparule.",
+    "ar": "للأسئلة والنزاعات المتعلقة بـ Apparule."
+  },
+  "publicAccountAndSafety": {
+    "en": "Account and Safety",
+    "fr": "Compte et sécurité",
+    "pt": "Conta e segurança",
+    "sw": "Akaunti na usalama",
+    "ar": "الحساب والسلامة"
+  },
+  "publicMoreHelp": {
+    "en": "More Help",
+    "fr": "Plus d’aide",
+    "pt": "Mais ajuda",
+    "sw": "Msaada zaidi",
+    "ar": "المزيد من المساعدة"
+  },
+  "publicHelpCentre": {
+    "en": "Help Centre",
+    "fr": "Centre d’aide",
+    "pt": "Centro de ajuda",
+    "sw": "Kituo cha msaada",
+    "ar": "مركز المساعدة"
+  },
+  "publicGuidesAndDocumentationForApparule": {
+    "en": "Guides and documentation for Apparule.",
+    "fr": "Guides et documentation pour Apparule.",
+    "pt": "Guias e documentação da Apparule.",
+    "sw": "Miongozo na nyaraka za Apparule.",
+    "ar": "أدلة ووثائق Apparule."
+  },
+  "publicDeleteYourAccount": {
+    "en": "Delete Your Account",
+    "fr": "Supprimer votre compte",
+    "pt": "Eliminar a tua conta",
+    "sw": "Futa akaunti yako",
+    "ar": "حذف حسابك"
+  },
+  "publicHowToDeleteYourAccount": {
+    "en": "How to delete your account, and what is deleted and kept.",
+    "fr": "Comment supprimer votre compte, et ce qui est supprimé et conservé.",
+    "pt": "Como eliminar a tua conta e o que é eliminado e mantido.",
+    "sw": "Jinsi ya kufuta akaunti yako, na kinachofutwa na kinachohifadhiwa.",
+    "ar": "كيفية حذف حسابك، وما الذي يُحذف وما الذي يُحتفظ به."
+  },
+  "publicOurStandardsAgainstChildSexual": {
+    "en": "Our standards against child sexual abuse and exploitation, and how to report a concern.",
+    "fr": "Nos normes contre l’abus et l’exploitation sexuels des enfants, et comment signaler une préoccupation.",
+    "pt": "As nossas normas contra o abuso e a exploração sexual de crianças e como comunicar uma preocupação.",
+    "sw": "Viwango vyetu dhidi ya unyanyasaji na unyonyaji wa kingono wa watoto, na jinsi ya kuripoti wasiwasi.",
+    "ar": "معاييرنا ضد الاعتداء الجنسي على الأطفال واستغلالهم، وكيفية الإبلاغ عن مصدر قلق."
+  },
+  "publicReportAPostOrA": {
+    "en": "Report a Post or a Message",
+    "fr": "Signaler une publication ou un message",
+    "pt": "Denunciar uma publicação ou uma mensagem",
+    "sw": "Ripoti chapisho au ujumbe",
+    "ar": "الإبلاغ عن منشور أو رسالة"
+  },
+  "publicInTheAppTapMore": {
+    "en": "In the app, tap More (⋯) on a post, story or Reel, or press and hold a comment or a message.",
+    "fr": "Dans l’application, touchez Plus (⋯) sur une publication, une story ou un Reel, ou maintenez le doigt appuyé sur un commentaire ou un message.",
+    "pt": "Na aplicação, toca em Mais (⋯) numa publicação, numa story ou num Reel, ou mantém premido um comentário ou uma mensagem.",
+    "sw": "Kwenye programu, gusa Zaidi (⋯) kwenye chapisho, hadithi au Reel, au bonyeza na ushikilie maoni au ujumbe.",
+    "ar": "في التطبيق، اضغط على المزيد (⋯) على منشور أو قصة أو ريلز، أو اضغط مطولًا على تعليق أو رسالة."
+  },
+  "publicPrivacyNotice": {
+    "en": "Privacy Notice",
+    "fr": "Avis de confidentialité",
+    "pt": "Aviso de privacidade",
+    "sw": "Taarifa ya faragha",
+    "ar": "إشعار الخصوصية"
+  },
+  "publicWhatApparuleHoldsAboutYou": {
+    "en": "What Apparule holds about you and why.",
+    "fr": "Ce qu’Apparule détient à votre sujet et pourquoi.",
+    "pt": "O que a Apparule guarda sobre ti e porquê.",
+    "sw": "Apparule inahifadhi nini kukuhusu na kwa nini.",
+    "ar": "ما تحتفظ به Apparule عنك ولماذا."
+  },
+  "publicTermsOfUse": {
+    "en": "Terms of Use",
+    "fr": "Conditions d’utilisation",
+    "pt": "Termos de utilização",
+    "sw": "Masharti ya matumizi",
+    "ar": "شروط الاستخدام"
+  },
+  "publicTheRulesForUsingApparule": {
+    "en": "The rules for using Apparule.",
+    "fr": "Les règles d’utilisation d’Apparule.",
+    "pt": "As regras para usar a Apparule.",
+    "sw": "Kanuni za kutumia Apparule.",
+    "ar": "قواعد استخدام Apparule."
+  },
+  "publicApparuleChildSafetyStandards": {
+    "en": "Apparule Child Safety Standards",
+    "fr": "Normes de sécurité des enfants d’Apparule",
+    "pt": "Normas de segurança infantil da Apparule",
+    "sw": "Viwango vya usalama wa watoto vya Apparule",
+    "ar": "معايير سلامة الأطفال في Apparule"
+  },
+  "publicApparuleSStandardsAgainstChild": {
+    "en": "Apparule’s standards against child sexual abuse and exploitation (CSAE), who can use Apparule, how to report a concern in the app and what we do with reports.",
+    "fr": "Les normes d’Apparule contre l’abus et l’exploitation sexuels des enfants (CSAE), qui peut utiliser Apparule, comment signaler une préoccupation dans l’application et ce que nous faisons des signalements.",
+    "pt": "As normas da Apparule contra o abuso e a exploração sexual de crianças (CSAE), quem pode usar a Apparule, como comunicar uma preocupação na aplicação e o que fazemos com as denúncias.",
+    "sw": "Viwango vya Apparule dhidi ya unyanyasaji na unyonyaji wa kingono wa watoto (CSAE), nani anaweza kutumia Apparule, jinsi ya kuripoti wasiwasi kwenye programu na tunachofanya na ripoti.",
+    "ar": "معايير Apparule ضد الاعتداء الجنسي على الأطفال واستغلالهم (CSAE)، ومن يمكنه استخدام Apparule، وكيفية الإبلاغ عن مصدر قلق في التطبيق، وما نفعله بالبلاغات."
+  },
+  "publicApparuleIsAProductOf3": {
+    "en": "Apparule is a product of Cuesoft Inc., published on Google Play by Cuesoft. We do not tolerate child sexual abuse and exploitation (CSAE). This page sets out our standards, who can use Apparule, how to report a concern and what we do when you report.",
+    "fr": "Apparule est un produit de Cuesoft Inc., publié sur Google Play par Cuesoft. Nous ne tolérons pas l’abus et l’exploitation sexuels des enfants (CSAE). Cette page présente nos normes, qui peut utiliser Apparule, comment signaler une préoccupation et ce que nous faisons lorsque vous signalez.",
+    "pt": "A Apparule é um produto da Cuesoft Inc., publicado no Google Play pela Cuesoft. Não toleramos o abuso e a exploração sexual de crianças (CSAE). Esta página apresenta as nossas normas, quem pode usar a Apparule, como comunicar uma preocupação e o que fazemos quando denuncias.",
+    "sw": "Apparule ni bidhaa ya Cuesoft Inc., iliyochapishwa kwenye Google Play na Cuesoft. Hatuvumilii unyanyasaji na unyonyaji wa kingono wa watoto (CSAE). Ukurasa huu unaeleza viwango vyetu, nani anaweza kutumia Apparule, jinsi ya kuripoti wasiwasi na tunachofanya unaporipoti.",
+    "ar": "Apparule منتج من منتجات Cuesoft Inc.، منشور على Google Play بواسطة Cuesoft. نحن لا نتسامح مع الاعتداء الجنسي على الأطفال واستغلالهم (CSAE). توضح هذه الصفحة معاييرنا، ومن يمكنه استخدام Apparule، وكيفية الإبلاغ عن مصدر قلق، وما نفعله عندما تبلّغ."
+  },
+  "publicOnThisPage": {
+    "en": "On This Page",
+    "fr": "Sur cette page",
+    "pt": "Nesta página",
+    "sw": "Kwenye ukurasa huu",
+    "ar": "في هذه الصفحة"
+  },
+  "publicOurStandards": {
+    "en": "Our Standards",
+    "fr": "Nos normes",
+    "pt": "As nossas normas",
+    "sw": "Viwango vyetu",
+    "ar": "معاييرنا"
+  },
+  "publicZeroToleranceForCsaeAnd": {
+    "en": "Zero tolerance for CSAE and what is prohibited.",
+    "fr": "Tolérance zéro pour la CSAE et ce qui est interdit.",
+    "pt": "Tolerância zero para a CSAE e o que é proibido.",
+    "sw": "Kutovumilia kabisa CSAE na kinachokatazwa.",
+    "ar": "عدم التسامح مطلقًا مع CSAE وما هو محظور."
+  },
+  "publicWhoCanUseApparule": {
+    "en": "Who Can Use Apparule",
+    "fr": "Qui peut utiliser Apparule",
+    "pt": "Quem pode usar a Apparule",
+    "sw": "Nani anaweza kutumia Apparule",
+    "ar": "من يمكنه استخدام Apparule"
+  },
+  "publicAgesAParentOrGuardian": {
+    "en": "Ages, a parent or guardian’s approval and the protections for ages 13 to 17.",
+    "fr": "Les âges, l’accord d’un parent ou tuteur et les protections pour les 13 à 17 ans.",
+    "pt": "As idades, a aprovação de um pai ou encarregado de educação e as proteções para as idades dos 13 aos 17 anos.",
+    "sw": "Umri, idhini ya mzazi au mlezi na ulinzi kwa umri wa miaka 13 hadi 17.",
+    "ar": "الأعمار، وموافقة أحد الوالدين أو الوصي، والحماية لمن تتراوح أعمارهم بين 13 و17 عامًا."
+  },
+  "publicHowToReportInThe": {
+    "en": "How to Report in the App",
+    "fr": "Comment signaler dans l’application",
+    "pt": "Como denunciar na aplicação",
+    "sw": "Jinsi ya kuripoti kwenye programu",
+    "ar": "كيفية الإبلاغ في التطبيق"
+  },
+  "publicReportAPostStoryReel": {
+    "en": "Report a post, story, Reel, comment, live stream, event, message or profile, and block someone.",
+    "fr": "Signalez une publication, une story, un Reel, un commentaire, un direct, un événement, un message ou un profil, et bloquez quelqu’un.",
+    "pt": "Denuncia uma publicação, uma story, um Reel, um comentário, uma transmissão em direto, um evento, uma mensagem ou um perfil, e bloqueia alguém.",
+    "sw": "Ripoti chapisho, hadithi, Reel, maoni, matangazo ya moja kwa moja, tukio, ujumbe au wasifu, na umzuie mtu.",
+    "ar": "أبلغ عن منشور أو قصة أو ريلز أو تعليق أو بث مباشر أو فعالية أو رسالة أو ملف شخصي، واحظر شخصًا ما."
+  },
+  "publicWhatWeDoWithReports": {
+    "en": "What We Do with Reports",
+    "fr": "Ce que nous faisons des signalements",
+    "pt": "O que fazemos com as denúncias",
+    "sw": "Tunachofanya na ripoti",
+    "ar": "ما نفعله بالبلاغات"
+  },
+  "publicReviewRemovalActionOnThe": {
+    "en": "Review, removal, action on the account and reporting to the authorities.",
+    "fr": "Examen, retrait, mesures sur le compte et signalement aux autorités.",
+    "pt": "Análise, remoção, ação sobre a conta e comunicação às autoridades.",
+    "sw": "Mapitio, uondoaji, hatua kwenye akaunti na kuripoti kwa mamlaka.",
+    "ar": "المراجعة والإزالة والإجراء بحق الحساب والإبلاغ للسلطات."
+  },
+  "publicContact": {
+    "en": "Contact",
+    "fr": "Contact",
+    "pt": "Contacto",
+    "sw": "Mawasiliano",
+    "ar": "التواصل"
+  },
+  "publicOurChildSafetyPointOf": {
+    "en": "Our child safety point of contact.",
+    "fr": "Notre point de contact pour la sécurité des enfants.",
+    "pt": "O nosso ponto de contacto para a segurança infantil.",
+    "sw": "Mtu wetu wa mawasiliano kuhusu usalama wa watoto.",
+    "ar": "جهة الاتصال لدينا بشأن سلامة الأطفال."
+  },
+  "publicZeroTolerance": {
+    "en": "Zero Tolerance",
+    "fr": "Tolérance zéro",
+    "pt": "Tolerância zero",
+    "sw": "Kutovumilia kabisa",
+    "ar": "عدم التسامح مطلقًا"
+  },
+  "publicApparuleHasZeroToleranceFor": {
+    "en": "Apparule has zero tolerance for child sexual abuse and exploitation. All of the following is prohibited everywhere in Apparule: in posts, stories, Reels, live streams, events, comments, messages and profiles.",
+    "fr": "Apparule applique une tolérance zéro à l’égard de l’abus et de l’exploitation sexuels des enfants. Tout ce qui suit est interdit partout dans Apparule : dans les publications, les stories, les Reels, les directs, les événements, les commentaires, les messages et les profils.",
+    "pt": "A Apparule tem tolerância zero para o abuso e a exploração sexual de crianças. Tudo o que se segue é proibido em toda a Apparule: nas publicações, nas stories, nos Reels, nas transmissões em direto, nos eventos, nos comentários, nas mensagens e nos perfis.",
+    "sw": "Apparule haivumilii kabisa unyanyasaji na unyonyaji wa kingono wa watoto. Yote yafuatayo yamekatazwa kila mahali ndani ya Apparule: kwenye machapisho, hadithi, Reels, matangazo ya moja kwa moja, matukio, maoni, jumbe na wasifu.",
+    "ar": "لدى Apparule عدم تسامح مطلق مع الاعتداء الجنسي على الأطفال واستغلالهم. كل ما يلي محظور في كل مكان في Apparule: في المنشورات والقصص وريلز والبث المباشر والفعاليات والتعليقات والرسائل والملفات الشخصية."
+  },
+  "publicChildSexualAbuseMaterialCsam": {
+    "en": "Child sexual abuse material (CSAM)",
+    "fr": "Matériel d’abus sexuel d’enfants (CSAM)",
+    "pt": "Material de abuso sexual de crianças (CSAM)",
+    "sw": "Maudhui ya unyanyasaji wa kingono wa watoto (CSAM)",
+    "ar": "مواد الاعتداء الجنسي على الأطفال (CSAM)"
+  },
+  "publicAnyImageVideoOrText": {
+    "en": "Any image, video or text that shows or describes the sexual abuse or exploitation of a child, including drawn, edited or computer-made material, and any link to it, request for it or trade in it.",
+    "fr": "Toute image, vidéo ou texte qui montre ou décrit l’abus sexuel ou l’exploitation sexuelle d’un enfant, y compris le matériel dessiné, retouché ou créé par ordinateur, ainsi que tout lien qui y mène, toute demande ou tout commerce de ce matériel.",
+    "pt": "Qualquer imagem, vídeo ou texto que mostre ou descreva o abuso sexual ou a exploração sexual de uma criança, incluindo material desenhado, editado ou criado por computador, e qualquer ligação, pedido ou comércio relativo a esse material.",
+    "sw": "Picha, video au maandishi yoyote yanayoonyesha au kuelezea unyanyasaji au unyonyaji wa kingono wa mtoto, ikiwemo maudhui yaliyochorwa, kuhaririwa au kutengenezwa kwa kompyuta, na kiungo chochote cha maudhui hayo, ombi la maudhui hayo au biashara ya maudhui hayo.",
+    "ar": "أي صورة أو مقطع فيديو أو نص يُظهر أو يصف الاعتداء الجنسي على طفل أو استغلاله، بما في ذلك المواد المرسومة أو المعدّلة أو المصنوعة بالحاسوب، وأي رابط إليها أو طلب لها أو اتجار بها."
+  },
+  "publicSexualisingChildren": {
+    "en": "Sexualising children",
+    "fr": "Sexualisation des enfants",
+    "pt": "Sexualização de crianças",
+    "sw": "Kuwafanya watoto kuwa vitu vya ngono",
+    "ar": "إضفاء الطابع الجنسي على الأطفال"
+  },
+  "publicContentThatSexualisesAPerson": {
+    "en": "Content that sexualises a person under 18, including sexual comments about a child’s body or clothes.",
+    "fr": "Contenu qui sexualise une personne de moins de 18 ans, y compris les commentaires sexuels sur le corps ou les vêtements d’un enfant.",
+    "pt": "Conteúdo que sexualiza uma pessoa com menos de 18 anos, incluindo comentários sexuais sobre o corpo ou a roupa de uma criança.",
+    "sw": "Maudhui yanayomfanya mtu aliye chini ya miaka 18 kuwa kitu cha ngono, ikiwemo maoni ya kingono kuhusu mwili au mavazi ya mtoto.",
+    "ar": "محتوى يضفي طابعًا جنسيًا على شخص دون سن 18 عامًا، بما في ذلك التعليقات الجنسية حول جسد الطفل أو ملابسه."
+  },
+  "publicGrooming": {
+    "en": "Grooming",
+    "fr": "Pédopiégeage",
+    "pt": "Aliciamento",
+    "sw": "Kuwarubuni watoto",
+    "ar": "الاستدراج"
+  },
+  "publicContactingAChildToBuild": {
+    "en": "Contacting a child to build trust for sexual contact or exploitation, or asking a child for sexual images.",
+    "fr": "Entrer en contact avec un enfant pour gagner sa confiance en vue d’un contact sexuel ou d’une exploitation, ou lui demander des images sexuelles.",
+    "pt": "Contactar uma criança para ganhar a sua confiança com vista a contacto sexual ou exploração, ou pedir imagens sexuais a uma criança.",
+    "sw": "Kuwasiliana na mtoto ili kujenga imani kwa lengo la mawasiliano ya kingono au unyonyaji, au kumuomba mtoto picha za ngono.",
+    "ar": "التواصل مع طفل لبناء الثقة بهدف الاتصال الجنسي أو الاستغلال، أو مطالبة طفل بصور جنسية."
+  },
+  "publicSextortionAndTrafficking": {
+    "en": "Sextortion and trafficking",
+    "fr": "Sextorsion et traite",
+    "pt": "Sextorsão e tráfico",
+    "sw": "Sextortion na usafirishaji haramu",
+    "ar": "الابتزاز الجنسي والاتجار"
+  },
+  "publicThreateningAChildToGet": {
+    "en": "Threatening a child to get images, money or contact, and offering, buying or arranging access to a child.",
+    "fr": "Menacer un enfant pour obtenir des images, de l’argent ou un contact, et proposer, acheter ou organiser l’accès à un enfant.",
+    "pt": "Ameaçar uma criança para obter imagens, dinheiro ou contacto, e oferecer, comprar ou organizar o acesso a uma criança.",
+    "sw": "Kumtishia mtoto ili kupata picha, pesa au mawasiliano, na kutoa, kununua au kupanga upatikanaji wa mtoto.",
+    "ar": "تهديد طفل للحصول على صور أو مال أو اتصال، وعرض أو شراء أو ترتيب الوصول إلى طفل."
+  },
+  "publicAgesAndProtections": {
+    "en": "Ages and Protections",
+    "fr": "Âges et protections",
+    "pt": "Idades e proteções",
+    "sw": "Umri na ulinzi",
+    "ar": "الأعمار والحمايات"
+  },
+  "publicApparuleIsForPeople13": {
+    "en": "Apparule is for people 13 and over. If you are 13 to 17, a parent or guardian must agree before you can use Apparule.",
+    "fr": "Apparule s’adresse aux personnes de 13 ans et plus. Si vous avez de 13 à 17 ans, un parent ou tuteur doit donner son accord avant que vous puissiez utiliser Apparule.",
+    "pt": "A Apparule é para pessoas com 13 anos ou mais. Se tens entre 13 e 17 anos, um pai ou encarregado de educação tem de concordar antes de poderes usar a Apparule.",
+    "sw": "Apparule ni kwa watu wenye umri wa miaka 13 na zaidi. Ikiwa una umri wa miaka 13 hadi 17, mzazi au mlezi lazima akubali kabla ya wewe kutumia Apparule.",
+    "ar": "تطبيق Apparule مخصص لمن تبلغ أعمارهم 13 عامًا فأكثر. إذا كان عمرك من 13 إلى 17 عامًا، فيجب أن يوافق أحد الوالدين أو الوصي قبل أن تتمكن من استخدام Apparule."
+  },
+  "publicAges": {
+    "en": "Ages",
+    "fr": "Âges",
+    "pt": "Idades",
+    "sw": "Umri",
+    "ar": "الأعمار"
+  },
+  "publicNotForAnyoneUnder13": {
+    "en": "Not for anyone under 13",
+    "fr": "Pas pour les moins de 13 ans",
+    "pt": "Não é para menores de 13 anos",
+    "sw": "Si kwa mtu yeyote aliye chini ya miaka 13",
+    "ar": "غير مخصص لمن هم دون 13 عامًا"
+  },
+  "publicTheAgeQuestionHasNo": {
+    "en": "The age question has no choice below 13. If we learn that an account belongs to someone under 13, we suspend it.",
+    "fr": "La question sur l’âge ne propose aucun choix en dessous de 13 ans. Si nous apprenons qu’un compte appartient à une personne de moins de 13 ans, nous le suspendons.",
+    "pt": "A pergunta sobre a idade não tem nenhuma opção abaixo dos 13 anos. Se soubermos que uma conta pertence a alguém com menos de 13 anos, suspendemo-la.",
+    "sw": "Swali la umri halina chaguo lolote chini ya miaka 13. Tukigundua kwamba akaunti ni ya mtu aliye chini ya miaka 13, tunaisimamisha.",
+    "ar": "لا يتضمن سؤال العمر أي خيار دون 13 عامًا. وإذا علمنا أن حسابًا يعود لشخص دون 13 عامًا، فإننا نعلّقه."
+  },
+  "publicAParentOrGuardianApproves": {
+    "en": "A parent or guardian approves 13 to 17",
+    "fr": "Un parent ou tuteur approuve les 13 à 17 ans",
+    "pt": "Um pai ou encarregado de educação aprova dos 13 aos 17 anos",
+    "sw": "Mzazi au mlezi anaidhinisha umri wa miaka 13 hadi 17",
+    "ar": "يوافق أحد الوالدين أو الوصي على الأعمار من 13 إلى 17 عامًا"
+  },
+  "publicChoosing13To17Asks": {
+    "en": "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
+    "fr": "Choisir 13 à 17 ans demande l’e-mail d’un parent ou tuteur, et nous lui envoyons par e-mail un lien pour approuver le compte. Tant qu’il n’a pas approuvé, le compte ne peut pas utiliser Apparule : il s’ouvre uniquement sur son écran Accord parental, et personne d’autre ne peut le voir.",
+    "pt": "Escolher 13 a 17 anos pede o e-mail de um pai ou encarregado de educação, e enviamos-lhe por e-mail uma ligação para aprovar a conta. Até aprovar, a conta não pode usar a Apparule: abre-se apenas no ecrã Aprovação parental, e mais ninguém a pode ver.",
+    "sw": "Kuchagua miaka 13 hadi 17 kunaomba barua pepe ya mzazi au mlezi, nasi tunamtumia kiungo kwa barua pepe ili aidhinishe akaunti. Hadi atakapoidhinisha, akaunti haiwezi kutumia Apparule: inafunguka tu kwenye skrini ya Idhini ya mzazi, na hakuna mtu mwingine anayeweza kuiona.",
+    "ar": "يتطلب اختيار 13 إلى 17 عامًا إدخال البريد الإلكتروني لأحد الوالدين أو الوصي، ونرسل إليه رابطًا بالبريد الإلكتروني للموافقة على الحساب. وإلى أن يوافق، لا يمكن للحساب استخدام Apparule: إذ يُفتح على شاشة «موافقة الوالدين» فقط، ولا يستطيع أي شخص آخر رؤيته."
+  },
+  "publicTheyCanWithdrawTheirApproval": {
+    "en": "They can withdraw their approval",
+    "fr": "Ils peuvent retirer leur accord",
+    "pt": "Podem retirar a aprovação",
+    "sw": "Wanaweza kuondoa idhini yao",
+    "ar": "يمكنهم سحب موافقتهم"
+  },
+  "publicAParentOrGuardianWho": {
+    "en": "A parent or guardian who approved can withdraw it at any time from the same link. The account goes back to its Parent Approval screen, and a new link can go only to them.",
+    "fr": "Un parent ou tuteur qui a approuvé peut retirer son accord à tout moment depuis le même lien. Le compte revient à son écran Accord parental, et un nouveau lien ne peut être envoyé qu’à cette personne.",
+    "pt": "Um pai ou encarregado de educação que tenha aprovado pode retirar a aprovação a qualquer momento a partir da mesma ligação. A conta volta ao ecrã Aprovação parental, e uma nova ligação só pode ser enviada a essa pessoa.",
+    "sw": "Mzazi au mlezi aliyeidhinisha anaweza kuondoa idhini hiyo wakati wowote kupitia kiungo kile kile. Akaunti inarudi kwenye skrini yake ya Idhini ya mzazi, na kiungo kipya kinaweza kutumwa kwake tu.",
+    "ar": "يمكن لأحد الوالدين أو الوصي الذي وافق أن يسحب موافقته في أي وقت من الرابط نفسه. يعود الحساب إلى شاشة «موافقة الوالدين»، ولا يمكن إرسال رابط جديد إلا إليه."
+  },
+  "publicIfTheyDeclineOrThe": {
+    "en": "If they decline or the link runs out",
+    "fr": "S’ils refusent ou si le lien expire",
+    "pt": "Se recusarem ou a ligação expirar",
+    "sw": "Wakikataa au kiungo kikiisha muda",
+    "ar": "إذا رفضوا أو انتهت صلاحية الرابط"
+  },
+  "publicTheAccountStaysOnIts": {
+    "en": "The account stays on its Parent Approval screen, and a new link can be sent from there. After a decline, it can go only to the parent or guardian who declined.",
+    "fr": "Le compte reste sur son écran Accord parental, et un nouveau lien peut être envoyé depuis cet écran. Après un refus, il ne peut être envoyé qu’au parent ou tuteur qui a refusé.",
+    "pt": "A conta permanece no ecrã Aprovação parental, e a partir dele pode ser enviada uma nova ligação. Depois de uma recusa, só pode ser enviada ao pai ou encarregado de educação que recusou.",
+    "sw": "Akaunti inabaki kwenye skrini ya Idhini ya mzazi, na kiungo kipya kinaweza kutumwa kutoka hapo. Baada ya kukataliwa, kinaweza kutumwa kwa mzazi au mlezi aliyekataa tu.",
+    "ar": "يبقى الحساب على شاشة «موافقة الوالدين»، ويمكن إرسال رابط جديد من هناك. وبعد الرفض، لا يمكن إرساله إلا إلى الوالد أو الوصي الذي رفض."
+  },
+  "publicAnUnder18AccountStays": {
+    "en": "An under 18 account stays one",
+    "fr": "Un compte de moins de 18 ans le reste",
+    "pt": "Uma conta de menor de 18 anos continua a sê-lo",
+    "sw": "Akaunti ya chini ya miaka 18 inabaki hivyo",
+    "ar": "يبقى الحساب دون 18 عامًا كذلك"
+  },
+  "publicAnAccountThatAnswered13": {
+    "en": "An account that answered 13 to 17 can’t change itself to 18 or older.",
+    "fr": "Un compte qui a répondu 13 à 17 ans ne peut pas passer de lui-même à 18 ans ou plus.",
+    "pt": "Uma conta que respondeu 13 a 17 anos não se pode alterar a si própria para 18 ou mais.",
+    "sw": "Akaunti iliyojibu miaka 13 hadi 17 haiwezi kujibadilisha yenyewe kuwa 18 au zaidi.",
+    "ar": "لا يمكن لحساب أجاب بأن عمره من 13 إلى 17 عامًا أن يغيّر نفسه إلى 18 عامًا أو أكثر."
+  },
+  "publicProtectionsForAges13To": {
+    "en": "Protections for Ages 13 to 17",
+    "fr": "Protections pour les 13 à 17 ans",
+    "pt": "Proteções para as idades de 13 a 17 anos",
+    "sw": "Ulinzi kwa umri wa miaka 13 hadi 17",
+    "ar": "حمايات للفئة العمرية من 13 إلى 17 عامًا"
+  },
+  "publicNoChatsFrom18Or": {
+    "en": "No chats from 18 or older accounts they don’t follow",
+    "fr": "Aucune discussion de comptes de 18 ans ou plus qu’ils ne suivent pas",
+    "pt": "Sem conversas de contas com 18 anos ou mais que não seguem",
+    "sw": "Hakuna gumzo kutoka kwa akaunti za miaka 18 au zaidi ambazo hawazifuati",
+    "ar": "لا محادثات من حسابات عمرها 18 عامًا أو أكثر لا يتابعونها"
+  },
+  "publicAnAccountThatAnswered18": {
+    "en": "An account that answered 18 or older can’t start a chat with them unless they follow that account or share an order with them.",
+    "fr": "Un compte qui a répondu 18 ans ou plus ne peut pas démarrer de discussion avec eux, sauf s’ils suivent ce compte ou partagent une commande avec lui.",
+    "pt": "Uma conta que respondeu 18 anos ou mais não pode iniciar uma conversa com eles, a menos que sigam essa conta ou partilhem uma encomenda com ela.",
+    "sw": "Akaunti iliyojibu miaka 18 au zaidi haiwezi kuanzisha gumzo nao isipokuwa wafuate akaunti hiyo au washiriki oda moja nayo.",
+    "ar": "لا يمكن لحساب أجاب بأن عمره 18 عامًا أو أكثر أن يبدأ محادثة معهم ما لم يتابعوا ذلك الحساب أو يشتركوا معه في طلب."
+  },
+  "publicNoGroupChatsFromStrangers": {
+    "en": "No group chats from strangers",
+    "fr": "Aucune discussion de groupe de la part d’inconnus",
+    "pt": "Sem conversas de grupo de desconhecidos",
+    "sw": "Hakuna gumzo la kundi kutoka kwa watu wasiowajua",
+    "ar": "لا محادثات جماعية من غرباء"
+  },
+  "publicNoOneTheyDonT": {
+    "en": "No one they don’t follow or share an order with can add them to a group chat.",
+    "fr": "Personne qu’ils ne suivent pas ou avec qui ils ne partagent pas de commande ne peut les ajouter à une discussion de groupe.",
+    "pt": "Ninguém que não sigam nem com quem não partilhem uma encomenda pode adicioná-los a uma conversa de grupo.",
+    "sw": "Hakuna mtu ambaye hawamfuati wala hawashiriki naye oda anayeweza kuwaongeza kwenye gumzo la kundi.",
+    "ar": "لا يمكن لأي شخص لا يتابعونه ولا يشتركون معه في طلب أن يضيفهم إلى محادثة جماعية."
+  },
+  "publicLeftOutOfMessageSearch": {
+    "en": "Left out of message search and suggestions",
+    "fr": "Exclus de la recherche de messages et des suggestions",
+    "pt": "Excluídos da pesquisa de mensagens e das sugestões",
+    "sw": "Hawajumuishwi kwenye utafutaji wa ujumbe na mapendekezo",
+    "ar": "مستبعدون من البحث في الرسائل ومن الاقتراحات"
+  },
+  "publicAnAccountThatAnswered182": {
+    "en": "An account that answered 18 or older can’t find them by name when starting a message, and they never appear in suggested designers.",
+    "fr": "Un compte qui a répondu 18 ans ou plus ne peut pas les trouver par leur nom en démarrant un message, et ils n’apparaissent jamais dans les stylistes suggérés.",
+    "pt": "Uma conta que respondeu 18 anos ou mais não os consegue encontrar pelo nome ao iniciar uma mensagem, e eles nunca aparecem nos estilistas sugeridos.",
+    "sw": "Akaunti iliyojibu miaka 18 au zaidi haiwezi kuwapata kwa jina inapoanza ujumbe, nao hawaonekani kamwe kwenye wabunifu wanaopendekezwa.",
+    "ar": "لا يمكن لحساب أجاب بأن عمره 18 عامًا أو أكثر العثور عليهم بالاسم عند بدء رسالة، ولا يظهرون أبدًا ضمن المصممين المقترحين."
+  },
+  "publicStoriesForFollowersOnly": {
+    "en": "Stories for followers only",
+    "fr": "Stories réservées aux abonnés",
+    "pt": "Stories só para seguidores",
+    "sw": "Hadithi kwa wafuasi pekee",
+    "ar": "القصص للمتابعين فقط"
+  },
+  "publicTheirStoriesAreSeenOnly": {
+    "en": "Their stories are seen only by their followers.",
+    "fr": "Leurs stories ne sont vues que par leurs abonnés.",
+    "pt": "As suas stories são vistas apenas pelos seus seguidores.",
+    "sw": "Hadithi zao zinaonekana na wafuasi wao pekee.",
+    "ar": "لا يرى قصصهم إلا متابعوهم."
+  },
+  "publicNoAdsLiveHostingOr": {
+    "en": "No ads, live hosting or venues",
+    "fr": "Ni publicités, ni animation de directs, ni lieux",
+    "pt": "Sem anúncios, sem realizar transmissões em direto e sem locais",
+    "sw": "Hakuna matangazo, kuendesha matangazo ya moja kwa moja wala kumbi",
+    "ar": "بلا إعلانات أو استضافة بث مباشر أو أماكن"
+  },
+  "publicTheyAreNeverShownSponsored": {
+    "en": "They are never shown sponsored posts, can’t advertise or host a live stream, and can’t set a venue on an event.",
+    "fr": "On ne leur montre jamais de publications sponsorisées, ils ne peuvent ni faire de publicité ni animer un direct, et ne peuvent pas définir de lieu pour un événement.",
+    "pt": "Nunca lhes são mostradas publicações patrocinadas, não podem anunciar nem realizar uma transmissão em direto, e não podem definir um local num evento.",
+    "sw": "Hawaonyeshwi kamwe machapisho yaliyodhaminiwa, hawawezi kutangaza wala kuendesha matangazo ya moja kwa moja, na hawawezi kuweka ukumbi kwenye tukio.",
+    "ar": "لا تُعرض عليهم منشورات ممولة أبدًا، ولا يمكنهم الإعلان أو استضافة بث مباشر، ولا يمكنهم تحديد مكان لفعالية."
+  },
+  "publicYouCanReportAPost": {
+    "en": "You can report a post, story, Reel, comment, live stream, event, message or profile without leaving the app. Your report is private, and only our moderation staff see it.",
+    "fr": "Vous pouvez signaler une publication, une story, un Reel, un commentaire, un direct, un événement, un message ou un profil sans quitter l’application. Votre signalement est privé, et seule notre équipe de modération le voit.",
+    "pt": "Podes denunciar uma publicação, uma story, um Reel, um comentário, uma transmissão em direto, um evento, uma mensagem ou um perfil sem saíres da aplicação. A tua denúncia é privada, e só a nossa equipa de moderação a vê.",
+    "sw": "Unaweza kuripoti chapisho, hadithi, Reel, maoni, matangazo ya moja kwa moja, tukio, ujumbe au wasifu bila kuondoka kwenye programu. Ripoti yako ni ya faragha, na ni wafanyakazi wetu wa usimamizi pekee wanaoiona.",
+    "ar": "يمكنك الإبلاغ عن منشور أو قصة أو ريل أو تعليق أو بث مباشر أو فعالية أو رسالة أو ملف شخصي دون مغادرة التطبيق. بلاغك خاص، ولا يراه سوى فريق الإشراف لدينا."
+  },
+  "publicAPostStoryOrReel": {
+    "en": "A Post, Story or Reel",
+    "fr": "Une publication, une story ou un Reel",
+    "pt": "Uma publicação, uma story ou um Reel",
+    "sw": "Chapisho, hadithi au Reel",
+    "ar": "منشور أو قصة أو ريل"
+  },
+  "publicOnAPostInThe": {
+    "en": "On a post in the feed, a story, or a Reel in the Reels tab:",
+    "fr": "Sur une publication du fil, une story ou un Reel dans l’onglet Reels :",
+    "pt": "Numa publicação no feed, numa story ou num Reel no separador Reels:",
+    "sw": "Kwenye chapisho kwenye mlisho, hadithi, au Reel kwenye kichupo cha Reels:",
+    "ar": "في منشور ضمن الموجز، أو قصة، أو ريل في تبويب «ريلز»:"
+  },
+  "publicTapMoreOnThePost": {
+    "en": "Tap More (⋯) on the post, story or Reel.",
+    "fr": "Appuyez sur Plus (⋯) sur la publication, la story ou le Reel.",
+    "pt": "Toca em Mais (⋯) na publicação, na story ou no Reel.",
+    "sw": "Gusa Zaidi (⋯) kwenye chapisho, hadithi au Reel.",
+    "ar": "اضغط على المزيد (⋯) على المنشور أو القصة أو الريل."
+  },
+  "publicOnAPostChooseReport": {
+    "en": "On a post, choose Report Post.",
+    "fr": "Sur une publication, choisissez Signaler la publication.",
+    "pt": "Numa publicação, escolhe Denunciar publicação.",
+    "sw": "Kwenye chapisho, chagua Ripoti chapisho.",
+    "ar": "في المنشور، اختر الإبلاغ عن المنشور."
+  },
+  "publicChooseTheReasonThatFits": {
+    "en": "Choose the reason that fits best.",
+    "fr": "Choisissez le motif qui convient le mieux.",
+    "pt": "Escolhe o motivo que melhor se adequa.",
+    "sw": "Chagua sababu inayofaa zaidi.",
+    "ar": "اختر السبب الأنسب."
+  },
+  "publicTapSubmitReport": {
+    "en": "Tap Submit Report.",
+    "fr": "Appuyez sur Envoyer le signalement.",
+    "pt": "Toca em Enviar denúncia.",
+    "sw": "Gusa Tuma ripoti.",
+    "ar": "اضغط على إرسال البلاغ."
+  },
+  "publicAComment": {
+    "en": "A Comment",
+    "fr": "Un commentaire",
+    "pt": "Um comentário",
+    "sw": "Maoni",
+    "ar": "تعليق"
+  },
+  "publicUnderAPostOrA": {
+    "en": "Under a post or a Reel, or in a live stream’s chat:",
+    "fr": "Sous une publication ou un Reel, ou dans la discussion d’un direct :",
+    "pt": "Debaixo de uma publicação ou de um Reel, ou na conversa de uma transmissão em direto:",
+    "sw": "Chini ya chapisho au Reel, au kwenye gumzo la matangazo ya moja kwa moja:",
+    "ar": "أسفل منشور أو ريل، أو في محادثة البث المباشر:"
+  },
+  "publicPressAndHoldTheComment": {
+    "en": "Press and hold the comment.",
+    "fr": "Appuyez longuement sur le commentaire.",
+    "pt": "Prime e mantém premido o comentário.",
+    "sw": "Bonyeza na ushikilie maoni hayo.",
+    "ar": "اضغط مطولًا على التعليق."
+  },
+  "publicALiveStreamOrEvent": {
+    "en": "A Live Stream or Event",
+    "fr": "Un direct ou un événement",
+    "pt": "Uma transmissão em direto ou um evento",
+    "sw": "Matangazo ya moja kwa moja au tukio",
+    "ar": "بث مباشر أو فعالية"
+  },
+  "publicOnALiveStreamOr": {
+    "en": "On a live stream or an event page:",
+    "fr": "Sur un direct ou une page d’événement :",
+    "pt": "Numa transmissão em direto ou na página de um evento:",
+    "sw": "Kwenye matangazo ya moja kwa moja au ukurasa wa tukio:",
+    "ar": "في بث مباشر أو صفحة فعالية:"
+  },
+  "publicTapMoreAtTheTop": {
+    "en": "Tap More (⋯) at the top of the screen.",
+    "fr": "Appuyez sur Plus (⋯) en haut de l’écran.",
+    "pt": "Toca em Mais (⋯) no topo do ecrã.",
+    "sw": "Gusa Zaidi (⋯) juu ya skrini.",
+    "ar": "اضغط على المزيد (⋯) أعلى الشاشة."
+  },
+  "publicAMessageOrPerson": {
+    "en": "A Message or Person",
+    "fr": "Un message ou une personne",
+    "pt": "Uma mensagem ou uma pessoa",
+    "sw": "Ujumbe au mtu",
+    "ar": "رسالة أو شخص"
+  },
+  "publicStartFromWhicheverFits": {
+    "en": "Start from whichever fits:",
+    "fr": "Partez de ce qui convient :",
+    "pt": "Começa pelo que se adequar:",
+    "sw": "Anza kwa kinachofaa:",
+    "ar": "ابدأ بما يناسب:"
+  },
+  "publicOnTheirProfileTapMore": {
+    "en": "On their profile, tap More (⋯) and choose Report Profile.",
+    "fr": "Sur son profil, appuyez sur Plus (⋯) et choisissez Signaler le profil.",
+    "pt": "No perfil da pessoa, toca em Mais (⋯) e escolhe Denunciar perfil.",
+    "sw": "Kwenye wasifu wao, gusa Zaidi (⋯) kisha chagua Ripoti wasifu.",
+    "ar": "في ملفه الشخصي، اضغط على المزيد (⋯) ثم اختر الإبلاغ عن الملف الشخصي."
+  },
+  "publicInAChatPressAnd": {
+    "en": "In a chat, press and hold a message and choose Report.",
+    "fr": "Dans une discussion, appuyez longuement sur un message et choisissez Signaler.",
+    "pt": "Numa conversa, prime e mantém premida uma mensagem e escolhe Denunciar.",
+    "sw": "Kwenye gumzo, bonyeza na ushikilie ujumbe kisha chagua Ripoti.",
+    "ar": "في محادثة، اضغط مطولًا على رسالة ثم اختر إبلاغ."
+  },
+  "publicOnATabletInA": {
+    "en": "On a tablet, in a group you don’t own, open Group Info, tap More (⋯) next to the person and choose Report.",
+    "fr": "Sur une tablette, dans un groupe dont vous n’êtes pas propriétaire, ouvrez Infos du groupe, appuyez sur Plus (⋯) à côté de la personne et choisissez Signaler.",
+    "pt": "Num tablet, num grupo de que não és proprietário, abre Informações do grupo, toca em Mais (⋯) junto à pessoa e escolhe Denunciar.",
+    "sw": "Kwenye kompyuta kibao, katika kundi usilomiliki, fungua Taarifa za kundi, gusa Zaidi (⋯) karibu na mtu huyo kisha chagua Ripoti.",
+    "ar": "على جهاز لوحي، في مجموعة لا تملكها، افتح معلومات المجموعة، اضغط على المزيد (⋯) بجانب الشخص ثم اختر إبلاغ."
+  },
+  "publicThen": {
+    "en": "Then:",
+    "fr": "Ensuite :",
+    "pt": "Depois:",
+    "sw": "Kisha:",
+    "ar": "ثم:"
+  },
+  "publicBlockSomeone": {
+    "en": "Block Someone",
+    "fr": "Bloquer quelqu’un",
+    "pt": "Bloquear alguém",
+    "sw": "Zuia mtu",
+    "ar": "حظر شخص"
+  },
+  "publicABlockedAccountCanT": {
+    "en": "A blocked account can’t message you, see your stories or find your profile, and isn’t told. What they posted leaves your screens at once. Block them from whichever fits:",
+    "fr": "Un compte bloqué ne peut pas vous envoyer de message, voir vos stories ni trouver votre profil, et n’en est pas informé. Ce qu’il a publié disparaît aussitôt de vos écrans. Bloquez-le depuis ce qui convient :",
+    "pt": "Uma conta bloqueada não te pode enviar mensagens, ver as tuas stories nem encontrar o teu perfil, e não é informada. O que publicou desaparece de imediato dos teus ecrãs. Bloqueia-a a partir do que se adequar:",
+    "sw": "Akaunti iliyozuiwa haiwezi kukutumia ujumbe, kuona hadithi zako wala kupata wasifu wako, na haijulishwi. Kile ilichochapisha kinaondoka mara moja kwenye skrini zako. Izuie kupitia kinachofaa:",
+    "ar": "لا يمكن للحساب المحظور مراسلتك أو رؤية قصصك أو العثور على ملفك الشخصي، ولا يُبلَّغ بذلك. ويختفي ما نشره من شاشاتك فورًا. احظره من أحد الخيارات المناسبة:"
+  },
+  "publicOnTheirProfileTapMore2": {
+    "en": "On their profile, tap More (⋯) and choose Block (followed by their @handle).",
+    "fr": "Sur son profil, appuyez sur Plus (⋯) et choisissez Bloquer (suivi de son @handle).",
+    "pt": "No perfil da pessoa, toca em Mais (⋯) e escolhe Bloquear (seguido do @handle dela).",
+    "sw": "Kwenye wasifu wao, gusa Zaidi (⋯) kisha chagua Zuia (ikifuatwa na @handle yao).",
+    "ar": "في ملفه الشخصي، اضغط على المزيد (⋯) ثم اختر حظر (متبوعًا بـ @handle الخاص به)."
+  },
+  "publicAfterAReportTapBlock": {
+    "en": "After a report, tap Block (followed by their name) when the Report sent sheet offers it.",
+    "fr": "Après un signalement, appuyez sur Bloquer (suivi de son nom) quand la fenêtre Signalement envoyé le propose.",
+    "pt": "Depois de uma denúncia, toca em Bloquear (seguido do nome da pessoa) quando a janela Denúncia enviada o oferecer.",
+    "sw": "Baada ya ripoti, gusa Zuia (ikifuatwa na jina lake) pale dirisha la Ripoti imetumwa linapolitoa.",
+    "ar": "بعد الإبلاغ، اضغط على حظر (متبوعًا باسمه) عندما تعرضه نافذة «تم إرسال البلاغ»."
+  },
+  "publicInAOneToOne": {
+    "en": "In a one-to-one chat, open More options (⋯) and choose Block.",
+    "fr": "Dans une discussion individuelle, ouvrez Plus d’options (⋯) et choisissez Bloquer.",
+    "pt": "Numa conversa individual, abre Mais opções (⋯) e escolhe Bloquear.",
+    "sw": "Kwenye gumzo la mtu mmoja kwa mmoja, fungua Chaguo zaidi (⋯) kisha chagua Zuia.",
+    "ar": "في محادثة فردية، افتح المزيد من الخيارات (⋯) ثم اختر حظر."
+  },
+  "publicToUnblockOpenSettingsThen": {
+    "en": "To unblock, open Settings, then Account and Data, Privacy and Consent and Blocked Accounts.",
+    "fr": "Pour débloquer, ouvrez Réglages, puis Compte et données, Confidentialité et consentement et Comptes bloqués.",
+    "pt": "Para desbloquear, abre Definições, depois Conta e dados, Privacidade e consentimento e Contas bloqueadas.",
+    "sw": "Ili kuondoa kizuizi, fungua Mipangilio, kisha Akaunti na data, Faragha na idhini na Akaunti zilizozuiwa.",
+    "ar": "لإلغاء الحظر، افتح الإعدادات، ثم الحساب والبيانات، والخصوصية والموافقة، والحسابات المحظورة."
+  },
+  "publicIfItInvolvesAChild": {
+    "en": "If It Involves a Child",
+    "fr": "Si un enfant est concerné",
+    "pt": "Se envolver uma criança",
+    "sw": "Ikihusisha mtoto",
+    "ar": "إذا كان الأمر يتعلق بطفل"
+  },
+  "publicChooseNudityOrSexualContent": {
+    "en": "Choose Nudity or sexual content as the reason, then email our child safety point of contact with what you saw and where.",
+    "fr": "Choisissez Nudité ou contenu sexuel comme motif, puis écrivez par e-mail à notre point de contact pour la sécurité des enfants en indiquant ce que vous avez vu et où.",
+    "pt": "Escolhe Nudez ou conteúdo sexual como motivo e, depois, envia um e-mail ao nosso ponto de contacto para a segurança infantil com o que viste e onde.",
+    "sw": "Chagua Uchi au maudhui ya ngono kama sababu, kisha tuma barua pepe kwa mtu wetu wa mawasiliano wa usalama wa watoto ukieleza ulichokiona na mahali.",
+    "ar": "اختر عري أو محتوى جنسي كسبب، ثم راسل بالبريد الإلكتروني جهة الاتصال لدينا المعنية بسلامة الأطفال موضحًا ما رأيته وأين."
+  },
+  "publicAfterYouReport": {
+    "en": "After You Report",
+    "fr": "Après le signalement",
+    "pt": "Depois de denunciares",
+    "sw": "Baada ya kuripoti",
+    "ar": "بعد الإبلاغ"
+  },
+  "publicUnsafeImagesAreStoppedAt": {
+    "en": "Unsafe images are stopped at upload",
+    "fr": "Les images dangereuses sont bloquées à l’envoi",
+    "pt": "As imagens inseguras são bloqueadas no envio",
+    "sw": "Picha zisizo salama huzuiwa wakati wa kupakia",
+    "ar": "تُمنع الصور غير الآمنة عند الرفع"
+  },
+  "publicEveryPhotoAndVideoIn": {
+    "en": "Every photo and video in a post, story, Reel or ad, and every event and live cover, is checked before it is stored. Nudity and sexual content is refused, and if the check can’t run, the upload is refused too.",
+    "fr": "Chaque photo et chaque vidéo d’une publication, d’une story, d’un Reel ou d’une publicité, ainsi que chaque couverture d’événement et de direct, est vérifiée avant d’être enregistrée. La nudité et le contenu sexuel sont refusés, et si la vérification ne peut pas s’effectuer, l’envoi est lui aussi refusé.",
+    "pt": "Todas as fotografias e vídeos de uma publicação, story, Reel ou anúncio, e todas as capas de eventos e de transmissões em direto, são verificados antes de serem guardados. A nudez e o conteúdo sexual são recusados, e se a verificação não puder ser executada, o envio também é recusado.",
+    "sw": "Kila picha na video kwenye chapisho, hadithi, Reel au tangazo, na kila jalada la tukio na la matangazo ya moja kwa moja, hukaguliwa kabla ya kuhifadhiwa. Uchi na maudhui ya ngono hukataliwa, na ikiwa ukaguzi hauwezi kufanyika, upakiaji pia hukataliwa.",
+    "ar": "تُفحص كل صورة وكل مقطع فيديو في منشور أو قصة أو ريل أو إعلان، وكل غلاف لفعالية أو بث مباشر، قبل تخزينها. يُرفض العري والمحتوى الجنسي، وإذا تعذّر إجراء الفحص يُرفض الرفع أيضًا."
+  },
+  "publicWhatYouReportIsKept": {
+    "en": "What you report is kept",
+    "fr": "Ce que vous signalez est conservé",
+    "pt": "O que denuncias é guardado",
+    "sw": "Unachoripoti huhifadhiwa",
+    "ar": "يُحتفظ بما تبلّغ عنه"
+  },
+  "publicWhenYouReportSomethingA": {
+    "en": "When you report something, a copy of what staff need to review it is kept for up to 30 days, even if it is deleted afterwards: the reported message and the ones around it, a story’s photo or video, a live stream’s recording when there is one, and the first picture of a post or Reel.",
+    "fr": "Lorsque vous signalez quelque chose, une copie de ce dont l’équipe a besoin pour l’examiner est conservée pendant 30 jours au maximum, même si l’élément est supprimé par la suite : le message signalé et ceux qui l’entourent, la photo ou la vidéo d’une story, l’enregistrement d’un direct lorsqu’il y en a un, et la première image d’une publication ou d’un Reel.",
+    "pt": "Quando denuncias algo, é guardada durante um máximo de 30 dias uma cópia do que a equipa precisa para o analisar, mesmo que seja eliminado depois: a mensagem denunciada e as que a rodeiam, a fotografia ou o vídeo de uma story, a gravação de uma transmissão em direto quando existe, e a primeira imagem de uma publicação ou de um Reel.",
+    "sw": "Unaporipoti kitu, nakala ya kile ambacho wafanyakazi wanahitaji ili kukikagua huhifadhiwa kwa hadi siku 30, hata kikifutwa baadaye: ujumbe ulioripotiwa na ile iliyo karibu nao, picha au video ya hadithi, rekodi ya matangazo ya moja kwa moja inapokuwepo, na picha ya kwanza ya chapisho au Reel.",
+    "ar": "عندما تبلّغ عن شيء ما، يُحتفظ لمدة تصل إلى 30 يومًا بنسخة مما يحتاجه الفريق لمراجعته، حتى لو حُذف بعد ذلك: الرسالة المُبلَّغ عنها والرسائل المحيطة بها، وصورة القصة أو مقطع الفيديو الخاص بها، وتسجيل البث المباشر عند وجوده، والصورة الأولى من المنشور أو الريل."
+  },
+  "publicEveryReportIsReviewed": {
+    "en": "Every report is reviewed",
+    "fr": "Chaque signalement est examiné",
+    "pt": "Todas as denúncias são analisadas",
+    "sw": "Kila ripoti hukaguliwa",
+    "ar": "تتم مراجعة كل بلاغ"
+  },
+  "publicOurModerationStaffReviewEvery": {
+    "en": "Our moderation staff review every report made in the ways above and decide what happens to what was reported and to the account behind it.",
+    "fr": "Notre équipe de modération examine chaque signalement effectué selon les méthodes ci-dessus et décide de ce qu’il advient de ce qui a été signalé et du compte qui se trouve derrière.",
+    "pt": "A nossa equipa de moderação analisa todas as denúncias feitas pelas formas acima e decide o que acontece ao que foi denunciado e à conta que está por trás.",
+    "sw": "Wafanyakazi wetu wa usimamizi hukagua kila ripoti iliyotolewa kwa njia zilizo hapo juu na kuamua nini kitafanyika kwa kilichoripotiwa na kwa akaunti iliyo nyuma yake.",
+    "ar": "يراجع فريق الإشراف لدينا كل بلاغ يُقدَّم بالطرق المذكورة أعلاه ويقرر ما سيحدث لما تم الإبلاغ عنه وللحساب الذي يقف وراءه."
+  },
+  "publicWeTakeItDownAnd": {
+    "en": "We take it down and act on the account",
+    "fr": "Nous le retirons et agissons sur le compte",
+    "pt": "Retiramo-lo e atuamos sobre a conta",
+    "sw": "Tunaondoa na kuchukua hatua dhidi ya akaunti",
+    "ar": "نزيله ونتخذ إجراءً بحق الحساب"
+  },
+  "publicStaffHideThePostReel": {
+    "en": "Staff hide the post, Reel, comment, story or event, end the live stream, stop the account from messaging or suspend it. An account that shares child sexual abuse material is suspended for good.",
+    "fr": "L’équipe masque la publication, le Reel, le commentaire, la story ou l’événement, met fin au direct, empêche le compte d’envoyer des messages ou le suspend. Un compte qui partage des contenus d’abus sexuels sur des enfants est suspendu définitivement.",
+    "pt": "A equipa oculta a publicação, o Reel, o comentário, a story ou o evento, termina a transmissão em direto, impede a conta de enviar mensagens ou suspende-a. Uma conta que partilhe material de abuso sexual de crianças é suspensa definitivamente.",
+    "sw": "Wafanyakazi huficha chapisho, Reel, maoni, hadithi au tukio, humaliza matangazo ya moja kwa moja, huzuia akaunti kutuma ujumbe au huisimamisha. Akaunti inayoshiriki nyenzo za unyanyasaji wa kingono wa watoto husimamishwa kabisa.",
+    "ar": "يخفي الفريق المنشور أو الريل أو التعليق أو القصة أو الفعالية، وينهي البث المباشر، ويمنع الحساب من إرسال الرسائل أو يعلّقه. ويُعلَّق نهائيًا أي حساب يشارك مواد اعتداء جنسي على الأطفال."
+  },
+  "publicWeReportItToThe": {
+    "en": "We report it to the authorities",
+    "fr": "Nous le signalons aux autorités",
+    "pt": "Denunciamos isso às autoridades",
+    "sw": "Tunaripoti kwa mamlaka",
+    "ar": "نبلّغ السلطات بذلك"
+  },
+  "publicWeReportApparentChildSexual": {
+    "en": "We report apparent child sexual abuse material and exploitation to the relevant authorities and child protection organisations as the law requires.",
+    "fr": "Nous signalons les contenus d’abus sexuels sur enfants et les cas d’exploitation apparents aux autorités compétentes et aux organismes de protection de l’enfance, comme la loi l’exige.",
+    "pt": "Denunciamos aparente material de abuso sexual de crianças e exploração às autoridades competentes e às organizações de proteção de crianças, conforme exigido por lei.",
+    "sw": "Tunaripoti kwa mamlaka husika na mashirika ya ulinzi wa watoto vitu vinavyoonekana kuwa nyenzo za unyanyasaji wa kingono dhidi ya watoto na unyonyaji, kama sheria inavyohitaji.",
+    "ar": "نبلّغ السلطات المختصة ومنظمات حماية الطفل عن المواد الظاهرة التي تتضمن اعتداءً جنسيًا على الأطفال واستغلالًا لهم، وفقًا لما يقتضيه القانون."
+  },
+  "publicPointOfContact": {
+    "en": "Point of Contact",
+    "fr": "Point de contact",
+    "pt": "Ponto de contacto",
+    "sw": "Mtu wa mawasiliano",
+    "ar": "جهة الاتصال"
+  },
+  "publicChildSafetyPointOfContact": {
+    "en": "Child Safety Point of Contact",
+    "fr": "Point de contact pour la sécurité des enfants",
+    "pt": "Ponto de contacto para a segurança infantil",
+    "sw": "Mtu wa mawasiliano wa usalama wa watoto",
+    "ar": "جهة الاتصال لسلامة الأطفال"
+  },
+  "publicCuesoftSChildSafetyPoint": {
+    "en": "Cuesoft’s child safety point of contact for Apparule answers questions about these standards and takes reports from anyone, with or without an account.",
+    "fr": "Le point de contact de Cuesoft pour la sécurité des enfants sur Apparule répond aux questions sur ces normes et reçoit les signalements de toute personne, avec ou sans compte.",
+    "pt": "O ponto de contacto da Cuesoft para a segurança infantil na Apparule responde a perguntas sobre estas normas e recebe denúncias de qualquer pessoa, com ou sem conta.",
+    "sw": "Mtu wa mawasiliano wa Cuesoft kuhusu usalama wa watoto kwenye Apparule hujibu maswali kuhusu viwango hivi na hupokea ripoti kutoka kwa mtu yeyote, mwenye akaunti au asiye nayo.",
+    "ar": "تجيب جهة الاتصال في Cuesoft المعنية بسلامة الأطفال على Apparule عن الأسئلة حول هذه المعايير وتستقبل البلاغات من أي شخص، سواء كان لديه حساب أم لا."
+  },
+  "publicAChildInDanger": {
+    "en": "A Child in Danger",
+    "fr": "Un enfant en danger",
+    "pt": "Uma criança em perigo",
+    "sw": "Mtoto aliye hatarini",
+    "ar": "طفل في خطر"
+  },
+  "publicIfAChildIsIn": {
+    "en": "If a child is in immediate danger, call your local emergency number or the police first, then tell us.",
+    "fr": "Si un enfant est en danger immédiat, appelez d’abord votre numéro d’urgence local ou la police, puis prévenez-nous.",
+    "pt": "Se uma criança estiver em perigo imediato, liga primeiro para o número de emergência local ou para a polícia e depois informa-nos.",
+    "sw": "Ikiwa mtoto yuko hatarini ya haraka, piga kwanza nambari yako ya dharura ya eneo lako au polisi, kisha utuambie.",
+    "ar": "إذا كان طفل في خطر وشيك، فاتصل أولًا برقم الطوارئ المحلي أو بالشرطة، ثم أخبرنا."
+  },
+  "publicRelatedPages": {
+    "en": "Related Pages",
+    "fr": "Pages associées",
+    "pt": "Páginas relacionadas",
+    "sw": "Kurasa zinazohusiana",
+    "ar": "صفحات ذات صلة"
+  },
+  "publicTheRulesForUsingApparule2": {
+    "en": "The rules for using Apparule, including what you may post.",
+    "fr": "Les règles d’utilisation d’Apparule, y compris ce que vous pouvez publier.",
+    "pt": "As regras para usar a Apparule, incluindo o que podes publicar.",
+    "sw": "Sheria za kutumia Apparule, ikiwa ni pamoja na unachoruhusiwa kuchapisha.",
+    "ar": "قواعد استخدام Apparule، بما في ذلك ما يُسمح لك بنشره."
+  },
+  "publicWhatApparuleHoldsAboutYou2": {
+    "en": "What Apparule holds about you and why, including for under 18s.",
+    "fr": "Ce qu’Apparule détient sur vous et pourquoi, y compris pour les moins de 18 ans.",
+    "pt": "O que a Apparule guarda sobre ti e porquê, incluindo para menores de 18 anos.",
+    "sw": "Apparule inashikilia nini kukuhusu na kwa nini, ikiwa ni pamoja na kwa walio chini ya miaka 18.",
+    "ar": "ما الذي يحتفظ به Apparule عنك ولماذا، بما في ذلك لمن هم دون 18 عامًا."
+  },
+  "publicHelpWithAnAccountAn": {
+    "en": "Help with an account, an order or the app.",
+    "fr": "Aide pour un compte, une commande ou l’application.",
+    "pt": "Ajuda com uma conta, uma encomenda ou a aplicação.",
+    "sw": "Usaidizi kuhusu akaunti, oda au programu.",
+    "ar": "مساعدة بشأن حساب أو طلب أو التطبيق."
+  },
+  "publicApparulePrivacy": {
+    "en": "Apparule Privacy",
+    "fr": "Confidentialité d’Apparule",
+    "pt": "Privacidade da Apparule",
+    "sw": "Faragha ya Apparule",
+    "ar": "خصوصية Apparule"
+  },
+  "publicWhatApparuleCollectsWhoSees": {
+    "en": "What Apparule collects, who sees your measurements, how long photos are kept and how to use your rights.",
+    "fr": "Ce qu’Apparule collecte, qui voit vos mesures, combien de temps les photos sont conservées et comment exercer vos droits.",
+    "pt": "O que a Apparule recolhe, quem vê as tuas medidas, durante quanto tempo as fotos são guardadas e como exercer os teus direitos.",
+    "sw": "Apparule inakusanya nini, nani anaona vipimo vyako, picha huhifadhiwa kwa muda gani na jinsi ya kutumia haki zako.",
+    "ar": "ما الذي يجمعه Apparule، ومن يرى مقاساتك، وكم من الوقت تُحفظ الصور، وكيف تمارس حقوقك."
+  },
+  "publicApparuleIsAProductOf4": {
+    "en": "Apparule is a product of Cuesoft Inc. This is a short reading of the Apparule Privacy Notice, which is the full text. Cuesoft is the controller of what Apparule holds, and you can reach us at hello@cuesoft.io.",
+    "fr": "Apparule est un produit de Cuesoft Inc. Ceci est une lecture abrégée de l’avis de confidentialité d’Apparule, qui en est le texte complet. Cuesoft est le responsable du traitement de ce qu’Apparule détient, et vous pouvez nous joindre à hello@cuesoft.io.",
+    "pt": "A Apparule é um produto da Cuesoft Inc. Esta é uma leitura resumida do aviso de privacidade da Apparule, que é o texto completo. A Cuesoft é a responsável pelo tratamento do que a Apparule guarda, e podes contactar-nos em hello@cuesoft.io.",
+    "sw": "Apparule ni bidhaa ya Cuesoft Inc. Huu ni usomaji mfupi wa taarifa ya faragha ya Apparule, ambayo ndiyo maandishi kamili. Cuesoft ndiye mdhibiti wa data inayohifadhiwa na Apparule, na unaweza kutufikia kupitia hello@cuesoft.io.",
+    "ar": "Apparule منتج من Cuesoft Inc. هذه قراءة موجزة لإشعار الخصوصية الخاص بـ Apparule، وهو النص الكامل. Cuesoft هي الجهة المتحكمة في البيانات التي يحتفظ بها Apparule، ويمكنك التواصل معنا عبر hello@cuesoft.io."
+  },
+  "publicWhatWeCollect": {
+    "en": "What We Collect",
+    "fr": "Ce que nous collectons",
+    "pt": "O que recolhemos",
+    "sw": "Tunachokusanya",
+    "ar": "ما نجمعه"
+  },
+  "publicOnlyWhatEachFeatureNeeds": {
+    "en": "Only What Each Feature Needs",
+    "fr": "Uniquement ce dont chaque fonctionnalité a besoin",
+    "pt": "Apenas o que cada funcionalidade precisa",
+    "sw": "Kile tu ambacho kila kipengele kinahitaji",
+    "ar": "فقط ما تحتاجه كل ميزة"
+  },
+  "publicSomeDetailsAreRequiredTo": {
+    "en": "Some details are required to run your account; the rest you choose to add.",
+    "fr": "Certaines informations sont nécessaires au fonctionnement de votre compte ; le reste, vous choisissez de l’ajouter.",
+    "pt": "Alguns dados são necessários para gerir a tua conta; o resto és tu que escolhes adicionar.",
+    "sw": "Baadhi ya maelezo yanahitajika ili kuendesha akaunti yako; mengine unachagua kuyaongeza.",
+    "ar": "بعض التفاصيل مطلوبة لتشغيل حسابك؛ أما الباقي فتختار أنت إضافته."
+  },
+  "publicSigningIn": {
+    "en": "Signing In",
+    "fr": "Connexion",
+    "pt": "Início de sessão",
+    "sw": "Kuingia",
+    "ar": "تسجيل الدخول"
+  },
+  "publicYourGoogleOrAppleAccount": {
+    "en": "Your Google or Apple account details, or your email address for a code, and a username. Required: without them there is no account.",
+    "fr": "Les informations de votre compte Google ou Apple, ou votre adresse e-mail pour recevoir un code, et un nom d’utilisateur. Obligatoire : sans elles, il n’y a pas de compte.",
+    "pt": "Os dados da tua conta Google ou Apple, ou o teu endereço de e-mail para receber um código, e um nome de utilizador. Obrigatório: sem eles não há conta.",
+    "sw": "Maelezo ya akaunti yako ya Google au Apple, au anwani yako ya barua pepe kwa ajili ya msimbo, na jina la mtumiaji. Yanahitajika: bila hayo hakuna akaunti.",
+    "ar": "بيانات حسابك في Google أو Apple، أو عنوان بريدك الإلكتروني لاستلام رمز، واسم مستخدم. مطلوبة: بدونها لا يوجد حساب."
+  },
+  "publicYourAgeBand": {
+    "en": "Your Age Band",
+    "fr": "Votre tranche d’âge",
+    "pt": "A tua faixa etária",
+    "sw": "Kundi lako la umri",
+    "ar": "فئتك العمرية"
+  },
+  "public13To17Or18": {
+    "en": "13 to 17, or 18 and over. We keep only the band and when you chose it, never your date of birth.",
+    "fr": "De 13 à 17 ans, ou 18 ans et plus. Nous ne conservons que la tranche et le moment où vous l’avez choisie, jamais votre date de naissance.",
+    "pt": "13 a 17 anos, ou 18 anos ou mais. Guardamos apenas a faixa e o momento em que a escolheste, nunca a tua data de nascimento.",
+    "sw": "Miaka 13 hadi 17, au miaka 18 na zaidi. Tunahifadhi kundi hilo tu na wakati ulipolichagua, kamwe si tarehe yako ya kuzaliwa.",
+    "ar": "من 13 إلى 17 عامًا، أو 18 عامًا فما فوق. نحتفظ بالفئة فقط ووقت اختيارك لها، ولا نحتفظ بتاريخ ميلادك أبدًا."
+  },
+  "publicPhotosAndHeightForA": {
+    "en": "Photos and Height for a Capture",
+    "fr": "Photos et taille pour une capture",
+    "pt": "Fotos e altura para uma captura",
+    "sw": "Picha na urefu kwa upigaji",
+    "ar": "الصور والطول لعملية التقاط"
+  },
+  "publicAFrontAndASide": {
+    "en": "A front and a side photo and your height, only after your consent. You can enter measurements by hand instead.",
+    "fr": "Une photo de face et une de profil, ainsi que votre taille, seulement après votre consentement. Vous pouvez saisir vos mesures à la main à la place.",
+    "pt": "Uma foto de frente e uma de lado e a tua altura, só depois do teu consentimento. Podes introduzir as medidas manualmente em alternativa.",
+    "sw": "Picha moja ya mbele na moja ya upande pamoja na urefu wako, baada ya idhini yako tu. Unaweza kuweka vipimo kwa mkono badala yake.",
+    "ar": "صورة أمامية وصورة جانبية وطولك، وذلك بعد موافقتك فقط. يمكنك إدخال المقاسات يدويًا بدلًا من ذلك."
+  },
+  "publicProfilePostsCommentsAndMessages": {
+    "en": "Profile, Posts, Comments and Messages",
+    "fr": "Profil, publications, commentaires et messages",
+    "pt": "Perfil, publicações, comentários e mensagens",
+    "sw": "Wasifu, machapisho, maoni na ujumbe",
+    "ar": "الملف الشخصي والمنشورات والتعليقات والرسائل"
+  },
+  "publicOptionalADisplayNameBio": {
+    "en": "Optional: a display name, bio, profile photo and location, and whatever you post or send.",
+    "fr": "Facultatif : un nom affiché, une bio, une photo de profil et un lieu, ainsi que tout ce que vous publiez ou envoyez.",
+    "pt": "Opcional: um nome de apresentação, bio, foto de perfil e local, e tudo o que publicas ou envias.",
+    "sw": "Hiari: jina linaloonyeshwa, wasifu mfupi, picha ya wasifu na mahali, pamoja na chochote unachochapisha au kutuma.",
+    "ar": "اختياري: اسم معروض ونبذة وصورة للملف الشخصي وموقع، وكل ما تنشره أو ترسله."
+  },
+  "publicDeliveryDetailsAndPayouts": {
+    "en": "Delivery Details and Payouts",
+    "fr": "Informations de livraison et versements",
+    "pt": "Dados de entrega e pagamentos",
+    "sw": "Maelezo ya uwasilishaji na malipo",
+    "ar": "بيانات التوصيل والدفعات"
+  },
+  "publicDeliveryDetailsAreNeededTo": {
+    "en": "Delivery details are needed to place an order, and a bank account only for a designer who wants to be paid.",
+    "fr": "Les informations de livraison sont nécessaires pour passer une commande, et un compte bancaire uniquement pour un styliste qui souhaite être payé.",
+    "pt": "Os dados de entrega são necessários para fazer uma encomenda, e uma conta bancária apenas para um estilista que queira receber pagamento.",
+    "sw": "Maelezo ya uwasilishaji yanahitajika ili kuweka oda, na akaunti ya benki ni kwa mbunifu anayetaka kulipwa tu.",
+    "ar": "بيانات التوصيل مطلوبة لتقديم طلب، أما الحساب المصرفي فلا يلزم إلا للمصمم الذي يريد أن يُدفع له."
+  },
+  "publicPhotosAndMeasurements": {
+    "en": "Photos and Measurements",
+    "fr": "Photos et mesures",
+    "pt": "Fotos e medidas",
+    "sw": "Picha na vipimo",
+    "ar": "الصور والمقاسات"
+  },
+  "publicYourBodyPhotosStayYours": {
+    "en": "Your Body Photos Stay Yours",
+    "fr": "Vos photos corporelles restent à vous",
+    "pt": "As tuas fotos do corpo continuam a ser tuas",
+    "sw": "Picha za mwili wako zinabaki zako",
+    "ar": "صور جسمك تبقى ملكًا لك"
+  },
+  "publicPhotosAndMeasurementsAreSensitive": {
+    "en": "Photos and measurements are sensitive, so we ask for your explicit consent before your first capture and use them only to measure you.",
+    "fr": "Les photos et les mesures sont sensibles ; nous demandons donc votre consentement explicite avant votre première capture et ne les utilisons que pour prendre vos mesures.",
+    "pt": "As fotos e as medidas são sensíveis, por isso pedimos o teu consentimento explícito antes da tua primeira captura e usamo-las apenas para te medir.",
+    "sw": "Picha na vipimo ni nyeti, kwa hiyo tunaomba idhini yako ya wazi kabla ya upigaji wako wa kwanza na kuzitumia kukupima wewe tu.",
+    "ar": "الصور والمقاسات بيانات حساسة، لذلك نطلب موافقتك الصريحة قبل أول عملية التقاط لك، ولا نستخدمها إلا لقياسك."
+  },
+  "publicWhoSeesYourMeasurements": {
+    "en": "Who Sees Your Measurements",
+    "fr": "Qui voit vos mesures",
+    "pt": "Quem vê as tuas medidas",
+    "sw": "Nani anaona vipimo vyako",
+    "ar": "من يرى مقاساتك"
+  },
+  "publicOnlyYou": {
+    "en": "Only You",
+    "fr": "Vous seul",
+    "pt": "Só tu",
+    "sw": "Wewe pekee",
+    "ar": "أنت فقط"
+  },
+  "publicYourVaultIsPrivateYour": {
+    "en": "Your vault is private. Your photos are never shown to anyone else.",
+    "fr": "Votre coffre est privé. Vos photos ne sont jamais montrées à personne d’autre.",
+    "pt": "O teu cofre é privado. As tuas fotos nunca são mostradas a mais ninguém.",
+    "sw": "Hifadhi yako ni ya faragha. Picha zako hazionyeshwi kamwe kwa mtu mwingine yeyote.",
+    "ar": "خزنتك خاصة. لا تُعرض صورك على أي شخص آخر أبدًا."
+  },
+  "publicADesignerYouCommission": {
+    "en": "A Designer You Commission",
+    "fr": "Un styliste à qui vous passez commande",
+    "pt": "Um estilista que encomendas",
+    "sw": "Mbunifu unayempa kazi",
+    "ar": "مصمم تكلّفه بعمل"
+  },
+  "publicTheyReceiveAFixedCopy": {
+    "en": "They receive a fixed copy of the measurements you attach to that order, never your photos.",
+    "fr": "Il reçoit une copie figée des mesures que vous joignez à cette commande, jamais vos photos.",
+    "pt": "Recebe uma cópia fixa das medidas que anexas a essa encomenda, nunca as tuas fotos.",
+    "sw": "Anapokea nakala isiyobadilika ya vipimo unavyoambatisha kwenye oda hiyo, kamwe si picha zako.",
+    "ar": "يتلقى نسخة ثابتة من المقاسات التي ترفقها بذلك الطلب، ولا يتلقى صورك أبدًا."
+  },
+  "publicTheShareButton": {
+    "en": "The Share Button",
+    "fr": "Le bouton Partager",
+    "pt": "O botão Partilhar",
+    "sw": "Kitufe cha Shiriki",
+    "ar": "زر المشاركة"
+  },
+  "publicItBuildsATextOf": {
+    "en": "It builds a text of your latest measurements that you paste wherever you choose. Apparule sends it nowhere itself.",
+    "fr": "Il génère un texte de vos dernières mesures que vous collez où vous voulez. Apparule ne l’envoie nulle part lui-même.",
+    "pt": "Cria um texto com as tuas últimas medidas que colas onde quiseres. A Apparule não o envia para lado nenhum.",
+    "sw": "Hutengeneza maandishi ya vipimo vyako vya hivi karibuni unayoyabandika popote utakapochagua. Apparule yenyewe haiyatumi popote.",
+    "ar": "ينشئ نصًا بأحدث مقاساتك تلصقه في أي مكان تختاره. ولا يرسله Apparule إلى أي جهة بنفسه."
+  },
+  "publicImprovingTheMeasurementModel": {
+    "en": "Improving the Measurement Model",
+    "fr": "Amélioration du modèle de mesure",
+    "pt": "Melhorar o modelo de medição",
+    "sw": "Kuboresha modeli ya kupima",
+    "ar": "تحسين نموذج القياس"
+  },
+  "publicYourPhotosAndMeasurementsAre": {
+    "en": "Your photos and measurements are used to measure you and for nothing else, unless you switch on a separate opt-in that lets us use them to improve the model. It is off unless you switch it on, and you can switch it off at any time, after which what you gave is removed from our training data.",
+    "fr": "Vos photos et vos mesures servent à vous mesurer et à rien d’autre, sauf si vous activez une option distincte qui nous permet de les utiliser pour améliorer le modèle. Elle est désactivée tant que vous ne l’activez pas, et vous pouvez la désactiver à tout moment ; ce que vous avez fourni est alors retiré de nos données d’entraînement.",
+    "pt": "As tuas fotos e medidas são usadas para te medir e para mais nada, a não ser que atives uma opção separada que nos permite usá-las para melhorar o modelo. Está desativada a menos que a atives, e podes desativá-la a qualquer momento, após o que o que forneceste é removido dos nossos dados de treino.",
+    "sw": "Picha na vipimo vyako hutumika kukupima wewe tu na si kwa jambo lingine lolote, isipokuwa uwashe chaguo tofauti la hiari linaloturuhusu kuvitumia kuboresha modeli. Limezimwa isipokuwa ukiliwasha, na unaweza kulizima wakati wowote, na baada ya hapo ulichotoa kinaondolewa kwenye data yetu ya mafunzo.",
+    "ar": "تُستخدم صورك ومقاساتك لقياسك ولا شيء غير ذلك، ما لم تفعّل خيارًا منفصلًا للموافقة الاختيارية يتيح لنا استخدامها لتحسين النموذج. وهو معطّل ما لم تفعّله، ويمكنك تعطيله في أي وقت، وبعد ذلك تُزال البيانات التي قدمتها من بيانات التدريب لدينا."
+  },
+  "publicHowLongPhotosAreKept": {
+    "en": "How Long Photos Are Kept",
+    "fr": "Combien de temps les photos sont conservées",
+    "pt": "Durante quanto tempo as fotos são guardadas",
+    "sw": "Picha huhifadhiwa kwa muda gani",
+    "ar": "كم من الوقت تُحفظ الصور"
+  },
+  "publicSavedCaptures": {
+    "en": "Saved Captures",
+    "fr": "Captures enregistrées",
+    "pt": "Capturas guardadas",
+    "sw": "Upigaji uliohifadhiwa",
+    "ar": "اللقطات المحفوظة"
+  },
+  "publicThePhotosOfASaved": {
+    "en": "The photos of a saved capture are deleted 30 days after you save it. Your measurements stay until you delete them or your account.",
+    "fr": "Les photos d’une capture enregistrée sont supprimées 30 jours après son enregistrement. Vos mesures restent jusqu’à ce que vous les supprimiez, ou que vous supprimiez votre compte.",
+    "pt": "As fotos de uma captura guardada são eliminadas 30 dias depois de a guardares. As tuas medidas permanecem até as eliminares ou até eliminares a tua conta.",
+    "sw": "Picha za upigaji uliohifadhiwa hufutwa siku 30 baada ya kuuhifadhi. Vipimo vyako vinabaki hadi uvifute au ufute akaunti yako.",
+    "ar": "تُحذف صور اللقطة المحفوظة بعد 30 يومًا من حفظها. تبقى مقاساتك إلى أن تحذفها أو تحذف حسابك."
+  },
+  "publicCapturesYouDoNotSave": {
+    "en": "Captures You Do Not Save",
+    "fr": "Captures que vous n’enregistrez pas",
+    "pt": "Capturas que não guardas",
+    "sw": "Upigaji usiouhifadhi",
+    "ar": "اللقطات التي لا تحفظها"
+  },
+  "publicACaptureYouDoNot": {
+    "en": "A capture you do not save, or one that fails, is deleted with its photos within 24 hours.",
+    "fr": "Une capture que vous n’enregistrez pas, ou qui échoue, est supprimée avec ses photos sous 24 heures.",
+    "pt": "Uma captura que não guardas, ou que falha, é eliminada com as suas fotos no prazo de 24 horas.",
+    "sw": "Upigaji usiouhifadhi, au unaoshindwa, hufutwa pamoja na picha zake ndani ya saa 24.",
+    "ar": "تُحذف اللقطة التي لا تحفظها، أو التي تفشل، مع صورها خلال 24 ساعة."
+  },
+  "publicOrdersAndDeletedFiles": {
+    "en": "Orders and Deleted Files",
+    "fr": "Commandes et fichiers supprimés",
+    "pt": "Encomendas e ficheiros eliminados",
+    "sw": "Oda na faili zilizofutwa",
+    "ar": "الطلبات والملفات المحذوفة"
+  },
+  "publicTheCopyAttachedToAn": {
+    "en": "The copy attached to an order is erased 30 days after a withdrawn or declined order closes, and when you delete your account. Deleted files remain in our storage provider’s recovery copy for up to 7 more days.",
+    "fr": "La copie jointe à une commande est effacée 30 jours après la clôture d’une commande retirée ou refusée, et lorsque vous supprimez votre compte. Les fichiers supprimés restent dans la copie de récupération de notre fournisseur de stockage pendant 7 jours supplémentaires au maximum.",
+    "pt": "A cópia anexada a uma encomenda é apagada 30 dias depois de uma encomenda retirada ou recusada ser encerrada, e quando eliminas a tua conta. Os ficheiros eliminados permanecem na cópia de recuperação do nosso fornecedor de armazenamento durante até mais 7 dias.",
+    "sw": "Nakala iliyoambatishwa kwenye oda hufutwa siku 30 baada ya oda iliyoondolewa au kukataliwa kufungwa, na unapofuta akaunti yako. Faili zilizofutwa hubaki kwenye nakala ya urejeshaji ya mtoa huduma wetu wa hifadhi kwa hadi siku 7 zaidi.",
+    "ar": "تُمحى النسخة المرفقة بطلب بعد 30 يومًا من إغلاق طلب مسحوب أو مرفوض، وعند حذفك حسابك. وتبقى الملفات المحذوفة في نسخة الاسترداد لدى مزوّد التخزين لدينا مدة تصل إلى 7 أيام إضافية."
+  },
+  "publicYourRights": {
+    "en": "Your Rights",
+    "fr": "Vos droits",
+    "pt": "Os teus direitos",
+    "sw": "Haki zako",
+    "ar": "حقوقك"
+  },
+  "publicExportDeleteOrAsk": {
+    "en": "Export, Delete or Ask",
+    "fr": "Exporter, supprimer ou demander",
+    "pt": "Exportar, eliminar ou perguntar",
+    "sw": "Hamisha, futa au uliza",
+    "ar": "التصدير أو الحذف أو السؤال"
+  },
+  "publicYouCanDownloadYourData": {
+    "en": "You can download your data and delete your account yourself. For anything else, email hello@cuesoft.io; we answer within one month.",
+    "fr": "Vous pouvez télécharger vos données et supprimer votre compte vous-même. Pour tout le reste, écrivez à hello@cuesoft.io ; nous répondons sous un mois.",
+    "pt": "Podes transferir os teus dados e eliminar a tua conta tu próprio. Para qualquer outra coisa, envia um e-mail para hello@cuesoft.io; respondemos no prazo de um mês.",
+    "sw": "Unaweza kupakua data yako na kufuta akaunti yako mwenyewe. Kwa jambo lingine lolote, tuma barua pepe kwa hello@cuesoft.io; tunajibu ndani ya mwezi mmoja.",
+    "ar": "يمكنك تنزيل بياناتك وحذف حسابك بنفسك. ولأي أمر آخر، راسل hello@cuesoft.io؛ نرد خلال شهر واحد."
+  },
+  "publicExportYourAccountCapturesOrders": {
+    "en": "Export your account, captures, orders, consent records and saved posts from Settings, then Account and Data.",
+    "fr": "Exportez votre compte, vos captures, vos commandes, vos registres de consentement et vos publications enregistrées depuis Réglages, puis Compte et données.",
+    "pt": "Exporta a tua conta, capturas, encomendas, registos de consentimento e publicações guardadas em Definições e depois em Conta e dados.",
+    "sw": "Hamisha akaunti yako, upigaji, oda, rekodi za idhini na machapisho yaliyohifadhiwa kutoka Mipangilio, kisha Akaunti na data.",
+    "ar": "صدّر حسابك ولقطاتك وطلباتك وسجلات الموافقة ومنشوراتك المحفوظة من الإعدادات، ثم الحساب والبيانات."
+  },
+  "publicTheStepsWhatIsDeleted": {
+    "en": "The steps, what is deleted and what is kept. The account is deleted 30 days after you ask, and signing in before then cancels it.",
+    "fr": "Les étapes, ce qui est supprimé et ce qui est conservé. Le compte est supprimé 30 jours après votre demande, et vous connecter avant cette échéance annule la suppression.",
+    "pt": "Os passos, o que é eliminado e o que é guardado. A conta é eliminada 30 dias depois de o pedires, e iniciar sessão antes disso cancela a eliminação.",
+    "sw": "Hatua, kinachofutwa na kinachohifadhiwa. Akaunti hufutwa siku 30 baada ya kuomba, na kuingia kabla ya hapo kunaghairi ufutaji.",
+    "ar": "الخطوات، وما الذي يُحذف وما الذي يُحتفظ به. يُحذف الحساب بعد 30 يومًا من طلبك، ويؤدي تسجيل الدخول قبل ذلك إلى إلغاء الحذف."
+  },
+  "publicYourRightsInTheNotice": {
+    "en": "Your Rights in the Notice",
+    "fr": "Vos droits dans l’avis",
+    "pt": "Os teus direitos no aviso",
+    "sw": "Haki zako katika taarifa",
+    "ar": "حقوقك في الإشعار"
+  },
+  "publicEveryRightAndHowTo": {
+    "en": "Every right, and how to exercise it, including for a minor.",
+    "fr": "Chaque droit, et comment l’exercer, y compris pour un mineur.",
+    "pt": "Todos os direitos e como os exercer, incluindo para um menor.",
+    "sw": "Kila haki, na jinsi ya kuitumia, ikiwa ni pamoja na kwa mtoto.",
+    "ar": "كل حق، وكيفية ممارسته، بما في ذلك للقاصر."
+  },
+  "publicComplaintsTermsAndContact": {
+    "en": "Complaints, Terms and Contact",
+    "fr": "Réclamations, conditions et contact",
+    "pt": "Reclamações, condições e contacto",
+    "sw": "Malalamiko, masharti na mawasiliano",
+    "ar": "الشكاوى والشروط والتواصل"
+  },
+  "publicHowToComplainToYour": {
+    "en": "How to complain to your supervisory authority, the Terms and who to write to.",
+    "fr": "Comment déposer une réclamation auprès de votre autorité de contrôle, les Conditions et à qui écrire.",
+    "pt": "Como apresentar uma reclamação à tua autoridade de controlo, as Condições e a quem escrever.",
+    "sw": "Jinsi ya kulalamika kwa mamlaka yako ya usimamizi, Masharti na nani wa kumwandikia.",
+    "ar": "كيفية تقديم شكوى إلى سلطتك الرقابية، والشروط، ومن تراسله."
+  },
+  "publicTheFullPrivacyNotice": {
+    "en": "The Full Privacy Notice",
+    "fr": "L’avis de confidentialité complet",
+    "pt": "O aviso de privacidade completo",
+    "sw": "Taarifa kamili ya faragha",
+    "ar": "إشعار الخصوصية الكامل"
+  },
+  "publicTheCompleteTextIncludingThe": {
+    "en": "The complete text, including the legal basis for each use of your data, where it is held and how we protect it.",
+    "fr": "Le texte complet, y compris la base juridique de chaque utilisation de vos données, l’endroit où elles sont conservées et la façon dont nous les protégeons.",
+    "pt": "O texto completo, incluindo o fundamento jurídico para cada utilização dos teus dados, onde são guardados e como os protegemos.",
+    "sw": "Maandishi kamili, ikiwa ni pamoja na msingi wa kisheria wa kila matumizi ya data yako, mahali inapohifadhiwa na jinsi tunavyoilinda.",
+    "ar": "النص الكامل، بما في ذلك الأساس القانوني لكل استخدام لبياناتك، ومكان حفظها، وكيف نحميها."
   }
 }

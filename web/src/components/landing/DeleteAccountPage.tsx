@@ -1,10 +1,18 @@
+"use client";
+
 import clsx from "clsx";
 import { KEPT_ANCHOR } from "@/lib/account-deletion";
 import { ty } from "./landing-type";
 import { DELETE_PAGE } from "./public-pages-content";
 import { PublicPage } from "./PublicPage";
-import { FactList, InfoCard, Steps, TextLink } from "./PublicParts";
-import { LandingButton, Section, SectionHeader } from "./parts";
+import {
+  FactList,
+  InfoCard,
+  PublicHeader,
+  Steps,
+  TextLink,
+} from "./PublicParts";
+import { LandingButton, Section } from "./parts";
 
 // Delete Your Apparule Account: the three ways to ask (app, web, email), what
 // happens next, then what is deleted beside what is kept. Only what is deleted
@@ -15,7 +23,7 @@ export function DeleteAccountPage() {
     <PublicPage>
       <Section tone="ground" labelledBy="delete-heading">
         <div className="flex flex-col gap-10">
-          <SectionHeader
+          <PublicHeader
             {...page.header}
             titleId="delete-heading"
             headingLevel="h1"
@@ -51,7 +59,7 @@ export function DeleteAccountPage() {
       </Section>
       <Section tone="surface" labelledBy="next-heading">
         <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
-          <SectionHeader
+          <PublicHeader
             eyebrow={page.next.eyebrow}
             title={page.next.title}
             titleId="next-heading"
