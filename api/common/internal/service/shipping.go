@@ -291,6 +291,10 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 }
 
 func shippingFailure(ctx context.Context, step string, err error) *Error {
+	var already *Error // an answer the service chose itself, such as label_in_progress, goes out as it is
+	if errors.As(err, &already) {
+		return already
+	}
 	if errors.Is(err, shipping.ErrNoRates) {
 		return &Error{Status: http.StatusUnprocessableEntity, Code: "no_rates", Message: "No carrier ships this parcel on this route"}
 	}
