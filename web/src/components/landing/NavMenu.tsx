@@ -1,5 +1,6 @@
 "use client";
 
+import { N_ } from "@/i18n/marker";
 import { Pressable } from "@/components/ui/Pressable";
 import {
   useEffect,
@@ -22,7 +23,7 @@ export interface NavMenuLink {
 const OUT_MS = 150;
 
 /** The bar's Get the App: under 360 the bar has no room for it beside Menu, and it stays in the sheet. */
-export const BAR_CTA = "max-[360px]:hidden";
+export const BAR_CTA = "whitespace-nowrap max-[360px]:hidden";
 
 /**
  * Menu and Close (§1.6): drawn 40 tall with the button's 12 px corners, so
@@ -251,7 +252,7 @@ export function NavMenu({
       id="landing-menu"
       role="dialog"
       aria-modal="true"
-      aria-label="Menu"
+      aria-label={N_("Menu")}
       data-menu=""
       data-state={closing ? "closing" : "open"}
       className={clsx(
@@ -267,7 +268,7 @@ export function NavMenu({
         <Container className="flex items-center justify-between gap-2">
           <a
             href={`${homeHref}#top`}
-            aria-label="Apparule, back to the top"
+            aria-label={N_("Apparule, back to the top")}
             onClick={close}
             className={clsx("rounded-lg", CONTROL, STATE.ghost)}
           >
@@ -275,7 +276,7 @@ export function NavMenu({
           </a>
           <Pressable
             type="button"
-            aria-label="Close"
+            aria-label={N_("Close")}
             onClick={close}
             className={MENU_CONTROL}
           >
@@ -330,7 +331,7 @@ export function NavMenu({
             onClick={close}
             className="mt-6 h-12! w-full min-[744px]:mt-8 min-[744px]:w-auto"
           >
-            Get the App
+            {N_("Get the App")}
           </LandingButton>
         </Container>
       </div>

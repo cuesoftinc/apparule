@@ -1,5 +1,6 @@
 "use client";
 
+import { N_ } from "@/i18n/marker";
 import { track } from "@/controllers/use-analytics";
 import { GITBOOK_DEPLOYMENT_URL, SELF_HOST } from "../open-source-content";
 import { ty } from "../landing-type";
@@ -44,7 +45,7 @@ export function SelfHostSection() {
           <CodeSnippet tabs={copy.tabs} className="w-full">
             <p className={ty("caption")}>{copy.note}</p>
             <div className="flex flex-wrap items-center gap-2">
-              <span className={ty("caption")}>Ships</span>
+              <span className={ty("caption")}>{N_("Ships")}</span>
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                 {copy.ships.map((name) => (
                   <li key={name}>

@@ -136,8 +136,8 @@
   display: inline-block;
   overflow: hidden;
   vertical-align: top;
-  padding: 0.06em 0.04em 0.2em;
-  margin: -0.06em -0.04em -0.2em;
+  padding: 0.12em 0.08em 0.32em;
+  margin: -0.12em -0.08em -0.32em;
 }
 .landing .ln-w > i {
   display: inline-block;

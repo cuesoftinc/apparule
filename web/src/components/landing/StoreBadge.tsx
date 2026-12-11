@@ -1,3 +1,4 @@
+import { N_ } from "@/i18n/marker";
 import clsx from "clsx";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
@@ -17,8 +18,8 @@ export const STORE_URLS: Record<"appStore" | "googlePlay", string | null> = {
 type Store = keyof typeof STORE_URLS;
 
 const LABEL: Record<Store, string> = {
-  appStore: "Download on the App Store",
-  googlePlay: "Get it on Google Play",
+  appStore: N_("Download on the App Store"),
+  googlePlay: N_("Get it on Google Play"),
 };
 
 function Artwork({ store }: { store: Store }) {

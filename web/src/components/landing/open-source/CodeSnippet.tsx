@@ -1,5 +1,6 @@
 "use client";
 
+import { N_, tNow } from "@/i18n/marker";
 import { Pressable } from "@/components/ui/Pressable";
 import {
   useEffect,
@@ -45,7 +46,7 @@ const CHIP_ON = clsx(
  */
 export function CodeSnippet({
   tabs,
-  label = "Install method",
+  label = N_("Install method"),
   children,
   className,
 }: {
@@ -136,18 +137,18 @@ export function CodeSnippet({
         </div>
         <Pressable
           type="button"
-          aria-label={copied ? "Copied" : "Copy commands"}
+          aria-label={copied ? N_("Copied") : N_("Copy commands")}
           onClick={copy}
           className={clsx(CHIP, "shrink-0", copied ? CHIP_ON : CHIP_OFF)}
         >
-          {copied ? "Copied" : "Copy"}
+          {copied ? N_("Copied") : N_("Copy")}
         </Pressable>
       </div>
       <div
         ref={linesRef}
         data-code-lines=""
         role="region"
-        aria-label={`${tabs[active].label} commands`}
+        aria-label={tNow("{name} commands", { name: tabs[active].label })}
         tabIndex={scrolls ? 0 : undefined}
         className={clsx("mt-4 overflow-x-auto rounded-md", FOCUS)}
       >

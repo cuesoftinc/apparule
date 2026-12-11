@@ -1,6 +1,7 @@
 // ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
+import { N_, tNow } from "@/i18n/marker";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
 import { Objects, type Placement } from "./Objects";
@@ -100,7 +101,7 @@ export function FitsYou() {
   return (
     <Pill tone="fits">
       <CheckMark />
-      Fits You
+      {N_("Fits You")}
     </Pill>
   );
 }
@@ -263,7 +264,7 @@ function StoryRing({
       <span className="size-6 overflow-hidden rounded-full border border-ln-line">
         <LandingImage
           picture={picture}
-          alt={`Photo of ${name}`}
+          alt={tNow("Photo of {name}", { name })}
           sizes="24px"
           className="size-full object-cover"
           position="50% 30%"
@@ -306,7 +307,9 @@ export function FeedPost({
   return (
     <article
       data-span={span || undefined}
-      aria-label={`Sample post by ${post.designer}`}
+      aria-label={tNow("Sample post by {designer}", {
+        designer: post.designer,
+      })}
       className={clsx(
         "flex min-w-0 flex-col bg-ln-surface",
         peek &&
@@ -424,7 +427,7 @@ export function LookCard({
         />
         {sponsored ? (
           <Pill className="absolute bottom-1.5 start-2 px-2 py-[3px]">
-            Sponsored
+            {N_("Sponsored")}
           </Pill>
         ) : null}
       </CardPhoto>
@@ -485,7 +488,7 @@ export function DesignerCard({
               "inline-flex h-8 items-center rounded-full border border-ln-line px-3",
             )}
           >
-            Follow
+            {N_("Follow")}
           </span>
         </span>
       </div>

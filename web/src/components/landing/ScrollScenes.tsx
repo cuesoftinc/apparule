@@ -1,6 +1,7 @@
 // ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 "use client";
 
+import { N_ } from "@/i18n/marker";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { SCENES, SECTION_COPY, type Scene } from "./landing-content";
@@ -82,13 +83,13 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
                   "pointer-events-none absolute inset-0 grid place-items-center",
                 )}
               >
-                Loading the 3D scene
+                {N_("Loading the 3D scene")}
               </p>
             ) : null}
             {status === "unavailable" ? (
               <div className="absolute inset-0 grid place-items-center bg-ln-surface p-6">
                 <p className={ty("bodyStrong")}>
-                  This device cannot draw the 3D scene.
+                  {N_("This device cannot draw the 3D scene.")}
                 </p>
               </div>
             ) : null}

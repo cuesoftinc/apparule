@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore, type ReactNode } from "react";
 import clsx from "clsx";
+import { N_ } from "@/i18n/marker";
 import { Parallax } from "./motion/Parallax";
 
 const PHONE = "(width < 744px)";
@@ -29,7 +30,7 @@ export function HeroArt({ children }: { children: ReactNode }) {
       data-testid="hero-art"
       data-grid="hero"
       role={phone ? "group" : undefined}
-      aria-label={phone ? "Sample runway, post and designer" : undefined}
+      aria-label={phone ? N_("Sample runway, post and designer") : undefined}
       tabIndex={phone ? 0 : undefined}
       className={clsx(
         "flex min-h-[21rem] w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-px-5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",

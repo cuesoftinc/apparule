@@ -1,5 +1,6 @@
 "use client";
 
+import { N_, tNow } from "@/i18n/marker";
 import {
   useCallback,
   useEffect,
@@ -25,6 +26,7 @@ import {
   eventStill,
   eventWideStill,
   type RunwayEvent,
+  monthName,
 } from "./runway-events";
 import { scrubSrc, wideSrc } from "./runway-clips";
 import { RUNWAY_PLACEHOLDERS } from "./runway-placeholders";
@@ -39,8 +41,8 @@ import { CONTROL, INK, ty } from "./landing-type";
 // tablets (each show has a wide walk and a portrait walk of the same look).
 // The name, city and month sit bottom left with the streaming line and Remind
 // Me, the counter bottom right. The track is 60svh of scroll per show plus
-// 60svh; a show holds whole for the first 0.82 of its scroll and the next one
-// takes over in the last 0.18, scrubbed directly by the scroll (no glide). A
+// 60svh; a show holds whole for the first 0.96 of its scroll and the next one
+// takes over in the last 0.04 (about 20 px), scrubbed directly by the scroll (no glide). A
 // scroll that stops inside that window eases to the nearer show in 300 ms, so
 // at rest exactly one show is on screen at full strength. Everything the scroll drives is an opacity or a transform, so the page
 // never shifts. Only the active show and its neighbours load a walk. The
@@ -50,8 +52,8 @@ import { CONTROL, INK, ty } from "./landing-type";
 /** Scroll per show and the track's extra, in svh (the slideshow's track rule). */
 const PER_EVENT_SVH = 60;
 const TRACK_EXTRA_SVH = 60;
-/** A show holds whole for the first 0.82 of its scroll; the next takes over in the last 0.18. */
-const WINDOW_START = 0.82;
+/** A show holds whole for the first 0.96 of its scroll; the next takes over in the last 0.04, a dissolve of about 20 px. */
+const WINDOW_START = 0.96;
 /** A scroll that has stopped inside a window for this long eases to the nearer show. */
 const IDLE_MS = 140;
 const SETTLE_MS = 300;
@@ -235,16 +237,18 @@ function Streaming({ event }: { event: RunwayEvent }) {
       className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2"
     >
       <p className={clsx(ty("body"), "m-0 font-semibold")}>
-        Streaming Exclusively on Apparule · Next Edition {event.month}
+        {tNow("Streaming Exclusively on Apparule · Next Edition {month}", {
+          month: monthName(event.month),
+        })}
       </p>
       <LandingButton
         href="#get-the-app"
         variant="secondary"
         size="nav"
         className="border border-ln-line"
-        aria-label={`Remind Me about ${event.name}`}
+        aria-label={tNow("Remind Me about {event}", { event: event.name })}
       >
-        Remind Me
+        {N_("Remind Me")}
       </LandingButton>
     </div>
   );
@@ -261,6 +265,8 @@ function Stage() {
   const [active, setActive] = useState(0);
   const [live, setLive] = useState(false);
   const [inView, setInView] = useState(false);
+  // far ahead of the pin: the pictures of the first shows start loading while the visitor is still several screens away
+  const [warm, setWarm] = useState(false);
   const [portrait, setPortrait] = useState(false);
   const [sizes, setSizes] = useState({ width: 0 });
   const total = RUNWAY_EVENTS.length;
@@ -334,7 +340,7 @@ function Stage() {
     const stageEl = stage.current;
     if (!trackEl || !stageEl) return;
     const p = sceneProgress(trackEl, stageEl);
-    // show i's walk is the scroll from i to i + 0.82 (in shows); it holds its last frame while the next show takes over
+    // show i's walk is the scroll from i to i + 0.96 (in shows); it holds its last frame while the next show takes over
     const u = p * total;
     RUNWAY_EVENTS.forEach((_, i) => {
       walkers.current.get(i)?.(clamp((u - i) / WINDOW_START, 0, 1), true);
@@ -389,12 +395,18 @@ function Stage() {
       { rootMargin: "150% 0px 150% 0px" },
     );
     seen.observe(trackEl);
+    const ahead = new IntersectionObserver(
+      ([entry]) => setWarm(entry.isIntersecting),
+      { rootMargin: "500% 0px 500% 0px" },
+    );
+    ahead.observe(trackEl);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     schedule();
     return () => {
       cancelAnimationFrame(raf);
       seen.disconnect();
+      ahead.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
@@ -435,8 +447,8 @@ function Stage() {
         data-stage="fashion-weeks"
         data-active={active}
         role="group"
-        aria-roledescription="carousel"
-        aria-label="Fashion weeks and runways"
+        aria-roledescription={tNow("carousel")}
+        aria-label={N_("Fashion weeks and runways")}
         className="sticky top-0 isolate h-screen overflow-hidden bg-black"
         style={{ height: STAGE_HEIGHT }}
       >
@@ -451,9 +463,9 @@ function Stage() {
               }}
               data-event={event.id}
               data-show={i}
-              aria-label={`${event.name}, ${event.city}, ${event.month}`}
+              aria-label={`${event.name}, ${event.city}, ${monthName(event.month)}`}
               role="group"
-              aria-roledescription="slide"
+              aria-roledescription={tNow("slide")}
               // only the active show is reachable
               inert={i !== active}
               className="absolute inset-0 will-change-[opacity,transform]"
@@ -476,9 +488,7 @@ function Stage() {
                   height={720}
                   alt=""
                   decoding="async"
-                  loading={
-                    inView && Math.abs(i - active) <= 1 ? "eager" : "lazy"
-                  }
+                  loading={warm && Math.abs(i - active) <= 1 ? "eager" : "lazy"}
                   draggable={false}
                   data-scene-poster="end"
                   className={FILL}
@@ -520,7 +530,7 @@ function Stage() {
                 </p>
                 <StreamingOnMedia
                   event={event}
-                  eager={inView && Math.abs(i - active) <= 1}
+                  eager={warm && Math.abs(i - active) <= 1}
                 />
               </div>
             </div>
@@ -559,19 +569,21 @@ function StreamingOnMedia({
       className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2"
     >
       <p className={clsx(ty("body", INK.onMedia), "m-0 font-semibold")}>
-        Streaming Exclusively on Apparule · Next Edition {event.month}
+        {tNow("Streaming Exclusively on Apparule · Next Edition {month}", {
+          month: monthName(event.month),
+        })}
       </p>
       <div className="flex flex-col items-start gap-3 min-[744px]:flex-row min-[744px]:items-center">
         <a
           href="#get-the-app"
-          aria-label={`Remind Me about ${event.name}`}
+          aria-label={tNow("Remind Me about {event}", { event: event.name })}
           className={clsx(
             "inline-flex h-10 min-w-11 items-center justify-center rounded-(--ln-radius-button) bg-white/90 px-5 text-black hover:bg-white active:bg-white/80",
             ty("button"),
             CONTROL,
           )}
         >
-          Remind Me
+          {N_("Remind Me")}
         </a>
         <EventPictures event={event} eager={eager} />
       </div>
@@ -585,7 +597,7 @@ function Gallery() {
   return (
     <div data-gallery="" className="hidden motion-reduce:block">
       <ul
-        aria-label="Fashion weeks and runways"
+        aria-label={N_("Fashion weeks and runways")}
         className="m-0 flex list-none snap-x snap-mandatory gap-4 overflow-x-auto p-0 pb-4"
       >
         {RUNWAY_EVENTS.map((event, i) => (
@@ -603,7 +615,10 @@ function Gallery() {
                 src={eventStill(event.art)}
                 width={720}
                 height={1280}
-                alt={`A generated look, ${event.look}, on a runway styled after ${event.name}`}
+                alt={tNow(
+                  "A generated look, {look}, on a runway styled after {event}",
+                  { look: event.look, event: event.name },
+                )}
                 loading="lazy"
                 decoding="async"
                 draggable={false}
@@ -625,7 +640,9 @@ function Gallery() {
               <Streaming event={event} />
               <ul
                 className="m-0 mt-4 grid list-none grid-cols-4 gap-2 p-0"
-                aria-label={`${event.name}, around the venue`}
+                aria-label={tNow("{event}, around the venue", {
+                  event: event.name,
+                })}
               >
                 {EVENT_PICTURES.map((picture) => (
                   <li key={picture.kind} className="min-w-0">
@@ -633,7 +650,10 @@ function Gallery() {
                       src={eventPicture(event.art, picture.kind)}
                       width={600}
                       height={400}
-                      alt={`${picture.label}, a generated picture for ${event.name}`}
+                      alt={tNow("{label}, a generated picture for {event}", {
+                        label: tNow(picture.label),
+                        event: event.name,
+                      })}
                       loading="lazy"
                       decoding="async"
                       draggable={false}
@@ -664,7 +684,7 @@ export function RunwayEvents() {
       <Objects items={OBJECTS.events} />
       <Container className="relative z-10">
         <SectionHeader
-          title="Fashion Weeks and Runways"
+          title={N_("Fashion Weeks and Runways")}
           titleId="fashion-weeks-heading"
           pattern="centred"
         />

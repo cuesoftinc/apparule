@@ -1,4 +1,5 @@
 // ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
+import { N_ } from "@/i18n/marker";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
@@ -27,7 +28,7 @@ export function LandingFooter({
           <Reveal className="flex flex-col items-start gap-2">
             <a
               href={`${homeHref}#top`}
-              aria-label="Apparule, back to the top"
+              aria-label={N_("Apparule, back to the top")}
               className={clsx("rounded-lg", CONTROL)}
             >
               <BrandWordmark className="block h-7 w-auto" />

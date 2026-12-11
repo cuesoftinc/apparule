@@ -1,5 +1,6 @@
 "use client";
 
+import { N_ } from "@/i18n/marker";
 import clsx from "clsx";
 import { DiscordMark } from "@/components/icons/DiscordMark";
 import { GitHubMark } from "@/components/icons/GitHubMark";
@@ -103,7 +104,7 @@ export function DevelopersSection() {
           }}
         >
           <GitHubMark size={20} />
-          Good First Issues →
+          {N_("Good First Issues →")}
         </LandingButton>
         <LandingButton
           variant="ghost"
@@ -115,7 +116,7 @@ export function DevelopersSection() {
             track("contribute_click", { link: "contributing" });
           }}
         >
-          CONTRIBUTING.md →
+          {N_("CONTRIBUTING.md →")}
         </LandingButton>
         <LandingButton
           variant="ghost"
@@ -125,7 +126,7 @@ export function DevelopersSection() {
           onClick={() => track("contribute_click", { link: "discord" })}
         >
           <DiscordMark size={20} />
-          #apparule-lab on Discord →
+          {N_("#apparule-lab on Discord →")}
         </LandingButton>
         <LandingButton
           variant="secondary"
@@ -136,7 +137,7 @@ export function DevelopersSection() {
           onClick={() => track("github_click", { section: "developers" })}
         >
           <GitHubMark size={20} />
-          Star on GitHub
+          {N_("Star on GitHub")}
           {/* No count, no slot: the button ends its row or cell, so the count arriving moves nothing. */}
           {stars !== null ? (
             <span

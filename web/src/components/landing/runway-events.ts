@@ -10,6 +10,8 @@
 // `-full.avif` at 1600 by 1067), `<art>-still.avif` and `<art>-wide-still.avif`, upload
 // them to the media buckets with `make landing-media-upload` (see media.ts), list
 // them in public/landing/events/ASSET-LICENSES.md, and add one entry here.
+import { activeLocale, isEnglish } from "@/i18n/active";
+import { N_ } from "@/i18n/marker";
 import { EVENTS_DIR, revised } from "./media";
 import type { RunwayClip } from "./runway-clips";
 
@@ -19,11 +21,35 @@ export const EVENT_PICTURES: readonly {
   kind: EventPictureKind;
   label: string;
 }[] = [
-  { kind: "venue", label: "The Runway" },
-  { kind: "front", label: "Front Row" },
-  { kind: "pit", label: "Photographers’ Pit" },
-  { kind: "backstage", label: "Backstage" },
+  { kind: "venue", label: N_("The Runway") },
+  { kind: "front", label: N_("Front Row") },
+  { kind: "pit", label: N_("Photographers’ Pit") },
+  { kind: "backstage", label: N_("Backstage") },
 ];
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** A show's month in the page's language; English keeps the name as written. */
+export function monthName(month: string): string {
+  const index = MONTHS.indexOf(month);
+  if (index < 0 || isEnglish()) return month;
+  return new Intl.DateTimeFormat(activeLocale(), { month: "long" }).format(
+    new Date(2000, index, 1),
+  );
+}
 
 export interface RunwayEvent {
   id: string;

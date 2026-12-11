@@ -88,14 +88,14 @@
 }
 [data-theme="dark"] .landing {
   --ln-g-purple: #4538b4;
-  --ln-g-sand: #2a251e;
+  --ln-g-sand: #171d2c;
   --ln-g-ink: #141824;
   --ln-g-soft: #1b2130;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
     --ln-g-purple: #4538b4;
-    --ln-g-sand: #2a251e;
+    --ln-g-sand: #171d2c;
     --ln-g-ink: #141824;
     --ln-g-soft: #1b2130;
   }

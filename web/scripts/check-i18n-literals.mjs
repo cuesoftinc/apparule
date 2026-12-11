@@ -5,8 +5,7 @@
 //      map, an empty-state copy): mark it N_("English") so the screen shows
 //      the catalog's text;
 //   3. a t() or N_() whose English is not in the catalog.
-// Brand names and the landing's locked copy are listed below; the public pages
-// (support, delete-account, child-safety, privacy) are scanned. Run from web/.
+// Brand names are listed below. Run from web/.
 // `--list` prints every finding with its line.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -57,7 +56,6 @@ const UI_PROPS = new Set([
 ]);
 // Locked copy (the owner's wording), non-UI code and test data.
 const SKIP = [
-  "components/landing/",
   "app/docs/",
   "app/dev/",
   "data/",
@@ -96,7 +94,7 @@ const skipped = (rel) =>
 // Page titles and the site description are set through Next metadata.
 // JSX attributes that never carry words for the reader.
 const NON_TEXT_ATTRS =
-  /^(className|class|href|src|srcSet|id|key|type|name|role|htmlFor|rel|target|method|autoComplete|inputMode|tone|kind|variant|size|color|icon|as|style|d|fill|stroke|viewBox|xmlns|data-.*|aria-(?!label$|description$).*|value|pattern|accept|sizes|loading|decoding|fetchPriority|crossOrigin|referrerPolicy|testId|context|align|side|mode|layout|shape|status|phase|state|position|placement|direction|orientation|format|locale|lang|dir|inputType|enterKeyHint|capture|media|profile|surface|density|tab|route|pane|scope|field|unit|currency|country|code|slot|ref|width|height|transform|points|cx|cy|r|x|y|x1|x2|y1|y2|rx|ry|offset|stopColor|gradientUnits|preserveAspectRatio|clipRule|fillRule|strokeLinecap|strokeLinejoin|strokeWidth|opacity|filter|mask|clipPath|marker.*|font.*|text.*|dominantBaseline|textAnchor)$/;
+  /^(className|class|href|src|srcSet|id|key|type|name|role|htmlFor|rel|target|method|autoComplete|inputMode|tone|kind|variant|size|color|icon|as|style|d|fill|stroke|viewBox|xmlns|data-.*|aria-(?!label$|description$).*|value|pattern|accept|sizes|loading|decoding|fetchPriority|crossOrigin|referrerPolicy|controlsList|testId|context|align|side|mode|layout|shape|status|phase|state|position|placement|direction|orientation|format|locale|lang|dir|inputType|enterKeyHint|capture|media|profile|surface|density|tab|route|pane|scope|field|unit|currency|country|code|slot|ref|width|height|transform|points|cx|cy|r|x|y|x1|x2|y1|y2|rx|ry|offset|stopColor|gradientUnits|preserveAspectRatio|clipRule|fillRule|strokeLinecap|strokeLinejoin|strokeWidth|opacity|filter|mask|clipPath|marker.*|font.*|text.*|dominantBaseline|textAnchor)$/;
 const METADATA_NAMES = /^(metadata|viewport)$/;
 const BRAND = new Set([
   "Apparule",
@@ -114,6 +112,15 @@ const BRAND = new Set([
   "GitHub",
   "Discord",
   "CueLABS™",
+  "Flutter app",
+  "Next.js web",
+  "Postgres",
+  "Redis",
+  "Kafka",
+  "Brevo",
+  "FCM",
+  "Docker Compose",
+  "Helm",
   // HTTP methods in the API client, never shown.
   "GET",
   "POST",
@@ -144,7 +151,10 @@ const speakable = (text) =>
   !/^[a-z]+(_[a-z]+)+$|^[a-z]+([A-Z][a-z0-9]*)+$|^[a-z]{1,3}$/.test(text);
 // For text that is not JSX content: it has a capital or a space, and is no path.
 const strict = (text) =>
-  speakable(text) && /[A-Z\s]/.test(text) && !/^([/#]|https?:)/.test(text);
+  speakable(text) &&
+  !/^\(.*\)$/.test(text) &&
+  /[A-Z\s]/.test(text) &&
+  !/^([/#]|https?:)/.test(text);
 const isString = (e) =>
   ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e);
 
@@ -159,6 +169,8 @@ function words(e) {
   )
     return words(e.expression);
   if (isString(e)) return strict(e.text);
+  if (ts.isTemplateExpression(e) && /^(\/|clamp\()/.test(e.head.text))
+    return false;
   if (ts.isTemplateExpression(e))
     return [e.head.text, ...e.templateSpans.map((x) => x.literal.text)].some(
       (part) => speakable(part) && /[A-Z\s]/.test(part) && !/^[/#]/.test(part),

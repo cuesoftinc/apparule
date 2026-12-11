@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { N_, tNow } from "@/i18n/marker";
 import { CLIP_THEMES, CLIPS, clipFile, type Clip } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
 import { ty } from "./landing-type";
@@ -31,6 +32,11 @@ const SHOTS: readonly Clip[] = [
   CLIPS.request,
 ];
 const BODY = ["front", "side", "back"] as const;
+const BODY_ALT = {
+  front: N_("Your 3D body, front"),
+  side: N_("Your 3D body, side"),
+  back: N_("Your 3D body, back"),
+} as const;
 /** The two clay objects of the walk: each flies through with one step (the camera with the first photos, the lens with the 3D body). */
 const OBJECTS_AT = [
   { kind: "how-camera", step: 0, x: 7, y: -10, r: 40 },
@@ -221,7 +227,7 @@ export function HowWalk() {
               data-i={i}
               className="hw-step"
             >
-              <p className={ty("eyebrow")}>{`Step ${i + 1}`}</p>
+              <p className={ty("eyebrow")}>{tNow("Step {n}", { n: i + 1 })}</p>
               <h3
                 className={clsx(
                   ty("section"),
@@ -247,7 +253,7 @@ export function HowWalk() {
               src={near ? `/demo/body-render-${view}.jpg` : undefined}
               width={1024}
               height={1536}
-              alt={`Your 3D body, ${view}`}
+              alt={BODY_ALT[view]}
               decoding="async"
               draggable={false}
               className="size-full object-cover"

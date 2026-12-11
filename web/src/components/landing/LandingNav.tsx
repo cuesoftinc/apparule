@@ -1,5 +1,6 @@
 "use client";
 
+import { N_ } from "@/i18n/marker";
 import { FloatingBar } from "@/components/ui/FloatingBar";
 import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -84,7 +85,7 @@ export function LandingNav({
         as="nav"
         ref={navRef}
         shadow={false}
-        aria-label="Home"
+        aria-label={N_("Home")}
         data-state={scrolled ? "scrolled" : "top"}
         data-over={overHero ? "hero" : "page"}
         data-ground={solid ? undefined : under}
@@ -100,7 +101,7 @@ export function LandingNav({
         <Container className="flex items-center justify-between gap-[8px]">
           <a
             href={`${homeHref}#top`}
-            aria-label="Apparule, back to the top"
+            aria-label={N_("Apparule, back to the top")}
             className={clsx("rounded-lg", CONTROL, STATE.ghost)}
           >
             <BrandWordmark className="block h-[28px] w-auto" />
@@ -131,12 +132,12 @@ export function LandingNav({
               size="nav"
               className={BAR_CTA}
             >
-              Get the App
+              {N_("Get the App")}
             </LandingButton>
             <Pressable
               ref={menuButton}
               type="button"
-              aria-label="Menu"
+              aria-label={N_("Menu")}
               aria-haspopup="dialog"
               aria-expanded={menuOpen}
               aria-controls={menuOpen ? "landing-menu" : undefined}
