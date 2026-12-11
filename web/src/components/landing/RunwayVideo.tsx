@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { PauseMark, PlayMark, ReplayMark } from "./landing-glyphs";
+import { PauseMark, PlayMark } from "./landing-glyphs";
 import { CONTROL, FOCUS, MOTION, STATE, ty } from "./landing-type";
 import { Pill } from "./parts";
 
@@ -19,8 +19,9 @@ import { Pill } from "./parts";
 export const RUNWAY_CLIP_SECONDS = 10;
 
 const CLIP_DIR = "/landing/runway";
-/** A film at or under this many device pixels wide takes the 480p files. */
+/** A film at or under this many device pixels wide takes the 480p files, one at or under the next the 720p file, a wider one the 1080p file. */
 const SMALL_FILM_PX = 480;
+const MEDIUM_FILM_PX = 720;
 const KEY_STEP = 1;
 const PAGE_STEP = 5;
 
@@ -32,9 +33,9 @@ export function formatClock(seconds: number): string {
 }
 
 function clipUrl(video: HTMLVideoElement): string {
-  const small =
-    video.clientWidth * (window.devicePixelRatio || 1) <= SMALL_FILM_PX;
-  if (!small) return `${CLIP_DIR}/runway-720p.mp4`;
+  const px = video.clientWidth * (window.devicePixelRatio || 1);
+  if (px > MEDIUM_FILM_PX) return `${CLIP_DIR}/runway-1080p.mp4`;
+  if (px > SMALL_FILM_PX) return `${CLIP_DIR}/runway-720p.mp4`;
   const webm = video.canPlayType('video/webm; codecs="vp9"') !== "";
   return `${CLIP_DIR}/runway-480p.${webm ? "webm" : "mp4"}`;
 }
@@ -50,10 +51,11 @@ interface RunwayVideoProps {
 // poster is the clip's own first frame, so the film shows the same picture
 // before and after it starts and nothing cuts or fades. It starts muted and
 // inline once half the film is in view (never under Reduce Motion, which
-// keeps the poster until Play is pressed), pauses out of view and resumes,
-// plays once and holds its last frame (the cue then offers Replay), and the
-// cue plays, pauses and scrubs it. Place it inside a `relative
-// overflow-hidden` 9:16 film.
+// keeps the poster until Play is pressed), loops while in view, pauses out of
+// view and resumes. The cue plays, pauses and scrubs it (WCAG 2.2.2): it shows
+// on hover and focus of the film, and stays shown on a touch screen, after the
+// viewer paused and while Reduce Motion holds the film. Place it inside a
+// `group/film relative overflow-hidden` 9:16 film.
 export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
@@ -61,14 +63,14 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
   const thumbRef = useRef<HTMLSpanElement>(null);
   const inView = useRef(false);
   const userPaused = useRef(false);
-  const ended = useRef(false);
   const reduced = useRef(false);
   const pendingSeek = useRef<number | null>(null);
   const shownSecond = useRef(0);
   const duration = useRef(RUNWAY_CLIP_SECONDS);
 
   const [playing, setPlaying] = useState(false);
-  const [finished, setFinished] = useState(false);
+  const [viewerPaused, setViewerPaused] = useState(false);
+  const [held, setHeld] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   const [second, setSecond] = useState(0);
   const [length, setLength] = useState(RUNWAY_CLIP_SECONDS);
@@ -121,7 +123,6 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
       const want =
         inView.current &&
         !userPaused.current &&
-        !ended.current &&
         !reduced.current &&
         document.visibilityState === "visible";
       if (want) start();
@@ -129,8 +130,10 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
     };
     const onMotion = () => {
       reduced.current = query?.matches ?? false;
+      setHeld(reduced.current);
       if (reduced.current) stop();
     };
+    setHeld(reduced.current);
     const observer =
       typeof IntersectionObserver === "undefined"
         ? null
@@ -169,11 +172,11 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
     if (!video) return;
     if (video.paused) {
       userPaused.current = false;
-      ended.current = false;
-      setFinished(false);
+      setViewerPaused(false);
       start();
     } else {
       userPaused.current = true;
+      setViewerPaused(true);
       stop();
     }
   };
@@ -221,6 +224,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         aria-label={alt}
         tabIndex={-1}
         muted
+        loop
         playsInline
         preload="none"
         poster={poster}
@@ -241,10 +245,6 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         }}
         onPlaying={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => {
-          ended.current = true;
-          setFinished(true);
-        }}
         onSeeked={(event) => {
           if (!scrubbing) paint(event.currentTarget.currentTime);
         }}
@@ -258,20 +258,17 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         shadow={false}
         aria-label="Runway Walk controls"
         className={clsx(
-          "absolute bottom-4 start-4 flex items-center gap-2 bg-ln-ground/70 py-1.5 pe-2.5 ps-1.5 [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground",
+          "absolute bottom-4 start-4 flex items-center gap-2 bg-ln-ground/70 py-1.5 pe-2.5 ps-1.5 transition-opacity duration-200 ease-standard motion-reduce:transition-none [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground",
+          held || viewerPaused
+            ? "opacity-100"
+            : "opacity-0 focus-within:opacity-100 group-hover/film:opacity-100 [@media(hover:none)]:opacity-100",
           ty("label"),
         )}
       >
         <Pressable
           type="button"
           data-testid="runway-play"
-          aria-label={
-            playing
-              ? "Pause Runway Walk"
-              : finished
-                ? "Replay Runway Walk"
-                : "Play Runway Walk"
-          }
+          aria-label={playing ? "Pause Runway Walk" : "Play Runway Walk"}
           onClick={toggle}
           className={clsx(
             "-m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full",
@@ -281,8 +278,6 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         >
           {playing ? (
             <PauseMark className="text-ln-text" />
-          ) : finished ? (
-            <ReplayMark className="text-ln-text" />
           ) : (
             <PlayMark className="text-ln-text" />
           )}

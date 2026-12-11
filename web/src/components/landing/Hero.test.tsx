@@ -3,16 +3,16 @@ import { render, screen } from "@testing-library/react";
 import { Hero } from "./Hero";
 
 // The hero (the 8 Dec layout): the copy beside the Runway Tile, the Feed Post
-// and the Designer Card; the tile's film plays once from its own first frame.
+// and the Designer Card; the tile's film loops from its own first frame.
 describe("Hero", () => {
-  it("plays the runway clip once from its own first frame, named by its description", () => {
+  it("loops the runway clip from its own first frame, named by its description", () => {
     render(<Hero />);
     const video = screen.getByTestId("runway-video");
     expect(video).toHaveAttribute(
       "poster",
       "/landing/runway/hero-walk-first.avif",
     );
-    expect(video).not.toHaveAttribute("loop");
+    expect(video).toHaveAttribute("loop");
     expect(video).not.toHaveAttribute("autoplay");
     expect(video).toHaveAttribute("preload", "none");
     expect(video).toHaveAccessibleName(

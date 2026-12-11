@@ -5,7 +5,7 @@
 // uploaded to the media buckets and named here by their folder and id.
 
 export interface RunwayClip {
-  /** The files' prefix: `<id>-<720|480>.<mp4|webm>` under `dir`. */
+  /** The files' prefix: `<id>-<1080|720|480>.<mp4|webm>` under `dir`. */
   id: string;
   dir: string;
   /** Where she walks, for the notes on the scene. */
@@ -18,22 +18,20 @@ export interface RunwayClip {
   seconds: number;
 }
 
-/** A video at or under this many device pixels wide takes the 480p files. */
+/** Portrait files by width: at or under 480 device pixels takes the 480 files, at or under 720 the 720 files, wider the 1080 files. */
 export const SCRUB_SMALL_PX = 480;
+export const SCRUB_MEDIUM_PX = 720;
 
-/** The clip's file for a width class and a container: WebM where the browser plays it, else MP4. */
-export function scrubSrc(
-  clip: RunwayClip,
-  small: boolean,
-  webm: boolean,
-): string {
-  return `${clip.dir}/${clip.id}-${small ? 480 : 720}.${webm ? "webm" : "mp4"}`;
+/** The portrait clip's file for the video's width in device pixels and a container: WebM where the browser plays it, else MP4. */
+export function scrubSrc(clip: RunwayClip, px: number, webm: boolean): string {
+  const size = px <= SCRUB_SMALL_PX ? 480 : px <= SCRUB_MEDIUM_PX ? 720 : 1080;
+  return `${clip.dir}/${clip.id}-${size}.${webm ? "webm" : "mp4"}`;
 }
 
-/** A wide walk at or under this many device pixels across takes the 720p files, a larger one the 1080p files. */
-export const WIDE_SMALL_PX = 1400;
+/** A wide walk at or under this many device pixels across takes the 720p files (the masters are 1280 wide), a wider one the 1080p files. */
+export const WIDE_SMALL_PX = 1280;
 
-/** The wide clip's file for a size class and a container: `<id>-<720|1080>.<mp4|webm>` under `dir`. */
-export function wideSrc(clip: RunwayClip, big: boolean, webm: boolean): string {
-  return `${clip.dir}/${clip.id}-${big ? 1080 : 720}.${webm ? "webm" : "mp4"}`;
+/** The wide clip's file for the video's width in device pixels and a container: `<id>-<720|1080>.<mp4|webm>` under `dir`. */
+export function wideSrc(clip: RunwayClip, px: number, webm: boolean): string {
+  return `${clip.dir}/${clip.id}-${px > WIDE_SMALL_PX ? 1080 : 720}.${webm ? "webm" : "mp4"}`;
 }

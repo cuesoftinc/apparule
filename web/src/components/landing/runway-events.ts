@@ -4,8 +4,8 @@
 // pictures (the runway, front row, photographers' pit, backstage) generated to
 // match its staging; none is a photograph of the show or of a real person. To
 // add a show, build its wide walk with `make runway-scrub RUNWAY_MODE=wide
-// RUNWAY_SRC=<16:9 clip> RUNWAY_OUT=<dir>/<art>-wide`, its portrait walk with the
-// same target at RUNWAY_MODE=crop on `<art>-wide-1080.mp4` (RUNWAY_OUT=<dir>/<art>-crop),
+// RUNWAY_SRC=<16:9 master from Higgsfield> RUNWAY_OUT=<dir>/<art>-wide`, its portrait walk with the
+// same target at RUNWAY_MODE=crop on the same master (RUNWAY_OUT=<dir>/<art>-crop),
 // add its four pictures (`<art>-<venue|front|pit|backstage>.avif` at 600 by 400 and
 // `-full.avif` at 1600 by 1067), `<art>-still.avif` and `<art>-wide-still.avif`, upload
 // them to the media buckets with `make landing-media-upload` (see media.ts), list

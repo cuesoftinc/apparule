@@ -21,13 +21,12 @@ export function LivePhone({
   sizes,
   index = 0,
   group,
-  order,
 }: {
   clip: Clip;
   sizes: string;
   /** Position among the phones of a row (offsets the float). */
   index?: number;
-} & Pick<RecordingOptions, "group" | "order">) {
+} & Pick<RecordingOptions, "group">) {
   const ref = useRef<HTMLDivElement | null>(null);
   useLiveLoop(ref);
   useTilt(ref, { max: PHONE_TILT_DEG });
@@ -39,13 +38,7 @@ export function LivePhone({
       data-screen={clip.id ?? clip.picture ?? undefined}
       style={{ "--lp-i": index } as CSSProperties}
     >
-      <Device
-        clip={clip}
-        size="fluid"
-        sizes={sizes}
-        group={group}
-        order={order}
-      />
+      <Device clip={clip} size="fluid" sizes={sizes} group={group} />
     </div>
   );
 }

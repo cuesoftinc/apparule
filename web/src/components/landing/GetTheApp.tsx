@@ -33,7 +33,6 @@ export function GetTheApp() {
                 clip={clip}
                 index={index}
                 group="get-the-app"
-                order={index}
                 sizes="(min-width: 744px) 205px, 112px"
               />
             </Reveal>

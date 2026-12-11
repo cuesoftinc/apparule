@@ -152,7 +152,7 @@ Routes that need more than a signed-in account:
 | Contract | error catalog | every documented code producible by a test |
 | Integration | api/common against a real Postgres as a non-superuser (embedded, or a CI service) | RLS isolation proven cross-account; idempotency under retries; the capture flow with a per-pose retake; the commission flow from webhook to payout |
 | E2E smoke (per deploy) | auth → capture → save → request → quote → pay(sandbox) → deliver | runs against sandbox before the deploy completes (release.yml gate) |
-| Web performance | the home page in TEST_MODE, Lighthouse mobile, median of three runs | performance and accessibility of 90 or more (`web/lighthouserc.json`, the `web-e2e` job); the scores are in the run summary and the `lighthouse-reports` artifact |
+| Web performance | the home page in TEST_MODE, Lighthouse mobile, median of three runs | accessibility of 90 or more (`web/lighthouserc.json`, the `web-e2e` job); performance is recorded, not gated, since a shared runner's timings swing too far; the scores are in the run summary and the `lighthouse-reports` artifact |
 | Money invariants | platform ledger | each outcome's lines sum to zero (a deferred trigger rejects anything else); escrow returns to zero after payout |
 
 Row-level security tests: vault, order and notification rows unreadable

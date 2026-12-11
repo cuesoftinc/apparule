@@ -19,7 +19,7 @@ function RunwayTile() {
   return (
     <div
       data-span
-      className="relative h-full min-h-0 overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)"
+      className="group/film relative h-full min-h-0 overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)"
     >
       <RunwayVideo poster={RUNWAY_POSTER} alt={FILM_ALT} />
     </div>

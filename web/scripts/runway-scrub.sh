@@ -1,32 +1,44 @@
 #!/bin/sh
-# Builds the Runway Walk scrub copies: every frame a keyframe, so a seek decodes one picture.
-# Usage: runway-scrub.sh <source clip> <output prefix, e.g. public/landing/runway/runway-scrub> [portrait|wide|crop]
-# portrait (the default): <prefix>-first.avif (the clip's first frame at 720 wide), <prefix>-720.mp4, -720.webm, -480.mp4, -480.webm (silent, at most 8 MB each).
-# crop (a 16:9 clip): the centre 9:16 of the clip as a portrait scrub, the same files and sizes as portrait.
-# wide (16:9 clips): <prefix>-first.avif (the first frame at 1280 wide), <prefix>-720.mp4, -720.webm (1280 by 720) and -1080.mp4, -1080.webm (1920 by 1080); 720 at most 8 MB, 1080 at most 13 MB (a wider crowd needs the higher CRFs set below).
+# Builds the Runway Walk scrub copies from the walk's master: a short keyframe interval (a keyframe every 6th frame), so a seek decodes at most five pictures and the picture stays clean.
+# Usage: runway-scrub.sh <master clip> <output prefix, e.g. public/landing/events/blue-wide> [wide|crop|portrait]
+# wide (a 16:9 master): <prefix>-first.avif (the first frame at 1920 wide), <prefix>-720.mp4, -720.webm (1280 by 720) and -1080.mp4, -1080.webm (1920 by 1080, about 8 to 10 Mbps); 720 at most 8 MB, 1080 at most 13 MB.
+# crop (a 16:9 master): the centre 9:16 of the master as a portrait scrub: <prefix>-first.avif (1080 wide), -480, -720 and -1080 as .mp4 and .webm (480 at most 3 MB, 720 at most 5 MB, 1080 at most 7 MB, 1080 about 4 to 5 Mbps).
+# portrait (a 9:16 master): the same files as crop, from the whole frame.
+# A master below the output size is scaled up (lanczos); the files are never sharper than the master.
 set -eu
-src=${1:?source clip}
+src=${1:?master clip}
 out=${2:?output prefix}
-mode=${3:-portrait}
+mode=${3:-wide}
 command -v ffmpeg >/dev/null || { echo "ffmpeg is not installed" >&2; exit 1; }
 case "$mode" in
-  portrait) first=720; sizes="720:720 480:480"; limit_big=8388608; crf=26; webm_crf=50; pre="" ;;
-  crop) first=720; sizes="720:720 480:480"; limit_big=8388608; crf=26; webm_crf=50; pre="crop=ceil(ih*9/32)*2:ih," ;;
-  wide) first=1280; sizes="1280:720 1920:1080"; limit_big=13631488; crf=30; webm_crf=60; pre="" ;;
-  *) echo "mode is portrait, wide or crop" >&2; exit 1 ;;
+  wide) first=1920; sizes="1280:720:5M:19:31:8388608 1920:1080:10M:19:31:13631488"; pre="" ;;
+  crop) first=1080; sizes="480:854:1800k:21:33:3145728 720:1280:3M:21:33:5242880 1080:1920:5M:22:33:7340032"; pre="crop=trunc(ih*9/32)*2:ih," ;;
+  portrait) first=1080; sizes="480:854:1800k:21:33:3145728 720:1280:3M:21:33:5242880 1080:1920:5M:22:33:7340032"; pre="" ;;
+  *) echo "mode is wide, crop or portrait" >&2; exit 1 ;;
 esac
-ffmpeg -v error -y -i "$src" -frames:v 1 -vf "${pre}scale=${first}:-2:flags=lanczos" -c:v libsvtav1 -crf 16 -preset 2 -pix_fmt yuv420p "${out}-first.avif"
-for pair in $sizes; do
-  w=${pair%%:*}
-  h=${pair##*:}
-  if [ "$mode" = wide ]; then scale="scale=${w}:${h}:flags=lanczos"; else scale="${pre}scale=${w}:-2:flags=lanczos"; fi
-  ffmpeg -v error -y -i "$src" -an -vf "$scale" -c:v libx264 -preset slow -g 1 -crf "${RUNWAY_CRF:-$crf}" -pix_fmt yuv420p -movflags +faststart "${out}-${h}.mp4"
-  ffmpeg -v error -y -i "$src" -an -vf "$scale" -c:v libvpx-vp9 -g 1 -crf "${RUNWAY_WEBM_CRF:-$webm_crf}" -b:v 0 -row-mt 1 -deadline good -cpu-used 2 -pix_fmt yuv420p "${out}-${h}.webm"
-done
-for f in "${out}"-*.mp4 "${out}"-*.webm; do
-  size=$(wc -c <"$f")
-  limit=8388608
-  case "$f" in *-1080.*) limit=$limit_big ;; esac
-  [ "$size" -le "$limit" ] || { echo "$f is $size bytes, over $limit" >&2; exit 1; }
-  echo "$f $size"
+ffmpeg -nostdin -v error -y -i "$src" -frames:v 1 -vf "${pre}scale=${first}:-2:flags=lanczos" -c:v libsvtav1 -crf 16 -preset 2 -pix_fmt yuv420p "${out}-first.avif"
+for spec in $sizes; do
+  w=$(echo "$spec" | cut -d: -f1)
+  h=$(echo "$spec" | cut -d: -f2)
+  rate=$(echo "$spec" | cut -d: -f3)
+  crf=$(echo "$spec" | cut -d: -f4)
+  webm_crf=$(echo "$spec" | cut -d: -f5)
+  limit=$(echo "$spec" | cut -d: -f6)
+  if [ "$mode" = wide ]; then scale="scale=${w}:${h}:flags=lanczos"; label=$h; else scale="${pre}scale=${w}:-2:flags=lanczos"; label=$w; fi
+  ffmpeg -nostdin -v error -y -i "$src" -an -vf "$scale" -c:v libx264 -profile:v high -preset slow -g 6 -sc_threshold 0 -crf "${RUNWAY_CRF:-$crf}" -maxrate "$rate" -bufsize "$rate" -pix_fmt yuv420p -movflags +faststart "${out}-${label}.mp4"
+  # one-pass VP9 does not hold a rate, so a file over its limit is encoded again at a CRF three higher
+  vcrf=${RUNWAY_WEBM_CRF:-$webm_crf}
+  tries=0
+  while :; do
+    ffmpeg -nostdin -v error -y -i "$src" -an -vf "$scale" -c:v libvpx-vp9 -g 6 -crf "$vcrf" -b:v 0 -row-mt 1 -deadline good -cpu-used 2 -pix_fmt yuv420p "${out}-${label}.webm"
+    [ "$(wc -c <"${out}-${label}.webm")" -le "$limit" ] && break
+    tries=$((tries + 1))
+    [ "$tries" -lt 8 ] || break
+    vcrf=$((vcrf + 3))
+  done
+  for f in "${out}-${label}.mp4" "${out}-${label}.webm"; do
+    size=$(wc -c <"$f")
+    [ "$size" -le "$limit" ] || { echo "$f is $size bytes, over $limit" >&2; exit 1; }
+    echo "$f $size"
+  done
 done
