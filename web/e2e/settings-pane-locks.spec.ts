@@ -124,7 +124,6 @@ const actionGap = (page: Page, selector: string) =>
     });
 
 test.describe("Settings form panes are one system", () => {
-
   test(`${width}: every Settings pane starts its content on the title's edge`, async ({
     page,
   }) => {

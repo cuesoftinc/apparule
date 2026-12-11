@@ -143,7 +143,6 @@ test.describe("the open item is marked beside its list", () => {
 });
 
 test.describe("order panes", () => {
-
   test(`${width}: the thread's composer is in view and clear of the messages`, async ({
     page,
   }) => {
