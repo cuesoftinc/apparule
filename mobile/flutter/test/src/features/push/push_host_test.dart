@@ -20,10 +20,8 @@ void main() {
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
-    overrides: [
-      pushServiceProvider.overrideWithValue(push),
-      deviceRepositoryProvider.overrideWithValue(devices),
-    ],
+    pushService: push,
+    deviceRepository: devices,
   );
 
   testWidgets('sign-in registers this phone and a rotated token follows', (

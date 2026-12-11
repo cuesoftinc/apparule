@@ -10,6 +10,8 @@ import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository.dart';
+import 'package:apparule/src/features/push/data/device_repository.dart';
+import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -85,6 +87,8 @@ Future<void> pumpBootedApp(
   ReferenceRepository? referenceRepository,
   TryOnRepository? tryOnRepository,
   PortraitRepository? portraitRepository,
+  PushService? pushService,
+  DeviceRepository? deviceRepository,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -132,6 +136,8 @@ Future<void> pumpBootedApp(
           referenceRepository: referenceRepository,
           tryOnRepository: tryOnRepository,
           portraitRepository: portraitRepository,
+          pushService: pushService,
+          deviceRepository: deviceRepository,
         ),
         ...overrides,
       ],

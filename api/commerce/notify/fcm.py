@@ -29,13 +29,16 @@ class FCM:
 
     async def send(self, tokens: list[str], title: str | None = None, body: str | None = None, data: dict | None = None) -> int:
         """Sends one message per device; returns how many FCM accepted.
-        Failures are logged by status only, never with the token."""
+        Failures are logged by status only, never with the token, with the
+        number of devices that missed the push."""
         try:
             headers = {"Authorization": f"Bearer {await self._token()}"}
         except google.auth.exceptions.GoogleAuthError as exc:
-            log.warning("push failed", extra={"step": "fcm", "error": type(exc).__name__})
+            log.warning("push failed", extra={"step": "fcm", "error": type(exc).__name__, "devices": len(tokens), "failed": len(tokens)})
             return 0
         sent = 0
+        refused: dict[int, int] = {}
+        errors = 0
         for token in tokens:
             message: dict = {"token": token, "data": {k: str(v) for k, v in (data or {}).items()}}
             if title:
@@ -47,11 +50,15 @@ class FCM:
                 response = await self._client.post(self._url, headers=headers, json={"message": message})
             except httpx.HTTPError as exc:
                 log.warning("push failed", extra={"step": "fcm", "error": type(exc).__name__})
+                errors += 1
                 continue
             if response.status_code == 200:
                 sent += 1
             else:
                 log.warning("push refused", extra={"step": "fcm", "status": response.status_code})
+                refused[response.status_code] = refused.get(response.status_code, 0) + 1
+        if sent < len(tokens):
+            log.warning("push not delivered to every device", extra={"step": "fcm", "devices": len(tokens), "sent": sent, "failed": len(tokens) - sent, "errors": errors, "refused": ",".join(f"{status}x{count}" for status, count in sorted(refused.items()))})
         return sent
 
     async def aclose(self) -> None:
