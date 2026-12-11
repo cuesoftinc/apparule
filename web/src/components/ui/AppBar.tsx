@@ -12,7 +12,7 @@
 import { IconButton } from "./IconButton";
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import { BrandWordmark } from "./BrandWordmark";
 import { useT } from "@/i18n/I18nProvider";
 

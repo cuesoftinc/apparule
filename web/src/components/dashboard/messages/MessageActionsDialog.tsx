@@ -10,7 +10,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { Copy, Flag, MessageSquare, X } from "lucide-react";
+import { Copy, Flag, MessageSquare, X } from "@/components/icons";
 import type { ChatEntry } from "@/controllers/use-conversation";
 import { useT } from "@/i18n/I18nProvider";
 

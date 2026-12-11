@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck } from "@/components/icons";
 import { labelYmd } from "@/components/ads/calendar-days";
 import {
   AppPage,

@@ -20,7 +20,7 @@ import {
   Shirt,
   Image as ImageIcon,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import type { Post, ProfileTab, ProfileTileData } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import {

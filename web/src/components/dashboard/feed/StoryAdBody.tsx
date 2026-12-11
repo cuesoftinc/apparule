@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { Megaphone, X } from "lucide-react";
+import { Megaphone, X } from "@/components/icons";
 import type { StoryAdServe, StoryStop } from "@/models";
 import {
   AD_DWELL_MS,

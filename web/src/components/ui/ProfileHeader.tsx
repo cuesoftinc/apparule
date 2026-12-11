@@ -14,7 +14,7 @@ import { Button } from "./Button";
 import { Pressable } from "./Pressable";
 import { translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
-import { MapPin, Ruler } from "lucide-react";
+import { MapPin, Ruler } from "@/components/icons";
 import { formatCount } from "@/lib/format";
 import { SkeletonBlock } from "./Skeleton";
 import { StoryRing, type StoryRingKind } from "./StoryRing";

@@ -68,9 +68,10 @@
   headless behavior primitives (Radix/Base UI class, dialog, popover,
   select, tabs, switch, checkbox, tooltip, accordion semantics with focus
   traps, keyboard nav, ARIA), positioning engines (Floating UI),
-  `lucide-react` (the design system's own icon set, design.md §2, matches
-  by construction; brand glyphs like the Google 'G' and GitHub mark as
-  local SVGs per the §8.1 icon note), and math/format utilities (d3-scale,
+  Phosphor (`@phosphor-icons/react`, the one icon set, imported only in
+  `web/src/components/icons` and used through `@/components/icons`; brand
+  glyphs like the Google 'G' and GitHub mark as local SVGs per the §8.1
+  icon note), and math/format utilities (d3-scale,
   date-fns, clsx). Fidelity is verified against the Figma file in the stage
   QA loops (screenshot comparison + token/geometry checks).
 - **Command palette**: Apparule ships none — per-product scope (2026-07-21). The ⌘K convention applies when one exists.

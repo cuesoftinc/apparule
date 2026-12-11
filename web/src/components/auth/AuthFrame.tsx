@@ -14,7 +14,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 
 /** The Figma Welcome Hero photograph and its Fits You pill. */
 const HERO = {
@@ -74,7 +74,7 @@ export function AuthFrame({
           className="absolute h-auto max-w-none"
         />
         <figcaption className="absolute bottom-6 start-6 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media lg:bottom-8 lg:start-8">
-          <Check size={14} strokeWidth={2.5} aria-hidden />
+          <Check size={14} aria-hidden />
           {HERO.pill}
         </figcaption>
       </figure>

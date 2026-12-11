@@ -6,7 +6,7 @@
 // browser's own (scripts/check-boundaries.mjs fails the build on one).
 import { IconButton } from "./IconButton";
 import clsx from "clsx";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { N_ } from "@/i18n/marker";
 
 export function SearchClearButton({

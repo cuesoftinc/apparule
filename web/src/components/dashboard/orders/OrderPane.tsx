@@ -13,7 +13,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { ChevronLeft, Lock } from "lucide-react";
+import { ChevronLeft, Lock } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderActionSkeleton, OrderDetailSkeleton } from "./OrdersSkeletons";

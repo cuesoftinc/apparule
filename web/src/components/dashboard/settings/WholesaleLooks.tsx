@@ -5,7 +5,7 @@
 // out of the collection.
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { useState } from "react";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";

@@ -9,7 +9,7 @@ import clsx from "clsx";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Image as ImageIcon, Send, User } from "lucide-react";
+import { Heart, Image as ImageIcon, Send, User } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
 import { DELETE_ACCOUNT_PATH } from "@/lib/support";

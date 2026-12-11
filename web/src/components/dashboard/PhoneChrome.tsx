@@ -16,8 +16,8 @@ import {
   Ruler,
   Send,
   SquarePlay,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Avatar } from "@/components/ui/Avatar";
 import { HomeFilled } from "@/components/icons/HomeFilled";
@@ -28,7 +28,7 @@ interface PhoneTab {
   key: string;
   label: string;
   href: string;
-  icon: LucideIcon | null;
+  icon: IconComponent | null;
 }
 
 const TABS: PhoneTab[] = [

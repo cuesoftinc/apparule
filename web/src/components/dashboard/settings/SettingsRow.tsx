@@ -7,12 +7,12 @@
 import { Pressable } from "@/components/ui/Pressable";
 import Link from "next/link";
 import clsx from "clsx";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, type IconComponent } from "@/components/icons";
 import type { ReactNode } from "react";
 import { SELECTED_ROW } from "@/components/ui/selected-row";
 
 export interface SettingsRowProps {
-  icon?: LucideIcon;
+  icon?: IconComponent;
   title: string;
   subtitle?: string;
   /** The subtitle wraps at any character instead of truncating. */
@@ -56,7 +56,6 @@ export function SettingsRow({
       {Icon ? (
         <Icon
           size={24}
-          strokeWidth={1.5}
           aria-hidden
           className={clsx("shrink-0", danger ? "text-error" : "text-text")}
         />

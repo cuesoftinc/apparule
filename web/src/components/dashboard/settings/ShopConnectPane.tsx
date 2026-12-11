@@ -6,7 +6,7 @@ import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import type { Shop } from "@/models";

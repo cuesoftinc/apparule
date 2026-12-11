@@ -8,7 +8,7 @@
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
-import { Calendar, Camera, CircleAlert, Users } from "lucide-react";
+import { Calendar, Camera, CircleAlert, Users } from "@/components/icons";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";

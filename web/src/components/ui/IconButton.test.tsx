@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Heart } from "lucide-react";
+import { Heart } from "@/components/icons";
 import { IconButton } from "./IconButton";
 
 describe("IconButton (§8.2 as built)", () => {

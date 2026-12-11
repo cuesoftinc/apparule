@@ -4,7 +4,7 @@
 // prices (locked until staff verify the buyer) and a form to start an inquiry.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Shirt } from "lucide-react";
+import { Shirt } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import {

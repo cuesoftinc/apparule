@@ -5,7 +5,7 @@
 // measurements are linked. The skeleton below draws the same row (R35).
 import Link from "next/link";
 import clsx from "clsx";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import type { Client } from "@/models/entities/client-book";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import {

@@ -12,7 +12,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import clsx from "clsx";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { currencySymbol } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 

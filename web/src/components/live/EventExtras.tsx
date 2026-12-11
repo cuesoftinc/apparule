@@ -5,7 +5,7 @@
 // designer's own invite, and the host's tools. All parts are designed ones.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Minus, Plus, Ticket } from "lucide-react";
+import { Minus, Plus, Ticket } from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

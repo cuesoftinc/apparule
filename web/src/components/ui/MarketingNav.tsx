@@ -15,7 +15,7 @@ import { Pressable } from "./Pressable";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
-import { Menu, Star, X } from "lucide-react";
+import { Menu, Star, X } from "@/components/icons";
 import { BrandWordmark } from "./BrandWordmark";
 import { Button, ButtonLink } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";

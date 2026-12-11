@@ -4,7 +4,7 @@
 // (Figma `Reels · Empty`, `· Error`, `· Loading`). Text sits on the always
 // dark ground, so it takes the on-media colours in both themes.
 import { ButtonLink } from "@/components/ui/Button";
-import { CircleAlert, Play } from "lucide-react";
+import { CircleAlert, Play } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import type { ReelsTab } from "@/models/entities/reel";
 import { useT } from "@/i18n/I18nProvider";

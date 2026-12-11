@@ -16,7 +16,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { format, isToday } from "date-fns";
-import { ChevronLeft, MessageSquare, MoreHorizontal } from "lucide-react";
+import { ChevronLeft, MessageSquare, Ellipsis } from "@/components/icons";
 import type { CommissionRequest, OrderEvent } from "@/models";
 import { formatMoney } from "@/lib/format";
 import { useOrder } from "@/controllers/use-orders";
@@ -206,7 +206,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
               aria-label={t("Order options")}
               className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:-my-0.5 md:-me-2.5"
             >
-              <MoreHorizontal size={24} aria-hidden />
+              <Ellipsis size={24} aria-hidden />
             </IconButton>
           }
         >

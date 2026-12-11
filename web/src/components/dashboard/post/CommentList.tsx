@@ -8,7 +8,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
-import { CircleAlert, Heart, MessageCircle } from "lucide-react";
+import { CircleAlert, Heart, MessageCircle } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { formatAgo, formatCount } from "@/lib/format";
@@ -142,7 +142,8 @@ function Row({
       >
         <Heart
           size={24}
-          className={clsx(comment.liked && "fill-like text-like")}
+          filled={comment.liked}
+          className={clsx(comment.liked && "text-like")}
         />
         <span className="tnum font-display text-body font-medium">
           {formatCount(comment.like_count)}

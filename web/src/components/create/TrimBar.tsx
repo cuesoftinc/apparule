@@ -6,7 +6,7 @@
 // tenth of the clip).
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import type { Trim } from "@/lib/creator-limits";
 import { formatClock } from "./CameraScreen";
@@ -110,9 +110,9 @@ export function TrimBar({
       }}
     >
       {edge === "start" ? (
-        <ChevronLeft size={10} strokeWidth={3} aria-hidden />
+        <ChevronLeft size={10} aria-hidden />
       ) : (
-        <ChevronRight size={10} strokeWidth={3} aria-hidden />
+        <ChevronRight size={10} aria-hidden />
       )}
     </Pressable>
   );

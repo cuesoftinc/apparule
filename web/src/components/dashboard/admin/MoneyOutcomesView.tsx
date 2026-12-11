@@ -5,7 +5,7 @@
 // that records what was done. Loading, empty, error and no-access states take
 // the table's place. Staff only.
 import { useState } from "react";
-import { Shield } from "lucide-react";
+import { Shield } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useMoneyOutcomes } from "@/controllers/use-money-outcomes";
 import { ApiError } from "@/lib/api";

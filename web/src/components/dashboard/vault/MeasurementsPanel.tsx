@@ -10,7 +10,12 @@ import { ButtonLink } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+} from "@/components/icons";
 import Link from "next/link";
 import type { UnitSystem } from "@/lib/height";
 import {

@@ -9,7 +9,7 @@ import { BareInput, FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { blobSrc } from "@/lib/blob-url";
-import { Camera, Send, X } from "lucide-react";
+import { Camera, Send, X } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { MAX_MESSAGE_PHOTOS } from "@/models";
 import { useT } from "@/i18n/I18nProvider";

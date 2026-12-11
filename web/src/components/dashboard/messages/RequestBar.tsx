@@ -4,7 +4,7 @@
 // other, what is held until you accept (links and images), that declining
 // mutes for 30 days, then Accept and Decline (D71). In a bar 560 px wide or
 // more (a tablet or desktop chat) the actions sit to the right at button size.
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/icons";
 import type { AccountRef } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Face } from "./parts";

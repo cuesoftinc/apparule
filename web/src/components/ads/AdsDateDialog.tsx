@@ -15,7 +15,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { addDaysYmd, parseYmd, ymd } from "./calendar-days";

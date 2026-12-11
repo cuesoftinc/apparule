@@ -5,7 +5,7 @@
 // saved) · underline indicator.
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
-import { Bookmark, Grid3x3 } from "lucide-react";
+import { Bookmark, Grid3x3 } from "@/components/icons";
 
 export interface TabsProps {
   kind?: "text" | "icon";

@@ -4,7 +4,7 @@
 // minor) and Model, each a switch. Turning Model on points to the portfolio.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Camera, Newspaper, Store } from "lucide-react";
+import { CalendarDays, Camera, Newspaper, Store } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Switch } from "@/components/ui/Switch";
 import { ROLE_BLURB, ROLE_LABEL, useRoles } from "@/controllers/use-roles";

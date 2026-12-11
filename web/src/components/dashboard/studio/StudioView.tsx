@@ -12,7 +12,7 @@ import {
   SquarePlay,
   Users,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useCapability } from "@/controllers/use-capabilities";
 import { useCreators } from "@/components/create/CreatorsProvider";

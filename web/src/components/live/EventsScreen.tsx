@@ -7,7 +7,7 @@
 // that is empty or failed takes the whole body, its state centred in the
 // space left. Under 744 the phone layout is kept as drawn.
 import clsx from "clsx";
-import { Calendar } from "lucide-react";
+import { Calendar } from "@/components/icons";
 import { useCallback, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";

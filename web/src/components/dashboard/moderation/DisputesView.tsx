@@ -5,7 +5,7 @@
 // the shopper in full, or refund part and release the rest. Staff only.
 import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
-import { Shield } from "lucide-react";
+import { Shield } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useDisputes } from "@/controllers/use-disputes";
 import type { DisputeOutcome, StaffDispute } from "@/models";

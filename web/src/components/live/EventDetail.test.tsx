@@ -1,5 +1,5 @@
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Calendar } from "lucide-react";
+import { Calendar } from "@/components/icons";
 import { describe, expect, it, vi } from "vitest";
 import {
   fireEvent,

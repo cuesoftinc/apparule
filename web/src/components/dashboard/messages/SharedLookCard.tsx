@@ -4,7 +4,7 @@
 // with the designer on top and the look's name, price and Fits You at the
 // foot, over the look's picture. It opens the look.
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { formatMoney } from "@/lib/format";

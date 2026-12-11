@@ -4,7 +4,7 @@
 // "Step n of 4" caption and the step's body, or the step's own loading,
 // failure and no-access message while the rate card is not ready.
 import clsx from "clsx";
-import { Megaphone } from "lucide-react";
+import { Megaphone } from "@/components/icons";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useAdDraft } from "@/controllers/use-ad-draft";

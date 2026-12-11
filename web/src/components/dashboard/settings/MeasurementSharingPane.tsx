@@ -5,7 +5,7 @@
 // Each share is the caller's consent and ends the moment they stop it.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ruler } from "lucide-react";
+import { Ruler } from "@/components/icons";
 import { useMyShares } from "@/controllers/use-client-book";
 import type { MeasurementShare } from "@/models/entities/client-book";
 import { ApiError } from "@/lib/api";

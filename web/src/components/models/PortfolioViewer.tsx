@@ -5,7 +5,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { useEffect, useState } from "react";
 import type { PortfolioItem } from "@/models/entities/modelling";
 import { useT } from "@/i18n/I18nProvider";

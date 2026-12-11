@@ -11,7 +11,7 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Trash2 } from "@/components/icons";
 import { useCapture } from "@/controllers/use-capture";
 import { useClient } from "@/controllers/use-client-book";
 import { copyText } from "@/lib/copy-text";

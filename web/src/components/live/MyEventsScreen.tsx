@@ -3,7 +3,7 @@
 // My Events (R23): the host's drafts, published and past events as 3:4
 // cards, with create, edit, publish and cancel within reach. Organiser and
 // designer accounts aged 18 and over.
-import { CalendarPlus, Lock } from "lucide-react";
+import { CalendarPlus, Lock } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";

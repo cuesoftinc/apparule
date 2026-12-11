@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { Check, CircleAlert } from "lucide-react";
+import { Check, CircleAlert } from "@/components/icons";
 import type { Measurement } from "@/models";
 import {
   MeasurementsPanel,

@@ -5,7 +5,7 @@
 // When an account stands behind the subject, Sent offers "Block {name}",
 // which opens the Block Confirm.
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { useState } from "react";
 import { useReport } from "@/controllers/use-moderation";
 import type { ReportSubjectKind } from "@/models";

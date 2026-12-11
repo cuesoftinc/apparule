@@ -6,7 +6,11 @@ import { Bone } from "@/components/ui/Skeleton";
 import { IconButton } from "@/components/ui/IconButton";
 import { type ReactNode } from "react";
 import clsx from "clsx";
-import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
+import {
+  CircleAlert,
+  ChevronLeft,
+  type IconComponent,
+} from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -71,7 +75,7 @@ export function DesignerOnlyState({
   line,
   onBecome,
 }: {
-  icon: LucideIcon;
+  icon: IconComponent;
   line: string;
   onBecome: () => void;
 }) {
@@ -85,7 +89,7 @@ export function DesignerOnlyState({
         aria-hidden
         className="mb-1 hidden size-16 place-items-center rounded-pill bg-accent-tint text-accent md:grid"
       >
-        <Icon size={24} strokeWidth={1.5} />
+        <Icon size={24} />
       </span>
       <p className="text-body text-text-2 md:max-w-[320px]">{line}</p>
       <Button kind="primary" onClick={onBecome}>
@@ -306,11 +310,7 @@ export function PaneError({
       {/* under 744 the phone's error as it was (C87: phones keep their
           layouts); from 744 the app's state: the 60 px disc and a small button */}
       <span className="mb-2 grid size-16 place-items-center rounded-pill bg-text/5 text-error md:mb-1 md:size-[60px] md:bg-raised">
-        <AlertCircle
-          size={24}
-          aria-hidden
-          className="size-7 [stroke-width:1.5] md:size-6 md:[stroke-width:2]"
-        />
+        <CircleAlert size={24} aria-hidden className="size-7 md:size-6" />
       </span>
       <p className="font-display text-body-lg font-semibold text-text md:font-bold">
         {title}

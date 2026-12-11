@@ -7,7 +7,8 @@
 import { Pressable } from "./Pressable";
 import * as RadixPopover from "@radix-ui/react-popover";
 import clsx from "clsx";
-import { type ComponentType, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import type { IconComponent } from "@/components/icons";
 
 export interface PopoverProps {
   trigger: ReactNode;
@@ -51,7 +52,7 @@ export interface MenuItemProps {
   label: string;
   onSelect?: () => void;
   destructive?: boolean;
-  icon?: ComponentType<{ size?: number | string; className?: string }>;
+  icon?: IconComponent;
   disabled?: boolean;
   testId?: string;
 }

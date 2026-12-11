@@ -3,7 +3,7 @@
 // Account and Data (B7): Download My Data, Measurement Vault, Connected
 // Accounts and Delete Account. The B4 rights links resolve here.
 import { useRouter } from "next/navigation";
-import { Ban, Link2, Ruler, Send } from "lucide-react";
+import { Ban, Link2, Ruler, Send } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { useToasts } from "../toast-context";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
