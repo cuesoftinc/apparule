@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
@@ -75,7 +76,9 @@ class _BootScreenState extends State<BootScreen> {
           child: Center(
             child: SingleChildScrollView(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppLayoutTokens.pageMargin,
+                ),
                 child: CapabilityRetryMessage(),
               ),
             ),

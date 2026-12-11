@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -157,14 +158,16 @@ class _FeedPostState extends State<FeedPost> {
         children: <Widget>[
           if (showDetails && widget.repostedBy != null)
             Container(
-              constraints: const BoxConstraints(minHeight: 44),
+              constraints: const BoxConstraints(
+                minHeight: AppLayoutTokens.touchTarget,
+              ),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
+                horizontal: AppLayoutTokens.pageMargin,
               ),
               child: Row(
                 children: <Widget>[
-                  Icon(AppIcons.repost, size: 14, color: colors.textSecondary),
-                  const SizedBox(width: AppSpaceTokens.s6),
+                  Icon(AppIcons.repost, size: 16, color: colors.textSecondary),
+                  const SizedBox(width: AppSpaceTokens.s8),
                   Flexible(
                     child: Text(
                       widget.repostedBy!,
@@ -226,7 +229,7 @@ class _FeedPostState extends State<FeedPost> {
           if (showDetails)
             Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
+                horizontal: AppLayoutTokens.pageMargin,
               ),
               child: _caption(context),
             ),
@@ -236,9 +239,11 @@ class _FeedPostState extends State<FeedPost> {
               radius: BorderRadius.zero,
               semanticLabel: widget.commentsLabel,
               builder: (context, state) => Container(
-                constraints: const BoxConstraints(minHeight: 44),
+                constraints: const BoxConstraints(
+                  minHeight: AppLayoutTokens.touchTarget,
+                ),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
+                  horizontal: AppLayoutTokens.pageMargin,
                 ),
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
@@ -250,10 +255,10 @@ class _FeedPostState extends State<FeedPost> {
           if (showDetails)
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
+                AppLayoutTokens.pageMargin,
                 0,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s16,
+                AppLayoutTokens.pageMargin,
+                AppSpaceTokens.s24,
               ),
               child: Text(
                 widget.age,
@@ -270,10 +275,10 @@ class _FeedPostState extends State<FeedPost> {
     final type = context.appType;
     return Padding(
       padding: const EdgeInsetsDirectional.only(
-        start: AppSpaceTokens.s12,
-        end: AppSpaceTokens.s4,
-        top: AppSpaceTokens.s2,
-        bottom: AppSpaceTokens.s2,
+        start: AppLayoutTokens.pageMargin,
+        end: AppSpaceTokens.s8,
+        top: AppSpaceTokens.s8,
+        bottom: AppSpaceTokens.s8,
       ),
       child: Row(
         children: <Widget>[
@@ -284,7 +289,7 @@ class _FeedPostState extends State<FeedPost> {
             size: StoryRingSize.s,
             onPressed: widget.onAuthor,
           ),
-          const SizedBox(width: AppSpaceTokens.s8),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
@@ -320,10 +325,10 @@ class _FeedPostState extends State<FeedPost> {
               radius: BorderRadius.circular(context.appRadii.full),
               semanticLabel: context.l10n.uiBFollowName(widget.authorName),
               builder: (context, state) => SizedBox(
-                height: 44,
+                height: AppLayoutTokens.touchTarget,
                 child: Center(
                   child: Container(
-                    height: 32,
+                    height: AppLayoutTokens.controlHeightSm - AppSpaceTokens.s4,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpaceTokens.s12,
                     ),
@@ -359,8 +364,10 @@ class _FeedPostState extends State<FeedPost> {
       radius: BorderRadius.zero,
       semanticLabel: widget.ctaLabel,
       builder: (context, state) => Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        height: AppLayoutTokens.touchTarget,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+        ),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: colors.lineHairline)),
         ),
@@ -376,7 +383,7 @@ class _FeedPostState extends State<FeedPost> {
                 ),
               ),
             ),
-            Icon(AppIcons.chevronRight, size: 16, color: colors.accentPressed),
+            Icon(AppIcons.chevronRight, size: 20, color: colors.accentPressed),
           ],
         ),
       ),
@@ -389,7 +396,7 @@ class _FeedPostState extends State<FeedPost> {
       // Save; narrower than that, the inline row wraps as on a phone.
       final ends =
           (widget.onTryOn != null ? 1 : 0) + (widget.onSave != null ? 1 : 0);
-      final least = 2 * AppSpaceTokens.s6 + (4 + ends) * 44.0;
+      final least = 2 * AppSpaceTokens.s8 + (4 + ends) * 48.0;
       return LayoutBuilder(
         builder: (context, box) =>
             box.maxWidth < FeedPost.stackedActionsBelow && box.maxWidth >= least
@@ -427,7 +434,12 @@ class _FeedPostState extends State<FeedPost> {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s4,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -491,7 +503,7 @@ class _FeedPostState extends State<FeedPost> {
         radius: BorderRadius.circular(context.appRadii.full),
         semanticLabel: context.l10n.copy001,
         builder: (context, state) => SizedBox.square(
-          dimension: 44,
+          dimension: AppLayoutTokens.touchTarget,
           child: Icon(
             AppIcons.tryOn,
             size: 24,
@@ -512,7 +524,12 @@ class _FeedPostState extends State<FeedPost> {
 
   Widget _inlineActions(BuildContext context, bool sponsored) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s4,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -564,10 +581,10 @@ class _FeedPostState extends State<FeedPost> {
     final type = context.appType;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s8,
+        AppLayoutTokens.pageMargin,
+        AppSpaceTokens.s12,
       ),
       child: Wrap(
         spacing: AppSpaceTokens.s8,

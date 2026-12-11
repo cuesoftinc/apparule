@@ -41,8 +41,8 @@ func TestTheLiveWebhookIsPassedToTheProviderAndItsAnswerReturned(t *testing.T) {
 	}))
 	defer provider.Close()
 	waker := wake.New()
-	e.s.LiveWebhook = func(ctx context.Context, body []byte, sig string) (*wake.Answer, error) {
-		return waker.Forward(ctx, provider.URL, "/webhook", body, http.Header{"Webhook-Signature": {sig}}, 5*time.Second)
+	e.s.LiveWebhook = func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error) {
+		return waker.Forward(ctx, provider.URL, "/webhook", body, auth, 5*time.Second)
 	}
 
 	if code, _ := postWebhook(t, e.srv.URL, "time=1,sig1=good", `{"data":{"event_type":"live_input.connected"}}`); code != 204 {
@@ -70,10 +70,36 @@ func TestTheLiveWebhookWithoutAProviderOrWithADeadOne(t *testing.T) {
 	url := dead.URL
 	dead.Close()
 	waker := wake.New()
-	e.s.LiveWebhook = func(ctx context.Context, body []byte, sig string) (*wake.Answer, error) {
-		return waker.Forward(ctx, url, "/webhook", body, http.Header{"Webhook-Signature": {sig}}, time.Second)
+	e.s.LiveWebhook = func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error) {
+		return waker.Forward(ctx, url, "/webhook", body, auth, time.Second)
 	}
 	if code, _ := postWebhook(t, e.srv.URL, "time=1,sig1=x", `{}`); code != 502 {
 		t.Fatalf("an unreachable provider: %d", code)
+	}
+}
+
+// Cloudflare Notifications (live_input.connected and the rest) carry the shared secret in
+// Cf-Webhook-Auth and no Webhook-Signature: the route passes it on instead of refusing it.
+func TestTheLiveWebhookPassesCloudflareNotificationsAuthOn(t *testing.T) {
+	e := socialSetup(t)
+	var got http.Header
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer provider.Close()
+	waker := wake.New()
+	e.s.LiveWebhook = func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error) {
+		return waker.Forward(ctx, provider.URL, "/webhook", body, auth, 5*time.Second)
+	}
+	req, _ := http.NewRequest(http.MethodPost, e.srv.URL+"/webhooks/live", strings.NewReader(`{"data":{"event_type":"live_input.connected","input_id":"abc"}}`))
+	req.Header.Set("cf-webhook-auth", "shared-secret")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 204 || got.Get("Cf-Webhook-Auth") != "shared-secret" {
+		t.Fatalf("a Notifications delivery: %d, provider saw %q", res.StatusCode, got.Get("Cf-Webhook-Auth"))
 	}
 }

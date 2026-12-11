@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -200,7 +201,7 @@ class StoryViewersSheet extends ConsumerWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s16,
+                    horizontal: AppLayoutTokens.pageMargin,
                     vertical: AppSpaceTokens.s8,
                   ),
                   child: SizedBox(
@@ -216,7 +217,7 @@ class StoryViewersSheet extends ConsumerWidget {
                   child: LayoutBuilder(
                     builder: (context, box) => SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpaceTokens.s16,
+                        horizontal: AppLayoutTokens.pageMargin,
                         vertical: AppSpaceTokens.s4,
                       ),
                       child: body(box.maxHeight - AppSpaceTokens.s8),
@@ -356,7 +357,7 @@ class _ViewersCardState extends State<_ViewersCard> {
                       onVerticalDragEnd: _end,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpaceTokens.s16,
+                          horizontal: AppLayoutTokens.pageMargin,
                           vertical: AppSpaceTokens.s8,
                         ),
                         child: SizedBox(
@@ -374,9 +375,9 @@ class _ViewersCardState extends State<_ViewersCard> {
                     Flexible(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(
-                          AppSpaceTokens.s16,
+                          AppLayoutTokens.pageMargin,
                           AppSpaceTokens.s4,
-                          AppSpaceTokens.s16,
+                          AppLayoutTokens.pageMargin,
                           0,
                         ),
                         child: widget.child,

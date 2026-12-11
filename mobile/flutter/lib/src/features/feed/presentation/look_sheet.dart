@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -114,9 +115,9 @@ class _LookSheetState extends ConsumerState<LookSheet> {
       title: title,
       compactHead: true,
       bodyPadding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s6,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         0,
       ),
       child: switch (post) {

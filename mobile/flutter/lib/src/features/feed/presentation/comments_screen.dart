@@ -5,6 +5,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -116,7 +117,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     final height = card
         ? math.min<double>(553, media.size.height - keyboard - 2 * 32)
         : math.min(
-            581 + inset,
+            640 + inset,
             media.size.height -
                 keyboard -
                 media.padding.top -
@@ -175,7 +176,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                               height: card
                                   ? 1
                                   : ios
-                                  ? 29
+                                  ? 32
                                   : 48,
                               child: card
                                   ? null
@@ -201,10 +202,10 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                                     ),
                             ),
                             Container(
-                              height: 38,
+                              height: AppLayoutTokens.topBarHeight,
                               alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpaceTokens.s16,
+                                horizontal: AppLayoutTokens.pageMargin,
                               ),
                               child: Text(
                                 l10n.commentsSheetTitle,
@@ -525,11 +526,13 @@ class _CommentsSkeleton extends StatelessWidget {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s12,
+        spacing: AppSpaceTokens.s20,
         children: <Widget>[
           for (var i = 0; i < 3; i++)
             const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayoutTokens.pageMargin,
+              ),
               child: SizedBox(
                 height: 44,
                 child: Row(
