@@ -30,6 +30,8 @@ const SEEDED_ID: Record<string, string> = {
   "/dashboard/orders/[id]": "req-apr-1042",
   "/dashboard/review/[id]": "post-review-1",
   "/dashboard/studio/clients/[id]": "CLIENT",
+  "/dashboard/wholesale/orders/[id]": "ord-1",
+  "/dashboard/wholesale/samples/[id]": "smp-1",
 };
 
 // Every page.tsx under src/app/dashboard, as a route pattern.
