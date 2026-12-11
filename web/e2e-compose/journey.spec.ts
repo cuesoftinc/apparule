@@ -94,6 +94,11 @@ test.beforeAll(async ({ request }) => {
   ).toBeTruthy();
   const reset = await request.post("/api/mock/v1/testing/reset");
   expect(reset.ok(), "mock store reset").toBeTruthy();
+  // A capture needs the A-10 measurement set; a minted account has none.
+  const chosen = await call(request, "stack", "customer", "PATCH", "/me", {
+    json: { measurement_template: "women" },
+  });
+  expect(chosen.status, JSON.stringify(chosen.body)).toBe(200);
 });
 
 const divergences: string[] = [];

@@ -37,7 +37,7 @@ Four phases, each closing before the next opens (mirrors the audit ledger's
    (§5), Riverpod DI (§4), and the token theme (§7) with an en-only l10n
    re-key. Nothing user-visible changes yet.
 2. **Design/components**, one `core/ui` module per Figma C-series component
-   set (§7), golden-tested, before any screen consumes them, the same
+   set (§7), widget-tested, before any screen consumes them, the same
    build-order discipline as `web/`'s W1 stage.
 3. **Screens over seeded fakes** — every C-series screen (§5 route map)
    wired to its ViewModel and repository, backed entirely by `*Fake`
@@ -177,7 +177,6 @@ mobile/flutter/
         profile/           {presentation,domain,data}   # C9, C10, C12
         earnings/          {presentation,domain,data}   # C13, C14
   test/                       # mirrors lib/src, + helpers/
-  test_goldens/                # alchemist; shared core/ui parts only
 ```
 
 The six top-level features (`auth`, `feed`, `measurements`, `orders`,
@@ -382,8 +381,7 @@ never imported.
 parameters mirror the Figma variant axes exactly, the same rule web's
 `components/ui/*` follows for its component sets (web-implementation.md
 §1). The shared parts (button, app bar, tab bar, sheet, status pill, empty state,
-skeleton, banner) carry a small set of goldens (`alchemist` — `golden_toolkit`
-is discontinued), both themes; no screen or state has one. MI specs that apply to mobile
+skeleton, banner) have widget tests; no golden or pixel baseline exists. MI specs that apply to mobile
 (design.md §4; MI-20 haptics is mobile-only, the one MI not shared with
 web) are implemented with the shared duration/easing tokens (§2 foundations
 table, design.md §2) plus platform haptic feedback where named.
@@ -403,8 +401,7 @@ mobile CI lane today):
    `very_good_coverage`) is deferred to a later wave. Unit tests
    (`mocktail`, not `mockito`) cover ViewModels, repositories, and
    services; widget tests cover the screens that carry behaviour over their `*Fake`
-   repositories; golden tests (`alchemist`) cover the shared `core/ui` parts
-   only (§7). Every displayed price goes through
+   repositories; no golden or pixel baseline exists (§7). Every displayed price goes through
    `core/utils/money.dart` `formatMoney` and shows its currency symbol;
    `money_display_guard_test.dart` fails the build on a price written as an
    ISO code or a letter N (C60). A price shows only in the currency the
@@ -587,6 +584,5 @@ so `^0.20.2` is the widest range the SDK admits and the ledger's
 - [ ] C6 two-pose capture produces a `mediapipe_2d_v2` result with
       per-measurement confidence and per-pose first-failure QC codes,
       saving into the vault (C7)
-- [ ] The shared `core/ui` parts have goldens, both themes
 - [ ] API wiring (phase 4) changes zero ViewModel or screen code — only
       provider overrides move from `*Fake` to `*Remote`

@@ -113,10 +113,12 @@ describe("useTryOnPhoto", () => {
       fabric_id: "satin",
       colour_id: "sage",
     });
-    expect(result.current.state).toMatchObject({
-      kind: "rendering",
-      previous: { imageUrl: "https://signed.example/a.jpg" },
-    });
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: "rendering",
+        previous: { imageUrl: "https://signed.example/a.jpg" },
+      }),
+    );
   });
 
   it("asks consent on 409, then Allow saves it and renders again", async () => {

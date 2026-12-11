@@ -71,8 +71,7 @@ class ProcessingConstellation extends StatelessWidget {
               children: <Widget>[
                 const ColoredBox(color: AppFixedColors.mediaBlack),
                 if (image != null)
-                  // Paint-level opacity (not an Opacity layer) so the dim
-                  // survives alchemist's blocked-text golden pass.
+                  // Paint-level opacity (not an Opacity layer).
                   Image(
                     image: image!,
                     fit: BoxFit.cover,
