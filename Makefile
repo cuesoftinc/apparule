@@ -31,7 +31,7 @@ SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove review-account-production post-tags-backfill gen-currencies check-currencies email-header email-golden deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub runway-film landing-media-upload ankara-print \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove review-account-production post-tags-backfill garment3d-backfill gen-currencies check-currencies email-header email-golden deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub runway-film landing-media-upload ankara-print \
         test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-prod-settings test-check-prod-settings check-api-contract test-check-api-contract check-never-log test-never-log-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
@@ -115,6 +115,14 @@ review-account-production: ## Plan the store review account on production; CONFI
 
 post-tags-backfill: ## Count the posts with no tags on production (dry run); CONFIRM=production queues them for tagging (needs doppler; docs/deploy-runbook.md 10)
 	cd api/common && doppler run --project apparule --config prd -- env POST_TAGS_BACKFILL=$(if $(filter production,$(CONFIRM)),write,dry-run) go run -trimpath ./cmd/jobs post_tags_backfill
+
+GARMENT3D_ENV = $(if $(filter production,$(ENV)),prd,stg)
+GARMENT3D_PROJECT = $(if $(filter production,$(ENV)),apparule-website,sandbox-e306a)
+
+garment3d-backfill: ## Queue the 3D garment of every published photo post that has none, then publish the requests: staging by default, ENV=production CONFIRM=production for production (needs doppler and gcloud; docs/deploy-runbook.md 10)
+	@test '$(ENV)' != production -o '$(CONFIRM)' = production || { echo "garment3d-backfill: ENV=production also needs CONFIRM=production" >&2; exit 2; }
+	cd api/common && doppler run --project apparule --config $(GARMENT3D_ENV) -- go run -trimpath ./cmd/jobs garment3d_backfill
+	timeout 120 gcloud scheduler jobs run apparule-captures --project $(GARMENT3D_PROJECT) --location us-central1
 
 gen-currencies: ## Regenerate the web and Flutter currency tables and the golden cases from api/common/contract/currency/currencies.json
 	node scripts/gen-currencies.mjs
