@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import {
   MessagingRestrictedBanner,
-  RestrictedComposer,
   isMessagingRestricted,
 } from "./MessagingRestricted";
 
@@ -48,16 +47,5 @@ describe("MessagingRestrictedBanner", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Ask for Review" }));
     expect(onAsk).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("RestrictedComposer", () => {
-  it("is disabled and says why", () => {
-    render(<RestrictedComposer />);
-    expect(screen.getByTestId("restricted-composer")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    expect(screen.getByText("Messaging is restricted")).toBeInTheDocument();
   });
 });

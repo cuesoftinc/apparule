@@ -29,7 +29,7 @@ import { MenuItem, Popover } from "@/components/ui/Popover";
 import { RequestCard } from "@/components/ui/RequestCard";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { ThreadBubble } from "@/components/ui/ThreadBubble";
-import { Composer } from "@/components/dashboard/messages/Composer";
+import { Composer } from "@/components/ui/Composer";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess } from "./OrderPane";
 import { Bone } from "@/components/ui/Skeleton";
@@ -162,7 +162,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
       })}
       data-testid="order-thread-pane"
       data-drill-in=""
-      className="flex min-w-0 flex-1 flex-col pb-28 md:h-[calc(100dvh-72px)] md:min-h-0 md:pb-0 min-[880px]:h-full"
+      className="flex min-w-0 flex-1 flex-col md:h-[calc(100dvh-72px)] md:min-h-0 min-[880px]:h-full"
     >
       <header
         data-pane-header=""
@@ -345,30 +345,23 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         )}
       </div>
 
-      <div className="sticky bottom-[76px] z-10 shrink-0 bg-bg md:static">
-        {photoError ? (
-          <p role="alert" className="px-4 pt-2 text-caption text-error">
-            {photoError}
-          </p>
-        ) : null}
-        <Composer
-          label={`${t("Message")} ${counterparty}`}
-          onSend={send}
-          onPhotoRejected={setPhotoError}
-          lockedReason={
-            blocked ? t("You can’t message this account") : undefined
-          }
-          replyingTo={
-            replyTarget
-              ? {
-                  name: nameOf(replyTarget),
-                  preview: quoteFor(replyTarget).preview,
-                }
-              : null
-          }
-          onCancelReply={() => setReplyTarget(null)}
-        />
-      </div>
+      <Composer
+        placement="sticky"
+        label={`${t("Message")} ${counterparty}`}
+        onSend={send}
+        onPhotoRejected={setPhotoError}
+        error={photoError ?? undefined}
+        lockedReason={blocked ? t("You can’t message this account") : undefined}
+        replyingTo={
+          replyTarget
+            ? {
+                name: nameOf(replyTarget),
+                preview: quoteFor(replyTarget).preview,
+              }
+            : null
+        }
+        onCancelReply={() => setReplyTarget(null)}
+      />
     </section>
   );
 }

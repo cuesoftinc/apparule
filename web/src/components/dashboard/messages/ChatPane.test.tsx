@@ -142,7 +142,12 @@ describe("ChatPane", () => {
     askReview.mockResolvedValue(undefined);
     show();
     expect(screen.getByTestId("messaging-restricted")).toBeInTheDocument();
-    expect(screen.getByTestId("restricted-composer")).toBeInTheDocument();
+    expect(screen.getByTestId("restricted-composer")).toHaveAttribute(
+      "data-locked",
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Messaging is restricted" }),
+    ).toBeDisabled();
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "Ask for Review" }),

@@ -6,6 +6,7 @@
 // bright over the scrim: above it, or below it when that row would cover
 // another message (reactionBarTop). Report hands the message to the Report
 // dialog (SF1).
+import { QUICK_REACTIONS } from "@/components/ui/Composer";
 import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
@@ -14,7 +15,7 @@ import { Copy, Flag, MessageSquare, X } from "lucide-react";
 import type { ChatEntry } from "@/controllers/use-conversation";
 import { useT } from "@/i18n/I18nProvider";
 
-export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
+export { QUICK_REACTIONS };
 
 export interface MessageActionsDialogProps {
   target: { entry: ChatEntry; anchor: DOMRect } | null;

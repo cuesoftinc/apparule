@@ -28,6 +28,7 @@ import {
   Lock,
   Send,
   Shirt,
+  User,
   X,
 } from "lucide-react";
 import type { Post } from "@/models";
@@ -46,13 +47,13 @@ import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { ActionRow } from "@/components/ui/ActionRow";
 import { Avatar } from "@/components/ui/Avatar";
+import { Composer, QUICK_REACTIONS } from "@/components/ui/Composer";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { maybeFirstSaveToast } from "../first-save";
 import { useToasts } from "../toast-context";
-import { CommentComposer } from "./CommentComposer";
 import { CommentList, CommentsSkeleton } from "./CommentList";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { copyText } from "@/lib/copy-text";
@@ -330,7 +331,7 @@ export function PostDetailView({
   const [shareOpen, setShareOpen] = useState(false);
   const chat = useCreateConversation();
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const { post } = detail;
 
   if (detail.loading) {
@@ -437,14 +438,32 @@ export function PostDetailView({
   };
 
   const composer = (
-    <CommentComposer
-      me={me}
-      draft={draft}
-      onDraftChange={setDraft}
-      replyingTo={replyTo?.username ?? null}
+    <Composer
+      variant="comment"
+      value={draft}
+      onValueChange={setDraft}
+      onSend={() => void sendComment()}
+      maxLength={COMMENT_MAX}
+      label={t("Add a comment")}
+      placeholder={t("Add a comment…")}
+      sendLabel={t("Post comment")}
+      replyingTo={replyTo ? { name: `@${replyTo.username}` } : null}
       onCancelReply={() => setReplyTo(null)}
-      sendFailed={thread.sendFailed}
-      onSubmit={() => void sendComment()}
+      error={
+        thread.sendFailed
+          ? t("Couldn’t post your comment. Try again.")
+          : undefined
+      }
+      leading={
+        me?.avatar_url ? (
+          <Avatar size={32} name={me.username} src={me.avatar_url} />
+        ) : (
+          <span className="grid size-8 shrink-0 place-items-center rounded-pill border border-border bg-raised text-text-2">
+            <User size={16} aria-hidden />
+          </span>
+        )
+      }
+      reactions={QUICK_REACTIONS}
       inputRef={inputRef}
     />
   );
