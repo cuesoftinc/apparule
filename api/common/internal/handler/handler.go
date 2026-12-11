@@ -240,6 +240,12 @@ func (h *Handlers) Feed(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) Explore(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := service.ExploreFilter(q.Get("q"), q.Get("tags"), q.Get("price_band"), q.Get("max_turnaround_days"), q.Get("near_me"))
+	category, ok := service.ParseCategory(q.Get("category"))
+	if !ok {
+		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "category must be women, men, ankara, aso_oke or lagos", nil)
+		return
+	}
+	f.Category = category
 	out, err := h.S.Explore(r.Context(), principal(r), f, q.Get("cursor"), paging(r).Limit)
 	h.respond(w, r, http.StatusOK, out, err)
 }
@@ -280,6 +286,16 @@ func (h *Handlers) CreatePost(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := h.S.CreatePost(r.Context(), principal(r), in)
 	h.respond(w, r, http.StatusCreated, p, err)
+}
+
+// TagSuggestions is POST /posts/tag-suggestions: the composer's suggested category and tags.
+func (h *Handlers) TagSuggestions(w http.ResponseWriter, r *http.Request) {
+	var in service.TagSuggestionInput
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.TagSuggestions(r.Context(), principal(r), in)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 func (h *Handlers) DeletePost(w http.ResponseWriter, r *http.Request) {

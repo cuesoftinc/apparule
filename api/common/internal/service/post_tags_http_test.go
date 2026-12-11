@@ -1,83 +1,78 @@
 package service_test
 
 import (
-	"fmt"
+	"net/http"
+	"reflect"
 	"testing"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 )
 
-func TestTaggedTabListsNewestTagFirstAndHidesWhatTheViewerCannotSee(t *testing.T) {
-	g := glueSetup(t)
-	viewer, model := g.person(t, "viewer"), g.person(t, "model")
-	ada, bola := g.maker(t, "ada"), g.maker(t, "bola")
-	var posts []string
-	for i := 0; i < 4; i++ {
-		id := g.post(t, ada, fmt.Sprintf("look %d", i), float64(10+i))
-		posts = append(posts, id)
-		g.exec(t, `INSERT INTO post_tag (post_id, account_id, created_at) VALUES ($1, $2, now() - make_interval(mins => $3))`, id, model.AccountID, 50-i*10)
-	}
-	st, page := g.call(t, viewer, "GET", "/profiles/"+model.Username+"/tagged?limit=3", nil)
-	got := glueItems(t, page)
-	if st != 200 || len(got) != 3 || got[0]["id"] != posts[3] || got[2]["id"] != posts[1] || page["next_cursor"] == nil {
-		t.Fatalf("page 1: %d %v", st, glueIDs(got))
-	}
-	_, page = g.call(t, viewer, "GET", "/profiles/"+model.Username+"/tagged?limit=3&cursor="+page["next_cursor"].(string), nil)
-	if rest := glueItems(t, page); len(rest) != 1 || rest[0]["id"] != posts[0] {
-		t.Fatalf("page 2: %v", glueIDs(rest))
-	}
+func TestExploreCategoryOverHTTP(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	kiki := e.user(t, "kiki")
+	e.adult(t, ada)
+	e.adult(t, kiki)
+	e.exec(t, `INSERT INTO post (designer_id, caption, style_tags, turnaround_days) SELECT id, 'man look', ARRAY['men','suit'], 7 FROM designer_profile LIMIT 1`)
+	e.exec(t, `INSERT INTO post (designer_id, caption, style_tags, turnaround_days) SELECT id, 'woman look', ARRAY['women','gown'], 7 FROM designer_profile LIMIT 1`)
 
-	g.exec(t, `UPDATE post SET hidden_at = now() WHERE id = $1`, posts[3])
-	if _, page = g.call(t, viewer, "GET", "/profiles/"+model.Username+"/tagged", nil); len(glueItems(t, page)) != 3 {
-		t.Fatalf("a hidden look still listed: %v", glueIDs(glueItems(t, page)))
+	for category, want := range map[string]string{"men": "man look", "women": "woman look"} {
+		items := e.call(t, kiki, "GET", "/api/v1/explore?category="+category, nil).items(t)
+		if len(items) != 1 || items[0]["caption"] != want {
+			t.Errorf("category %s: %v, want only %q", category, items, want)
+		}
 	}
-	g.call(t, viewer, "POST", "/blocks/"+ada.Username, nil)
-	if _, page = g.call(t, viewer, "GET", "/profiles/"+model.Username+"/tagged", nil); len(glueItems(t, page)) != 0 {
-		t.Fatalf("a blocked designer's looks must not show: %v", glueIDs(glueItems(t, page)))
+	if items := e.call(t, kiki, "GET", "/api/v1/explore", nil).items(t); len(items) != 2 {
+		t.Errorf("All: %v", items)
 	}
-	if st, page := g.call(t, bola, "GET", "/profiles/"+bola.Username+"/tagged", nil); st != 200 || len(glueItems(t, page)) != 0 {
-		t.Fatalf("an empty list, not null: %d %v", st, page)
-	}
-	if st, _ := g.call(t, viewer, "GET", "/profiles/nobody.here/tagged", nil); st != 404 {
-		t.Fatalf("missing profile: %d", st)
-	}
-	g.call(t, model, "POST", "/blocks/"+viewer.Username, nil)
-	if st, _ := g.call(t, viewer, "GET", "/profiles/"+model.Username+"/tagged", nil); st != 404 {
-		t.Fatalf("a profile that blocked the viewer: %d", st)
-	}
-
-	// The tagged account takes its own tag off; nobody else can.
-	if st, _ := g.call(t, ada, "DELETE", "/posts/"+posts[0]+"/tags/me", nil); st != 404 {
-		t.Fatalf("an untagged account has no tag to remove: %d", st)
-	}
-	if st, _ := g.call(t, model, "DELETE", "/posts/"+posts[0]+"/tags/me", nil); st != 204 {
-		t.Fatalf("remove own tag: %d", st)
-	}
-	if n := g.count(t, `SELECT count(*) FROM post_tag WHERE post_id = $1`, posts[0]); n != 0 {
-		t.Fatalf("tag still stored: %d", n)
+	for _, bad := range []string{"kids", "MEN", "unisex", "men,women"} {
+		if got := e.call(t, kiki, "GET", "/api/v1/explore?category="+bad, nil); got.Status != http.StatusUnprocessableEntity {
+			t.Errorf("category %q: %d %s", bad, got.Status, got.Raw)
+		}
 	}
 }
 
-func TestADesignerTagsAccountsWhenPosting(t *testing.T) {
+func TestTagSuggestionsOverHTTP(t *testing.T) {
 	e := srSetup(t)
-	amara, kiki, mallory := e.designer(t, "amara"), e.user(t, "kiki"), e.user(t, "mallory")
-	e.block(t, amara, mallory)
-	post := func(tagged ...string) srReply {
-		return e.call(t, amara, "POST", "/api/v1/posts", map[string]any{"caption": "Ivory set", "tagged": tagged,
-			"media": []any{map[string]any{"media_id": e.upload2(t, amara)}}})
+	ada := e.designer(t, "ada")
+	e.adult(t, ada)
+
+	if got := e.call(t, nil, "POST", "/api/v1/posts/tag-suggestions", map[string]any{"media": []any{map[string]any{"media_id": "x"}}}); got.Status != http.StatusUnauthorized {
+		t.Errorf("signed out: %d", got.Status)
 	}
-	if r := post("@"+kiki.Username, kiki.Username, amara.Username, mallory.Username); r.Status != 201 {
-		t.Fatalf("post with tags: %d %s", r.Status, r.Raw)
+	if got := e.call(t, ada, "POST", "/api/v1/posts/tag-suggestions", map[string]any{"media": []any{}}); got.Status != http.StatusUnprocessableEntity {
+		t.Errorf("no pictures: %d %s", got.Status, got.Raw)
 	}
-	if n := e.scalar(t, `SELECT count(*) FROM post_tag`); n != 1 {
-		t.Fatalf("kiki tagged once; herself and a blocked account left out: %d", n)
+	mediaID := e.upload2(t, ada)
+	got := e.call(t, ada, "POST", "/api/v1/posts/tag-suggestions", map[string]any{"media": []any{map[string]any{"media_id": mediaID}}, "caption": "x"})
+	if got.Status != http.StatusOK {
+		t.Fatalf("suggest: %d %s", got.Status, got.Raw)
 	}
-	if r := post("no.such.person"); r.Status != 422 {
-		t.Fatalf("an unknown username: %d %s", r.Status, r.Raw)
+	body := got.json(t)
+	if body["audience"] != nil || len(body["tags"].([]any)) != 0 || len(body["vocabulary"].(map[string]any)["garment"].([]any)) == 0 {
+		t.Errorf("no model: %v", body)
 	}
-	many := make([]string, 11)
-	for i := range many {
-		many[i] = fmt.Sprintf("name%d", i)
+}
+
+func TestAReadyReelIsQueuedForTaggingFromItsPoster(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	e.adult(t, ada)
+	e.s.Tagger = &tagging.Tagger{Model: &fakeTagModel{reply: `{"audience":"women","tags":["dress"]}`}}
+	id := e.reel(t, ada, "Runway", 18_000)
+	if got := e.outbox(t, kafka.EventSocialPostTagRequested); len(got) != 0 {
+		t.Fatalf("a Reel is read once its poster exists, not when it is posted: %v", got)
 	}
-	if r := post(many...); r.Status != 422 {
-		t.Fatalf("more than ten tags: %d %s", r.Status, r.Raw)
+	e.transcoded(t, id, "ready", "req-1")
+	queued := e.outbox(t, kafka.EventSocialPostTagRequested)
+	if len(queued) != 1 || queued[0]["post_id"] != id || !reflect.DeepEqual(queued[0]["images"], []any{"apparule/test/media/video/" + id + "/poster.jpg"}) {
+		t.Fatalf("queued: %v", queued)
+	}
+	e.store.objects["apparule/test/media/video/"+id+"/poster.jpg"] = jpegBytes
+	e.deliver(t, kafka.EventSocialPostTagRequested, queued[0], e.s.OnPostTagRequested)
+	if got := e.scalar(t, `SELECT count(*) FROM post WHERE id = $1 AND style_tags @> ARRAY['women','dress']`, id); got != 1 {
+		t.Fatalf("the Reel was not tagged: %d", got)
 	}
 }

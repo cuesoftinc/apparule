@@ -306,6 +306,7 @@ func FeedIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string
 type ExploreFilter struct {
 	Q                 string
 	Tags              []string
+	Category          string // women, men, ankara, aso_oke or lagos; empty is All (R120)
 	PriceBand         string
 	MaxTurnaroundDays int
 	NearMe            bool
@@ -343,6 +344,12 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 	}
 	if len(f.Tags) > 0 {
 		add(`p.style_tags && ?`, f.Tags)
+	}
+	if cond := categoryCondition(f.Category, func(v any) string {
+		args = append(args, v)
+		return "$" + itoa(len(args))
+	}); cond != "" {
+		where = append(where, cond)
 	}
 	if cond := priceBandCondition(f.PriceBand); cond != "" {
 		where = append(where, cond)
@@ -390,6 +397,8 @@ type NewPost struct {
 	BasePriceCents *int64
 	Currency       string // empty: none (the post has no price)
 	TurnaroundDays int
+	// TagRequested is set when the post's tagging is queued in the same transaction.
+	TagRequested bool
 }
 
 type NewPostMedia struct {
@@ -407,9 +416,9 @@ func InsertPost(ctx context.Context, tx pgx.Tx, p NewPost, media []NewPostMedia)
 	if p.StyleTags == nil {
 		p.StyleTags = []string{}
 	}
-	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days, currency)
-		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, nullif($7, '')) RETURNING id`,
-		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID, p.Currency).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days, currency, tag_requested_at)
+		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, nullif($7, ''), CASE WHEN $8 THEN now() END) RETURNING id`,
+		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID, p.Currency, p.TagRequested).Scan(&id)
 	if err != nil {
 		return "", err
 	}

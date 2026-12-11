@@ -303,6 +303,8 @@ func TestTheDispatcherRoutesEventsToTheirConsumers(t *testing.T) {
 		// The try on worker sleeps between requests: its requests wake it, and nothing else does.
 		kafka.EventTryOnRenderRequested:  "http://tryon.invalid",
 		kafka.EventTryOnGarmentRequested: "http://tryon.invalid",
+		// Common's own consumer takes post tagging requests in the same settle: no service is woken for them.
+		kafka.EventSocialPostTagRequested: "",
 	} {
 		if got := b.dispatcher.BaseFor(event); got != want {
 			t.Errorf("BaseFor(%q) = %q; want %q", event, got, want)

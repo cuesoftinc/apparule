@@ -35,8 +35,22 @@ const defaultTimeout = 45 * time.Second
 
 // Tag returns what the model read; the zero Result when it cannot say.
 func (t *Tagger) Tag(ctx context.Context, pictures []Picture, caption string) Result {
-	if t == nil || t.Model == nil || len(pictures) == 0 {
+	r, err := t.Read(ctx, pictures, caption)
+	if err != nil {
+		slog.WarnContext(ctx, "post tagging failed; the post keeps its own tags", "step", "tagging", "error", err)
 		return Result{}
+	}
+	return r
+}
+
+// ErrOff is no model, or nothing to read.
+var ErrOff = errors.New("tagging is off or has no picture")
+
+// Read is Tag with the reason it could not say: a caller that can try again
+// later does so on an error.
+func (t *Tagger) Read(ctx context.Context, pictures []Picture, caption string) (Result, error) {
+	if t == nil || t.Model == nil || len(pictures) == 0 {
+		return Result{}, ErrOff
 	}
 	timeout := t.Timeout
 	if timeout <= 0 {
@@ -46,15 +60,9 @@ func (t *Tagger) Tag(ctx context.Context, pictures []Picture, caption string) Re
 	defer cancel()
 	text, err := t.Model.Read(ctx, Prompt(caption), pictures)
 	if err != nil {
-		slog.WarnContext(ctx, "post tagging failed; the post keeps its own tags", "step", "tagging", "error", err)
-		return Result{}
+		return Result{}, err
 	}
-	r, err := Parse(text)
-	if err != nil {
-		slog.WarnContext(ctx, "post tagging answer not usable; the post keeps its own tags", "step", "tagging", "error", err)
-		return Result{}
-	}
-	return r
+	return Parse(text)
 }
 
 // Schema is the JSON schema the model's answer must match.

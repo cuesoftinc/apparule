@@ -21,6 +21,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
+	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
 	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
@@ -70,6 +71,9 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		AccountNumber: cfg.Shipping.AccountNumber, BaseURL: cfg.Shipping.BaseURL, WebhookSecret: cfg.Shipping.WebhookSecret})
 	if u, ok := services.Shipping.(shipping.Unverified); ok && u.Unverified() {
 		slog.Warn("the shipping carrier adapter has not been run against the live carrier", "step", "startup", "carrier", cfg.Shipping.Carrier)
+	}
+	if cfg.Tagging.Enabled() {
+		services.Tagger = &tagging.Tagger{Model: tagging.NewClaude(cfg.Tagging.APIKey, cfg.Tagging.Model, "", nil)}
 	}
 	if cfg.TryOn.URL != "" {
 		services.TryOnFitter = tryon.NewAuthenticated(cfg.TryOn.URL)

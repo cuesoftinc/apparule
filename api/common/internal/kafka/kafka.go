@@ -57,6 +57,9 @@ const (
 	// Try On pictures (R59): one photo-realistic render of a shopper in a look.
 	EventTryOnRenderRequested = "apparule.tryon.render_requested"
 	EventTryOnRenderResult    = "apparule.tryon.render_result"
+
+	// Post categories (R120): common reads a published post's pictures into tags itself.
+	EventSocialPostTagRequested = "apparule.social.post_tag_requested"
 )
 
 // Topics are the lanes of the CueLABS shared message bus, which every
@@ -98,6 +101,8 @@ var TopicFor = map[string]string{
 
 	EventTryOnRenderRequested: TopicRequests,
 	EventTryOnRenderResult:    TopicResults,
+
+	EventSocialPostTagRequested: TopicRequests,
 }
 
 // Producers send envelopeVersion; consumers accept supportedMajor only.

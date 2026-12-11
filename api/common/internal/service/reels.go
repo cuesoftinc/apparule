@@ -516,7 +516,18 @@ func (s *Services) OnTranscodeResult(ctx context.Context, raw json.RawMessage) e
 			code := "transcode_failed"
 			return repository.FinishTranscode(ctx, tx, job, false, msg.ProviderJob, nil, nil, nil, &code)
 		}
-		return repository.FinishTranscode(ctx, tx, job, msg.State == "ready", msg.ProviderJob, msg.HLSPrefix, poster, msg.DurationMS, msg.ErrorCode)
+		if err := repository.FinishTranscode(ctx, tx, job, msg.State == "ready", msg.ProviderJob, msg.HLSPrefix, poster, msg.DurationMS, msg.ErrorCode); err != nil {
+			return err
+		}
+		if msg.State == "ready" && poster != nil {
+			// The Reel's poster is the picture the tagger reads.
+			caption, err := repository.PostCaption(ctx, tx, job.PostID)
+			if err != nil {
+				return err
+			}
+			return s.queuePostTags(ctx, tx, job.PostID, caption, []string{*poster})
+		}
+		return nil
 	})
 }
 

@@ -23,6 +23,10 @@ func (a *App) Consumers() (map[string]map[string]kafka.Handler, map[string]kafka
 			kafka.EventTryOnRenderResult:    s.OnTryOnRenderResult,
 		},
 	}
+	// Common consumes its own post-tagging requests: the model call runs outside the publish.
+	consumers[kafka.TopicRequests] = map[string]kafka.Handler{
+		kafka.EventSocialPostTagRequested: s.OnPostTagRequested,
+	}
 	failures := map[string]kafka.Failure{
 		kafka.EventCaptureUploaded: s.OnCaptureUploadedFailed,
 		kafka.EventCaptureMeasured: s.OnCaptureMeasuredFailed,
@@ -31,6 +35,8 @@ func (a *App) Consumers() (map[string]map[string]kafka.Handler, map[string]kafka
 		kafka.EventMediaTranscodeResult: s.OnTranscodeResultFailed,
 		kafka.EventTryOnGarmentResult:   s.OnGarmentResultFailed,
 		kafka.EventTryOnRenderResult:    s.OnTryOnRenderResultFailed,
+
+		kafka.EventSocialPostTagRequested: s.OnPostTagRequestedFailed,
 	}
 	return consumers, failures
 }
