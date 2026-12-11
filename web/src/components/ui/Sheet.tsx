@@ -42,6 +42,12 @@ export interface SheetProps {
    * every width. `filters` is the 520px Filters card with 16px edges.
    */
   size?: SheetSize;
+  /** Under 744 the centred card is the whole screen (a form with a foot). */
+  fullOnPhone?: boolean;
+  /** From 744 the card keeps one height whatever its content, which scrolls. */
+  fixedHeight?: boolean;
+  /** Held under the scrolling content in its own row. */
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }
@@ -64,6 +70,9 @@ export function Sheet({
   onBack,
   stepper,
   size = "default",
+  fullOnPhone = false,
+  fixedHeight = false,
+  footer,
   children,
   className,
 }: SheetProps) {
@@ -76,6 +85,7 @@ export function Sheet({
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const compact = size === "compact";
   const card = centered || compact;
+  const fullPhone = card && fullOnPhone;
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -102,24 +112,32 @@ export function Sheet({
           }}
           className={clsx(
             // z-40 sheet/modal layer; bottom sheet <md, centered modal ≥md
-            "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
-            card
+            "fixed z-40 flex flex-col overflow-hidden bg-bg-elev",
+            fullPhone ? "md:max-h-[85vh]" : "max-h-[85vh]",
+            card && !fullPhone && fixedHeight && "md:h-[min(44rem,85vh)]",
+            fullPhone
               ? [
-                  "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2",
-                  compact
-                    ? "w-[calc(100vw-32px)] rounded-2xl shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
-                    : size === "filters"
-                      ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
-                      : "w-[calc(100vw-48px)] rounded-card shadow-lg",
-                  size === "narrow"
-                    ? "md:w-[480px]"
-                    : !compact && size !== "filters" && "md:w-[560px]",
+                  "inset-0 h-dvh w-full",
+                  "md:inset-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[560px] md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                  fixedHeight ? "md:h-[min(44rem,85vh)]" : "md:h-auto",
                 ]
-              : [
-                  "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
-                  "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
-                  SIZE_CLASSES[size],
-                ],
+              : card
+                ? [
+                    "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2",
+                    compact
+                      ? "w-[calc(100vw-32px)] rounded-2xl shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
+                      : size === "filters"
+                        ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
+                        : "w-[calc(100vw-48px)] rounded-card shadow-lg",
+                    size === "narrow"
+                      ? "md:w-[480px]"
+                      : !compact && size !== "filters" && "md:w-[560px]",
+                  ]
+                : [
+                    "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
+                    "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                    SIZE_CLASSES[size],
+                  ],
             className,
           )}
         >
@@ -135,6 +153,7 @@ export function Sheet({
               compact ? "h-16 gap-2 ps-4 pe-3" : "gap-3 py-3",
               card ? "border-b border-border" : "px-4",
               card && !compact && "px-5",
+              fullPhone && "max-md:pt-[max(0.75rem,env(safe-area-inset-top))]",
             )}
           >
             {onBack ? (
@@ -174,12 +193,17 @@ export function Sheet({
           {stepper ? <StepperHeader stepper={stepper} /> : null}
           <div
             className={clsx(
-              "overflow-y-auto",
+              "min-h-0 flex-1 overflow-y-auto",
               card ? (compact ? "" : "px-5 pb-5 pt-1") : "p-4",
             )}
           >
             {children}
           </div>
+          {footer ? (
+            <div className="shrink-0 border-t border-border bg-bg-elev px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+              {footer}
+            </div>
+          ) : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

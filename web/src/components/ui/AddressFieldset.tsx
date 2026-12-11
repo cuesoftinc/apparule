@@ -176,6 +176,7 @@ export function AddressFieldset({
       </FormRow>
       <FormRow label={tNow("Country")} required={context === "delivery"}>
         <Select
+          searchable
           aria-label={t("Country")}
           options={countryOptions(countries, value.country)}
           value={value.country || undefined}
@@ -186,7 +187,11 @@ export function AddressFieldset({
         />
       </FormRow>
       {context === "delivery" ? (
-        <FormRow label={tNow("Postal code")} htmlFor={fieldId("postal")}>
+        <FormRow
+          label={tNow("Postal code")}
+          htmlFor={fieldId("postal")}
+          required
+        >
           <Input
             id={fieldId("postal")}
             value={value.postal_code ?? ""}

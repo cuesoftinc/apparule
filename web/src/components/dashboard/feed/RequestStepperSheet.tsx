@@ -31,6 +31,8 @@ import {
   minorToInput,
 } from "@/lib/format";
 import { choiceLine } from "@/lib/order-choice";
+import { regionName } from "@/models/entities/reference";
+import { lookName } from "@/components/dashboard/try-on/look-name";
 import {
   useRequestStepper,
   type StepperDetails,
@@ -168,6 +170,35 @@ export function RequestStepperSheet({
     value: StepperDetails[K],
   ) => setDetails({ ...details, [key]: value });
   const duplicate = failure?.code === "duplicate_request";
+  const footer = createdOrder ? undefined : duplicate ? (
+    <Button
+      kind="primary"
+      className="w-full"
+      onClick={() => router.push("/dashboard/orders")}
+    >
+      {t("View Orders")}
+    </Button>
+  ) : step < 2 ? (
+    <Button
+      kind={canContinue ? "primary" : "secondary"}
+      className="w-full"
+      disabled={!canContinue}
+      onClick={next}
+    >
+      {t("Continue")}
+    </Button>
+  ) : (
+    <Button
+      kind={submitting ? "secondary" : "primary"}
+      className="w-full"
+      loading={false}
+      disabled={submitting}
+      onClick={() => void submit()}
+      data-testid="stepper-submit"
+    >
+      {submitting ? t("Submitting…") : t("Submit Request")}
+    </Button>
+  );
 
   return (
     <Sheet
@@ -175,6 +206,9 @@ export function RequestStepperSheet({
       onOpenChange={close}
       title={createdOrder ? t("Request Sent") : t("Request This Outfit")}
       centered
+      fullOnPhone
+      fixedHeight
+      footer={footer}
       onBack={!createdOrder && step > 0 ? back : undefined}
       stepper={
         createdOrder
@@ -335,7 +369,7 @@ export function RequestStepperSheet({
               <div className="-mx-4 flex flex-col">
                 <SettingsRow
                   icon={Shirt}
-                  title={post.caption.split(" — ")[0]!}
+                  title={lookName(post.caption)}
                   subtitle={`${post.designer.username}${
                     post.base_price_cents !== null
                       ? ` · ${formatMoney(post.base_price_cents, post.currency)}`
@@ -386,7 +420,15 @@ export function RequestStepperSheet({
                 <SettingsRow
                   icon={MapPin}
                   title={details.delivery.recipient_name ?? ""}
-                  subtitle={[details.delivery.line1, details.delivery.city]
+                  subtitle={[
+                    details.delivery.line1,
+                    details.delivery.city,
+                    details.delivery.state,
+                    details.delivery.postal_code,
+                    details.delivery.country
+                      ? regionName(details.delivery.country)
+                      : null,
+                  ]
                     .filter(Boolean)
                     .join(", ")}
                 />
@@ -425,38 +467,6 @@ export function RequestStepperSheet({
               </p>
             </div>
           ) : null}
-
-          <footer className="sticky bottom-0 bg-bg-elev pb-2 pt-3">
-            {duplicate ? (
-              <Button
-                kind="primary"
-                className="w-full"
-                onClick={() => router.push("/dashboard/orders")}
-              >
-                {t("View Orders")}
-              </Button>
-            ) : step < 2 ? (
-              <Button
-                kind={canContinue ? "primary" : "secondary"}
-                className="w-full"
-                disabled={!canContinue}
-                onClick={next}
-              >
-                {t("Continue")}
-              </Button>
-            ) : (
-              <Button
-                kind={submitting ? "secondary" : "primary"}
-                className="w-full"
-                loading={false}
-                disabled={submitting}
-                onClick={() => void submit()}
-                data-testid="stepper-submit"
-              >
-                {submitting ? t("Submitting…") : t("Submit Request")}
-              </Button>
-            )}
-          </footer>
         </div>
       )}
     </Sheet>

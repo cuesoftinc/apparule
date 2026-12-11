@@ -30,6 +30,7 @@ import {
   TryOnNoticeCard,
   type TryOnNoticeAction,
 } from "./TryOnNotice";
+import { lookName } from "./look-name";
 import { TryOnPhoto } from "./TryOnPhoto";
 import { TryOnSkeleton, TryOnStageSkeleton } from "./TryOnSkeleton";
 import { tNow, N_ } from "@/i18n/marker";
@@ -130,7 +131,7 @@ export function TryOnView({ postId }: { postId: string }) {
       <>
         <div data-slot="title" className="flex flex-col gap-1">
           <h2 className="font-display text-title font-bold text-text">
-            {look.title || post.caption}
+            {lookName(look.title || post.caption)}
           </h2>
           <p className="text-body text-text-2">
             {[

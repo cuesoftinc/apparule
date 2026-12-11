@@ -1,4 +1,5 @@
 import { activeLocale } from "@/i18n/active";
+import { compareNames } from "@/lib/search-options";
 // Reference data (api.md §2.12): every country the API knows, with the
 // currency each uses.
 
@@ -32,21 +33,41 @@ export function currencyOfCountry(
   return countryOf(countries, code)?.currency || null;
 }
 
+/** Codes CLDR names that are not countries: the UN, the EU and the Eurozone, and ISO's reserved island codes. */
+const NOT_COUNTRIES = new Set([
+  "UN",
+  "EU",
+  "EZ",
+  "AC",
+  "CP",
+  "DG",
+  "EA",
+  "IC",
+  "TA",
+]);
+
 /**
- * Select options for [countries], by name. A [current] code the list does not
+ * Select options for [countries], alphabetical by name (punctuation
+ * ignored), each also found by its code. A [current] code the list does not
  * carry yet (still loading, or unknown to it) stays an option under its own
  * name, so a saved country always reads as itself.
  */
 export function countryOptions(
   countries: readonly Country[] | null | undefined,
   current?: string | null,
-): { value: string; label: string }[] {
+): { value: string; label: string; keywords: string }[] {
+  const byName = compareNames(activeLocale());
   const options = (countries ?? [])
-    .map((c) => ({ value: c.code, label: regionName(c.code) }))
-    .sort((a, b) => a.label.localeCompare(b.label, activeLocale()));
+    .filter((c) => !NOT_COUNTRIES.has(c.code.toUpperCase()))
+    .map((c) => ({
+      value: c.code,
+      label: regionName(c.code),
+      keywords: c.code,
+    }))
+    .sort((a, b) => byName(a.label, b.label));
   const code = (current ?? "").trim().toUpperCase();
   if (code && !options.some((o) => o.value === code)) {
-    options.unshift({ value: code, label: regionName(code) });
+    options.unshift({ value: code, label: regionName(code), keywords: code });
   }
   return options;
 }

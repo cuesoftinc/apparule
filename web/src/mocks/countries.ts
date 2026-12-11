@@ -1,5 +1,6 @@
 // TEST_MODE stand-in for GET /countries: a spread of countries and their
 // currencies, by name (the real list is every country CLDR names).
+import { compareNames } from "@/lib/search-options";
 import type { Country } from "@/models/entities/reference";
 
 const CODES: [string, string][] = [
@@ -26,4 +27,4 @@ export const MOCK_COUNTRIES: Country[] = CODES.map(([code, currency]) => ({
   code,
   name: names.of(code) ?? code,
   currency,
-})).sort((a, b) => a.name.localeCompare(b.name));
+})).sort((a, b) => compareNames("en")(a.name, b.name));

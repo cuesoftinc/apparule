@@ -399,6 +399,7 @@ export function ComposerView() {
             {needsCountry ? (
               <div className="flex flex-col gap-1">
                 <Select
+                  searchable
                   aria-label={t("Country")}
                   options={countryOptions(countries, ownCountry)}
                   value={ownCountry || undefined}

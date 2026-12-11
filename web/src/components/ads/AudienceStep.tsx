@@ -136,6 +136,7 @@ export function AudienceStep() {
         <div className="mt-3 grid grid-cols-2 gap-x-1">
           <FormRow label={t("Location")}>
             <Select
+              searchable
               aria-label={t("Location")}
               options={[
                 { value: EVERYWHERE, label: N_("Everywhere") },
