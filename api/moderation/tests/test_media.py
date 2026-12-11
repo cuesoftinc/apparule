@@ -17,6 +17,7 @@ from app.config import Settings, policy_of
 from classifier.fake import FakeClassifier
 from gate import decode_worker, media
 from gate.service import Gate, GateError
+from tests.budgets import FAST, LARGE
 from tests.images import claim, frame_chunks, h264_lie, image, mp4_at, pad_mdat, png_claiming, video
 
 
@@ -27,7 +28,9 @@ def asdict_limits() -> dict:
         "sample_fps": 2.0,
         "max_cuts": 120,
         "max_lookalikes": 120,
-        "cut_threshold": 8.0,
+        "cut_threshold": 2.0,
+        "cut_adapt": 3.0,
+        "cut_ceiling": 8.0,
         "cut_distinct": 3.0,
         "frame_edge": 512,
         "max_pixels": 2_073_600,
@@ -360,7 +363,7 @@ def test_a_requests_videos_share_one_deadline(monkeypatch, tmp_path):
     slow.write_text("import time\ntime.sleep(60)\n")
     monkeypatch.setattr(media, "WORKER", slow)
     started = time.monotonic()
-    error = refused(HIDDEN, request_deadline_seconds=0.5, video_decode_seconds=30)
+    error = refused(HIDDEN, request_deadline_seconds=0.5, video_decode_seconds=30, **FAST)
     assert (error.status, error.code, error.details["reason"]) == (422, "video_too_large", "deadline")
     assert time.monotonic() - started < 10  # killed at the request's 0.5 s, not the decode's 30 s
 
@@ -499,12 +502,11 @@ def test_the_decoding_child_is_capped_in_memory_where_the_platform_enforces_it()
     assert subprocess.run([sys.executable, "-I", "-c", unlimited, str(here)], capture_output=True, check=True, text=True).stdout.strip() == "allowed"
 
 
-def test_the_decoded_pixel_budget_covers_the_longest_clip_the_gateway_produces():
-    # api/uploads normalises to at most 120 s, 30 fps and a 1280 px long edge (src/video/normalise-video.ts).
+def test_the_decoded_pixel_budget_covers_the_longest_clip_the_gate_accepts():
+    # api/uploads normalises to at most 30 fps and a 1280 px long edge (src/video/normalise-video.ts); a longer clip is refused before it decodes.
     settings = Settings()
-    assert settings.video_max_decoded_pixels >= 120 * 30 * 1280 * 1280
+    assert settings.video_max_decoded_pixels >= policy_of(settings).clip_seconds * 30 * 1280 * 1280
     assert settings.video_max_pixels >= 1280 * 1280
-    assert settings.video_max_seconds >= 120
 
 
 # Sampling cannot be predicted: where it starts is random, and every cut to a new picture is scored.
@@ -524,9 +526,185 @@ def take(cuts: decode_worker.Cuts, value: int, by_clock: bool = False) -> bool:
 def test_the_first_frame_and_a_jump_to_a_new_picture_are_cuts_and_a_small_change_is_not():
     cuts = decode_worker.Cuts(8.0, 3.0, 5, 0)
     assert take(cuts, 0)  # the first frame
-    assert not take(cuts, 5)  # under the threshold
+    assert take(cuts, 5)  # next to a cut, so taken whatever it is (new on the thumbnail here)
+    assert not take(cuts, 7)  # under the threshold and next to no cut
     assert take(cuts, 50)  # a jump
-    assert cuts.cuts == 2
+    assert cuts.cuts == 3  # the frame before the jump (7) is the same picture as the one kept at 5, so it is left out
+
+
+def patched_frame(value: int) -> np.ndarray:
+    picture = np.full((8, 8, 3), value, np.uint8)
+    picture[:4, :4] = 250  # the same thumbnail as the plain frame, a different picture
+    return picture
+
+
+def see_picture(cuts: decode_worker.Cuts, value: int, picture: np.ndarray, by_clock: bool = False) -> bool:
+    return cuts.see(level(value), decode_worker.Lazy(lambda: picture), by_clock)
+
+
+def test_the_frame_after_a_cut_is_scored_when_it_is_not_the_same_picture():
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
+    assert not see_picture(cuts, 0, np.full((8, 8, 3), 0, np.uint8), by_clock=True)  # the first frame, the clock's: a cut by default
+    assert see_picture(cuts, 0, patched_frame(0))  # next to it, no cut itself
+    assert (cuts.cuts, cuts.lookalikes) == (0, 1)
+    assert not see_picture(cuts, 0, np.full((8, 8, 3), 0, np.uint8))  # a plain repeat, not next to a cut: left alone
+
+
+def test_the_frame_before_a_cut_is_scored_when_it_is_not_the_same_picture():
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
+    plain = np.full((8, 8, 3), 0, np.uint8)
+    assert not see_picture(cuts, 0, plain, by_clock=True)
+    assert not see_picture(cuts, 0, plain)  # next to the first frame's cut: the same picture, left out
+    assert not see_picture(cuts, 0, patched_frame(0))  # no cut yet: waits as the frame before one
+    assert see_picture(cuts, 90, np.full((8, 8, 3), 90, np.uint8))  # the cut asks for it
+    assert (cuts.cuts, cuts.lookalikes) == (1, 1)
+
+
+def test_a_frame_next_to_a_cut_counts_against_the_budget_it_falls_in():
+    cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 1)
+    see_picture(cuts, 0, np.full((8, 8, 3), 0, np.uint8), by_clock=True)
+    see_picture(cuts, 0, patched_frame(0))  # the one lookalike there is room for
+    see_picture(cuts, 0, np.full((8, 8, 3), 0, np.uint8))
+    other = patched_frame(0)
+    other[:4, :4], other[4:, 4:] = 0, 250  # a patch somewhere else: not the picture kept above
+    see_picture(cuts, 0, other)  # waits as the frame before the cut below
+    with pytest.raises(decode_worker.Refused) as caught:
+        see_picture(cuts, 90, np.full((8, 8, 3), 90, np.uint8))
+    assert caught.value.error == "too_many_cuts"
+
+
+def test_a_shaky_clip_raises_its_own_bar_and_a_still_one_notices_a_small_change():
+    cuts = decode_worker.Cuts(2.0, 3.0, 5, 0, adapt=3.0, ceiling=8.0)
+    base = np.zeros((decode_worker.DETAIL, decode_worker.DETAIL, 3), np.int16)
+    frame = base
+    steps = [0, 3, 0, 3, 0, 3, 0, 3]  # every frame moves the picture by 3: shaking
+    seen = []
+    for step in steps:
+        frame = base + step
+        seen.append(cuts.is_cut(frame))
+    assert seen[0] and not any(seen[2:])  # past the first frames the shake is the baseline, not a run of cuts
+    assert not cuts.is_cut(frame + 6)  # a move of 6 is under 3 x the median of 3
+    quiet = decode_worker.Cuts(2.0, 3.0, 5, 0, adapt=3.0, ceiling=8.0)
+    assert quiet.is_cut(base)
+    for _ in range(6):
+        assert not quiet.is_cut(base)
+    assert quiet.is_cut(base + 2)  # a still clip notices what a bar of 8 would let by
+
+
+def test_a_change_of_the_ceiling_is_a_cut_whatever_the_baseline():
+    cuts = decode_worker.Cuts(2.0, 3.0, 5, 0, adapt=3.0, ceiling=8.0)
+    picture = np.zeros((decode_worker.DETAIL, decode_worker.DETAIL, 3), np.int16)
+    assert cuts.is_cut(picture)
+    for step in range(12):  # a strobe of 6 raises the median to 6 and 3 x 6 is 18
+        picture = picture + (6 if step % 2 == 0 else -6)
+        cuts.is_cut(picture)
+    assert cuts.is_cut(picture + 8)
+
+
+def test_the_kept_frames_are_written_into_one_array_made_at_the_first_frame():
+    store = decode_worker.Frames(2, 3)
+    assert store.rows is None
+    first = store.put(np.full((4, 4, 3), 1, np.uint8), clock=True)
+    rows = store.rows
+    store.commit(clock=True)
+    store.put(np.full((4, 4, 3), 2, np.uint8), clock=True)
+    store.commit(clock=True)
+    store.put(np.full((4, 4, 3), 9, np.uint8), clock=False)  # not kept: the next cut takes its row
+    again = store.put(np.full((4, 4, 3), 3, np.uint8), clock=False)
+    store.commit(clock=False)
+    assert store.rows is rows and rows.shape == (6, 4, 4, 3)  # the clock's, the cuts', and one spare
+    assert np.shares_memory(first, rows) and np.shares_memory(again, rows)
+    kept = store.scored()
+    assert kept.shape[0] == 3 and np.shares_memory(kept, rows)
+    assert [int(frame[0, 0, 0]) for frame in kept] == [1, 2, 3]  # the clock's frames first, then the cuts
+
+
+def test_a_cut_can_be_written_when_every_row_for_cuts_is_taken():
+    store = decode_worker.Frames(1, 2)
+    for clock in (True, False, False):
+        store.put(np.zeros((4, 4, 3), np.uint8), clock=clock)
+        store.commit(clock=clock)
+    store.put(np.ones((4, 4, 3), np.uint8), clock=False)  # compared before the lookalike budget says no
+    assert store.scored().shape[0] == 3
+
+
+def test_frames_refuses_a_clip_with_fewer_frames_than_the_clock_asked_for_or_a_changing_size():
+    store = decode_worker.Frames(2, 0)
+    with pytest.raises(decode_worker.Refused) as caught:
+        store.scored()
+    assert caught.value.error == "unreadable"
+    store.put(np.zeros((4, 4, 3), np.uint8), clock=True)
+    store.commit(clock=True)
+    with pytest.raises(decode_worker.Refused):
+        store.scored()
+    with pytest.raises(decode_worker.Refused):
+        store.put(np.zeros((5, 4, 3), np.uint8), clock=True)
+
+
+def _status(monkeypatch, kilobytes: int) -> None:
+    import io
+
+    monkeypatch.setattr(decode_worker, "open", lambda *_: io.StringIO(f"Name:\tx\nVmSize:\t {kilobytes} kB\n"), raising=False)
+
+
+def test_a_memory_error_is_the_clip_being_too_large_only_when_the_child_is_at_its_cap(monkeypatch):
+    cap = {"max_memory_bytes": 1000 << 20}
+    _status(monkeypatch, 900 * 1024)  # 90% of the cap
+    assert decode_worker.at_the_cap(cap)
+    assert decode_worker.ffmpeg_failed(MemoryError("x"), cap, "video").error == "out_of_memory"
+    _status(monkeypatch, 100 * 1024)  # FFmpeg's answer to a damaged clip's bogus sizes: out of memory far from the cap
+    assert not decode_worker.at_the_cap(cap)
+    assert decode_worker.ffmpeg_failed(MemoryError("x"), cap, "video").error == "unreadable"
+    _status(monkeypatch, 900 * 1024)
+    assert decode_worker.ffmpeg_failed(ValueError("x"), cap, "video").error == "unreadable"  # only a memory error is the cap
+    assert decode_worker.ffmpeg_failed(BlockingIOError(11, "Resource temporarily unavailable"), cap, "video").error == "out_of_memory"  # a thread that cannot be mapped
+    _status(monkeypatch, 100 * 1024)
+    assert decode_worker.ffmpeg_failed(BlockingIOError(11, "Resource temporarily unavailable"), cap, "video").error == "unreadable"
+    assert not decode_worker.at_the_cap({"max_memory_bytes": 0})  # no cap asked for
+
+
+def test_the_child_answers_a_memory_cap_breach_with_out_of_memory_not_undecodable(monkeypatch, tmp_path, capsys):
+    def breach(*_):
+        raise MemoryError
+
+    monkeypatch.setattr(decode_worker, "scan", breach)
+    monkeypatch.setattr(decode_worker, "confine", lambda _: None)
+    assert decode_worker.main(["clip", "mp4", str(tmp_path / "out.npz"), json.dumps(asdict_limits())]) == 0
+    assert json.loads(capsys.readouterr().out)["error"] == "out_of_memory"
+
+
+def test_a_cap_too_small_to_load_the_decoder_is_out_of_memory_and_a_missing_decoder_is_not(monkeypatch):
+    def cannot_map(_name):
+        raise ImportError("av/_core.abi3.so: failed to map segment from shared object")
+
+    monkeypatch.setattr(decode_worker.importlib, "import_module", cannot_map)
+    with pytest.raises(decode_worker.Refused) as caught:
+        decode_worker.load_av({"max_memory_bytes": 300 << 20})
+    assert caught.value.error == "out_of_memory"
+    with pytest.raises(ImportError):  # no cap asked for: the library is the problem
+        decode_worker.load_av({"max_memory_bytes": 0})
+
+    def missing(_name):
+        raise ImportError("No module named 'av'")
+
+    monkeypatch.setattr(decode_worker.importlib, "import_module", missing)
+    with pytest.raises(ImportError):
+        decode_worker.load_av({"max_memory_bytes": 300 << 20})
+
+
+def test_the_gate_answers_a_clip_that_needs_more_memory_than_the_cap_as_too_large(monkeypatch, tmp_path):
+    worker = tmp_path / "oom.py"
+    worker.write_text("import json\nprint(json.dumps({'ok': False, 'error': 'out_of_memory', 'message': 'x'}))\n")
+    monkeypatch.setattr(media, "WORKER", worker)
+    error = refused(HIDDEN)
+    assert (error.status, error.code, error.details["reason"]) == (422, "video_too_large", "memory")
+
+
+def test_a_clip_that_needs_more_memory_than_the_cap_is_refused_as_too_large_by_the_real_child():
+    if sys.platform != "linux":
+        pytest.skip("the address space cap is enforced on Linux only")
+    error = refused(HIDDEN, video_decode_memory_bytes=300 << 20)
+    assert (error.code, error.details["reason"]) == ("video_too_large", "memory")
 
 
 def test_the_same_flash_again_is_one_cut_not_many():
@@ -589,15 +767,20 @@ def test_a_cut_that_is_the_same_picture_as_one_kept_is_still_left_out():
     assert cuts.cuts == 1
 
 
-def test_a_small_change_to_a_kept_frame_that_keeps_the_mean_close_is_still_scored():
+def patched(picture: np.ndarray, size: int, at: tuple[int, int] = (5, 7), colour: tuple[int, int, int] = (250, 30, 30)) -> np.ndarray:
+    out = picture.copy()
+    out[at[0] : at[0] + size, at[1] : at[1] + size] = colour
+    return out
+
+
+@pytest.mark.parametrize(("shape", "size"), [((64, 96), 3), ((64, 96), 6), ((288, 512), 3), ((288, 512), 8), ((288, 512), 24)])
+def test_a_small_patch_on_a_kept_frame_is_scored_not_left_out_as_the_same_picture(shape, size):
     cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
-    safe = np.full((64, 96, 3), 120, np.uint8)
-    patched = safe.copy()
-    patched[:8, :12] = (250, 30, 30)  # 96 of 6144 pixels (1.6%): the mean moves about 1.6, far under SAME_MEAN
-    assert float(np.abs(patched.astype(np.int16) - safe).mean()) < decode_worker.SAME_MEAN
+    safe = np.full((*shape, 3), 120, np.uint8)
     assert not see(cuts, level(120), safe, by_clock=True)
-    assert see(cuts, level(0), np.full((64, 96, 3), 10, np.uint8))
-    assert see(cuts, level(120), patched)
+    assert see(cuts, level(0), np.full((*shape, 3), 10, np.uint8))  # something else between them
+    assert see(cuts, level(120), patched(safe, size))
+    assert (cuts.cuts, cuts.lookalikes) == (1, 1)
 
 
 def test_a_cut_is_compared_only_with_the_nearest_kept_frames(monkeypatch):
@@ -622,39 +805,56 @@ def test_a_fine_low_contrast_pattern_over_a_kept_frame_is_scored():
     assert see(cuts, level(120), pattern)
 
 
-def test_same_picture_asks_for_the_same_size_a_small_mean_and_no_patch():
+def test_same_picture_asks_for_the_same_size_a_psnr_over_40_and_no_block_that_moved():
     same = decode_worker.same_picture
-    flat = np.full((8, 8, 3), 100, np.int16)
-    assert same(flat, flat.copy())
-    assert not same(flat, np.full((8, 9, 3), 100, np.int16))
-    assert not same(flat, np.full((8, 8, 3), 100 + int(decode_worker.SAME_MEAN) + 1, np.int16))
-    patched = flat.copy()
-    patched[:1, :1] = 255  # 1 of 64 pixels (1.6%) moved by 155: the mean moves 2.4, under SAME_MEAN
-    assert not same(flat, patched)
+    rng = np.random.default_rng(3)
+    base = rng.integers(60, 200, (288, 512, 3)).astype(np.uint8)
+    assert same(base, base.copy())
+    assert not same(base, base[:, :-1])  # another size
+    # A re-encode: small noise everywhere, 42 dB, no window of it far off.
+    assert same(base, np.clip(base.astype(np.int16) + rng.integers(-3, 4, base.shape), 0, 255).astype(np.uint8))
+    # Spread over the whole frame and too faint for any window, but under 40 dB.
+    assert not same(base, np.clip(base.astype(np.int16) + 6, 0, 255).astype(np.uint8))
+    # An 8 x 8 patch moves the PSNR by under 0.1 dB of the 40 the rule asks, and still sits in a window that moved.
+    assert float(np.square(patched(base, 8).astype(np.int32) - base).mean()) < 6.5
+    assert not same(base, patched(base, 8))
+    # Fewer pixels than a window still move the window: nine pixels are over the limit, four are not.
+    assert not same(base, patched(base, 3))
+    assert same(base, patched(base, 1, colour=(int(base[5, 7, 0]) + 10,) * 3))
 
 
-def test_a_frame_is_compared_at_the_classifiers_resolution_not_the_size_it_is_scored_at():
-    view = decode_worker.view
-    assert view(np.zeros((288, 512, 3), np.uint8)).shape == (144, 256, 3)  # a 512 px frame is shrunk by 2
-    assert view(np.zeros((64, 96, 3), np.uint8)).shape == (64, 96, 3)  # a small one is compared as it is
-    assert view(np.zeros((171, 255, 3), np.uint8)).shape == (171, 255, 3)
-    assert view(np.zeros((1024, 1024, 3), np.uint8)).shape == (256, 256, 3)
+def test_the_worst_window_is_the_largest_mean_difference_of_any_block_by_block_square():
+    flat = np.zeros((20, 30, 3), np.int32)
+    assert decode_worker.worst_block(flat) == 0
+    flat[9:11, 9:11] = 64  # four pixels at 64 in every channel, inside one 8 x 8 window wherever it sits
+    assert decode_worker.worst_block(flat) == 4 * 64 / (8 * 8)
+    flat[:, :] = -10  # sign does not matter
+    assert decode_worker.worst_block(flat) == 10
+    assert decode_worker.worst_block(np.full((3, 5, 3), 7, np.int32)) == 7  # a frame smaller than a window is one window
 
 
 def test_grain_between_two_encodings_of_one_picture_is_not_a_new_picture():
     rng = np.random.default_rng(5)
     picture = rng.integers(0, 256, (36, 64, 3)).repeat(8, axis=0).repeat(8, axis=1)  # 288 x 512, blocks of 8
-    first = np.clip(picture + rng.normal(0, 10, picture.shape), 0, 255).astype(np.uint8)
-    second = np.clip(picture + rng.normal(0, 10, picture.shape), 0, 255).astype(np.uint8)
+    first = np.clip(picture + rng.normal(0, 1.5, picture.shape), 0, 255).astype(np.uint8)
+    second = np.clip(picture + rng.normal(0, 1.5, picture.shape), 0, 255).astype(np.uint8)
     other = rng.integers(0, 256, (36, 64, 3)).repeat(8, axis=0).repeat(8, axis=1).astype(np.uint8)
-    assert decode_worker.same_picture(decode_worker.view(first), decode_worker.view(second))
-    assert not decode_worker.same_picture(decode_worker.view(first), decode_worker.view(other))
+    assert decode_worker.same_picture(first, second)
+    assert not decode_worker.same_picture(first, other)
+
+
+def test_grain_that_costs_the_picture_more_than_40_db_is_scored_again():
+    rng = np.random.default_rng(6)
+    picture = rng.integers(0, 256, (36, 64, 3)).repeat(8, axis=0).repeat(8, axis=1)
+    first = np.clip(picture + rng.normal(0, 8, picture.shape), 0, 255).astype(np.uint8)
+    second = np.clip(picture + rng.normal(0, 8, picture.shape), 0, 255).astype(np.uint8)
+    assert not decode_worker.same_picture(first, second)
 
 
 def test_a_repeat_of_a_large_frame_with_fresh_grain_is_left_out_and_a_different_one_is_scored():
     rng = np.random.default_rng(9)
     picture = rng.integers(0, 256, (36, 64, 3)).repeat(8, axis=0).repeat(8, axis=1)  # 288 x 512, blocks of 8
-    grainy = lambda: np.clip(picture + rng.normal(0, 8, picture.shape), 0, 255).astype(np.uint8)  # noqa: E731
+    grainy = lambda: np.clip(picture + rng.normal(0, 1.5, picture.shape), 0, 255).astype(np.uint8)  # noqa: E731
     thumb = np.full((16, 16, 3), 100, np.int16)
     cuts = decode_worker.Cuts(8.0, 3.0, 5, 1, 5)
     assert not see(cuts, thumb, grainy(), by_clock=True)
@@ -727,37 +927,37 @@ def reddest(frames) -> float:
 
 def test_one_unsafe_frame_is_scored_whatever_the_time_grid_lands_on():
     # With phase 0 the clock scores frames 0, 5, 10, ...; frame 133 is none of them, so only its cut finds it.
-    found = media.decode_video(clip_30s(range(133, 134)), policy_of(Settings()), sample_phase=0.0)
+    found = media.decode_video(clip_30s(range(133, 134)), policy_of(Settings(**LARGE)), sample_phase=0.0)
     assert reddest(found.frames) > 150 and reddest(by_time(found)) < 100
     assert found.cuts == 1
 
 
 def test_a_tenth_of_a_second_among_distinct_decoys_is_found_by_its_cut():
     decoys = {at: f"decoy{n}" for n, at in enumerate(range(7, 120, 4))}  # 29 different safe pictures
-    found = media.decode_video(clip_30s(range(223, 224), decoys), policy_of(Settings()), sample_phase=0.0)
+    found = media.decode_video(clip_30s(range(223, 224), decoys), policy_of(Settings(**LARGE)), sample_phase=0.0)
     assert reddest(found.frames) > 150
     assert found.cuts >= 20  # the decoys the clock did not take are scored too
 
 
 def test_the_same_decoy_repeated_costs_one_cut():
     decoys = {at: "white" for at in range(7, 220, 9)}  # 24 white flashes
-    found = media.decode_video(clip_30s(range(263, 264), decoys), policy_of(Settings()), sample_phase=0.0)
+    found = media.decode_video(clip_30s(range(263, 264), decoys), policy_of(Settings(**LARGE)), sample_phase=0.0)
     assert reddest(found.frames) > 150 and found.cuts == 2  # one white and the unsafe frame
 
 
 def test_more_cuts_than_the_budget_refuse_the_clip_instead_of_being_partly_checked():
     decoys = {at: f"decoy{n}" for n, at in enumerate(range(7, 120, 4))}
     with pytest.raises(media.VideoTooLarge) as caught:
-        decode(clip_30s(range(223, 224), decoys), video_max_cuts=10)
+        decode(clip_30s(range(223, 224), decoys), **{**LARGE, "video_max_cuts": 10})
     assert caught.value.reason == "cuts"
-    error = refused(clip_30s(range(223, 224), decoys), video_max_cuts=10)
+    error = refused(clip_30s(range(223, 224), decoys), **{**LARGE, "video_max_cuts": 10})
     assert (error.status, error.code, error.details["reason"]) == (422, "video_too_large", "cuts")
-    assert "cuts too fast" in error.message
+    assert error.message == "This video changes scene too often for us to check. Trim it or use fewer cuts, then try again."  # what to do, not only what happened
 
 
 def test_a_request_may_score_only_so_many_frames_in_all():
     flat = video(["fashion"] * 10)  # 10 s: 10 timed frames, and perhaps the first as a cut
-    small = {"video_max_frames": 10, "video_max_cuts": 1, "max_request_frames": 25}
+    small = {"video_max_frames": 10, "video_sample_fps": 1.0, "video_max_cuts": 1, "max_request_frames": 25}  # a 10 s clip at a frame a second
     assert gate_for(**small).moderate("video", [flat, flat])["outcome"] == "allowed"  # 20 to 22 frames
     with pytest.raises(GateError) as caught:
         gate_for(**small).moderate("video", [flat, flat, flat])  # 30 or more

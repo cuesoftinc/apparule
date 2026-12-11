@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"sort"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -53,6 +54,13 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 		if err != nil {
 			return err
 		}
+		if noTransaction(sql) {
+			if err := applyOutsideTransaction(ctx, conn, name, sql); err != nil {
+				return err
+			}
+			slog.Info("migration applied", "version", name)
+			continue
+		}
 		tx, err := conn.Begin(ctx)
 		if err != nil {
 			return err
@@ -78,4 +86,44 @@ func Names() []string {
 	names, _ := fs.Glob(files, "*.sql")
 	sort.Strings(names)
 	return names
+}
+
+// noTransactionMarker on a file's first line runs the file outside a
+// transaction, one statement at a time: CREATE INDEX CONCURRENTLY cannot run
+// inside one. A statement ends at a line ending in a semicolon, so such a file
+// holds no semicolon inside a string or a function body. Every statement must
+// be safe to run again, because a failure part way leaves the file unrecorded
+// and the next start runs it from the top.
+const noTransactionMarker = "-- migrate: no-transaction"
+
+func noTransaction(sql []byte) bool {
+	first, _, _ := strings.Cut(string(sql), "\n")
+	return strings.TrimSpace(first) == noTransactionMarker
+}
+
+func applyOutsideTransaction(ctx context.Context, conn *pgxpool.Conn, name string, sql []byte) error {
+	// A lock_timeout or statement_timeout the file sets must not outlive it on a pooled connection.
+	defer func() {
+		_, _ = conn.Exec(context.Background(), `RESET lock_timeout; RESET statement_timeout`)
+	}()
+	var stmt strings.Builder
+	for _, line := range strings.Split(string(sql), "\n") {
+		if t := strings.TrimSpace(line); t == "" || strings.HasPrefix(t, "--") {
+			continue
+		}
+		stmt.WriteString(line)
+		stmt.WriteString("\n")
+		if !strings.HasSuffix(strings.TrimSpace(line), ";") {
+			continue
+		}
+		if _, err := conn.Exec(ctx, stmt.String()); err != nil {
+			return fmt.Errorf("migration %s: %w", name, err)
+		}
+		stmt.Reset()
+	}
+	if strings.TrimSpace(stmt.String()) != "" {
+		return fmt.Errorf("migration %s: last statement has no closing semicolon", name)
+	}
+	_, err := conn.Exec(ctx, `INSERT INTO schema_migration (version) VALUES ($1)`, name)
+	return err
 }

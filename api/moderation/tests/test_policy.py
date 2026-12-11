@@ -96,11 +96,35 @@ def test_policy_version_follows_every_threshold():
         {"video_decode_seconds": 5.0},
         {"video_fps_jitter": 0.1},
         {"video_sample_fps": 1.0},
-        {"video_max_cuts": 60},
+        {"video_max_cuts": 5},
         {"video_cut_threshold": 4.0},
+        {"video_cut_adapt": 2.0},
+        {"video_cut_ceiling": 6.0},
         {"video_cut_distinct": 6.0},
         {"video_frame_edge": 256},
-        {"max_request_frames": 900},
+        {"max_request_frames": 70},
     )
     for change in changes:
         assert policy_of(Settings(**change)).version != base.version
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"video_cut_threshold": 0},
+        {"video_cut_adapt": -1.0},
+        {"video_cut_threshold": 4.0, "video_cut_ceiling": 3.0},
+        {"video_cut_distinct": 0},
+    ],
+)
+def test_the_cut_settings_must_make_sense(bad):
+    with pytest.raises(ValueError):
+        Settings(**bad)
+
+
+def test_a_request_must_have_room_for_one_clip_and_its_cuts_and_the_lookalike_budget_is_never_negative():
+    fast = {"model_seconds_per_frame": 0.01}  # the budgets here are not what the deadline allows on the deploy's CPU
+    Settings(video_max_frames=240, video_max_cuts=120, max_request_frames=360, **fast)  # exactly one clip: no room for a lookalike, still allowed
+    with pytest.raises(ValueError):
+        Settings(video_max_frames=240, video_max_cuts=120, max_request_frames=359, **fast)
+    assert policy_of(Settings(video_max_frames=240, video_max_cuts=120, max_request_frames=360, **fast)).max_request_frames - 240 - 120 == 0

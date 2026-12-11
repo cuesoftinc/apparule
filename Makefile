@@ -32,7 +32,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove review-account-production post-tags-backfill gen-currencies check-currencies email-header email-golden deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub runway-film landing-media-upload ankara-print \
-        test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-prod-settings test-check-prod-settings check-api-contract test-check-api-contract check-never-log test-never-log-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-prod-settings test-check-prod-settings check-api-contract test-check-api-contract check-never-log test-never-log-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm check-decode-memory gate-time-image gate-time-clips measure-gate-time verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
@@ -348,6 +348,40 @@ up-measure: ## Start the full stack with the Anny fit measuring captures and Str
 	$(STRIPE_EMULATED) SEGMENTATION_WITH_ANNY=true MEASURE_METHOD=anny_fit_v1 docker compose --profile stripe-emulator up --build -d
 
 up-stripe-emulator: up-measure ## Same as up-measure (the name the ads and orders docs use)
+
+# The moderation image without the model (the decode child never loads it). DECODE_PLATFORM=linux/amd64 runs it emulated on an arm64 machine.
+DECODE_IMAGE    := apparule-moderation-decode-check
+DECODE_PLATFORM ?=
+DECODE_PLATFORM_FLAG = $(if $(DECODE_PLATFORM),--platform $(DECODE_PLATFORM))
+
+check-decode-memory: ## Build the api/moderation image; fail when the longest clip the gate accepts needs over 85% of the decode child's 1.5 GiB address-space cap
+	docker build $(DECODE_PLATFORM_FLAG) --build-arg WITH_MODEL=false -f api/moderation/Dockerfile -t $(DECODE_IMAGE) .
+	docker run --rm $(DECODE_PLATFORM_FLAG) $(DECODE_IMAGE) python scripts/measure_decode_memory.py --percent 85
+
+# The gate's time on the deploy's limits (2 CPU, 2 GiB, MODEL_THREADS=2) with the real model, on the x86-64 host the figures are for;
+# MODEL_SECONDS_PER_FRAME and the frame budgets (docs/flows/upload-gate.md section 7) come from it. GATE_TIME_CLIPS is NAME:SECONDS
+# (the names are the CLIPS table of api/moderation/scripts/measure_gate_time.py); PIN is the CPUs the container may use (1,5: two
+# hyperthreads of one core, the slower figure; 2,3: two cores). Photos for the scenes are read from GATE_TIME_WORK/photos when it exists.
+GATE_TIME_IMAGE ?= apparule-moderation-model
+GATE_TIME_WORK  ?= $(HOME)/work/gate-timing
+GATE_TIME_CLIPS ?= N0:20 D1.9:20
+GATE_TIME_RUNS  ?= 3
+GATE_TIME_PIN   ?= 1,5
+gate-time-names = $(foreach c,$(GATE_TIME_CLIPS),$(word 1,$(subst :, ,$(c)))_$(word 2,$(subst :, ,$(c)))s)
+
+gate-time-image: ## Build the api/moderation image with the real model, for measure-gate-time
+	docker build -f api/moderation/Dockerfile -t $(GATE_TIME_IMAGE) .
+
+gate-time-clips: ## Write the clips GATE_TIME_CLIPS names into GATE_TIME_WORK/clips, as the upload gateway makes them
+	mkdir -p $(GATE_TIME_WORK)/clips && chmod 777 $(GATE_TIME_WORK)/clips
+	for c in $(GATE_TIME_CLIPS); do docker run --rm -v $(CURDIR)/api/moderation/scripts:/bench:ro -v $(GATE_TIME_WORK)/clips:/clips \
+	  $(if $(wildcard $(GATE_TIME_WORK)/photos),-v $(GATE_TIME_WORK)/photos:/photos:ro) $(GATE_TIME_IMAGE) \
+	  python /bench/measure_gate_time.py gen --out /clips --noise 2 --soft 1.5 $(if $(wildcard $(GATE_TIME_WORK)/photos),--photos /photos) \
+	  --only $${c%%:*} --seconds $${c##*:} || exit 1; done
+
+measure-gate-time: ## Send each GATE_TIME_CLIPS clip through the real service on the deploy's limits (GATE_TIME_RUNS runs, GATE_TIME_PIN CPUs) and print the summary
+	WORK=$(GATE_TIME_WORK) IMAGE=$(GATE_TIME_IMAGE) CLIPS="$(gate-time-names)" RUNS=$(GATE_TIME_RUNS) PIN=$(GATE_TIME_PIN) api/moderation/scripts/run_matrix.sh
+	python3 api/moderation/scripts/summarise_gate_time.py $(GATE_TIME_WORK)/out/results.jsonl
 
 verify-moderation: ## Test and lint api/moderation
 	cd api/moderation && pytest && ruff check .

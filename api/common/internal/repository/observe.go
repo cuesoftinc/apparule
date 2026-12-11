@@ -12,7 +12,7 @@ import (
 func OutboxOldestUnpublished(ctx context.Context, tx pgx.Tx) (time.Duration, error) {
 	var secs float64
 	err := tx.QueryRow(ctx, `SELECT coalesce(extract(epoch FROM now() - min(created_at)), 0)::float8
-		FROM outbox WHERE published_at IS NULL`).Scan(&secs)
+		FROM outbox WHERE published_at IS NULL AND dead_at IS NULL`).Scan(&secs)
 	return time.Duration(secs * float64(time.Second)), err
 }
 
