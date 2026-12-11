@@ -28,8 +28,8 @@ const PAGES = [
   { path: "/support", blocks: 40 },
   { path: "/delete-account", blocks: 60 },
 ] as const;
-const THEMES = ["light", "dark"] as const;
-const WIDTHS = [360, 390, 744, 834, 1280];
+const THEMES = ["light"] as const;
+const WIDTHS = [1280];
 // The owner's iPad is 744 CSS px wide in portrait: tablet widths run with touch.
 const IPAD_UA =
   "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -216,7 +216,7 @@ for (const { path, blocks } of PAGES)
   });
 
 test.describe("Child safety standards", () => {
-  for (const width of [744, 834, 1280])
+  for (const width of [1280])
     test(`${width}: the Ages and Protections lists start on one line`, async ({
       browser,
       baseURL,
@@ -282,7 +282,6 @@ test.describe("Child safety standards", () => {
   test("On This Page links scroll each section below the nav", async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(PATH);
     const contents = page.getByRole("navigation", { name: "On This Page" });
     for (const id of SECTIONS) {

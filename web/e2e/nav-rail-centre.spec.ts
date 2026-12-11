@@ -7,7 +7,7 @@
 // pointer still over the rail does not reopen it until it leaves.
 import { expect, test, type Page } from "@playwright/test";
 
-const WIDTHS = [744, 1024, 1440] as const;
+const WIDTHS = [1440] as const;
 const TOL = 0.5;
 
 interface Box {

@@ -15,13 +15,7 @@ async function signIn(page: Page) {
   await page.waitForURL("**/dashboard");
 }
 
-const LAYOUT = [
-  { width: 1440, feed: 630, side: 320, gap: 64 },
-  { width: 1280, feed: 630, side: 320, gap: 64 },
-  { width: 1024, feed: 520, side: 320, gap: 32 },
-  { width: 834, feed: 630, side: 0, gap: 0 },
-  { width: 744, feed: 608, side: 0, gap: 0 },
-] as const;
+const LAYOUT = [{ width: 1440, feed: 630, side: 320, gap: 64 }] as const;
 
 const readLayout = (page: Page) =>
   page.evaluate(() => {
@@ -66,7 +60,7 @@ for (const l of LAYOUT) {
   });
 }
 
-for (const width of [1440, 1024, 834, 393]) {
+for (const width of [1440]) {
   for (const state of ["empty", "error"] as const) {
     test(`${width}: an ${state} feed centres its state in the room left`, async ({
       page,

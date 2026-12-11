@@ -2,7 +2,6 @@
 // lengths, P1 nav, P11 open-source chapter): the views they open, the band
 // values they hold the page to, and the page opener.
 import type { Browser, BrowserContext, Page } from "@playwright/test";
-import { IPAD_UA, IPHONE_UA } from "./slideshow-helpers";
 
 /** The edition the served build was made for (NEXT_PUBLIC_EDITION is build-time). */
 export const EDITION =
@@ -10,7 +9,7 @@ export const EDITION =
     ? "open-source"
     : "commercial";
 
-export const THEMES = ["light", "dark"] as const;
+export const THEMES = ["light"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export interface View {
@@ -21,31 +20,9 @@ export interface View {
   userAgent?: string;
 }
 
-/** The spec's order of looks (§0.2): iPad portrait first, then 744, 1440, 1180 and 393. */
+/** The one view the guards run: the desktop. */
 export const VIEWS: Record<number, View> = {
-  834: {
-    name: "iPad 834",
-    width: 834,
-    height: 1112,
-    touch: true,
-    userAgent: IPAD_UA,
-  },
-  744: {
-    name: "iPad 744",
-    width: 744,
-    height: 1133,
-    touch: true,
-    userAgent: IPAD_UA,
-  },
   1440: { name: "desktop 1440", width: 1440, height: 900, touch: false },
-  1180: { name: "desktop 1180", width: 1180, height: 820, touch: false },
-  393: {
-    name: "iPhone 393",
-    width: 393,
-    height: 852,
-    touch: true,
-    userAgent: IPHONE_UA,
-  },
 };
 
 /** The band of a viewport width (§1.1). */

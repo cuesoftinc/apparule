@@ -168,6 +168,18 @@ export function LandingButton({
   );
 }
 
+/** Binds a line's last two words, so its last line never holds one word where text-pretty or text-balance still leaves one. */
+export function unorphan(text: string): string {
+  return text.replace(/\s+(\S+)\s*$/, "\u00a0$1");
+}
+
+/**
+ * Section header (§1.2): the eyebrow, the title and the lead as one block,
+ * which reveals first in its section. Pattern "centred" (A) sits over
+ * full-width content with the lead at most 760 wide; pattern "column" (B) is
+ * the left-aligned copy beside a device or film, the lead at most 640. The
+ * lead is balanced and its last two words are bound, so it never leaves one word alone on its last line.
+ */
 export function SectionHeader({
   eyebrow,
   title,
@@ -218,7 +230,7 @@ export function SectionHeader({
             prose && "text-pretty",
           )}
         >
-          {subtitle}
+          {unorphan(subtitle)}
         </p>
       ) : null}
     </Reveal>

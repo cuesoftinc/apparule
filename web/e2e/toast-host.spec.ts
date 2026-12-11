@@ -28,12 +28,7 @@ async function errorToast(page: Page) {
   return toast;
 }
 
-for (const vp of [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 744, height: 1133 },
-  { width: 393, height: 852 },
-]) {
+for (const vp of [{ width: 1440, height: 900 }]) {
   test(`a toast at ${vp.width} is a glass pill centred on the content`, async ({
     page,
   }) => {

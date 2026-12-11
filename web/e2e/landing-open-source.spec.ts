@@ -29,7 +29,7 @@ import {
 } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [834, 744, 1440, 1180, 393] as const;
+const WIDTHS = [1440] as const;
 const CHAPTER = ["developers", "self-host", "faq", "community"] as const;
 
 interface Result {

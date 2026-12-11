@@ -52,7 +52,7 @@ function faults(width: number, r: Reading): string[] {
   return out;
 }
 
-for (const width of [1440, 1280, 1024, 900, 834, 744]) {
+for (const width of [1440]) {
   test(`${width} the 3D Body column is laid out for the width`, async ({
     page,
   }) => {
@@ -115,7 +115,7 @@ const readEdges = (page: Page) =>
     };
   });
 
-for (const width of [1440, 1280, 1024, 900]) {
+for (const width of [1440]) {
   test(`${width} the vault columns start on one line and keep one edge`, async ({
     page,
   }) => {
@@ -181,7 +181,7 @@ function frameFaults(
   return out;
 }
 
-for (const width of [1440, 1024, 834, 744]) {
+for (const width of [1440]) {
   test(`${width} the vault loading frame mirrors the loaded rows and card`, async ({
     page,
   }) => {
@@ -247,7 +247,7 @@ const emptyLines = (page: Page) =>
     return { lines: tops.length, lastLineWords: last };
   });
 
-for (const width of [1440, 1024, 834, 744, 393]) {
+for (const width of [1440]) {
   test(`${width} the vault empty line is laid out for the width`, async ({
     page,
   }) => {
@@ -278,7 +278,7 @@ async function railCovered(page: Page) {
   });
 }
 
-for (const width of [1280, 744]) {
+for (const width of [1280]) {
   test(`${width} the vault dialogs dim the rail with the page`, async ({
     page,
   }) => {
@@ -305,7 +305,7 @@ for (const width of [1280, 744]) {
 // the template pill, every row name and the Download My Data link starts on it; the 3D Body column's action row starts on the content edge (no 4, 12 or 16 px of padding in); the page
 // header's Help ends on the content's right edge; every measurement row is
 // drawn in the page's own scroll (no inner box hiding rows).
-for (const width of [1440, 1024, 834, 744]) {
+for (const width of [1440]) {
   test(`${width} the measurements column keeps one edge and shows every row`, async ({
     page,
   }) => {

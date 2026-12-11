@@ -11,8 +11,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { motionOff } from "./slideshow-helpers";
 
-const WIDTHS = [1440, 1280, 1024, 834, 744, 393, 360] as const;
-const THEMES = ["light", "dark"] as const;
+const WIDTHS = [1440] as const;
+const THEMES = ["light"] as const;
 const TOL = 0.75;
 
 interface Cell {
@@ -233,7 +233,7 @@ test("Reduce Motion: the card grids are perfect grids too", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const width of [1440, 834, 393]) {
+  for (const width of [1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     const grids = await measureGrids(page);

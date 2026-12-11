@@ -9,9 +9,10 @@ export async function answerPhotoConsent(page: Page): Promise<void> {
   });
 }
 
-/** Waits for the question and answers it, for a spec that drives the keyboard and cannot rely on a click being blocked. */
+/** Waits for the question and answers it, for a spec that drives the keyboard and cannot rely on a click being blocked. The handler is taken off first: left on, it answers during this click and the click then waits for a button that is gone. */
 export async function dismissPhotoConsent(page: Page): Promise<void> {
   const dialog = page.getByTestId("try-on-consent");
+  await page.removeLocatorHandler(dialog);
   try {
     await dialog.waitFor({ timeout: 5000 });
   } catch {

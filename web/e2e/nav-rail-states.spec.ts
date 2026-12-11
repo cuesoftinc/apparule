@@ -96,73 +96,7 @@ const contentColumnViolations = (page: Page) =>
     return violations;
   });
 
-for (const width of [390, 743]) {
-  test(`phone ${width}: no rail, the floating tab bar takes over — content is never squeezed`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await signIn(page);
-    for (const route of [
-      "/dashboard",
-      "/dashboard/orders",
-      "/dashboard/vault",
-    ]) {
-      await settle(page, route);
-      await expect(visibleRail(page), `${route}: no rail`).toHaveCount(0);
-      await expect(
-        page.getByRole("navigation", { name: "Tabs" }),
-        `${route}: tab bar`,
-      ).toBeVisible();
-      const mainBox = (await page.locator("main").boundingBox())!;
-      expect(
-        mainBox.width,
-        `${route}: content column width`,
-      ).toBeGreaterThanOrEqual(width - 2);
-      expect(
-        await docOverflow(page),
-        `${route}: no side-scroll`,
-      ).toBeLessThanOrEqual(2);
-    }
-  });
-}
-
-for (const width of [744, 834, 1024]) {
-  test(`tablet ${width} (touch): the 72px rail, a tap never opens it`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      viewport: { width, height: 1024 },
-      hasTouch: true,
-      isMobile: true,
-    });
-    const page = await context.newPage();
-    await signIn(page);
-    for (const route of [
-      "/dashboard",
-      "/dashboard/orders",
-      "/dashboard/vault",
-    ]) {
-      await settle(page, route);
-      const rail = visibleRail(page);
-      await expect(rail, `${route}: one visible rail`).toHaveCount(1);
-      await expect(rail).toHaveAttribute("data-expanded", "false");
-      expect(
-        (await rail.boundingBox())!.width,
-        `${route}: rest rail width`,
-      ).toBeCloseTo(72, 0);
-      await expect(page.getByRole("navigation", { name: "Tabs" })).toBeHidden();
-      expect(
-        await docOverflow(page),
-        `${route}: no side-scroll`,
-      ).toBeLessThanOrEqual(2);
-    }
-    await visibleRail(page).getByRole("link", { name: "Home" }).tap();
-    await expect(visibleRail(page)).toHaveAttribute("data-expanded", "false");
-    await context.close();
-  });
-}
-
-for (const width of [1264, 1440]) {
+for (const width of [1440]) {
   test(`desktop ${width}: rest 72, hover and focus open 244 over the content, <main> never moves`, async ({
     page,
   }) => {

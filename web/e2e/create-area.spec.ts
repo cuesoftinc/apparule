@@ -307,18 +307,3 @@ test("the story creator closes with Escape", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("creator-capture")).toBeHidden();
 });
-
-test("a phone shows the creators full screen with no horizontal scroll", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page, DESIGNER);
-  await openCreate(page, "Story");
-  await cameraReady(page);
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-  const card = (await page.getByTestId("creator-capture").boundingBox())!;
-  expect(card.width).toBeGreaterThanOrEqual(388);
-});

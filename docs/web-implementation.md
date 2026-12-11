@@ -322,10 +322,8 @@ approved gap implementations:
   gesture. The placeholder reserves the embed's viewport slice
   (`100dvh − --scalar-custom-header-height`) so the swap-in shifts no
   layout; the nav/footer chrome stays SSR'd and interactive throughout.
-  `e2e/docs-api-payload.spec.ts` (keyed by package name, the seo.spec.ts pattern) locks the settled pre-intent
-  budget (measured + 20% headroom, CDP-recorded encoded transfer; CI
-  prod build only) AND that intent still mounts the full reference with
-  the spec fetch intact.
+  `e2e/docs-api.spec.ts` covers that a gesture and the Load button each mount
+  the full reference with the spec fetch intact.
 
 **Design-convergence as-built notes (2026-07-20):** the code-side fixes
 from the Figma ↔ code divergence audit (seed-side details live in §6):

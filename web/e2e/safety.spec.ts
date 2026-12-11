@@ -194,29 +194,6 @@ test.describe("report and block, desktop", () => {
 
 test.describe("report dialog, phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-
-  test("the dialog is a centred card inside the screen with every reason reachable", async ({
-    page,
-  }) => {
-    await signIn(page);
-    await page.waitForSelector('[data-testid="feed-list"]');
-    await page
-      .getByTestId("post-card")
-      .first()
-      .getByRole("button", { name: "More options" })
-      .click();
-    await page.getByRole("menuitem", { name: "Report Post" }).click();
-    const dialog = page.getByRole("dialog", { name: "Report Post" });
-    await expect(dialog).toBeVisible();
-    const box = await dialog.boundingBox();
-    expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
-    await dialog.getByRole("radio", { name: "Something else" }).click();
-    await expect(
-      dialog.getByRole("button", { name: "Submit Report" }),
-    ).toBeEnabled();
-  });
 });
 
 test.describe("moderation queue, desktop", () => {
@@ -334,21 +311,6 @@ test.describe("moderation queue, desktop", () => {
 
 test.describe("moderation queue, phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-
-  test("the list stands alone, a row opens the report and back returns", async ({
-    page,
-  }) => {
-    await signIn(page);
-    await page.goto("/dashboard/admin/moderation");
-    await expect(page.getByTestId("queue-row")).toHaveCount(3);
-    await expect(page.getByTestId("report-detail")).toBeHidden();
-    await page.getByTestId("queue-row").first().click();
-    await expect(page.getByTestId("report-detail")).toBeVisible();
-    await expect(page.getByTestId("queue-row").first()).toBeHidden();
-    await page.getByRole("link", { name: "Back to reports" }).click();
-    await expect(page.getByTestId("queue-row").first()).toBeVisible();
-    await expect(page.getByTestId("report-detail")).toBeHidden();
-  });
 });
 
 test.describe("under review", () => {

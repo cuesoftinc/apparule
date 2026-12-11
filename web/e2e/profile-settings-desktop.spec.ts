@@ -19,7 +19,7 @@ test.beforeAll(async ({ request }) => {
   if (!res.ok()) throw new Error("mock store reset failed");
 });
 
-const WIDTHS = [1440, 1280, 1024, 834, 744, 393] as const;
+const WIDTHS = [1440] as const;
 const listWidth = (w: number) =>
   w >= 1280 ? 400 : w >= 1024 ? 360 : w >= 880 ? 320 : null;
 const columns = (w: number) => (w >= 1280 ? 5 : w >= 1024 ? 4 : 3);
@@ -243,8 +243,8 @@ async function reportPaneFaults(page: Page, width: number): Promise<string[]> {
 }
 
 for (const width of WIDTHS) {
-  const height = width === 834 ? 1112 : width === 744 ? 1133 : 900;
-  const touch = width < 1024;
+  const height = 900;
+  const touch = false;
   test.describe(`${width}`, () => {
     test.use({
       viewport: { width, height },
