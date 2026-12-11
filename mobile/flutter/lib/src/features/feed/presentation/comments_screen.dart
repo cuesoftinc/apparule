@@ -510,48 +510,47 @@ class _CommentsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: Padding(
-        padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: AppLayoutTokens.blockGap,
-          children: <Widget>[
-            for (var i = 0; i < 5; i++)
-              const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppLayoutTokens.pageMargin,
-                ),
-                child: SizedBox(
-                  height: 44,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Skeleton(kind: SkeletonKind.avatar),
-                      SizedBox(width: AppLayoutTokens.itemGap),
-                      Expanded(
-                        child: SizedBox(
-                          height: 32,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Skeleton.block(
-                                width: double.infinity,
-                                height: 12,
-                              ),
-                              SizedBox(height: AppSpaceTokens.s8),
-                              Skeleton.block(width: 140, height: 12),
-                            ],
-                          ),
+    // Clipped, never overflowing, where the panel is shorter than five rows.
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppLayoutTokens.blockGap,
+        children: <Widget>[
+          for (var i = 0; i < 5; i++)
+            const Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayoutTokens.pageMargin,
+              ),
+              child: SizedBox(
+                height: 44,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Skeleton(kind: SkeletonKind.avatar),
+                    SizedBox(width: AppLayoutTokens.itemGap),
+                    Expanded(
+                      child: SizedBox(
+                        height: 32,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Skeleton.block(
+                              width: double.infinity,
+                              height: 12,
+                            ),
+                            SizedBox(height: AppSpaceTokens.s8),
+                            Skeleton.block(width: 140, height: 12),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
