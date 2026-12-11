@@ -4,13 +4,12 @@ import 'dart:io';
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
+import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
-import 'package:apparule/src/core/utils/capture_pose.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +28,8 @@ const String _goFile = String.fromEnvironment(
   defaultValue: '/private/tmp/landing-clips.go',
 );
 
-/// The sample camera behind a wrapper, so the capture screen shows no dev QC selector.
+/// The sample camera behind a wrapper, so the capture screen shows no dev
+/// QC selector.
 class _RecordCamera implements CameraService {
   final CameraServiceFake _inner = CameraServiceFake();
   @override
@@ -51,7 +51,8 @@ late IntegrationTestWidgetsFlutterBinding _binding;
 final Stopwatch _clock = Stopwatch()..start();
 int _pointers = 0;
 
-/// Touches go in as device events, so the test binding paints no pointer marker over the recording.
+/// Touches go in as device events, so the test binding paints no pointer
+/// marker over the recording.
 void _send(PointerEvent event) => _binding.handlePointerEventForSource(event);
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {

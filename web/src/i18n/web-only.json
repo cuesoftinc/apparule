@@ -12179,21 +12179,21 @@
     "sw": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?",
     "ar": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟"
   },
-  "webText1670": {
+  "webText1677": {
     "en": "Unisex",
     "fr": "Unisexe",
     "pt": "Unissexo",
     "sw": "Unisex",
     "ar": "للجنسين"
   },
-  "webText1671": {
+  "webText1678": {
     "en": "Add Tags",
     "fr": "Ajouter des étiquettes",
     "pt": "Adicionar etiquetas",
     "sw": "Ongeza lebo",
     "ar": "إضافة وسوم"
   },
-  "webText1672": {
+  "webText1679": {
     "en": "Suggested from your photos. Change any of it before you publish.",
     "fr": "Suggéré à partir de vos photos. Modifiez ce que vous voulez avant de publier.",
     "pt": "Sugerido a partir das suas fotos. Altere o que quiser antes de publicar.",

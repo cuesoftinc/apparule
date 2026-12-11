@@ -43,28 +43,6 @@ class _WaitAfterFailPosts extends PostRepositoryFake {
   }
 }
 
-/// Records what each explore read asked for.
-class _RecordingPosts extends PostRepositoryFake {
-  final List<({String query, String? category})> reads =
-      <({String query, String? category})>[];
-
-  @override
-  Future<ExploreResults> explore({
-    String query = '',
-    String? tag,
-    String? category,
-    bool nearMe = false,
-  }) {
-    reads.add((query: query, category: category));
-    return super.explore(
-      query: query,
-      tag: tag,
-      category: category,
-      nearMe: nearMe,
-    );
-  }
-}
-
 /// C3 over the seeded fake: browse grid, sectioned search results with
 /// the MI-7 follow morph, per-section empties. 390px canvas width.
 void main() {
