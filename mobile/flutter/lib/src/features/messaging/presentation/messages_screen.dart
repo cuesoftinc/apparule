@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -192,11 +193,15 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   /// switch: the first rows of the list, and the top of every state.
   Widget _controls(BuildContext context, MessagesFolder folder) {
     final l10n = context.l10n;
+    // The list pane keeps the 16 its pane edge was drawn with.
+    final side = widget.inPanes
+        ? AppSpaceTokens.s16
+        : AppLayoutTokens.pageMargin;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppLayoutTokens.pageMargin,
+      padding: EdgeInsets.fromLTRB(
+        side,
         AppLayoutTokens.itemGap,
-        AppLayoutTokens.pageMargin,
+        side,
         AppLayoutTokens.itemGap,
       ),
       child: Column(

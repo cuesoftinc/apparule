@@ -503,48 +503,55 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
   }
 }
 
-/// The Figma `Comment Skeleton` rows: a 44 dp avatar beside two lines, three
-/// of them centred in the list area on a 12 dp gap.
+/// The Figma `Comment Skeleton` rows: a 44 dp avatar beside two lines, five
+/// of them from the top of the list on a 20 dp gap, as the loaded rows sit.
 class _CommentsSkeleton extends StatelessWidget {
   const _CommentsSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          for (var i = 0; i < 3; i++)
-            const Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppLayoutTokens.pageMargin,
-              ),
-              child: SizedBox(
-                height: 44,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Skeleton(kind: SkeletonKind.avatar),
-                    SizedBox(width: AppLayoutTokens.itemGap),
-                    Expanded(
-                      child: SizedBox(
-                        height: 32,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Skeleton.block(width: double.infinity, height: 12),
-                            SizedBox(height: AppSpaceTokens.s8),
-                            Skeleton.block(width: 140, height: 12),
-                          ],
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppLayoutTokens.blockGap,
+          children: <Widget>[
+            for (var i = 0; i < 5; i++)
+              const Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppLayoutTokens.pageMargin,
+                ),
+                child: SizedBox(
+                  height: 44,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Skeleton(kind: SkeletonKind.avatar),
+                      SizedBox(width: AppLayoutTokens.itemGap),
+                      Expanded(
+                        child: SizedBox(
+                          height: 32,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Skeleton.block(
+                                width: double.infinity,
+                                height: 12,
+                              ),
+                              SizedBox(height: AppSpaceTokens.s8),
+                              Skeleton.block(width: 140, height: 12),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -140,7 +140,7 @@ class ConversationRow extends StatelessWidget {
                   ),
                 ),
                 // The dot's slot is always there, so every time lines up.
-                const SizedBox(width: AppLayoutTokens.itemGap),
+                const SizedBox(width: AppSpaceTokens.s8),
                 SizedBox.square(
                   dimension: 8,
                   child: unread

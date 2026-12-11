@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/header.dart' show AppHeaderAction;
@@ -176,7 +177,7 @@ void _expectAcrossTheRegion(WidgetTester tester, Size size) {
 
 Rect _card(WidgetTester tester, String insideText) {
   final box = find
-      .ancestor(of: find.text(insideText), matching: find.byType(ClipRRect))
+      .ancestor(of: find.text(insideText), matching: find.byType(FloatingGlass))
       .first;
   return tester.getRect(box);
 }

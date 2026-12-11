@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -39,13 +40,16 @@ class SkeletonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const pad = EdgeInsets.symmetric(
-      horizontal: AppSpaceTokens.s16,
+      horizontal: AppLayoutTokens.pageMargin,
       vertical: AppSpaceTokens.s8,
     );
     switch (kind) {
       case SkeletonRowKind.conversation:
         return Padding(
-          padding: pad,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayoutTokens.pageMargin,
+            vertical: AppLayoutTokens.itemGap,
+          ),
           child: SizedBox(
             height: 56,
             child: Row(
@@ -54,7 +58,7 @@ class SkeletonRow extends StatelessWidget {
                   dimension: 56,
                   child: ClipOval(child: Skeleton(kind: SkeletonKind.media)),
                 ),
-                const SizedBox(width: AppSpaceTokens.s12),
+                const SizedBox(width: AppSpaceTokens.s16),
                 Expanded(child: _lines()),
               ],
             ),
@@ -63,13 +67,13 @@ class SkeletonRow extends StatelessWidget {
       case SkeletonRowKind.notification:
         return Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s12,
+            horizontal: AppLayoutTokens.pageMargin,
+            vertical: AppLayoutTokens.itemGap,
           ),
           child: Row(
             children: <Widget>[
               const Skeleton.block(width: 44, height: 44, round: true),
-              const SizedBox(width: AppSpaceTokens.s12),
+              const SizedBox(width: AppSpaceTokens.s16),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

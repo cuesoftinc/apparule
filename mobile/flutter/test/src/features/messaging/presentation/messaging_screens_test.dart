@@ -153,14 +153,14 @@ void main() {
         final header = tester.getRect(find.byType(AppHeader));
         expect(header.height, ios ? 44 : 52);
         final search = tester.getRect(find.byType(SearchField));
-        expect(search.left, 16);
-        expect(search.top, header.bottom + 8);
+        expect(search.left, AppLayoutTokens.pageMargin);
+        expect(search.top, header.bottom + AppLayoutTokens.itemGap);
         expect(search.height, 44);
         final segments = tester.getRect(
           find.byType(AppSegmentedControl<MessagesFolder>),
         );
-        expect(segments.left, 16);
-        expect(segments.top, search.bottom + 12);
+        expect(segments.left, AppLayoutTokens.pageMargin);
+        expect(segments.top, search.bottom + AppLayoutTokens.itemGap);
         expect(segments.height, 44);
         // The control hugs its labels: iOS a 14 pill pad and 4 between
         // segments each side, Android 16 each side, a tick and its 8 gap on
@@ -191,8 +191,8 @@ void main() {
         final rows = find.byType(ui.ConversationRow);
         expect(rows, findsNWidgets(7));
         final first = tester.getRect(rows.first);
-        expect(first.top, segments.bottom + 8);
-        expect(first.height, 72);
+        expect(first.top, segments.bottom + AppLayoutTokens.itemGap);
+        expect(first.height, 80);
         expect(tester.getRect(rows.at(1)).top, first.bottom);
         expect(find.text('Obiageli Nnamdi'), findsOneWidget);
         expect(find.text('Chinedu: I can bring the fabric'), findsOneWidget);
@@ -278,13 +278,16 @@ void main() {
             2 * AppSpaceTokens.s10 +
             (sent ? AppSpaceTokens.s4 + _captionLine : 0);
         final first = tester.getRect(bubbles.at(0));
-        expect(first.top, header.bottom + 60);
+        expect(first.top, header.bottom + 64);
         expect(first.height, closeTo(bubble(1, sent: true), 0.01));
         final second = tester.getRect(bubbles.at(1));
-        expect(second.top, closeTo(first.bottom + AppSpaceTokens.s4, 0.01));
+        expect(second.top, closeTo(first.bottom, 0.01));
         expect(second.height, closeTo(bubble(2, sent: true), 0.01));
         final story = tester.getRect(bubbles.at(2));
-        expect(story.top, closeTo(second.bottom + AppSpaceTokens.s4, 0.01));
+        expect(
+          story.top,
+          closeTo(second.bottom + AppLayoutTokens.itemGap, 0.01),
+        );
         expect(story.height, closeTo(bubble(1, story: true), 0.01));
         // The sent bubble hugs the right edge, the received the left.
         // The floating composer is one pill, a touch target and a line tall.

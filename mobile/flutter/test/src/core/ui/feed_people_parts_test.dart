@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
@@ -69,13 +70,13 @@ final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
 final double _captionLine =
     AppTypeTokens.caption.fontSize! * AppTypeTokens.caption.height!;
 
-/// A Notification Row is 72 tall, and grows when its Name line, the gap and
-/// the sentence under it, with 8 above and below, need more.
+/// A Notification Row is 80 tall, and grows when its Name line, the gap and
+/// the sentence under it, with 12 above and below, need more.
 double _notificationRowHeight(double sentenceHeight) {
   final name = AppTypeTokens.name.fontSize! * AppTypeTokens.name.height!;
   return math.max(
-    72,
-    2 * AppSpaceTokens.s8 + name + AppSpaceTokens.s2 + sentenceHeight,
+    80,
+    2 * AppSpaceTokens.s12 + name + AppSpaceTokens.s2 + sentenceHeight,
   );
 }
 
@@ -215,7 +216,7 @@ void main() {
 
           final flat = await left(indent: false);
           final indented = await left(indent: true);
-          expect(indented - flat, 44);
+          expect(indented - flat, 44 + AppLayoutTokens.itemGap);
         });
 
         testWidgets('CommentRow name is 12 on a 16 line, never clipped', (

@@ -452,7 +452,7 @@ class _MemberLine extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
           start: AppLayoutTokens.pageMargin,
-          end: AppSpaceTokens.s8,
+          end: AppSpaceTokens.s4,
           top: AppSpaceTokens.s8,
           bottom: AppSpaceTokens.s8,
         ),
