@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -9,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../helpers/pump_app.dart';
 
 /// The Figma `Empty State` (284:2072) frame is 361 wide: 24 px side and 32 px
-/// vertical padding, a 64 px disc with a 28 px glyph, a 22 px title line, a
+/// vertical padding, a 64 px disc with a 28 px glyph, a Heading title line, a
 /// body up to 280 px, a 160 x 44 button, 12 px between the parts.
 const double _figmaWidth = 361;
 
@@ -57,7 +58,11 @@ void main() {
       expect(disc.top - root.top, 32, reason: 'top padding');
       expect(disc.center.dx - root.left, _figmaWidth / 2, reason: 'centred');
       expect(title.top - disc.bottom, 12, reason: 'disc to title');
-      expect(title.height, 22, reason: 'heading line');
+      expect(
+        title.height,
+        AppTypeTokens.heading.fontSize! * AppTypeTokens.heading.height!,
+        reason: 'heading line',
+      );
       expect(body.top - title.bottom, 12, reason: 'title to body');
       expect(body.width, lessThanOrEqualTo(280), reason: 'body width');
       expect(button.top - body.bottom, 12, reason: 'body to button');
@@ -149,7 +154,12 @@ void main() {
           radius,
           BorderRadius.circular(platform == TargetPlatform.iOS ? 12 : 100),
         );
-        expect(label.style!.fontSize, platform == TargetPlatform.iOS ? 15 : 14);
+        expect(
+          label.style!.fontSize,
+          platform == TargetPlatform.iOS
+              ? AppTypeTokens.button.fontSize
+              : AppTypeTokens.bodyStrong.fontSize,
+        );
         expect(tester.getRect(_button).height, 44);
       });
     }
