@@ -83,7 +83,7 @@ class RequestDraft {
           },
   };
 
-  static RequestDraft fromJson(Map<String, dynamic> json) {
+  factory RequestDraft.fromJson(Map<String, dynamic> json) {
     final delivery = json['delivery'] as Map<String, dynamic>?;
     return RequestDraft(
       postId: json['post_id'] as String,

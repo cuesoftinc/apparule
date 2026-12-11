@@ -222,13 +222,11 @@ class OrderRepositoryApi implements OrderRepository {
     }
     final viewer = await _viewer();
     try {
+      final key = idempotencyKey ?? DateTime.now().microsecondsSinceEpoch;
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/v1/posts/${post.id}/requests',
         options: Options(
-          headers: <String, Object?>{
-            'Idempotency-Key':
-                'req-${post.id}-${idempotencyKey ?? DateTime.now().microsecondsSinceEpoch}',
-          },
+          headers: <String, Object?>{'Idempotency-Key': 'req-${post.id}-$key'},
         ),
         data: <String, Object?>{
           'session_id': sessionId,

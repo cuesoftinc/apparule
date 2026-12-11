@@ -74,10 +74,9 @@ class AuthRepositoryApi implements AuthRepository {
     this._webAuthenticate = _defaultWebAuthenticate,
     this._integrity = const NoAppIntegrity(),
     this._nativeApple = const NoNativeAppleSignIn(),
-    Future<void> Function()? beforeSignOut,
+    this._beforeSignOut,
     Random? random,
-  }) : _beforeSignOut = beforeSignOut,
-       _random = random ?? Random.secure();
+  }) : _random = random ?? Random.secure();
 
   static const String callbackScheme = 'apparule';
   static const String returnTo = 'apparule://app';

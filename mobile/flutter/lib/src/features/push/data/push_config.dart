@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_redundant_argument_values
 /// The public Firebase project values one flavor's build carries
 /// (`--dart-define-from-file=env/<flavor>.json`); none is a secret. With any
 /// missing, push is off in that build.

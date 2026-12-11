@@ -13,7 +13,7 @@ abstract class DeviceRepository {
 }
 
 class DeviceRepositoryApi implements DeviceRepository {
-  const DeviceRepositoryApi({required Dio dio}) : _dio = dio;
+  const DeviceRepositoryApi({required this._dio});
 
   static const String _path = '/api/v1/me/devices';
 

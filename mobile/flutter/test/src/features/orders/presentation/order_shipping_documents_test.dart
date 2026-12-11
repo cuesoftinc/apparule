@@ -91,7 +91,7 @@ void main() {
     });
 
     testWidgets(
-      'have no invoice button without an invoice, and show nothing before a label',
+      'have no invoice button without an invoice, and no label before one',
       (tester) async {
         await tester.pumpApp(
           ShippingDocuments(

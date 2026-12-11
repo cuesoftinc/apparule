@@ -11,17 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// registration the API refused is tried again after each of [retryDelays].
 class PushRegistrar {
   PushRegistrar({
-    required PushService service,
-    required DeviceRepository devices,
-    required String Function() platform,
+    required this._service,
+    required this._devices,
+    required this._platform,
     this.retryDelays = const <Duration>[
       Duration(seconds: 5),
       Duration(seconds: 30),
       Duration(minutes: 2),
     ],
-  }) : _service = service,
-       _devices = devices,
-       _platform = platform;
+  });
 
   final PushService _service;
   final DeviceRepository _devices;
