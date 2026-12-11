@@ -10,7 +10,12 @@ import { ButtonLink } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+} from "@/components/icons";
 import Link from "next/link";
 import type { UnitSystem } from "@/lib/height";
 import {
@@ -21,10 +26,16 @@ import {
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { Button } from "@/components/ui/Button";
-import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
+import {
+  accuracyText,
+  isCorrection,
+  LOW_CONFIDENCE,
+  valueText,
+} from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
+import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
@@ -85,6 +96,8 @@ export interface MeasurementsPanelProps {
   confidence: { lowCount: number } | null;
   /** R38: the scan on show was measured without a weight. */
   lessAccurate?: boolean;
+  /** capture-qc.md §3: the scan on show does not fit the typed height. */
+  heightSuspect?: boolean;
   onRowClick: () => void;
   canSave: boolean;
   saving: boolean;
@@ -99,6 +112,7 @@ export function MeasurementsPanel({
   values,
   confidence,
   lessAccurate = false,
+  heightSuspect = false,
   onRowClick,
   canSave,
   saving,
@@ -167,6 +181,20 @@ export function MeasurementsPanel({
         </div>
       ) : null}
 
+      {heightSuspect ? (
+        <p
+          role="status"
+          data-testid="height-suspect"
+          className="rounded-card border border-border bg-bg-elev px-3 py-2 text-caption text-warn-text"
+        >
+          {t(
+            "Double-check your height. These results don’t look right for the height you entered.",
+          )}
+        </p>
+      ) : null}
+
+      <AccuracyDisclaimer />
+
       {lessAccurate ? (
         <p
           data-testid="less-accurate"
@@ -221,6 +249,7 @@ export function MeasurementsPanel({
             m?.confidence !== null &&
             m?.confidence !== undefined &&
             m.confidence < LOW_CONFIDENCE;
+          const corrected = m !== undefined && isCorrection(m);
           const name = humanizeMeasureName(metric.name);
           const text = valueText(m?.value_cm, system);
           return (
@@ -232,7 +261,9 @@ export function MeasurementsPanel({
                 aria-label={t(
                   low
                     ? "{name} {text}, verify with a tape, view history"
-                    : "{name} {text}, view history",
+                    : corrected
+                      ? "{name} {text}, corrected, view history"
+                      : "{name} {text}, view history",
                   { name, text },
                 )}
                 // from 744 the names start on the column's edge; the hover
@@ -240,6 +271,14 @@ export function MeasurementsPanel({
                 className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none md:-mx-1 md:w-[calc(100%+0.5rem)]"
               >
                 <span className="text-body text-text">{name}</span>
+                {corrected ? (
+                  <span
+                    data-testid="corrected-chip"
+                    className="inline-flex h-6 items-center rounded-pill bg-accent-tint px-2 text-micro font-semibold text-accent-text"
+                  >
+                    {t("Corrected")}
+                  </span>
+                ) : null}
                 {low ? (
                   <span
                     aria-hidden

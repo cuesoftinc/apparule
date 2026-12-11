@@ -17,7 +17,7 @@ import {
   MessageCircle,
   Play,
   Repeat2,
-} from "lucide-react";
+} from "@/components/icons";
 import { formatCount } from "@/lib/format";
 import { TILE_ASPECT } from "./tile-shape";
 import { Skeleton } from "./Skeleton";
@@ -120,11 +120,10 @@ export function GridTile({
         )}
       >
         <span className="tnum flex items-center gap-1.5 font-semibold">
-          <Heart size={18} className="fill-white" /> {formatCount(likeCount)}
+          <Heart size={18} filled /> {formatCount(likeCount)}
         </span>
         <span className="tnum flex items-center gap-1.5 font-semibold">
-          <MessageCircle size={18} className="fill-white" />{" "}
-          {formatCount(commentCount)}
+          <MessageCircle size={18} filled /> {formatCount(commentCount)}
         </span>
       </span>
     </Pressable>

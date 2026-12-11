@@ -5,7 +5,7 @@
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus } from "@/components/icons";
 import { useRef } from "react";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -62,7 +62,7 @@ export function CoverPicker({
                 aria-hidden
                 className="absolute bottom-1 end-1 grid size-[18px] place-items-center rounded-pill bg-accent text-on-accent"
               >
-                <Check size={11} strokeWidth={3} />
+                <Check size={11} />
               </span>
             ) : null}
           </Pressable>

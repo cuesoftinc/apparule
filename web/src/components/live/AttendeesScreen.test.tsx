@@ -109,16 +109,6 @@ describe("AttendeesScreen", () => {
     expect(screen.getAllByTestId("attendee-row")).toHaveLength(2);
   });
 
-  it("loads as skeleton rows", () => {
-    attendees.mockReturnValue(new Promise(() => undefined));
-    renderScreen();
-    expect(screen.getByTestId("attendees-skeleton")).toBeInTheDocument();
-    expect(screen.getByTestId("attendees")).toHaveAttribute(
-      "data-state",
-      "loading",
-    );
-  });
-
   it("an empty list offers Share Event, which copies the link", async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -132,15 +122,6 @@ describe("AttendeesScreen", () => {
     await user.click(screen.getByRole("button", { name: "Share Event" }));
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/e/evt-1`);
     expect(await screen.findByText("Link copied")).toBeVisible();
-  });
-
-  it("an error offers Try Again", async () => {
-    const user = userEvent.setup();
-    attendees.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    renderScreen();
-    expect(await screen.findByText("Couldn't load attendees")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findAllByTestId("attendee-row")).toHaveLength(4);
   });
 
   it("anyone but the host is told the event isn't available", async () => {

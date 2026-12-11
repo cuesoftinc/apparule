@@ -18,6 +18,28 @@ void main() {
     expect(reelLocation('r1'), '/reels/r1');
   });
 
+  test('only a shared link is kept through sign-in', () {
+    for (final path in <String>[
+      '/p/a',
+      '/u/ada',
+      '/e/e1',
+      '/reels/r1',
+      '/stories/ada',
+    ]) {
+      expect(isShareLinkPath(path), isTrue, reason: path);
+    }
+    for (final path in <String>[
+      '/p/',
+      '/post/a',
+      '/profile/ada',
+      '/home',
+      '/signin',
+      '/orders/o1',
+    ]) {
+      expect(isShareLinkPath(path), isFalse, reason: path);
+    }
+  });
+
   test('a reel reads its Try On flag', () {
     Map<String, dynamic> json(Object? ready) => <String, dynamic>{
       'id': 'r1',

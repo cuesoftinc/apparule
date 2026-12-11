@@ -1,8 +1,10 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
@@ -120,12 +122,12 @@ class LivePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final page = AppHeaderPage(
+    final page = AppScreen(
       background: liveGround(context),
       heading: title,
       backLabel: context.l10n.liveBack,
       onBack: onBack ?? () => leaveScreen(context),
-      trailing: trailing,
+      headerAction: trailing,
       body: body,
       actions: actions,
     );
@@ -182,8 +184,8 @@ class LiveRowsSkeleton extends StatelessWidget {
   );
 }
 
-/// The chip row before it loads: `ChipRow`'s 44 px band and 16 px sides,
-/// a 32 px pill for each of [widths].
+/// The chip row before it loads: `ChipRow`'s 48 px band, 20 px sides and 10 px
+/// gaps, a chip face high pill for each of [widths].
 class LiveChipsSkeleton extends StatelessWidget {
   const LiveChipsSkeleton({required this.widths, super.key});
 
@@ -191,24 +193,31 @@ class LiveChipsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 44,
+    height: AppLayoutTokens.touchTarget,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppLayoutTokens.pageMargin,
+      ),
       child: LayoutBuilder(
         builder: (context, box) {
           // As many pills as stand whole in the room, none cut at its edge.
           final shown = <double>[];
           var used = 0.0;
           for (final w in widths) {
-            final next = used + (shown.isEmpty ? 0 : AppSpaceTokens.s8) + w;
+            final next = used + (shown.isEmpty ? 0 : AppSpaceTokens.s10) + w;
             if (next > box.maxWidth) break;
             shown.add(w);
             used = next;
           }
           return Row(
-            spacing: AppSpaceTokens.s8,
+            spacing: AppSpaceTokens.s10,
             children: <Widget>[
-              for (final w in shown) LiveBar(width: w, height: 32, radius: 16),
+              for (final w in shown)
+                LiveBar(
+                  width: w,
+                  height: AppChip.faceHeight,
+                  radius: AppChip.faceHeight / 2,
+                ),
             ],
           );
         },

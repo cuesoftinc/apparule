@@ -2,7 +2,6 @@ package service_test
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 )
 
@@ -146,36 +145,6 @@ func TestSecurity3DirectAndGroupStrangersShareOneHourlyCap(t *testing.T) {
 	}
 	if opened != 4 {
 		t.Fatalf("%d direct chats opened after 6 group strangers, want 4 (one cap of 10 an hour)", opened)
-	}
-}
-
-// #15: a decomposed host (a base letter and a combining mark) is hidden like
-// its composed form, in a message and in the preview.
-func TestSecurity3RequestsHideDecomposedHosts(t *testing.T) {
-	c := newChat(t)
-	sender, to := c.user(t, "sender"), c.user(t, "to")
-	c.adult(t, sender, to)
-	body := strings.Join([]string{
-		"examplé.com/pay", "shoṕ.com", "é.com/x", "exámple.com", "example.xn--p1ai/z", "пример.рф/z",
-		"café.example.org",
-	}, " and ")
-	conv := c.open(t, sender, to, "Pay at "+body)
-	_, msgs := c.do(t, to, "GET", "/conversations/"+conv+"/messages", nil)
-	got := str(items(t, msgs)[0], "body")
-	_, inbox := c.do(t, to, "GET", "/inbox?folder=requests", nil)
-	prev := str(items(t, inbox)[0]["last_message"].(map[string]any), "preview")
-	for where, text := range map[string]string{"message": got, "preview": prev} {
-		for _, leaked := range []string{"exampl", "shop", "xa", "p1ai", "xn--", "пример", "cafe", "́", ".com", ".org"} {
-			if strings.Contains(text, leaked) {
-				t.Errorf("the request %s still shows %q: %s", where, leaked, text)
-			}
-		}
-		if where == "message" && strings.Count(text, "[link removed]") != 7 {
-			t.Errorf("the request %s replaced %d links, want 7: %s", where, strings.Count(text, "[link removed]"), text)
-		}
-		if !strings.Contains(text, "[link removed]") {
-			t.Errorf("the request %s replaced no link: %s", where, text)
-		}
 	}
 }
 

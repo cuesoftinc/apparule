@@ -49,8 +49,8 @@ func ticketRequired(eventID *string) *Error {
 	return forbiddenReason("ticket_required", "This show needs a ticket", extra)
 }
 
-// liveAdmit lets the host, staff, the event's host and ticket holders into a
-// ticketed room; a free room admits everyone.
+// liveAdmit lets the host, staff, the event's host, ticket holders and verified
+// press with an approved pass into a ticketed room; a free room admits everyone.
 func (s *Services) liveAdmit(ctx context.Context, tx pgx.Tx, p *Principal, row *repository.LiveRow, host bool) error {
 	if host || p.IsStaff {
 		return nil
@@ -73,6 +73,11 @@ func (s *Services) liveAdmit(ctx context.Context, tx pgx.Tx, p *Principal, row *
 		return err
 	}
 	if !held {
+		if ok, err := repository.PressAdmitted(ctx, tx, p.AccountID, *row.EventID); err != nil {
+			return err
+		} else if ok {
+			return nil
+		}
 		return ticketRequired(row.EventID)
 	}
 	return nil

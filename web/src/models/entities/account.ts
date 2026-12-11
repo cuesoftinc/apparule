@@ -9,8 +9,10 @@ export interface ProfileLocation {
 }
 
 export interface ConsentRecord {
-  document: "tos" | "privacy" | "capture";
+  document: "tos" | "privacy" | "capture" | "model_training";
   version: string;
+  /** False for a withdrawal; the latest record of a document wins. */
+  granted?: boolean;
   accepted_at: string;
 }
 
@@ -33,10 +35,14 @@ export interface NotificationPrefs {
 }
 
 /**
- * Privacy toggles (C-rulings 6 Nov 2026): both off until switched on, both
- * withdrawable. Carried on the account the way notification_prefs is.
+ * Privacy toggles (C-rulings 6 Nov 2026). Model training and share links are
+ * opt-ins, off until switched on and withdrawable; photo processing and
+ * nearby recommendations are on until switched off. Carried on the account the
+ * way notification_prefs is.
  */
 export interface PrivacyPrefs {
+  ai_processing: boolean;
+  nearby_recommendations: boolean;
   model_training: boolean;
   share_links: boolean;
 }
@@ -74,6 +80,9 @@ export interface ParentConsentLink {
 /** What else an account can be besides a shopper (GET /me `roles`). */
 export type AccountRole = "organiser" | "model" | "press" | "buyer";
 
+/** The body the 3D models show: Woman, Man or the unisex body (R118). */
+export type BodyChoice = "women" | "men" | "neutral";
+
 export interface Account {
   id: string;
   google_sub: string;
@@ -102,6 +111,8 @@ export interface Account {
     kyc_complete: boolean;
     /** False for an account the API never pays (the store review account), which is offered no payout setup; absent on older mocks. */
     payouts_available?: boolean;
+    /** Set while three escrow-timeout strikes in 90 days hold the designer's posts from new requests, until staff clear it. */
+    paused_at?: string | null;
   };
   /** Organiser and model roles switched on; absent on older mocks. */
   roles?: AccountRole[];
@@ -114,6 +125,18 @@ export interface Account {
    * sheet's one-time chooser (or settings) sets it.
    */
   measurement_template: MeasurementTemplate | null;
+  /**
+   * The body the 3D models show (R118), set by onboarding and Settings. An
+   * account that never chose reads its template's body, else neutral; absent
+   * on older mocks, which read as that too.
+   */
+  body_choice?: BodyChoice;
+  /**
+   * The interface language the account picked, which the server writes its
+   * notifications, push and email in; null until it picks one or signs in
+   * (the first sign-in takes the browser's); absent on older mocks.
+   */
+  language?: "en" | "fr" | "pt" | "sw" | "ar" | null;
   notification_prefs: NotificationPrefs;
   privacy_prefs: PrivacyPrefs;
   consent: ConsentRecord[];
@@ -125,4 +148,11 @@ export function payoutsAvailable(
   account: Pick<Account, "designer"> | null | undefined,
 ): boolean {
   return account?.designer.payouts_available !== false;
+}
+
+/** The body an account's 3D models show: its choice, else its template's body, else the unisex one. */
+export function bodyChoiceOf(
+  account: Pick<Account, "body_choice" | "measurement_template"> | null,
+): BodyChoice {
+  return account?.body_choice ?? account?.measurement_template ?? "neutral";
 }

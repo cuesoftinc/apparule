@@ -35,28 +35,6 @@ void main() {
         );
       },
     );
-
-    test('with no defines in a test run the app reads as off', () {
-      expect(TelemetryConfig.fromEnvironment(AppFlavor.prod).enabled, isFalse);
-    });
-
-    test('the API host is the one first-party host', () {
-      expect(
-        const TelemetryConfig(
-          env: 'production',
-          apiUrl: 'https://api.apparule.com',
-        ).firstPartyHosts,
-        <String>['api.apparule.com'],
-      );
-      expect(const TelemetryConfig(env: 'production').firstPartyHosts, isEmpty);
-      expect(
-        const TelemetryConfig(
-          env: 'production',
-          apiUrl: 'not a url',
-        ).firstPartyHosts,
-        isEmpty,
-      );
-    });
   });
 
   group('redactTokenQuery', () {

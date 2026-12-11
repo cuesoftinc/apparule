@@ -327,6 +327,16 @@ describe("useCapture", () => {
       expect(await run()).toBe("error");
       expect(result.current.problem).toEqual({ kind: "uploads_off" });
 
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError(
+          "ai_processing_off",
+          "Photo processing is off in Privacy settings",
+          409,
+        ),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "photo_processing_off" });
+
       // A lost connection that the three retries do not get past.
       createCaptureSession.mockRejectedValue(new TypeError("offline"));
       let offline!: Promise<CaptureOutcome>;

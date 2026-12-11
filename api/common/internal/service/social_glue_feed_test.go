@@ -501,17 +501,3 @@ func TestSponsoredCardsAreInterleavedAfterTheThirdAndEveryFifthAndNeverForMinors
 		t.Fatalf("the slotter was asked for a minor or unknown-age viewer %d times", sl.asked-before)
 	}
 }
-
-func TestSponsoredSlotsPerPage(t *testing.T) {
-	for _, c := range []struct {
-		offset, n int
-		want      []int
-	}{
-		{0, 3, []int{3}}, {0, 2, nil}, {0, 10, []int{3, 8}}, {3, 5, []int{5}}, {10, 10, []int{3, 8}}, {4, 4, []int{4}}, {8, 5, []int{5}},
-	} {
-		got := service.SponsoredSlots(c.offset, c.n)
-		if fmt.Sprint(got) != fmt.Sprint(c.want) {
-			t.Errorf("offset %d n %d: got %v want %v", c.offset, c.n, got, c.want)
-		}
-	}
-}

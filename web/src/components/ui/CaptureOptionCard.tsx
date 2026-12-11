@@ -6,7 +6,7 @@
 // upload-only, mode renamed webcam-upload → photo-upload).
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
-import { Camera, ChevronRight, PencilRuler } from "lucide-react";
+import { Camera, ChevronRight, PencilRuler } from "@/components/icons";
 import { N_ } from "@/i18n/marker";
 
 export type CaptureOptionMode = "photo-upload" | "manual-entry";

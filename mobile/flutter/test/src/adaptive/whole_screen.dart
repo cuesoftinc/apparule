@@ -245,12 +245,17 @@ const int maxBlankRows = 200;
 ///
 /// [rows] adds the inner band check; the You pages turn it on, other
 /// families once their pages are checked against it.
+///
+/// [inset] is what a page's rows add inside the margin, where the shared
+/// rows' 20 side inset sits in a pane that ends [AdaptiveMetrics.splitEndGap]
+/// from the edge (a page of those rows passes 4 more than the old 16).
 Future<void> expectWholeScreen(
   WidgetTester tester, {
   String? reason,
   bool right = true,
   bool rows = false,
   bool stream = false,
+  double inset = 0,
 }) async {
   final window = tester.view.physicalSize / tester.view.devicePixelRatio;
   final bands = await measureBlankBands(tester);
@@ -258,7 +263,8 @@ Future<void> expectWholeScreen(
       ? math.max(0, (window.width - bands.start - StreamLayout.maxWidth) / 2)
       : 0.0;
   final allowed =
-      (AdaptiveMetrics.pageMargin(window.width) + _edgeSlack + spare).ceil();
+      (AdaptiveMetrics.pageMargin(window.width) + _edgeSlack + spare + inset)
+          .ceil();
   final where = reason == null ? '' : '$reason: ';
   expect(
     bands.left,

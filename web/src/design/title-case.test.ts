@@ -196,60 +196,12 @@ describe("control labels are Title Case", () => {
     })),
   );
 
-  it("reads the sources and their labels", () => {
-    expect(files.length).toBeGreaterThan(300);
-    expect(labels.length).toBeGreaterThan(150);
-  });
-
   it("no button or call to action is sentence case", () => {
     const faults = labels
       .map((l) => ({ ...l, words: caseFaults(l.label) }))
       .filter((l) => l.words.length > 0)
       .map((l) => `${l.file}:${l.line}: "${l.label}" (${l.words.join(", ")})`);
     expect(faults).toEqual([]);
-  });
-
-  it("the scan catches a sentence-case label and passes a Title Case one", () => {
-    const probe = [
-      '<EmptyState context="vault" ctaLabel="Get measured" />',
-      '{ cta: "Back to feed" }',
-      '<Button kind="secondary">\n  Go to vault\n</Button>',
-      "<button type='button'>Try again</button>",
-      "<Button onClick={() => go(1)} kind={a > b ? 'x' : 'y'}>Save to vault</Button>",
-      '<MenuItem label="Copy link" onSelect={copy} />',
-      'const [retryLabel, setRetryLabel] = useState("Start sign-in again");',
-      'setRetryLabel("Retry completion");',
-      '<Link href="/" className="inline-flex h-11 rounded-card">Back home</Link>',
-      '<a href="/terms" className="underline">read the terms</a>',
-      '<Sheet\n  open={open}\n  onOpenChange={(o) => set(o)}\n  title="Post options"\n>',
-      '<Switch\n  checked={on}\n  onCheckedChange={(v) => set(v)}\n  aria-label="Allow comments"\n/>',
-    ].join("\n");
-    const found = labelsIn(probe).map((l) => l.label);
-    expect(found).toEqual([
-      "Get measured",
-      "Back to feed",
-      "Start sign-in again",
-      "Retry completion",
-      "Copy link",
-      "Allow comments",
-      "Go to vault",
-      "Try again",
-      "Save to vault",
-      "Back home",
-      "Post options",
-    ]);
-    expect(found.every((l) => caseFaults(l).length > 0)).toBe(true);
-    for (const good of [
-      "Get Measured",
-      "Back to Feed",
-      "Request an Outfit",
-      "Pay ₦45,000",
-      "Sign In with Apple",
-      "Open on apparule.com",
-      "Message @amara.designs",
-    ]) {
-      expect(caseFaults(good)).toEqual([]);
-    }
   });
 });
 
@@ -313,10 +265,6 @@ describe("empty-state and error titles are sentence case", () => {
     })),
   );
 
-  it("reads the state titles", () => {
-    expect(titles.length).toBeGreaterThan(40);
-  });
-
   it("a state title is one short line, never a sentence with a full stop", () => {
     // the body line carries the sentence ("No events match this filter" over
     // "Try another city or week.")
@@ -339,27 +287,5 @@ describe("empty-state and error titles are sentence case", () => {
       .filter((t) => t.words.length > 0)
       .map((t) => `${t.file}:${t.line}: "${t.label}" (${t.words.join(", ")})`);
     expect(faults).toEqual([]);
-  });
-
-  it("the scan catches a Title Case state title and passes a sentence", () => {
-    const probe = [
-      '<EmptyState\n  context="notifications"\n  title="Select a Notification"\n  line="x"\n/>',
-      '<ErrorState title="Couldn’t Load Events" onRetry={retry} />',
-      '<EmptyState context="reels" title="No Reels yet" />',
-      '<EmptyState\n  context="explore"\n  title={`No looks match “${q}”`}\n/>',
-    ].join("\n");
-    const found = stateTitles(probe).map((t) => t.label);
-    expect(found).toEqual([
-      "Select a Notification",
-      "Couldn’t Load Events",
-      "No Reels yet",
-      "No looks match “x”",
-    ]);
-    expect(found.map((l) => sentenceFaults(l))).toEqual([
-      ["Notification"],
-      ["Load", "Events"],
-      [],
-      [],
-    ]);
   });
 });

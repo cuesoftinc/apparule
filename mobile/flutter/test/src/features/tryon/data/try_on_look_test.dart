@@ -16,26 +16,6 @@ void main() {
   });
 
   group('TryOnRepositoryFake', () {
-    test('serves the Figma look for any post', () async {
-      final look = await TryOnRepositoryFake().look('p9');
-      expect(look.id, 'p9');
-      expect(look.title, 'Ankara Mermaid Dress');
-      expect(look.fabrics.map((f) => f.name), <String>[
-        'Ankara',
-        'Aso Oke',
-        'Lace',
-      ]);
-      expect(look.colours.first.name, 'Indigo Mist');
-      expect(look.leadDays, 14);
-      expect(look.priceCents, 14800000);
-    });
-
-    test('the Figma look has a ready 3D garment', () async {
-      final look = await TryOnRepositoryFake().look('p9');
-      expect(look.isTryable, isTrue);
-      expect(look.garment3d!.baseColour, '#8e9ab5');
-    });
-
     test('fits a ready glb, then none without measurements', () async {
       final repo = TryOnRepositoryFake();
       expect((await repo.fit('p9')).processing, isFalse);

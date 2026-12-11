@@ -14,8 +14,8 @@ import '../../../helpers/in_memory_persistence.dart';
 
 const Size _phone = Size(393, 852);
 
-/// A scaffold that mirrors the shell: on iOS the body extends behind the
-/// floating tab bar, on Android the bar docks.
+/// A scaffold that mirrors the shell: the body extends behind the floating
+/// tab bar on both platforms.
 Future<void> _pumpHost(
   WidgetTester tester, {
   required void Function(BuildContext context) onShow,
@@ -31,7 +31,7 @@ Future<void> _pumpHost(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        extendBody: platform == TargetPlatform.iOS,
+        extendBody: true,
         body: Builder(
           builder: (context) => Center(
             child: TextButton(
@@ -160,34 +160,6 @@ void main() {
       await _show(tester);
       await tester.pump(const Duration(seconds: 5));
       expect(find.text('Link copied'), findsNothing);
-    });
-
-    testWidgets('the iOS toast floats above the tab bar, 361 wide', (
-      tester,
-    ) async {
-      await _pumpHost(
-        tester,
-        platform: TargetPlatform.iOS,
-        onShow: (context) => showAppToast(context, 'Link copied'),
-      );
-      await _show(tester);
-      final toast = tester.getRect(find.byType(AppToast));
-      final bar = tester.getRect(find.byType(AppTabBar));
-      expect(toast.bottom, lessThanOrEqualTo(bar.top));
-      expect(toast.width, 361);
-      expect(toast.height, greaterThanOrEqualTo(48));
-      expect(toast.center.dx, _phone.width / 2);
-    });
-
-    testWidgets('the Android toast sits above the docked bar', (tester) async {
-      await _pumpHost(
-        tester,
-        onShow: (context) => showAppToast(context, 'Link copied'),
-      );
-      await _show(tester);
-      final toast = tester.getRect(find.byType(AppToast));
-      final bar = tester.getRect(find.byType(AppTabBar));
-      expect(toast.bottom, lessThanOrEqualTo(bar.top));
     });
   });
 

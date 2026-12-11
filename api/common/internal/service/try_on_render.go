@@ -181,7 +181,11 @@ func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, ga
 	if err != nil || session == nil {
 		return nil, err
 	}
-	wearer := wearerFor(garment, session.Template)
+	template, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
+	if err != nil {
+		return nil, err
+	}
+	wearer := wearerFor(garment, wearerTemplateOf(row.Choice, session.Template))
 	consented, _, processing, err := repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
 	if err != nil {
 		return nil, err
@@ -190,11 +194,7 @@ func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, ga
 		return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearer}, nil
 	}
 	// Without a usable photo the body stands in only for a shopper who chose its look.
-	template, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
-	if err != nil {
-		return nil, err
-	}
-	sex := bodySexOf(template, session.Template)
+	sex := bodySexOf(row.Choice, template, session.Template)
 	girths, ok := bodyGirthsOf(session)
 	if row.SkinTone == nil || sex == "neutral" || !ok || len(girths) != 3 {
 		return nil, nil
@@ -554,14 +554,12 @@ func (s *Services) portraitSource(ctx context.Context, tx pgx.Tx, p *Principal) 
 	if session == nil || front == nil {
 		return nil, noPerson()
 	}
-	template, err := repository.SelfTemplate(ctx, tx, p.AccountID)
+	template, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
 	if err != nil {
 		return nil, err
 	}
-	if template == nil {
-		template = session.Template
-	}
-	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearerFromTemplate(template)}, nil
+	sex := bodySexOf(row.Choice, template, session.Template)
+	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearerFromTemplate(&sex)}, nil
 }
 
 // portraitPerson is portraitSource once the caller has agreed to the photo

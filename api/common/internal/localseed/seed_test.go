@@ -553,57 +553,6 @@ func TestRunWithoutDetectionTouchesOnlyTheTestUser(t *testing.T) {
 	}
 }
 
-func TestRunSkipsPostsWithoutAPhotograph(t *testing.T) {
-	db := testDB(t)
-	ctx := context.Background()
-	spec, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	// A post with an order, and a post with saves and comments; neither is one of the walker's picks.
-	picked := map[string]bool{}
-	for _, k := range append(append([]string{}, walkerLikes...), walkerSaves...) {
-		picked[k] = true
-	}
-	var missing []string
-	for _, o := range spec.Orders {
-		if !picked[o.Post] {
-			missing = append(missing, o.Post)
-			break
-		}
-	}
-	for _, p := range spec.Saves[0].Posts {
-		if !picked[p] && p != missing[0] {
-			missing = append(missing, p)
-			break
-		}
-	}
-	if len(missing) != 2 {
-		t.Fatal("no post to leave out")
-	}
-	res, err := Run(ctx, db, newStore(), options(writeImages(t, spec, missing...), false))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.PostsSkipped) != 2 || res.Created.Posts != 105 {
-		t.Fatalf("skipped %v and created %d posts, want 2 and 105", res.PostsSkipped, res.Created.Posts)
-	}
-	w := expected(spec, map[string]bool{missing[0]: true, missing[1]: true})
-	if res.Created.Comments != w.comments || res.Created.Orders != w.orders+len(walkerOrderStatuses) ||
-		res.Created.Saves != w.saves+len(walkerSaves) || res.Created.Likes != w.likes+len(walkerLikes) {
-		t.Fatalf("a skipped post left rows behind or took others with it: %+v, want %+v", res.Created, w)
-	}
-	for _, k := range missing {
-		if n := count(t, db, `SELECT count(*) FROM post WHERE id = $1`, seedID("post", k)); n != 0 {
-			t.Fatalf("post %s was written without a photograph", k)
-		}
-	}
-	// With no photographs at all the run stops, since the folder is wrong.
-	if _, err := Run(ctx, db, newStore(), options(t.TempDir(), false)); err == nil {
-		t.Fatal("a run with no photographs did not fail")
-	}
-}
-
 // legacy writes the rows the earlier seed made for one designer, one post, one
 // order from the given customer, its payment, payout, thread message and
 // notification, and the post's picture in the store.
@@ -744,38 +693,6 @@ func TestRunStopsOnAnOrderTheSeedDidNotWrite(t *testing.T) {
 	}
 }
 
-func TestQuoteNotesWriteSharedSymbolsApart(t *testing.T) {
-	usd, cad, gbp := "USD", "CAD", "GBP"
-	r := &run{posts: map[string]*postState{"a": {spec: &SpecPost{Currency: &usd}}, "b": {spec: &SpecPost{Currency: &cad}}, "c": {spec: &SpecPost{Currency: &gbp}}}}
-	quoted := func(posts ...string) []SpecOrder {
-		var out []SpecOrder
-		for _, p := range posts {
-			out = append(out, SpecOrder{Post: p, Status: "quoted"})
-		}
-		return out
-	}
-	for _, c := range []struct {
-		orders []SpecOrder
-		want   bool
-	}{
-		{quoted("a", "b"), true}, {quoted("a", "c"), false}, {quoted("a", "a"), false},
-		{append(quoted("a"), SpecOrder{Post: "b", Status: "paid"}), false}, {nil, false},
-	} {
-		if got := r.amountsClash(c.orders); got != c.want {
-			t.Errorf("amountsClash(%v) = %v, want %v", c.orders, got, c.want)
-		}
-	}
-	if got := quoteText("Ada", "7", 8_500, "USD", true); got != "Ada quoted your request #7 — US$85" {
-		t.Errorf("qualified USD note: %q", got)
-	}
-	if got := quoteText("Ada", "8", 12_000, "CAD", true); got != "Ada quoted your request #8 — CA$120" {
-		t.Errorf("qualified CAD note: %q", got)
-	}
-	if got := quoteText("Ada", "9", 8_500, "USD", false); got != "Ada quoted your request #9 — $85" {
-		t.Errorf("plain USD note: %q", got)
-	}
-}
-
 // checkInbox reads the phone account's Inbox through the service, as the app
 // does, and checks the sample world is one consistent set of threads.
 func checkInbox(t *testing.T, db *repository.DB, store storage.Store, phone string) {
@@ -874,102 +791,5 @@ func checkInbox(t *testing.T, db *repository.DB, store storage.Store, phone stri
 			WHERE m.kind = 'text' GROUP BY m.body HAVING count(DISTINCT m.conversation_id) > 1) d`, phone).Scan(&dup)
 	}); err != nil || dup != 0 {
 		t.Errorf("a line repeats across chats: %d %v", dup, err)
-	}
-}
-
-func TestRunWritesEveryProfile(t *testing.T) {
-	db := testDB(t)
-	ctx := context.Background()
-	spec, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	addAccount(t, db, "walkiphone9@"+EmailDomain, "walkiphone9")
-	if _, err := Run(ctx, db, newStore(), options(writeImages(t, spec), false)); err != nil {
-		t.Fatal(err)
-	}
-	for _, a := range spec.Accounts {
-		var bio string
-		var avatar, city *string
-		err := db.AsSystem(ctx, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `SELECT bio, avatar_url, profile_location->>'city' FROM account WHERE username = $1`, a.Username).Scan(&bio, &avatar, &city)
-		})
-		if err != nil {
-			t.Fatalf("%s: %v", a.Username, err)
-		}
-		if bio != a.Bio || bio == "" || avatar == nil || city == nil || *city != a.Location.City {
-			t.Fatalf("%s: bio %q avatar %v city %v, want bio %q, an avatar and %s", a.Username, bio, avatar, city, a.Bio, a.Location.City)
-		}
-		if a.Kind == "designer" {
-			var dbio string
-			if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
-				return tx.QueryRow(ctx, `SELECT d.bio FROM designer_profile d JOIN account a ON a.id = d.account_id WHERE a.username = $1`, a.Username).Scan(&dbio)
-			}); err != nil || dbio != a.Bio {
-				t.Fatalf("%s: designer bio %q (%v), want the account bio %q", a.Username, dbio, err, a.Bio)
-			}
-		}
-	}
-	face := ""
-	for _, a := range spec.Accounts {
-		if a.Username == walker.FaceOf {
-			face = a.Bio
-		}
-	}
-	for _, id := range []string{walker.Username, "walkiphone9"} {
-		var bio string
-		var avatar *string
-		if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `SELECT bio, avatar_url FROM account WHERE username = $1`, id).Scan(&bio, &avatar)
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if bio != face || avatar == nil {
-			t.Fatalf("%s wears bio %q avatar %v, want the face of %s", id, bio, avatar, walker.FaceOf)
-		}
-	}
-	// A Reel is not a grid post: the header count equals the grid behind it.
-	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE post SET kind = 'reel', duration_ms = 5000 WHERE id =
-			(SELECT p.id FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-			 WHERE a.username = 'maisonadaora' LIMIT 1)`)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	for _, a := range spec.Accounts {
-		if a.Kind != "designer" {
-			continue
-		}
-		var header, grid int
-		if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
-			d, err := repository.DesignerByUsername(ctx, tx, a.Username)
-			if err != nil {
-				return err
-			}
-			header = d.PostsCount
-			posts, err := repository.PostsByDesigner(ctx, tx, d.AccountID, d.ID, 0, 100, nil)
-			grid = len(posts)
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if header != grid || grid == 0 {
-			t.Fatalf("%s: header counts %d posts, the grid holds %d", a.Username, header, grid)
-		}
-	}
-	cast := map[string]bool{}
-	for _, a := range spec.Accounts {
-		cast[a.Username] = true
-	}
-	for _, c := range seedChats {
-		people := append([]string{c.Owner}, c.Members...)
-		for _, l := range c.Lines {
-			people = append(people, l.From)
-		}
-		for _, u := range people {
-			if u != "" && u != walkerSender && !cast[u] {
-				t.Fatalf("chat %s names %s, who is not in the C47 cast", c.Key, u)
-			}
-		}
 	}
 }

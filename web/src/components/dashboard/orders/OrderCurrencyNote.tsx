@@ -58,7 +58,7 @@ export function OrderCurrencyNote({
   if (!line) return null;
   return (
     <p
-      className="px-4 text-micro text-text-2 md:px-0"
+      className="px-page text-micro text-text-2 md:px-0"
       data-testid="order-currency-note"
     >
       {line}

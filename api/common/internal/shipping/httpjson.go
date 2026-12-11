@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"time"
 )
 
@@ -72,4 +73,21 @@ func doJSON(ctx context.Context, c *http.Client, method, url string, headers map
 		return fmt.Errorf("%w: unreadable answer: %v", ErrUnavailable, err)
 	}
 	return nil
+}
+
+var rateGone = regexp.MustCompile(`(?i)rate|shipment.*(not found|expired|invalid)|expired`)
+
+// gone says a purchase failed because the draft or its rate is no longer there.
+func gone(err error) bool {
+	ae, ok := err.(*apiError)
+	if !ok {
+		return false
+	}
+	switch ae.Status {
+	case http.StatusNotFound, http.StatusGone:
+		return true
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		return rateGone.MatchString(ae.Body)
+	}
+	return false
 }

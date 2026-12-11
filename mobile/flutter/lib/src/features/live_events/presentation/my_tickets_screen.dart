@@ -27,29 +27,31 @@ class MyTicketsScreen extends ConsumerWidget {
     final tickets = ref.watch(myTicketsProvider);
     return LivePage(
       title: l10n.ticketMineTitle,
-      body: switch (tickets) {
-        AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-          icon: AppIcons.calendar,
-          title: l10n.ticketMineEmptyTitle,
-          body: l10n.ticketMineEmptyBody,
-          actionLabel: l10n.ticketMineEmptyAction,
-          onAction: () => unawaited(const EventsRoute().push<void>(context)),
-        ),
-        AsyncValue(:final value?) => ListView(
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      body: Builder(
+        builder: (context) => switch (tickets) {
+          AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
+            icon: AppIcons.calendar,
+            title: l10n.ticketMineEmptyTitle,
+            body: l10n.ticketMineEmptyBody,
+            actionLabel: l10n.ticketMineEmptyAction,
+            onAction: () => unawaited(const EventsRoute().push<void>(context)),
           ),
-          children: eventRowsLayout(context, <Widget>[
-            for (final t in value) TicketRow(ticket: t),
-          ], grid: eventGrid(context)),
-        ),
-        AsyncError() => LiveLoadFailed(
-          title: l10n.eventsErrorTitle,
-          onRetry: () => ref.invalidate(myTicketsProvider),
-        ),
-        _ => const _TicketsSkeleton(),
-      },
+          AsyncValue(:final value?) => ListView(
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+            ),
+            children: eventRowsLayout(context, <Widget>[
+              for (final t in value) TicketRow(ticket: t),
+            ], grid: eventGrid(context)),
+          ),
+          AsyncError() => LiveLoadFailed(
+            title: l10n.eventsErrorTitle,
+            onRetry: () => ref.invalidate(myTicketsProvider),
+          ),
+          _ => const _TicketsSkeleton(),
+        },
+      ),
     );
   }
 }

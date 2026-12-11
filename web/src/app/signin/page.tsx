@@ -3,7 +3,7 @@ import { SignInGate } from "@/auth/SignInGate";
 import { SignInFailureNotice } from "@/auth/SignInFailureNotice";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { AppleAuthButton } from "@/components/ui/AppleAuthButton";
-import { EmailCodeForm } from "@/components/ui/EmailCodeForm";
+import { IdentifierCodeForm } from "@/components/ui/IdentifierCodeForm";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
 import { pageMetadata } from "@/data/seo";
@@ -12,8 +12,8 @@ import { signInProviders } from "@/lib/sign-in-providers";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import { getT } from "@/i18n/server";
 
-// Single auth screen per flows/auth.md §5 — Google, Apple and an emailed code,
-// plus legal links (X-1: no username/password anywhere, product-wide). SignInGate is the
+// Single auth screen per flows/auth.md §5 — Google, Apple and one field for an
+// email or a phone number with one Continue button (R115), plus legal links (X-1: no username/password anywhere, product-wide). SignInGate is the
 // flows/auth.md §2 reverse guard: a signed-in visitor is replaced to
 // /dashboard and never sees this screen. Apple's button shows only when the
 // API reports Sign in with Apple as configured (a deployment without Apple
@@ -47,7 +47,8 @@ export default async function SignInPage({
   const failureQuery = params.toString();
   // ?redirectTo= is where sign-in lands (the public deletion page sends its
   // visitors to the Delete Account pane); only a same-site path is followed.
-  const redirectTo = safeReturnPath(query.redirectTo);
+  // ?next= is the same, as an ended session sends it.
+  const redirectTo = safeReturnPath(query.redirectTo ?? query.next);
   const providers = await signInProviders();
   return (
     <AuthFrame>
@@ -81,10 +82,10 @@ export default async function SignInPage({
             <span className="h-px flex-1 bg-border" />
           </div>
 
-          <EmailCodeForm redirectTo={redirectTo} />
-          {providers.phone ? (
-            <EmailCodeForm redirectTo={redirectTo} channel="phone" />
-          ) : null}
+          <IdentifierCodeForm
+            redirectTo={redirectTo}
+            phoneEnabled={providers.phone}
+          />
 
           {/* Inline links in a text block carry a persistent underline —
             color alone can't distinguish them (WCAG 1.4.1; axe

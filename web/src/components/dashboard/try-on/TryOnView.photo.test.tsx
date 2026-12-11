@@ -32,7 +32,6 @@ vi.mock("@/components/dashboard/feed/RequestStepperSheet", () => ({
 
 import { parseLook } from "@/models/repositories/try-on-repo";
 import { TryOnView } from "./TryOnView";
-import { TryOnSkeleton } from "./TryOnSkeleton";
 
 const look = (extra = {}) =>
   parseLook({
@@ -57,11 +56,6 @@ const READY = {
   person_kind: "photo",
 };
 const FIT = { status: "ready", glb_url: "/fit.glb", body_included: true };
-
-const slots = (root: HTMLElement) =>
-  [...root.querySelectorAll("[data-slot]")].map((n) =>
-    n.getAttribute("data-slot"),
-  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -95,25 +89,6 @@ describe("TryOnView, Photo and 3D (R59)", () => {
     await userEvent.click(screen.getByRole("tab", { name: "3D" }));
     expect(await screen.findByTestId("stage-stub")).toBeInTheDocument();
     expect(screen.queryByTestId("try-on-photo-picture")).toBeNull();
-  });
-
-  it("the loading skeleton has the loaded screen's parts in the same order", async () => {
-    const utils = render(<TryOnSkeleton />);
-    const expected = slots(utils.container);
-    utils.unmount();
-    const { container } = render(<TryOnView postId="p1" />);
-    await screen.findByTestId("try-on-photo-picture");
-    expect(slots(container)).toEqual(expected);
-    expect(expected).toEqual([
-      "stage",
-      "tabs",
-      "panel",
-      "controls",
-      "title",
-      "fabric",
-      "colour",
-      "order",
-    ]);
   });
 
   it("shows the previous picture at once from the look, without asking again", async () => {

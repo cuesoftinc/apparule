@@ -391,7 +391,7 @@ func (s *Services) settleAdRefund(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	}
 	shown := adMoney(m.AdAmount.Amount+vatOf(m.AdVat), m.AdAmount.Currency)
 	return notify(ctx, tx, note{To: c.AccountID, Kind: "ad_ended", PayloadRef: c.ID, RefKind: "campaign", Money: m.AdAmount,
-		Text: ads.Refunded(shown, c.Name), Email: true})
+		Msg: func(lang string) string { return ads.RefundedIn(lang, shown, c.Name) }, Email: true})
 }
 
 // ── commerce's word on a campaign (ads.campaign_state) ──────────────────
@@ -448,7 +448,7 @@ func (s *Services) OnAdsCampaignState(ctx context.Context, raw json.RawMessage) 
 		switch {
 		case m.State == "budget_used" && (c.Status == "active" || c.Status == "paused" || c.Status == "scheduled"):
 			c.Status, c.PausedReason = "budget_used", nil
-			if err := s.adNote(ctx, tx, c, "ad_budget_used", fmt.Sprintf("%s has used its whole budget", c.Name)); err != nil {
+			if err := s.adNote(ctx, tx, c, "ad_budget_used", say("n.ad_budget_used", "name", c.Name)); err != nil {
 				return err
 			}
 		case m.State == "active" && c.Status == "budget_used" && c.EndsAt.After(s.Now()):

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -177,10 +178,34 @@ func DeleteConsentRequest(ctx context.Context, tx pgx.Tx, id string) error {
 	return err
 }
 
-// DecideConsentRequest closes an open request with its decision.
+// DecideConsentRequest closes an open request with its decision. An approval
+// stores the terms and privacy versions the account had accepted, so the
+// agreement is kept per document version.
 func DecideConsentRequest(ctx context.Context, tx pgx.Tx, id, decision string, at time.Time) error {
-	_, err := tx.Exec(ctx, `UPDATE parent_consent_request SET decision = $2, decided_at = $3 WHERE id = $1 AND decided_at IS NULL`, id, decision, at)
+	_, err := tx.Exec(ctx, `UPDATE parent_consent_request r SET decision = $2, decided_at = $3,
+		agreed_versions = CASE WHEN $2 = 'approved' THEN
+			(SELECT coalesce(jsonb_object_agg(l.document, l.version), '{}'::jsonb) FROM (
+				SELECT DISTINCT ON (c.document) c.document, c.version FROM consent_record c
+				WHERE c.account_id = r.account_id AND c.document IN ('tos', 'privacy') ORDER BY c.document, c.seq DESC) l)
+		END
+		WHERE r.id = $1 AND r.decided_at IS NULL`, id, decision, at)
 	return err
+}
+
+// ParentAgreedVersions are the document versions the newest approval covers;
+// nil when no parent approved.
+func ParentAgreedVersions(ctx context.Context, tx pgx.Tx, accountID string) (map[string]string, error) {
+	var raw []byte
+	err := tx.QueryRow(ctx, `SELECT agreed_versions FROM parent_consent_request
+		WHERE account_id = $1 AND decision = 'approved' AND agreed_versions IS NOT NULL ORDER BY decided_at DESC LIMIT 1`, accountID).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]string
+	return out, json.Unmarshal(raw, &out)
 }
 
 // CloseOpenConsentRequests closes every open request of the account (the band

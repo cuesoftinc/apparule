@@ -68,8 +68,14 @@ abstract class MeasurementRepository {
 
   /// MI-13 manual entry: tape-measured values (canonical cm) become a
   /// `method: manual` session — `confidence: null`, human truth isn't
-  /// scored (capture-qc.md §4). Saves straight into the vault.
-  Future<MeasurementSession> saveManualEntry(Map<String, double> valuesCm);
+  /// scored (capture-qc.md §4). Saves straight into the vault. The form asks
+  /// for [heightCm] (required there) and an optional [weightKg] (R130): a
+  /// manual session with a height also builds the 3D body.
+  Future<MeasurementSession> saveManualEntry(
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  });
 
   /// `PATCH /sessions/{id}/measurements`: appends a `manual_correction` row
   /// for [name] and returns the session with that value replaced (no

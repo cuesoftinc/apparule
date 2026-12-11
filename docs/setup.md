@@ -3,6 +3,10 @@
 ## Prerequisites
 
 - [Docker](https://www.docker.com/) & Docker Compose (recommended path)
+- A GitHub token that can read the private `cuesoftinc` packages: the images fetch the Cuesoft observability libraries
+  while they build (`export GH_PACKAGES_TOKEN=<token>`; `make` uses `gh auth token` when `gh` is signed in). A machine
+  without one cannot build the Go and Node images until those libraries are public
+  (cuesoftinc/oss-engineering-standards#165).
 - For native development: Go 1.26 (`api/common`), Node.js 24 (`web`,
   `api/uploads`), Python 3.12 (`api/segmentation`, `api/commerce`), Flutter
   (`mobile/flutter`)
@@ -43,11 +47,17 @@ system-design.md §10.3).
 ## Quick start (Docker)
 
 ```bash
-cp .env.example .env
+make local-env # write .env: session secrets generated, Google values left as placeholders
 make up        # build + start the whole stack
 make logs      # follow logs
 make down      # stop and remove
 ```
+
+`make local-env` is the whole of the configuration compose refuses to start without: it copies `.env.example`, fills
+`JWT_SECRET` and `SESSION_SECRET` with generated values and gives `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` a
+placeholder, and leaves an existing `.env` alone. Sign-in with Google needs a real OAuth web client in those two values
+(below); the emailed code works without one, since `.env.example` sets `MAIL_LOG_ONLY=true` and the code is in the logs
+(`docker compose logs common | grep 'mail stub'`).
 
 - Web: http://localhost:3000, sign in with Google (redirect flow)
 - API (common): http://localhost:8080 — `/health`, `/ready`
@@ -76,8 +86,54 @@ and listed in the output. Phones load images from presigned URLs, so set
 `STORAGE_ENDPOINT=<this machine's LAN address>:8333` in `.env` first (the
 target warns when it is not).
 
+`make mint-session EMAIL=ada@apparule.test [DESIGNER=1]` prints a signed-in
+session (`access_token`) for a test account of the local stack, so a script
+or browser starts signed in without Google or the emailed code. It needs
+`JWT_SECRET` (the stack's) in the environment, takes the database from
+`SEED_DATABASE_URL`, refuses any database but the local one and is built into
+no image. `make test-compose` mints a customer and a designer and runs the
+compose journey, which needs the stack up with `make up-stripe-emulator`.
+
 For the web alone on fixtures (no backend), build with
 `NEXT_PUBLIC_TEST_MODE=true`: the app runs on its in-app mock server.
+
+## Verify a self-hosted install
+
+Run this on a machine that has only Docker, `make` and the token above, from a fresh clone, and write down the first
+line that does not match. A gap found goes into this file or the chart in the same change that finds it. Last run:
+not run (the static checks marked below were run on a development machine on 2026-12-10).
+
+Compose:
+
+1. `make local-env`, then `docker compose config -q` prints nothing. Without `make local-env` it fails on
+   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SECRET` and `SESSION_SECRET` (this was the gap on a clean clone: the
+   old instructions only said `cp .env.example .env`). _Run, 2026-12-10._
+2. `make up` finishes; `docker compose ps` shows every service running or healthy.
+3. `curl -fsS localhost:8080/ready` answers 200; http://localhost:3000 loads the landing.
+4. Sign in with the emailed code: request a code on the site, read it in the `mail stub` log line, enter it, and the
+   account's home loads. Then, with a Google OAuth web client in `.env` and `http://localhost:3000/api/v1/auth/sso/google/callback`
+   registered as its redirect, sign in with Google.
+5. `make down` leaves no container; `docker volume ls` still lists the Postgres volume until `make clean`.
+
+Kubernetes, on a kind cluster (`kind create cluster --name apparule`):
+
+1. `make check-helm` passes: the chart renders and its guards refuse what they should (25 checks). _Run, 2026-12-10, and in CI._
+2. Frontend only, which needs nothing but the cluster: build the TEST_MODE web image and load it, then install the
+   overlay. The commands are in the header of `deploy/helm/values-local.yaml`; `kubectl -n apparule port-forward svc/web
+   3000:3000` shows the site on its in-app mock.
+3. The full stack: the chart deploys the services, the sweeps and the web, and **not** Postgres, Kafka, Redis or object
+   storage (`deploy/helm/values.yaml` header). Provide them in the cluster at the names the chart's environment expects
+   (`seaweedfs:8333`, `redis:6379`, and the `DATABASE_URL` and `KAFKA_*` values in each service's secret), load the
+   `cuesoft/apparule-*` images (`docker compose build`, then `kind load docker-image <image>` for each), create the four
+   secrets the header lists (`apparule-common`, `-uploads`, `-segmentation`, `-commerce`, with `JWT_SECRET`,
+   `SESSION_SECRET`, `UPLOAD_TICKET_PRIVATE_KEY` and `UPLOAD_TICKET_PUBLIC_KEYS` from `.env`), and run `helm upgrade
+   --install apparule deploy/helm -n apparule --create-namespace -f deploy/helm/values.yaml`. Every pod ready, `kubectl
+   -n apparule port-forward svc/common 8080:8080`, and step 3 and 4 above against it.
+
+Open gap: there is no recipe in the repository for the in-cluster Postgres, Kafka, Redis and storage the full install
+needs, so step 3 of the Kubernetes path cannot be followed from these documents alone. Closing it means either adding
+those dependencies as an overlay the chart documents or naming a maintained chart for each, with the values that make
+them answer at the names above; it is not done, and nobody has completed a full install on kind from this file.
 
 ## Running natively (without Docker)
 

@@ -6,6 +6,7 @@
 // thread itself is use-reel-comments (one endpoint for posts and Reels).
 import { useCallback, useEffect, useState } from "react";
 import type { Post, ReportReason } from "@/models";
+import { ApiError } from "@/lib/api";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
@@ -15,6 +16,7 @@ export function usePost(id: string | null) {
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   // Consumers mount one instance per post id (dialog keyed by id, permalink
   // route): loading starts true and only promise callbacks set state
@@ -25,9 +27,11 @@ export function usePost(id: string | null) {
       (fetched) => {
         setPost(fetched);
         setError(null);
+        setNotFound(false);
         setLoading(false);
       },
       (e: unknown) => {
+        setNotFound(e instanceof ApiError && e.status === 404);
         setError(e instanceof Error ? e.message : "Failed to load post");
         setLoading(false);
       },
@@ -42,6 +46,7 @@ export function usePost(id: string | null) {
   const retry = useCallback(() => {
     setLoading(true);
     setError(null);
+    setNotFound(false);
     void load();
   }, [load]);
 
@@ -142,6 +147,8 @@ export function usePost(id: string | null) {
     post,
     loading,
     error,
+    /** The API answered 404: the post is gone, private or hidden from this viewer. */
+    notFound,
     retry,
     toggleLike,
     toggleSave,

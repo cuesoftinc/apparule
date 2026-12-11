@@ -247,8 +247,8 @@ class _YourBodyStageState extends State<YourBodyStage> {
             clipBehavior: Clip.none,
             children: <Widget>[
               AppAngleThumb(label: label, image: _render(angle)),
-              Positioned(
-                left: 0,
+              PositionedDirectional(
+                start: 0,
                 top: 0,
                 width: 48,
                 height: 69,

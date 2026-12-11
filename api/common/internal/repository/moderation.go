@@ -310,18 +310,19 @@ func SuspendAccount(ctx context.Context, tx pgx.Tx, id string) error {
 func InsertInstanceRequest(ctx context.Context, tx pgx.Tx, workspaceID, accountID, notes string) (*model.InstanceRequest, error) {
 	var r model.InstanceRequest
 	err := tx.QueryRow(ctx, `INSERT INTO instance_request (workspace_id, account_id, notes) VALUES ($1, $2, $3)
-		RETURNING id, status, notes, created_at, updated_at`, workspaceID, accountID, notes).Scan(&r.ID, &r.Status, &r.Notes, &r.CreatedAt, &r.UpdatedAt)
+		RETURNING id, status, notes, instance_url, staff_note, created_at, updated_at`, workspaceID, accountID, notes).
+		Scan(&r.ID, &r.Status, &r.Notes, &r.InstanceURL, &r.StaffNote, &r.CreatedAt, &r.UpdatedAt)
 	return &r, err
 }
 
 func ListInstanceRequests(ctx context.Context, tx pgx.Tx, workspaceID string) ([]model.InstanceRequest, error) {
-	rows, err := tx.Query(ctx, `SELECT id, status, notes, created_at, updated_at FROM instance_request WHERE workspace_id = $1
+	rows, err := tx.Query(ctx, `SELECT id, status, notes, instance_url, staff_note, created_at, updated_at FROM instance_request WHERE workspace_id = $1
 		ORDER BY created_at DESC`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	return collect(rows, func(r pgx.Row) (*model.InstanceRequest, error) {
 		var x model.InstanceRequest
-		return &x, r.Scan(&x.ID, &x.Status, &x.Notes, &x.CreatedAt, &x.UpdatedAt)
+		return &x, r.Scan(&x.ID, &x.Status, &x.Notes, &x.InstanceURL, &x.StaffNote, &x.CreatedAt, &x.UpdatedAt)
 	})
 }

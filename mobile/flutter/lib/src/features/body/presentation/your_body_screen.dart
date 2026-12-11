@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -143,7 +144,7 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
       // No body is built yet: no "Built from Your 2 Photos" over bones.
       loading: () => FitScreenFrame(
         header: _header(context, withRetake: false, withEyebrow: false),
-        bottom: const FitBone(height: 52, radius: 12),
+        bottom: const FitBone(height: 48, radius: 12),
         children: <Widget>[_YourBodyBones(drawStage: viewsServed)],
       ),
       error: (error, stackTrace) => FitScreenFrame(
@@ -169,14 +170,11 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
         return FitScreenFrame(
           header: _header(context, withRetake: true),
           bottom: widget.showTryLooks
-              ? _designedWidth(
-                  context,
-                  Button(
-                    label: l10n.yourBodyTryLooks,
-                    expand: true,
-                    onPressed: _tryLooks,
-                    platform: widget.platform,
-                  ),
+              ? Button(
+                  label: l10n.yourBodyTryLooks,
+                  expand: true,
+                  onPressed: _tryLooks,
+                  platform: widget.platform,
                 )
               : null,
           children: <Widget>[
@@ -286,7 +284,7 @@ class _RegionMeasurements extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpaceTokens.s20,
-        AppSpaceTokens.s14,
+        AppLayoutTokens.blockGap,
         AppSpaceTokens.s20,
         0,
       ),
@@ -315,19 +313,6 @@ class _RegionMeasurements extends StatelessWidget {
   }
 }
 
-/// [button] as on a phone, or at its designed width from the page's start
-/// on an iPad window (C84), never stretched across the pane.
-Widget _designedWidth(BuildContext context, Widget button) =>
-    context.windowClass.isCompact
-    ? button
-    : Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 280),
-          child: button,
-        ),
-      );
-
 /// Figma `Key Measurements` (29:344): height, shoulder and trouser length.
 class _KeyMeasurements extends ConsumerWidget {
   const _KeyMeasurements({required this.body});
@@ -341,7 +326,7 @@ class _KeyMeasurements extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpaceTokens.s20,
-        AppSpaceTokens.s14,
+        AppLayoutTokens.blockGap,
         AppSpaceTokens.s20,
         0,
       ),
@@ -442,11 +427,13 @@ class _ViewerFailedNote extends StatelessWidget {
               style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ),
-          Button(
-            label: l10n.yourBodyViewerRetry,
-            kind: ButtonKind.ghost,
-            size: ButtonSize.sm,
-            onPressed: onRetry,
+          ButtonTouchTarget(
+            child: Button(
+              label: l10n.yourBodyViewerRetry,
+              kind: ButtonKind.ghost,
+              size: ButtonSize.sm,
+              onPressed: onRetry,
+            ),
           ),
         ],
       ),
@@ -472,7 +459,7 @@ class _YourBodyBones extends StatelessWidget {
     const stats = Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpaceTokens.s20,
-        AppSpaceTokens.s14,
+        AppLayoutTokens.blockGap,
         AppSpaceTokens.s20,
         0,
       ),

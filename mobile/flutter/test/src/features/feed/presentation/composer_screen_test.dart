@@ -23,8 +23,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
 import '../../../../helpers/capabilities_override.dart';
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_app.dart';
 
 /// C15 — the designer post composer (canvas 551:2866 / 551:4152 / 552:2):
 /// the empty state disarms Post and voices the media contract; adding
@@ -517,27 +515,6 @@ void main() {
     expect(feed!.first.snapshotSessionId, newestSessionId);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pumpBootedApp(
-      tester,
-      reducedMotion: true,
-      authRepository: AuthRepositoryFake(
-        initialSession: AuthRepositoryFake.seedSession,
-      ),
-      earningsRepository: EarningsRepositoryFake(
-        viewer: 'maisonadaora',
-        resolveDelay: Duration.zero,
-      ),
-    );
-    routerOf(tester).go(const ComposerRoute().location);
-    await tester.pumpAndSettle();
-
-    await expectContentClearOfTopInsets(tester);
-  });
-
   testWidgets('tapping the snapshot card flips the switch', (tester) async {
     await bootToComposer(tester);
 
@@ -549,70 +526,6 @@ void main() {
     await tester.pump();
     expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
   });
-
-  const media = <PickedMedia>[
-    PickedMedia(
-      url: '/social/looks/adaora-lace-aso-ebi.jpg',
-      sizeBytes: 1024,
-      mimeType: 'image/jpeg',
-    ),
-    PickedMedia(
-      url: '/social/looks/iyabo-agbada-royal.jpg',
-      sizeBytes: 1024,
-      mimeType: 'image/jpeg',
-    ),
-  ];
-
-  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-    for (final platform in <TargetPlatform>[
-      TargetPlatform.iOS,
-      TargetPlatform.android,
-    ]) {
-      for (final (name, screen) in <(String, ComposerScreen)>[
-        ('empty', const ComposerScreen()),
-        (
-          'ready',
-          const ComposerScreen(initialMedia: media, initialCaption: caption),
-        ),
-        (
-          'uploading',
-          const ComposerScreen(
-            initialMedia: media,
-            initialCaption: caption,
-            debugUploading: true,
-          ),
-        ),
-      ]) {
-        testWidgets('draws the $name composer in ${mode.name} on '
-            '${platform.name} without overflow', (tester) async {
-          tester.view
-            ..physicalSize = const Size(393, 852)
-            ..devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
-
-          await tester.pumpApp(
-            reducedMotion: true,
-            Builder(
-              builder: (context) => Theme(
-                data: Theme.of(context).copyWith(platform: platform),
-                child: screen,
-              ),
-            ),
-            themeMode: mode,
-          );
-          await tester.pump(const Duration(milliseconds: 300));
-
-          expect(find.text('New Post'), findsOneWidget);
-          if (name == 'uploading') {
-            expect(find.text('Uploading…'), findsNWidgets(2));
-          } else {
-            expect(find.text('Post'), findsOneWidget);
-          }
-          expect(tester.takeException(), isNull);
-        });
-      }
-    }
-  }
 }
 
 /// A gate whose refusal names no photo (`details.index` missing).

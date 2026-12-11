@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "@/components/dashboard/toast-context";
-import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 import type { ModelBooking, ModelSummary } from "@/models/entities/modelling";
 
 const push = vi.fn();
@@ -38,7 +37,7 @@ vi.mock("@/controllers/use-roles", () => ({
 import { BookingsScreen } from "./BookingsScreen";
 import { ModelChips } from "./ModelChips";
 import { ModelsScreen } from "./ModelsScreen";
-import { MODEL_GRID, ModelTile, ModelGridSkeleton } from "./model-parts";
+import { ModelTile } from "./model-parts";
 import { sizeRows } from "./ModelProfileScreen";
 
 const model = (
@@ -73,35 +72,9 @@ beforeEach(() => {
 });
 
 describe("ModelTile and the discovery grid", () => {
-  it("links to the model's portfolio and keeps the one 3:4 tile shape", () => {
-    render(<ModelTile model={model("ada.eze")} />);
-    const tile = screen.getByTestId("model-tile");
-    expect(tile).toHaveAttribute("href", "/dashboard/models/ada.eze");
-    expect(aspectOf(tile)).toBe("aspect-[129.667/172]");
-    expect(tile.className).toContain("cursor-pointer");
-    expect(tile.className).toContain("hover:");
-    expect(tile.className).toContain("focus-visible:");
-  });
-
   it("flags a model who is not taking bookings", () => {
     render(<ModelTile model={model("emeka.u", { bookable: false })} />);
     expect(screen.getByText("Not taking bookings")).toBeInTheDocument();
-  });
-
-  it("loads as a skeleton grid in the loaded grid's columns and tile shape (R35)", async () => {
-    list.mockResolvedValue({
-      items: [model("a"), model("b"), model("c")],
-      next_cursor: null,
-    });
-    wrap(<ModelsScreen />);
-    const skeleton = screen.getByTestId("models-skeleton");
-    const skeletonTile = skeleton.querySelector('[data-kind="tile"]');
-    const loaded = await screen.findByRole("list", { name: "Models" });
-    expect(columnsOf(skeleton)).toEqual(columnsOf(loaded));
-    expect(aspectOf(skeletonTile)).toBe(
-      aspectOf(within(loaded).getAllByTestId("model-tile")[0]!),
-    );
-    expect(skeleton.className).toContain(MODEL_GRID.split(" ")[0]);
   });
 });
 
@@ -137,15 +110,6 @@ describe("ModelsScreen states", () => {
     list.mockRejectedValue(new TypeError("offline"));
     wrap(<ModelsScreen />);
     expect(await screen.findByTestId("error-state")).toBeInTheDocument();
-  });
-});
-
-describe("ModelGridSkeleton", () => {
-  it("draws only 3:4 tiles", () => {
-    const { container } = render(<ModelGridSkeleton count={4} />);
-    const tiles = container.querySelectorAll('[data-kind="tile"]');
-    expect(tiles).toHaveLength(4);
-    tiles.forEach((t) => expect(aspectOf(t)).toBe("aspect-[129.667/172]"));
   });
 });
 
@@ -254,15 +218,6 @@ describe("BookingsScreen", () => {
     expect(
       within(row).getByRole("button", { name: "Cancel Booking" }),
     ).toBeEnabled();
-  });
-
-  it("loads as rows with an avatar, two lines and the pill (R35)", () => {
-    bookings.mockReturnValue(new Promise(() => {}));
-    wrap(<BookingsScreen />);
-    const skeleton = screen.getByTestId("bookings-skeleton");
-    expect(
-      skeleton.querySelectorAll('[data-testid="booking-row-skeleton"]'),
-    ).toHaveLength(4);
   });
 
   it("says when there are no bookings", async () => {

@@ -8,15 +8,17 @@
  *   raw-element      <button>, <input>, <select>, <textarea> only inside the
  *                    standard parts listed in RAW_OK
  *   off-token        arbitrary text sizes, radii, spacing and colours (a file
- *                    marked "ui-standard: px-locked" may keep px spacing)
+ *                    marked "ui-standard: px-locked" may keep px spacing and radii)
  *   mixed-input      underline (line) fields beside boxed fields
  *   two-primaries    more than one primary Button in a ButtonGroup
  *   stacked-buttons  two or more Buttons stacked in a column
  *   button-size      a Button height override, or mixed sizes in a group
  *   lookalike        a Pressable dressed as a button (use Button)
  *   duplicate        one component name exported from two files
+ *   icon-library     an import of the icon library (@phosphor-icons/react or
+ *                    lucide-react) outside src/components/icons
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -173,7 +175,11 @@ for (const file of files) {
   // off-token + mixed-input: scanned over the text of the file
   const pxLocked = text.includes("ui-standard: px-locked");
   for (const [re, label] of OFF_TOKEN) {
-    if (pxLocked && label === "arbitrary spacing") continue;
+    if (
+      pxLocked &&
+      (label === "arbitrary spacing" || label === "arbitrary radius")
+    )
+      continue;
     for (const m of text.matchAll(re)) {
       const line = text.slice(0, m.index).split("\n").length;
       findings.push({
@@ -374,6 +380,64 @@ for (const [name, list] of exportsSeen) {
   }
 }
 
+/** The icon library is imported in one place: src/components/icons. */
+const ICON_LIB = /^(?:@phosphor-icons\/react|lucide-react)(?:\/|$)/;
+const ICON_HOME = "src/components/icons/";
+const sourceFiles = [];
+const walkSources = (dir) => {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name === "node_modules" || e.name === ".next") continue;
+      walkSources(p);
+    } else if (/\.(tsx?|mjs|cjs|js)$/.test(e.name)) {
+      sourceFiles.push(p);
+    }
+  }
+};
+for (const dir of ["src", "e2e", "scripts", "tools"]) {
+  if (existsSync(join(ROOT, dir))) walkSources(join(ROOT, dir));
+}
+for (const file of sourceFiles) {
+  const rel = relative(ROOT, file).split(sep).join("/");
+  if (rel.startsWith(ICON_HOME)) continue;
+  const sf = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const visit = (node) => {
+    let spec = null;
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier
+    ) {
+      spec = node.moduleSpecifier;
+    } else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) &&
+          node.expression.text === "require")) &&
+      node.arguments[0]
+    ) {
+      spec = node.arguments[0];
+    }
+    if (spec && ts.isStringLiteralLike(spec) && ICON_LIB.test(spec.text)) {
+      add(
+        "icon-library",
+        file,
+        node,
+        sf,
+        `${spec.text} imported outside ${ICON_HOME}; import icons from "@/components/icons"`,
+      );
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+}
+
 const rules = [
   "raw-element",
   "off-token",
@@ -383,8 +447,11 @@ const rules = [
   "button-size",
   "lookalike",
   "duplicate",
+  "icon-library",
 ];
-console.log(`check:ui-standard — read ${files.length} files`);
+console.log(
+  `check:ui-standard — read ${files.length} files, ${sourceFiles.length} sources for imports`,
+);
 for (const r of rules) {
   console.log(`  ${r}: ${findings.filter((f) => f.rule === r).length}`);
 }

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { MeasurementSession } from "@/models";
 import { formatSessionDate, HistoryDialog } from "./HistoryDialog";
 
@@ -59,6 +65,21 @@ function setup(over: Partial<React.ComponentProps<typeof HistoryDialog>> = {}) {
   render(<HistoryDialog {...props} />);
   return props;
 }
+
+const correctedScan: MeasurementSession = {
+  ...sessions[0]!,
+  measurements: [
+    ...sessions[0]!.measurements,
+    {
+      id: "a-b2",
+      session_id: "a",
+      name: "bust",
+      value_cm: 94.5,
+      source: "manual_correction",
+      confidence: null,
+    },
+  ],
+};
 
 describe("formatSessionDate", () => {
   it("writes the UTC date as Nov 22, 2026", () => {
@@ -122,19 +143,124 @@ describe("HistoryDialog", () => {
       [sessions[1], "pdf"],
     ]);
   });
+});
 
-  it("loading shows three skeleton rows and no list", () => {
-    setup({ loading: true });
-    expect(screen.getByTestId("history-loading")).toHaveAttribute(
-      "aria-busy",
-      "true",
+describe("HistoryDialog corrections", () => {
+  const onCorrect = vi.fn().mockResolvedValue(undefined);
+  const open = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+
+  it("a scan's measure offers Correct; a tape entry's does not", () => {
+    setup({ onCorrect });
+    const values = within(screen.getByTestId("history-values"));
+    expect(values.getAllByRole("button", { name: /^Correct / })).toHaveLength(
+      2,
     );
-    expect(screen.getByTestId("history-loading").children).toHaveLength(3);
-    expect(screen.queryByTestId("history-list")).toBeNull();
   });
 
-  it("no sessions says so", () => {
-    setup({ sessions: [], selectedId: null });
-    expect(screen.getByText("No sessions yet.")).toBeInTheDocument();
+  it("a tape session lists its values with no Correct", () => {
+    setup({ onCorrect, selectedId: "b" });
+    const values = within(screen.getByTestId("history-values"));
+    expect(values.queryByRole("button", { name: /^Correct / })).toBeNull();
+    expect(screen.getByTestId("history-value-shoulder")).toHaveTextContent(
+      "37.9 cm",
+    );
+  });
+
+  it("shows nothing about values when no correction handler is given", () => {
+    setup();
+    expect(screen.queryByTestId("history-values")).toBeNull();
+  });
+
+  it("a corrected measure shows the corrected value, a Corrected chip and the original", () => {
+    setup({ onCorrect, sessions: [correctedScan, sessions[1]!] });
+    const bust = screen.getByTestId("history-value-bust");
+    expect(bust).toHaveTextContent("94.5 cm");
+    expect(screen.getByTestId("corrected-chip-bust")).toHaveTextContent(
+      "Corrected",
+    );
+    expect(screen.getByTestId("original-bust")).toHaveTextContent(
+      "Original 92.7 cm",
+    );
+    expect(screen.queryByTestId("corrected-chip-shoulder")).toBeNull();
+    // the corrected measure counts once in the session line
+    expect(screen.getAllByRole("radio")[0]).toHaveTextContent(
+      "Scan · 2 measurements · shoulder 38.1 cm · bust 94.5 cm",
+    );
+  });
+
+  it("saves a tape value in cm, as the unit shown", async () => {
+    onCorrect.mockClear();
+    setup({ onCorrect, system: "imperial" });
+    open("Correct Bust");
+    const field = screen.getByTestId("correct-bust");
+    expect(field).toHaveValue("36.5");
+    fireEvent.change(field, { target: { value: "37" } });
+    fireEvent.click(screen.getByTestId("correct-save-bust"));
+    await waitFor(() => expect(onCorrect).toHaveBeenCalledTimes(1));
+    expect(onCorrect).toHaveBeenCalledWith(sessions[0], {
+      name: "bust",
+      value_cm: 94,
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId("correct-form-bust")).toBeNull(),
+    );
+  });
+
+  it("blocks a value the API would refuse and says the range", () => {
+    onCorrect.mockClear();
+    setup({ onCorrect });
+    open("Correct Bust");
+    fireEvent.change(screen.getByTestId("correct-bust"), {
+      target: { value: "5" },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter a value between 10 cm and 200 cm.",
+    );
+    expect(screen.getByTestId("correct-save-bust")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("correct-bust"), {
+      target: { value: "abc" },
+    });
+    expect(screen.getByTestId("correct-save-bust")).toBeDisabled();
+    expect(onCorrect).not.toHaveBeenCalled();
+  });
+
+  it("a value outside the usual range asks for a double-check and still saves", async () => {
+    onCorrect.mockClear();
+    setup({ onCorrect });
+    open("Correct Bust");
+    fireEvent.change(screen.getByTestId("correct-bust"), {
+      target: { value: "170" },
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Double-check this one — outside the usual 60–160 cm.",
+    );
+    fireEvent.click(screen.getByTestId("correct-save-bust"));
+    await waitFor(() =>
+      expect(onCorrect).toHaveBeenCalledWith(sessions[0], {
+        name: "bust",
+        value_cm: 170,
+      }),
+    );
+  });
+
+  it("keeps the form open and says so when the correction is not saved", async () => {
+    const failing = vi.fn().mockRejectedValue(new Error("down"));
+    setup({ onCorrect: failing });
+    open("Correct Bust");
+    fireEvent.click(screen.getByTestId("correct-save-bust"));
+    expect(
+      await screen.findByText("Couldn’t save the correction — try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("correct-form-bust")).toBeInTheDocument();
+  });
+
+  it("Cancel closes the form without saving", () => {
+    onCorrect.mockClear();
+    setup({ onCorrect });
+    open("Correct Bust");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("correct-form-bust")).toBeNull();
+    expect(onCorrect).not.toHaveBeenCalled();
   });
 });

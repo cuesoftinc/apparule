@@ -4,11 +4,11 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -136,7 +136,7 @@ class _ClientBookScreenState extends ConsumerState<ClientBookScreen> {
       );
     }
 
-    final page = AppHeaderPage(
+    final page = AppScreen(
       surface: true,
       heading: l10n.clientBookTitle,
       backLabel: l10n.settingsBack,
@@ -147,7 +147,7 @@ class _ClientBookScreenState extends ConsumerState<ClientBookScreen> {
           const DesignerStudioRoute().go(context);
         }
       },
-      trailing: designer
+      headerAction: designer
           ? Button(
               label: l10n.clientAdd,
               size: ButtonSize.sm,

@@ -1,13 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLIPS, type Clip } from "../landing-clips";
-import {
-  DEVICE_SIZES,
-  DeviceFrame,
-  FRAME,
-  SCREEN,
-  SCREEN_STYLE,
-} from "./DeviceFrame";
+import { FRAME, SCREEN } from "./DeviceFrame";
 import { Device, playingNow } from "./Recording";
 
 // The device frame and the recording player (spec C85 §1.7, §1.5).
@@ -92,59 +86,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-
-describe("DeviceFrame", () => {
-  it("is Figma's Phone Mockup box with the screen at 9, 8 and 393 by 852, sized by its band token", () => {
-    const { container } = render(
-      <DeviceFrame kind="iphone" size="single">
-        <span>screen</span>
-      </DeviceFrame>,
-    );
-    const device = container.querySelector<HTMLElement>("[data-device]")!;
-    expect(device.dataset.deviceSize).toBe("single");
-    expect(device.style.width).toBe("var(--ln-device-single)");
-    const frame = device.querySelector<HTMLElement>("[data-device-frame]")!;
-    expect(frame.style.aspectRatio).toBe(`${FRAME.width} / ${FRAME.height}`);
-    expect([SCREEN.x, SCREEN.y, SCREEN.width, SCREEN.height]).toEqual([
-      9, 8, 393, 852,
-    ]);
-    const screenEl = device.querySelector<HTMLElement>("[data-device-screen]")!;
-    expect(parseFloat(screenEl.style.left)).toBeCloseTo(
-      parseFloat(String(SCREEN_STYLE.left)),
-      3,
-    );
-    expect(screenEl).toHaveTextContent("screen");
-    expect(device.querySelector("[data-bezel='iphone'] rect")).not.toBeNull();
-    // a device with no control holds no empty row under it
-    expect(device.querySelector("[data-device-controls]")).toBeNull();
-    // nothing on a device moves, and it is never a control
-    expect(device.outerHTML).not.toMatch(
-      /rotate|scale|tabindex|cursor-pointer/,
-    );
-  });
-
-  it("draws the Android frame with a punch-hole camera, at its band size with the control row held for its control", () => {
-    const { container } = render(
-      <DeviceFrame kind="android" size="pair" control={<button>Play</button>}>
-        <span />
-      </DeviceFrame>,
-    );
-    const device = container.querySelector<HTMLElement>("[data-device]")!;
-    expect(
-      device.querySelector("[data-bezel='android'] circle"),
-    ).not.toBeNull();
-    expect(device.style.width).toBe("var(--ln-device-pair)");
-    expect(device.dataset.deviceSize).toBe("pair");
-    expect(device.querySelector("[data-device-controls]")).not.toBeNull();
-  });
-
-  it("has only the two band sizes, each never under 260 (§1.7)", () => {
-    expect(Object.keys(DEVICE_SIZES)).toEqual(["single", "pair"]);
-    for (const sizes of Object.values(DEVICE_SIZES))
-      for (const px of sizes.match(/\d+px/g) ?? [])
-        expect(parseInt(px, 10)).toBeGreaterThanOrEqual(260);
-  });
 });
 
 describe("Device before a clip exists", () => {

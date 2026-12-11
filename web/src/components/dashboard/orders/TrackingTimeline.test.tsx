@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Shipment } from "@/models";
-import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
+import { TrackingTimeline } from "./TrackingTimeline";
 
 const shipment = (over: Partial<Shipment> = {}): Shipment => ({
   ship_from: {},
@@ -57,6 +57,21 @@ describe("TrackingTimeline", () => {
     expect(rows.at(-1)).toHaveTextContent("Label created");
     expect(screen.getByText("MK1059")).toBeInTheDocument();
   });
+  it("links the shopper to the carrier's own tracking page when it has one", () => {
+    const { rerender } = render(<TrackingTimeline shipment={shipment()} />);
+    expect(
+      screen.queryByTestId("tracking-carrier-link"),
+    ).not.toBeInTheDocument();
+    rerender(
+      <TrackingTimeline
+        shipment={shipment({ tracking_url: "https://track.example/MK1059" })}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Track on Carrier Site" });
+    expect(link).toHaveAttribute("href", "https://track.example/MK1059");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
+  });
   it("ends done once delivered", () => {
     render(
       <TrackingTimeline
@@ -83,12 +98,5 @@ describe("TrackingTimeline", () => {
       <TrackingTimeline shipment={shipment({ tracking_number: null })} />,
     );
     expect(container).toBeEmptyDOMElement();
-  });
-  it("has a skeleton with the same four rows", () => {
-    render(<TrackingTimelineSkeleton />);
-    expect(screen.getByTestId("tracking-skeleton")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
   });
 });

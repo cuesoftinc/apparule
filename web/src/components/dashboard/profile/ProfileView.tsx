@@ -20,7 +20,7 @@ import {
   Shirt,
   Image as ImageIcon,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import type { Post, ProfileTab, ProfileTileData } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import {
@@ -30,6 +30,7 @@ import {
   usePublicProfile,
 } from "@/controllers/use-public-profile";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   ProfileHeader,
@@ -51,6 +52,7 @@ import { ProfileBar } from "./ProfileBar";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { useUnderReview } from "@/controllers/use-under-review";
 import { UnderReviewBanner } from "./UnderReviewBanner";
+import { PausedBanner } from "../safety/PausedBanner";
 import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
@@ -302,6 +304,7 @@ export function ProfileView({ username }: { username: string }) {
       return (
         <ProfileHeader
           name={a.display_name}
+          badges={<RoleBadges person={{ ...a }} />}
           avatarSrc={a.avatar_url}
           ring={self ? "own-add" : "seen"}
           onAvatar={self ? openCreate : undefined}
@@ -356,6 +359,7 @@ export function ProfileView({ username }: { username: string }) {
     return (
       <ProfileHeader
         name={d.display_name}
+        badges={<RoleBadges person={d} />}
         avatarSrc={d.avatar_url}
         ring={self ? "own-add" : "unseen"}
         onAvatar={self ? openCreate : undefined}
@@ -407,6 +411,7 @@ export function ProfileView({ username }: { username: string }) {
               className="mx-4 mb-1 w-fit"
             />
           ) : null}
+          {self ? <PausedBanner className="mx-4 mt-3" /> : null}
           {self ? <UnderReviewBanner items={held} /> : null}
           {self ? (
             profile ? (

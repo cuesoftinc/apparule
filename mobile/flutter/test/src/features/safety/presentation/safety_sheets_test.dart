@@ -120,6 +120,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Couldn’t send your report'), findsOneWidget);
     expect(safety.filedReports, isEmpty);
+    // The error banner pushes the button below the fold of the sheet's body.
+    await tester.ensureVisible(find.widgetWithText(Button, 'Try Again'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(Button, 'Try Again'));
     await tester.pumpAndSettle();
     expect(find.text('Report sent'), findsOneWidget);

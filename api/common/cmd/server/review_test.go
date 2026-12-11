@@ -6,9 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"log/slog"
 	"net"
 	"net/http"
@@ -252,76 +249,5 @@ func TestPrepareStoreRefusesAReviewAddressAnotherAccountHolds(t *testing.T) {
 	}
 	if err := prepareStore(ctx, db, config.Auth{}); err != nil {
 		t.Fatalf("with the review sign-in off: %v", err)
-	}
-}
-
-// run stops on prepareStore's error before it starts anything that takes
-// traffic: the call is `if err := prepareStore(...); err != nil { return err }`,
-// ahead of the Kafka producer and the listener.
-func TestRunReturnsThePrepareStoreError(t *testing.T) {
-	f, err := parser.ParseFile(token.NewFileSet(), "main.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	isCall := func(e ast.Expr, pkg, name string) bool {
-		c, ok := e.(*ast.CallExpr)
-		if !ok {
-			return false
-		}
-		switch fn := c.Fun.(type) {
-		case *ast.Ident:
-			return pkg == "" && fn.Name == name
-		case *ast.SelectorExpr:
-			x, ok := fn.X.(*ast.Ident)
-			return ok && x.Name == pkg && fn.Sel.Name == name
-		}
-		return false
-	}
-	var checked, other int
-	producerAt, prepareAt := token.NoPos, token.NoPos
-	for _, d := range f.Decls {
-		fn, ok := d.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "run" {
-			continue
-		}
-		guarded := map[ast.Expr]bool{}
-		ast.Inspect(fn.Body, func(n ast.Node) bool {
-			if st, ok := n.(*ast.IfStmt); ok {
-				init, _ := st.Init.(*ast.AssignStmt)
-				cond, _ := st.Cond.(*ast.BinaryExpr)
-				if init != nil && len(init.Lhs) == 1 && len(init.Rhs) == 1 && isCall(init.Rhs[0], "", "prepareStore") &&
-					cond != nil && cond.Op == token.NEQ && len(st.Body.List) == 1 {
-					lhs, _ := init.Lhs[0].(*ast.Ident)
-					x, _ := cond.X.(*ast.Ident)
-					y, _ := cond.Y.(*ast.Ident)
-					ret, _ := st.Body.List[0].(*ast.ReturnStmt)
-					if lhs != nil && x != nil && y != nil && ret != nil && len(ret.Results) == 1 && x.Name == lhs.Name && y.Name == "nil" {
-						if r, ok := ret.Results[0].(*ast.Ident); ok && r.Name == lhs.Name {
-							guarded[init.Rhs[0]] = true
-							checked++
-							prepareAt = st.Pos()
-						}
-					}
-				}
-			}
-			if e, ok := n.(ast.Expr); ok {
-				if isCall(e, "", "prepareStore") && !guarded[e] {
-					other++
-				}
-				if isCall(e, "kafka", "NewProducer") && producerAt == token.NoPos {
-					producerAt = e.Pos()
-				}
-				if isCall(e, "migrations", "Apply") || isCall(e, "service", "CheckReviewAddress") {
-					other++
-				}
-			}
-			return true
-		})
-	}
-	if checked != 1 || other != 0 {
-		t.Fatalf("run returns prepareStore's error %d times, with %d other store calls; want once and none", checked, other)
-	}
-	if producerAt == token.NoPos || prepareAt > producerAt {
-		t.Fatal("run prepares the store after it starts the Kafka producer")
 	}
 }

@@ -258,9 +258,9 @@ func sandboxFromEnv(getenv func(string) string) (*Config, error) {
 
 // RequireSandbox refuses anything but the sandbox's own database and bucket.
 func RequireSandbox(databaseURL, storageDriver, bucket, prefix string) error {
-	u, err := url.Parse(databaseURL)
-	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
-		return errors.New("DATABASE_URL is not a postgres URL")
+	u, err := parsePostgresURL(databaseURL)
+	if err != nil {
+		return err
 	}
 	if !sandboxDBHost.MatchString(strings.ToLower(u.Hostname())) {
 		return errors.New("database host is not the sandbox database")
@@ -290,4 +290,13 @@ func RequireSandbox(databaseURL, storageDriver, bucket, prefix string) error {
 		return fmt.Errorf("storage prefix must be %s", SandboxPrefix)
 	}
 	return nil
+}
+
+// parsePostgresURL parses a DATABASE_URL and refuses anything but a postgres URL.
+func parsePostgresURL(databaseURL string) (*url.URL, error) {
+	u, err := url.Parse(databaseURL)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
+		return nil, errors.New("DATABASE_URL is not a postgres URL")
+	}
+	return u, nil
 }

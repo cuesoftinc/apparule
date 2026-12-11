@@ -1,0 +1,59 @@
+"use client";
+
+// The staff money list: outcomes nobody has resolved, and closing one with a note.
+import { useCallback, useEffect, useState } from "react";
+import type { StaffMoneyOutcome } from "@/models";
+import { ApiError } from "@/lib/api";
+import { moderationRepo } from "@/models/repositories/moderation-repo";
+
+export function useMoneyOutcomes() {
+  const [outcomes, setOutcomes] = useState<StaffMoneyOutcome[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
+
+  const load = useCallback(
+    () =>
+      moderationRepo.moneyOutcomes().then(
+        (page) => {
+          setOutcomes(page.items);
+          setError(false);
+          setForbidden(false);
+          setLoading(false);
+        },
+        (e: unknown) => {
+          if (e instanceof ApiError && e.code === "forbidden") {
+            setForbidden(true);
+          } else {
+            setError(true);
+          }
+          setLoading(false);
+        },
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const reload = useCallback(() => {
+    setLoading(true);
+    return load();
+  }, [load]);
+
+  /** Closes one outcome; it leaves the list at once. */
+  const resolve = useCallback(async (id: string, note: string) => {
+    await moderationRepo.resolveMoney(id, note);
+    setOutcomes((current) => current.filter((o) => o.id !== id));
+  }, []);
+
+  /** An outcome someone else closed leaves the list without a second call. */
+  const drop = useCallback(
+    (id: string) =>
+      setOutcomes((current) => current.filter((o) => o.id !== id)),
+    [],
+  );
+
+  return { outcomes, loading, error, forbidden, reload, resolve, drop };
+}

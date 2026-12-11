@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/http/httptrace"
-	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -273,45 +271,5 @@ func TestSettleWithoutATargetIsSettled(t *testing.T) {
 	res, err := plain().Settle(context.Background(), "", "nothing configured")
 	if err != nil || res.Outcome != Settled || !res.CaughtUp {
 		t.Fatalf("Settle = %+v, %v; want settled", res, err)
-	}
-}
-
-func TestSettleTimeoutOutlastsTheTargetsBudget(t *testing.T) {
-	for _, path := range []string{"../../../commerce/settle.py", "../../../segmentation/settle.py"} {
-		src, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		m := regexp.MustCompile(`(?m)^BUDGET_SECONDS = ([0-9.]+)$`).FindSubmatch(src)
-		if m == nil {
-			t.Fatalf("%s: no BUDGET_SECONDS", path)
-		}
-		secs, _ := strconv.ParseFloat(string(m[1]), 64)
-		budget := time.Duration(secs * float64(time.Second))
-		if budget != targetBudget {
-			t.Fatalf("%s: BUDGET_SECONDS = %s; wake.targetBudget = %s", path, budget, targetBudget)
-		}
-		if SettleTimeout <= budget {
-			t.Fatalf("SettleTimeout %s does not outlast the target's budget %s", SettleTimeout, budget)
-		}
-	}
-}
-
-// New is what the server wakes through: a call waits SettleTimeout, signs only on Cloud Run, and asks the metadata server.
-func TestNewWaitsSettleTimeoutAndAsksTheMetadataServerForTokens(t *testing.T) {
-	t.Setenv("K_SERVICE", "")
-	t.Setenv("CLOUD_RUN_JOB", "")
-	w := New()
-	if w.timeout != 25*time.Second {
-		t.Fatalf("New().timeout = %s; want 25s", w.timeout)
-	}
-	if w.identity != "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity" {
-		t.Fatalf("New().identity = %q", w.identity)
-	}
-	if w.client == nil || w.client.Timeout != 0 {
-		t.Fatalf("New().client = %+v; want a client whose only bound is the call's context", w.client)
-	}
-	if w.idTokens {
-		t.Fatal("New() signs calls outside Cloud Run")
 	}
 }

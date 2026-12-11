@@ -4,15 +4,19 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/comment_composer.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart' show FeedPostPart;
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -28,13 +32,13 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
 import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:apparule/src/features/reviews/presentation/review_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Post Detail: the Figma `Post Detail` frames. An inline "Post" header, the
@@ -78,10 +82,10 @@ class PostDetailScreen extends ConsumerWidget {
         : Align(
             alignment: Alignment.topCenter,
             child: Padding(
-              padding: EdgeInsets.only(
+              padding: EdgeInsetsDirectional.only(
                 top: ios ? 162 : 220,
-                left: AppSpaceTokens.s16,
-                right: AppSpaceTokens.s16,
+                start: AppSpaceTokens.s16,
+                end: AppSpaceTokens.s16,
               ),
               child: child,
             ),
@@ -95,36 +99,47 @@ class PostDetailScreen extends ConsumerWidget {
       return const _PostPanes();
     }
 
-    return Scaffold(
-      backgroundColor: colors.bgSurface,
-      // Figma: an inline Header on the white screen, with no bar fill.
-      body: Column(
-        children: <Widget>[
-          SafeArea(
-            bottom: false,
-            child: AppHeader(
-              title: l10n.postDetailTitle,
-              backLabel: embedded ? null : l10n.screenBackLabel,
-              onBack: embedded
-                  ? null
-                  : () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        // Deep-linked (`/p/{post_id}` app link) with an empty
-                        // stack.
-                        const HomeRoute().go(context);
-                      }
-                    },
-            ),
-          ),
-          Expanded(child: _body(context, ref, state, card)),
-        ],
+    void back() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        // Deep-linked (`/p/{post_id}` app link) with an empty stack.
+        const HomeRoute().go(context);
+      }
+    }
+
+    final title = l10n.postDetailTitle;
+    final backLabel = embedded ? null : l10n.screenBackLabel;
+    final onBack = embedded ? null : back;
+    return switch (state) {
+      AsyncValue(:final value?) => _PostDetailBody(
+        post: value,
+        title: title,
+        backLabel: backLabel,
+        onBack: onBack,
       ),
-    );
+      AsyncError() => AppScreen(
+        title: title,
+        backLabel: backLabel,
+        onBack: onBack,
+        background: colors.bgSurface,
+        body: _failed(context, ref, state, card),
+      ),
+      _ => _PostDetailFrame(
+        postId: postId,
+        title: title,
+        backLabel: backLabel,
+        onBack: onBack,
+        list: (inset) => SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: inset,
+          child: const SkeletonRow(kind: SkeletonRowKind.feedPost),
+        ),
+      ),
+    };
   }
 
-  Widget _body(
+  Widget _failed(
     BuildContext context,
     WidgetRef ref,
     AsyncValue<Post> state,
@@ -132,7 +147,6 @@ class PostDetailScreen extends ConsumerWidget {
   ) {
     final l10n = context.l10n;
     return switch (state) {
-      AsyncValue(:final value?) => _PostDetailBody(post: value),
       AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
         card(
           EmptyState(
@@ -140,21 +154,14 @@ class PostDetailScreen extends ConsumerWidget {
             onCta: () => const HomeRoute().go(context),
           ),
         ),
-      AsyncError() => card(
+      _ => card(
         StateMessage(
           kind: StateMessageKind.error,
-          icon: LucideIcons.circleAlert,
+          icon: AppIcons.alertCircle,
           title: l10n.postErrorTitle,
           body: l10n.homeErrorBody,
           actionLabel: l10n.homeTryAgain,
           onAction: () => ref.invalidate(postDetailViewModelProvider(postId)),
-        ),
-      ),
-      _ => _PostDetailFrame(
-        postId: postId,
-        list: const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: SkeletonRow(kind: SkeletonRowKind.feedPost),
         ),
       ),
     };
@@ -162,17 +169,28 @@ class PostDetailScreen extends ConsumerWidget {
 }
 
 class _PostDetailBody extends ConsumerWidget {
-  const _PostDetailBody({required this.post});
+  const _PostDetailBody({
+    required this.post,
+    required this.title,
+    required this.backLabel,
+    required this.onBack,
+  });
 
   final Post post;
+  final String title;
+  final String? backLabel;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tray = ref.watch(homeStoryTrayProvider).value ?? const [];
     return _PostDetailFrame(
       postId: post.id,
-      list: ListView(
-        padding: EdgeInsets.zero,
+      title: title,
+      backLabel: backLabel,
+      onBack: onBack,
+      list: (inset) => ListView(
+        padding: inset,
         children: <Widget>[
           PostFeedCard(
             opensDetail: false,
@@ -185,9 +203,12 @@ class _PostDetailBody extends ConsumerWidget {
                   unawaited(RequestRoute(postId: post.id).push<void>(context)),
             ),
             onAuthorBlocked: () => leaveScreen(context),
+            onDeleted: () => leaveScreen(context),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
+            ),
             child: ReviewsEntry(
               scope: LookReviews(post.id),
               designerName: post.designer.username,
@@ -199,13 +220,24 @@ class _PostDetailBody extends ConsumerWidget {
   }
 }
 
-/// The list over the pinned composer; the composer posts a comment through
+/// The list under the floating composer; the composer posts a comment through
 /// the engagement façade, which refreshes the count on every surface.
 class _PostDetailFrame extends ConsumerStatefulWidget {
-  const _PostDetailFrame({required this.postId, required this.list});
+  const _PostDetailFrame({
+    required this.postId,
+    required this.list,
+    required this.title,
+    required this.backLabel,
+    required this.onBack,
+  });
 
   final String postId;
-  final Widget list;
+  final String title;
+  final String? backLabel;
+  final VoidCallback? onBack;
+
+  /// The list, given the bottom inset that clears the floating composer.
+  final Widget Function(EdgeInsetsGeometry inset) list;
 
   @override
   ConsumerState<_PostDetailFrame> createState() => _PostDetailFrameState();
@@ -237,33 +269,28 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      children: <Widget>[
-        // Figma: Android leaves 8 dp between the header and the post.
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(
-              top: AppPlatform.resolve(context).isIos ? 0 : AppSpaceTokens.s8,
-            ),
-            child: widget.list,
-          ),
-        ),
-        // The iPad frames draw no composer under the post: the comments card
-        // has one.
-        if (context.windowClass.isCompact)
-          ColoredBox(
-            color: context.appColors.bgSurface,
-            child: SafeArea(
-              top: false,
-              child: CommentComposer(
-                controller: _composer,
-                hint: l10n.postAddComment,
-                sendLabel: l10n.commentsSendLabel,
-                onSend: () => unawaited(_send()),
-              ),
-            ),
-          ),
-      ],
+    // The header hides as the post scrolls and the floating composer rides
+    // the foot; the iPad frames draw no composer under the post: the
+    // comments card has one.
+    return AppScreen(
+      title: widget.title,
+      backLabel: widget.backLabel,
+      onBack: widget.onBack,
+      background: context.appColors.bgSurface,
+      bottomBar: context.windowClass.isCompact
+          ? AppComposer(
+              controller: _composer,
+              hint: l10n.postAddComment,
+              sendLabel: l10n.commentsSendLabel,
+              outside: const <Widget>[ViewerComposerAvatar()],
+              sendText: l10n.composerPost,
+              onSend: (_) => unawaited(_send()),
+            )
+          : null,
+      body: Builder(
+        builder: (context) =>
+            widget.list(appScrollPadding(context, EdgeInsets.zero)),
+      ),
     );
   }
 }
@@ -348,6 +375,7 @@ class _PostPanes extends ConsumerWidget {
                 ),
               ),
               onAuthorBlocked: () => leaveScreen(context),
+              onDeleted: () => leaveScreen(context),
             ),
           );
 
@@ -381,7 +409,6 @@ class _PostPanes extends ConsumerWidget {
             child: CommentsPanel(
               postId: post.id,
               showComposer: false,
-              bottomInset: safe.bottom,
             ),
           );
 
@@ -461,6 +488,7 @@ class _PostPanes extends ConsumerWidget {
                 ),
               ),
               onAuthorBlocked: () => leaveScreen(context),
+              onDeleted: () => leaveScreen(context),
             ),
       commentsTitle: commentsTitle,
     );
@@ -529,9 +557,7 @@ class _PostPortrait extends StatelessWidget {
                     margin,
                     0,
                   ),
-                  sliver: const SliverToBoxAdapter(
-                    child: AppDivider(),
-                  ),
+                  sliver: const SliverToBoxAdapter(child: AppDivider()),
                 ),
                 SliverToBoxAdapter(child: commentsTitle),
                 SliverPadding(

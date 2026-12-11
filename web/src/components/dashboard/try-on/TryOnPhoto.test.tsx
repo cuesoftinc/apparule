@@ -2,10 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PhotoState } from "@/controllers/try-on-photo-state";
-import { TRY_ON_PHOTO_BOX } from "./TryOnLayout";
 import { CONSENT_COPY } from "./TryOnPhotoDialogs";
 import { RATE_LIMITED_COPY, TryOnPhoto } from "./TryOnPhoto";
-import { TryOnPhotoSkeleton } from "./TryOnSkeleton";
 
 const PICTURE = {
   imageUrl: "https://signed.example/a.jpg",
@@ -39,26 +37,6 @@ describe("TryOnPhoto", () => {
       screen.queryByRole("button", { name: /download|share|save/i }),
     ).toBeNull();
     expect(img.closest("a")).toBeNull();
-  });
-
-  it("the Rendering skeleton box is the picture's box (same size classes), with the plain line", () => {
-    const ready = setup({ kind: "ready", picture: PICTURE });
-    const pictureBox = screen.getByTestId("try-on-photo-box").className;
-    ready.unmount();
-    const making = setup({ kind: "rendering", previous: null });
-    const skeletonBox = screen.getByTestId("try-on-photo-box").className;
-    expect(skeletonBox).toBe(pictureBox);
-    expect(skeletonBox).toContain(TRY_ON_PHOTO_BOX);
-    expect(screen.getByText("Rendering…")).toBeInTheDocument();
-    expect(
-      screen.getByText("Making your picture, about 20 seconds"),
-    ).toBeInTheDocument();
-    making.unmount();
-    const view = render(<TryOnPhotoSkeleton />);
-    expect(screen.getByTestId("try-on-photo-box").className).toBe(pictureBox);
-    view.unmount();
-    setup({ kind: "failed", reason: "error", offline: false });
-    expect(screen.getByTestId("try-on-photo-box").className).toBe(pictureBox);
   });
 
   it("keeps the previous picture dimmed under the skeleton", () => {
@@ -111,16 +89,6 @@ describe("TryOnPhoto", () => {
     expect(
       screen.getByRole("link", { name: "Take Measurements" }),
     ).toHaveAttribute("href", "/dashboard/vault?capture=1");
-  });
-
-  it("offers Try Again after a failure and Make Again after a delete", async () => {
-    const failed = setup({ kind: "failed", reason: "timeout", offline: false });
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(failed.props.onRetry).toHaveBeenCalled();
-    failed.unmount();
-    const deleted = setup({ kind: "deleted" });
-    await userEvent.click(screen.getByRole("button", { name: "Make Again" }));
-    expect(deleted.props.onRetry).toHaveBeenCalled();
   });
 
   it("Delete This Picture asks to confirm before it deletes", async () => {

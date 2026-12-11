@@ -18,6 +18,9 @@ const (
 	recordTimeout  = 5 * time.Second
 )
 
+// SendOnlyWait is how long a call waits when every event it settles for is send only: long enough to put the request on the wire.
+var SendOnlyWait = 3 * time.Second
+
 // Row is a published outbox row that no confirmed settle has covered.
 type Row struct {
 	ID    int64
@@ -40,6 +43,9 @@ type Dispatcher struct {
 	Ledger Ledger
 	// BaseFor maps an event to the base URL of the service that consumes it; "" means nothing to wake.
 	BaseFor func(event string) string
+	// SendOnly marks the events whose work outlasts any answer worth waiting for (a body build): a call that settles only
+	// those waits SendOnlyWait, and the target finishes the request and the next Recheck confirms it.
+	SendOnly func(event string) bool
 }
 
 // Wake settles the targets of events. A target that answers caught up has
@@ -85,13 +91,17 @@ func (d *Dispatcher) settle(ctx context.Context, bases map[string][]string, warn
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			d.settleTarget(ctx, base, strings.Join(events, ","), warnAfter)
+			d.settleTarget(ctx, base, events, warnAfter)
 		}()
 	}
 	wg.Wait()
 }
 
-func (d *Dispatcher) settleTarget(ctx context.Context, base, reason string, warnAfter time.Duration) {
+func (d *Dispatcher) sendOnly(events []string) bool {
+	return d.SendOnly != nil && len(events) > 0 && !slices.ContainsFunc(events, func(e string) bool { return !d.SendOnly(e) })
+}
+
+func (d *Dispatcher) settleTarget(ctx context.Context, base string, events []string, warnAfter time.Duration) {
 	// The rows are read before the call: only rows published before it can be covered by its answer.
 	before, err := d.Ledger.Unsettled(ctx, 0)
 	if err != nil {
@@ -99,7 +109,13 @@ func (d *Dispatcher) settleTarget(ctx context.Context, base, reason string, warn
 		before = nil
 	}
 	ids := d.idsFor(before, base)
-	result, _ := d.Waker.Settle(ctx, base, reason)
+	callCtx := ctx
+	if d.sendOnly(events) {
+		var cancel context.CancelFunc
+		callCtx, cancel = context.WithTimeout(ctx, SendOnlyWait)
+		defer cancel()
+	}
+	result, _ := d.Waker.Settle(callCtx, base, strings.Join(events, ","))
 	if result.Outcome == Settled && result.CaughtUp {
 		// The pass may have ended: the record is still written.
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)

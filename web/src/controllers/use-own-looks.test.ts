@@ -16,7 +16,9 @@ const post = (id: string, price: number | null) => ({
   media: [{ url: `/m/${id}` }],
 });
 
-beforeEach(() => posts.mockReset());
+beforeEach(() => {
+  posts.mockReset();
+});
 
 describe("useOwnLooks", () => {
   it("keeps only priced posts", async () => {

@@ -161,10 +161,16 @@ export function useRecording(
 
   const play = useCallback(() => {
     const video = visibleVideo(screenRef.current);
+    const member = memberRef.current;
     if (!video || !clip.id || !video.paused) return;
+    // the turn is taken when play is asked for, not when the first frame lands
+    if (member) claim(member);
     attach(video, clip.id);
     video.muted = true;
-    video.play().catch(() => setPhase("paused"));
+    video.play().catch(() => {
+      if (member) release(member);
+      setPhase("paused");
+    });
   }, [clip.id]);
 
   const pause = useCallback(() => {
@@ -466,10 +472,13 @@ export function Device({
   group,
   order,
   active,
+  sizes,
   className,
 }: {
   clip: Clip;
   size: DeviceSize;
+  /** The `sizes` attribute of the screen picture, where the size's own does not fit. */
+  sizes?: string;
   className?: string;
 } & RecordingOptions) {
   const player = useRecording(clip, { group, order, active });
@@ -480,7 +489,7 @@ export function Device({
       className={className}
       control={player.recorded ? <RecordingControl player={player} /> : null}
     >
-      <Recording player={player} sizes={DEVICE_SIZES[size]} />
+      <Recording player={player} sizes={sizes ?? DEVICE_SIZES[size]} />
     </DeviceFrame>
   );
 }

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
@@ -22,7 +23,7 @@ bool isYouFormWide(BuildContext context) =>
 
 abstract final class YouMetrics {
   /// The phone parts' own side inset (AppHeader, AppFlatRow, UserRow).
-  static const double partInset = AppSpaceTokens.s16;
+  static const double partInset = AppLayoutTokens.pageMargin;
 
   /// The page margin of the window: 32, or 40 from 840 up.
   static double margin(BuildContext context) =>
@@ -52,8 +53,7 @@ class YouInset extends StatelessWidget {
 
   final Widget child;
 
-  /// The side inset the page's own parts already carry (16, or 20 on the
-  /// measurement pages).
+  /// The side inset the page's own parts already carry (the 20 page margin).
   final double partSide;
 
   @override

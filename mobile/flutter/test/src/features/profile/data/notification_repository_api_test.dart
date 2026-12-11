@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/recording_dio.dart';
@@ -106,15 +107,40 @@ void main() {
     expect(list.every((note) => note.actorUsername == 'Apparule'), isTrue);
   });
 
-  test('a cleared row stays hidden for the session', () async {
-    final repository = NotificationRepositoryApi(dio: rig().dio);
+  test('clearing a row deletes it at the API, so it stays gone', () async {
+    final server = RecordingDio((options, body) {
+      if (options.method == 'DELETE') {
+        return jsonReply(204, <String, Object?>{});
+      }
+      return jsonReply(200, <String, Object?>{
+        'items': <Object?>[_note('n2', 'quote')],
+        'next_cursor': null,
+      });
+    });
+    final repository = NotificationRepositoryApi(dio: server.dio);
 
     await repository.remove('n1');
 
+    final deletes = server.requests
+        .where((request) => request.options.method == 'DELETE')
+        .toList();
+    expect(deletes.single.options.path, '/api/v1/notifications/n1');
     expect((await repository.notifications()).map((note) => note.id), <String>[
       'n2',
-      'n3',
     ]);
+  });
+
+  test('a delete the server refuses is thrown, not hidden', () async {
+    final server = RecordingDio(
+      (options, body) => jsonReply(403, <String, Object?>{
+        'error': <String, Object?>{'code': 'forbidden'},
+      }),
+    );
+
+    await expectLater(
+      NotificationRepositoryApi(dio: server.dio).remove('n1'),
+      throwsA(isA<DioException>()),
+    );
   });
 
   test("a reporter's report_update reads as a row from Apparule", () async {

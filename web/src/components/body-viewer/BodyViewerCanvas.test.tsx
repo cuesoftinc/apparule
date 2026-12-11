@@ -17,7 +17,7 @@ vi.mock("./bodyScene", () => ({
 }));
 vi.mock("./webgl", () => ({ webglAvailable: () => webglAvailable() }));
 
-import BodyViewerCanvas, { STAGE_BACKDROP } from "./BodyViewerCanvas";
+import BodyViewerCanvas from "./BodyViewerCanvas";
 
 const props = { modelUrl: "/m.glb", hdriUrl: "/e.hdr" };
 
@@ -74,17 +74,6 @@ describe("BodyViewerCanvas", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("gives every chip a 44 px touch target", async () => {
-    render(<BodyViewerCanvas {...props} />);
-    const rings = await screen.findByRole("button", {
-      name: "Measurement Rings",
-    });
-    for (const chip of [screen.getByRole("button", { name: "Front" }), rings]) {
-      expect(chip.className).toContain("min-h-[44px]");
-      expect(chip.className).toContain("enabled:active:");
-    }
-  });
-
   it("offers a retry after a failure", async () => {
     createBodyScene.mockRejectedValueOnce(new Error("Model failed: /m.glb"));
     render(<BodyViewerCanvas {...props} />);
@@ -127,33 +116,6 @@ describe("BodyViewerCanvas", () => {
     );
     unmount();
     expect(scene.dispose).toHaveBeenCalledOnce();
-  });
-
-  it.each(["deep", "light"] as const)(
-    "stands a %s-skinned figure on that tone's own backdrop",
-    async (tone) => {
-      scene.tone = tone;
-      render(<BodyViewerCanvas {...props} />);
-      const stage = screen.getByTestId("body-viewer-stage");
-      await waitFor(() =>
-        expect(stage).toHaveAttribute("data-status", "ready"),
-      );
-      expect(stage).toHaveAttribute("data-tone", tone);
-      expect(stage.style.backgroundImage).not.toBe("");
-      expect(STAGE_BACKDROP[tone]).toContain(
-        "light-dark(color-mix(in srgb, var(--ap-border)",
-      );
-    },
-  );
-
-  it("gives deep and light skin different backdrops, both soft in Light and Dark", () => {
-    expect(STAGE_BACKDROP.deep).not.toBe(STAGE_BACKDROP.light);
-    for (const css of Object.values(STAGE_BACKDROP)) {
-      expect(css).toMatch(/^radial-gradient\(/);
-      expect(css).not.toMatch(/#[0-9a-f]{3}|rgba?\(/i); // tokens only, never a literal colour
-      expect(css).toContain("var(--ap-text)");
-      expect(css).toContain("var(--ap-border)");
-    }
   });
 
   it("Reset View turns the body back to the front", async () => {

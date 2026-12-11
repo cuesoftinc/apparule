@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -11,7 +12,6 @@ import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/try_on_pill.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ReelPlayer — the Figma `Reel Player` set (277:2242): one full-bleed
@@ -21,9 +21,8 @@ import 'package:material_ui/material_ui.dart';
 /// has the look tag, the author with Follow, the caption (two lines then
 /// more) and the audio line; a 2 px track along the bottom fills as it
 /// plays. Tap toggles sound, double tap likes, holding pauses. The stack
-/// ends 112 dp above the bottom on iOS (clear of the floating glass bar)
-/// and 35 dp on Android (just above the docked bar, where the Figma
-/// Loading frame puts it), so no empty video band sits over the bar.
+/// ends 112 dp above the bottom (clear of the floating tab bar on both
+/// platforms), the video running under the bar.
 /// Counts arrive formatted.
 /// State Paused adds the centre play glyph.
 class ReelPlayer extends StatelessWidget {
@@ -126,13 +125,11 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onToggleSound;
   final AppPlatform? platform;
 
-  /// The stack's bottom edge, from the player's bottom (Figma 740 of 852
-  /// on iOS; 800 of 835 on Android, as the Loading frame draws it).
-  static double stackBottom({required bool ios}) => ios ? 112 : 35;
+  /// The stack's bottom edge, from the player's bottom (Figma 740 of 852).
+  static const double stackBottom = 112;
 
-  /// The progress track's bottom edge (iOS Figma top 748, 2 high; Android
-  /// 10 dp under the stack).
-  static double trackBottom({required bool ios}) => ios ? 102 : 25;
+  /// The progress track's bottom edge (Figma top 748, 2 high).
+  static const double trackBottom = 102;
 
   @override
   Widget build(BuildContext context) {
@@ -144,8 +141,7 @@ class ReelPlayer extends StatelessWidget {
     final tryOnLabel = this.tryOnLabel ?? l10n.tryOnPill;
     final colors = context.appColors;
     final type = context.appType;
-    final ios = AppPlatform.resolve(context, platform).isIos;
-    final bottom = stackBottom(ios: ios);
+    const bottom = stackBottom;
     final shadow = <Shadow>[
       Shadow(
         color: colors.overlayShadow,
@@ -247,11 +243,11 @@ class ReelPlayer extends StatelessWidget {
               ),
             ),
           PositionedDirectional(
-            end: AppSpaceTokens.s4,
+            end: AppSpaceTokens.s8,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              spacing: AppSpaceTokens.s4,
+              spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpaceTokens.s4),
@@ -316,20 +312,22 @@ class ReelPlayer extends StatelessWidget {
           ),
           PositionedDirectional(
             start: 0,
-            end: 56,
+            end: 64,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 if (lookLabel != null || onTryOn != null)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
-                      start: AppSpaceTokens.s16,
+                      start: AppLayoutTokens.pageMargin,
                     ),
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpaceTokens.s8,
+                      spacing: AppSpaceTokens.s12,
+                      runSpacing: AppSpaceTokens.s8,
                       children: <Widget>[
                         if (lookLabel != null)
                           LookTagChip(label: lookLabel!, onPressed: onLook),
@@ -340,7 +338,7 @@ class ReelPlayer extends StatelessWidget {
                   ),
                 Padding(
                   padding: const EdgeInsetsDirectional.only(
-                    start: AppSpaceTokens.s12,
+                    start: AppSpaceTokens.s14,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -350,7 +348,7 @@ class ReelPlayer extends StatelessWidget {
                         size: StoryRingSize.s,
                         onPressed: onAuthor,
                       ),
-                      const SizedBox(width: AppSpaceTokens.s8),
+                      const SizedBox(width: AppSpaceTokens.s12),
                       Flexible(
                         child: AuthorNameTap(
                           onPressed: onAuthor,
@@ -363,7 +361,7 @@ class ReelPlayer extends StatelessWidget {
                         ),
                       ),
                       if (!following) ...<Widget>[
-                        const SizedBox(width: AppSpaceTokens.s8),
+                        const SizedBox(width: AppSpaceTokens.s12),
                         LookTagChip(
                           label: followLabel,
                           kind: LookTagKind.follow,
@@ -375,7 +373,7 @@ class ReelPlayer extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s16,
+                    horizontal: AppLayoutTokens.pageMargin,
                   ),
                   child: _ReelCaption(
                     text: caption,
@@ -385,17 +383,16 @@ class ReelPlayer extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsetsDirectional.only(
-                    start: AppSpaceTokens.s16,
-                    top: AppSpaceTokens.s6,
+                    start: AppLayoutTokens.pageMargin,
                   ),
                   child: Row(
                     children: <Widget>[
                       Icon(
-                        LucideIcons.stickyNote,
+                        AppIcons.note,
                         size: 14,
                         color: colors.textOnMediaSoft,
                       ),
-                      const SizedBox(width: AppSpaceTokens.s6),
+                      const SizedBox(width: AppSpaceTokens.s8),
                       Flexible(
                         child: Text(
                           audioLabel,
@@ -414,9 +411,9 @@ class ReelPlayer extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: AppSpaceTokens.s16,
-            right: AppSpaceTokens.s16,
-            bottom: trackBottom(ios: ios),
+            left: AppLayoutTokens.pageMargin,
+            right: AppLayoutTokens.pageMargin,
+            bottom: trackBottom,
             child: Semantics(
               label: context.l10n.reelsPlaybackPosition,
               value: context.l10n.uiBPercentValue((progress * 100).round()),

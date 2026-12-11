@@ -13,6 +13,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -225,7 +226,7 @@ func (s *Services) approveAd(ctx context.Context, tx pgx.Tx, c *repository.AdCam
 		return err
 	}
 	c.Creative.ReviewState, c.Creative.RejectionReason = "approved", nil
-	text := "Your ad was approved"
+	text := say("n.ad_approved")
 	switch c.Status {
 	case "in_review":
 		// The price is frozen at approval (D75): a later rate-card change never moves it.
@@ -243,11 +244,12 @@ func (s *Services) approveAd(ctx context.Context, tx pgx.Tx, c *repository.AdCam
 			}
 		}
 		c.Status = "approved"
-		text = ads.ApprovedUnpaid(c.Name)
+		name := c.Name
+		text = func(lang string) string { return ads.ApprovedUnpaidIn(lang, name) }
 	case "paused":
 		c.Status = liveStatus(c, s.Now())
 		c.PausedReason = nil
-		text = fmt.Sprintf("Your edit to %s was approved", c.Name)
+		text = say("n.ad_edit_approved", "name", c.Name)
 	}
 	return s.adNote(ctx, tx, c, "ad_review", text)
 }
@@ -263,7 +265,11 @@ func (s *Services) rejectAd(ctx context.Context, tx pgx.Tx, c *repository.AdCamp
 	if c.Status == "in_review" {
 		c.Status = "rejected"
 	}
-	return s.adNote(ctx, tx, c, "ad_review", fmt.Sprintf("%s wasn't approved: %s", c.Name, strings.ToLower(adReasons[reason][:1])+adReasons[reason][1:]))
+	name := c.Name
+	return s.adNote(ctx, tx, c, "ad_review", func(lang string) string {
+		why := i18n.T(lang, "ad.reason."+reason)
+		return i18n.T(lang, "n.ad_rejected", "name", name, "reason", strings.ToLower(why[:1])+why[1:])
+	})
 }
 
 // liveStatus is where a paid, approved campaign sits by the clock.
@@ -274,8 +280,8 @@ func liveStatus(c *repository.AdCampaignRow, now time.Time) string {
 	return "active"
 }
 
-func (s *Services) adNote(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow, kind, text string) error {
-	return notify(ctx, tx, note{To: c.AccountID, Kind: kind, PayloadRef: c.ID, RefKind: "campaign", Text: text})
+func (s *Services) adNote(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow, kind string, text func(string) string) error {
+	return notify(ctx, tx, note{To: c.AccountID, Kind: kind, PayloadRef: c.ID, RefKind: "campaign", Msg: text})
 }
 
 // DecideAd is POST /moderation/ads/{creative_id}/decision: staff settle an ad
@@ -425,7 +431,7 @@ func (s *Services) finishAd(ctx context.Context, tx pgx.Tx, c *repository.AdCamp
 	if err := repository.SetAdEndedReason(ctx, tx, c.ID, why); err != nil {
 		return err
 	}
-	text := fmt.Sprintf("%s ended", c.Name)
+	text := say("n.ad_ended", "name", c.Name)
 	if c.PaidAt != nil && c.RefundRequestedAt == nil {
 		if err := s.sendSpendBatch(ctx, tx, c); err != nil {
 			return err
@@ -448,9 +454,9 @@ func (s *Services) finishAd(ctx context.Context, tx pgx.Tx, c *repository.AdCamp
 		if err := repository.EnqueueRequest(ctx, tx, kafka.EventAdsRefundRequested, c.ID, c.ID+":refund:"+reason, refund); err != nil {
 			return err
 		}
-		text = fmt.Sprintf("%s ended. Your unspent budget is refunded within 1 business day", c.Name)
+		text = say("n.ad_ended_refund", "name", c.Name)
 	} else if c.PaidAt == nil {
-		text = fmt.Sprintf("%s was cancelled. You weren't charged", c.Name)
+		text = say("n.ad_cancelled", "name", c.Name)
 	}
 	return s.adNote(ctx, tx, c, "ad_ended", text)
 }

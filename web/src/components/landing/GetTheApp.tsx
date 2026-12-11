@@ -1,49 +1,52 @@
-import { DeviceRow } from "./device/DeviceRow";
-import { Device } from "./device/Recording";
+// ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
+import type { CSSProperties } from "react";
+import { Reveal } from "./motion/Reveal";
+import { LivePhone } from "./motion/LivePhone";
+import { StoreBadges } from "./StoreBadge";
 import { GET_PHONES } from "./landing-clips";
 import { SECTION_COPY } from "./landing-content";
-import { Parallax } from "./motion/Parallax";
-import { Reveal } from "./motion/Reveal";
-import { StoreBadges } from "./StoreBadge";
 import { Section, SectionHeader } from "./parts";
 
-// Get the App (spec C85 P9): the full-bleed tint band; the centred header
-// (lead at most 640, its lines balanced so none ends on an orphan), the badge row centred under it, then the iPhone
-// (Reels) and the Android (feed) side by side at the pair size, centred on
-// one top. Under 744 the two are a snap row, iPhone first, with Page Dots.
-// The header reveals first, then the badges, then the devices 120 ms later;
-// the iPhone plays first, then the Android.
+// Get the App: three phones of the app (feed, Reels, measurements), the centred header and the badges.
 export function GetTheApp() {
   return (
-    <Section id="get-the-app" tint labelledBy="get-heading">
-      <div data-get-the-app="" className="flex flex-col items-center">
+    <Section id="get-the-app" tone="tint" screen labelledBy="get-heading">
+      <div className="flex flex-col items-center gap-10">
+        <ul
+          data-grid="faces"
+          className="m-0 flex w-full max-w-[451px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8"
+        >
+          {GET_PHONES.map((clip, index) => (
+            <Reveal
+              as="li"
+              key={clip.alt}
+              from="fan"
+              plain={false}
+              style={
+                {
+                  "--ln-fr": `${(index - (GET_PHONES.length - 1) / 2) * 6}deg`,
+                } as CSSProperties
+              }
+              className="min-w-0 flex-1"
+            >
+              <LivePhone
+                clip={clip}
+                index={index}
+                group="get-the-app"
+                order={index}
+                sizes="(min-width: 744px) 205px, 112px"
+              />
+            </Reveal>
+          ))}
+        </ul>
         <SectionHeader
           {...SECTION_COPY.getTheApp}
           titleId="get-heading"
-          pattern="centred"
-          className="self-stretch [&>p:last-child]:max-w-[640px] [&>p:last-child]:text-balance"
+          center
         />
-        <Reveal
-          step={1}
-          data-get-badges=""
-          className="mt-(--ln-lead-gap) self-stretch"
-        >
+        <Reveal>
           <StoreBadges className="justify-center" />
         </Reveal>
-        <Parallax amplitude={20} className="mt-(--ln-header-gap) self-stretch">
-          <DeviceRow labelledBy="get-heading">
-            {GET_PHONES.map((clip, index) => (
-              <Reveal key={clip.alt} media step={index}>
-                <Device
-                  clip={clip}
-                  size="pair"
-                  group="get-the-app"
-                  order={index}
-                />
-              </Reveal>
-            ))}
-          </DeviceRow>
-        </Parallax>
       </div>
     </Section>
   );

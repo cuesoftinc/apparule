@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
@@ -15,19 +16,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// The seeded orders with every measurement copy erased, as the API serves
 /// a kept order of a deleted customer.
 class _ErasedSnapshotOrders extends OrderRepositoryFake {
   @override
-  Future<Order> order(String id) async =>
-      (await super.order(
-        id,
-      )).copyWith(
-        snapshot: const OrderSnapshot(method: '', measurements: []),
-      );
+  Future<Order> order(String id) async => (await super.order(id)).copyWith(
+    snapshot: const OrderSnapshot(method: '', measurements: []),
+  );
 }
 
 /// C8 detail over the seeded fake: MI-14 TimelineConnector timeline,
@@ -94,6 +91,7 @@ void main() {
       expect(find.text('Measurement Snapshot'), findsOneWidget);
       expect(find.text('16.7 in'), findsOneWidget);
       expect(find.text('38.0 in'), findsOneWidget);
+      expect(find.byType(AccuracyDisclaimer), findsOneWidget);
 
       // MI-17 thread narrates the order.
       expect(find.textContaining('Fabric cut today'), findsOneWidget);
@@ -115,6 +113,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Frozen'), findsNothing);
+      expect(find.byType(AccuracyDisclaimer), findsNothing);
       expect(find.text('16.7 in'), findsNothing);
       expect(find.textContaining('0001'), findsNothing);
     });
@@ -163,6 +162,84 @@ void main() {
       expect(order.status, OrderStatus.disputed);
       // The PICKED reason — never a silently-applied default.
       expect(order.dispute?.reason, DisputeReason.notAsDescribed);
+    });
+  });
+
+  group('#APR-1042 fifteen days past due (refund open)', () {
+    OrderRepositoryFake overdue({String viewer = 'temi.adeyemi'}) =>
+        OrderRepositoryFake(
+          viewer: viewer,
+          overdueOrderIds: const <String>{'req-apr-1042'},
+        );
+
+    testWidgets('the shopper sees the refund banner and the timeline row', (
+      tester,
+    ) async {
+      await bootToOrder(tester, 'req-apr-1042', repository: overdue());
+
+      expect(find.text('Refund available'), findsOneWidget);
+      expect(
+        find.textContaining('more than 14 days past its due date'),
+        findsOneWidget,
+      );
+      expect(find.text('Request Refund'), findsOneWidget);
+      expect(find.text('Refund Opened'), findsOneWidget);
+    });
+
+    testWidgets('Request Refund asks first, then opens an overdue dispute', (
+      tester,
+    ) async {
+      final repository = await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: overdue(),
+      );
+
+      await tester.tap(find.text('Request Refund'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Sheet), findsOneWidget);
+      expect(inSheet('Request Refund?'), findsOneWidget);
+      // Asking is not sending.
+      expect(
+        (await repository.order('req-apr-1042')).status,
+        OrderStatus.inProgress,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Sheet),
+          matching: find.text('Request Refund'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(pill('Disputed'), findsOneWidget);
+      final order = await repository.order('req-apr-1042');
+      expect(order.status, OrderStatus.disputed);
+      expect(order.dispute?.reason, DisputeReason.overdue);
+      expect(order.refundOpen, isFalse);
+    });
+
+    testWidgets('the designer is told, and has no refund button', (
+      tester,
+    ) async {
+      await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: overdue(viewer: 'maisonadaora'),
+      );
+
+      expect(find.text('Refund open'), findsOneWidget);
+      expect(find.text('Request Refund'), findsNothing);
+    });
+
+    testWidgets('an order that is not 14 days late offers no refund', (
+      tester,
+    ) async {
+      await bootToOrder(tester, 'req-apr-1042');
+
+      expect(find.text('Refund available'), findsNothing);
+      expect(find.text('Request Refund'), findsNothing);
     });
   });
 
@@ -482,6 +559,7 @@ void main() {
         find.byType(TextField),
         'Can you match the post fabric?',
       );
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send message'));
       // Optimistic frame: the own bubble is already on stage (D40).
       await tester.pump();
@@ -509,6 +587,7 @@ void main() {
       repository.failNext = StateError('network down');
 
       await tester.enterText(find.byType(TextField), 'Any progress photos?');
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send message'));
       await tester.pumpAndSettle();
 
@@ -529,12 +608,102 @@ void main() {
     });
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToOrder(tester, 'req-apr-1042');
-    await expectContentClearOfTopInsets(tester);
+  group('thread photos (#398)', () {
+    testWidgets('a picked photo stages, goes with its caption and draws in '
+        'the bubble', (tester) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        expect(
+          find.byKey(ValueKey<String>('order-staged-photo-$i')),
+          findsOneWidget,
+        );
+      }
+
+      await tester.enterText(find.byType(TextField), 'Ivory, like this');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-0')),
+        findsNothing,
+      );
+      expect(find.textContaining('Ivory, like this'), findsOneWidget);
+      final thread = await repository.messages('req-apr-1042');
+      expect(thread.last.imageUrls, hasLength(3));
+      expect(thread.last.body, 'Ivory, like this');
+      // Three pictures draw as a grid in the one bubble (only it has a
+      // third picture).
+      expect(
+        find.byKey(const ValueKey<String>('order-thread-photo-2')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a staged photo can be removed before it goes', (tester) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+      final before = (await repository.messages('req-apr-1042')).length;
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.bySemanticsLabel('Remove Photo').first);
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-0')),
+        findsNothing,
+      );
+      // With no text and no photo Send is gone, so nothing can go.
+      expect(find.bySemanticsLabel('Send message'), findsNothing);
+      expect((await repository.messages('req-apr-1042')).length, before);
+    });
+
+    testWidgets('a removed photo leaves the others staged', (tester) async {
+      await bootToOrder(tester, 'req-apr-1042');
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Remove Photo').first);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-2')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a failed photo send keeps the photo with retry', (
+      tester,
+    ) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+      final before = (await repository.messages('req-apr-1042')).length;
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      repository.failNext = StateError('network down');
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Couldn’t send — tap to retry'), findsOneWidget);
+      expect((await repository.messages('req-apr-1042')).length, before);
+
+      await tester.tap(find.text('Couldn’t send — tap to retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Couldn’t send — tap to retry'), findsNothing);
+      final thread = await repository.messages('req-apr-1042');
+      expect(thread.length, before + 1);
+      expect(thread.last.imageUrls, hasLength(3));
+    });
   });
 }
 

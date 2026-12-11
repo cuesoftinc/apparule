@@ -2,7 +2,7 @@
 
 // My Tickets (R23): every ticket the viewer bought, a 3:4 card each with its
 // code.
-import { Ticket } from "lucide-react";
+import { Ticket } from "@/components/icons";
 import clsx from "clsx";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage } from "@/components/dashboard/page-scaffold";
@@ -51,7 +51,7 @@ export function MyTicketsScreen() {
           title={t("My Tickets")}
           back={{ label: N_("Back to events"), href: HOME }}
         />
-        <div className="px-4 pb-10 md:mt-2 md:px-0 md:pb-0">
+        <div className="px-page pb-10 md:mt-2 md:px-0 md:pb-0">
           {status === "loading" ? (
             <div data-testid="tickets-skeleton">
               <TileGrid label={t("Loading tickets")}>

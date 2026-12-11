@@ -3,7 +3,6 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Error State` Kind axis (284:2092).
@@ -37,7 +36,7 @@ class ErrorState extends StatelessWidget {
           children: <Widget>[
             Icon(
               kind == ErrorStateKind.offline
-                  ? LucideIcons.wifiOff
+                  ? AppIcons.wifiOff
                   : AppIcons.alert,
               size: 32,
               color: colors.textSecondary,

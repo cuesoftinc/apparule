@@ -68,6 +68,11 @@ abstract class MeasurementSession with _$MeasurementSession {
     /// The result's own flag (`meta.weight_missing`) when the API sends one;
     /// it wins over the echoed weight.
     bool? weightMissingFlag,
+
+    /// The result's own height flag (`pipeline_meta.qc.height_suspect`,
+    /// capture-qc.md §3) when the API sends one: the scan does not fit the
+    /// typed height.
+    bool? heightSuspectFlag,
   }) = _MeasurementSession;
 
   const MeasurementSession._();
@@ -79,6 +84,10 @@ abstract class MeasurementSession with _$MeasurementSession {
   /// A manual entry is tape truth and never asks.
   bool get weightMissing =>
       !isManual && (weightMissingFlag ?? inputWeightKg == null);
+
+  /// F2-4: the results look inconsistent with the typed height, so the
+  /// result asks to double-check it. A manual entry has no height.
+  bool get heightSuspect => !isManual && heightSuspectFlag == true;
 }
 
 /// Whether a wire method identifier is a manual entry; any other method is

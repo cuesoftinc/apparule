@@ -199,6 +199,17 @@ async def test_delivery_releases_quote_minus_fee(contract):
     assert body["amount"] == 4_050_000 and body["reference"] == payout_reference(_delivered()["request_id"])
 
 
+async def test_a_payout_to_an_account_paystack_rejects_names_the_account(contract):
+    for message in ("Recipient specified is invalid", "Could not find the transfer recipient"):
+        fake = FakePaystack({("POST", "/transfer"): (400, {"status": False, "message": message})})
+        out = await Movements(fake.client(), FEE).on_transition(_delivered())
+        contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+        assert out["kind"] == "payout_failed" and out["reason"] == "account_invalid"
+    other = FakePaystack({("POST", "/transfer"): (400, {"status": False, "message": "Your balance is not enough to fulfil this request"})})
+    out = await Movements(other.client(), FEE).on_transition(_delivered())
+    assert out["kind"] == "payout_failed" and out["reason"] == "provider_refused"
+
+
 async def test_a_repeated_payout_is_not_paid_twice(contract):
     fake = FakePaystack({("POST", "/transfer"): (400, {"status": False, "message": "Duplicate Transfer Reference"})})
     out = await Movements(fake.client(), FEE).on_transition(_delivered())

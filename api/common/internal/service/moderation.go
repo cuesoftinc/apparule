@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -405,21 +406,22 @@ func (s *Services) ActOnReportWith(ctx context.Context, p *Principal, id string,
 }
 
 // reportNouns name a report subject the way the Report Sheet does.
-var reportNouns = map[string]string{"post": "post", "comment": "comment", "reel": "Reel", "story": "story", "account": "profile",
-	"message": "message", "live": "live stream", "live_comment": "comment", "event": "event", "conversation": "conversation", "ad": "ad", "review": "review"}
+var reportNouns = map[string]string{"post": "post", "comment": "comment", "reel": "reel", "story": "story", "account": "profile",
+	"message": "message", "live": "live", "live_comment": "comment", "event": "event", "conversation": "conversation", "ad": "ad", "review": "review"}
 
 // reportDecisionText is what a reporter is told once staff decide, as Report
 // Sent promised ("We will review this ... and let you know what we decide").
 // It names the decision, never the action taken on the other account.
-func reportDecisionText(eff, action string) string {
+func reportDecisionText(eff, action string) func(string) string {
 	noun := reportNouns[eff]
 	if noun == "" {
 		noun = "content"
 	}
+	key := "n.report_actioned"
 	if action == "dismiss" {
-		return "The " + noun + " you reported broke no rules"
+		key = "n.report_dismissed"
 	}
-	return "We acted on the " + noun + " you reported"
+	return func(lang string) string { return i18n.T(lang, key, "noun", i18n.T(lang, "noun."+noun)) }
 }
 
 // tellReporters sends each reporter one report_update notification; the
@@ -427,7 +429,7 @@ func reportDecisionText(eff, action string) string {
 func tellReporters(ctx context.Context, tx pgx.Tx, reporters []string, eff, action, reportID string) error {
 	text := reportDecisionText(eff, action)
 	for _, to := range reporters {
-		if err := notify(ctx, tx, note{To: to, Kind: "report_update", PayloadRef: reportID, RefKind: "report", Text: text}); err != nil {
+		if err := notify(ctx, tx, note{To: to, Kind: "report_update", PayloadRef: reportID, RefKind: "report", Msg: text}); err != nil {
 			return err
 		}
 	}

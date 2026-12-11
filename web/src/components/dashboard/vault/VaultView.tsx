@@ -45,7 +45,9 @@ import {
 import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
+  currentMeasurements,
   latestByName,
+  heightSuspect,
   LOW_CONFIDENCE,
   measuredPhrase,
   weightMissing,
@@ -120,14 +122,14 @@ export function VaultView({
     () => latestByName(pending ? [pending] : selected ? [selected] : complete),
     [pending, selected, complete],
   );
+  // A scan builds the body; so does a tape entry once it carries a height (R130).
+  const buildsBody = (s: MeasurementSession) =>
+    s.method !== "manual" || s.input_height_cm !== null;
   const bodySession =
-    onShow && onShow.method !== "manual"
-      ? onShow
-      : (complete.find((s) => s.method !== "manual") ?? null);
-  const lastScanHeight =
-    complete.find((s) => s.method !== "manual" && s.input_height_cm !== null)
-      ?.input_height_cm ?? null;
-  const knownHeight = units.heightCm ?? lastScanHeight;
+    onShow && buildsBody(onShow) ? onShow : (complete.find(buildsBody) ?? null);
+  const lastSessionHeight =
+    complete.find((s) => s.input_height_cm !== null)?.input_height_cm ?? null;
+  const knownHeight = units.heightCm ?? lastSessionHeight;
 
   const swavesText = swavesPasteText(
     [...values.values()],
@@ -138,7 +140,7 @@ export function VaultView({
   const confidence =
     onShow && onShow.method !== "manual"
       ? {
-          lowCount: onShow.measurements.filter(
+          lowCount: currentMeasurements(onShow).filter(
             (m) => m.confidence !== null && m.confidence < LOW_CONFIDENCE,
           ).length,
         }
@@ -220,9 +222,9 @@ export function VaultView({
             [...values].map(([name, m]) => [name, m.value_cm]),
           )}
           initialHeightCm={knownHeight}
-          onSave={async ({ measurements, heightCm }) => {
-            await vault.addManualSession(measurements);
-            if (heightCm !== null) units.setHeightCm(heightCm);
+          onSave={async ({ measurements, heightCm, weightKg }) => {
+            await vault.addManualSession(measurements, { heightCm, weightKg });
+            units.setHeightCm(heightCm);
             setViewId(null);
             showToast({ kind: "success", message: N_("Saved to your vault") });
             if (backTo) router.push(backTo);
@@ -262,6 +264,15 @@ export function VaultView({
           )
         }
         onExport={(session, format) => void exportSession(session, format)}
+        template={template}
+        onCorrect={(session, correction) =>
+          vault.correctMeasurement(session.id, [correction]).then(() =>
+            showToast({
+              kind: "success",
+              message: N_("Measurement corrected"),
+            }),
+          )
+        }
       />
       {card === "edit-height" ? (
         <EditHeightDialog
@@ -294,7 +305,7 @@ export function VaultView({
 
   if (vault.loading) {
     return (
-      <AppPage className="px-4 pb-32">
+      <AppPage className="px-page pb-32">
         {header}
         <PageBody>
           <VaultSkeleton />
@@ -306,7 +317,7 @@ export function VaultView({
 
   if (vault.error || (complete.length === 0 && !pending)) {
     return (
-      <AppPage className="px-4">
+      <AppPage className="px-page">
         {header}
         <PageState>
           {vault.error ? (
@@ -329,7 +340,7 @@ export function VaultView({
   }
 
   return (
-    <AppPage className="px-4 pb-32">
+    <AppPage className="px-page pb-32">
       {header}
       <PageBody>
         <div className="grid gap-x-9 gap-y-4 md:gap-y-10 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]">
@@ -345,7 +356,8 @@ export function VaultView({
                       bodySession.measurements.map((m) => [m.name, m.value_cm]),
                     ),
                     heightCm: knownHeight,
-                    photoCount: 2,
+                    photoCount: bodySession.method === "manual" ? null : 2,
+                    fromTape: bodySession.method === "manual",
                   }
                 : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
             }
@@ -422,6 +434,7 @@ export function VaultView({
               values={values}
               confidence={confidence}
               lessAccurate={onShow !== null && weightMissing(onShow)}
+              heightSuspect={onShow !== null && heightSuspect(onShow)}
               onRowClick={() => {
                 setCard("history");
                 void vault.refresh();

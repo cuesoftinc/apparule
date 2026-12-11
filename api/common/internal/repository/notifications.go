@@ -14,11 +14,12 @@ import (
 // (capture results) exist only to drive a push.
 // The social set adds message, message_request, story_reply, event_reminder,
 // live_started, ad_review, ad_budget_used and ad_ended (D82); report_update
-// tells a reporter what staff decided (flows/trust-safety.md §2); and a 13 to
+// tells a reporter what staff decided (flows/trust-safety.md §2); instance_request
+// tells a requester their cloud instance request changed status; and a 13 to
 // 17 account gets its parent approval notices (ParentConsentKinds).
 var VisibleKinds = append([]string{"like", "follow", "comment", "quote", "status_change", "payout", "payout_ready",
 	"message", "message_request", "story_reply", "event_reminder", "live_started", "ad_review", "ad_budget_used", "ad_ended",
-	"report_update", "measurement_share_request", "measurement_share_revoked"},
+	"report_update", "measurement_share_request", "measurement_share_revoked", "instance_request"},
 	ParentConsentKinds...)
 
 // ParentConsentKinds are the notices a parent's answer or an expired link
@@ -31,6 +32,7 @@ type NewNotification struct {
 	Kind       string
 	PayloadRef string
 	Text       string
+	Params     map[string]string
 	Actor      *model.Actor
 	ThumbKey   *string
 }
@@ -38,9 +40,13 @@ type NewNotification struct {
 func InsertNotification(ctx context.Context, tx pgx.Tx, n NewNotification) (string, time.Time, error) {
 	var id string
 	var at time.Time
-	err := tx.QueryRow(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text, actor, thumb_key, actor_account_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, created_at`,
-		n.AccountID, n.Kind, n.PayloadRef, n.Text, jsonOrNil(n.Actor), n.ThumbKey, actorAccount(n.Actor)).Scan(&id, &at)
+	params := n.Params
+	if params == nil {
+		params = map[string]string{}
+	}
+	err := tx.QueryRow(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text, actor, thumb_key, actor_account_id, params)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, created_at`,
+		n.AccountID, n.Kind, n.PayloadRef, n.Text, jsonOrNil(n.Actor), n.ThumbKey, actorAccount(n.Actor), mustJSON(params)).Scan(&id, &at)
 	return id, at, err
 }
 
@@ -54,7 +60,7 @@ func actorAccount(a *model.Actor) any {
 
 // ListNotifications lists the account's rows of kinds, newest first.
 func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int) ([]model.Notification, error) {
-	rows, err := tx.Query(ctx, `SELECT id, account_id, kind, payload_ref, text, actor, thumb_key, read_at, created_at
+	rows, err := tx.Query(ctx, `SELECT id, account_id, kind, payload_ref, text, params, actor, thumb_key, read_at, created_at
 		FROM notification WHERE account_id = $1 AND kind = ANY($2)
 		ORDER BY created_at DESC, id OFFSET $3 LIMIT $4`, accountID, kinds, offset, limit)
 	if err != nil {
@@ -62,9 +68,13 @@ func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds [
 	}
 	return collect(rows, func(r pgx.Row) (*model.Notification, error) {
 		var n model.Notification
-		var actor []byte
-		if err := r.Scan(&n.ID, &n.AccountID, &n.Kind, &n.PayloadRef, &n.Text, &actor, &n.ThumbKey, &n.ReadAt, &n.CreatedAt); err != nil {
+		var actor, params []byte
+		if err := r.Scan(&n.ID, &n.AccountID, &n.Kind, &n.PayloadRef, &n.Text, &params, &actor, &n.ThumbKey, &n.ReadAt, &n.CreatedAt); err != nil {
 			return nil, err
+		}
+		_ = json.Unmarshal(params, &n.Params)
+		if n.Params == nil {
+			n.Params = map[string]string{}
 		}
 		if len(actor) > 0 {
 			n.Actor = &model.Actor{}
@@ -81,6 +91,13 @@ func MarkRead(ctx context.Context, tx pgx.Tx, accountID string, ids []string) er
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE notification SET read_at = now() WHERE account_id = $1 AND read_at IS NULL AND id::text = ANY($2)`, accountID, ids)
+	return err
+}
+
+// DeleteNotification removes one of the caller's own notifications; a row that
+// is gone or belongs to someone else is a no-op, so a repeat call is safe.
+func DeleteNotification(ctx context.Context, tx pgx.Tx, accountID, id string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM notification WHERE account_id = $1 AND id::text = $2`, accountID, id)
 	return err
 }
 

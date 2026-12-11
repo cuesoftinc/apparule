@@ -1,46 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MarketingNav } from "./MarketingNav";
 
 describe("MarketingNav (§8.2b marketing)", () => {
-  it("renders logo, canon links and the Sign in CTA", () => {
-    render(<MarketingNav />);
-    expect(screen.getByText("Apparule")).toBeInTheDocument();
-    // Parity canon (2026-07-19): Features · For designers · Docs ·
-    // GitHub (star badge) + the single Sign in CTA — no nav Try Cloud.
-    expect(screen.getByRole("link", { name: "Features" })).toHaveAttribute(
-      "href",
-      "#product",
-    );
-    expect(screen.getByRole("link", { name: "For designers" })).toHaveAttribute(
-      "href",
-      "#designers",
-    );
-    expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute(
-      "href",
-      "https://cuesoft.gitbook.io/apparule",
-    );
-    // canon revision: GitHub renders as the compact star badge
-    const badge = screen.getByRole("link", {
-      name: "Star cuesoftinc/apparule on GitHub",
-    });
-    expect(badge).toHaveAttribute(
-      "href",
-      "https://github.com/cuesoftinc/apparule",
-    );
-    expect(badge).toHaveTextContent("Star");
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/signin",
-    );
-    expect(
-      // two bar instances: desktop cluster + the <md bar CTA beside the
-      // hamburger [Revised 2026-07-19 canon] — jsdom renders both.
-      screen.getAllByRole("button", { name: "Try Cloud" })[0],
-    ).toBeInTheDocument();
-  });
-
   it("star badge is neutral until the live count arrives (never invented)", () => {
     const { rerender } = render(<MarketingNav starCount={null} />);
     expect(screen.getByTestId("star-badge")).toHaveTextContent("Star");
@@ -138,14 +101,28 @@ describe("MarketingNav (§8.2b marketing)", () => {
     expect(screen.queryByTestId("nav-menu-panel")).not.toBeInTheDocument();
   });
 
-  it("takes a hairline and a blurred surface once scrolled (scroll state)", () => {
+  it("slides away scrolling down and stays put while the menu is open", async () => {
+    const root = document.documentElement;
+    root.style.setProperty("--ap-scroll-hide-distance", "56px");
+    root.style.setProperty("--ap-scroll-reveal-distance", "24px");
+    const scrollTo = (y: number) => {
+      window.scrollY = y;
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+    };
+    scrollTo(0);
     render(<MarketingNav />);
     const nav = screen.getByRole("navigation", { name: "Home" });
-    expect(nav).toHaveAttribute("data-state", "top");
-    // fireEvent is already act-wrapped by Testing Library.
-    window.scrollY = 100;
-    fireEvent.scroll(window);
-    expect(nav).toHaveAttribute("data-state", "stuck-blurred");
-    expect(nav).toHaveClass("border-border", "bg-bg/80", "backdrop-blur-md");
+    expect(nav).toHaveAttribute("data-hide-on-scroll", "top");
+    scrollTo(200);
+    expect(nav).toHaveAttribute("data-hidden");
+    scrollTo(100);
+    expect(nav).not.toHaveAttribute("data-hidden");
+    await userEvent.click(screen.getByTestId("nav-menu-button"));
+    scrollTo(400);
+    expect(nav).not.toHaveAttribute("data-hidden");
+    root.style.removeProperty("--ap-scroll-hide-distance");
+    root.style.removeProperty("--ap-scroll-reveal-distance");
   });
 });

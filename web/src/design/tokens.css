@@ -73,37 +73,8 @@
     var(--ap-accent-end)
   );
 
-  /* ---- Spacing scale (4px base grid; no off-scale values) ---- */
-  --ap-space-4: 4px;
-  --ap-space-8: 8px;
-  --ap-space-12: 12px;
-  --ap-space-16: 16px;
-  --ap-space-24: 24px;
-  --ap-space-32: 32px;
-  --ap-space-48: 48px;
-  --ap-space-64: 64px;
-
-  /* ---- Radii: 8px cards/sheets, full-round avatars/pills ---- */
-  --ap-radius-card: 12px;
-  --ap-radius-pill: 100px;
-
-  /* ---- Motion durations ---- */
-  --ap-duration-fast: 120ms;
-  --ap-duration-base: 200ms;
-  --ap-duration-entrance: 250ms;
-  --ap-duration-slow: 300ms;
-
-  /* ---- Motion easing ---- */
-  --ap-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ap-ease-exit: cubic-bezier(0.4, 0, 1, 1);
-
-  /* ---- Z-index layers (nothing outside these six) ---- */
-  --ap-z-base: 0;
-  --ap-z-sticky: 10;
-  --ap-z-dropdown: 20;
-  --ap-z-overlay: 30;
-  --ap-z-sheet: 40;
-  --ap-z-toast: 50;
+  /* Space, radius, motion, z-index, layout, glass and icon sizes come from
+     language.generated.css (the one token source, apparule.tokens.json). */
 
   /* ---- Type: Inter with system-stack fallback (design.md §2 Type).
      --font-inter is the next/font variable set on <html> (layout.tsx) —

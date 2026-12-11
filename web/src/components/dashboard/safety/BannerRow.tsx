@@ -4,7 +4,7 @@
 // caption line and a hairline under it. Used by the report and block errors,
 // Under Review and Messaging Restricted.
 import clsx from "clsx";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/components/icons";
 import type { ReactNode } from "react";
 
 export interface BannerRowProps {
@@ -28,13 +28,12 @@ export function BannerRow({
       data-testid={testId}
       data-tone={tone}
       className={clsx(
-        "flex items-center gap-3 border-b border-border px-4 py-3",
+        "flex items-center gap-3 border-b border-border px-page py-3",
         className,
       )}
     >
       <CircleAlert
         size={24}
-        strokeWidth={1.5}
         aria-hidden
         className={clsx(
           "shrink-0",

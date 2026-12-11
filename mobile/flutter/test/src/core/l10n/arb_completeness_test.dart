@@ -57,6 +57,36 @@ void main() {
     });
   }
 
+  test('French and Portuguese plurals use one, which reads 0 as singular', () {
+    for (final code in <String>['fr', 'pt']) {
+      final arb = read(code);
+      for (final key in keys) {
+        final text = arb[key] as String;
+        if (!text.contains(', plural,')) continue;
+        expect(
+          text,
+          isNot(contains('=1{')),
+          reason: '$code.$key counts only 1 as singular: use one{}',
+        );
+        expect(text, contains('one{'), reason: '$code.$key has no one form');
+      }
+    }
+  });
+
+  test('Swahili counts have a singular form wherever English does', () {
+    final arb = read('sw');
+    for (final key in keys) {
+      if (!(english[key] as String).contains(', plural,')) continue;
+      final text = arb[key] as String;
+      expect(text, contains(', plural,'), reason: 'sw.$key has no plural');
+      expect(
+        text.contains('one{') || text.contains('=1{'),
+        isTrue,
+        reason: 'sw.$key has no singular form',
+      );
+    }
+  });
+
   test('Arabic plurals carry the forms Arabic counts with', () {
     final arb = read('ar');
     for (final key in keys) {

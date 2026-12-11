@@ -1,8 +1,10 @@
+"use client";
+
 import { SUPPORT_EMAIL, SUPPORT_PHONES, telHref } from "@/lib/support";
 import { SUPPORT_PAGE } from "./public-pages-content";
 import { PublicPage } from "./PublicPage";
-import { InfoCard, LinkList, TextLink } from "./PublicParts";
-import { Section, SectionHeader } from "./parts";
+import { InfoCard, LinkList, PublicHeader, TextLink } from "./PublicParts";
+import { Section } from "./parts";
 
 // Apparule Support: email and phone first, then the help, deletion, safety
 // and legal pages.
@@ -12,7 +14,7 @@ export function SupportPage() {
     <PublicPage>
       <Section tone="ground" labelledBy="support-heading">
         <div className="flex flex-col gap-10">
-          <SectionHeader
+          <PublicHeader
             {...page.header}
             titleId="support-heading"
             headingLevel="h1"
@@ -40,7 +42,7 @@ export function SupportPage() {
       </Section>
       <Section tone="surface" labelledBy="more-heading">
         <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
-          <SectionHeader
+          <PublicHeader
             eyebrow={page.more.eyebrow}
             title={page.more.title}
             titleId="more-heading"

@@ -39,10 +39,20 @@ vi.mock("@/components/ui/AppleAuthButton", () => ({
     </button>
   ),
 }));
-vi.mock("@/components/ui/EmailCodeForm", () => ({
-  EmailCodeForm: ({ redirectTo }: { redirectTo?: string }) => (
-    <button type="button" data-redirect-to={redirectTo}>
-      Continue with Email
+vi.mock("@/components/ui/IdentifierCodeForm", () => ({
+  IdentifierCodeForm: ({
+    redirectTo,
+    phoneEnabled,
+  }: {
+    redirectTo?: string;
+    phoneEnabled?: boolean;
+  }) => (
+    <button
+      type="button"
+      data-redirect-to={redirectTo}
+      data-phone-enabled={String(phoneEnabled)}
+    >
+      Continue
     </button>
   ),
 }));
@@ -58,7 +68,9 @@ const landings = (container: HTMLElement) =>
       `${part.getAttribute("data-part") ?? part.textContent?.trim()}: ${part.getAttribute("data-redirect-to")}`,
   );
 
-beforeEach(() => providers.mockReset());
+beforeEach(() => {
+  providers.mockReset();
+});
 
 describe("sign-in page providers", () => {
   it("shows Apple's button when the API reports Apple configured", async () => {
@@ -89,9 +101,25 @@ describe("sign-in page providers", () => {
       screen.getByRole("button", { name: /continue with google/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /continue with email/i }),
+      screen.getByRole("button", { name: "Continue" }),
     ).toBeInTheDocument();
   });
+
+  it.each([true, false])(
+    "shows one sign-in form, and it texts codes only when the API says phone is %s",
+    async (phone) => {
+      providers.mockResolvedValue({
+        google: true,
+        apple: true,
+        email: true,
+        phone,
+      });
+      const { container } = await renderPage();
+      const forms = container.querySelectorAll("[data-phone-enabled]");
+      expect(forms).toHaveLength(1);
+      expect(forms[0]).toHaveAttribute("data-phone-enabled", String(phone));
+    },
+  );
 });
 
 describe("sign-in page return path", () => {
@@ -99,7 +127,7 @@ describe("sign-in page return path", () => {
     `gate: ${path}`,
     `Continue with Apple: ${path}`,
     `Continue with Google: ${path}`,
-    `Continue with Email: ${path}`,
+    `Continue: ${path}`,
   ];
 
   beforeEach(() =>
@@ -118,6 +146,26 @@ describe("sign-in page return path", () => {
     expect(redirectTo).toBe(DELETE_ACCOUNT_SCREEN);
     const { container } = await renderPage({ redirectTo });
     expect(landings(container)).toEqual(all(DELETE_ACCOUNT_SCREEN));
+  });
+
+  it("returns to the page an ended session was on, given as next", async () => {
+    const { container } = await renderPage({
+      next: "/dashboard/orders/o1?tab=thread",
+    });
+    expect(landings(container)).toEqual(all("/dashboard/orders/o1?tab=thread"));
+  });
+
+  it("takes redirectTo over next", async () => {
+    const { container } = await renderPage({
+      redirectTo: "/dashboard/settings",
+      next: "/dashboard/orders",
+    });
+    expect(landings(container)).toEqual(all("/dashboard/settings"));
+  });
+
+  it("refuses another site given as next", async () => {
+    const { container } = await renderPage({ next: "https://evil.example/x" });
+    expect(landings(container)).toEqual(all("/dashboard"));
   });
 
   it.each([

@@ -248,8 +248,8 @@ class _ClientBody extends ConsumerWidget {
       backgroundColor: context.pageGround,
       body: SafeArea(
         child: YouInset(
-          partSide: AppSpaceTokens.s20,
           child: MeasurementsView(
+            floatActions: true,
             title: client.name,
             heading: client.name,
             onBack: onBack,

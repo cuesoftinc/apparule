@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/follow_chip.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -29,7 +29,6 @@ import 'package:apparule/src/features/profile/presentation/unfollow_confirm_shee
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The notifications list (Figma `Notifications`, 563:33585): New over
@@ -79,7 +78,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       });
     }
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.notificationsTitle,
       backLabel: l10n.settingsBack,
@@ -103,7 +102,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             padding: EdgeInsets.only(bottom: tabBarClearance(context)),
             child: StateMessage(
               kind: StateMessageKind.error,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               title: l10n.notificationsLoadFailedTitle,
               body: l10n.notificationsLoadFailedBody,
               actionLabel: l10n.notificationsLoadFailedRetry,
@@ -157,6 +156,15 @@ class _NotificationsBody extends ConsumerWidget {
     }
 
     final now = ref.watch(clockProvider)();
+    // The body outlives a dismissed row, so its context carries the failure
+    // toast and the reload that puts the row back.
+    void clear(String id) => unawaited(
+      runAction(
+        context,
+        () => ref.read(notificationsViewModelProvider.notifier).clear(id),
+        rollback: () => ref.invalidate(notificationsViewModelProvider),
+      ),
+    );
     final fresh = <AppNotification>[
       for (final n in notifications)
         if (n.unread) n,
@@ -172,18 +180,30 @@ class _NotificationsBody extends ConsumerWidget {
           AppBannerRow(
             title: l10n.notificationsOrdersFailedTitle,
             message: l10n.notificationsOrdersFailedBody,
-            icon: LucideIcons.circleAlert,
+            icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),
         if (fresh.isNotEmpty) ...<Widget>[
           AppSectionHead(l10n.notificationsNew),
           for (final n in fresh)
-            _NotificationRow(notification: n, now: now, inPanes: inPanes),
+            _NotificationRow(
+              notification: n,
+              now: now,
+              inPanes: inPanes,
+              onClear: clear,
+            ),
         ],
         if (earlier.isNotEmpty) ...<Widget>[
+          if (fresh.isNotEmpty)
+            const SizedBox(height: AppLayoutTokens.blockGap),
           AppSectionHead(l10n.notificationsEarlier),
           for (final n in earlier)
-            _NotificationRow(notification: n, now: now, inPanes: inPanes),
+            _NotificationRow(
+              notification: n,
+              now: now,
+              inPanes: inPanes,
+              onClear: clear,
+            ),
         ],
       ],
     );
@@ -192,21 +212,18 @@ class _NotificationsBody extends ConsumerWidget {
 
 /// The name and the rest of the sentence of one row. A sentence that leads
 /// with the actor splits there; an event reminder leads with the event's
-/// title; a system notice shows the sender over the whole sentence.
+/// title, which the server sends as a param so the split never reads the
+/// sentence's words; a system notice shows the sender over the whole
+/// sentence. The server writes the sentence in the account's language.
 ({String name, String detail}) _split(AppNotification n) {
   var text = n.text.trim();
   if (text.endsWith('.')) text = text.substring(0, text.length - 1);
-  if (n.kind == NotificationKind.eventReminder) {
-    for (final cue in const <String>[
-      ' starts ', // l10n-ok
-      ' is live', // l10n-ok
-      ' was cancelled', // l10n-ok
-    ]) {
-      final at = text.indexOf(cue);
-      if (at > 0) {
-        return (name: text.substring(0, at), detail: text.substring(at + 1));
-      }
-    }
+  final event = n.params['event'];
+  if (n.kind == NotificationKind.eventReminder &&
+      event != null &&
+      text.startsWith(event)) {
+    final rest = text.substring(event.length).trim();
+    if (rest.isNotEmpty) return (name: event, detail: rest);
   }
   if (n.actorUsername.isNotEmpty && text.startsWith(n.actorUsername)) {
     final rest = text.substring(n.actorUsername.length).trim();
@@ -220,11 +237,13 @@ class _NotificationRow extends ConsumerWidget {
     required this.notification,
     required this.now,
     required this.inPanes,
+    required this.onClear,
   });
 
   final AppNotification notification;
   final DateTime now;
   final bool inPanes;
+  final void Function(String id) onClear;
 
   void _open(BuildContext context, WidgetRef ref) {
     // One exhaustive kind to route mapping: payout can never silently ride a
@@ -242,7 +261,7 @@ class _NotificationRow extends ConsumerWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     final parts = _split(notification);
     final isEvent = notification.kind == NotificationKind.eventReminder;
-    final eventDay = notification.text.contains('tomorrow')
+    final eventDay = notification.params['when'] == 'tomorrow'
         ? notification.createdAt.add(const Duration(days: 1))
         : notification.createdAt;
     final thumb = notification.thumbUrl;
@@ -291,14 +310,14 @@ class _NotificationRow extends ConsumerWidget {
     return Dismissible(
       key: ValueKey<String>(notification.id),
       direction: DismissDirection.endToStart,
-      onDismissed: (_) => ref
-          .read(notificationsViewModelProvider.notifier)
-          .clear(notification.id),
+      onDismissed: (_) => onClear(notification.id),
       background: Container(
         color: colors.stateDanger.withValues(alpha: 0.12),
         alignment: AlignmentDirectional.centerEnd,
-        padding: const EdgeInsetsDirectional.only(end: AppSpaceTokens.s24),
-        child: Icon(LucideIcons.trash2, color: colors.stateDanger),
+        padding: const EdgeInsetsDirectional.only(
+          end: AppLayoutTokens.pageMargin,
+        ),
+        child: Icon(AppIcons.trash, color: colors.stateDanger),
       ),
       child: row,
     );

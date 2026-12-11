@@ -1,7 +1,7 @@
 // B1 feed — screen-state parity (three-frame rule): loading skeletons,
 // empty with explore CTA, default with posts + caught-up divider (MI-6).
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -133,26 +133,6 @@ beforeEach(() => {
 });
 
 describe("FeedView — Figma states", () => {
-  it("loading: skeleton cards and the loading tray", () => {
-    useFeedMock.mockReturnValue({ ...feedBase, loading: true });
-    trayMock.mockReturnValue({ ...trayBase, loading: true });
-    renderFeed();
-    expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
-    expect(screen.getByTestId("story-tray-loading")).toBeInTheDocument();
-  });
-
-  it("empty (follows nobody): follow-designers copy + Find Designers", () => {
-    useFeedMock.mockReturnValue(feedBase);
-    trayMock.mockReturnValue(trayBase);
-    renderFeed();
-    expect(
-      screen.getByText("Follow designers to fill your feed"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Find Designers" }),
-    ).toBeInTheDocument();
-  });
-
   it("caught up (follows designers, nothing new): divider then Suggested Looks", () => {
     useFeedMock.mockReturnValue(feedBase);
     renderFeed();

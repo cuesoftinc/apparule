@@ -5,7 +5,14 @@
 // MI-14: status changes pulse once (scale 1→1.06→1) + color crossfade.
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Calendar, Clock, Eye, Play, X, type LucideIcon } from "lucide-react";
+import {
+  Calendar,
+  Clock,
+  Eye,
+  Play,
+  X,
+  type IconComponent,
+} from "@/components/icons";
 import type { OrderStatus } from "@/models";
 import type { Freshness } from "@/models";
 import { tNow } from "@/i18n/marker";
@@ -31,7 +38,7 @@ const TOKEN_CLASS: Record<StatusPillValue, string> = {
   stale: "text-text-2-text border border-border",
 };
 
-const ICON: Partial<Record<StatusPillValue, LucideIcon>> = {
+const ICON: Partial<Record<StatusPillValue, IconComponent>> = {
   quoted: Calendar,
   in_progress: Calendar,
   shipped: Calendar,

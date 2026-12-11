@@ -1,11 +1,13 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
@@ -14,6 +16,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -27,7 +30,10 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart'
+    show newIdempotencyKey;
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/orders/data/request_draft_store.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/presentation/look_choice_row.dart';
@@ -38,7 +44,6 @@ import 'package:apparule/src/features/orders/presentation/request_view_model.dar
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Soft warning (web `use-request-stepper.ts` isTurnaroundTight parity):
@@ -109,8 +114,41 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   final TextEditingController _phone = TextEditingController();
   bool _deliveryPrefilled = false;
 
+  /// The draft kept on the phone: one key per attempt, written a moment
+  /// after each change and read back when the stepper opens again.
+  late final RequestDraftStore _draftStore;
+  String? _idempotencyKey;
+  Timer? _saveTimer;
+  bool _draftApplied = false;
+
+  /// True while the draft or the pre-fill fills the fields, which is no edit.
+  bool _applying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _draftStore = ref.read(requestDraftStoreProvider);
+    for (final controller in <TextEditingController>[
+      _notes,
+      _budget,
+      _recipient,
+      _line1,
+      _city,
+      _state,
+      _country,
+      _postal,
+      _phone,
+    ]) {
+      controller.addListener(_scheduleSave);
+    }
+  }
+
   @override
   void dispose() {
+    if (_saveTimer?.isActive ?? false) {
+      _saveTimer!.cancel();
+      _saveNow();
+    }
     for (final controller in <TextEditingController>[
       _notes,
       _budget,
@@ -130,6 +168,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   void _prefillDelivery(DeliveryAddress? delivery) {
     if (_deliveryPrefilled || delivery == null) return;
     _deliveryPrefilled = true;
+    _applying = true;
     _recipient.text = delivery.recipientName;
     _line1.text = delivery.line1;
     _city.text = delivery.city;
@@ -137,6 +176,97 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     _country.text = delivery.country;
     _postal.text = delivery.postalCode;
     _phone.text = delivery.phone;
+    _applying = false;
+  }
+
+  /// Puts back what an earlier visit to this post left: the session, the
+  /// step, the notes, budget, choices, date and address, under the same key.
+  void _applyDraft(RequestContext requestContext) {
+    if (_draftApplied) return;
+    _draftApplied = true;
+    final draft = requestContext.draft;
+    _idempotencyKey = draft?.idempotencyKey ?? newIdempotencyKey();
+    if (draft == null) return;
+    _applying = true;
+    _sessionId = draft.sessionId;
+    _step = draft.step;
+    _notes.text = draft.notes;
+    _budget.text = draft.budget;
+    _fabric = draft.fabric;
+    _colour = draft.colour;
+    _needBy = draft.needBy;
+    if (draft.delivery case final delivery?
+        when delivery.line1.isNotEmpty || delivery.recipientName.isNotEmpty) {
+      _deliveryPrefilled = true;
+      _recipient.text = delivery.recipientName;
+      _line1.text = delivery.line1;
+      _city.text = delivery.city;
+      _state.text = delivery.state;
+      _country.text = delivery.country;
+      _postal.text = delivery.postalCode;
+      _phone.text = delivery.phone;
+    }
+    _applying = false;
+  }
+
+  void _scheduleSave() {
+    if (_applying || !_draftApplied || _submitting || _submitted != null) {
+      return;
+    }
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), _saveNow);
+  }
+
+  void _saveNow() {
+    final key = _idempotencyKey;
+    if (key == null || _submitted != null) return;
+    // A draft that cannot be kept is no reason to stop the request.
+    unawaited(
+      _draftStore
+          .write(
+            RequestDraft(
+              postId: widget.postId,
+              idempotencyKey: key,
+              sessionId: _sessionId,
+              step: _step,
+              notes: _notes.text,
+              budget: _budget.text,
+              fabric: _fabric,
+              colour: _colour,
+              needBy: _needBy,
+              delivery: DeliveryAddress(
+                recipientName: _recipient.text,
+                phone: _phone.text,
+                line1: _line1.text,
+                city: _city.text,
+                state: _state.text,
+                country: _country.text,
+                postalCode: _postal.text,
+              ),
+            ),
+          )
+          .onError((_, _) {}),
+    );
+  }
+
+  void _pickSession(String id) {
+    setState(() => _sessionId = id);
+    _scheduleSave();
+  }
+
+  void _pickFabric(String value) {
+    setState(() => _fabric = value);
+    _scheduleSave();
+  }
+
+  void _pickColour(String value) {
+    setState(() => _colour = value);
+    _scheduleSave();
+  }
+
+  void _setNeedBy(DateTime? date) {
+    setState(() => _needBy = date);
+    _scheduleSave();
   }
 
   /// D63 (web parity: `setSelectedSessionId(prev ?? complete[0]?.id)`) —
@@ -169,6 +299,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   Future<void> _submit(RequestContext requestContext) async {
     final session = _selectedSession(requestContext);
     if (session == null || _submitting) return;
+    _saveTimer?.cancel();
     setState(() {
       _submitting = true;
       _failure = null;
@@ -201,7 +332,9 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
             targetDate: _needBy,
             fabricId: widget.fabricId,
             colourId: widget.colourId,
+            idempotencyKey: _idempotencyKey,
           );
+      _saveTimer?.cancel();
       // MI-20 medium: request submitted.
       AppHaptics.medium();
       setState(() => _submitted = order);
@@ -213,6 +346,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       setState(() => _failure = OrderErrorCode.networkFailed);
     } finally {
       if (mounted) setState(() => _submitting = false);
+      if (_submitted == null) _saveNow();
     }
   }
 
@@ -314,19 +448,23 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       first: now,
       last: now.add(const Duration(days: 365)),
     );
-    if (picked != null) setState(() => _needBy = picked);
+    if (picked != null) _setNeedBy(picked);
   }
 
-  void _goToStep(int step) => setState(() {
-    _steppedBack = step < _step;
-    _step = step;
-  });
+  void _goToStep(int step) {
+    setState(() {
+      _steppedBack = step < _step;
+      _step = step;
+    });
+    _scheduleSave();
+  }
 
   ({Widget body, Widget? cta}) _buildStep(
     BuildContext context,
     RequestContext requestContext, {
     bool pad = false,
   }) {
+    _applyDraft(requestContext);
     _prefillDelivery(requestContext.lastDelivery);
     _preselectSession(requestContext.sessions);
     final session = _selectedSession(requestContext);
@@ -349,14 +487,14 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
             ? PadSnapshotStep(
                 sessions: requestContext.sessions,
                 selectedId: _sessionId,
-                onSelect: (id) => setState(() => _sessionId = id),
+                onSelect: _pickSession,
                 now: now,
                 cta: cta,
               )
             : _SnapshotStep(
                 sessions: requestContext.sessions,
                 selectedId: _sessionId,
-                onSelect: (id) => setState(() => _sessionId = id),
+                onSelect: _pickSession,
               );
       case 1:
         final budgetKobo = parseAmountMinor(
@@ -382,13 +520,13 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                     label: l10n.requestFabricLabel,
                     options: requestContext.fabrics,
                     value: _fabric ?? requestContext.fabric,
-                    onPick: (v) => setState(() => _fabric = v),
+                    onPick: _pickFabric,
                   ),
                   LookChoiceRow(
                     label: l10n.requestColourLabel,
                     options: requestContext.colours,
                     value: _colour ?? requestContext.colour,
-                    onPick: (v) => setState(() => _colour = v),
+                    onPick: _pickColour,
                   ),
                 ],
                 notes: _notes,
@@ -415,13 +553,13 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                     label: l10n.requestFabricLabel,
                     options: requestContext.fabrics,
                     value: _fabric ?? requestContext.fabric,
-                    onPick: (v) => setState(() => _fabric = v),
+                    onPick: _pickFabric,
                   ),
                   LookChoiceRow(
                     label: l10n.requestColourLabel,
                     options: requestContext.colours,
                     value: _colour ?? requestContext.colour,
-                    onPick: (v) => setState(() => _colour = v),
+                    onPick: _pickColour,
                   ),
                 ],
                 notes: _notes,
@@ -434,7 +572,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 postal: _postal,
                 phone: _phone,
                 needBy: _needBy,
-                onNeedBy: (date) => setState(() => _needBy = date),
+                onNeedBy: _setNeedBy,
                 // D14/D44: gating and warnings re-derive as the user types.
                 onFieldChanged: () => setState(() {}),
                 // D44 (web budgetWarning/turnaroundWarning parity): soft
@@ -515,9 +653,9 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s12,
-              AppSpaceTokens.s20,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: AppStepIndicator(
@@ -541,43 +679,60 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   }
 }
 
-/// The loading state in the loaded layout: the heading and three rows.
+/// The loading state in the loaded layout: the step indicator, the heading
+/// and three snapshot rows, on the same margin and rhythm.
 class _StepperSkeleton extends StatelessWidget {
   const _StepperSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppLayoutTokens.pageMargin,
+            AppSpaceTokens.s12,
+            AppLayoutTokens.pageMargin,
+            AppLayoutTokens.sectionGap,
+          ),
         ),
+        children: const <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s6,
+            children: <Widget>[
+              Expanded(child: AppBone(height: 3)),
+              Expanded(child: AppBone(height: 3)),
+              Expanded(child: AppBone(height: 3)),
+            ],
+          ),
+          SizedBox(height: AppSpaceTokens.s8),
+          AppBone(height: 14, width: 120),
+          SizedBox(height: AppLayoutTokens.blockGap),
+          AppBone(height: 20, width: 220),
+          SizedBox(height: AppLayoutTokens.blockGap),
+          AppBone(height: 72),
+          SizedBox(height: AppLayoutTokens.itemGap),
+          AppBone(height: 72),
+          SizedBox(height: AppLayoutTokens.itemGap),
+          AppBone(height: 72),
+        ],
       ),
-      children: const <Widget>[
-        AppBone(height: 20, width: 220),
-        SizedBox(height: AppSpaceTokens.s16),
-        AppBone(height: 72),
-        SizedBox(height: AppSpaceTokens.s12),
-        AppBone(height: 72),
-        SizedBox(height: AppSpaceTokens.s12),
-        AppBone(height: 72),
-      ],
     );
   }
 }
 
 /// The padding every step body shares under the step indicator.
 const EdgeInsets _stepPadding = EdgeInsets.fromLTRB(
-  AppSpaceTokens.s20,
-  AppSpaceTokens.s16,
-  AppSpaceTokens.s20,
-  AppSpaceTokens.s24,
+  AppLayoutTokens.pageMargin,
+  AppLayoutTokens.blockGap,
+  AppLayoutTokens.pageMargin,
+  AppLayoutTokens.sectionGap,
 );
+
+/// A card of the request: the 20 card padding.
+const EdgeInsets _cardPadding = EdgeInsets.all(AppLayoutTokens.cardPadding);
 
 /// Step 1 — the vault snapshot picker (C6/C7 integration): session rows
 /// with method, value preview, and the freshness ladder.
@@ -652,10 +807,10 @@ class _SnapshotStep extends ConsumerWidget {
           l10n.requestStep1Heading,
           style: typography.heading.copyWith(color: colors.textPrimary),
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         for (final session in sessions)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+            padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
             child: AppChoiceRow(
               title: formatMonthDayYear(session.createdAt),
               detail: detailOf(session),
@@ -667,7 +822,7 @@ class _SnapshotStep extends ConsumerWidget {
         if (selected != null &&
             _freshnessOf(selected, now) == StatusPillValue.stale)
           AppBanner(message: l10n.requestStaleWarning, tone: BannerTone.warn),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         Text(
           l10n.requestSnapshotFrozen,
           style: typography.caption.copyWith(color: colors.textSecondary),
@@ -757,7 +912,7 @@ class _DetailsStep extends StatelessWidget {
           maxLines: 3,
           hintText: l10n.requestNotesHint,
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         AppTextField(
           label: l10n.requestBudgetLabel,
           controller: budget,
@@ -770,33 +925,34 @@ class _DetailsStep extends StatelessWidget {
           unit: currencySymbol(currency),
         ),
         if (budgetBelowBase) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
+          const SizedBox(height: AppLayoutTokens.itemGap),
           AppBanner(message: l10n.requestBudgetWarning, tone: BannerTone.warn),
         ],
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         Builder(
           builder: (field) => AppSelectField(
             label: l10n.requestNeedByLabel,
-            icon: LucideIcons.calendar,
+            icon: AppIcons.calendar,
             value: needBy == null ? null : formatMonthDayYear(needBy!),
             hintText: l10n.requestNeedByHint,
             onPressed: () => _pickNeedBy(context, anchor: field),
           ),
         ),
         if (turnaroundDays case final days?) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
+          const SizedBox(height: AppLayoutTokens.itemGap),
           AppBanner(
             message: l10n.requestTurnaroundWarning(days),
             tone: BannerTone.warn,
           ),
         ],
-        const SizedBox(height: AppSpaceTokens.s24),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         AppSectionLabel(l10n.requestDeliveryHeading),
-        const SizedBox(height: AppSpaceTokens.s12),
+        const SizedBox(height: AppLayoutTokens.itemGap),
         AppSurface(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s16,
+            spacing: AppLayoutTokens.blockGap,
             children: <Widget>[
               // D15: recipient name is part of the web REQUIRED_DELIVERY
               // set — an order must never ship addressed to a hardcoded
@@ -908,7 +1064,7 @@ class _ReviewStepState extends State<_ReviewStep> {
           l10n.requestStep3Heading,
           style: typography.heading.copyWith(color: colors.textPrimary),
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         // D38: submit failures land here as a banner (web RequestStepper
         // parity) — duplicate_request offers the jump to C8.
         if (widget.failure case final failure?) ...<Widget>[
@@ -932,11 +1088,12 @@ class _ReviewStepState extends State<_ReviewStep> {
                 ? () => const OrdersRoute().go(context)
                 : null,
           ),
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.blockGap),
         ],
         AppSurface(
+          padding: _cardPadding,
           child: Column(
-            spacing: AppSpaceTokens.s12,
+            spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
               reviewRow(
                 l10n.requestReviewOutfit,
@@ -978,7 +1135,7 @@ class _ReviewStepState extends State<_ReviewStep> {
         // D65 (web parity: the aria-expanded snapshot section): every
         // value about to freeze is inspectable before submit.
         if (session case final session?) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.blockGap),
           AppSurface(
             padding: EdgeInsets.zero,
             child: Column(
@@ -992,7 +1149,7 @@ class _ReviewStepState extends State<_ReviewStep> {
                   selected: _snapshotOpen,
                   excludeSemantics: true,
                   builder: (context, state) => Padding(
-                    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+                    padding: _cardPadding,
                     child: Row(
                       children: <Widget>[
                         Expanded(
@@ -1009,8 +1166,8 @@ class _ReviewStepState extends State<_ReviewStep> {
                         ),
                         Icon(
                           _snapshotOpen
-                              ? LucideIcons.chevronUp
-                              : LucideIcons.chevronDown,
+                              ? AppIcons.chevronUp
+                              : AppIcons.chevronDown,
                           size: 20,
                           color: colors.textSecondary,
                         ),
@@ -1021,10 +1178,10 @@ class _ReviewStepState extends State<_ReviewStep> {
                 if (_snapshotOpen)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s16,
+                      AppLayoutTokens.cardPadding,
                       0,
-                      AppSpaceTokens.s16,
-                      AppSpaceTokens.s16,
+                      AppLayoutTokens.cardPadding,
+                      AppLayoutTokens.cardPadding,
                     ),
                     child: Column(
                       spacing: AppSpaceTokens.s8,
@@ -1059,8 +1216,9 @@ class _ReviewStepState extends State<_ReviewStep> {
             ),
           ),
         ],
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         AppSurface(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s8,
@@ -1114,22 +1272,26 @@ class _SuccessView extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     return AppScreen(
-      actions: <Widget>[
-        Button(
+      bottomBar: FloatingActionBar.group(
+        primary: Button(
           label: l10n.requestViewOrder,
           expand: true,
           onPressed: () =>
               OrderDetailRoute(id: order.id).pushReplacement(context),
         ),
-        Button(
-          label: l10n.requestBackToFeed,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => const HomeRoute().go(context),
-        ),
-      ],
+        secondaries: <Button>[
+          Button(
+            label: l10n.requestBackToFeed,
+            kind: ButtonKind.secondary,
+            expand: true,
+            onPressed: () => const HomeRoute().go(context),
+          ),
+        ],
+      ),
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+        ),
         child: Column(
           children: <Widget>[
             const Spacer(),
@@ -1148,7 +1310,7 @@ class _SuccessView extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: Icon(
-                    LucideIcons.check,
+                    AppIcons.check,
                     size: 48,
                     color: colors.stateFits,
                   ),

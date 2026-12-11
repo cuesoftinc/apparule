@@ -86,22 +86,28 @@ class ClientBookRepositoryApi implements ClientBookRepository {
   });
 
   @override
-  Future<void> addManualSession(String id, Map<String, double> valuesCm) =>
-      mapApiErrors(() async {
-        await _dio.post<Map<String, dynamic>>(
-          '${_client(id)}/sessions',
-          data: <String, Object?>{
-            'method': 'manual',
-            'measurements': <Map<String, Object?>>[
-              for (final e in valuesCm.entries)
-                <String, Object?>{'name': e.key, 'value_cm': e.value},
-            ],
-          },
-          options: Options(
-            headers: <String, Object?>{'Idempotency-Key': newIdempotencyKey()},
-          ),
-        );
-      });
+  Future<void> addManualSession(
+    String id,
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  }) => mapApiErrors(() async {
+    await _dio.post<Map<String, dynamic>>(
+      '${_client(id)}/sessions',
+      data: <String, Object?>{
+        'method': 'manual',
+        'measurements': <Map<String, Object?>>[
+          for (final e in valuesCm.entries)
+            <String, Object?>{'name': e.key, 'value_cm': e.value},
+        ],
+        'input_height_cm': ?heightCm,
+        'input_weight_kg': ?weightKg,
+      },
+      options: Options(
+        headers: <String, Object?>{'Idempotency-Key': newIdempotencyKey()},
+      ),
+    );
+  });
 
   @override
   Future<ClientDetail> requestShare(String id, String username) =>

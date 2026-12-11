@@ -8,7 +8,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Eye } from "lucide-react";
+import { CalendarDays, ChevronRight, Eye } from "@/components/icons";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
@@ -48,7 +48,7 @@ export function LiveColumn({
       data-testid={testId}
       data-state={state}
       className={clsx(
-        "mx-auto flex min-h-screen w-full max-w-[648px] flex-col px-4 pb-10",
+        "mx-auto flex min-h-screen w-full max-w-[648px] flex-col px-page pb-10",
         className,
       )}
     >

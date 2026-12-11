@@ -8,7 +8,13 @@ import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "./Pressable";
 import { useRef } from "react";
 import clsx from "clsx";
-import { AlertTriangle, GripVertical, ImagePlus, Text, X } from "lucide-react";
+import {
+  AlertTriangle,
+  GripVertical,
+  ImagePlus,
+  Text,
+  X,
+} from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 

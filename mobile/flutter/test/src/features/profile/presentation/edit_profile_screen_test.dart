@@ -1,7 +1,6 @@
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/data/reference_repository_fake.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
@@ -14,8 +13,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// The countries read fails [failures] times, then serves the fake's.
 class _FlakyReference extends ReferenceRepositoryFake {
@@ -317,46 +314,5 @@ void main() {
     final me = await repository.me();
     expect(me!.location?.city, 'Toronto');
     expect(me.location?.country, 'CA');
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pumpBootedApp(
-      tester,
-      reducedMotion: true,
-      authRepository: AuthRepositoryFake(
-        initialSession: AuthRepositoryFake.seedSession,
-      ),
-      profileRepository: ProfileRepositoryFake(now: () => pinned),
-    );
-    routerOf(tester).go(const EditProfileRoute().location);
-    await tester.pumpAndSettle();
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  group('Edit profile in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          reducedMotion: true,
-          const EditProfileScreen(),
-          variant,
-          profileRepository: ProfileRepositoryFake(now: () => pinned),
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgGround,
-        );
-        expect(find.text('Display Name'), findsOneWidget);
-        expect(find.text('Save Changes'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
   });
 }

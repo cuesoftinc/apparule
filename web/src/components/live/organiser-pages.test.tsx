@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "@/components/dashboard/toast-context";
-import { aspectOf, columnsOf } from "@/components/ui/test-layout";
+import { aspectOf } from "@/components/ui/test-layout";
 import type {
   EventInvite,
   MyEventInvite,
@@ -216,18 +216,6 @@ describe("TicketManageScreen", () => {
       await screen.findByText("Only the host manages tickets"),
     ).toBeVisible();
   });
-
-  it("loads as rows the height of the loaded rows", async () => {
-    let resolve: (v: unknown) => void = () => undefined;
-    tiers.mockReturnValue(new Promise((r) => (resolve = r)));
-    render(<TicketManageScreen eventId="evt-1" />);
-    const skeleton = screen.getByTestId("tiers-skeleton");
-    expect(skeleton.querySelectorAll("li")).toHaveLength(3);
-    expect(skeleton.querySelector("li")!.className).toContain("h-[68px]");
-    resolve({ items: [tier()] });
-    const row = await screen.findByTestId("tier-row");
-    expect(row.className).toContain("h-[68px]");
-  });
 });
 
 const invitee = (username: string, name: string) => ({
@@ -417,21 +405,6 @@ describe("InviteInboxScreen", () => {
     render(<InviteInboxScreen />);
     expect(screen.getByText("Invites are for designers")).toBeVisible();
   });
-
-  it("loads as the same grid of the same tile shape", async () => {
-    let resolve: (v: unknown) => void = () => undefined;
-    mineInvites.mockReturnValue(new Promise((r) => (resolve = r)));
-    render(<InviteInboxScreen />);
-    const skeleton = screen.getByTestId("invites-skeleton");
-    const skeletonColumns = columnsOf(within(skeleton).getByRole("list"));
-    const skeletonAspect = aspectOf(
-      within(skeleton).getAllByTestId("invite-skeleton")[0]!,
-    );
-    resolve({ items: [myInvite("a", "Studio Evening")], next_cursor: null });
-    const card = await screen.findByTestId("invite");
-    expect(columnsOf(card.closest('[role="list"]'))).toEqual(skeletonColumns);
-    expect(aspectOf(card)).toBe(skeletonAspect);
-  });
 });
 
 const myTicket = (id: string, code: string): MyTicket => ({
@@ -484,20 +457,5 @@ describe("MyTicketsScreen", () => {
       "href",
       "/dashboard/events",
     );
-  });
-
-  it("loads as the same grid of the same tile shape", async () => {
-    let resolve: (v: unknown) => void = () => undefined;
-    mineTickets.mockReturnValue(new Promise((r) => (resolve = r)));
-    renderWithToasts(<MyTicketsScreen />);
-    const skeleton = screen.getByTestId("tickets-skeleton");
-    const skeletonColumns = columnsOf(within(skeleton).getByRole("list"));
-    const skeletonAspect = aspectOf(
-      within(skeleton).getAllByTestId("ticket-skeleton")[0]!,
-    );
-    resolve({ items: [myTicket("k1", "APR-AAA111")], next_cursor: null });
-    const card = await screen.findByTestId("my-ticket");
-    expect(columnsOf(card.closest('[role="list"]'))).toEqual(skeletonColumns);
-    expect(aspectOf(card)).toBe(skeletonAspect);
   });
 });

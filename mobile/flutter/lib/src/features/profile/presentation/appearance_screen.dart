@@ -5,10 +5,11 @@ import 'package:apparule/src/core/l10n/locale_controller.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
@@ -29,7 +30,7 @@ class AppearanceScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.appearanceTitle,
       backLabel: l10n.settingsBack,
@@ -79,8 +80,18 @@ class _AppearanceBody extends ConsumerWidget {
 
     final language = ref.watch(localeControllerProvider);
 
-    void setLanguage(String? code) =>
-        unawaited(ref.read(localeControllerProvider.notifier).set(code));
+    // The pick is kept on the device and saved on the account, so what the
+    // server writes (notifications, push, email) is in the same language;
+    // the device language goes up as the language it resolves to.
+    void setLanguage(String? code) {
+      unawaited(ref.read(localeControllerProvider.notifier).set(code));
+      unawaited(
+        ref
+            .read(profileRepositoryProvider)
+            .setLanguage(code ?? deviceLanguageCode())
+            .onError<Object>((_, _) {}),
+      );
+    }
 
     void setTemplate(MeasurementTemplate value) => unawaited(
       ref
@@ -88,7 +99,7 @@ class _AppearanceBody extends ConsumerWidget {
           .setMeasurementTemplate(value),
     );
 
-    final groups = <List<Widget>>[
+    List<List<Widget>> groupsFor({required bool stacked}) => <List<Widget>>[
       <Widget>[
         AppSectionHead(l10n.appearanceThemeSection),
         for (final (mode, label) in <(ThemeMode, String)>[
@@ -103,7 +114,7 @@ class _AppearanceBody extends ConsumerWidget {
           ),
       ],
       <Widget>[
-        AppSectionHead(l10n.appearanceLanguageSection),
+        AppSectionHead(l10n.appearanceLanguageSection, spaced: stacked),
         AppFlatRow.choice(
           title: l10n.settingsLanguageDevice,
           selected: language == null,
@@ -117,7 +128,7 @@ class _AppearanceBody extends ConsumerWidget {
           ),
       ],
       <Widget>[
-        AppSectionHead(l10n.settingsMeasurementSet),
+        AppSectionHead(l10n.settingsMeasurementSet, spaced: stacked),
         for (final (value, label) in <(MeasurementTemplate, String)>[
           (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
           (MeasurementTemplate.men, l10n.manualTemplateMenShort),
@@ -138,19 +149,30 @@ class _AppearanceBody extends ConsumerWidget {
           // An iPad window (C84): the three choices side by side as far as
           // they fit, each tick beside its label.
           ? <Widget>[
-              YouColumns(
-                minColumn: 260,
-                gap: 0,
-                children: <Widget>[
-                  for (final group in groups)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: group,
-                    ),
-                ],
+              LayoutBuilder(
+                builder: (context, box) {
+                  const minColumn = 260.0;
+                  final stacked =
+                      YouMetrics.columnsFor(
+                        box.maxWidth,
+                        min: YouMetrics.scaledMin(context, minColumn),
+                      ) ==
+                      1;
+                  return YouColumns(
+                    minColumn: minColumn,
+                    gap: 0,
+                    children: <Widget>[
+                      for (final group in groupsFor(stacked: stacked))
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: group,
+                        ),
+                    ],
+                  );
+                },
               ),
             ]
-          : <Widget>[for (final group in groups) ...group],
+          : <Widget>[for (final group in groupsFor(stacked: true)) ...group],
     );
   }
 }

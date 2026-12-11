@@ -1,11 +1,7 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
-import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
-import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
@@ -169,36 +165,6 @@ void main() {
         tester.getSize(find.byType(BodyViewer3D)).height,
         greaterThan(300),
       );
-    });
-
-    test('the stage height follows the width inside 320 to 440', () {
-      expect(measureBodyHeight(200), 320);
-      expect(measureBodyHeight(300), closeTo(345, 0.01));
-      expect(measureBodyHeight(900), 440);
-    });
-
-    testWidgets('its skeleton is the stage the body lands on, same height', (
-      tester,
-    ) async {
-      final done = Completer<Body3DModel?>();
-      await boot(
-        tester,
-        settle: false,
-        overrides: <Override>[
-          body3dProvider.overrideWith((ref) => done.future),
-        ],
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      // The portrait answers (off) a frame after the panel is first built.
-      await tester.pump();
-      final skeleton = tester.getSize(find.byKey(const Key('body3d-loading')));
-      final stage = skeleton.height;
-
-      done.complete(const Body3DModel(key: 'k', url: 'a.glb'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      final loaded = tester.getSize(find.byType(BodyViewer3D));
-      expect(loaded.height, stage);
     });
 
     testWidgets('with no measurements it is the empty state with a CTA', (

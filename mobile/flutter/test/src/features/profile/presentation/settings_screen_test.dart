@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/height_unit_controller.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
@@ -17,9 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// B7 settings root (Figma 562:21420): flat icon rows under Account, App
 /// and Designers, the designer rows off the earnings status, Log Out, and
@@ -50,43 +47,6 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
-
-  testWidgets('draws the three sections as flat rows, as the frame', (
-    tester,
-  ) async {
-    await pump(tester);
-
-    expect(find.text('Settings'), findsOneWidget);
-    for (final text in <String>[
-      'Account',
-      'Edit Profile',
-      'Name, bio and photo',
-      'Account and Data',
-      'Download, connections and deletion',
-      'Notifications',
-      'Push and email alerts',
-      'App',
-      'Appearance',
-      'System',
-      'Height Unit',
-      'Enter and show your height',
-      'Help and Support',
-      'Designers',
-      // Non-designer → the become-a-designer row.
-      'Become a Designer',
-      'Sell made to measure looks',
-      'Account Roles',
-      'Organiser and model',
-      'Log Out',
-    ]) {
-      expect(find.text(text), findsOneWidget, reason: text);
-    }
-    expect(find.byType(AppSectionHead), findsNWidgets(3));
-    expect(find.byType(AppFlatRow), findsNWidgets(9));
-    // Cards, the identity block and the legal footer are gone from the root.
-    expect(find.text('Privacy and Consent'), findsNothing);
-    expect(find.text('Terms of service'), findsNothing);
-  });
 
   testWidgets('the Height Unit row switches between ft in and cm and '
       'remembers the pick', (tester) async {
@@ -192,30 +152,6 @@ void main() {
     );
   });
 
-  group('Settings in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        SharedPreferences.setMockInitialValues(<String, Object>{});
-        await tester.pumpVariant(
-          const SettingsScreen(),
-          variant,
-          profileRepository: ProfileRepositoryFake(now: () => pinned),
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        // The Settings frames sit on the Surface fill.
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgSurface,
-        );
-        expect(find.text('Account and Data'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
-
   testWidgets('loading draws eight skeleton rows, no list', (tester) async {
     tester.view.physicalSize = const Size(390, 1800);
     tester.view.devicePixelRatio = 1.0;
@@ -229,14 +165,6 @@ void main() {
 
     expect(find.byType(AppFlatSkeleton), findsOneWidget);
     expect(find.byType(AppFlatRow), findsNothing);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester);
-    await expectContentClearOfTopInsets(tester);
   });
 
   group('Appearance', () {

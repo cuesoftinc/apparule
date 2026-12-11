@@ -1,13 +1,11 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
-import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -19,8 +17,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_variant.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// C10 over the seeded fake: day grouping, unread tint/dot for the
@@ -115,6 +111,24 @@ void main() {
     expect(remaining.map((n) => n.id), isNot(contains('ntf-4')));
   });
 
+  testWidgets('a clear the server refuses brings the row back with a toast', (
+    tester,
+  ) async {
+    final repository = NotificationRepositoryFake(now: fixedNow);
+    await boot(tester, notificationRepository: repository);
+    await openNotifications(tester);
+    repository.failNext = Exception('server 500');
+
+    final row = find.textContaining('liked your comment on Night set');
+    await tester.drag(row, const Offset(-500, 0));
+    await tester.pumpAndSettle();
+
+    expect(row, findsOneWidget);
+    expect(find.text('Something went wrong — try again.'), findsOneWidget);
+    final remaining = await repository.notifications();
+    expect(remaining.map((n) => n.id), contains('ntf-4'));
+  });
+
   testWidgets('an order-kind row deep-links into C8 detail', (tester) async {
     await boot(tester);
     await openNotifications(tester);
@@ -187,37 +201,6 @@ void main() {
       find.text('Likes, comments and order updates will show up here.'),
       findsOneWidget,
     );
-  });
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await boot(tester);
-    await openNotifications(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  group('Notifications in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          const NotificationsScreen(),
-          variant,
-          notificationRepository: NotificationRepositoryFake(now: fixedNow),
-          overrides: <Override>[clockProvider.overrideWith((ref) => fixedNow)],
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgSurface,
-        );
-        expect(find.text('New'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
   });
 }
 

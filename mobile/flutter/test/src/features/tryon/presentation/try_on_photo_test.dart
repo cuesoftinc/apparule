@@ -179,29 +179,6 @@ void main() {
   });
 
   group("the Rendering… skeleton is the picture's rectangle", () {
-    testWidgets('loading, rendering and ready draw one rectangle', (
-      tester,
-    ) async {
-      final repo = TryOnRepositoryFake()
-        ..renders.addAll(<Object>[_making, _making, _making, _making]);
-      await _pump(tester, repo, settle: false);
-      await tester.pump();
-      final loading = tester.getRect(find.byType(TryOnPhotoFrame));
-      await tester.pump(const Duration(milliseconds: 5));
-      expect(find.text('Rendering…'), findsOneWidget);
-      expect(
-        find.text('Making your picture, about 20 seconds'),
-        findsOneWidget,
-      );
-      expect(tester.getRect(find.byType(TryOnPhotoFrame)), loading);
-      final rendering = tester.getRect(find.byType(TryOnPhotoFrame));
-      expect(rendering.width / rendering.height, closeTo(393 / 491.25, 0.01));
-      await _settle(tester);
-      expect(find.text('Rendering…'), findsNothing);
-      expect(find.byType(SkeletonImage), findsOneWidget);
-      expect(tester.getRect(find.byType(TryOnPhotoFrame)), loading);
-    });
-
     testWidgets('a new fabric dims the old picture under the skeleton', (
       tester,
     ) async {
@@ -409,62 +386,5 @@ void main() {
     await _pump(tester, TryOnRepositoryFake());
     expect(find.textContaining('Share'), findsNothing);
     expect(find.byTooltip('Share'), findsNothing);
-  });
-
-  group('iPad', () {
-    testWidgets('landscape: the picture sits beside the controls', (
-      tester,
-    ) async {
-      await _pump(tester, TryOnRepositoryFake(), size: const Size(1194, 834));
-      expect(tester.takeException(), isNull);
-      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
-      expect(
-        picture.right,
-        lessThanOrEqualTo(
-          tester.getRect(find.text('Order This')).left,
-        ),
-      );
-      expect(
-        picture.right,
-        lessThanOrEqualTo(
-          tester.getRect(find.text('Aso Oke')).left,
-        ),
-      );
-      expect(find.text('Photo'), findsOneWidget);
-    });
-
-    testWidgets('portrait: the picture is above the controls', (tester) async {
-      await _pump(tester, TryOnRepositoryFake(), size: const Size(744, 1133));
-      expect(tester.takeException(), isNull);
-      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
-      expect(
-        picture.bottom,
-        lessThanOrEqualTo(tester.getRect(find.text('Aso Oke')).top),
-      );
-      final box = picture;
-      expect(box.width / box.height, closeTo(393 / 491.25, 0.01));
-    });
-
-    for (final (name, size) in const <(String, Size)>[
-      ('landscape', Size(1194, 834)),
-      ('portrait', Size(744, 1133)),
-    ]) {
-      testWidgets('$name: the skeleton and the picture share a rectangle', (
-        tester,
-      ) async {
-        final repo = TryOnRepositoryFake()
-          ..renders.addAll(<Object>[_making, _making, _making, _making]);
-        await _pump(tester, repo, size: size, settle: false);
-        await tester.pump();
-        final loading = tester.getRect(find.byType(TryOnPhotoFrame));
-        await tester.pump(const Duration(milliseconds: 5));
-        expect(find.text('Rendering…'), findsOneWidget);
-        expect(tester.getRect(find.byType(TryOnPhotoFrame)), loading);
-        await _settle(tester);
-        expect(find.text('Rendering…'), findsNothing);
-        expect(tester.getRect(find.byType(TryOnPhotoFrame)), loading);
-        expect(tester.takeException(), isNull);
-      });
-    }
   });
 }

@@ -287,7 +287,9 @@ as KycState,
 /// @nodoc
 mixin _$DesignerStatus {
 
- bool get enabled; String? get username; String? get displayName; String? get bio; PayoutAccount? get payoutAccount; bool get payoutsAvailable;
+ bool get enabled; String? get username; String? get displayName; String? get bio; PayoutAccount? get payoutAccount; bool get payoutsAvailable;/// Set while three escrow-timeout strikes in 90 days hold the designer's
+/// posts from new requests (GET /me designer.paused_at).
+ DateTime? get pausedAt;
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -298,16 +300,16 @@ $DesignerStatusCopyWith<DesignerStatus> get copyWith => _$DesignerStatusCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DesignerStatus&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount)&&(identical(other.payoutsAvailable, payoutsAvailable) || other.payoutsAvailable == payoutsAvailable));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DesignerStatus&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount)&&(identical(other.payoutsAvailable, payoutsAvailable) || other.payoutsAvailable == payoutsAvailable)&&(identical(other.pausedAt, pausedAt) || other.pausedAt == pausedAt));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,enabled,username,displayName,bio,payoutAccount,payoutsAvailable);
+int get hashCode => Object.hash(runtimeType,enabled,username,displayName,bio,payoutAccount,payoutsAvailable,pausedAt);
 
 @override
 String toString() {
-  return 'DesignerStatus(enabled: $enabled, username: $username, displayName: $displayName, bio: $bio, payoutAccount: $payoutAccount, payoutsAvailable: $payoutsAvailable)';
+  return 'DesignerStatus(enabled: $enabled, username: $username, displayName: $displayName, bio: $bio, payoutAccount: $payoutAccount, payoutsAvailable: $payoutsAvailable, pausedAt: $pausedAt)';
 }
 
 
@@ -318,7 +320,7 @@ abstract mixin class $DesignerStatusCopyWith<$Res>  {
   factory $DesignerStatusCopyWith(DesignerStatus value, $Res Function(DesignerStatus) _then) = _$DesignerStatusCopyWithImpl;
 @useResult
 $Res call({
- bool enabled, String? username, String? displayName, String? bio, PayoutAccount? payoutAccount, bool payoutsAvailable
+ bool enabled, String? username, String? displayName, String? bio, PayoutAccount? payoutAccount, bool payoutsAvailable, DateTime? pausedAt
 });
 
 
@@ -335,7 +337,7 @@ class _$DesignerStatusCopyWithImpl<$Res>
 
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? username = freezed,Object? displayName = freezed,Object? bio = freezed,Object? payoutAccount = freezed,Object? payoutsAvailable = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? enabled = null,Object? username = freezed,Object? displayName = freezed,Object? bio = freezed,Object? payoutAccount = freezed,Object? payoutsAvailable = null,Object? pausedAt = freezed,}) {
   return _then(DesignerStatus(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,username: freezed == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
@@ -343,7 +345,8 @@ as String?,displayName: freezed == displayName ? _self.displayName : displayName
 as String?,bio: freezed == bio ? _self.bio : bio // ignore: cast_nullable_to_non_nullable
 as String?,payoutAccount: freezed == payoutAccount ? _self.payoutAccount : payoutAccount // ignore: cast_nullable_to_non_nullable
 as PayoutAccount?,payoutsAvailable: null == payoutsAvailable ? _self.payoutsAvailable : payoutsAvailable // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,pausedAt: freezed == pausedAt ? _self.pausedAt : pausedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 /// Create a copy of DesignerStatus
@@ -440,10 +443,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable,  DateTime? pausedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DesignerStatus() when $default != null:
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable,_that.pausedAt);case _:
   return orElse();
 
 }
@@ -461,10 +464,10 @@ return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.p
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable,  DateTime? pausedAt)  $default,) {final _that = this;
 switch (_that) {
 case _DesignerStatus():
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable,_that.pausedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -481,10 +484,10 @@ return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.p
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool enabled,  String? username,  String? displayName,  String? bio,  PayoutAccount? payoutAccount,  bool payoutsAvailable,  DateTime? pausedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _DesignerStatus() when $default != null:
-return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable);case _:
+return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.payoutAccount,_that.payoutsAvailable,_that.pausedAt);case _:
   return null;
 
 }
@@ -496,7 +499,7 @@ return $default(_that.enabled,_that.username,_that.displayName,_that.bio,_that.p
 
 
 class _DesignerStatus implements DesignerStatus {
-  const _DesignerStatus({this.enabled = false, this.username, this.displayName, this.bio, this.payoutAccount, this.payoutsAvailable = true});
+  const _DesignerStatus({this.enabled = false, this.username, this.displayName, this.bio, this.payoutAccount, this.payoutsAvailable = true, this.pausedAt});
   
 
 @override@JsonKey() final  bool enabled;
@@ -505,6 +508,9 @@ class _DesignerStatus implements DesignerStatus {
 @override final  String? bio;
 @override final  PayoutAccount? payoutAccount;
 @override@JsonKey() final  bool payoutsAvailable;
+/// Set while three escrow-timeout strikes in 90 days hold the designer's
+/// posts from new requests (GET /me designer.paused_at).
+@override final  DateTime? pausedAt;
 
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
@@ -516,16 +522,16 @@ _$DesignerStatusCopyWith<_DesignerStatus> get copyWith => __$DesignerStatusCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DesignerStatus&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount)&&(identical(other.payoutsAvailable, payoutsAvailable) || other.payoutsAvailable == payoutsAvailable));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DesignerStatus&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.payoutAccount, payoutAccount) || other.payoutAccount == payoutAccount)&&(identical(other.payoutsAvailable, payoutsAvailable) || other.payoutsAvailable == payoutsAvailable)&&(identical(other.pausedAt, pausedAt) || other.pausedAt == pausedAt));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,enabled,username,displayName,bio,payoutAccount,payoutsAvailable);
+int get hashCode => Object.hash(runtimeType,enabled,username,displayName,bio,payoutAccount,payoutsAvailable,pausedAt);
 
 @override
 String toString() {
-  return 'DesignerStatus(enabled: $enabled, username: $username, displayName: $displayName, bio: $bio, payoutAccount: $payoutAccount, payoutsAvailable: $payoutsAvailable)';
+  return 'DesignerStatus(enabled: $enabled, username: $username, displayName: $displayName, bio: $bio, payoutAccount: $payoutAccount, payoutsAvailable: $payoutsAvailable, pausedAt: $pausedAt)';
 }
 
 
@@ -536,7 +542,7 @@ abstract mixin class _$DesignerStatusCopyWith<$Res> implements $DesignerStatusCo
   factory _$DesignerStatusCopyWith(_DesignerStatus value, $Res Function(_DesignerStatus) _then) = __$DesignerStatusCopyWithImpl;
 @override @useResult
 $Res call({
- bool enabled, String? username, String? displayName, String? bio, PayoutAccount? payoutAccount, bool payoutsAvailable
+ bool enabled, String? username, String? displayName, String? bio, PayoutAccount? payoutAccount, bool payoutsAvailable, DateTime? pausedAt
 });
 
 
@@ -553,7 +559,7 @@ class __$DesignerStatusCopyWithImpl<$Res>
 
 /// Create a copy of DesignerStatus
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,Object? username = freezed,Object? displayName = freezed,Object? bio = freezed,Object? payoutAccount = freezed,Object? payoutsAvailable = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? enabled = null,Object? username = freezed,Object? displayName = freezed,Object? bio = freezed,Object? payoutAccount = freezed,Object? payoutsAvailable = null,Object? pausedAt = freezed,}) {
   return _then(_DesignerStatus(
 enabled: null == enabled ? _self.enabled : enabled // ignore: cast_nullable_to_non_nullable
 as bool,username: freezed == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
@@ -561,7 +567,8 @@ as String?,displayName: freezed == displayName ? _self.displayName : displayName
 as String?,bio: freezed == bio ? _self.bio : bio // ignore: cast_nullable_to_non_nullable
 as String?,payoutAccount: freezed == payoutAccount ? _self.payoutAccount : payoutAccount // ignore: cast_nullable_to_non_nullable
 as PayoutAccount?,payoutsAvailable: null == payoutsAvailable ? _self.payoutsAvailable : payoutsAvailable // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,pausedAt: freezed == pausedAt ? _self.pausedAt : pausedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 

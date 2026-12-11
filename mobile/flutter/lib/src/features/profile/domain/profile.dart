@@ -1,8 +1,10 @@
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 export 'package:apparule/src/features/measurements/domain/measurement_template.dart'
     show MeasurementTemplate;
+export 'package:apparule/src/features/profile/domain/body_choice.dart';
 
 part 'profile.freezed.dart';
 
@@ -46,12 +48,15 @@ abstract class NotificationPrefs with _$NotificationPrefs {
 
 /// Privacy toggles — the B7-mobile Privacy & consent canvas (207:7155):
 /// AI processing consent (camera capture requires it; manual entry stays
-/// available without) and the nearby-recommendations location use.
+/// available without), the nearby-recommendations location use and the
+/// opt-in to train the measurement model on the person's photos (off until
+/// granted; read from the API's `model_training` consent record).
 @freezed
 abstract class PrivacyPrefs with _$PrivacyPrefs {
   const factory PrivacyPrefs({
     @Default(true) bool aiProcessing,
     @Default(true) bool nearbyRecommendations,
+    @Default(false) bool modelTraining,
   }) = _PrivacyPrefs;
 }
 
@@ -91,6 +96,9 @@ abstract class Profile with _$Profile {
 
     /// A-10 manual-entry field set; null → the chooser interposes.
     MeasurementTemplate? measurementTemplate,
+
+    /// The body the 3D models show (R118); Unisex until the account chooses.
+    @Default(BodyChoice.neutral) BodyChoice bodyChoice,
 
     /// Null when the API does not say how the account signs in.
     SignInMethod? signInMethod,

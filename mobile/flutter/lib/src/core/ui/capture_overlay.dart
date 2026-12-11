@@ -103,9 +103,9 @@ class CaptureOverlay extends StatelessWidget {
           Align(
             alignment: card ? Alignment.topCenter : const Alignment(0, -0.65),
             child: Padding(
-              padding: EdgeInsets.only(
-                left: AppSpaceTokens.s16,
-                right: AppSpaceTokens.s16,
+              padding: EdgeInsetsDirectional.only(
+                start: AppSpaceTokens.s16,
+                end: AppSpaceTokens.s16,
                 top: card ? AppSpaceTokens.s8 : 0,
               ),
               child: AppBadge(

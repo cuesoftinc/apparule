@@ -21,7 +21,7 @@ import {
   Ellipsis,
   MapPin,
   Users,
-} from "lucide-react";
+} from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Chip } from "@/components/ui/Chip";
@@ -127,7 +127,7 @@ function Banner({
 function PaneHeader({ title }: { title: string }) {
   const t = useT();
   return (
-    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4 md:hidden">
+    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-page pt-4 md:hidden">
       <Link
         href={EVENTS_HOME}
         aria-label={t("Back to events")}
@@ -146,7 +146,7 @@ export function EventDetailSkeleton() {
   return (
     <div data-testid="event-skeleton" className={PANE}>
       <SkeletonBlock className={clsx(COVER, "w-full")} />
-      <div className="flex flex-1 flex-col px-4 pt-5 md:px-0 md:pt-6">
+      <div className="flex flex-1 flex-col px-page pt-5 md:px-0 md:pt-6">
         <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
         <SkeletonBlock className="mt-5 h-2.5 rounded-pill" />
@@ -272,7 +272,7 @@ function EventBody({
           onBlocked={() => router.push(EVENTS_HOME)}
         />
       ) : null}
-      <div className="flex flex-1 flex-col px-4 pt-5 md:px-0 md:pt-6">
+      <div className="flex flex-1 flex-col px-page pt-5 md:px-0 md:pt-6">
         <div className="flex items-center gap-4">
           <DateBlock
             iso={event.starts_at}

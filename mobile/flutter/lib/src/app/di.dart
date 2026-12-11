@@ -72,6 +72,10 @@ import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/roles_repository_api.dart';
 import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/push/data/device_repository.dart';
+import 'package:apparule/src/features/push/data/push_registrar.dart';
+import 'package:apparule/src/features/push/data/push_service.dart';
+import 'package:apparule/src/features/push/data/push_service_fake.dart';
 import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
@@ -243,7 +247,17 @@ List<Override> fakeRepositoryOverrides({
   ReferenceRepository? referenceRepository,
   ViewerPersona? viewerPersona,
   SignedInViewer? signedInViewer,
+  PushService? pushService,
+  DeviceRepository? deviceRepository,
 }) => <Override>[
+  pushServiceProvider.overrideWith((ref) => pushService ?? PushServiceFake()),
+  deviceRepositoryProvider.overrideWith(
+    (ref) =>
+        deviceRepository ??
+        (apiAuth
+            ? DeviceRepositoryApi(dio: ref.watch(apiClientProvider))
+            : DeviceRepositoryFake()),
+  ),
   persistenceServiceProvider.overrideWith(
     (ref) => persistenceService ?? PersistenceService(),
   ),
@@ -256,6 +270,7 @@ List<Override> fakeRepositoryOverrides({
                 persistenceService: ref.watch(persistenceServiceProvider),
                 integrity: platformAppIntegrity(ref.watch(apiClientProvider)),
                 nativeApple: platformNativeAppleSignIn(),
+                beforeSignOut: () => ref.read(pushRegistrarProvider).forget(),
               )
             : AuthRepositoryFake(
                 persistenceService: ref.watch(persistenceServiceProvider),
@@ -385,6 +400,7 @@ List<Override> fakeRepositoryOverrides({
         (apiSocial
             ? PressRepositoryApi(dio: _socialDio(ref))
             : PressRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
                 profile: ref.watch(viewerPersonaProvider) == ViewerPersona.press
                     ? const PressProfile(
                         outlet: 'Lagos Style Weekly',
@@ -448,11 +464,19 @@ List<Override> fakeRepositoryOverrides({
       if (signedInViewer != null) return signedInViewer;
       final persona = ref.watch(viewerPersonaProvider);
       final status = await ref.watch(earningsRepositoryProvider).status();
+      // A photo the person set on Edit Profile (or removed) shows on every
+      // screen that shows the account: the fake account keeps it.
+      final profiles = ref.watch(profileRepositoryProvider);
+      final account =
+          profiles is ProfileRepositoryFake && profiles.avatarChanged
+          ? await profiles.me()
+          : null;
+      final own = account != null && account.username == persona.username;
       return SignedInViewer(
         id: persona.username,
         username: persona.username,
         displayName: persona.person.displayName,
-        avatarUrl: persona.person.avatarAsset,
+        avatarUrl: own ? account.avatarUrl : persona.person.avatarAsset,
         isDesigner: persona.isDesigner || status.enabled,
         isStaff: persona.isStaff,
         isAdult: true,
@@ -606,5 +630,6 @@ Override apiAuthRepositoryOverride() =>
         persistenceService: ref.watch(persistenceServiceProvider),
         integrity: platformAppIntegrity(dio),
         nativeApple: platformNativeAppleSignIn(),
+        beforeSignOut: () => ref.read(pushRegistrarProvider).forget(),
       );
     });

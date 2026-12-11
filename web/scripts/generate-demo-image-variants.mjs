@@ -11,8 +11,7 @@
 // Rerun after adding or replacing pool images:
 //   node scripts/generate-demo-image-variants.mjs
 // Each run writes scripts/demo-image-variants.manifest.json, the input and
-// output hashes; src/lib/demo-image-variants.test.ts fails when a pool image,
-// a variant or this script no longer matches it.
+// output hashes.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";

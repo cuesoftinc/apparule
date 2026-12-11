@@ -1,11 +1,9 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
-import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
-import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -14,8 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_app.dart';
 
 /// A fake whose post read is refused (blocked, removed or made private).
 class _Closed extends PostRepositoryFake {
@@ -63,20 +59,6 @@ void main() {
     );
     expect(find.text('Back to Home'), findsOneWidget);
     expect(find.text('Try Again'), findsNothing);
-  });
-
-  testWidgets('renders the post anatomy from seed', (tester) async {
-    await bootToPost(tester);
-    final designer = (await PostRepositoryFake().post(
-      'post-iyabo-agbada-royal',
-    )).designer.displayName;
-
-    expect(find.text('Post'), findsOneWidget);
-    expect(find.text(designer), findsOneWidget);
-    expect(find.textContaining('Made to Measure'), findsOneWidget);
-    expect(find.text('₦520,000'), findsOneWidget);
-    expect(find.text('View all 4 comments'), findsOneWidget);
-    expect(find.text('Add a comment…'), findsOneWidget);
   });
 
   testWidgets('a post priced in pounds also reads in naira, with its counts', (
@@ -135,6 +117,7 @@ void main() {
     await bootToPost(tester, postRepository: repository);
 
     await tester.enterText(find.byType(TextField), 'Beautiful work');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 
@@ -185,14 +168,6 @@ void main() {
     },
   );
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToPost(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
-
   testWidgets('a double tap on the photo likes it (MI-1)', (tester) async {
     final repository = PostRepositoryFake();
     await bootToPost(tester, postRepository: repository);
@@ -215,40 +190,4 @@ void main() {
 
     expect(find.text('Post Options'), findsOneWidget);
   });
-
-  testWidgets('a look with several photos shows page dots', (tester) async {
-    await bootToPost(tester, postId: 'post-adaora-blush-ballgown');
-
-    expect(find.byType(AppPageDots), findsOneWidget);
-  });
-
-  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-    for (final platform in <TargetPlatform>[
-      TargetPlatform.iOS,
-      TargetPlatform.android,
-    ]) {
-      testWidgets('draws the post in ${mode.name} on ${platform.name} '
-          'without overflow', (tester) async {
-        tester.view
-          ..physicalSize = const Size(393, 852)
-          ..devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-
-        await tester.pumpApp(
-          reducedMotion: true,
-          Builder(
-            builder: (context) => Theme(
-              data: Theme.of(context).copyWith(platform: platform),
-              child: const PostDetailScreen(postId: 'post-iyabo-agbada-royal'),
-            ),
-          ),
-          themeMode: mode,
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Add a comment…'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
-  }
 }

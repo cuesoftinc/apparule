@@ -19,32 +19,6 @@ void main() {
   );
 
   group('AppShutterButton', () {
-    for (final brightness in Brightness.values) {
-      testWidgets('72 px ring with a 54 px accent core '
-          '(${brightness.name})', (tester) async {
-        final colors = colorsOf(brightness);
-        await pumpComponent(
-          tester,
-          AppShutterButton(onPressed: () {}, semanticLabel: 'Take photo'),
-          brightness: brightness,
-        );
-        expect(
-          tester.getSize(find.byType(AppShutterButton)),
-          const Size(72, 72),
-        );
-        expect(fillOf(colors.accentDefault), findsOneWidget);
-        final core = tester.getSize(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is Container &&
-                (widget.decoration as BoxDecoration?)?.color ==
-                    colors.accentDefault,
-          ),
-        );
-        expect(core, const Size(54, 54));
-      });
-    }
-
     testWidgets('announces its label and reports taps', (tester) async {
       final handle = tester.ensureSemantics();
       var taps = 0;

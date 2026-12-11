@@ -13,15 +13,15 @@ import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
-  ImageIcon,
+  Image as ImageIcon,
   RefreshCw,
   Shirt,
   Sparkles,
   Timer,
   X,
   Zap,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import {
   useEffect,
   useRef,
@@ -59,7 +59,7 @@ function Tool({
   pressed,
   onClick,
 }: {
-  icon: LucideIcon;
+  icon: IconComponent;
   label: string;
   disabled?: boolean;
   pressed?: boolean;
@@ -81,7 +81,6 @@ function Tool({
     >
       <Icon
         size={20}
-        strokeWidth={1.8}
         aria-hidden
         className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
       />
@@ -350,7 +349,6 @@ export function CameraScreen({
             >
               <X
                 size={22}
-                strokeWidth={1.8}
                 aria-hidden
                 className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
               />
@@ -358,7 +356,7 @@ export function CameraScreen({
 
             <div
               data-testid="creator-timer"
-              className="absolute start-1/2 top-[53px] z-20 flex h-6 -translate-x-1/2 items-center gap-1.5 rounded-pill border border-on-media-soft/30 bg-media-pill px-2.5 text-micro font-semibold text-on-media tnum"
+              className="absolute start-1/2 top-[53px] z-20 flex h-6 -translate-x-1/2 rtl:translate-x-1/2 items-center gap-1.5 rounded-pill border border-on-media-soft/30 bg-media-pill px-2.5 text-micro font-semibold text-on-media tnum"
             >
               <span
                 aria-hidden
@@ -466,7 +464,6 @@ export function CameraScreen({
                 >
                   <ImageIcon
                     size={20}
-                    strokeWidth={1.8}
                     aria-hidden
                     className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
                   />
@@ -512,7 +509,6 @@ export function CameraScreen({
                 >
                   <RefreshCw
                     size={20}
-                    strokeWidth={1.8}
                     aria-hidden
                     className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
                   />

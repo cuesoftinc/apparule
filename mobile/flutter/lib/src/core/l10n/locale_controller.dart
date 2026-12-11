@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:flutter/widgets.dart';
@@ -15,6 +16,12 @@ const Map<String, String> languageEndonyms = <String, String>{
   'sw': 'Kiswahili', // l10n-ok
   'ar': 'العربية', // l10n-ok
 };
+
+/// The device's language when the app has it, else English.
+String deviceLanguageCode() {
+  final device = PlatformDispatcher.instance.locale.languageCode;
+  return appLanguageCodes.contains(device) ? device : 'en';
+}
 
 /// Whether [code] reads right to left.
 bool isRtlLanguage(String code) => code == 'ar';

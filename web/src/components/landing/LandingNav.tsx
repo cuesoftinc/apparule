@@ -1,5 +1,6 @@
 "use client";
 
+import { FloatingBar } from "@/components/ui/FloatingBar";
 import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -19,10 +20,11 @@ import { Container, LandingButton } from "./parts";
 // open-source edition keeps Menu up to 1279, so its four extra sections are
 // reachable from the nav at every width (C84, C87). On the home page it floats
 // over the hero (#top, C106): clear at the top with no border; after 8 px of
-// scroll, while the hero is under it, it takes the ground at 85% under a 20 px
-// backdrop blur (§1.5, the page's one backdrop filter); once the hero has
-// passed, the page's ground and the hairline (D100).
-// With `solid` it is sticky and always takes the blurred ground and hairline.
+// scroll it is the shared floating glass (FloatingBar: the ground at 80% under
+// a 24 px blur and a 1.8 saturation, content showing through, R127) with a
+// hairline at its foot, over the hero and past it. The page's one backdrop
+// filter.
+// With `solid` it is sticky and always glass.
 // ui-standard: px-locked (spacing in px so 200% text does not outgrow the 64 px bar)
 export function LandingNav({
   homeHref = "",
@@ -66,22 +68,20 @@ export function LandingNav({
 
   return (
     <>
-      <nav
+      <FloatingBar
+        as="nav"
         ref={navRef}
+        shadow={false}
         aria-label="Home"
         data-state={scrolled ? "scrolled" : "top"}
         data-over={overHero ? "hero" : "page"}
         className={clsx(
-          "top-0 z-10 flex h-(--landing-nav-h) items-center border-b",
+          "top-0 z-10 flex h-(--landing-nav-h) items-center rounded-none border-x-0 border-t-0 border-b border-solid",
           solid ? "sticky" : "fixed inset-x-0",
-          "transition-[background-color,border-color] duration-200 ease-standard motion-reduce:transition-none",
-          !scrolled
-            ? "border-transparent bg-transparent"
-            : overHero
-              ? "border-transparent bg-ln-ground/85 backdrop-blur-[20px]"
-              : solid
-                ? "border-ln-line bg-ln-ground/85 backdrop-blur-[20px]"
-                : "border-ln-line bg-ln-ground",
+          "transition-[background-color,border-color,backdrop-filter] duration-(--ap-duration-slow) ease-standard motion-reduce:transition-none",
+          scrolled
+            ? "border-ln-line/60 bg-ln-ground/80 [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground"
+            : "border-transparent bg-transparent backdrop-filter-none",
         )}
       >
         <Container className="flex items-center justify-between gap-[8px]">
@@ -101,7 +101,7 @@ export function LandingNav({
                 <a
                   href={`${homeHref}${link.href}`}
                   className={clsx(
-                    ty("link"),
+                    ty("bodyStrong"),
                     "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
                     CONTROL,
                     STATE.link,
@@ -134,7 +134,7 @@ export function LandingNav({
             </Pressable>
           </div>
         </Container>
-      </nav>
+      </FloatingBar>
       <NavMenu
         open={menuOpen}
         links={links}

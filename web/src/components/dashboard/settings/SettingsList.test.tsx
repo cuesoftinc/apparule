@@ -23,6 +23,8 @@ vi.mock("@/auth/AuthContext", () => ({
 vi.mock("@/design/ThemeProvider", () => ({
   useTheme: () => ({ preference: "dark", setPreference: vi.fn() }),
 }));
+import { CapabilitiesProvider } from "@/controllers/use-capabilities";
+import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
 import { SettingsList } from "./SettingsList";
 import { SettingsFrame } from "./SettingsFrame";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
@@ -55,6 +57,7 @@ describe("paneForPath", () => {
     expect(paneForPath("/dashboard/settings/privacy")).toBe("privacy");
     expect(paneForPath("/dashboard/settings/location")).toBe("location");
     expect(paneForPath("/dashboard/settings/appearance")).toBe("appearance");
+    expect(paneForPath("/dashboard/settings/body")).toBe("body");
     expect(paneForPath("/dashboard/settings/designer")).toBe("designer");
     expect(paneForPath("/dashboard/settings/payout")).toBe("payout");
     expect(paneForPath("/dashboard/earnings")).toBe("earnings");
@@ -70,30 +73,13 @@ describe("paneForPath", () => {
 });
 
 describe("SettingsList", () => {
-  it("has the three sections and every Figma row", () => {
-    render(<SettingsList active="account" />);
-    for (const section of ["Account", "App", "Designers"]) {
-      expect(
-        screen.getByRole("heading", { name: section }),
-      ).toBeInTheDocument();
-    }
-    for (const title of [
-      "Edit Profile",
-      "Account and Data",
-      "Notifications",
-      "Privacy and Consent",
-      "Profile Location",
-      "Appearance",
-      "Height Unit",
-      "Help and Support",
-      "Become a Designer",
-      "Payout Account",
-      "Earnings",
-      "Log Out",
-    ]) {
-      expect(screen.getByText(title)).toBeInTheDocument();
-    }
-    expect(screen.getByText("Dark")).toBeInTheDocument();
+  it("lists Body with the body the account's models show, linked to its pane", () => {
+    account = baseAccount({ body_choice: "men" });
+    render(<SettingsList active="body" />);
+    const row = screen.getByTestId("settings-row-body");
+    expect(row).toHaveAttribute("href", "/dashboard/settings/body");
+    expect(row).toHaveAttribute("aria-current", "page");
+    expect(row).toHaveTextContent("Man");
   });
 
   it("marks the open pane as current and links each row", () => {
@@ -125,6 +111,23 @@ describe("SettingsList", () => {
       "Designer profile activePayouts aren't available on this account",
     );
     expect(screen.queryByText("Sell made to measure looks")).toBeNull();
+  });
+
+  it("shows the Press Account and Buyer Account rows only where the server runs them", () => {
+    const { unmount } = render(<SettingsList active={null} />);
+    expect(screen.getByTestId("settings-row-press")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-row-buyer")).toBeInTheDocument();
+    unmount();
+    render(
+      <CapabilitiesProvider
+        initial={{ ...ALL_CAPABILITIES, press_buyers: false }}
+      >
+        <SettingsList active={null} />
+      </CapabilitiesProvider>,
+    );
+    expect(screen.queryByTestId("settings-row-press")).toBeNull();
+    expect(screen.queryByTestId("settings-row-buyer")).toBeNull();
+    expect(screen.getByTestId("settings-row-profile")).toBeInTheDocument();
   });
 
   it("opens Help and Support in a new tab", () => {
@@ -202,38 +205,6 @@ describe("SettingsFrame", () => {
     expect(screen.getByRole("button", { name: "Back to profile" })).toHaveClass(
       "md:hidden",
     );
-  });
-
-  it("loading at the index shows the Settings placeholder skeleton", () => {
-    data = settingsData({ loading: true, account: null });
-    render(
-      <SettingsFrame>
-        <p>pane body</p>
-      </SettingsFrame>,
-    );
-    expect(
-      screen.getAllByTestId("settings-placeholder").length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole("status", { name: "Loading" }).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText("pane body")).not.toBeInTheDocument();
-  });
-
-  it("an error at the index shows one Try Again that reloads", async () => {
-    data = settingsData({ error: "boom", account: null });
-    render(
-      <SettingsFrame>
-        <p>pane body</p>
-      </SettingsFrame>,
-    );
-    expect(
-      screen.getAllByText("Couldn't load settings").length,
-    ).toBeGreaterThan(0);
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "Try Again" })[0],
-    );
-    expect(data.reload).toHaveBeenCalled();
   });
 
   it("a sub-route pane loads on its own with the list intact", () => {

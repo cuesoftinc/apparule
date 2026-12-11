@@ -353,7 +353,7 @@ func (s *Services) SetLike(ctx context.Context, p *Principal, postID string, on 
 			return err
 		}
 		return notify(ctx, tx, note{To: author.AccountID, Kind: "like", PayloadRef: postID, RefKind: "post",
-			Text: p.Username + " liked your post", Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
+			Msg: say("n.like", "user", p.Username), Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
 	})
 }
 
@@ -423,7 +423,7 @@ func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body st
 			return nil
 		}
 		return notify(ctx, tx, note{To: author.AccountID, Kind: "comment", PayloadRef: postID, RefKind: "post",
-			Text: p.Username + " commented on your post", Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
+			Msg: say("n.comment", "user", p.Username), Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
 	})
 	return out, err
 }
@@ -474,48 +474,60 @@ func (s *Services) AddShare(ctx context.Context, p *Principal, postID string) (i
 func (s *Services) Profile(ctx context.Context, p *Principal, username string) (*model.PublicProfile, error) {
 	var out *model.PublicProfile
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		d, err := repository.DesignerByUsername(ctx, tx, username)
-		if err == nil {
-			if err := hidden(repository.Blocked(ctx, tx, p.AccountID, d.AccountID)); err != nil {
-				return err
-			}
-			follows, err := repository.Follows(ctx, tx, p.AccountID, d.ID)
-			if err != nil {
-				return err
-			}
-			profile := publicDesigner(d)
-			rating, err := repository.RatingOf(ctx, tx, repository.ReviewScope{DesignerID: d.ID})
-			if err != nil {
-				return err
-			}
-			profile.Rating = &rating
-			if d.AccountID != p.AccountID {
-				adult, err := isAdult(ctx, tx, d.AccountID)
-				if err != nil {
-					return err
-				}
-				profile.Location = publicCity(profile.Location, adult)
-			}
-			out = &model.PublicProfile{Kind: "designer", Designer: &profile, ViewerFollows: &follows, ViewerIsSelf: d.AccountID == p.AccountID}
-			return nil
-		}
-		if !errors.Is(err, repository.ErrNotFound) {
-			return err
-		}
-		id, acc, err := repository.PublicAccount(ctx, tx, username)
-		if err != nil {
-			return err
-		}
-		if err := hidden(repository.Blocked(ctx, tx, p.AccountID, id)); err != nil {
-			return err
-		}
-		if id != p.AccountID {
-			acc.Location = nil
-		}
-		out = &model.PublicProfile{Kind: "user", Account: &acc, ViewerIsSelf: id == p.AccountID}
-		return nil
+		var err error
+		out, err = readProfile(ctx, tx, p.AccountID, username)
+		return err
 	})
 	return out, err
+}
+
+// readProfile is GET /profiles/{username} for the viewer given as an account
+// id; repository.AnonymousViewer is a reader who is not signed in, who gets no
+// follow state and only an account anyone may read.
+func readProfile(ctx context.Context, tx pgx.Tx, viewer, username string) (*model.PublicProfile, error) {
+	anonymous := viewer == repository.AnonymousViewer
+	d, err := repository.DesignerByUsername(ctx, tx, username)
+	if err == nil {
+		if err := hiddenFrom(ctx, tx, viewer, d.AccountID); err != nil {
+			return nil, err
+		}
+		var follows *bool
+		if !anonymous {
+			on, err := repository.Follows(ctx, tx, viewer, d.ID)
+			if err != nil {
+				return nil, err
+			}
+			follows = &on
+		}
+		profile := publicDesigner(d)
+		rating, err := repository.RatingOf(ctx, tx, repository.ReviewScope{DesignerID: d.ID})
+		if err != nil {
+			return nil, err
+		}
+		profile.Rating = &rating
+		if d.AccountID != viewer {
+			adult, err := isAdult(ctx, tx, d.AccountID)
+			if err != nil {
+				return nil, err
+			}
+			profile.Location = publicCity(profile.Location, adult)
+		}
+		return &model.PublicProfile{Kind: "designer", Designer: &profile, ViewerFollows: follows, ViewerIsSelf: d.AccountID == viewer}, nil
+	}
+	if !errors.Is(err, repository.ErrNotFound) {
+		return nil, err
+	}
+	id, acc, err := repository.PublicAccount(ctx, tx, username)
+	if err != nil {
+		return nil, err
+	}
+	if err := hiddenFrom(ctx, tx, viewer, id); err != nil {
+		return nil, err
+	}
+	if id != viewer {
+		acc.Location = nil
+	}
+	return &model.PublicProfile{Kind: "user", Account: &acc, ViewerIsSelf: id == viewer}, nil
 }
 
 // publicCity is all a stranger sees of a designer's location: the business
@@ -538,21 +550,34 @@ func publicDesigner(d *repository.DesignerRow) model.DesignerProfile {
 func (s *Services) ProfilePosts(ctx context.Context, p *Principal, username string, pg Paging) (any, error) {
 	var list []model.Post
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		_, d, err := visibleProfile(ctx, tx, p, username)
-		if err != nil || d == nil { // a regular user has no posts, but exists
-			return err
-		}
-		list, err = repository.PostsByDesigner(ctx, tx, p.AccountID, d.ID, pg.Offset, pg.Limit+1, nil)
+		var err error
+		list, err = profilePosts(ctx, tx, p.AccountID, username, pg)
 		return err
 	})
 	s.signPosts(ctx, list)
 	return page(list, pg), err
 }
 
+// profilePosts is the looks grid of a profile for the viewer given as an
+// account id (repository.AnonymousViewer: a reader who is not signed in).
+func profilePosts(ctx context.Context, tx pgx.Tx, viewer, username string, pg Paging) ([]model.Post, error) {
+	_, d, err := visibleProfileFor(ctx, tx, viewer, username)
+	if err != nil || d == nil { // a regular user has no posts, but exists
+		return nil, err
+	}
+	return repository.PostsByDesigner(ctx, tx, viewer, d.ID, pg.Offset, pg.Limit+1, nil)
+}
+
 // visibleProfile applies the rule of GET /profiles/{username}: a missing,
 // suspended or blocked profile is not found. It returns the account id and,
 // for a designer, the designer row.
 func visibleProfile(ctx context.Context, tx pgx.Tx, p *Principal, username string) (string, *repository.DesignerRow, error) {
+	return visibleProfileFor(ctx, tx, p.AccountID, username)
+}
+
+// visibleProfileFor is visibleProfile for a viewer given as an account id,
+// repository.AnonymousViewer being a reader who is not signed in.
+func visibleProfileFor(ctx context.Context, tx pgx.Tx, viewer, username string) (string, *repository.DesignerRow, error) {
 	d, err := repository.CreatorByUsername(ctx, tx, username)
 	var id string
 	switch {
@@ -566,10 +591,27 @@ func visibleProfile(ctx context.Context, tx pgx.Tx, p *Principal, username strin
 	default:
 		return "", nil, err
 	}
-	if err := hidden(repository.Blocked(ctx, tx, p.AccountID, id)); err != nil {
+	if err := hiddenFrom(ctx, tx, viewer, id); err != nil {
 		return "", nil, err
 	}
 	return id, d, nil
+}
+
+// hiddenFrom is not_found for a profile the viewer may not read: a block
+// either way for a signed-in reader, and for a reader who is not signed in an
+// account that is private or on its way out.
+func hiddenFrom(ctx context.Context, tx pgx.Tx, viewer, accountID string) error {
+	if viewer != repository.AnonymousViewer {
+		return hidden(repository.Blocked(ctx, tx, viewer, accountID))
+	}
+	open, err := repository.PublicAccountOpen(ctx, tx, accountID)
+	if err != nil {
+		return err
+	}
+	if !open {
+		return repository.ErrNotFound
+	}
+	return nil
 }
 
 func (s *Services) SavedPosts(ctx context.Context, p *Principal, pg Paging) (any, error) {
@@ -660,7 +702,7 @@ func (s *Services) SetFollow(ctx context.Context, p *Principal, username string,
 			return err
 		}
 		return notify(ctx, tx, note{To: d.AccountID, Kind: "follow", PayloadRef: p.Username, RefKind: "account",
-			Text: p.Username + " started following you", Actor: s.actor(ctx, tx, p)})
+			Msg: say("n.follow", "user", p.Username), Actor: s.actor(ctx, tx, p)})
 	})
 }
 

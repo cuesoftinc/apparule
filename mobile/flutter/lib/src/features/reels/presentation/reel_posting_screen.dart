@@ -4,9 +4,11 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/posting_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -15,7 +17,6 @@ import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Reel posting screen (Figma `Reel Creator · Posting`): the poster, a
@@ -121,7 +122,7 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
     if (post.phase == ReelPostPhase.gone) {
       final gone = StateMessage(
         kind: StateMessageKind.empty,
-        icon: LucideIcons.lock,
+        icon: AppIcons.lock,
         title: l10n.reelDesignersOnlyTitle,
         body: l10n.reelPostingGoneBody,
         actionLabel: l10n.storyBackHome,
@@ -213,37 +214,44 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       backLabel: l10n.storyBackLabel,
       onBack: _back,
       actions: <Widget>[action],
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s40,
-          AppSpaceTokens.s16,
-          0,
-        ),
-        child: Column(
-          children: <Widget>[
-            Center(
-              child: clipOnly
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(context.appRadii.sm),
-                      child: SizedBox(
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s40,
+              AppSpaceTokens.s16,
+              0,
+            ),
+          ),
+          child: Column(
+            children: <Widget>[
+              Center(
+                child: clipOnly
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          context.appRadii.sm,
+                        ),
+                        child: SizedBox(
+                          width: 118,
+                          height: 148,
+                          child: ClipPreview(path: draft.video!),
+                        ),
+                      )
+                    : AppPhoto(
+                        image: image,
                         width: 118,
                         height: 148,
-                        child: ClipPreview(path: draft.video!),
+                        radius: context.appRadii.sm,
                       ),
-                    )
-                  : AppPhoto(
-                      image: image,
-                      width: 118,
-                      height: 148,
-                      radius: context.appRadii.sm,
-                    ),
-            ),
-            const SizedBox(height: AppSpaceTokens.s24),
-            card,
-            const SizedBox(height: AppSpaceTokens.s16),
-            note(TextAlign.center),
-          ],
+              ),
+              const SizedBox(height: AppSpaceTokens.s24),
+              card,
+              const SizedBox(height: AppSpaceTokens.s16),
+              note(TextAlign.center),
+            ],
+          ),
         ),
       ),
     );

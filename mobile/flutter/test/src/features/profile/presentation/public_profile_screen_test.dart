@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_people.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -18,10 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pending_morph.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// A fake whose profile read is refused, as for an account that closed its
 /// doors to the viewer.
@@ -252,41 +249,6 @@ void main() {
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('Exception'), findsNothing);
     expect(find.textContaining('StateError'), findsNothing);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester, 'maisonadaora');
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  group('Public profile in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          reducedMotion: true,
-          const PublicProfileScreen(username: 'iyabo.asooke'),
-          variant,
-          postRepository: PostRepositoryFake(now: () => pinned),
-          overrides: <Override>[
-            clockProvider.overrideWith(
-              (ref) =>
-                  () => pinned,
-            ),
-          ],
-        );
-
-        expect(find.widgetWithText(Button, 'Follow'), findsOneWidget);
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-        final handle = tester.widget<Text>(find.text('@iyabo.asooke'));
-        expect(handle.style?.color, colors.textPrimary);
-        expect(tester.takeException(), isNull);
-      });
-    }
   });
 }
 

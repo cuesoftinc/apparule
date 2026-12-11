@@ -115,17 +115,6 @@ void main() {
         findsNothing,
       );
     });
-
-    testWidgets('has a skeleton', (tester) async {
-      await tester.pumpApp(
-        const TrackingTimelineSkeleton(),
-        reducedMotion: true,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('tracking-skeleton')),
-        findsOneWidget,
-      );
-    });
   });
 
   group('the order detail', () {

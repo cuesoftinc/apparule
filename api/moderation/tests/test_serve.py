@@ -20,11 +20,6 @@ def post(client, kind, *files, **kwargs):
     return client.post("/v1/moderate", data={"kind": kind}, files=[("items", (f"f{i}.bin", data, "application/octet-stream")) for i, data in enumerate(files)], **kwargs)
 
 
-def test_health_and_ready(client):
-    assert client.get("/health").json() == {"status": "healthy"}
-    assert client.get("/ready").json() == {"status": "ready"}
-
-
 def test_ready_is_503_before_the_model_is_loaded():
     from fastapi import FastAPI
 

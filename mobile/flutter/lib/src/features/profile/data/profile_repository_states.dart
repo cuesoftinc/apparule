@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart'
+    show UploadSource;
 
 /// `--dart-define=SAMPLE_SETTINGS=states` draws the Settings Loading and Error
 /// states and the Delete Confirm Loading and Error states on a phone: the
@@ -43,8 +45,24 @@ class ProfileRepositoryStates implements ProfileRepository {
   );
 
   @override
+  Future<Profile> setAvatar(
+    UploadSource photo, {
+    void Function(double fraction)? onProgress,
+  }) => _inner.setAvatar(photo, onProgress: onProgress);
+
+  @override
+  Future<Profile> removeAvatar() => _inner.removeAvatar();
+
+  @override
   Future<Profile> setMeasurementTemplate(MeasurementTemplate template) =>
       _inner.setMeasurementTemplate(template);
+
+  @override
+  Future<Profile> setBodyChoice(BodyChoice choice) =>
+      _inner.setBodyChoice(choice);
+
+  @override
+  Future<void> setLanguage(String code) => _inner.setLanguage(code);
 
   @override
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs) =>

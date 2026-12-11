@@ -3,7 +3,7 @@
 // Replays held for verified press: the list, and the one being played.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Play } from "lucide-react";
+import { Play } from "@/components/icons";
 import {
   PaneError,
   PaneHeader,
@@ -21,14 +21,14 @@ function Player({ replay }: { replay: PressReplay }) {
   const { manifest_url: manifest, poster_url: poster } = replay.playback;
   if (replay.playback.state !== "ready" || !manifest) {
     return (
-      <p className="px-4 py-2 text-body text-text-2" role="status">
+      <p className="px-page py-2 text-body text-text-2" role="status">
         {t("webReplayProcessing")}
       </p>
     );
   }
   if (!native) {
     return (
-      <p className="px-4 py-2 text-body text-text-2" role="status">
+      <p className="px-page py-2 text-body text-text-2" role="status">
         {t("webReplayUnsupported")}
       </p>
     );
@@ -67,13 +67,13 @@ export function ReplaysScreen() {
       {state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : state.status === "denied" ? (
-        <p className="px-4 pt-2 text-body text-text-2">
+        <p className="px-page pt-2 text-body text-text-2">
           {t("pressReplaysLocked")}
         </p>
       ) : state.status === "error" ? (
         <PaneError title={t("pressLoadFailedTitle")} onRetry={replays.reload} />
       ) : state.data.length === 0 ? (
-        <p className="px-4 pt-2 text-body text-text-2">
+        <p className="px-page pt-2 text-body text-text-2">
           {t("pressReplaysEmpty")}
         </p>
       ) : (

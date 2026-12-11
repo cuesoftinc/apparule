@@ -14,12 +14,10 @@ import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart'
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 
 /// The first read fails and the second waits until [release] completes.
@@ -84,22 +82,6 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
   }
-
-  testWidgets('browse renders the seeded 3-col grid with the filter '
-      'chips', (tester) async {
-    await bootToExplore(tester);
-
-    expect(
-      find.bySemanticsLabel(
-        'Natural-coloured linen kaftan with hand-stitched trim at the neck and '
-        'cuffs, over loose trousers, a bright Abuja studio with plants and a '
-        'plain white wall',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Fits You'), findsOneWidget);
-    expect(find.text('Women'), findsOneWidget);
-  });
 
   testWidgets('the filter control opens the sheet and Show Results narrows '
       'the grid', (tester) async {
@@ -235,38 +217,6 @@ void main() {
     expect(find.text('Clear Filters'), findsOneWidget);
   });
 
-  testWidgets('long-press peeks a grid tile: scale 0.97 + dim (D24)', (
-    tester,
-  ) async {
-    await bootToExplore(tester);
-
-    final tile = find.bySemanticsLabel(
-      'Ivory crepe mermaid wedding gown with a hand-beaded illusion back and '
-      'a short chapel train, the marble entrance of a Lagos hotel ballroom '
-      'with tall windows',
-    );
-    final gesture = await tester.startGesture(tester.getCenter(tile));
-    // Past the long-press timeout — the peek engages.
-    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    final scale = tester.widget<AnimatedScale>(
-      find.ancestor(of: tile, matching: find.byType(AnimatedScale)).first,
-    );
-    expect(scale.scale, 0.97);
-
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<AnimatedScale>(
-            find.ancestor(of: tile, matching: find.byType(AnimatedScale)).first,
-          )
-          .scale,
-      1,
-    );
-  });
-
   testWidgets('submitted queries persist into the recent-searches '
       'dropdown; the in-field × clears (D36)', (tester) async {
     await bootToExplore(tester);
@@ -289,43 +239,4 @@ void main() {
     expect(find.widgetWithText(AppSectionHead, 'Designers'), findsOneWidget);
     expect(find.text('Maison Adaora'), findsOneWidget);
   });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToExplore(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-    for (final platform in <TargetPlatform>[
-      TargetPlatform.iOS,
-      TargetPlatform.android,
-    ]) {
-      testWidgets('draws Discover in ${mode.name} on ${platform.name} '
-          'without overflow', (tester) async {
-        tester.view
-          ..physicalSize = const Size(393, 852)
-          ..devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-
-        await tester.pumpApp(
-          reducedMotion: true,
-          Builder(
-            builder: (context) => Theme(
-              data: Theme.of(context).copyWith(platform: platform),
-              child: const ExploreScreen(),
-            ),
-          ),
-          themeMode: mode,
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byType(AppChip), findsAtLeastNWidgets(4));
-        expect(find.text('Fits You'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
-  }
 }

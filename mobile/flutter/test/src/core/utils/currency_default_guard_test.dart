@@ -38,8 +38,8 @@ const Map<String, int> _tables = <String, int>{
   // The orders fake's new request, in the dev set's currency, and the dollar
   // its carriage is priced in (dev flavor).
   'lib/src/features/orders/data/order_repository_fake.dart': 2,
-  // The wholesale fake's sample look and quote (dev flavor).
-  'lib/src/features/wholesale/data/wholesale_repository_fake.dart': 2,
+  // The wholesale fake's sample look, quote and order (dev flavor).
+  'lib/src/features/wholesale/data/wholesale_repository_fake.dart': 3,
   // The runway's sample looks, priced in their own currency (dev flavor).
   'lib/src/features/live_events/data/live_scale_repository_fake.dart': 3,
   // The shop fake's sample items: prices that name their own currency (dev

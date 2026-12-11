@@ -52,7 +52,78 @@ membership for vault-of-customers use (SME mode).
 | Reports/blocks | —   | ✓ | ✓ | queue + actions (block semantics: data-model §6.2 — feed filtering, interaction bans, orders survive) |
 
 Enforcement: middleware resolves `{account, designer?, workspace?}` from the
-verified token once per request; handlers declare required capability, no inline ad-hoc checks.
+verified token once per request. A route's required capability is declared in
+`api/common/internal/router/capabilities.go` (`router.CapabilityOf`): **open**
+(the anonymous reads of `middleware.AnonymousRead` and the parent's approval page), **account** (any signed-in
+account), **designer** and **staff**. The router refuses a caller without the
+capability before the handler runs, with the refusal the route has always
+answered (`403 designer_profile_required`, or `403 forbidden` with
+`details.reason` `designer_required` on ads; `403 forbidden` for staff).
+Rules that depend on the record (party only, event or live host, owner) stay in
+the service and answer `404 not_found` to a non-party. A router test runs every
+route as visitor, user, designer and moderator, and fails when a route is
+missing from the table below or the table lists a route the router does not
+serve.
+
+Routes that need more than a signed-in account:
+
+<!-- capability-table:begin -->
+| Route | Needs |
+| --- | --- |
+| `DELETE /api/v1/designer/clients/{id}` | designer profile |
+| `DELETE /api/v1/designer/clients/{id}/share` | designer profile |
+| `DELETE /api/v1/designer/cueprise-store` | designer profile |
+| `GET /api/v1/ads/campaigns` | designer profile |
+| `GET /api/v1/ads/rate-card` | designer profile |
+| `GET /api/v1/ads/receipts` | designer profile |
+| `GET /api/v1/ads/receipts/{id}` | designer profile |
+| `GET /api/v1/designer/banks` | designer profile |
+| `GET /api/v1/designer/clients` | designer profile |
+| `GET /api/v1/designer/clients/{id}` | designer profile |
+| `GET /api/v1/designer/cueprise-store` | designer profile |
+| `GET /api/v1/designer/earnings` | designer profile |
+| `GET /api/v1/designer/garment-sketches` | designer profile |
+| `GET /api/v1/designer/payout-account` | designer profile |
+| `GET /api/v1/me/ship-from` | designer profile |
+| `GET /api/v1/me/wholesale` | designer profile |
+| `PATCH /api/v1/ads/campaigns/{id}` | designer profile |
+| `PATCH /api/v1/designer/clients/{id}` | designer profile |
+| `POST /api/v1/ads/audience-size` | designer profile |
+| `POST /api/v1/ads/campaigns` | designer profile |
+| `POST /api/v1/ads/campaigns/{id}/pay` | designer profile |
+| `POST /api/v1/ads/campaigns/{id}/submit` | designer profile |
+| `POST /api/v1/ads/campaigns/{id}/verify-payment` | designer profile |
+| `POST /api/v1/ads/estimate` | designer profile |
+| `POST /api/v1/designer/clients` | designer profile |
+| `POST /api/v1/designer/clients/{id}/share` | designer profile |
+| `POST /api/v1/designer/garment-sketches` | designer profile |
+| `POST /api/v1/designer/payout-account` | designer profile |
+| `POST /api/v1/designer/payout-account/connect` | designer profile |
+| `POST /api/v1/designer/payout-account/connect/dashboard` | designer profile |
+| `POST /api/v1/designer/payout-account/resolve` | designer profile |
+| `POST /api/v1/posts/{id}/garment-3d` | designer profile |
+| `PUT /api/v1/designer/cueprise-store` | designer profile |
+| `PUT /api/v1/me/press-kit` | designer profile |
+| `PUT /api/v1/me/ship-from` | designer profile |
+| `PUT /api/v1/me/wholesale` | designer profile |
+| `PUT /api/v1/me/wholesale/looks/{post_id}` | designer profile |
+| `PUT /api/v1/posts/{id}/press-early-access` | designer profile |
+| `PUT /api/v1/posts/{id}/try-on` | designer profile |
+| `DELETE /api/v1/staff/fashion-weeks/{id}/pictures/{kind}` | staff |
+| `GET /api/v1/moderation/disputes` | staff |
+| `GET /api/v1/moderation/queue` | staff |
+| `GET /api/v1/staff/shipping-variance` | staff |
+| `GET /api/v1/staff/verifications` | staff |
+| `PATCH /api/v1/staff/fashion-weeks/{id}` | staff |
+| `POST /api/v1/moderation/ads/{creative_id}/decision` | staff |
+| `POST /api/v1/moderation/live/{id}/cut` | staff |
+| `POST /api/v1/moderation/reports/{id}/action` | staff |
+| `POST /api/v1/moderation/requests/{id}/resolve` | staff |
+| `POST /api/v1/staff/fashion-weeks` | staff |
+| `POST /api/v1/staff/verifications/{kind}/{username}` | staff |
+| `PUT /api/v1/staff/fashion-weeks/{id}/pictures/{kind}` | staff |
+<!-- capability-table:end -->
+
 
 ## 3. Rate limits (per account unless stated)
 
@@ -61,6 +132,9 @@ verified token once per request; handlers declare required capability, no inline
 | `POST sessions` (capture) | 10/min, 100/day |
 | Likes/saves/follows | 60/min combined (anti-spam), silent absorb over-limit for idempotent toggles |
 | Comments | 10/min |
+| Order thread messages | 30/min |
+| Reports | 20/hour |
+| Session exports | 20/day |
 | Requests | 10 open total (flows/request.md), 20 created/day |
 | Posts (designer) | 20/day |
 | Auth attempts | sign-in starts limited per source and overall (Redis, in-memory fallback) |
@@ -76,18 +150,27 @@ verified token once per request; handlers declare required capability, no inline
 | Contract | error catalog | every documented code producible by a test |
 | Integration | api/common against a real Postgres as a non-superuser (embedded, or a CI service) | RLS isolation proven cross-account; idempotency under retries; the capture flow with a per-pose retake; the commission flow from webhook to payout |
 | E2E smoke (per deploy) | auth → capture → save → request → quote → pay(sandbox) → deliver | runs against sandbox before the deploy completes (release.yml gate) |
+| Web performance | the home page in TEST_MODE, Lighthouse mobile, median of three runs | performance and accessibility of 90 or more (`web/lighthouserc.json`, the `web-e2e` job); the scores are in the run summary and the `lighthouse-reports` artifact |
 | Money invariants | platform ledger | each outcome's lines sum to zero (a deferred trigger rejects anything else); escrow returns to zero after payout |
 
 Row-level security tests: vault, order and notification rows unreadable
 cross-account by construction (the Postgres integration suite runs in CI,
 not optional). Every service validates the Kafka contract's examples.
 
+Dependency audit (build-and-test.yml): `govulncheck` on api/common (a
+vulnerability the code reaches), `pip-audit` on each Python service's
+requirements and `npm audit --omit=dev` on web, uploads and realtime (high or
+critical) fail the PR that changes what they read; a push to main and a manual
+run read every dependency again. A finding the repository accepts is a row of
+`scripts/audit-accepted.txt` with its reason and an expiry date; an expired or
+unmatched row fails too. `make test-dependency-audit` runs the parsers offline.
+
 ## 5. Logging & observability
 
 - slog JSON (Go) / structlog-style (Python); every request logs one line:
   `request_id, route, status, duration_ms, account_id?` — **account id only,
   never email**.
-- **Never-log list** (CI grep-gated): measurement values, capture image
+- **Never-log list** (CI grep-gated by `make check-never-log`; the fields are `scripts/never-log.txt`, accepted uses `scripts/never-log-allowlist.txt`): measurement values, capture image
   bytes/URLs with tokens, session tokens, handoff codes, payment provider payloads,
   message bodies, and a credential in a path. No route carries a token, code
   or secret in its path, since the load balancer and the web host log the raw
@@ -101,33 +184,48 @@ not optional). Every service validates the Kafka contract's examples.
 
 ## 6. Acceptance
 
-- [ ] Error catalog test suite covers every code in flows/* + capture-qc
-- [ ] Authz matrix encoded as middleware capability table + tests per row
+- [ ] Error catalog test suite covers every code in flows/* + capture-qc: [error_catalog_test.go](../api/common/internal/service/error_catalog_test.go) fails on a documented `<status> <code>` no source answers; and the capture-qc fail codes carry no status so are not read
+- [x] Authz matrix encoded as a router capability table + tests per row (`router/capabilities_test.go`)
 - [x] Postgres RLS integration tests in CI
 - [x] Money invariant enforced by the database and tested
-- [ ] Never-log grep gate wired into build-and-test.yml
+- [x] Never-log grep gate wired into build-and-test.yml
 
 ## CORS contract (ecosystem standard)
 
 - Env: **`CORS_ORIGINS`** — comma-separated exact origins; no wildcard in
   cloud; `http://localhost:3000` default for native dev.
-- Behaviour: echo the request Origin **only if allowlisted**; `Vary: Origin`;
-  `Allow-Credentials: false` (bearer auth — no cookies);
-  methods `GET,POST,PUT,PATCH,DELETE,OPTIONS`; headers
-  `Authorization, Content-Type, Idempotency-Key, X-Org-Id`; preflight 204
-  with `Access-Control-Max-Age: 600`.
-- Implemented in api/common and api/uploads (`CORS_ORIGINS` — the ecosystem-standard variable name); uploads allows `POST` and the `Upload-Ticket` header only.
+- Behaviour in api/common: echo the request Origin **only if allowlisted**;
+  `Vary: Origin`; `Allow-Credentials: true`, because the web app signs in with
+  an HttpOnly session cookie as well as the bearer header (flows/auth.md);
+  methods `GET, POST, PUT, PATCH, DELETE, OPTIONS`; headers
+  `Authorization, Content-Type, Idempotency-Key`; exposed headers
+  `Retry-After, X-Request-Id`; preflight 204 with `Access-Control-Max-Age: 600`.
+- A cookie-authenticated request is also origin-checked
+  (`middleware.CookieRequestAllowed`): its Origin must be the web app exactly
+  and Fetch Metadata must say same-origin or same-site, else `403 csrf_rejected`.
+  A bearer request carries no cookie and needs no such check.
+- api/uploads takes no cookie: `Allow-Credentials: false`, method `POST` (and
+  `OPTIONS`), and the `Upload-Ticket` header, plus the trace propagation
+  headers (`api/uploads/src/telemetry/cors.ts`).
+- Both read the exact-origin allowlist from `CORS_ORIGINS`.
 
-## Telemetry (OpenTelemetry, X-9)
+## Telemetry (Datadog APM, X-9, ruling R103)
 
-- Traces: OTel SDK auto-instrumentation (HTTP server/client, gRPC, DB) +
-  manual spans on domain operations; W3C traceparent propagated on every
-  outbound call (incl. service-to-service).
-- Metrics: OTel Meter API, each service registers its KPI instruments
-  (request histograms come free; domain counters per the flow specs'
-  instrumentation sections are PRODUCT events via the monitoring service's /v1/events, NOT
-  OTel metrics, keep the pipelines separate).
-- Logs: slog/logging → OTel bridge dual-emit (JSON stdout for Cloud Run +
-  OTLP to the monitoring service). The never-log list applies to BOTH pipelines.
-- Export: direct OTLP, env-gated (no endpoint ⇒ no-op); receiver = the monitoring service
-  ingest (X-9). Sampling: parent-based, 10% default, errors always.
+- Traces: Datadog APM, `dd-trace` in every service (Go: `dd-trace-go` with
+  Orchestrion; Python: `ddtrace-run`; Node and web: the shared observability
+  library, pinned exactly), under `serverless-init` on Cloud Run. HTTP server
+  and client, database and Kafka calls are traced; domain operations get manual
+  spans. Trace context propagates on every outbound call, service to service
+  included.
+- Release identity: every deploy sets `DD_VERSION` (`make check-dd-version`),
+  and `make check-observability` fails a service that is not wired the shared
+  way (`scripts/check-observability.sh`).
+- Logs: slog JSON (Go) or structlog-style (Python) to stdout; Cloud Run's
+  native logging collects it and the contract logs reach Datadog on an export
+  schedule, so a gap in Datadog is read in Cloud Logging. The never-log list
+  applies to every pipeline.
+- Browsers and phones: Datadog RUM and browser logs on the web app and the
+  mobile app, joined to the API's traces by the propagation headers.
+- Product analytics events (the flow specs' instrumentation sections) stay a
+  separate pipeline to the monitoring service's `/v1/events`, never mixed with
+  operational telemetry.

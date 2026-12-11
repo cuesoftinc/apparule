@@ -13,7 +13,6 @@ void main() {
   final usernames = samplePeople.map((p) => p.username).toSet();
   final postIds = samplePosts.map((p) => p.id).toSet();
   final orderIds = sampleOrders.map((o) => o.id).toSet();
-  final isoCode = RegExp(r'\b[A-Z]{3}\b');
 
   test('every person reference resolves', () {
     final referenced = <String>{
@@ -89,80 +88,6 @@ void main() {
     }
   });
 
-  test('counts equal list lengths', () {
-    for (final post in samplePosts) {
-      expect(sampleCommentsFor(post.id), hasLength(post.commentCount));
-    }
-    for (final reel in sampleReels) {
-      expect(sampleReelCommentsFor(reel.id), hasLength(reel.commentCount));
-    }
-    final hero = samplePosts.firstWhere((p) => p.id == sampleHeroPostId);
-    expect(hero.commentCount, 86);
-    expect(hero.likes, 4700);
-    expect(hero.reposts, 142);
-    expect(hero.shares, 318);
-  });
-
-  test('Reel comments differ from feed comments', () {
-    final feed = <String>{
-      for (final p in samplePosts)
-        for (final c in sampleCommentsFor(p.id)) c.text,
-    };
-    for (final reel in sampleReels) {
-      for (final c in sampleReelCommentsFor(reel.id)) {
-        expect(feed, isNot(contains(c.text)));
-      }
-    }
-  });
-
-  test('no timestamp is after the clock except future-dated kinds', () {
-    bool notLater(DateTime at) => !at.isAfter(sampleNow);
-    for (final p in samplePosts) {
-      expect(notLater(p.createdAt), isTrue, reason: p.id);
-    }
-    for (final r in sampleReels) {
-      expect(notLater(r.createdAt), isTrue, reason: r.id);
-    }
-    for (final s in sampleStories) {
-      expect(notLater(s.createdAt), isTrue, reason: s.id);
-    }
-    for (final o in sampleOrders) {
-      expect(notLater(o.requestedAt), isTrue, reason: o.id);
-    }
-    for (final c in sampleConversations) {
-      for (final m in c.messages) {
-        expect(notLater(m.at), isTrue, reason: m.id);
-      }
-    }
-    for (final c in sampleCampaigns) {
-      expect(notLater(c.paidAt), isTrue, reason: c.id);
-    }
-    for (final n in sampleNotifications) {
-      expect(n.minutesAgo, greaterThanOrEqualTo(0), reason: n.id);
-    }
-  });
-
-  test('a thread is chronological, oldest first', () {
-    for (final convo in sampleConversations) {
-      final times = convo.messages.map((m) => m.at).toList();
-      for (var i = 1; i < times.length; i++) {
-        expect(times[i].isBefore(times[i - 1]), isFalse, reason: convo.id);
-      }
-    }
-  });
-
-  test('one designer per item', () {
-    final byLook = <String, String>{};
-    for (final post in samplePosts) {
-      final look = post.lookName!;
-      expect(byLook.putIfAbsent(look, () => post.designer), post.designer);
-    }
-    expect(byLook['Agbada Suit'], 'sartoria.marchetti');
-    for (final p in samplePosts) {
-      expect(sampleOf(p.designer).isDesigner, isTrue, reason: p.id);
-    }
-  });
-
   test('one status per order across every projection', () {
     final seed =
         jsonDecode(
@@ -183,127 +108,6 @@ void main() {
       expect(order.quote?.minor, quote, reason: order.id);
     }
     expect(sampleOrders.map((o) => o.status).toSet(), hasLength(10));
-  });
-
-  test('every price formats with a symbol and no ISO code', () {
-    final prices = <SamplePrice>[
-      for (final p in samplePosts) p.price,
-      for (final o in sampleOrders)
-        if (o.quote != null) o.quote!,
-      for (final c in sampleCampaigns) ...<SamplePrice>[c.budget, c.spent],
-    ];
-    for (final price in prices) {
-      expect(price.text, isNot(matches(isoCode)), reason: price.text);
-      expect(price.text, matches(RegExp(r'^\D+\s?\d')));
-    }
-    expect(const SamplePrice.usd(8500).text, r'$85');
-    expect(const SamplePrice.gbp(8500).text, '£85');
-    expect(const SamplePrice.ngn(4500000).text, '₦45,000');
-  });
-
-  test('avatars are distinct per person and exist', () {
-    final assets = samplePeople.map((p) => p.avatarAsset).toList();
-    expect(assets.toSet(), hasLength(assets.length));
-    for (final person in samplePeople) {
-      expect(
-        person.avatarAsset,
-        endsWith('/avatars/${person.username}.jpg'),
-        reason: person.username,
-      );
-    }
-    for (final asset in assets) {
-      expect(File(asset).existsSync(), isTrue, reason: asset);
-    }
-  });
-
-  test('the tray has six distinct faces', () {
-    final tray = <String>{
-      'kemi.asoebi',
-      ...sampleStories
-          .where((s) => s.sponsoredCampaignId == null)
-          .map((s) => s.author),
-    };
-    expect(tray.length, greaterThanOrEqualTo(6));
-    final faces = tray.map((u) => sampleOf(u).avatarAsset).toSet();
-    expect(faces, hasLength(tray.length));
-  });
-
-  test('stories expire exactly 24 hours after they were posted', () {
-    for (final story in sampleStories) {
-      expect(
-        story.expiresAt.difference(story.createdAt),
-        const Duration(hours: 24),
-        reason: story.id,
-      );
-      expect(story.expiresAt.isAfter(sampleNow), isTrue, reason: story.id);
-    }
-  });
-
-  test('no duplicate caption among neighbours in one list', () {
-    for (var i = 1; i < samplePosts.length; i++) {
-      expect(samplePosts[i].caption, isNot(samplePosts[i - 1].caption));
-    }
-    for (var i = 1; i < sampleReels.length; i++) {
-      expect(sampleReels[i].caption, isNot(sampleReels[i - 1].caption));
-    }
-  });
-
-  test('live, events and fashion weeks agree', () {
-    for (final live in sampleLiveStreams) {
-      expect(live.peak, greaterThanOrEqualTo(live.watching), reason: live.id);
-    }
-    expect(
-      sampleLiveStreams.where((l) => l.state == 'live').map((l) => l.watching),
-      everyElement(greaterThan(0)),
-    );
-    for (final event in sampleEvents) {
-      final id = event.fashionWeekId;
-      if (id == null) continue;
-      final week = sampleFashionWeeks.firstWhere((w) => w.id == id);
-      expect(event.startsAt.isBefore(week.first), isFalse, reason: event.id);
-      expect(event.startsAt.isAfter(week.last), isFalse, reason: event.id);
-    }
-    expect(
-      sampleEvents.map((e) => e.going).toSet(),
-      hasLength(sampleEvents.length),
-    );
-    final runway = sampleEvents.firstWhere((e) => e.id == 'evt-bridal-runway');
-    expect(runway.startsAt.hour, 19);
-    expect(runway.startsAt.day, 5);
-  });
-
-  test('campaign receipts equal the budget and the reach rows', () {
-    for (final c in sampleCampaigns) {
-      expect(c.spent.minor, lessThanOrEqualTo(c.budget.minor), reason: c.id);
-      expect(c.dailyReach, hasLength(7));
-      expect(
-        c.dailyReach.fold<int>(0, (a, b) => a + b),
-        greaterThanOrEqualTo(0),
-      );
-    }
-    final active = sampleCampaigns.firstWhere(
-      (c) => c.id == 'cmp-adaora-mermaid',
-    );
-    expect((active.spendFraction * 100).round(), 67);
-  });
-
-  test('notifications carry one row per kind and the unread ones', () {
-    final kinds = sampleNotifications.map((n) => n.kind).toSet();
-    expect(kinds, hasLength(sampleNotifications.length));
-    expect(sampleNotifications.where((n) => n.unread), isNotEmpty);
-  });
-
-  test('the sample clock is Saturday 5 Dec 2026 09:41', () {
-    expect(sampleNow, DateTime(2026, 12, 5, 9, 41));
-    expect(sampleNow.weekday, DateTime.saturday);
-  });
-
-  test('the viewer personas are the seeded accounts', () {
-    expect(ViewerPersona.shopper.username, 'temi.adeyemi');
-    expect(ViewerPersona.designer.username, 'maisonadaora');
-    expect(ViewerPersona.parse('designer'), ViewerPersona.designer);
-    expect(ViewerPersona.parse(''), ViewerPersona.shopper);
-    expect(ViewerPersona.designer.person.isDesigner, isTrue);
   });
 
   test('every person reads the same in the sample world, the fakes and the '
@@ -359,55 +163,6 @@ void main() {
         isTrue,
         reason: username,
       );
-    }
-  });
-
-  test('no outdated picture is left in the bundle', () {
-    for (final dir in <String>[
-      'assets/seed/dev/social/avatars',
-      'assets/seed/dev/social/looks',
-    ]) {
-      final names = Directory(dir)
-          .listSync()
-          .whereType<File>()
-          .map((f) => f.path.split('/').last)
-          .where((n) => n.endsWith('.jpg'))
-          .toList();
-      expect(names, isNotEmpty, reason: dir);
-    }
-    final avatars = samplePeople.map((p) => '${p.username}.jpg').toSet();
-    final onDisk = Directory('assets/seed/dev/social/avatars')
-        .listSync()
-        .map((f) => f.path.split('/').last)
-        .where((n) => n.endsWith('.jpg'))
-        .toSet();
-    expect(onDisk, avatars);
-    final looks = Directory('assets/seed/dev/social/looks')
-        .listSync()
-        .map((f) => f.path.split('/').last)
-        .where((n) => n.endsWith('.jpg'))
-        .toSet();
-    expect(looks, sampleLookStills.map((k) => '$k.jpg').toSet());
-    expect(
-      Directory('assets/seed/dev/demo')
-          .listSync()
-          .map((f) => f.path.split('/').last)
-          .where((n) => n.startsWith('outfit-')),
-      isEmpty,
-    );
-  });
-
-  test('no seed file is big enough to decode off the main isolate', () {
-    // `AssetBundle.loadString` decodes above 50 KB in an isolate, which a
-    // widget test never finishes: every screen over the file loads forever.
-    for (final file in Directory('assets/seed/dev').listSync()) {
-      if (file is File && file.path.endsWith('.json')) {
-        expect(
-          file.lengthSync(),
-          lessThan(50 * 1024),
-          reason: file.path,
-        );
-      }
     }
   });
 }

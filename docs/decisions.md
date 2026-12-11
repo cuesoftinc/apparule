@@ -155,6 +155,22 @@ checks, calibrated on a held-out set ([flows/upload-gate.md §7](flows/upload-ga
 
 ☑ Ratified as ruling C25 (3 Dec 2026)
 
+## A-13 · Photo processing and nearby recommendations are account settings
+
+**Recommendation ⭐:** the two privacy switches the phone has always shown,
+**Process My Photos to Estimate Measurements** (`ai_processing`) and **Use My
+City for Nearby Recommendations** (`nearby_recommendations`), are account
+settings in `privacy_prefs`, not consent documents: both on until the person
+switches them off, read and written by `GET /me` and `PATCH /me`, and an off
+`ai_processing` refuses a camera capture with `409 ai_processing_off` while
+manual entry stays open. Web Settings, Privacy carries the same two switches as
+the phone. They are separate from `model_training`, which is a consent document
+(its latest record wins, withdrawals are records, and only accounts aged 18 and
+over can grant it) and so shows in the consent history.
+[api.md §2.1](api.md)
+
+Decided 10 Dec 2026 (#354, #469)
+
 ## System design (S-1 … S-15)
 
 > **RATIFIED 2026-10-20 (boss).** The decisions in
@@ -245,13 +261,15 @@ gateway answers `503` with `Retry-After` while the bus is away.
 - **X-6 Environments & deploy gating (RATIFIED 2026-07-16, revised
   2026-10-27 and 2026-12-08)**: two environments, secrets in your secrets
   manager. **Staging** (`stg`, the sandbox): "Deploy on merge to main", a
-  merge to `main` that touches `api/**` deploys the API services; the
+  merge to `main` that touches `api/**` deploys the API services (one that touches `web/**`
+  builds the web image); the
   `Sandbox` GitHub environment holds the deploy identity. **Production**
   (`prd`, project `apparule-website`, owner 2026-12-08: "I said you can
   proceed with the production setup"): only a published GitHub release of a
   tag `vX.Y.Z` on `main` deploys, through `release-production.yml` in the
   protected `Production` environment, promoting the digests staging already
-  deployed; CI itself never deploys. ☑
+  deployed, and `release-images.yml` tags those tested images `X.Y.Z` on Docker Hub (the
+  Helm chart carries the same version); CI itself never deploys. ☑
 - **X-7 Transactional email (RATIFIED 2026-07-16)**: **Brevo REST
   API** for all product email (alert emails, money-event receipts, purge
   confirmations…) — `BREVO_API_KEY`, `BREVO_FROM_EMAIL`,
@@ -266,23 +284,17 @@ gateway answers `503` with `Retry-After` while the bus is away.
   **Browser gRPC-Web + Envoy is a sunset path**: no new surface uses it
   (U-5); at monitors-v2 (OBS-006) the dashboard goes fully HTTP and Envoy
   retires from the cloud topology. apparule and the sibling products never adopt gRPC. ☑
-- **X-9 Telemetry standard (RATIFIED 2026-07-16)**: **OpenTelemetry
-  everywhere** — traces, custom metrics, and logs from every service via OTel
-  SDKs (Go: otel-go + slog bridge; Python: opentelemetry-python + logging
-  handler; Next: @opentelemetry/sdk-node), W3C `traceparent` propagation
-  across HTTP and gRPC. **Export: direct OTLP from the SDK in v1** (batch
-  processors; collector sidecar on Cloud Run is the documented upgrade path
-  for tail sampling/fan-out). **Receiver: the monitoring service's OTLP ingest gateway**
-  (OBS-001; gRPC 4317 + HTTP 4318, an ingest-key header via
-  OTEL_EXPORTER_OTLP_HEADERS) — sibling products are its first-party
-  customers. **Sibling exporters default to OTLP/HTTP (4318)** — apparule
-  and a sibling product remain 100% HTTP in practice; only the monitoring service hosts gRPC (X-8). Until OBS-001 ships, services instrument NOW with export
-  env-gated (unset OTEL_EXPORTER_OTLP_ENDPOINT = no-op). Logs dual-emit:
-  JSON stdout stays (Cloud Run native logging) + OTLP to the monitoring service. Operational
-  telemetry (X-9) is SEPARATE from product analytics events (the monitoring service
-  /v1/events counters) — never mix the pipelines. Env names standard:
-  OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS,
-  OTEL_RESOURCE_ATTRIBUTES. ☑
+- **X-9 Telemetry standard (RATIFIED 2026-07-16; changed by R103, 2026-12-10)**:
+  **Datadog APM**, `dd-trace` in every service (Go `dd-trace-go`, Python
+  `ddtrace`, Node and Next the shared observability library), running under
+  Datadog's `serverless-init` on Cloud Run; browsers and phones use Datadog
+  RUM. Every deploy sets `DD_VERSION`; trace context propagates across every
+  HTTP call. Logs stay slog or structlog JSON on stdout (Cloud Logging) and
+  reach Datadog on the export schedule. This replaces the original rule
+  (OpenTelemetry SDKs exporting OTLP to the monitoring service); the issues that
+  asked for OpenTelemetry count as done. Operational telemetry is SEPARATE from
+  product analytics events (the monitoring service `/v1/events` counters), never
+  mixed. Detail: engineering.md Telemetry. ☑
 - **X-10 Identity, profile & KYC tiers (RATIFIED 2026-07-16)**: layered on
   X-1 — passwordless sign-in stays the only credential; tiers add profile data and
   verification, never alternative logins. **Tier 0 — verified identity** (all

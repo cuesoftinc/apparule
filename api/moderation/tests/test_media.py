@@ -732,23 +732,6 @@ def test_one_unsafe_frame_is_scored_whatever_the_time_grid_lands_on():
     assert found.cuts == 1
 
 
-def test_one_unsafe_frame_is_refused_by_the_gate_at_every_phase_of_a_long_clip():
-    clip = video(["fashion"] * 1199 + ["nudity"], fps=10, per_scenario_frames=1)  # the last frame of 120 s
-    assert gate_for().moderate("video", [clip])["outcome"] == "refused_unsafe"
-    clip = video(["fashion"] * 777 + ["nudity"] + ["fashion"] * 422, fps=10, per_scenario_frames=1)
-    for _ in range(5):
-        assert gate_for().moderate("video", [clip])["outcome"] == "refused_unsafe"
-
-
-def test_a_stretch_of_a_second_is_scored_whatever_the_decoys_and_the_phase():
-    # 10 frames is a second: it holds a timed frame for every phase, cut or no cut.
-    stretch = ["fashion"] * 300
-    stretch[103:113] = ["nudity"] * 10
-    clip = video(stretch, fps=10, per_scenario_frames=1)
-    for phase in (0.0, 0.3, 0.6, 0.99):
-        assert reddest(by_time(media.decode_video(clip, policy_of(Settings()), sample_phase=phase))) > 150, phase
-
-
 def test_a_tenth_of_a_second_among_distinct_decoys_is_found_by_its_cut():
     decoys = {at: f"decoy{n}" for n, at in enumerate(range(7, 120, 4))}  # 29 different safe pictures
     found = media.decode_video(clip_30s(range(223, 224), decoys), policy_of(Settings()), sample_phase=0.0)

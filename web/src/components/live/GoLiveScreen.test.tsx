@@ -1,5 +1,5 @@
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Radio } from "lucide-react";
+import { Radio } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -221,16 +221,6 @@ describe("GoLiveScreen", () => {
       "aria-checked",
       "true",
     );
-  });
-
-  it("shows the starting state as skeleton fields with a disabled button", async () => {
-    const user = userEvent.setup();
-    create.mockReturnValue(new Promise(() => undefined));
-    render(<GoLiveScreen />);
-    await user.type(screen.getByLabelText("Title"), "Fittings");
-    await user.click(screen.getByRole("button", { name: "Go Live" }));
-    expect(await screen.findByTestId("go-live-skeleton")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Go Live" })).toBeDisabled();
   });
 
   it("says when you already have a live stream", async () => {

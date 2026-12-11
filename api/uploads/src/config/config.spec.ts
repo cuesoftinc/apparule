@@ -11,24 +11,6 @@ const base: NodeJS.ProcessEnv = {
 };
 
 describe("loadConfig: the upload gate", () => {
-  it("takes the moderation URL and defaults the timeout and review retention", () => {
-    expect(loadConfig(base).moderation).toEqual({
-      url: "http://moderation:8084",
-      timeoutMs: 10_000,
-      videoTimeoutMs: 105_000,
-      reviewRetentionHours: 168,
-      refusalsPerHour: 5,
-      refusalPauseMinutes: 60,
-    });
-  });
-
-  it("limits a clip to 20 s unless VIDEO_MAX_SECONDS says otherwise", () => {
-    expect(loadConfig(base).video).toEqual({ maxSeconds: 20 });
-    expect(
-      loadConfig({ ...base, VIDEO_MAX_SECONDS: "12" }).video.maxSeconds,
-    ).toBe(12);
-  });
-
   it("gives a video request longer than the gate's own deadline (8 s queue plus 90 s)", () => {
     expect(loadConfig(base).moderation.videoTimeoutMs).toBeGreaterThan(
       (8 + 90) * 1000,

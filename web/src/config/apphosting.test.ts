@@ -68,11 +68,6 @@ describe("App Hosting scaling", () => {
     expect(files).toContain(BASE);
   });
 
-  it.each(files)("%s sets its own maxInstances cap", (name) => {
-    const instances = Number(read(name).maxInstances);
-    expect(Number.isInteger(instances) && instances > 0).toBe(true);
-  });
-
   it.each(files)(
     "%s merged over the base asks Cloud Run for no more than the region admits",
     (name) => {

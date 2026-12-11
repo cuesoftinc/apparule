@@ -1,10 +1,10 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppSelectField — a designed stand-in for a native select: it draws the
@@ -20,7 +20,7 @@ class AppSelectField extends StatelessWidget {
     this.hintText,
     this.helperText,
     this.errorText,
-    this.icon = LucideIcons.chevronDown,
+    this.icon = AppIcons.chevronDown,
     this.focusNode,
     super.key,
   });
@@ -57,7 +57,7 @@ class AppSelectField extends StatelessWidget {
             label!,
             style: typography.label.copyWith(color: colors.textPrimary),
           ),
-          const SizedBox(height: AppSpaceTokens.s6),
+          const SizedBox(height: AppSpaceTokens.s8),
         ],
         AppPressable(
           onPressed: onPressed,
@@ -111,7 +111,7 @@ class AppSelectField extends StatelessWidget {
           ),
         ),
         if (helper != null) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s6),
+          const SizedBox(height: AppSpaceTokens.s8),
           Text(
             helper,
             style: typography.caption.copyWith(

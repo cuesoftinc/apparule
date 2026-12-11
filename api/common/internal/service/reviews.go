@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -146,7 +147,7 @@ func (s *Services) CreateReview(ctx context.Context, p *Principal, orderID strin
 			return err
 		}
 		return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-			Text:  fmt.Sprintf("%s rated order #%s %d out of 5", o.Customer.Username, o.OrderNumber, rating),
+			Msg:   say("n.order_rated", "user", o.Customer.Username, "order", o.OrderNumber, "rating", strconv.Itoa(rating)),
 			Actor: &model.Actor{Username: o.Customer.Username, AccountID: o.CustomerAccountID}})
 	}
 	if err := s.as(ctx, p, write); err != nil {
@@ -228,7 +229,7 @@ func (s *Services) ReplyToReview(ctx context.Context, p *Principal, id, body str
 			return conflict("already_replied", "This review can't take a reply")
 		}
 		return notify(ctx, tx, note{To: r.ReviewerAccountID, Kind: "status_change", PayloadRef: *r.OrderID, RefKind: "request",
-			Text: "The designer replied to your review", Actor: &model.Actor{Username: p.Username, AccountID: p.AccountID}})
+			Msg: say("n.review_replied"), Actor: &model.Actor{Username: p.Username, AccountID: p.AccountID}})
 	})
 	if err != nil {
 		return nil, err

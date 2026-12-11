@@ -1,0 +1,8 @@
+# `pytest --cov`: lines of the service's own code, held at a floor that only rises.
+[run]
+source = .
+omit =
+    tests/*
+
+[report]
+fail_under = 20

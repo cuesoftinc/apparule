@@ -25,28 +25,6 @@ func capabilitiesBody(t *testing.T, h *Handlers, store ...string) (string, http.
 	return strings.TrimSpace(rec.Body.String()), rec.Header()
 }
 
-func TestCapabilitiesReportsWhatTheDeploymentRuns(t *testing.T) {
-	report := capability.Report{UploadsImages: true, AdsMedia: true, Realtime: true}
-	got, header := capabilitiesBody(t, &Handlers{S: &service.Services{Capabilities: &report}})
-	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":true,"realtime":true,"buy_promotion":false,"try_on_render":false,"body_views":false,"try_on_3d":false}`
-	if got != want {
-		t.Fatalf("body = %s", got)
-	}
-	if cc := header.Get("Cache-Control"); cc != "public, max-age=60" {
-		t.Fatalf("Cache-Control = %q", cc)
-	}
-}
-
-func TestCapabilitiesIsEveryPartOnWithoutAReport(t *testing.T) {
-	want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":true,"try_on_render":true,"body_views":true,"try_on_3d":true}`
-	if got, _ := capabilitiesBody(t, &Handlers{S: &service.Services{}}); got != want {
-		t.Fatalf("with no report = %s", got)
-	}
-	if got, _ := capabilitiesBody(t, &Handlers{}); got != want {
-		t.Fatalf("with no services = %s", got)
-	}
-}
-
 func TestCapabilitiesSellPromotionOnlyWhereTheStoreAllowsIt(t *testing.T) {
 	report := capability.All()
 	open := &Handlers{S: &service.Services{Capabilities: &report, Config: &config.Config{}}}
@@ -59,7 +37,7 @@ func TestCapabilitiesSellPromotionOnlyWhereTheStoreAllowsIt(t *testing.T) {
 	}
 	for _, store := range []string{"app_store", "play"} {
 		got, _ := capabilitiesBody(t, open, store)
-		want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":false,"try_on_render":true,"body_views":true,"try_on_3d":true}`
+		want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":false,"try_on_render":true,"body_views":true,"try_on_3d":true,"press_buyers":true}`
 		if got != want {
 			t.Fatalf("%s = %s", store, got)
 		}

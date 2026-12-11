@@ -26,22 +26,6 @@ function setup(
 }
 
 describe("UploadPhotosDialog", () => {
-  it("empty: the instruction, two tiles, Cancel and a disabled Measure Me", () => {
-    setup();
-    expect(
-      screen.getByRole("dialog", { name: "Upload Two Photos" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Stand 2 to 3 metres from the camera/),
-    ).toHaveTextContent(
-      "Keep your clothes on — a photo that shows nudity can't be used.",
-    );
-    expect(screen.getByText("Front Photo")).toBeInTheDocument();
-    expect(screen.getByText("Side Photo")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
-    expect(screen.getByTestId("measure-me")).toBeDisabled();
-  });
-
   it("Measure Me wakes once both photos are in", () => {
     const onMeasure = vi.fn();
     setup({

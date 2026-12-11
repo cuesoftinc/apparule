@@ -109,6 +109,14 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 	return tag.RowsAffected() > 0, err
 }
 
+// LapseKYC marks a verified payout account the provider no longer accepts as
+// lapsed; false when it was not verified, so only the first rejection counts.
+func LapseKYC(ctx context.Context, tx pgx.Tx, designerID, reason string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET kyc_state = 'lapsed', kyc_reason = $2
+		WHERE id = $1 AND kyc_state = 'verified'`, designerID, reason)
+	return tag.RowsAffected() > 0, err
+}
+
 // SetStripeAccount records the Connect account opened for a designer; false
 // when the designer already has one.
 func SetStripeAccount(ctx context.Context, tx pgx.Tx, designerID, accountID string) (bool, error) {
@@ -513,11 +521,11 @@ func SetSave(ctx context.Context, tx pgx.Tx, postID, accountID string, on bool) 
 // ── Comments ────────────────────────────────────────────────────────────
 
 const commentCols = `c.id, c.post_id, c.parent_id, a.id, a.username, a.avatar_url, c.body, c.like_count,
-	EXISTS (SELECT 1 FROM comment_like l WHERE l.comment_id = c.id AND l.account_id = $1), c.created_at`
+	EXISTS (SELECT 1 FROM comment_like l WHERE l.comment_id = c.id AND l.account_id = $1), c.created_at, app_press_verified(a.id), app_buyer_verified(a.id)`
 
 func scanComment(r pgx.Row) (*model.Comment, error) {
 	var c model.Comment
-	return &c, r.Scan(&c.ID, &c.PostID, &c.ParentID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.Liked, &c.CreatedAt)
+	return &c, r.Scan(&c.ID, &c.PostID, &c.ParentID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.Liked, &c.CreatedAt, &c.Author.PressVerified, &c.Author.BuyerVerified)
 }
 
 // commentFrom joins a comment c to its author a and, for a reply, to the
@@ -575,7 +583,7 @@ func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string
 	}
 	c, err := scanComment(tx.QueryRow(ctx, `WITH c AS (INSERT INTO comment (post_id, author_id, body, parent_id) VALUES ($1, $2, $3, $4)
 			RETURNING id, post_id, parent_id, author_id, body, like_count, created_at)
-		SELECT c.id, c.post_id, c.parent_id, a.id, a.username, a.avatar_url, c.body, c.like_count, false, c.created_at FROM c JOIN account a ON a.id = c.author_id`,
+		SELECT c.id, c.post_id, c.parent_id, a.id, a.username, a.avatar_url, c.body, c.like_count, false, c.created_at, app_press_verified(a.id), app_buyer_verified(a.id) FROM c JOIN account a ON a.id = c.author_id`,
 		postID, authorID, body, parentID))
 	if err != nil {
 		return nil, err
@@ -722,9 +730,9 @@ func SearchDesigners(ctx context.Context, tx pgx.Tx, viewerID, q string, offset,
 func PublicAccount(ctx context.Context, tx pgx.Tx, username string) (id string, acc model.ProfileAccount, err error) {
 	var location []byte
 	err = tx.QueryRow(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, a.bio, a.profile_location,
-			(SELECT count(*) FROM follow f WHERE f.follower_id = a.id)
+			(SELECT count(*) FROM follow f WHERE f.follower_id = a.id), app_press_verified(a.id), app_buyer_verified(a.id)
 		FROM account a WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username).
-		Scan(&id, &acc.Username, &acc.DisplayName, &acc.AvatarURL, &acc.Bio, &location, &acc.FollowingCount)
+		Scan(&id, &acc.Username, &acc.DisplayName, &acc.AvatarURL, &acc.Bio, &location, &acc.FollowingCount, &acc.PressVerified, &acc.BuyerVerified)
 	if len(location) > 0 {
 		acc.Location = &model.Location{}
 		_ = json.Unmarshal(location, acc.Location)

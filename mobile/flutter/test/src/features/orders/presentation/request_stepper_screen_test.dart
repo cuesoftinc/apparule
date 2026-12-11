@@ -6,6 +6,7 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
+import 'package:apparule/src/features/orders/data/request_draft_store.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
@@ -19,7 +20,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/notched.dart';
+import '../../../../helpers/in_memory_persistence.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// C5 over the seeded fakes: the vault snapshot picker (C6/C7
@@ -34,6 +35,8 @@ void main() {
     WidgetTester tester, {
     MeasurementRepositoryFake? measurementRepository,
     OrderRepositoryFake? orderRepository,
+    InMemoryPersistenceService? persistence,
+    String postId = 'post-adaora-ivory-mermaid',
   }) async {
     disableTestAnimations(tester);
     tester.view.physicalSize = const Size(390, 1800);
@@ -47,10 +50,9 @@ void main() {
       ),
       orderRepository: orders,
       measurementRepository: measurementRepository,
+      persistenceService: persistence,
     );
-    routerOf(
-      tester,
-    ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
+    routerOf(tester).go(RequestRoute(postId: postId).location);
     await tester.pumpAndSettle();
     return orders;
   }
@@ -302,12 +304,112 @@ void main() {
     expect(find.text('38.0 in'), findsOneWidget);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToStepper(tester);
-    await expectContentClearOfTopInsets(tester);
+  group('the request draft survives the app being killed (#389)', () {
+    RequestDraft draft({
+      String postId = 'post-adaora-ivory-mermaid',
+      String? sessionId = 'sess-recent-scan',
+      int step = 1,
+    }) => RequestDraft(
+      postId: postId,
+      idempotencyKey: 'key-from-before-the-kill',
+      sessionId: sessionId,
+      step: step,
+      notes: 'Slightly longer sleeves, please',
+      delivery: const DeliveryAddress(
+        recipientName: 'Temitope Adeyemi',
+        phone: '+2348012345678',
+        line1: '14 Adeola Odeku St',
+        city: 'Lagos',
+        state: 'Lagos',
+        country: 'Nigeria',
+        postalCode: '101241',
+      ),
+    );
+
+    testWidgets('a draft reopens on its step with the typed notes and the '
+        'same key, and the order sends under it', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(persistence).write(draft());
+      final orders = await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('New Request · 2 of 3'), findsOneWidget);
+      expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit Request'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Request Sent'), findsOneWidget);
+      expect(orders.requestKeys, <String?>['key-from-before-the-kill']);
+      // The order exists: the draft is gone.
+      expect(persistence.requestDraft, isNull);
+    });
+
+    testWidgets('typing is kept on the phone under one key', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await bootToStepper(tester, persistence: persistence);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Hem to the knee');
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      final saved = await RequestDraftStore(persistence).read();
+      expect(saved?.postId, 'post-adaora-ivory-mermaid');
+      expect(saved?.step, 1);
+      expect(saved?.notes, 'Hem to the knee');
+      expect(saved?.sessionId, isNotNull);
+      expect(saved?.idempotencyKey, isNotEmpty);
+    });
+
+    testWidgets('a draft for another look is left alone', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(
+        persistence,
+      ).write(draft(postId: 'post-another-look'));
+      await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('New Request · 1 of 3'), findsOneWidget);
+      expect(find.text('Slightly longer sleeves, please'), findsNothing);
+    });
+
+    testWidgets('a deleted session returns to the picker with the newest '
+        'preselected, and the notes stay', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(
+        persistence,
+      ).write(draft(sessionId: 'sess-deleted', step: 2));
+      await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('New Request · 1 of 3'), findsOneWidget);
+      expect(buttonEnabled(tester, 'Continue'), isTrue);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
+    });
+
+    testWidgets('a look that is gone shows the load error and drops the '
+        'draft', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(persistence).write(draft(postId: 'post-removed'));
+      await bootToStepper(
+        tester,
+        persistence: persistence,
+        postId: 'post-removed',
+      );
+
+      expect(find.text('We couldn’t load this. Try again.'), findsOneWidget);
+      expect(persistence.requestDraft, isNull);
+    });
+
+    testWidgets('a draft that cannot be read is no draft', (tester) async {
+      final persistence = InMemoryPersistenceService()
+        ..requestDraft = '{not json';
+      await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('New Request · 1 of 3'), findsOneWidget);
+    });
   });
 }
 

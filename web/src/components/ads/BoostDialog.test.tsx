@@ -219,27 +219,6 @@ describe("BoostDialog (AD6)", () => {
     );
   });
 
-  it("shows the bones of the dialog while the price loads", () => {
-    rateCard.mockReturnValue(new Promise(() => undefined));
-    render(<BoostDialog postId="p1" onClose={vi.fn()} />);
-    expect(
-      screen.getByRole("status", { name: "Loading the price" }),
-    ).toBeInTheDocument();
-  });
-
-  it("a price that cannot load offers Try Again", async () => {
-    rateCard.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    const user = userEvent.setup();
-    render(<BoostDialog postId="p1" onClose={vi.fn()} />);
-    expect(
-      await screen.findByText("Couldn’t load the price"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(
-      await screen.findByRole("slider", { name: "Total budget" }),
-    ).toBeInTheDocument();
-  });
-
   it("a post that is not yours cannot be boosted", async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();

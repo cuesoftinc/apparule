@@ -6,7 +6,7 @@
 // expand/collapse (base 200ms).
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import { createContext, useContext, useState, type ReactNode } from "react";
 
 const FAQGroupContext = createContext<{

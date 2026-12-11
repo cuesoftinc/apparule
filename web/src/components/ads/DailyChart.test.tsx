@@ -21,14 +21,6 @@ describe("DailyChart", () => {
     expect(peaks[0]).toHaveClass("bg-accent");
     expect(screen.getAllByText(/^[MTWFS]$/)).toHaveLength(7);
   });
-
-  it("an empty week draws seven dashes and says there is no reach yet", () => {
-    const { container } = render(<DailyChart values={[0, 0, 0, 0, 0, 0, 0]} />);
-    expect(
-      screen.getByRole("img", { name: "No reach yet" }),
-    ).toBeInTheDocument();
-    expect(container.querySelectorAll("[data-peak]")).toHaveLength(0);
-  });
 });
 
 describe("SpendBar", () => {

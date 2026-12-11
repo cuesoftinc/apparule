@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -17,7 +18,8 @@ enum AppHeaderStyle {
   largeTitle,
   inline,
 
-  /// Home: a plus, the wordmark centred, the bell with its unread dot.
+  /// Home: the wordmark at the left, then the plus, the bell with its unread
+  /// dot and Messages at the right.
   home,
 
   /// Reels: a plus, the Reels / Following tabs, a filter; on media.
@@ -49,7 +51,7 @@ class AppHeader extends StatelessWidget {
     this.backLabel,
     this.trailing,
     this.trailingWidth = 80,
-    this.sideSlot = 44,
+    this.sideSlot = AppLayoutTokens.touchTarget,
     this.platform,
     this.leading,
     this.center,
@@ -84,7 +86,7 @@ class AppHeader extends StatelessWidget {
   final double trailingWidth;
 
   /// Home, Reels and Profile: the width of each side slot. Home asks for two
-  /// 44 px controls on the right (heart, messages) and keeps the wordmark
+  /// 48 px controls on the right (heart, messages) and keeps the wordmark
   /// centred by giving the left slot the same width.
   final double sideSlot;
   final AppPlatform? platform;
@@ -165,6 +167,7 @@ class AppHeader extends StatelessWidget {
         : AppIconButton(
             icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
             plain: true,
+            size: AppIconButtonSize.l,
             iconColor: ink,
             onPressed: onBack,
             semanticLabel: backLabel!,
@@ -226,22 +229,37 @@ class AppHeader extends StatelessWidget {
     // 8 px (483:2602, 636:4418); Profile adds 4 px above and below around a
     // 44 px (iOS) or 48 px (Android) row.
     final profile = style == AppHeaderStyle.profile;
-    final rowHeight = profile && !ios ? 48.0 : 44.0;
+    const rowHeight = AppLayoutTokens.topBarHeight;
+    // Home: the logo at the left, every action grouped at the right.
     final bar = SizedBox(
       height: rowHeight,
-      child: Row(
-        children: <Widget>[
-          SizedBox(width: sideSlot, child: lead),
-          Expanded(child: Center(child: mid)),
-          SizedBox(
-            width: sideSlot,
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: trailing,
+      child: style == AppHeaderStyle.home
+          ? Row(
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s12,
+                  ),
+                  child: mid,
+                ),
+                const Spacer(),
+                ?lead,
+                ?trailing,
+              ],
+            )
+          : Row(
+              children: <Widget>[
+                SizedBox(width: sideSlot, child: lead),
+                Expanded(child: Center(child: mid)),
+                SizedBox(
+                  width: sideSlot,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: trailing,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -311,7 +329,7 @@ extension on AppHeader {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final ios = resolved.isIos;
-    final slotHeight = ios ? 44.0 : 48.0;
+    const slotHeight = AppLayoutTokens.topBarHeight;
     final fullSlot = trailingWidth > 80 ? trailingWidth : 80.0;
     final inset = ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12;
     final titleText = Text(
@@ -397,7 +415,7 @@ double _paneSlot(
   return fit >= slot ? slot : (fit < floor ? floor : fit);
 }
 
-/// The Figma header `Action` (48:1116): accent text in a 40 px tall control.
+/// The Figma header `Action` (48:1116): accent text in a 44 px tall control.
 /// iOS is Button style bold 15; Android is Body Strong 14.
 class AppHeaderAction extends StatelessWidget {
   const AppHeaderAction({
@@ -425,7 +443,7 @@ class AppHeaderAction extends StatelessWidget {
       builder: (context, state) => appDim(
         state,
         SizedBox(
-          height: 40,
+          height: 44,
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[

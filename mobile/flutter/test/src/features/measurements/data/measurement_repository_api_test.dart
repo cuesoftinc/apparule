@@ -18,6 +18,7 @@ Map<String, dynamic> _session({
   String status = 'pending_save',
   List<Map<String, dynamic>>? measurements,
   Map<String, dynamic>? qc,
+  Map<String, dynamic>? pipelineMeta,
   String? errorCode,
 }) => {
   'id': id,
@@ -37,6 +38,7 @@ Map<String, dynamic> _session({
         },
       ],
   'qc': ?qc,
+  'pipeline_meta': ?pipelineMeta,
   'error_code': ?errorCode,
 };
 
@@ -194,6 +196,33 @@ void main() {
   );
 
   test(
+    'a manual entry sends the height and weight typed with it (R130)',
+    () async {
+      await build().saveManualEntry(
+        <String, double>{'waist': 70, 'bust': 90},
+        heightCm: 168,
+        weightKg: 62.5,
+      );
+      expect(jsonDecode(api.requests.first.body), {
+        'method': 'manual',
+        'measurements': [
+          {'name': 'waist', 'value_cm': 70.0},
+          {'name': 'bust', 'value_cm': 90.0},
+        ],
+        'input_height_cm': 168.0,
+        'input_weight_kg': 62.5,
+      });
+      await build().saveManualEntry(<String, double>{'waist': 70});
+      expect(jsonDecode(api.requests.last.body), {
+        'method': 'manual',
+        'measurements': [
+          {'name': 'waist', 'value_cm': 70.0},
+        ],
+      });
+    },
+  );
+
+  test(
     'a given weight rides the create call and an empty one does not',
     () async {
       final session = await build().submitCapture(
@@ -210,6 +239,30 @@ void main() {
       });
     },
   );
+
+  test('the height flag is read from pipeline_meta.qc', () async {
+    sessionReads = [
+      _session(
+        pipelineMeta: {
+          'qc': {'thresholds_version': '1', 'height_suspect': true},
+        },
+      ),
+    ];
+    final flagged = await submit();
+    expect(flagged.heightSuspect, isTrue);
+
+    sessionReads = [
+      _session(
+        pipelineMeta: {
+          'qc': {'thresholds_version': '1', 'height_suspect': false},
+        },
+      ),
+    ];
+    expect((await submit()).heightSuspect, isFalse);
+
+    sessionReads = [_session()];
+    expect((await submit()).heightSuspect, isFalse);
+  });
 
   test('a relative ticket url resolves against the API origin', () async {
     api = StubAdapter((options, body) {
@@ -517,6 +570,20 @@ void main() {
             (e) => e.problem,
             'problem',
             CaptureProblem.uploadsOff,
+          ),
+        ),
+      );
+    });
+
+    test('a camera capture refused for the Privacy switch says so', () async {
+      createError = _error('ai_processing_off', <String, dynamic>{});
+      await expectLater(
+        submit(),
+        throwsA(
+          isA<CaptureUnavailableException>().having(
+            (e) => e.problem,
+            'problem',
+            CaptureProblem.photoProcessingOff,
           ),
         ),
       );

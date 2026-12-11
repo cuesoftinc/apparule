@@ -10,7 +10,7 @@ from telemetry import configure
 def main() -> None:
     settings = get_settings()
     configure(settings.log_level, "apparule-api-commerce")
-    uvicorn.run("app.main:app", host="0.0.0.0", port=settings.port, log_config=None, access_log=False)
+    uvicorn.run("app.main:asgi", host="0.0.0.0", port=settings.port, log_config=None, access_log=False)
 
 
 if __name__ == "__main__":

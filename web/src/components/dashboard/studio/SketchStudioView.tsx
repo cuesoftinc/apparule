@@ -11,7 +11,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState } from "react";
 import { blobSrc } from "@/lib/blob-url";
 import clsx from "clsx";
-import { Undo2 } from "lucide-react";
+import { Undo2 } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useSketches } from "@/controllers/use-sketches";
 import { useOwnLooks } from "@/controllers/use-own-looks";

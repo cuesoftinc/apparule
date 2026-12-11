@@ -22,6 +22,15 @@ def payout_reference(request_id: str) -> str:
     return "po_" + request_id.replace("-", "")
 
 
+_ACCOUNT_REFUSED = ("invalid", "not found", "could not", "cannot find", "closed", "inactive", "deactivated", "does not exist")
+
+
+def _account_refused(message: str) -> bool:
+    """Paystack refused the transfer because it no longer accepts the payout account."""
+    text = message.lower()
+    return ("recipient" in text or "account" in text) and any(hint in text for hint in _ACCOUNT_REFUSED)
+
+
 def _shipping(msg: dict, currency: str) -> int:
     """The part of the charge that paid shipping (R48); the fee and the payout are worked on the rest."""
     ship = msg.get("shipping")
@@ -162,7 +171,7 @@ class Movements:
         except PaystackError as exc:
             # A duplicate reference means this payout already went out.
             if "duplicate" not in str(exc).lower():
-                return failed("provider_refused")
+                return failed("account_invalid" if _account_refused(str(exc)) else "provider_refused")
             transfer = {"transfer_code": payout_reference(request_id)}
         except PaystackUnavailable:
             return failed("provider_error")

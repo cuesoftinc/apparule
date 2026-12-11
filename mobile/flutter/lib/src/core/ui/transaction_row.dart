@@ -1,18 +1,18 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/utils/money.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The `TransactionRow` kind axis: payout, escrow held, fee line (10%). The
 /// glyph and label ride the enum.
 enum TransactionKind {
-  payout(LucideIcons.creditCard),
-  escrowHeld(LucideIcons.shieldCheck),
-  escrowFrozen(LucideIcons.shieldAlert),
-  refund(LucideIcons.undo2),
-  feeLine(LucideIcons.info);
+  payout(AppIcons.creditCard),
+  escrowHeld(AppIcons.shieldCheck),
+  escrowFrozen(AppIcons.shieldAlert),
+  refund(AppIcons.undo),
+  feeLine(AppIcons.info);
 
   const TransactionKind(this.icon);
 

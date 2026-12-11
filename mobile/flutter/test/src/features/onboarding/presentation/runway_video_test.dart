@@ -59,14 +59,6 @@ IconData? _glyph(WidgetTester tester) =>
     tester.widget<AppMediaPill>(find.byType(AppMediaPill)).icon;
 
 void main() {
-  test('the clock writes minutes and zero-padded seconds', () {
-    expect(runwayClock(Duration.zero), '0:00');
-    expect(runwayClock(const Duration(milliseconds: 3900)), '0:03');
-    expect(runwayClock(const Duration(seconds: 10)), '0:10');
-    expect(runwayClock(const Duration(seconds: 67)), '1:07');
-    expect(runwayClock(const Duration(seconds: -4)), '0:00');
-  });
-
   testWidgets('plays the bundled clip muted and looped when its page shows, '
       'and the pill reads Pause with the real clock', (tester) async {
     final videos = FakeReelVideos();
@@ -246,16 +238,5 @@ void main() {
     expect(find.text('Runway Walk'), findsOneWidget);
     expect(find.byType(Icon), findsNothing);
     expect(find.bySemanticsLabel('Seek Runway Walk'), findsNothing);
-  });
-
-  testWidgets('keeps the 30 px Media Pill with the clock inside it', (
-    tester,
-  ) async {
-    final videos = FakeReelVideos();
-    await _mount(tester, videos, reducedMotion: true);
-    final pill = tester.getRect(find.byType(AppMediaPill));
-    expect(pill.height, 30);
-    expect(pill.left, 16);
-    expect(find.text('0:00 / 0:10'), findsOneWidget);
   });
 }

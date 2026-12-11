@@ -5,16 +5,17 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/comment_composer.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
-import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -25,13 +26,13 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens the comments of a post: the full-height route on a phone, and from
@@ -115,7 +116,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     final height = card
         ? math.min<double>(553, media.size.height - keyboard - 2 * 32)
         : math.min(
-            581 + inset,
+            640 + inset,
             media.size.height -
                 keyboard -
                 media.padding.top -
@@ -174,7 +175,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                               height: card
                                   ? 1
                                   : ios
-                                  ? 29
+                                  ? 32
                                   : 48,
                               child: card
                                   ? null
@@ -200,10 +201,10 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                                     ),
                             ),
                             Container(
-                              height: 38,
+                              height: AppLayoutTokens.topBarHeight,
                               alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpaceTokens.s16,
+                                horizontal: AppLayoutTokens.pageMargin,
                               ),
                               child: Text(
                                 l10n.commentsSheetTitle,
@@ -216,9 +217,18 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                         ),
                       ),
                       Expanded(
-                        child: CommentsPanel(
-                          postId: widget.postId,
-                          bottomInset: inset,
+                        child: MediaQuery(
+                          // The sheet already rides above the keyboard and
+                          // ends at the system inset, so the floating
+                          // composer answers to neither again.
+                          data: media.copyWith(
+                            viewInsets: media.viewInsets.copyWith(bottom: 0),
+                            viewPadding: media.viewPadding.copyWith(
+                              bottom: inset > 0 ? media.viewPadding.bottom : 0,
+                            ),
+                            padding: media.padding.copyWith(bottom: 0),
+                          ),
+                          child: CommentsPanel(postId: widget.postId),
                         ),
                       ),
                     ],
@@ -239,7 +249,6 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
 class CommentsPanel extends ConsumerStatefulWidget {
   const CommentsPanel({
     required this.postId,
-    this.bottomInset = 0,
     this.showComposer = true,
     this.inScroll = false,
     super.key,
@@ -250,9 +259,6 @@ class CommentsPanel extends ConsumerStatefulWidget {
   /// Laid out at its own height inside a page that scrolls (a post on an
   /// iPad in portrait): the rows do not scroll on their own.
   final bool inScroll;
-
-  /// Space kept under the composer (the system inset inside a sheet).
-  final double bottomInset;
 
   /// False beside a post on the iPad (the Figma pane has no composer): Reply
   /// and the comments link open the card, which has one.
@@ -356,7 +362,9 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         controller: widget.inScroll ? null : _scroll,
         shrinkWrap: widget.inScroll,
         physics: widget.inScroll ? const NeverScrollableScrollPhysics() : null,
-        padding: EdgeInsets.zero,
+        padding: widget.showComposer
+            ? appScrollPadding(context, EdgeInsets.zero)
+            : EdgeInsets.zero,
         itemCount: comments.length,
         itemBuilder: (context, index) {
           final comment = comments[index];
@@ -376,6 +384,13 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
             replyText: l10n.commentsReply,
             replyLabel: l10n.commentsReplyLabel(comment.author.username),
             profileLabel: l10n.feedViewProfile(comment.author.username),
+            pressVerified: comment.author.pressVerified,
+            buyerVerified: comment.author.buyerVerified,
+            onPressVerified: () => unawaited(
+              PressProfileRoute(
+                username: comment.author.username,
+              ).push<void>(context),
+            ),
             liked: comment.liked,
             likeCount: comment.likeCount > 0
                 ? formatCount(comment.likeCount)
@@ -412,7 +427,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
       AsyncError() => Center(
         child: StateMessage(
           kind: StateMessageKind.error,
-          icon: LucideIcons.circleAlert,
+          icon: AppIcons.alertCircle,
           title: l10n.commentsErrorTitle,
           body: l10n.homeErrorBody,
           actionLabel: l10n.homeTryAgain,
@@ -427,8 +442,6 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
     final state = ref.watch(commentsViewModelProvider(widget.postId));
     final comments = threadComments(state.value ?? const <PostComment>[]);
     final authorUsername = ref
@@ -436,53 +449,42 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         .value
         ?.designer
         .username;
-    final content = _content(context, state, comments, authorUsername);
-    return Column(
-      mainAxisSize: widget.inScroll ? MainAxisSize.min : MainAxisSize.max,
-      children: <Widget>[
-        if (widget.inScroll)
-          Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: comments.isEmpty ? AppSpaceTokens.s32 : 0,
+    final content = Builder(
+      builder: (context) => _content(context, state, comments, authorUsername),
+    );
+    if (!widget.showComposer) {
+      return Column(
+        mainAxisSize: widget.inScroll ? MainAxisSize.min : MainAxisSize.max,
+        children: <Widget>[
+          if (widget.inScroll)
+            Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: comments.isEmpty ? AppSpaceTokens.s32 : 0,
+              ),
+              child: content,
+            )
+          else
+            Expanded(child: content),
+        ],
+      );
+    }
+    return FloatingBarHost(
+      body: content,
+      bar: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppLayoutTokens.itemGap,
+        children: <Widget>[
+          if (_replyTo case final replyTo?)
+            AppComposerReplyChip(
+              label: l10n.commentsReplyingTo(replyTo.author.username),
+              cancelLabel: l10n.commentsCancelReply,
+              onCancel: () => setState(() => _replyTo = null),
             ),
-            child: content,
-          )
-        else
-          Expanded(child: content),
-        if (_replyTo case final replyTo? when widget.showComposer)
-          Container(
-            padding: const EdgeInsetsDirectional.only(
-              start: AppSpaceTokens.s16,
-              end: AppSpaceTokens.s4,
-            ),
-            color: colors.bgGround,
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    l10n.commentsReplyingTo(replyTo.author.username),
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ),
-                AppIconButton(
-                  icon: LucideIcons.x,
-                  plain: true,
-                  size: AppIconButtonSize.s,
-                  semanticLabel: l10n.commentsCancelReply,
-                  onPressed: () => setState(() => _replyTo = null),
-                ),
-              ],
-            ),
-          ),
-        // Figma: the reactions sit above the composer only with a
-        // list of comments (not in Loading, Empty or Error).
-        if (widget.showComposer && state.hasValue && comments.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s16,
-              vertical: AppSpaceTokens.s4,
-            ),
-            child: QuickReactions(
+          // The reactions sit above the composer only with a list of
+          // comments (not in Loading, Empty or Error).
+          if (state.hasValue && comments.isNotEmpty)
+            AppComposerReactions(
               reactions: const <String>[
                 '❤️',
                 '😂',
@@ -493,55 +495,60 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
                 '😢',
                 '🙌',
               ],
-              emojiSize: 20,
-              packed: true,
               onReact: _react,
             ),
-          ),
-        if (widget.showComposer) ...<Widget>[
-          CommentComposer(
+          AppComposer(
             controller: _composer,
             focusNode: _composerFocus,
             hint: l10n.postAddComment,
             sendLabel: l10n.commentsSendLabel,
-            onSend: () => unawaited(_send()),
+            outside: const <Widget>[ViewerComposerAvatar()],
+            sendText: l10n.composerPost,
+            onSend: (_) => unawaited(_send()),
           ),
-          SizedBox(height: widget.bottomInset),
         ],
-      ],
+      ),
     );
   }
 }
 
-/// The Figma `Comment Skeleton` rows: a 44 dp avatar beside two lines, three
-/// of them centred in the list area on a 12 dp gap.
+/// The Figma `Comment Skeleton` rows: a 44 dp avatar beside two lines, five
+/// of them from the top of the list on a 20 dp gap, as the loaded rows sit.
 class _CommentsSkeleton extends StatelessWidget {
   const _CommentsSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    // Clipped, never overflowing, where the panel is shorter than five rows.
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s12,
+        spacing: AppLayoutTokens.blockGap,
         children: <Widget>[
-          for (var i = 0; i < 3; i++)
+          for (var i = 0; i < 5; i++)
             const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayoutTokens.pageMargin,
+              ),
               child: SizedBox(
                 height: 44,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Skeleton(kind: SkeletonKind.avatar),
-                    SizedBox(width: AppSpaceTokens.s12),
+                    SizedBox(width: AppLayoutTokens.itemGap),
                     Expanded(
                       child: SizedBox(
                         height: 32,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Skeleton.block(width: double.infinity, height: 12),
+                            Skeleton.block(
+                              width: double.infinity,
+                              height: 12,
+                            ),
                             SizedBox(height: AppSpaceTokens.s8),
                             Skeleton.block(width: 140, height: 12),
                           ],

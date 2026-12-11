@@ -8,37 +8,12 @@ part of 'api_client.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// The single configured Dio client (mobile-implementation.md §6) — the
-/// auth repository and the `*Remote` repositories share it.
-///
-/// `API_URL` is the origin serving `/api/v1`, injected through
-/// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
-/// `Authorization: Bearer <token>` while a session token is at rest. A 403
-/// for an account that waits for its parent's approval is counted in
-/// [parentConsentRefusalsProvider], so the app can say why.
 
 @ProviderFor(apiClient)
 final apiClientProvider = ApiClientProvider._();
 
-/// The single configured Dio client (mobile-implementation.md §6) — the
-/// auth repository and the `*Remote` repositories share it.
-///
-/// `API_URL` is the origin serving `/api/v1`, injected through
-/// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
-/// `Authorization: Bearer <token>` while a session token is at rest. A 403
-/// for an account that waits for its parent's approval is counted in
-/// [parentConsentRefusalsProvider], so the app can say why.
-
 final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
     with $Provider<Dio> {
-  /// The single configured Dio client (mobile-implementation.md §6) — the
-  /// auth repository and the `*Remote` repositories share it.
-  ///
-  /// `API_URL` is the origin serving `/api/v1`, injected through
-  /// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
-  /// `Authorization: Bearer <token>` while a session token is at rest. A 403
-  /// for an account that waits for its parent's approval is counted in
-  /// [parentConsentRefusalsProvider], so the app can say why.
   ApiClientProvider._()
     : super(
         from: null,
@@ -72,4 +47,4 @@ final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
   }
 }
 
-String _$apiClientHash() => r'c978ada798b8c2e4494d0a6343f31ff3dff2851b';
+String _$apiClientHash() => r'aa8388d50009be7591897596340dfc5496e05180';

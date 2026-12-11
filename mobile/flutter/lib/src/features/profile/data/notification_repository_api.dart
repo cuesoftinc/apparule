@@ -5,12 +5,11 @@ import 'package:dio/dio.dart';
 
 /// The real notifications repository over `/api/v1`:
 ///
-///   `GET /notifications` (paged by `next_cursor`) and
-///   `POST /notifications/read` (every notification, or `{ids}`).
+///   `GET /notifications` (paged by `next_cursor`),
+///   `POST /notifications/read` (every notification, or `{ids}`) and
+///   `DELETE /notifications/{id}` (a cleared row stays gone after a reload).
 ///
-/// The API has no delete: a cleared row is hidden for the session and the
-/// notice stays in the account's history. Kinds the app has no row for
-/// (account notices) are skipped.
+/// Kinds the app has no row for (account notices) are skipped.
 ///
 /// A store build names its store ([store], `X-Apparule-Store`), so the server
 /// words each notice for a build that may not sell promotion.
@@ -24,7 +23,6 @@ class NotificationRepositoryApi implements NotificationRepository {
   static const String _systemActor = 'Apparule';
 
   final Dio _dio;
-  final Set<String> _cleared = <String>{};
 
   @override
   Future<List<AppNotification>> notifications() async {
@@ -41,7 +39,7 @@ class NotificationRepositoryApi implements NotificationRepository {
       final page = response.data!;
       for (final item in page['items'] as List<dynamic>? ?? <dynamic>[]) {
         if (_notification(item as Map<String, dynamic>) case final note?) {
-          if (!_cleared.contains(note.id)) out.add(note);
+          out.add(note);
         }
       }
       cursor = page['next_cursor'] as String?;
@@ -66,7 +64,7 @@ class NotificationRepositoryApi implements NotificationRepository {
 
   @override
   Future<void> remove(String id) async {
-    _cleared.add(id);
+    await _dio.delete<void>('$_path/${Uri.encodeComponent(id)}');
   }
 
   @override
@@ -91,6 +89,13 @@ class NotificationRepositoryApi implements NotificationRepository {
       thumbUrl: json['thumb_url'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       readAt: readAt == null ? null : DateTime.parse(readAt),
+      params: <String, String>{
+        for (final entry
+            in (json['params'] as Map<String, dynamic>? ??
+                    const <String, dynamic>{})
+                .entries)
+          if (entry.value is String) entry.key: entry.value as String,
+      },
     );
   }
 }
