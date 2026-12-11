@@ -41,6 +41,7 @@ void main() {
     expect(controller.hidden, lessThan(1));
     controller.handle(_update(context, pixels: 200, delta: -120));
     expect(controller.hidden, 0);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('at the top of the list the bar is always shown', (tester) async {
@@ -49,6 +50,7 @@ void main() {
     expect(controller.hidden, greaterThan(0));
     controller.handle(_update(context, pixels: 0, delta: 40));
     expect(controller.hidden, 0);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a horizontal scroller never moves the bar', (tester) async {

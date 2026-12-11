@@ -32,7 +32,7 @@ class _Harness extends StatefulWidget {
 }
 
 class _HarnessState extends State<_Harness>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final BarScrollController controller = BarScrollController(vsync: this);
 
   @override

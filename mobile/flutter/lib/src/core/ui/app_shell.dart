@@ -39,7 +39,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final BarScrollController _scroll = BarScrollController(vsync: this);
 
   @override
