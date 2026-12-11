@@ -58,10 +58,22 @@ func TestARequestNeedsOneOfTheCallersOwnCompleteSessions(t *testing.T) {
 			VALUES ($1, $2, 'mediapipe_2d_v2', 'processing', 'women') RETURNING id`, r.customer.WorkspaceID, r.customer.SelfCustomerID).Scan(&unfinished)
 	})
 
+	var clientsOwn string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		var client string
+		if err := tx.QueryRow(ctx, `INSERT INTO customer (workspace_id, kind, display_name) VALUES ($1, 'client', 'A client') RETURNING id`,
+			r.customer.WorkspaceID).Scan(&client); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, status, template)
+			VALUES ($1, $2, 'mediapipe_2d_v2', 'complete', 'women') RETURNING id`, r.customer.WorkspaceID, client).Scan(&clientsOwn)
+	})
+
 	for name, id := range map[string]string{
-		"a session nobody has":    "00000000-0000-4000-8000-000000000000",
-		"another customer's":      theirs.ID,
-		"a scan still processing": unfinished,
+		"a session nobody has":                     "00000000-0000-4000-8000-000000000000",
+		"another customer's":                       theirs.ID,
+		"a client's in the caller's own workspace": clientsOwn,
+		"a scan still processing":                  unfinished,
 	} {
 		in.SessionID = id
 		_, err := e.s.CreateRequest(ctx, r.customer, r.post, in)
