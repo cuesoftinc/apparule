@@ -1276,8 +1276,8 @@ class _ComposerState extends ConsumerState<_Composer> {
                   ),
                 ),
                 PositionedDirectional(
-                  top: -6,
-                  start: 46,
+                  top: 0,
+                  end: 0,
                   child: AppIconButton(
                     icon: AppIcons.close,
                     size: AppIconButtonSize.s,

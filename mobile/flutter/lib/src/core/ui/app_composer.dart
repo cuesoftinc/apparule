@@ -141,42 +141,49 @@ class _AppComposerState extends State<AppComposer> {
                     else
                       for (final item in widget.leading) _Slot(child: item),
                     Expanded(
-                      child: Container(
+                      child: ConstrainedBox(
                         constraints: const BoxConstraints(
                           minHeight: AppLayoutTokens.composerHeight,
                         ),
-                        alignment: AlignmentDirectional.centerStart,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpaceTokens.s8,
-                          vertical: AppSpaceTokens.s14,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpaceTokens.s8,
+                            vertical: AppSpaceTokens.s14,
+                          ),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            heightFactor: 1,
+                            child: sent
+                                ? Text(
+                                    widget.sentLabel ?? '',
+                                    style: type.body.copyWith(color: soft),
+                                  )
+                                : TextField(
+                                    controller: widget.controller,
+                                    focusNode: widget.focusNode,
+                                    enabled: !disabled,
+                                    onChanged: widget.onChanged,
+                                    minLines: 1,
+                                    maxLines: AppLayoutTokens.composerMaxLines,
+                                    textInputAction: TextInputAction.send,
+                                    onSubmitted: (_) => _send(),
+                                    style: type.body.copyWith(color: text),
+                                    cursorColor: media
+                                        ? colors.textOnMedia
+                                        : colors.accentDefault,
+                                    decoration: InputDecoration(
+                                      isCollapsed: true,
+                                      border: InputBorder.none,
+                                      hintText: disabled
+                                          ? (widget.disabledHint ?? widget.hint)
+                                          : widget.hint,
+                                      hintStyle: type.body.copyWith(
+                                        color: soft,
+                                      ),
+                                    ),
+                                  ),
+                          ),
                         ),
-                        child: sent
-                            ? Text(
-                                widget.sentLabel ?? '',
-                                style: type.body.copyWith(color: soft),
-                              )
-                            : TextField(
-                                controller: widget.controller,
-                                focusNode: widget.focusNode,
-                                enabled: !disabled,
-                                onChanged: widget.onChanged,
-                                minLines: 1,
-                                maxLines: AppLayoutTokens.composerMaxLines,
-                                textInputAction: TextInputAction.send,
-                                onSubmitted: (_) => _send(),
-                                style: type.body.copyWith(color: text),
-                                cursorColor: media
-                                    ? colors.textOnMedia
-                                    : colors.accentDefault,
-                                decoration: InputDecoration(
-                                  isCollapsed: true,
-                                  border: InputBorder.none,
-                                  hintText: disabled
-                                      ? (widget.disabledHint ?? widget.hint)
-                                      : widget.hint,
-                                  hintStyle: type.body.copyWith(color: soft),
-                                ),
-                              ),
                       ),
                     ),
                     for (final item in widget.trailing) _Slot(child: item),

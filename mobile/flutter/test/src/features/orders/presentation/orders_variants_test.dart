@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -6,7 +7,6 @@ import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
-import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
@@ -99,8 +99,8 @@ void main() {
         );
         expect(find.text('Measurement Snapshot'), findsOneWidget);
         expect(find.text('Something Wrong?'), findsOneWidget);
-        expect(find.byType(AppTextField), findsOneWidget);
-        expect(find.bySemanticsLabel('Send message'), findsOneWidget);
+        expect(find.byType(AppComposer), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
         expectCleanFrame(tester);
       });
 
