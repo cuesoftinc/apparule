@@ -59,9 +59,13 @@ func main() {
 	}
 }
 
-// prepareStore readies the database before the server takes traffic: it
-// applies the migrations, then refuses a review address another account holds.
+// prepareStore readies the database before the server takes traffic: it waits
+// for the database to answer (a full or slow shared database is retried inside
+// the startup window), applies the migrations, then refuses a review address another account holds.
 func prepareStore(ctx context.Context, db *repository.DB, a config.Auth) error {
+	if err := db.WaitReachable(ctx, repository.StartupConnect); err != nil {
+		return err
+	}
 	if err := migrations.Apply(ctx, db.Pool); err != nil {
 		return err
 	}
