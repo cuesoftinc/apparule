@@ -111,37 +111,43 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
       onBack: () {
         if (!_deleting) Navigator.of(context).pop();
       },
-      body: SingleChildScrollView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s12,
-          ),
-        ),
-        // An iPad window: the lead and the field at the readable width,
-        // from the page's start (Figma 1005:16034).
-        child: Align(
-          alignment: AlignmentDirectional.topStart,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: wide ? AdaptiveMetrics.readableWidth : double.infinity,
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s12,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpaceTokens.s12,
-              children: <Widget>[
-                Text(
-                  l10n.deleteConfirmLead,
-                  style: typography.body.copyWith(color: colors.textSecondary),
-                ),
-                ...form,
-                // An iPad window: the buttons directly under the field,
-                // Delete My Account first, as Delete Account (1005:15781).
-                if (wide) youInlineActions(actions),
-              ],
+          ),
+          // An iPad window: the lead and the field at the readable width,
+          // from the page's start (Figma 1005:16034).
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: wide
+                    ? AdaptiveMetrics.readableWidth
+                    : double.infinity,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  Text(
+                    l10n.deleteConfirmLead,
+                    style: typography.body.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  ...form,
+                  // An iPad window: the buttons directly under the field,
+                  // Delete My Account first, as Delete Account (1005:15781).
+                  if (wide) youInlineActions(actions),
+                ],
+              ),
             ),
           ),
         ),

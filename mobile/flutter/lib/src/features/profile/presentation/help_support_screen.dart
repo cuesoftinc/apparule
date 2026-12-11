@@ -35,35 +35,37 @@ class HelpSupportScreen extends StatelessWidget {
           const SettingsRoute().go(context);
         }
       },
-      body: ListView(
-        padding: appScrollPadding(context, EdgeInsets.zero),
-        children: <Widget>[
-          AppSectionHead(l10n.helpGuideSection),
-          AppFlatRow(
-            icon: AppIcons.ruler,
-            title: l10n.helpGuideRow,
-            detail: l10n.helpGuideRowMeta,
-            onPressed: () => const CaptureGuideRoute().push<void>(context),
-          ),
-          AppSectionHead(l10n.helpSupportSection),
-          AppFlatRow(
-            icon: AppIcons.mail,
-            title: l10n.helpContactRow,
-            detail: l10n.helpContactRowMeta,
-            onPressed: () => open(kSupportUrl),
-          ),
-          AppSectionHead(l10n.helpLegalSection),
-          AppFlatRow(
-            icon: AppIcons.link,
-            title: l10n.helpTermsRow,
-            onPressed: () => open(kTermsUrl),
-          ),
-          AppFlatRow(
-            icon: AppIcons.lock,
-            title: l10n.helpPrivacyRow,
-            onPressed: () => open(kPrivacyUrl),
-          ),
-        ],
+      body: Builder(
+        builder: (context) => ListView(
+          padding: appScrollPadding(context, EdgeInsets.zero),
+          children: <Widget>[
+            AppSectionHead(l10n.helpGuideSection),
+            AppFlatRow(
+              icon: AppIcons.ruler,
+              title: l10n.helpGuideRow,
+              detail: l10n.helpGuideRowMeta,
+              onPressed: () => const CaptureGuideRoute().push<void>(context),
+            ),
+            AppSectionHead(l10n.helpSupportSection),
+            AppFlatRow(
+              icon: AppIcons.mail,
+              title: l10n.helpContactRow,
+              detail: l10n.helpContactRowMeta,
+              onPressed: () => open(kSupportUrl),
+            ),
+            AppSectionHead(l10n.helpLegalSection),
+            AppFlatRow(
+              icon: AppIcons.link,
+              title: l10n.helpTermsRow,
+              onPressed: () => open(kTermsUrl),
+            ),
+            AppFlatRow(
+              icon: AppIcons.lock,
+              title: l10n.helpPrivacyRow,
+              onPressed: () => open(kPrivacyUrl),
+            ),
+          ],
+        ),
       ),
     );
   }

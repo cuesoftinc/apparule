@@ -32,31 +32,33 @@ class EventInviteInboxScreen extends ConsumerWidget {
     final invites = ref.watch(myInvitesProvider);
     return LivePage(
       title: l10n.inviteInboxTitle,
-      body: switch (invites) {
-        AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-          icon: AppIcons.calendar,
-          title: l10n.inviteInboxEmptyTitle,
-          body: l10n.inviteInboxEmptyBody,
-          actionLabel: l10n.inviteInboxEmptyAction,
-          onAction: () => unawaited(const EventsRoute().push<void>(context)),
-        ),
-        AsyncValue(:final value?) => ListView(
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      body: Builder(
+        builder: (context) => switch (invites) {
+          AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
+            icon: AppIcons.calendar,
+            title: l10n.inviteInboxEmptyTitle,
+            body: l10n.inviteInboxEmptyBody,
+            actionLabel: l10n.inviteInboxEmptyAction,
+            onAction: () => unawaited(const EventsRoute().push<void>(context)),
           ),
-          children: <Widget>[
-            ...eventRowsLayout(context, <Widget>[
-              for (final i in value) InviteCard(invite: i),
-            ], grid: eventGrid(context)),
-          ],
-        ),
-        AsyncError() => LiveLoadFailed(
-          title: l10n.eventsErrorTitle,
-          onRetry: () => ref.invalidate(myInvitesProvider),
-        ),
-        _ => const _InboxSkeleton(),
-      },
+          AsyncValue(:final value?) => ListView(
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+            ),
+            children: <Widget>[
+              ...eventRowsLayout(context, <Widget>[
+                for (final i in value) InviteCard(invite: i),
+              ], grid: eventGrid(context)),
+            ],
+          ),
+          AsyncError() => LiveLoadFailed(
+            title: l10n.eventsErrorTitle,
+            onRetry: () => ref.invalidate(myInvitesProvider),
+          ),
+          _ => const _InboxSkeleton(),
+        },
+      ),
     );
   }
 }

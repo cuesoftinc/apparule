@@ -233,109 +233,111 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
           onPressed: _saving ? null : _save,
         ),
       ],
-      body: ListView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            0,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s24,
+      body: Builder(
+        builder: (context) => ListView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              0,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s24,
+            ),
           ),
-        ),
-        children: <Widget>[
-          if (!(ref.watch(signedInViewerProvider).value?.isAdult ?? true))
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-              child: Text(
-                l10n.modelMinorNote,
-                style: context.appType.caption.copyWith(
-                  color: context.appColors.textSecondary,
+          children: <Widget>[
+            if (!(ref.watch(signedInViewerProvider).value?.isAdult ?? true))
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+                child: Text(
+                  l10n.modelMinorNote,
+                  style: context.appType.caption.copyWith(
+                    color: context.appColors.textSecondary,
+                  ),
                 ),
               ),
+            AppTextField(
+              label: l10n.modelHeadline,
+              controller: _headline,
+              hintText: l10n.modelHeadlineHint,
+              maxLength: 80,
+              enabled: !_saving,
             ),
-          AppTextField(
-            label: l10n.modelHeadline,
-            controller: _headline,
-            hintText: l10n.modelHeadlineHint,
-            maxLength: 80,
-            enabled: !_saving,
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          AppTextField(
-            label: l10n.modelBio,
-            controller: _bio,
-            minLines: 3,
-            maxLines: 6,
-            maxLength: 500,
-            enabled: !_saving,
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          AppTextField(
-            label: l10n.modelCity,
-            controller: _city,
-            enabled: !_saving,
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          number(l10n.modelHeightField, _height, error: _heightError),
-          const SizedBox(height: AppSpaceTokens.s12),
-          number(l10n.modelBustField, _bust),
-          const SizedBox(height: AppSpaceTokens.s12),
-          number(l10n.modelWaistField, _waist),
-          const SizedBox(height: AppSpaceTokens.s12),
-          number(l10n.modelHipField, _hip),
-          const SizedBox(height: AppSpaceTokens.s12),
-          number(l10n.modelShoeField, _shoe),
-          const SizedBox(height: AppSpaceTokens.s12),
-          AppTextField(
-            label: l10n.modelDressField,
-            controller: _dress,
-            enabled: !_saving,
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          AppTextField(
-            label: l10n.modelRateNote,
-            controller: _rateNote,
-            hintText: l10n.modelRateNoteHint,
-            maxLines: 3,
-            enabled: !_saving,
-          ),
-          AppFlatRow.toggle(
-            icon: AppIcons.calendar,
-            title: l10n.modelBookable,
-            detail: l10n.modelBookableMeta,
-            value: _bookable,
-            onChanged: _saving ? null : (v) => setState(() => _bookable = v),
-          ),
-          AppSectionHead(
-            l10n.modelPortfolio,
-            actionLabel: l10n.modelPortfolioAdd,
-            onAction: () => unawaited(_add()),
-          ),
-          if (_portfolio.isEmpty)
-            Text(
-              l10n.modelPortfolioEmpty,
-              style: context.appType.body.copyWith(
-                color: context.appColors.textSecondary,
+            const SizedBox(height: AppSpaceTokens.s12),
+            AppTextField(
+              label: l10n.modelBio,
+              controller: _bio,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 500,
+              enabled: !_saving,
+            ),
+            const SizedBox(height: AppSpaceTokens.s12),
+            AppTextField(
+              label: l10n.modelCity,
+              controller: _city,
+              enabled: !_saving,
+            ),
+            const SizedBox(height: AppSpaceTokens.s12),
+            number(l10n.modelHeightField, _height, error: _heightError),
+            const SizedBox(height: AppSpaceTokens.s12),
+            number(l10n.modelBustField, _bust),
+            const SizedBox(height: AppSpaceTokens.s12),
+            number(l10n.modelWaistField, _waist),
+            const SizedBox(height: AppSpaceTokens.s12),
+            number(l10n.modelHipField, _hip),
+            const SizedBox(height: AppSpaceTokens.s12),
+            number(l10n.modelShoeField, _shoe),
+            const SizedBox(height: AppSpaceTokens.s12),
+            AppTextField(
+              label: l10n.modelDressField,
+              controller: _dress,
+              enabled: !_saving,
+            ),
+            const SizedBox(height: AppSpaceTokens.s12),
+            AppTextField(
+              label: l10n.modelRateNote,
+              controller: _rateNote,
+              hintText: l10n.modelRateNoteHint,
+              maxLines: 3,
+              enabled: !_saving,
+            ),
+            AppFlatRow.toggle(
+              icon: AppIcons.calendar,
+              title: l10n.modelBookable,
+              detail: l10n.modelBookableMeta,
+              value: _bookable,
+              onChanged: _saving ? null : (v) => setState(() => _bookable = v),
+            ),
+            AppSectionHead(
+              l10n.modelPortfolio,
+              actionLabel: l10n.modelPortfolioAdd,
+              onAction: () => unawaited(_add()),
+            ),
+            if (_portfolio.isEmpty)
+              Text(
+                l10n.modelPortfolioEmpty,
+                style: context.appType.body.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              )
+            else
+              ModelTiles(
+                shrinkWrap: true,
+                tiles: <ModelTileData>[
+                  for (final item in _portfolio)
+                    ModelTileData(
+                      title: item.title,
+                      meta: item.kind == PortfolioKind.walk
+                          ? l10n.modelPortfolioKindWalk
+                          : l10n.modelPortfolioKindShoot,
+                      imageUrl: item.mediaUrl,
+                      onRemove: () => unawaited(_remove(item)),
+                      removeLabel: l10n.modelPortfolioRemoveLabel(item.title),
+                    ),
+                ],
               ),
-            )
-          else
-            ModelTiles(
-              shrinkWrap: true,
-              tiles: <ModelTileData>[
-                for (final item in _portfolio)
-                  ModelTileData(
-                    title: item.title,
-                    meta: item.kind == PortfolioKind.walk
-                        ? l10n.modelPortfolioKindWalk
-                        : l10n.modelPortfolioKindShoot,
-                    imageUrl: item.mediaUrl,
-                    onRemove: () => unawaited(_remove(item)),
-                    removeLabel: l10n.modelPortfolioRemoveLabel(item.title),
-                  ),
-              ],
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

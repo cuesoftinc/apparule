@@ -214,40 +214,44 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       backLabel: l10n.storyBackLabel,
       onBack: _back,
       actions: <Widget>[action],
-      body: SingleChildScrollView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s40,
-            AppSpaceTokens.s16,
-            0,
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s40,
+              AppSpaceTokens.s16,
+              0,
+            ),
           ),
-        ),
-        child: Column(
-          children: <Widget>[
-            Center(
-              child: clipOnly
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(context.appRadii.sm),
-                      child: SizedBox(
+          child: Column(
+            children: <Widget>[
+              Center(
+                child: clipOnly
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          context.appRadii.sm,
+                        ),
+                        child: SizedBox(
+                          width: 118,
+                          height: 148,
+                          child: ClipPreview(path: draft.video!),
+                        ),
+                      )
+                    : AppPhoto(
+                        image: image,
                         width: 118,
                         height: 148,
-                        child: ClipPreview(path: draft.video!),
+                        radius: context.appRadii.sm,
                       ),
-                    )
-                  : AppPhoto(
-                      image: image,
-                      width: 118,
-                      height: 148,
-                      radius: context.appRadii.sm,
-                    ),
-            ),
-            const SizedBox(height: AppSpaceTokens.s24),
-            card,
-            const SizedBox(height: AppSpaceTokens.s16),
-            note(TextAlign.center),
-          ],
+              ),
+              const SizedBox(height: AppSpaceTokens.s24),
+              card,
+              const SizedBox(height: AppSpaceTokens.s16),
+              note(TextAlign.center),
+            ],
+          ),
         ),
       ),
     );

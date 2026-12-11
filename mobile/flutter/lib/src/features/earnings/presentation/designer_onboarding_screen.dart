@@ -168,30 +168,32 @@ class _DesignerOnboardingScreenState
       onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[create],
-      body: switch (prefill) {
-        AsyncLoading() when !_hydrated => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[AppFlatSkeleton()],
-          ),
-        ),
-        _ => ListView(
-          padding: appScrollPadding(context, EdgeInsets.zero),
-          children: <Widget>[
-            AppPageLead(subtitle: l10n.designerOnboardingLead),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s12,
-              ),
-              child: fields,
+      body: Builder(
+        builder: (context) => switch (prefill) {
+          AsyncLoading() when !_hydrated => const SingleChildScrollView(
+            physics: NeverScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[AppFlatSkeleton()],
             ),
-          ],
-        ),
-      },
+          ),
+          _ => ListView(
+            padding: appScrollPadding(context, EdgeInsets.zero),
+            children: <Widget>[
+              AppPageLead(subtitle: l10n.designerOnboardingLead),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s12,
+                ),
+                child: fields,
+              ),
+            ],
+          ),
+        },
+      ),
     );
   }
 }

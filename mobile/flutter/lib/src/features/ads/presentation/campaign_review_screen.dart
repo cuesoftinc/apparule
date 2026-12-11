@@ -54,39 +54,41 @@ class CampaignReviewScreen extends ConsumerWidget {
         actions: c == null || isYouWide(context)
             ? const <Widget>[]
             : youActions(context, _actions(context, ref, c)),
-        body: switch (state) {
-          AsyncData(:final value) => _Body(
-            campaign: value,
-            buy: ref.capabilityAllows(Capability.buyPromotion),
-            actions: isYouWide(context)
-                ? _actions(context, ref, value)
-                : const <Widget>[],
-          ),
-          AsyncError() => YouLoadFailed(
-            message: context.l10n.copy022,
-            retryLabel: context.l10n.screenRetry,
-            onRetry: () => ref.invalidate(adsCampaignProvider(id)),
-          ),
-          _ => ListView(
-            physics: const NeverScrollableScrollPhysics(),
-            padding: appScrollPadding(
-              context,
-              const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s12,
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s24,
-              ),
+        body: Builder(
+          builder: (context) => switch (state) {
+            AsyncData(:final value) => _Body(
+              campaign: value,
+              buy: ref.capabilityAllows(Capability.buyPromotion),
+              actions: isYouWide(context)
+                  ? _actions(context, ref, value)
+                  : const <Widget>[],
             ),
-            children: const <Widget>[
-              AppBone(height: 56),
-              SizedBox(height: AppSpaceTokens.s24),
-              AppBone(height: 120),
-              SizedBox(height: AppSpaceTokens.s24),
-              AppBone(height: 20, width: 160),
-            ],
-          ),
-        },
+            AsyncError() => YouLoadFailed(
+              message: context.l10n.copy022,
+              retryLabel: context.l10n.screenRetry,
+              onRetry: () => ref.invalidate(adsCampaignProvider(id)),
+            ),
+            _ => ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: appScrollPadding(
+                context,
+                const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s20,
+                  AppSpaceTokens.s12,
+                  AppSpaceTokens.s20,
+                  AppSpaceTokens.s24,
+                ),
+              ),
+              children: const <Widget>[
+                AppBone(height: 56),
+                SizedBox(height: AppSpaceTokens.s24),
+                AppBone(height: 120),
+                SizedBox(height: AppSpaceTokens.s24),
+                AppBone(height: 20, width: 160),
+              ],
+            ),
+          },
+        ),
       ),
     );
   }

@@ -1279,32 +1279,34 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       backLabel: l10n.storyBackLabel,
       onBack: () => setState(_backToEdit),
       actions: <Widget>[action],
-      body: SingleChildScrollView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s40,
-            AppSpaceTokens.s16,
-            0,
-          ),
-        ),
-        child: Column(
-          children: <Widget>[
-            Center(
-              child: AppPhoto(
-                image: image,
-                width: 118,
-                height: 148,
-                radius: context.appRadii.sm,
-                child: clipOnly ? ClipPreview(path: _path!) : null,
-              ),
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s40,
+              AppSpaceTokens.s16,
+              0,
             ),
-            const SizedBox(height: AppSpaceTokens.s24),
-            card,
-            const SizedBox(height: AppSpaceTokens.s16),
-            note(TextAlign.center),
-          ],
+          ),
+          child: Column(
+            children: <Widget>[
+              Center(
+                child: AppPhoto(
+                  image: image,
+                  width: 118,
+                  height: 148,
+                  radius: context.appRadii.sm,
+                  child: clipOnly ? ClipPreview(path: _path!) : null,
+                ),
+              ),
+              const SizedBox(height: AppSpaceTokens.s24),
+              card,
+              const SizedBox(height: AppSpaceTokens.s16),
+              note(TextAlign.center),
+            ],
+          ),
         ),
       ),
     );

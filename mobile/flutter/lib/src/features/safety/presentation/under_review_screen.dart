@@ -284,17 +284,19 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
       onBack: _leave,
       backLabel: l10n.safetyReviewBack,
       actions: <Widget>[if (withActions) ..._actions(context)],
-      body: switch (_page) {
-        _Page.loading => const _Skeletons(),
-        _Page.ready => ListView(
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.only(top: AppSpaceTokens.s8),
+      body: Builder(
+        builder: (context) => switch (_page) {
+          _Page.loading => const _Skeletons(),
+          _Page.ready => ListView(
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.only(top: AppSpaceTokens.s8),
+            ),
+            children: <Widget>[_Ready(item: _item)],
           ),
-          children: <Widget>[_Ready(item: _item)],
-        ),
-        _Page.failed || _Page.noAccess => Center(child: _state(context)),
-      },
+          _Page.failed || _Page.noAccess => Center(child: _state(context)),
+        },
+      ),
     );
   }
 }

@@ -297,33 +297,35 @@ class _MeasurementsViewState extends State<MeasurementsView> {
         // ground (C84).
         Flexible(
           fit: inline ? FlexFit.loose : FlexFit.tight,
-          child: ListView(
-            shrinkWrap: inline,
-            // With [top] the read-out and the switches scroll too, at their
-            // own sides; the other parts keep the list's 20.
-            padding: _listPadding(context, top, floating),
-            children: <Widget>[
-              if (top != null) ...<Widget>[
-                if (stage != null) top else _side(top),
-                ?readout,
-                switches,
-              ],
-              // An iPad window: the rows in two columns where they fit.
-              if (isYouWide(context))
-                _side(
-                  YouColumns(minColumn: 280, maxColumns: 2, children: rows),
-                  when: top != null,
-                )
-              else
-                for (final row in rows) _side(row, when: top != null),
-              const SizedBox(height: AppSpaceTokens.s12),
-              _side(const AccuracyDisclaimer(), when: top != null),
-              if (footer != null) ...<Widget>[
+          child: Builder(
+            builder: (context) => ListView(
+              shrinkWrap: inline,
+              // With [top] the read-out and the switches scroll too, at their
+              // own sides; the other parts keep the list's 20.
+              padding: _listPadding(context, top, floating),
+              children: <Widget>[
+                if (top != null) ...<Widget>[
+                  if (stage != null) top else _side(top),
+                  ?readout,
+                  switches,
+                ],
+                // An iPad window: the rows in two columns where they fit.
+                if (isYouWide(context))
+                  _side(
+                    YouColumns(minColumn: 280, maxColumns: 2, children: rows),
+                    when: top != null,
+                  )
+                else
+                  for (final row in rows) _side(row, when: top != null),
                 const SizedBox(height: AppSpaceTokens.s12),
-                _side(footer, when: top != null),
-                const SizedBox(height: AppSpaceTokens.s12),
+                _side(const AccuracyDisclaimer(), when: top != null),
+                if (footer != null) ...<Widget>[
+                  const SizedBox(height: AppSpaceTokens.s12),
+                  _side(footer, when: top != null),
+                  const SizedBox(height: AppSpaceTokens.s12),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         if (actions != null && !floating)
