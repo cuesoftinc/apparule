@@ -32,16 +32,13 @@ const Map<BodyChoice, BodyRenders> kSampleBodyRendersByChoice =
 const Body3DModel kSampleBody3D = Body3DModel(
   url: 'assets/seed/dev/demo/body-sample.glb',
   key: 'sample',
+  sex: 'women',
 );
 
 /// The dev bundle's sample body of each choice (R118): the chosen woman, the
 /// same look on a man, and on the unisex body.
 const Map<BodyChoice, Body3DModel> kSampleBodies = <BodyChoice, Body3DModel>{
-  BodyChoice.women: Body3DModel(
-    url: 'assets/seed/dev/demo/body-sample.glb',
-    key: 'sample',
-    sex: 'women',
-  ),
+  BodyChoice.women: kSampleBody3D,
   BodyChoice.men: Body3DModel(
     url: 'assets/seed/dev/demo/body-sample-men.glb',
     key: 'sample-men',
