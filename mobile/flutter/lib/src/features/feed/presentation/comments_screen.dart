@@ -115,7 +115,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     final height = card
         ? math.min<double>(553, media.size.height - keyboard - 2 * 32)
         : math.min(
-            581 + inset,
+            640 + inset,
             media.size.height -
                 keyboard -
                 media.padding.top -
@@ -174,7 +174,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                               height: card
                                   ? 1
                                   : ios
-                                  ? 29
+                                  ? 32
                                   : 48,
                               child: card
                                   ? null
@@ -200,7 +200,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                                     ),
                             ),
                             Container(
-                              height: 38,
+                              height: AppLayoutTokens.topBarHeight,
                               alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppLayoutTokens.pageMargin,

@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -291,9 +292,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s4,
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s8,
           ),
           child: SearchField(
@@ -306,7 +307,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
         ),
         if (_selected.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
+            ),
             child: Wrap(
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
@@ -349,9 +352,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
     final pin = !searching && designer != null;
     Widget head(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s12,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s4,
       ),
       child: Text(
@@ -447,9 +450,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
     final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s8,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s12,
       ),
       child: Column(

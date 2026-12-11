@@ -5,6 +5,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
@@ -252,7 +253,10 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                   behavior: HitTestBehavior.opaque,
                   onVerticalDragUpdate: card ? _dragUpdate : null,
                   onVerticalDragEnd: card ? _dragEnd : null,
-                  child: SizedBox(height: 38, child: Center(child: title)),
+                  child: SizedBox(
+                    height: AppLayoutTokens.topBarHeight,
+                    child: Center(child: title),
+                  ),
                 )
               else ...<Widget>[
                 SizedBox(
@@ -272,7 +276,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s16,
+                    horizontal: AppLayoutTokens.pageMargin,
                     vertical: AppSpaceTokens.s8,
                   ),
                   child: SizedBox(width: double.infinity, child: title),
@@ -446,7 +450,7 @@ class ReelCommentsPanelLoading extends StatelessWidget {
         child: Column(
           children: <Widget>[
             SizedBox(
-              height: 38,
+              height: AppLayoutTokens.topBarHeight,
               child: Center(
                 child: Text(
                   context.l10n.reelsCommentsTitle,
@@ -484,7 +488,7 @@ class _LoadingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      padding: EdgeInsets.symmetric(horizontal: AppLayoutTokens.pageMargin),
       child: Row(
         children: <Widget>[
           Skeleton.block(width: 44, height: 44, round: true),

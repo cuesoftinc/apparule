@@ -1,11 +1,12 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppFeedTabs — the Figma `Feed Tabs` row (483:2470): text tabs such as
-/// Following and For You, each 44 high with 10 px sides, the label in Body
+/// Following and For You, each 48 high with 12 px sides, the label in Body
 /// Strong and a 24 x 3 accent underline below it. The tabs sit centred, side
 /// by side.
 class AppFeedTabs<T> extends StatelessWidget {
@@ -64,13 +65,13 @@ class _FeedTab extends StatelessWidget {
       selected: active,
       excludeSemantics: true,
       builder: (context, state) => SizedBox(
-        height: 44,
+        height: AppLayoutTokens.touchTarget,
         child: Stack(
           clipBehavior: Clip.none,
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s10,
+                horizontal: AppSpaceTokens.s12,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

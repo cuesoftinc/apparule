@@ -30,8 +30,8 @@ enum ButtonKind {
   onMedia,
 }
 
-/// The size axis: [md] is the one standard control height, 44 px on every
-/// platform; [sm] is a compact 36 px size for dense rows.
+/// The size axis: [md] is the one standard control height, 48 on every
+/// platform; [sm] is a compact 40 size for dense rows.
 enum ButtonSize { md, sm }
 
 /// ButtonTouchTarget — a scope in which every [Button] grows its tap area
@@ -109,8 +109,8 @@ class Button extends StatelessWidget {
     final height = matchField
         ? kFieldMinHeight
         : compact
-        ? 36.0
-        : 44.0;
+        ? AppLayoutTokens.controlHeightSm
+        : AppLayoutTokens.controlHeight;
     final ghost = kind == ButtonKind.ghost;
     final horizontal = compact
         ? AppSpaceTokens.s12

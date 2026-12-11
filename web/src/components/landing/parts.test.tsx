@@ -83,13 +83,13 @@ describe("landing cards: story ring", () => {
 });
 
 describe("landing cards: type roles", () => {
-  it("fonts per role follow the Figma text styles", () => {
+  it("fonts per role follow the type roles (600 on names and prices)", () => {
     const display = "font-ln-display";
     const body = "font-ln-body";
     expect(TYPE.name).toContain(display);
-    expect(TYPE.name).toContain("font-bold");
+    expect(TYPE.name).toContain("font-semibold");
     expect(TYPE.price).toContain(display);
-    expect(TYPE.price).toContain("font-bold");
+    expect(TYPE.price).toContain("font-semibold");
     expect(TYPE.count).toContain(display);
     expect(TYPE.count).toContain("font-medium");
     expect(TYPE.money).toContain(display);
@@ -168,7 +168,7 @@ describe("landing cards: accessible names and truncation", () => {
     );
     const name = container.querySelector("h3")!;
     expect(name.className).toContain("font-ln-display");
-    expect(name.className).toContain("font-bold");
+    expect(name.className).toContain("font-semibold");
     expect(container.textContent).toContain("Abuja · Ankara and aso oke");
   });
 

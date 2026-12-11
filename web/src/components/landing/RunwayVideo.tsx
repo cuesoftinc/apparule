@@ -1,5 +1,6 @@
 "use client";
 
+import { FloatingBar } from "@/components/ui/FloatingBar";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
@@ -252,11 +253,12 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         }}
       />
       <Pill className="absolute bottom-[52px] start-4">Runway Walk</Pill>
-      <div
+      <FloatingBar
         role="group"
+        shadow={false}
         aria-label="Runway Walk controls"
         className={clsx(
-          "absolute bottom-4 start-4 flex items-center gap-2 rounded-full bg-ln-ground py-1.5 pe-2.5 ps-1.5",
+          "absolute bottom-4 start-4 flex items-center gap-2 bg-ln-ground/70 py-1.5 pe-2.5 ps-1.5 [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground",
           ty("label"),
         )}
       >
@@ -344,7 +346,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         >
           {formatClock(second)} / {formatClock(length)}
         </span>
-      </div>
+      </FloatingBar>
     </>
   );
 }

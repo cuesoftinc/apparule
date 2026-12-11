@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/share_links.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -250,10 +251,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final now = ref.read(clockProvider)();
     final replyBottom = _replying ? keyboard + 12 : m.replyBottom;
-    final lookTop = m.mediaBottom - 48;
+    final lookTop = m.mediaBottom - 56;
     final captionBottom = item.lookLabel != null
-        ? lookTop - 17
-        : m.mediaBottom - 21;
+        ? lookTop - 12
+        : m.mediaBottom - 24;
     final shadow = <Shadow>[
       Shadow(
         color: colors.overlayShadow,
@@ -342,8 +343,8 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           ),
         ),
         Positioned(
-          left: 16,
-          right: 16,
+          left: AppLayoutTokens.pageMargin,
+          right: AppLayoutTokens.pageMargin,
           top: m.progressTop,
           child: AnimatedBuilder(
             animation: _play,
@@ -355,8 +356,8 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           ),
         ),
         Positioned(
-          left: 16,
-          right: 16,
+          left: AppSpaceTokens.s16,
+          right: AppSpaceTokens.s8,
           top: m.headerTop,
           child: StoryViewerHeader(
             name: item.displayName,
@@ -373,10 +374,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
         ),
         if (item.video)
           PositionedDirectional(
-            end: 16,
-            top: m.headerTop + 49,
+            end: AppSpaceTokens.s16,
+            top: m.headerTop + 56,
             child: SizedBox.square(
-              dimension: 44,
+              dimension: AppLayoutTokens.touchTarget,
               child: SoundToggle(
                 muted: _muted,
                 mutedLabel: l10n.storyMute,
@@ -387,8 +388,8 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           ),
         if (item.caption != null && item.caption!.isNotEmpty)
           Positioned(
-            left: 16,
-            right: 16,
+            left: AppLayoutTokens.pageMargin,
+            right: AppLayoutTokens.pageMargin,
             bottom: m.size.height - captionBottom,
             child: Text(
               item.caption!,
@@ -402,7 +403,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           ),
         if (item.lookLabel != null)
           PositionedDirectional(
-            start: 16,
+            start: AppLayoutTokens.pageMargin - AppSpaceTokens.s4,
             top: lookTop,
             child: LookTagChip(
               label: item.lookLabel!,
@@ -486,7 +487,9 @@ class _SeenByStrip extends ConsumerWidget {
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: l10n.storySeenBy(count),
       builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(
+          minHeight: AppLayoutTokens.touchTarget,
+        ),
         child: Row(
           children: <Widget>[
             SizedBox(

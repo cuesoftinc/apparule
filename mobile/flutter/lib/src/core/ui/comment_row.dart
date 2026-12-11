@@ -113,7 +113,7 @@ class CommentRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     SizedBox(
-                      height: author ? 20 : 16,
+                      height: author ? 24 : 20,
                       child: Row(
                         children: <Widget>[
                           Flexible(
@@ -125,8 +125,8 @@ class CommentRow extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: type.name.copyWith(
                                   color: ink,
-                                  fontSize: 12,
-                                  height: 16 / 12,
+                                  fontSize: 13,
+                                  height: 20 / 13,
                                 ),
                               ),
                             ),
@@ -176,8 +176,8 @@ class CommentRow extends StatelessWidget {
                       semanticLabel: replyLabel ?? context.l10n.commentsReply,
                       builder: (context, state) => Container(
                         constraints: const BoxConstraints(
-                          minWidth: 44,
-                          minHeight: 44,
+                          minWidth: AppLayoutTokens.touchTarget,
+                          minHeight: AppLayoutTokens.touchTarget,
                         ),
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(

@@ -4,12 +4,13 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Icon Button` size axis (14:143): S 32, M 40, L 44. The face is
-/// that size; the tap area is never under [AppIconButton.touchTarget].
+/// The Icon Button size axis: S 40 (dense rows), M 44, L 48 (the touch
+/// target), each with a larger glyph. The face is that size; the tap area is
+/// never under [AppIconButton.touchTarget].
 enum AppIconButtonSize {
-  s(32, 16),
-  m(40, 20),
-  l(44, 22);
+  s(40, 20),
+  m(44, 22),
+  l(48, 24);
 
   const AppIconButtonSize(this.box, this.glyph);
 

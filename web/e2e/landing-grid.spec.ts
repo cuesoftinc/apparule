@@ -39,6 +39,10 @@ async function measureGrids(page: Page): Promise<Measured[]> {
       "[data-grid]:not(.ln-grid)",
     )) {
       if (grid.getBoundingClientRect().height === 0) continue;
+      // under 744 the hero's cards are one swipeable row (R127): the first card is the one in view, the others wait off screen
+      const swipe =
+        grid.dataset.grid === "hero" &&
+        getComputedStyle(grid).display !== "grid";
       const box = grid.getBoundingClientRect();
       out.push({
         name: grid.dataset.grid ?? "grid",
@@ -51,6 +55,7 @@ async function measureGrids(page: Page): Promise<Measured[]> {
           height: box.height,
         },
         cells: [...grid.children]
+          .slice(0, swipe ? 1 : undefined)
           .filter((child) => child.getBoundingClientRect().width > 0)
           .map((child) => {
             const r = child.getBoundingClientRect();

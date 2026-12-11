@@ -17,6 +17,7 @@ class AppSectionHead extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.spaced = false,
+    this.inset = AppLayoutTokens.pageMargin,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class AppSectionHead extends StatelessWidget {
 
   /// A later section of a page: the section gap above, 8 below.
   final bool spaced;
+
+  /// The row's side padding; a roomy page passes its page margin.
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +42,8 @@ class AppSectionHead extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
           padding: EdgeInsetsDirectional.only(
-            start: AppLayoutTokens.pageMargin,
-            end: action ? 0 : AppLayoutTokens.pageMargin,
+            start: inset,
+            end: action ? 0 : inset,
             top: spaced
                 ? AppLayoutTokens.sectionGap
                 : action
@@ -69,9 +73,9 @@ class AppSectionHead extends StatelessWidget {
                       minWidth: 44,
                     ),
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.only(
+                      padding: EdgeInsetsDirectional.only(
                         start: AppSpaceTokens.s8,
-                        end: AppLayoutTokens.pageMargin,
+                        end: inset,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -121,6 +125,7 @@ class AppFlatRow extends StatelessWidget {
     this.plainIcon = false,
     this.focusNode,
     this.open = false,
+    this.inset = AppLayoutTokens.pageMargin,
     super.key,
   }) : _kind = _FlatRowKind.navigate,
        selected = false,
@@ -137,6 +142,7 @@ class AppFlatRow extends StatelessWidget {
     this.detail,
     super.key,
   }) : _kind = _FlatRowKind.trailing,
+       inset = AppLayoutTokens.pageMargin,
        value = null,
        onPressed = null,
        chevron = false,
@@ -158,6 +164,7 @@ class AppFlatRow extends StatelessWidget {
     this.focusNode,
     super.key,
   }) : _kind = _FlatRowKind.toggle,
+       inset = AppLayoutTokens.pageMargin,
        toggled = value,
        onToggle = onChanged,
        trailing = null,
@@ -179,6 +186,7 @@ class AppFlatRow extends StatelessWidget {
     this.focusNode,
     super.key,
   }) : _kind = _FlatRowKind.choice,
+       inset = AppLayoutTokens.pageMargin,
        onPressed = onSelect,
        value = null,
        chevron = false,
@@ -210,6 +218,9 @@ class AppFlatRow extends StatelessWidget {
   final ValueChanged<bool>? onToggle;
   final FocusNode? focusNode;
   final Widget? trailing;
+
+  /// The row's side padding; a roomy page passes its page margin.
+  final double inset;
   final _FlatRowKind _kind;
 
   @override
@@ -224,8 +235,8 @@ class AppFlatRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
         child: Padding(
           // A row ending in a 44 px control keeps the 60 px row (8 px sides).
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppLayoutTokens.pageMargin,
+          padding: EdgeInsets.symmetric(
+            horizontal: inset,
             vertical: AppSpaceTokens.s8,
           ),
           child: Row(
