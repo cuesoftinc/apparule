@@ -15,6 +15,7 @@ import userEvent from "@testing-library/user-event";
 vi.mock("next/font/google", () => ({
   Plus_Jakarta_Sans: () => ({ variable: "jakarta" }),
   Space_Grotesk: () => ({ variable: "grotesk" }),
+  IBM_Plex_Sans_Arabic: () => ({ variable: "plex-arabic" }),
 }));
 
 import RootLayout from "@/app/layout";

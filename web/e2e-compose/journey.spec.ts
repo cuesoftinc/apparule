@@ -17,10 +17,53 @@ const MOCK_DESIGNER = "amara.designs";
 
 /** The shape differences the mock still has against the stack, by step. A step not listed must agree exactly. */
 const KNOWN_DIVERGENCES: Record<string, { reason: string; diff: string[] }> = {
+  post: {
+    reason:
+      "the mock's create answer leaves out the counts and tags the stack's carries from the start",
+    diff: [
+      "$.model_tags: only on the stack",
+      "$.save_count: only on the stack",
+      "$.share_count: only on the stack",
+      "$.try_on_ready: only on the stack",
+    ],
+  },
+  request: {
+    reason:
+      "the mock's order leaves out the refund and review fields the stack's order carries",
+    diff: [
+      "$.auto_release_at: only on the stack",
+      "$.refund_cents: only on the stack",
+      "$.refund_open: only on the stack",
+      "$.reviewed: only on the stack",
+    ],
+  },
+  quote: {
+    reason: "as request: the refund and review fields",
+    diff: [
+      "$.auto_release_at: only on the stack",
+      "$.refund_cents: only on the stack",
+      "$.reviewed: only on the stack",
+    ],
+  },
   pay: {
     reason:
-      "the mock holds the escrow at once; the stack answers the order still quoted with the hosted checkout to open",
-    diff: ["$.checkout: only on the stack"],
+      "the mock holds the escrow at once; the stack answers the order still quoted with the hosted checkout to open, and its order carries the refund and review fields",
+    diff: [
+      "$.checkout: only on the stack",
+      "$.auto_release_at: only on the stack",
+      "$.payment.refunded_cents: only on the stack",
+      "$.refund_cents: only on the stack",
+      "$.reviewed: only on the stack",
+    ],
+  },
+  "request-detail": {
+    reason:
+      "the stack's order carries the refund fields and has no review until one is left; the mock draws a null one",
+    diff: [
+      "$.payment.refunded_cents: only on the stack",
+      "$.refund_cents: only on the stack",
+      "$.review: only on the mock",
+    ],
   },
 };
 

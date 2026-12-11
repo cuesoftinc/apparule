@@ -286,8 +286,9 @@ class ClientBookRepositoryFake implements ClientBookRepository {
     double? heightCm,
     double? weightKg,
   }) async {
-    _find(id).sessions
-        .add(_session(valuesCm, 0, height: heightCm, weight: weightKg));
+    _find(
+      id,
+    ).sessions.add(_session(valuesCm, 0, height: heightCm, weight: weightKg));
   }
 
   @override
