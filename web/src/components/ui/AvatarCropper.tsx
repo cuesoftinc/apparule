@@ -169,7 +169,8 @@ export function AvatarCropper({
         <span
           aria-hidden
           data-testid="crop-guide"
-          className="pointer-events-none absolute inset-0 rounded-pill border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,0.45)]"
+          style={{ borderRadius: "50%" }}
+          className="pointer-events-none absolute inset-0 border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,0.45)]"
         />
       </div>
 

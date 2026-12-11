@@ -36,7 +36,7 @@ describe("POST /api/mock/v1/media kind event_cover", () => {
 });
 
 // PNG signature + IHDR carrying the size: all the gate's square test reads.
-function png(width: number, height: number): Uint8Array {
+function png(width: number, height: number): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(33);
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   bytes.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
@@ -45,7 +45,11 @@ function png(width: number, height: number): Uint8Array {
   return bytes;
 }
 
-function avatar(bytes: Uint8Array, type = "image/png", actor = "kiki.adeyemi") {
+function avatar(
+  bytes: Uint8Array<ArrayBuffer>,
+  type = "image/png",
+  actor = "kiki.adeyemi",
+) {
   const form = new FormData();
   form.set("image", new File([bytes], "me.png", { type }));
   form.set("kind", "avatar");

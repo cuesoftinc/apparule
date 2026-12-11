@@ -117,7 +117,7 @@ export function ProfilePhotoField({ account, save }: ProfilePhotoFieldProps) {
 
       <p
         aria-live="polite"
-        className="min-h-5 text-center text-caption text-text-2"
+        className="text-center text-caption text-text-2 empty:hidden"
       >
         {line}
       </p>
@@ -149,7 +149,7 @@ export function ProfilePhotoField({ account, save }: ProfilePhotoFieldProps) {
         onOpenChange={setMenuOpen}
         title={t("Change Photo")}
       >
-        <div role="menu" className="-mx-4 -mb-4 divide-y divide-border">
+        <div role="menu" className="-mx-4 divide-y divide-border">
           <MenuItem
             label={t("Choose from Library")}
             icon={Images}
