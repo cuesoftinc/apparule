@@ -42,11 +42,18 @@ void main() {
     final created = await repo.create(const ClientInput(name: 'Ada Lovelace'));
     expect(created.client.template, MeasurementTemplate.women);
     expect(created.latest, isEmpty);
-    await repo.addManualSession(created.client.id, <String, double>{
-      'waist': 70,
-    });
+    await repo.addManualSession(
+      created.client.id,
+      <String, double>{
+        'waist': 70,
+      },
+      heightCm: 168,
+      weightKg: 64,
+    );
     final after = await repo.client(created.client.id);
     expect(after.latest.single.valueCm, 70);
+    expect(after.sessions.single.inputHeightCm, 168);
+    expect(after.sessions.single.inputWeightKg, 64);
     expect(after.client.sessionCount, 1);
     await repo.remove(created.client.id);
     await expectLater(

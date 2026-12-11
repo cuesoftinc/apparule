@@ -122,14 +122,14 @@ export function VaultView({
     () => latestByName(pending ? [pending] : selected ? [selected] : complete),
     [pending, selected, complete],
   );
+  // A scan builds the body; so does a tape entry once it carries a height (R130).
+  const buildsBody = (s: MeasurementSession) =>
+    s.method !== "manual" || s.input_height_cm !== null;
   const bodySession =
-    onShow && onShow.method !== "manual"
-      ? onShow
-      : (complete.find((s) => s.method !== "manual") ?? null);
-  const lastScanHeight =
-    complete.find((s) => s.method !== "manual" && s.input_height_cm !== null)
-      ?.input_height_cm ?? null;
-  const knownHeight = units.heightCm ?? lastScanHeight;
+    onShow && buildsBody(onShow) ? onShow : (complete.find(buildsBody) ?? null);
+  const lastSessionHeight =
+    complete.find((s) => s.input_height_cm !== null)?.input_height_cm ?? null;
+  const knownHeight = units.heightCm ?? lastSessionHeight;
 
   const swavesText = swavesPasteText(
     [...values.values()],
@@ -222,9 +222,9 @@ export function VaultView({
             [...values].map(([name, m]) => [name, m.value_cm]),
           )}
           initialHeightCm={knownHeight}
-          onSave={async ({ measurements, heightCm }) => {
-            await vault.addManualSession(measurements);
-            if (heightCm !== null) units.setHeightCm(heightCm);
+          onSave={async ({ measurements, heightCm, weightKg }) => {
+            await vault.addManualSession(measurements, { heightCm, weightKg });
+            units.setHeightCm(heightCm);
             setViewId(null);
             showToast({ kind: "success", message: N_("Saved to your vault") });
             if (backTo) router.push(backTo);
@@ -356,7 +356,8 @@ export function VaultView({
                       bodySession.measurements.map((m) => [m.name, m.value_cm]),
                     ),
                     heightCm: knownHeight,
-                    photoCount: 2,
+                    photoCount: bodySession.method === "manual" ? null : 2,
+                    fromTape: bodySession.method === "manual",
                   }
                 : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
             }

@@ -79,7 +79,7 @@ final class VaultActionsProvider extends $NotifierProvider<VaultActions, void> {
   }
 }
 
-String _$vaultActionsHash() => r'2976b97f9c8129f6cde650e413a1a34751afb609';
+String _$vaultActionsHash() => r'7cd82a20c95b381c963f58abb6b1f666cf7ab838';
 
 /// The vault mutation façade (the interaction audit's CLASS 1 lock):
 /// every session save/delete routes through here, and ONLY here —

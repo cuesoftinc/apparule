@@ -382,6 +382,23 @@ void main() {
       );
       expect((await repo.vaultSessions()).first.id, session.id);
     });
+
+    test(
+      'keeps the height and weight typed beside the values (R130)',
+      () async {
+        final repo = repository();
+
+        final session = await repo.saveManualEntry(
+          <String, double>{'shoulder': 43, 'bust': 91.5},
+          heightCm: 168,
+          weightKg: 62.5,
+        );
+
+        expect(session.inputHeightCm, 168);
+        expect(session.inputWeightKg, 62.5);
+        expect(await repo.lastInputHeightCm(), 168);
+      },
+    );
   });
 
   group('per-session export (F2-9)', () {

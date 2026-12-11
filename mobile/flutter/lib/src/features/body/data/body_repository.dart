@@ -28,8 +28,8 @@ typedef BodySource = ({
 
 /// The newest scan that carries a height and every measure the body is
 /// shaped by, hip included (C24 gives the women's set hip, so the body is
-/// never shaped by a guessed hip); a manual session has no photos, so it
-/// never builds a body.
+/// never shaped by a guessed hip); a manual session builds a body too once it
+/// carries a height (R130).
 /// [renders] and [modelUrl] are the views it is drawn with.
 BodyProfile? bodyFromSessions(
   Iterable<BodySource> newestFirst, {
@@ -38,7 +38,7 @@ BodyProfile? bodyFromSessions(
 }) {
   for (final source in newestFirst) {
     final height = source.heightCm;
-    if (source.method == 'manual' || height == null) continue;
+    if (height == null) continue;
     final cm = source.measurementsCm;
     final bust = cm['bust'];
     final chest = cm['chest'];

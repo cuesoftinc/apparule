@@ -134,8 +134,11 @@ export function useClient(id: string) {
       update: (patch: Partial<ClientInput>) =>
         clientsRepo.update(id, patch).then(replace),
       remove: () => clientsRepo.remove(id),
-      addManual: async (measurements: { name: string; value_cm: number }[]) => {
-        await clientsRepo.addManualSession(id, measurements, uuid());
+      addManual: async (
+        measurements: { name: string; value_cm: number }[],
+        body: { heightCm?: number | null; weightKg?: number | null } = {},
+      ) => {
+        await clientsRepo.addManualSession(id, measurements, uuid(), body);
         reload();
       },
       requestShare: (username: string) =>

@@ -1,7 +1,8 @@
 "use client";
 
 // Figma file A, Web pages 07 "Enter Measurements": the ft in or cm switch,
-// height, then the template's fields on hairlines. Values already in the
+// height (required) and weight (optional, R130), then the template's fields
+// on hairlines. Values already in the
 // vault are filled in; a value outside the usual range asks for a
 // double-check and never blocks the save (flows/vault.md §2).
 import { useState } from "react";
@@ -20,7 +21,8 @@ import {
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import { HeightField, UnitSwitch } from "./fields";
+import { weightKgFromText, weightTextFromKg } from "@/lib/weight";
+import { HeightField, UnitSwitch, WeightField } from "./fields";
 import { UnitField } from "@/components/ui/FormFields";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
@@ -63,7 +65,9 @@ export function manualAdvisory(
 
 export interface ManualEntrySave {
   measurements: { name: string; value_cm: number }[];
-  heightCm: number | null;
+  /** Required: a manual session with a height also builds the 3D body. */
+  heightCm: number;
+  weightKg: number | null;
 }
 
 export function ManualEntryDialog({
@@ -74,6 +78,7 @@ export function ManualEntryDialog({
   onSystemChange,
   initialValuesCm,
   initialHeightCm,
+  forClient = false,
   onSave,
 }: {
   open: boolean;
@@ -84,6 +89,8 @@ export function ManualEntryDialog({
   /** Latest saved value per field name, in cm. */
   initialValuesCm: Record<string, number>;
   initialHeightCm: number | null;
+  /** A designer typing for a client: the weight hint says "their". */
+  forClient?: boolean;
   onSave: (entry: ManualEntrySave) => Promise<void>;
 }) {
   const t = useT();
@@ -98,16 +105,20 @@ export function ManualEntryDialog({
   const [height, setHeight] = useState<HeightText>(() =>
     heightTextFromCm(initialHeightCm),
   );
+  const [weight, setWeight] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const heightCm = heightCmFromText(height, system);
   const heightInvalid = heightCm === null && heightTextTouched(height, system);
+  const weightKg = weightKgFromText(weight, system);
+  const weightInvalid = weight.trim() !== "" && weightKg === null;
   const entered = metrics.flatMap((m) => {
     const cm = textToCm(values[m.name] ?? "", system);
     return cm === null ? [] : [{ name: m.name, value_cm: round1(cm) }];
   });
-  const canSave = entered.length > 0 && !heightInvalid && !busy;
+  const canSave =
+    entered.length > 0 && heightCm !== null && !weightInvalid && !busy;
 
   const switchSystem = (next: UnitSystem) => {
     // The same physical values read in the other unit.
@@ -120,15 +131,16 @@ export function ManualEntryDialog({
       ),
     );
     if (heightCm !== null) setHeight(heightTextFromCm(heightCm));
+    if (weightKg !== null) setWeight(weightTextFromKg(weightKg, next));
     onSystemChange(next);
   };
 
   const save = async () => {
-    if (!canSave) return;
+    if (!canSave || heightCm === null) return;
     setBusy(true);
     setError(null);
     try {
-      await onSave({ measurements: entered, heightCm });
+      await onSave({ measurements: entered, heightCm, weightKg });
       onOpenChange(false);
     } catch {
       setError("Couldn’t save the session — try again.");
@@ -160,6 +172,14 @@ export function ManualEntryDialog({
             onTextChange={setHeight}
             invalid={heightInvalid}
             testId="manual-height"
+          />
+          <WeightField
+            system={system}
+            text={weight}
+            onTextChange={setWeight}
+            invalid={weightInvalid}
+            forClient={forClient}
+            testId="manual-weight"
           />
           {metrics.map((metric) => {
             const cm = textToCm(values[metric.name] ?? "", system);

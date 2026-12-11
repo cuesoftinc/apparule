@@ -342,8 +342,9 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
             [...values].map(([name, m]) => [name, m.value_cm]),
           )}
           initialHeightCm={lastHeight}
-          onSave={async ({ measurements }) => {
-            await client.addManual(measurements);
+          forClient
+          onSave={async ({ measurements, heightCm, weightKg }) => {
+            await client.addManual(measurements, { heightCm, weightKg });
             showToast({
               kind: "success",
               message: N_("Saved to the client’s book"),

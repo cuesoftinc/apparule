@@ -81,6 +81,8 @@ export async function GET(request: Request) {
 interface ManualBody {
   method?: string;
   measurements?: { name: string; value_cm: number }[];
+  input_height_cm?: number;
+  input_weight_kg?: number;
 }
 
 export async function POST(request: Request) {
@@ -133,6 +135,8 @@ export async function POST(request: Request) {
       () =>
         store.createManualSession(actor, {
           measurements: body.measurements ?? [],
+          input_height_cm: body.input_height_cm,
+          input_weight_kg: body.input_weight_kg,
         }),
     );
     return jsonResponse(session, 201);

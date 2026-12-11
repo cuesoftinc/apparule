@@ -196,6 +196,33 @@ void main() {
   );
 
   test(
+    'a manual entry sends the height and weight typed with it (R130)',
+    () async {
+      await build().saveManualEntry(
+        <String, double>{'waist': 70, 'bust': 90},
+        heightCm: 168,
+        weightKg: 62.5,
+      );
+      expect(jsonDecode(api.requests.first.body), {
+        'method': 'manual',
+        'measurements': [
+          {'name': 'waist', 'value_cm': 70.0},
+          {'name': 'bust', 'value_cm': 90.0},
+        ],
+        'input_height_cm': 168.0,
+        'input_weight_kg': 62.5,
+      });
+      await build().saveManualEntry(<String, double>{'waist': 70});
+      expect(jsonDecode(api.requests.last.body), {
+        'method': 'manual',
+        'measurements': [
+          {'name': 'waist', 'value_cm': 70.0},
+        ],
+      });
+    },
+  );
+
+  test(
     'a given weight rides the create call and an empty one does not',
     () async {
       final session = await build().submitCapture(

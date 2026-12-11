@@ -546,14 +546,18 @@ class MeasurementRepositoryApi implements MeasurementRepository {
 
   @override
   Future<MeasurementSession> saveManualEntry(
-    Map<String, double> valuesCm,
-  ) async => _session(
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  }) async => _session(
     await _create(<String, Object?>{
       'method': 'manual',
       'measurements': <Map<String, Object?>>[
         for (final MapEntry(key: name, :value) in valuesCm.entries)
           <String, Object?>{'name': name, 'value_cm': value},
       ],
+      'input_height_cm': ?heightCm,
+      'input_weight_kg': ?weightKg,
     }),
   );
 

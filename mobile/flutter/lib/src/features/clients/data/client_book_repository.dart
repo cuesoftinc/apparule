@@ -19,7 +19,12 @@ abstract class ClientBookRepository {
   Future<void> remove(String id);
 
   /// Tape values typed by hand for a client, saved at once.
-  Future<void> addManualSession(String id, Map<String, double> valuesCm);
+  Future<void> addManualSession(
+    String id,
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  });
 
   /// The designer asks an Apparule account to share its measurements.
   Future<ClientDetail> requestShare(String id, String username);

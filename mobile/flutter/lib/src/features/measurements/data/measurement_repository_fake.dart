@@ -278,8 +278,10 @@ class MeasurementRepositoryFake
 
   @override
   Future<MeasurementSession> saveManualEntry(
-    Map<String, double> valuesCm,
-  ) async {
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  }) async {
     maybeFailNext();
     final vault = await _ensureVault();
     final id = 'sess-local-${++_localSequence}';
@@ -288,6 +290,8 @@ class MeasurementRepositoryFake
       method: 'manual',
       status: SessionStatus.complete,
       createdAt: _now(),
+      inputHeightCm: heightCm,
+      inputWeightKg: weightKg,
       measurements: <Measurement>[
         for (final MapEntry(key: name, value: valueCm) in valuesCm.entries)
           Measurement(

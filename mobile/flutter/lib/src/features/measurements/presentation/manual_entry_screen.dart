@@ -4,10 +4,13 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/weight_field.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
@@ -54,6 +57,27 @@ class ManualEntryScreen extends ConsumerWidget {
     final histories = _histories(
       ref.watch(vaultViewModelProvider).value ?? const <MeasurementSession>[],
     );
+
+    // R130: the height (required) and the optional weight lead the rows and
+    // follow the rows' unit switch: feet and inches (pounds) or centimetres
+    // (kilograms).
+    final bodyUnit = state.unit == MeasureUnit.cm
+        ? HeightUnit.cm
+        : HeightUnit.ftIn;
+    final bodyFields = <Widget>[
+      HeightField(
+        label: l10n.heightFieldLabel,
+        unit: bodyUnit,
+        valueCm: state.heightCm,
+        onChanged: viewModel.setHeight,
+      ),
+      WeightField(
+        label: l10n.weightFieldLabel,
+        unit: bodyUnit,
+        valueKg: state.weightKg,
+        onChanged: viewModel.setWeight,
+      ),
+    ];
 
     ref.listen(manualEntryViewModelProvider, (previous, next) {
       if (next.saved && previous?.saved != true) {
@@ -129,6 +153,7 @@ class ManualEntryScreen extends ConsumerWidget {
                   ? _WideRows(
                       body: l10n.manualEntryBody,
                       rows: <Widget>[
+                        ...bodyFields,
                         for (final spec in specs)
                           ManualMeasureRow(
                             name: spec.name,
@@ -160,9 +185,7 @@ class ManualEntryScreen extends ConsumerWidget {
                           label: l10n.manualEntrySave,
                           expand: true,
                           loading: state.saving,
-                          onPressed: state.valuesCm.isEmpty
-                              ? null
-                              : viewModel.save,
+                          onPressed: state.canSave ? viewModel.save : null,
                         ),
                       ],
                     )
@@ -179,6 +202,10 @@ class ManualEntryScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: AppSpaceTokens.s16),
+                        for (final field in bodyFields) ...<Widget>[
+                          field,
+                          const SizedBox(height: AppSpaceTokens.s16),
+                        ],
                         for (final spec in specs) ...<Widget>[
                           ManualMeasureRow(
                             name: spec.name,
@@ -204,9 +231,7 @@ class ManualEntryScreen extends ConsumerWidget {
                           label: l10n.manualEntrySave,
                           expand: true,
                           loading: state.saving,
-                          onPressed: state.valuesCm.isEmpty
-                              ? null
-                              : viewModel.save,
+                          onPressed: state.canSave ? viewModel.save : null,
                         ),
                         const SizedBox(height: AppSpaceTokens.s8),
                         // The canvas 267:2 escape hatch back to the camera
