@@ -284,17 +284,18 @@ type TranscodeJob struct {
 	SourceHeight int
 	DurationMS   int
 	PosterKey    *string
+	ErrorCode    string
 }
 
 // LockTranscodeJob reads a job under its row lock.
 func LockTranscodeJob(ctx context.Context, tx pgx.Tx, id string) (*TranscodeJob, error) {
 	var j TranscodeJob
 	err := tx.QueryRow(ctx, `SELECT j.id, j.post_id, j.owner_id, j.state, j.request_id, j.attempts, j.source_object_key, j.created_at,
-			coalesce(pm.width, 0), coalesce(pm.height, 0), coalesce(p.duration_ms, 0), pm.poster_object_key
+			coalesce(pm.width, 0), coalesce(pm.height, 0), coalesce(p.duration_ms, 0), pm.poster_object_key, coalesce(j.error_code, '')
 		FROM media_job j JOIN post p ON p.id = j.post_id LEFT JOIN post_media pm ON pm.post_id = p.id AND pm.position = 0
 		WHERE j.id::text = $1 FOR UPDATE OF j`, id).
 		Scan(&j.ID, &j.PostID, &j.OwnerID, &j.State, &j.RequestID, &j.Attempts, &j.SourceKey, &j.CreatedAt,
-			&j.SourceWidth, &j.SourceHeight, &j.DurationMS, &j.PosterKey)
+			&j.SourceWidth, &j.SourceHeight, &j.DurationMS, &j.PosterKey, &j.ErrorCode)
 	return &j, translate(err)
 }
 
@@ -322,10 +323,12 @@ func FinishTranscode(ctx context.Context, tx pgx.Tx, j *TranscodeJob, ready bool
 	return err
 }
 
-// StuckTranscodeJobs lists queued jobs older than age.
-func StuckTranscodeJobs(ctx context.Context, tx pgx.Tx, age time.Duration) ([]string, error) {
+// StuckTranscodeJobs lists queued or processing jobs that are due a re-send: a job waits base, then twice that
+// for each send already made, never more than limit.
+func StuckTranscodeJobs(ctx context.Context, tx pgx.Tx, base, limit time.Duration) ([]string, error) {
 	return ids(ctx, tx, `SELECT id::text FROM media_job WHERE state IN ('queued', 'processing')
-		AND created_at < now() - make_interval(secs => $1) ORDER BY created_at`, age.Seconds())
+		AND created_at < now() - make_interval(secs => least($1::float8 * power(2, attempts), $2::float8)) ORDER BY created_at`,
+		base.Seconds(), limit.Seconds())
 }
 
 // SpentTranscodeSources lists the sources of jobs ready for a day, to delete.
