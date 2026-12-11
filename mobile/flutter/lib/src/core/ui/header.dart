@@ -397,7 +397,7 @@ double _paneSlot(
   return fit >= slot ? slot : (fit < floor ? floor : fit);
 }
 
-/// The Figma header `Action` (48:1116): accent text in a 40 px tall control.
+/// The Figma header `Action` (48:1116): accent text in a 44 px tall control.
 /// iOS is Button style bold 15; Android is Body Strong 14.
 class AppHeaderAction extends StatelessWidget {
   const AppHeaderAction({
@@ -425,7 +425,7 @@ class AppHeaderAction extends StatelessWidget {
       builder: (context, state) => appDim(
         state,
         SizedBox(
-          height: 40,
+          height: 44,
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
