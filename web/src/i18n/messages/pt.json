@@ -5123,5 +5123,11 @@
   "webText1693": "Nada de novo dos estilistas que segues",
   "signInCodesRateLimited": "Pediste demasiados códigos. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
   "signInCodeResendWait": "Aguarda {seconds, plural, one{{seconds} segundo} other{{seconds} segundos}} antes de pedir outro código.",
-  "signInAttemptsRateLimited": "Demasiadas tentativas de início de sessão. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}."
+  "signInAttemptsRateLimited": "Demasiadas tentativas de início de sessão. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+  "bodyViewerSlowTitle": "Está a demorar mais do que o normal",
+  "bodyViewerSlowBody": "O teu corpo em 3D ainda está a ser criado. Tenta novamente daqui a pouco.",
+  "bodyViewerLoadTitle": "Não foi possível carregar o teu corpo em 3D",
+  "bodyViewerBuildHint": "Isto pode demorar um minuto.",
+  "bodyViewerShowTitle": "Não foi possível mostrar o teu corpo em 3D",
+  "bodyViewerStuckBody": "O corpo em 3D está a demorar demasiado a carregar. Tenta novamente."
 }

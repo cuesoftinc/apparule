@@ -5123,5 +5123,11 @@
   "webText1693": "لا جديد من المصممين الذين تتابعهم",
   "signInCodesRateLimited": "تم طلب عدد كبير جدًا من الرموز. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}.",
   "signInCodeResendWait": "انتظر {seconds, plural, =1{ثانية واحدة} =2{ثانيتين} few{{seconds} ثوانٍ} many{{seconds} ثانية} other{{seconds} ثانية}} قبل طلب رمز آخر.",
-  "signInAttemptsRateLimited": "محاولات تسجيل دخول كثيرة جدًا. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}."
+  "signInAttemptsRateLimited": "محاولات تسجيل دخول كثيرة جدًا. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}.",
+  "bodyViewerSlowTitle": "يستغرق وقتًا أطول من المعتاد",
+  "bodyViewerSlowBody": "ما زال جسمك ثلاثي الأبعاد قيد الإنشاء. حاول مجددًا بعد قليل.",
+  "bodyViewerLoadTitle": "تعذّر تحميل جسمك ثلاثي الأبعاد",
+  "bodyViewerBuildHint": "قد يستغرق هذا دقيقة.",
+  "bodyViewerShowTitle": "تعذّر عرض جسمك ثلاثي الأبعاد",
+  "bodyViewerStuckBody": "يستغرق تحميل الجسم ثلاثي الأبعاد وقتًا طويلًا. حاول مجددًا."
 }

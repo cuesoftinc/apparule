@@ -5123,5 +5123,11 @@
   "webText1693": "Hakuna kipya kutoka kwa wabunifu unaowafuata",
   "signInCodesRateLimited": "Umeomba misimbo mingi mno. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}.",
   "signInCodeResendWait": "Subiri {seconds, plural, =1{sekunde 1} other{sekunde {seconds}}} kabla ya kuomba msimbo mwingine.",
-  "signInAttemptsRateLimited": "Majaribio mengi mno ya kuingia. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}."
+  "signInAttemptsRateLimited": "Majaribio mengi mno ya kuingia. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}.",
+  "bodyViewerSlowTitle": "Inachukua Muda Mrefu Kuliko Kawaida",
+  "bodyViewerSlowBody": "Mwili wako wa 3D bado unajengwa. Jaribu tena baada ya muda mfupi.",
+  "bodyViewerLoadTitle": "Mwili Wako wa 3D Haukupakiwa",
+  "bodyViewerBuildHint": "Hii inaweza kuchukua dakika moja.",
+  "bodyViewerShowTitle": "Mwili Wako wa 3D Haukuonyeshwa",
+  "bodyViewerStuckBody": "Mwili wa 3D unachukua muda mrefu sana kupakia. Jaribu tena."
 }

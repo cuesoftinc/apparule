@@ -14628,5 +14628,47 @@
     "pt": "Demasiadas tentativas de início de sessão. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
     "sw": "Majaribio mengi mno ya kuingia. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}.",
     "ar": "محاولات تسجيل دخول كثيرة جدًا. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}."
+  },
+  "bodyViewerSlowTitle": {
+    "en": "Taking Longer Than Usual",
+    "fr": "Plus long que d’habitude",
+    "pt": "Está a demorar mais do que o normal",
+    "sw": "Inachukua Muda Mrefu Kuliko Kawaida",
+    "ar": "يستغرق وقتًا أطول من المعتاد"
+  },
+  "bodyViewerSlowBody": {
+    "en": "Your 3D body is still being built. Try again in a moment.",
+    "fr": "Votre corps en 3D est encore en cours de création. Réessayez dans un instant.",
+    "pt": "O teu corpo em 3D ainda está a ser criado. Tenta novamente daqui a pouco.",
+    "sw": "Mwili wako wa 3D bado unajengwa. Jaribu tena baada ya muda mfupi.",
+    "ar": "ما زال جسمك ثلاثي الأبعاد قيد الإنشاء. حاول مجددًا بعد قليل."
+  },
+  "bodyViewerLoadTitle": {
+    "en": "Couldn’t Load Your 3D Body",
+    "fr": "Impossible de charger votre corps en 3D",
+    "pt": "Não foi possível carregar o teu corpo em 3D",
+    "sw": "Mwili Wako wa 3D Haukupakiwa",
+    "ar": "تعذّر تحميل جسمك ثلاثي الأبعاد"
+  },
+  "bodyViewerBuildHint": {
+    "en": "This can take a minute.",
+    "fr": "Cela peut prendre une minute.",
+    "pt": "Isto pode demorar um minuto.",
+    "sw": "Hii inaweza kuchukua dakika moja.",
+    "ar": "قد يستغرق هذا دقيقة."
+  },
+  "bodyViewerShowTitle": {
+    "en": "Couldn’t Show Your 3D Body",
+    "fr": "Impossible d’afficher votre corps en 3D",
+    "pt": "Não foi possível mostrar o teu corpo em 3D",
+    "sw": "Mwili Wako wa 3D Haukuonyeshwa",
+    "ar": "تعذّر عرض جسمك ثلاثي الأبعاد"
+  },
+  "bodyViewerStuckBody": {
+    "en": "The 3D body is taking too long to load. Try again.",
+    "fr": "Le corps en 3D met trop de temps à se charger. Réessayez.",
+    "pt": "O corpo em 3D está a demorar demasiado a carregar. Tenta novamente.",
+    "sw": "Mwili wa 3D unachukua muda mrefu sana kupakia. Jaribu tena.",
+    "ar": "يستغرق تحميل الجسم ثلاثي الأبعاد وقتًا طويلًا. حاول مجددًا."
   }
 }

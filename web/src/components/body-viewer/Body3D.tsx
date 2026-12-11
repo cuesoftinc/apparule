@@ -5,6 +5,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { Banner } from "@/components/ui/Banner";
+import { TryOnNoticeCard } from "@/components/dashboard/try-on/TryOnNotice";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import type { BodyLookInput, BodyModel } from "@/models/entities/body-model";
 import { vaultRepo } from "@/models/repositories/vault-repo";
@@ -35,24 +36,27 @@ type Built = Extract<BodyModel, { status: "ready" | "no_measurements" }>;
 type Load =
   | { state: "loading" }
   | { state: "building" }
-  | { state: "error" }
+  | { state: "error"; slow: boolean }
   | { state: "done"; body: Built };
 
-/** Ask again after 2 s, then 3 s, 4.5 s and on to 15 s; a body that is not built after about 10 minutes is an error. */
-const POLL_MAX = 45;
+/** Ask again after 2 s, then 3 s, 4.5 s and on to 15 s; a body still not built after two minutes is shown as taking longer than usual, with Try Again. */
+const BUILD_WAIT_MS = 120_000;
 const pollPause = (n: number) => Math.min(2000 * 1.5 ** n, 15000);
+
+class BuildTimeout extends Error {}
 
 /** Reads the body until it is built: a body still building is asked for again with a growing pause, and onBuilding tells the screen. Resolves null when the caller has gone. */
 async function readBuilt(
   wanted: () => boolean,
   onBuilding?: () => void,
 ): Promise<Built | null> {
+  const started = Date.now();
   for (let n = 0; wanted(); n++) {
     const body = await vaultRepo.body();
     if (!wanted()) return null;
     if (body.status === "failed") throw new Error(body.reason);
     if (body.status !== "building") return body;
-    if (n >= POLL_MAX) throw new Error("body build timed out");
+    if (Date.now() - started >= BUILD_WAIT_MS) throw new BuildTimeout();
     onBuilding?.();
     await new Promise((resolve) => setTimeout(resolve, pollPause(n)));
   }
@@ -85,9 +89,14 @@ export function Body3DSkeleton({
           className={clsx("w-full rounded-card", stageClassName)}
         />
         {building ? (
-          <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-body font-semibold text-text-2">
-            {t("Building your 3D body")}
-          </p>
+          <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 px-6 text-center">
+            <p className="text-body font-semibold text-text-2">
+              {t("Building your 3D body")}
+            </p>
+            <p className="text-caption text-text-2">
+              {t("This can take a minute.")}
+            </p>
+          </div>
         ) : null}
       </div>
       {controls ? (
@@ -127,7 +136,10 @@ export function Body3D({
       () => setLoad({ state: "building" }),
     )
       .then((body) => live && body && setLoad({ state: "done", body }))
-      .catch(() => live && setLoad({ state: "error" }));
+      .catch(
+        (e: unknown) =>
+          live && setLoad({ state: "error", slow: e instanceof BuildTimeout }),
+      );
     return () => {
       live = false;
     };
@@ -157,11 +169,19 @@ export function Body3D({
   }
   if (load.state === "error") {
     return (
-      <div className={clsx("flex flex-col gap-3", className)}>
-        <Banner tone="warn" actionLabel={t("Retry")} onAction={retry}>
-          {t("Your 3D body could not be loaded.")}
-        </Banner>
-      </div>
+      <TryOnNoticeCard
+        testId="body3d-error"
+        boxClassName={clsx("w-full", stageClassName, className)}
+        title={t(
+          load.slow ? "Taking Longer Than Usual" : "Couldn’t Load Your 3D Body",
+        )}
+        body={t(
+          load.slow
+            ? "Your 3D body is still being built. Try again in a moment."
+            : "Something went wrong. Try again.",
+        )}
+        action={{ label: t("Try Again"), onClick: retry }}
+      />
     );
   }
   if (load.body.status === "no_measurements") {

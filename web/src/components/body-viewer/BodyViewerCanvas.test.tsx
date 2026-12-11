@@ -45,7 +45,7 @@ describe("BodyViewerCanvas", () => {
     createBodyScene.mockRejectedValue(new Error("Model failed: /m.glb"));
     render(<BodyViewerCanvas {...props} />);
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Model failed: /m.glb",
+      "Couldn’t Show Your 3D Body",
     );
   });
 
@@ -77,7 +77,9 @@ describe("BodyViewerCanvas", () => {
   it("offers a retry after a failure", async () => {
     createBodyScene.mockRejectedValueOnce(new Error("Model failed: /m.glb"));
     render(<BodyViewerCanvas {...props} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Try Again" }),
+    );
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Front" })).toBeEnabled(),
     );
@@ -104,7 +106,7 @@ describe("BodyViewerCanvas", () => {
     };
     act(() => onError(new Error("WebGL context lost")));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "WebGL context lost",
+      "Couldn’t Show Your 3D Body",
     );
     expect(scene.dispose).toHaveBeenCalledOnce();
   });

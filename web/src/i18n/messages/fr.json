@@ -5123,5 +5123,11 @@
   "webText1693": "Rien de nouveau chez les stylistes que vous suivez",
   "signInCodesRateLimited": "Trop de codes demandés. Réessayez dans {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
   "signInCodeResendWait": "Attendez {seconds, plural, one{{seconds} seconde} other{{seconds} secondes}} avant de demander un autre code.",
-  "signInAttemptsRateLimited": "Trop de tentatives de connexion. Réessayez dans {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}."
+  "signInAttemptsRateLimited": "Trop de tentatives de connexion. Réessayez dans {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
+  "bodyViewerSlowTitle": "Plus long que d’habitude",
+  "bodyViewerSlowBody": "Votre corps en 3D est encore en cours de création. Réessayez dans un instant.",
+  "bodyViewerLoadTitle": "Impossible de charger votre corps en 3D",
+  "bodyViewerBuildHint": "Cela peut prendre une minute.",
+  "bodyViewerShowTitle": "Impossible d’afficher votre corps en 3D",
+  "bodyViewerStuckBody": "Le corps en 3D met trop de temps à se charger. Réessayez."
 }
