@@ -4,7 +4,9 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/grounded_stream.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -16,6 +18,7 @@ import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -78,12 +81,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       });
     }
 
-    return AppScreen(
+    final page = AppScreen(
       surface: true,
       heading: l10n.notificationsTitle,
       backLabel: l10n.settingsBack,
-      // On an iPad Notifications is a rail tab: its root draws no Back.
-      onBack: widget.inPanes || widget.alone
+      // Notifications is a rail tab: with a rail its root draws no Back.
+      onBack: widget.inPanes || widget.alone || context.windowClass.hasRail
           ? null
           : () {
               if (context.canPop()) {
@@ -112,6 +115,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         ),
         _ => const _NotificationsSkeleton(),
       },
+    );
+    // One column at the stream width on a medium window; the panes and the
+    // alone list draw their own widths.
+    if (widget.inPanes || widget.alone) return page;
+    return GroundedStream(
+      ground: context.appColors.bgSurface,
+      child: page,
     );
   }
 }

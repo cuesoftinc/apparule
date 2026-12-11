@@ -60,11 +60,13 @@ class AttachedLooks extends Notifier<Map<String, String>> {
 enum MessagesFolder { primary, requests }
 
 /// The folder the Messages list shows. It outlives a resize or a rotation,
-/// so the panes and the single column keep the same folder.
+/// so the panes and the single column keep the same folder, and resets to
+/// Primary when the list closes.
 final NotifierProvider<MessagesFolderState, MessagesFolder>
-messagesFolderProvider = NotifierProvider<MessagesFolderState, MessagesFolder>(
-  MessagesFolderState.new,
-);
+messagesFolderProvider =
+    NotifierProvider.autoDispose<MessagesFolderState, MessagesFolder>(
+      MessagesFolderState.new,
+    );
 
 class MessagesFolderState extends Notifier<MessagesFolder> {
   @override

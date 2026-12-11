@@ -86,7 +86,7 @@ void main() {
     expect(me?.bodyChoice, BodyChoice.men);
   });
 
-  testWidgets('Skip saves nothing and keeps the Unisex body', (tester) async {
+  testWidgets('Skip records the body already read', (tester) async {
     await _bootToBodyStep(tester);
 
     await tester.tap(find.text('Skip'));

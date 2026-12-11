@@ -10,6 +10,34 @@ import clsx from "clsx";
 import { CountdownRing } from "./CountdownRing";
 import { QCHintChip, type QcFailCode } from "./QCHintChip";
 import { useT } from "@/i18n/I18nProvider";
+import {
+  CAPTURE_OUTLINE_HEIGHT,
+  CAPTURE_OUTLINE_TOP,
+  CAPTURE_OUTLINES,
+  type CaptureBody,
+  type CapturePose,
+} from "./captureOutlines";
+
+const VIEWPORT = [360, 640] as const;
+
+/** The SVG transform that puts a traced outline on the guide rectangle of the 360 x 640 viewport. */
+/** An SVG transform attribute from its functions and their arguments. */
+function svgTransform(fns: string[][]): string {
+  return fns.map(([name, ...args]) => `${name}(${args.join(" ")})`).join(" ");
+}
+
+export function outlinePlacement(box: readonly [number, number]): string {
+  const [vw, vh] = VIEWPORT;
+  const wanted = vh * CAPTURE_OUTLINE_HEIGHT;
+  const height = Math.min(wanted, (0.9 * vw * box[1]) / box[0]);
+  const scale = height / box[1];
+  const x = (vw - box[0] * scale) / 2;
+  const y = vh * CAPTURE_OUTLINE_TOP + (wanted - height) / 2;
+  return svgTransform([
+    ["translate", x.toFixed(2), y.toFixed(2)],
+    ["scale", scale.toFixed(5)],
+  ]);
+}
 
 export type CaptureGuideState =
   "searching" | "aligned" | "countdown" | "qc-hint";
@@ -20,6 +48,10 @@ export interface CaptureOverlayProps {
   countdownValue?: 1 | 2 | 3;
   /** qc-hint guide: the fail code to surface. */
   qcCode?: QcFailCode;
+  /** Whose silhouette the guide traces: the person's body choice. */
+  body?: CaptureBody;
+  /** Front or right-side outline. */
+  pose?: CapturePose;
   /** The camera viewport (video / img); fills the frame behind the guide. */
   children?: ReactNode;
   className?: string;
@@ -29,10 +61,14 @@ export function CaptureOverlay({
   guide,
   countdownValue = 3,
   qcCode,
+  body = "neutral",
+  pose = "front",
   children,
   className,
 }: CaptureOverlayProps) {
   const t = useT();
+  const outline = CAPTURE_OUTLINES[body][pose];
+  const placement = outlinePlacement(outline.box);
   return (
     <div
       data-guide={guide}
@@ -66,33 +102,31 @@ export function CaptureOverlay({
           : t("Stand inside the outline")}
       </p>
 
-      {/* Standing-silhouette guide (head → shoulders → arms-out → ankles),
-          centered over the viewport; dashed while searching, solid success
-          stroke when aligned (MI-12). */}
+      {/* The guide: the outline traced a constant gap outside the model of the
+          person's body choice (head to feet), placed by the viewport's height
+          fractions; dashed while searching, solid success stroke when aligned
+          (MI-12). */}
       <svg
         data-testid="silhouette"
-        viewBox="0 0 200 300"
+        viewBox={`0 0 ${VIEWPORT[0]} ${VIEWPORT[1]}`}
         aria-hidden="true"
         className={clsx(
-          "absolute inset-0 m-auto h-[70%]",
+          "absolute inset-0 size-full",
           guide === "searching" &&
             "animate-[silhouette-pulse_2s_ease-in-out_infinite] motion-reduce:animate-none motion-reduce:opacity-70",
           guide !== "searching" && "opacity-80",
         )}
       >
-        <g
+        <path
+          d={outline.path}
+          transform={placement}
           fill="none"
           stroke={guide === "aligned" ? "var(--ap-success)" : "white"}
-          strokeWidth={2.5}
-          strokeDasharray={guide === "aligned" ? undefined : "6 6"}
-          strokeLinecap="round"
+          strokeWidth={2}
+          strokeDasharray={guide === "aligned" ? undefined : "6 5"}
           strokeLinejoin="round"
-        >
-          {/* head */}
-          <circle cx={100} cy={38} r={22} />
-          {/* torso + arms slightly out (capture-qc.md arms clearance) */}
-          <path d="M100 60 C 78 64 68 74 66 92 L 46 148 M100 60 C 122 64 132 74 134 92 L 154 148 M72 88 C 72 120 76 142 80 160 L 76 232 L 72 284 M128 88 C 128 120 124 142 120 160 L 124 232 L 128 284 M80 160 C 92 168 108 168 120 160" />
-        </g>
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
 
       {guide === "countdown" ? (

@@ -21,14 +21,14 @@ func TestTheBodyChoiceIsSavedOnTheAccountAndTheBodyFollowsIt(t *testing.T) {
 		}
 		return r.json(t)
 	}
-	if got := me(); got["body_choice"] != "neutral" || got["measurement_template"] != nil {
+	if got := me(); got["body_choice"] != "neutral" || got["measurement_template"] != nil || got["body_chosen"] != false {
 		t.Fatalf("an account that never chose has the unisex body: %v", got)
 	}
 	if r := s.call(t, ada, "PATCH", "/me", map[string]any{"body_choice": "men"}); r.Status != 200 || r.json(t)["body_choice"] != "men" {
 		t.Fatalf("choose a man %d %s", r.Status, r.Body)
 	}
 	got := me()
-	if got["body_choice"] != "men" || got["measurement_template"] != "men" {
+	if got["body_choice"] != "men" || got["measurement_template"] != "men" || got["body_chosen"] != true {
 		t.Fatalf("the choice is kept and starts the measurement set: %v", got)
 	}
 	if b := body(); b["sex"] != "men" || b["look"].(map[string]any)["hair"] != "low_cut" {
@@ -76,8 +76,8 @@ func TestAnAccountThatNeverChoseReadsTheBodyOfItsMeasurementSet(t *testing.T) {
 		t.Fatalf("template %d %s", r.Status, r.Body)
 	}
 	r := s.call(t, bola, "GET", "/me", nil)
-	if got := r.json(t)["body_choice"]; got != "men" {
-		t.Fatalf("what the account reads as its choice: %v", got)
+	if got := r.json(t); got["body_choice"] != "men" || got["body_chosen"] != false {
+		t.Fatalf("what the account reads as its choice, and that it never chose: %v", got)
 	}
 	if got := s.text(t, `SELECT coalesce(body_choice, 'none') FROM account WHERE id = $1`, bola.AccountID); got != "none" {
 		t.Fatalf("nothing was stored as a choice: %q", got)

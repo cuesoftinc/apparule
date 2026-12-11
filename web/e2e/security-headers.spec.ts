@@ -26,7 +26,11 @@ test.describe("response headers", () => {
       );
 
       const permissions = headers["permissions-policy"];
-      for (const feature of ["camera=()", "microphone=()", "geolocation=()"]) {
+      for (const feature of [
+        "camera=(self)",
+        "microphone=(self)",
+        "geolocation=()",
+      ]) {
         expect(permissions).toContain(feature);
       }
       expect(permissions).toContain(

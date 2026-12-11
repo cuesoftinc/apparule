@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { CaptureOverlay } from "./CaptureOverlay";
+import { CaptureOverlay, outlinePlacement } from "./CaptureOverlay";
+import { CAPTURE_OUTLINES } from "./captureOutlines";
 import { QC_GUIDANCE } from "./QCHintChip";
 
 describe("CaptureOverlay (§8.2b)", () => {
@@ -15,8 +16,8 @@ describe("CaptureOverlay (§8.2b)", () => {
 
   it("aligned: guide turns success", () => {
     render(<CaptureOverlay guide="aligned" />);
-    const group = screen.getByTestId("silhouette").querySelector("g");
-    expect(group).toHaveAttribute("stroke", "var(--ap-success)");
+    const path = screen.getByTestId("silhouette").querySelector("path");
+    expect(path).toHaveAttribute("stroke", "var(--ap-success)");
   });
 
   it("countdown: renders the CountdownRing at the current tick", () => {
@@ -40,5 +41,19 @@ describe("CaptureOverlay (§8.2b)", () => {
       </CaptureOverlay>,
     );
     expect(screen.getByTestId("viewport")).toBeInTheDocument();
+  });
+
+  it("places every traced outline inside the viewport", () => {
+    for (const poses of Object.values(CAPTURE_OUTLINES)) {
+      for (const { box } of Object.values(poses)) {
+        const [x, y, scale] = outlinePlacement(box)
+          .match(/-?\d+(?:\.\d+)?/g)!
+          .map(Number);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + box[0] * scale).toBeLessThanOrEqual(360);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y + box[1] * scale).toBeLessThanOrEqual(640);
+      }
+    }
   });
 });

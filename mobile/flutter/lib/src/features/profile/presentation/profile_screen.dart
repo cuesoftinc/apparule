@@ -218,8 +218,7 @@ class _OwnBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = state.profile;
     final l10n = context.l10n;
-    // Items held back for a person to check: the banner opens the first.
-    final held = ref.watch(underReviewListProvider).value;
+    final banner = _underReviewBanner(context, ref);
     // Three escrow-timeout strikes in 90 days hold the designer's posts from
     // new requests until staff clear it.
     final paused =
@@ -239,22 +238,10 @@ class _OwnBody extends ConsumerWidget {
               tone: BannerTone.warn,
             ),
           ),
-        if (held != null && held.isNotEmpty)
-          SliverToBoxAdapter(
-            child: AppBannerRow(
-              title: held.first.story
-                  ? l10n.safetyReviewBannerStory
-                  : l10n.safetyReviewBannerPost,
-              message: l10n.safetyReviewBannerBody,
-              icon: AppIcons.alertCircle,
-              tone: BannerTone.warn,
-              actionLabel: l10n.safetyReviewSeeDetails,
-              onAction: () => unawaited(
-                UnderReviewRoute(id: held.first.id).push<void>(context),
-              ),
-            ),
-          ),
-        SliverToBoxAdapter(child: _ownHeader(context, ref, state)),
+        if (banner != null) SliverToBoxAdapter(child: banner),
+        SliverToBoxAdapter(
+          child: _ownHeader(context, ref, state, profileHeaderLayout(context)),
+        ),
         SliverToBoxAdapter(
           child: YouShortcuts(
             designer: state.designerEnabled,
@@ -303,12 +290,13 @@ class _OwnPanes extends ConsumerWidget {
     return ProfilePanes(
       shortcuts: true,
       header: header,
+      banner: _underReviewBanner(context, ref),
       block: own == null
           ? null
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                _ownHeader(context, ref, own),
+                _ownHeader(context, ref, own, ProfileHeaderLayout.phone),
                 YouShortcuts(
                   designer: own.designerEnabled,
                   onSaved: () => onTab(ProfileTab.looks),
@@ -333,7 +321,31 @@ class _OwnPanes extends ConsumerWidget {
   }
 }
 
-Widget _ownHeader(BuildContext context, WidgetRef ref, OwnProfileState state) {
+/// The warning row for items held back for a person to check: it opens the
+/// first. Null when none is held.
+Widget? _underReviewBanner(BuildContext context, WidgetRef ref) {
+  final held = ref.watch(underReviewListProvider).value;
+  if (held == null || held.isEmpty) return null;
+  final l10n = context.l10n;
+  return AppBannerRow(
+    title: held.first.story
+        ? l10n.safetyReviewBannerStory
+        : l10n.safetyReviewBannerPost,
+    message: l10n.safetyReviewBannerBody,
+    icon: AppIcons.alertCircle,
+    tone: BannerTone.warn,
+    actionLabel: l10n.safetyReviewSeeDetails,
+    onAction: () =>
+        unawaited(UnderReviewRoute(id: held.first.id).push<void>(context)),
+  );
+}
+
+Widget _ownHeader(
+  BuildContext context,
+  WidgetRef ref,
+  OwnProfileState state,
+  ProfileHeaderLayout layout,
+) {
   final profile = state.profile;
   // The avatar's plus agrees with Home's Your Story: only where a story can
   // be made; otherwise it opens the story that is up, if one is.
@@ -341,6 +353,7 @@ Widget _ownHeader(BuildContext context, WidgetRef ref, OwnProfileState state) {
   final storyUp = !addStory && (ref.watch(ownStoryUpProvider).value ?? false);
   return ProfileHeader(
     kind: ProfileHeaderKind.own,
+    layout: layout,
     name: profile.displayName,
     image: seedMediaImageOrNull(profile.avatarUrl),
     bio: profile.bio,

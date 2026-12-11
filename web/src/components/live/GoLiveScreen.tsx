@@ -41,6 +41,7 @@ import {
   accessLabel,
   type AccessChoice,
 } from "./LiveAccess";
+import { CameraNotice } from "./CameraNotice";
 import { CameraVideo } from "./LiveRoom";
 import { RunningOrderSheet, entryOfPost } from "./RunningOrderSheet";
 import { useT } from "@/i18n/I18nProvider";
@@ -77,6 +78,11 @@ function Preview() {
           camera.status !== "on" && "hidden",
           camera.facing === "user" && "-scale-x-100",
         )}
+      />
+      <CameraNotice
+        status={camera.status}
+        onRequest={camera.request}
+        className="absolute inset-x-2 top-2 z-10 flex flex-col items-center gap-2 rounded-xl bg-immersive-card/95 p-3 text-center"
       />
       <Pressable
         type="button"

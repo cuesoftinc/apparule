@@ -1,5 +1,5 @@
 // The body step (R118): the owner's question, three choices with a silhouette
-// each, Continue saved to the account, Skip leaving the unisex default.
+// each, Continue saved to the account, Skip recording the body already read.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,11 +11,14 @@ vi.mock("@/models/repositories/account-repo", () => ({
   accountRepo: { updateMe: (patch: unknown) => updateMe(patch) },
 }));
 vi.mock("@/auth/AuthContext", () => ({
-  useAuth: () => ({ replaceAccount }),
+  useAuth: () => ({
+    account: baseAccount({ id: "acc-kiki", body_choice: "neutral" }),
+    replaceAccount,
+  }),
 }));
 
 import { BodyStep } from "./BodyStep";
-import { clearBodyStepPending, markBodyStepPending } from "@/lib/body-step";
+import { markBodyStepPending } from "@/lib/body-step";
 
 beforeEach(() => {
   updateMe.mockReset().mockResolvedValue(baseAccount({ body_choice: "men" }));
@@ -54,12 +57,13 @@ describe("BodyStep", () => {
     expect(window.sessionStorage.getItem("apparule.body-step")).toBeNull();
   });
 
-  it("Skip saves nothing and ends the step", async () => {
+  it("Skip records the body the account already reads, so the step is never asked again", async () => {
     render(<BodyStep />);
     await userEvent.click(screen.getByRole("button", { name: "Skip" }));
-    expect(updateMe).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(updateMe).toHaveBeenCalledWith({ body_choice: "neutral" }),
+    );
     expect(window.sessionStorage.getItem("apparule.body-step")).toBeNull();
-    clearBodyStepPending();
   });
 
   it("still ends the step when the save fails", async () => {

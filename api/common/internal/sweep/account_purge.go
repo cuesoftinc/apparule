@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -230,8 +231,9 @@ func setList(columns map[string]string) string {
 
 // purgeDueAccounts purges or anonymises every account due for it, each in its
 // own transaction, so an account that cannot go holds back only itself. It
-// returns the object keys of the files that went with them.
-func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64) ([]string, error) {
+// returns the object keys of the files that went with them. Once Budget has
+// passed since started it starts no more accounts; they stay due for the next run.
+func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64, started time.Time) ([]string, error) {
 	settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL
 		AND NOT EXISTS (SELECT 1 FROM designer_profile d WHERE d.account_id = a.id AND d.stripe_account_id IS NOT NULL)`
 	var due []string
@@ -245,7 +247,12 @@ func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64)
 	counts["accounts_deleted"], counts["accounts_anonymized"], counts["accounts_failed"] = 0, 0, 0
 	var keys []string
 	var failed []error
-	for _, id := range due {
+	counts["accounts_deferred"] = 0
+	for i, id := range due {
+		if s.overBudget(started) {
+			counts["accounts_deferred"] = int64(len(due) - i)
+			break
+		}
 		var k, ladders []string
 		var outcome string
 		err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
@@ -275,6 +282,12 @@ func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64)
 		}
 	}
 	return keys, errors.Join(failed...)
+}
+
+// overBudget reports whether a retention run that began at started has used
+// its Budget.
+func (s *Sweeper) overBudget(started time.Time) bool {
+	return s.Budget > 0 && time.Since(started) > s.Budget
 }
 
 // purgeAccount deletes one account that is due, or anonymises it when an

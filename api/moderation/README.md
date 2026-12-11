@@ -44,37 +44,49 @@ nothing the header says is believed:
   so its final length is known before any frame is picked; then decoded end to
   end, and the timestamps the decoder produces must be the packets' own;
 - it is scored by time over that final length: cut into equal slices (one per
-  `1 / VIDEO_SAMPLE_FPS` seconds, 0.5 s by default, at most `VIDEO_MAX_FRAMES`),
-  each slice scores the frame at a random time inside it, drawn afresh for every
+  `1 / VIDEO_SAMPLE_FPS` seconds, 0.5 s by default; a clip with more slices than
+  `VIDEO_MAX_FRAMES` (40, so over 20 s) is refused as `422 video_too_long`, never
+  sampled more thinly), each slice scores the frame at a random time inside it, drawn afresh for every
   slice and every clip, so every part of the clip is covered and which frames
   are scored cannot be known in advance. A stretch of a second or more always
   holds a scored frame; one of half a second is scored in at least three runs
   in four;
-- it is also scored at every cut, for safety only: each frame whose 16 x 16
-  colour thumbnail differs from the last frame's by `VIDEO_CUT_THRESHOLD`. A cut
-  new on the thumbnail (it differs from every scored frame's by
-  `VIDEO_CUT_DISTINCT`) is scored and counts against `VIDEO_MAX_CUTS`. A cut that
-  matches a scored frame on the thumbnail is compared with the nearest few at the
-  size the classifier sees (shrunk to about 256 px, mean difference under 6 of
-  255 and no patch of over 0.5% of the pixels moved by over 32): if it is the
-  same picture it is left out, so grain or a re-encode does not make a repeat look
-  new; if it is not, it is a lookalike (a model who has moved, or a frame built
-  to match a safe one at 16 x 16) and is scored too, against a budget of its own,
-  `MAX_REQUEST_FRAMES` less `VIDEO_MAX_FRAMES` less `VIDEO_MAX_CUTS` (120 by
-  default). A stretch of one frame that starts with a cut is found wherever the
-  clock falls, and a decoy flash repeated is one cut. More than either budget
-  refuses the clip (`422 video_too_large`, `details.reason` `cuts`) rather than
-  checking part of it. Only a stretch that fades in, is shorter than a slice and
-  changes no thumbnail by the threshold can fall between the scored frames;
+- it is also scored at every cut, for safety only: a frame is a cut when its
+  64 x 64 colour picture differs from the last frame's by at least the larger of
+  `VIDEO_CUT_THRESHOLD` (2 of 255) and `VIDEO_CUT_ADAPT` (3) times the median of
+  the last 15 differences, and by at least `VIDEO_CUT_CEILING` (8) always, so a
+  frame that keeps its neighbours' colours and changes their detail still moves
+  it while a shaky or noisy clip raises its own baseline. A cut new on the
+  16 x 16 thumbnail (it differs from every scored frame's by
+  `VIDEO_CUT_DISTINCT`) is scored and counts against `VIDEO_MAX_CUTS`. A cut
+  that matches a scored frame on the thumbnail is compared with the nearest 4
+  scored frames at the exact size the classifier is given (`VIDEO_FRAME_EDGE`):
+  it is left out only when it is near-identical to one (PSNR over 40 dB and no
+  8 x 8 block whose mean difference is over 8 of 255), so grain or a re-encode
+  does not make a repeat look new; otherwise it is a lookalike (a model who has
+  moved, a patch added to a safe frame, a frame built to match a safe one at
+  16 x 16) and is scored too, against a budget of its own, `MAX_REQUEST_FRAMES`
+  less `VIDEO_MAX_FRAMES` less `VIDEO_MAX_CUTS` (19 by default). A stretch of
+  one frame that starts with a cut is found wherever the clock falls, the frame
+  before each cut and the frame after it are asked the same way (a patch in one
+  of them is no cut itself), and a decoy flash repeated is one cut. More than either budget refuses the clip
+  (`422 video_too_large`, `details.reason` `cuts`, whose sentence tells the
+  uploader to trim the clip or use fewer cuts) rather than checking part of it. Only a stretch shorter than a slice that moves the 64 x 64 picture by
+  less than the cut limit (a small patch in one frame, a fade) can fall between
+  the scored frames;
 - frames are scored at no more than `VIDEO_FRAME_EDGE` pixels on the long side,
-  and one request may score no more than `MAX_REQUEST_FRAMES` in all
-  (`422 video_too_large`, `details.reason` `frames`); frames are classified in
+  and one request may score no more than `MAX_REQUEST_FRAMES` (76) in all
+  (`422 video_too_large`, `details.reason` `frames`); that budget and the decode
+  budget are sized from the deadline, so the worst request they accept finishes
+  inside `REQUEST_DEADLINE_SECONDS` less `DEADLINE_MARGIN` (the service refuses to
+  start otherwise; figures and arithmetic in
+  [the flow](../../docs/flows/upload-gate.md) section 7); frames are classified in
   chunks of 8 and a request past `REQUEST_DEADLINE_SECONDS` is `503 busy`;
 - a frame over `VIDEO_MAX_PIXELS` (width x height) is refused before any
   decoding; the decoder itself refuses a picture size in the stream past twice
   that before it allocates the frame; the frames decoded so far are capped at
-  `VIDEO_MAX_DECODED_PIXELS` (6 Gpx, the longest clip `api/uploads` makes:
-  120 s at 30 fps and 1280 x 1280); the decoding child may use no more than
+  `VIDEO_MAX_DECODED_PIXELS` (1.5 Gpx for a whole request's clips together; the
+  longest clip the gate accepts, 20 s at 30 fps and 1280 x 1280, is 1 Gpx); the decoding child may use no more than
   `VIDEO_DECODE_MEMORY_BYTES` of address space (`RLIMIT_AS`, enforced on Linux,
   not on macOS); and decoding is killed at `VIDEO_DECODE_SECONDS`
   (`422 video_too_large`);
@@ -89,7 +101,7 @@ nothing the header says is believed:
 
 Any unsafe frame refuses a video, and it is refused as not fashion when most
 frames are clearly not fashion. The gate never judges part of a clip: one
-longer than `VIDEO_MAX_SECONDS` is `422 video_too_long`, and one that breaks a
+longer than `VIDEO_MAX_SECONDS` or than the frame budget holds (20 s) is `422 video_too_long`, and one that breaks a
 rule above is `422 undecodable_image`.
 
 ## The model
@@ -130,6 +142,8 @@ classifier/        FashionClassifier, the loader, the real model (siglip.py), th
 gate/              routing (policy.py), frames (media.py), verdicts (service.py), copy (copy.py)
 contract/ health/ telemetry/   shared service plumbing
 tests/             pytest suite (flat-coloured images and clips; no model weights needed)
+scripts/           measure_gate_time.py (the time per frame the budgets come from: make measure-gate-time),
+                   measure_decode_memory.py (make check-decode-memory)
 ```
 
 ## Run

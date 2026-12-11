@@ -387,7 +387,7 @@ func ReadAccount(ctx context.Context, db *DB, accountID string) (*model.Account,
 const accountSQL = `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.language
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.body_choice IS NOT NULL, a.language
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
@@ -405,7 +405,7 @@ func scanAccount(row pgx.Row) (*readAccount, error) {
 	var kyc *string
 	var hasApple, review bool
 	err := row.Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-		&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &a.designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.Language)
+		&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &a.designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.BodyChosen, &a.Language)
 	if err != nil {
 		return nil, translate(err)
 	}

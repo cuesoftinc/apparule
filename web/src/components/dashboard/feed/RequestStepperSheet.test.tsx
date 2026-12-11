@@ -56,6 +56,8 @@ function stepper(extra = {}) {
       },
     },
     setDetails: vi.fn(),
+    setDelivery: vi.fn(),
+    addressErrors: {},
     staleWarning: false,
     budgetWarning: false,
     turnaroundWarning: false,
@@ -139,7 +141,7 @@ describe("RequestStepperSheet", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("step 2 draws underline fields, and Continue waits for the details", () => {
+  it("step 2 draws every delivery field, with the country as a picker and a postal code", () => {
     show(
       stepper({
         step: 1,
@@ -153,24 +155,34 @@ describe("RequestStepperSheet", () => {
       }),
     );
     for (const label of [
-      "Recipient Name",
-      "Address",
+      "Recipient name",
+      "Address line 1",
       "City",
+      "State",
+      "Country",
+      "Postal code",
+      "Phone",
       "Budget",
       "Notes",
     ]) {
-      expect(screen.getByLabelText(label)).toBeInTheDocument();
+      expect(screen.getByText(label)).toBeInTheDocument();
     }
+    expect(screen.getByRole("combobox", { name: "Country" })).toBeVisible();
     expect(screen.getByText("Optional")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    // the phone, state and country the last order did not carry stay on the form
-    expect(screen.getByLabelText("Phone")).toBeInTheDocument();
   });
 
-  it("step 2 hides the fields the last order already filled", () => {
-    show(stepper({ step: 1 }));
-    expect(screen.queryByLabelText("Phone")).toBeNull();
-    expect(screen.getByLabelText("Recipient Name")).toHaveValue("Kiki Adeyemi");
+  it("step 2 keeps the fields the last order filled, and shows the API's errors beside them", () => {
+    show(
+      stepper({
+        step: 1,
+        addressErrors: { postal_code: "Required, for example 100001" },
+      }),
+    );
+    expect(screen.getByLabelText(/^Phone/)).toHaveValue("+2348012345678");
+    expect(
+      screen.getByText("Required, for example 100001"),
+    ).toBeInTheDocument();
   });
 
   it("step 2 writes the details through setDetails", async () => {
@@ -199,6 +211,8 @@ describe("RequestStepperSheet", () => {
     );
     expect(screen.getByText("Review Your Request")).toBeInTheDocument();
     expect(screen.getByText("Snapshot · 2 values")).toBeInTheDocument();
+    expect(screen.getByText(/· Scan$/)).toBeInTheDocument();
+    expect(screen.getByText(/AI-assisted/)).toBeInTheDocument();
     expect(screen.getByText("Kiki Adeyemi")).toBeInTheDocument();
     expect(screen.getByText("14 Adeola Odeku St, Lagos")).toBeInTheDocument();
     expect(
@@ -207,6 +221,17 @@ describe("RequestStepperSheet", () => {
     expect(screen.getByText("₦40,000")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("snapshot-toggle"));
     expect(screen.getByLabelText("Snapshot values")).toBeInTheDocument();
+  });
+
+  it("step 3 labels a manual snapshot Manual, drops the AI line and shows values in the chosen unit", async () => {
+    window.localStorage.setItem("apparule.unit_system", "metric");
+    const manual = { ...fixtureSession, method: "manual" as const };
+    show(stepper({ step: 2, selectedSession: manual }));
+    expect(screen.getByText(/· Manual$/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI-assisted/)).toBeNull();
+    await userEvent.click(screen.getByTestId("snapshot-toggle"));
+    expect(screen.getByText("42.5 cm")).toBeInTheDocument();
+    window.localStorage.removeItem("apparule.unit_system");
   });
 
   it("step 3 submits, and while submitting the button says so", async () => {

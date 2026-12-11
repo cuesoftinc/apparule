@@ -19,7 +19,7 @@ CHUNK = 8
 
 def message_for_large(reason: str) -> str:
     if reason == "cuts":
-        return "That video cuts too fast to check. Try a calmer or shorter clip."
+        return "This video changes scene too often for us to check. Trim it or use fewer cuts, then try again."
     if reason == "frames":
         return "Those videos are too long to check together. Send fewer or shorter clips."
     return "That video is too large to check"
@@ -50,10 +50,11 @@ class Gate:
         if sum(len(data) for data in files) > self.settings.max_request_bytes:
             raise GateError(413, "file_too_large", "That upload is too large", {"max_bytes": self.settings.max_request_bytes})
         deadline = time.monotonic() + self.settings.request_deadline_seconds
-        decoded, budget = [], self.policy.max_request_frames
+        decoded, budget, pixels_left = [], self.policy.max_request_frames, self.policy.video_max_decoded_pixels
         for index, data in enumerate(files):
-            item = self._decode(kind, index, data, deadline)
+            item = self._decode(kind, index, data, deadline, pixels_left)
             budget -= len(item.frames)
+            pixels_left -= item.decoded_pixels
             if budget < 0:
                 raise GateError(422, "video_too_large", message_for_large("frames"), {"index": index, "reason": "frames"})
             decoded.append(item)
@@ -113,7 +114,7 @@ class Gate:
         )
         return verdict
 
-    def _decode(self, kind: str, index: int, data: bytes, deadline: float) -> media_mod.Frames:
+    def _decode(self, kind: str, index: int, data: bytes, deadline: float, pixels_left: int) -> media_mod.Frames:
         where = {"index": index}
         found = media_mod.sniff(data)
         if found is None:
@@ -125,12 +126,12 @@ class Gate:
             raise GateError(413, "file_too_large", "That file is too large", {**where, "max_bytes": limit})
         try:
             if found == "video":
-                return media_mod.decode_video(data, self.policy, seconds_left=deadline - time.monotonic())
+                return media_mod.decode_video(data, self.policy, seconds_left=deadline - time.monotonic(), pixels_left=pixels_left)
             return media_mod.decode_image(data, self.policy.image_max_pixels)
         except media_mod.ImageTooLarge as exc:
             raise GateError(413, "file_too_large", "That file is too large", {**where, "max_pixels": self.policy.image_max_pixels}) from exc
         except media_mod.VideoTooLong as exc:
-            raise GateError(422, "video_too_long", "That video is too long", {**where, "max_seconds": self.policy.video_max_seconds}) from exc
+            raise GateError(422, "video_too_long", "That video is too long", {**where, "max_seconds": self.policy.clip_seconds}) from exc
         except media_mod.VideoTooLarge as exc:
             raise GateError(422, "video_too_large", message_for_large(exc.reason), {**where, "reason": exc.reason}) from exc
         except media_mod.UnreadableMedia as exc:

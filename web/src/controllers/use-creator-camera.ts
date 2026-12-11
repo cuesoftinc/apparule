@@ -1,11 +1,13 @@
 "use client";
 
-// Camera controller for the story and Reel creators: the live stream (starting,
-// ready, denied, unavailable), a still, and a recording with its own timer.
-// Views render from it; nothing here touches the network.
+// Camera controller for the story and Reel creators: the live stream (prompt,
+// starting, ready, denied, unavailable, insecure), a still, and a recording
+// with its own timer. Views render from it; nothing here touches the network.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isDenied, useCameraGate } from "./camera-access";
 
-export type CameraStatus = "starting" | "ready" | "denied" | "unavailable";
+export type CameraStatus =
+  "prompt" | "starting" | "ready" | "denied" | "unavailable" | "insecure";
 export type Facing = "user" | "environment";
 
 export interface CapturedMedia {
@@ -25,12 +27,6 @@ const RECORDER_TYPES = [
   "video/webm",
   "video/mp4",
 ];
-
-/** Whether a getUserMedia failure means the person said no. */
-export function isDenied(error: unknown): boolean {
-  const name = error instanceof DOMException ? error.name : "";
-  return name === "NotAllowedError" || name === "SecurityError";
-}
 
 async function openStream(facing: Facing): Promise<MediaStream> {
   const devices = navigator.mediaDevices;
@@ -86,22 +82,28 @@ export function useCamera({
   const recorderRef = useRef<MediaRecorder | null>(null);
   const [facing, setFacing] = useState<Facing>("user");
   const [attempt, setAttempt] = useState(0);
+  const { gate, ask } = useCameraGate(enabled);
+  const open = enabled && gate === "open";
   // The outcome belongs to one try (a facing and an attempt); another try is
   // "starting" until it answers.
   const tryKey = `${facing}:${attempt}`;
   const [outcome, setOutcome] = useState<{
     key: string;
-    status: CameraStatus;
+    status: "ready" | "denied" | "unavailable";
   } | null>(null);
-  const status: CameraStatus =
-    enabled && outcome?.key === tryKey ? outcome.status : "starting";
+  let status: CameraStatus = "starting";
+  if (enabled && gate === "open") {
+    if (outcome?.key === tryKey) status = outcome.status;
+  } else if (enabled && gate !== "checking" && gate !== "open") {
+    status = gate;
+  }
   const [recording, setRecording] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!open) return;
     let cancelled = false;
     let stream: MediaStream | null = null;
     openStream(facing).then(
@@ -137,7 +139,7 @@ export function useCamera({
       stream?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
-  }, [enabled, facing, attempt, tryKey]);
+  }, [open, facing, attempt, tryKey]);
 
   // The video element mounts after the stream may already be open.
   const attachVideo = useCallback((node: HTMLVideoElement | null) => {
@@ -148,7 +150,11 @@ export function useCamera({
     }
   }, []);
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  /** Turn On Camera and Try Again: asks the browser, on the person's press. */
+  const request = useCallback(() => {
+    ask();
+    setAttempt((n) => n + 1);
+  }, [ask]);
   const flip = useCallback(
     () => setFacing((f) => (f === "user" ? "environment" : "user")),
     [],
@@ -281,7 +287,7 @@ export function useCamera({
     torchOn,
     torchSupported,
     attachVideo,
-    retry,
+    request,
     flip,
     toggleTorch,
     takePhoto,

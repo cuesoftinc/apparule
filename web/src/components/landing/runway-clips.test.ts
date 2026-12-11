@@ -19,7 +19,7 @@ describe("runway clips", () => {
           expect(licence).toContain(`${clip.id}-${size}.${ext}`);
       expect(licence).toContain(`${clip.id}-first.avif`);
     }
-    expect(licence).toContain("Seedance 2.5");
-    expect(licence).toContain("2026-12-09, owner-paid");
+    expect(licence).toContain("Kling 4.0");
+    expect(licence).toContain("2026-12-11, owner-paid");
   });
 });

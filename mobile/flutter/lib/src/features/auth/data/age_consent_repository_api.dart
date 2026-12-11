@@ -20,6 +20,13 @@ class AgeConsentRepositoryApi implements AgeConsentRepository {
   });
 
   @override
+  Future<bool> bodyOwed() => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/me');
+    final me = response.data;
+    return me?['age_band'] == '18_plus' && me?['body_chosen'] == false;
+  });
+
+  @override
   Future<void> confirmAdult() => _put(<String, Object?>{'band': '18_plus'});
 
   @override

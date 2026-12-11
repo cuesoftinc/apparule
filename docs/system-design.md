@@ -292,6 +292,7 @@ rewritten. Additions this design needs:
 | `provider_event` (`provider`, `provider_event_id` unique, `payload`, `received_at`, `processed_at`)         | Every Paystack webhook is stored before anything acts on it (D5)                                 |
 | `ledger_entry` (append-only, double-entry: `escrow`, `platform_fee`, `designer_payable`, `refund`)          | The money invariant becomes a SQL constraint and a property test                                 |
 | `outbox` (`topic`, `key`, `payload`, `created_at`, `published_at`)                                          | Transactional outbox (§6.6)                                                                      |
+| `dead_message` (`topic`, `event`, `request_id`, `envelope`, `cause`, `attempts`, `created_at`)               | What identifies a message a consumer gave up on, never its payload; cleared after 30 days (§6.6)  |
 
 Counters (`like_count`, `save_count`, `follower_count`) are updated in the
 same transaction as the row that changes them, so they cannot drift and
@@ -499,7 +500,9 @@ publisher (every instance) leases a batch for one minute (`lease_until`,
 `published_at` (retried); release and stamp check the owner, a failed send
 releases at once, and a lease that lapses retries the batch, so a send can
 repeat and consumers dedupe by `request_id` (the commerce notifier by
-`notification_id`). After the batches it settles the services it published for.
+`notification_id`). A row the schema or the broker refuses for good is parked (`dead_at`, `dead_cause`, payload scrubbed) and
+leaves the queue; a message a consumer's handler keeps failing on, or that cannot be read, is kept in `dead_message` and its
+offset committed, so neither blocks a lane and neither holds anything an account owns. Both go after 30 days. After the batches it settles the services it published for.
 On request-based CPU the publisher runs inside the request (or settle) that
 queued the rows, before the response; where CPU is always allocated it loops.
 Nothing is

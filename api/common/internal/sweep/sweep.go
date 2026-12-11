@@ -31,6 +31,10 @@ type Sweeper struct {
 	// a running server's publisher and consumers do that.
 	Settle func(context.Context)
 	Limits config.Limits
+	// Budget bounds one retention run: no account purge starts once it has
+	// passed, and the next run resumes with the accounts still due. Zero is
+	// unbounded (the manual runner has no scheduler deadline).
+	Budget time.Duration
 	// HeldKeys reports which keys a row still points at; nil reads the
 	// database. Set only by tests.
 	HeldKeys func(ctx context.Context, keys []string) (map[string]bool, error)
@@ -260,6 +264,7 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 
 // Retention runs daily (flows/vault.md §1, §3; data-model.md §6.4).
 func (s *Sweeper) Retention(ctx context.Context) error {
+	started := time.Now()
 	var keys []string
 	counts := map[string]int64{}
 	appleHeld, err := s.revokeAppleBeforePurge(ctx, counts)
@@ -327,6 +332,7 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 			"threads":       func() (int64, error) { return repository.PruneThreads(ctx, tx, 30*24*time.Hour) },
 			"notifications": func() (int64, error) { return repository.PruneNotifications(ctx, tx, 90*24*time.Hour) },
 			"outbox":        func() (int64, error) { return repository.PruneOutbox(ctx, tx, 7*24*time.Hour) },
+			"dead_messages": func() (int64, error) { return repository.PruneDeadMessages(ctx, tx, 30*24*time.Hour) },
 			"idempotency":   func() (int64, error) { return repository.PruneIdempotency(ctx, tx, 7*24*time.Hour) },
 			"snapshots":     func() (int64, error) { return repository.PruneSnapshots(ctx, tx) },
 			// A withdrawn or declined order's measurement copy goes 30 days after it closes.
@@ -351,7 +357,7 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	}
 	// Accounts in deletion_pending past their grace, with nothing in flight
 	// and Apple already told, are purged or anonymised (flows/auth.md §4).
-	purged, purgeErr := s.purgeDueAccounts(ctx, counts)
+	purged, purgeErr := s.purgeDueAccounts(ctx, counts, started)
 	keys = append(keys, purged...)
 	storeErr := s.sweepStore(ctx, keys, counts)
 	if appleHeld > 0 {

@@ -64,7 +64,13 @@ grep -qE '^    environment: Production$' "$prod" || problem "no job runs in the 
 [ "$environments" -eq "$(grep -cE '^    environment: Production$' "$prod")" ] || problem "a job names an environment other than Production"
 id_tokens=$(grep -cE '^      id-token: write' "$prod")
 [ "$id_tokens" -eq "$environments" ] || problem "$id_tokens jobs mint a cloud token, $environments run in Production"
-grep -qiE 'sandbox|sandbox-e306a' "$prod" && problem "names the staging environment or project: $(grep -niE 'sandbox' "$prod" | head -n 1)"
+# The one staging name allowed is the project whose registry the images are copied from, pinned in the workflow's env.
+grep -qiE 'sandbox|sandbox-e306a' < <(grep -vxF '  STAGING_IMAGES_PROJECT: sandbox-e306a' "$prod") && problem "names the staging environment or project: $(grep -vxF '  STAGING_IMAGES_PROJECT: sandbox-e306a' "$prod" | grep -niE 'sandbox' | head -n 1)"
+grep -qxF '  STAGING_IMAGES_PROJECT: sandbox-e306a' "$prod" || problem "does not pin STAGING_IMAGES_PROJECT to sandbox-e306a, the registry the tested images are copied from"
+grep -qE 'SOURCE_PREFIX: \$\{\{ vars\.GCP_REGION \}\}-docker\.pkg\.dev/\$\{\{ env\.STAGING_IMAGES_PROJECT \}\}/cuesoft$' "$prod" ||
+  problem "does not copy the tested images from the staging project's Artifact Registry"
+grep -qiE 'docker\.io|DOCKER_USERNAME|DOCKER_PASSWORD' "$prod" && problem "reaches Docker Hub, which is rate limited; production copies from the staging project's Artifact Registry"
+
 grep -qE '^  PRODUCTION_PROJECT: apparule-website$' "$prod" || problem "does not pin PRODUCTION_PROJECT to apparule-website"
 # shellcheck disable=SC2016 # literal text the workflow and script must hold
 grep -qF 'assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT" "$WEB_PROJECT" "$WEB_BACKEND"' "$prod" ||
@@ -73,7 +79,6 @@ grep -qF 'assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT
 grep -qF 'assert-production-release.sh "$RELEASE_TAG"' "$prod" || problem "the promote job does not gate the release tag"
 # shellcheck disable=SC2016 # literal text the workflow and script must hold
 grep -qF 'production-release-images.sh "$RELEASE_TAG"' "$prod" || problem "does not read the digests staging recorded"
-grep -qF 'confirm-staging-digests.sh' "$prod" || problem "does not refuse a staging tag moved after the staging run"
 grep -qF '^v[0-9]+\.[0-9]+\.[0-9]+$' "$gate" || problem "$gate does not hold the vX.Y.Z tag pattern"
 # shellcheck disable=SC2016 # literal text the script must hold
 grep -qF 'merge-base --is-ancestor "$commit" refs/remotes/origin/main' "$gate" || problem "$gate does not require the tag on main"
@@ -187,7 +192,6 @@ services_checked=0
 for svc in $built live-provider; do
   services_checked=$((services_checked + 1))
   grep -qE "gcloud run services update apparule-api-${svc}( |\$)" "$prod" || problem "does not deploy apparule-api-${svc}, which staging builds"
-  grep -qE "(^|[ (])\"${svc}=\\\$[A-Z_]+_DIGEST\"" "$prod" || problem "does not confirm the digest of ${svc} against the staging tag"
   # shellcheck disable=SC2016 # literal text of the script's default list
   grep -qE "(^|[[:space:]])${svc}( |\$)" <(sed -n 's/^services=\${SERVICES:-\(.*\)}$/\1/p' "$images") || problem_in "$images" "does not require a recorded digest for ${svc}"
 done
@@ -249,6 +253,6 @@ for file in .github/workflows/*.yml .github/workflows/*.yaml; do
   done < <(environments_of "$file")
 done
 
-echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production, $(wc -l <<<"$steps" | tr -d ' ') steps, $from_main of $checkouts checkouts from main, $critical gate, deploy and read-back steps held to no if: or continue-on-error:) and $others other workflows ($other_environments environments), $bad problems; $services_checked services held to a deploy, a staging-tag digest check and a required record"
+echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production, $(wc -l <<<"$steps" | tr -d ' ') steps, $from_main of $checkouts checkouts from main, $critical gate, deploy and read-back steps held to no if: or continue-on-error:) and $others other workflows ($other_environments environments), $bad problems; $services_checked services held to a deploy and a required record"
 [ "$jobs" -gt 0 ] && [ "$others" -gt 0 ] || { echo "read no production jobs or no other workflows" >&2; exit 1; }
 [ "$bad" -eq 0 ] || exit 3

@@ -43,6 +43,9 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
   }
 
   @override
+  Future<bool> bodyOwed() async => false;
+
+  @override
   Future<void> confirmAdult() async {
     _status = null;
     await _markDone();

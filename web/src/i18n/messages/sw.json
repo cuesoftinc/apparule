@@ -986,6 +986,8 @@
   "messagesEmptyTitle": "Bado hakuna ujumbe",
   "messagesEmptyBody": "Mtumie mbunifu au rafiki ujumbe ili uanze mazungumzo yako ya kwanza.",
   "messagesEmptyAction": "Ujumbe mpya",
+  "messagesPromptTitle": "Ujumbe wako",
+  "messagesPromptBody": "Chagua mazungumzo au anza mapya.",
   "messagesRequestsEmptyTitle": "Hakuna maombi",
   "messagesRequestsEmptyBody": "Ujumbe kutoka kwa watu usiowafuata utaonekana hapa.",
   "messagesErrorTitle": "Imeshindwa kupakia kikasha chako",
@@ -5097,5 +5099,17 @@
   "webCopyStopSharingTitle": "Acha Kushiriki Nakala Yake?",
   "webCopyStopSharingBody": "Viungo vilivyotumwa kwa {name} havionyeshi tena vipimo vyake. Unaweza kutuma nakala mpya wakati wowote.",
   "webCopyStopSharingFailed": "Imeshindwa kuacha kushiriki — jaribu tena.",
-  "webCopySharingStopped": "Kushiriki kumesimama"
+  "webCopySharingStopped": "Kushiriki kumesimama",
+  "webCopyManualSharedOnly": "Vipimo vyako hushirikiwa tu na mbunifu huyu, kwa oda hii.",
+  "webCameraTurnOnTitle": "Washa kamera yako",
+  "webCameraTurnOnBody": "Ruhusu kamera na maikrofoni ili kupiga picha au kurekodi klipu, au pakia moja kutoka kifaa chako.",
+  "webCameraTurnOnAction": "Washa Kamera",
+  "webCameraUploadAction": "Pakia Kutoka Kifaa Chako",
+  "webCameraBlockedTitle": "Ufikiaji wa kamera umezuiwa",
+  "webCameraBlockedBody": "Bofya ikoni ya kufuli kwenye upau wa anwani, ruhusu Kamera na Maikrofoni kwa tovuti hii, kisha jaribu tena.",
+  "webCameraInsecureTitle": "Kamera inahitaji ukurasa salama",
+  "webCameraInsecureBody": "Fungua ukurasa huu kupitia https ili kutumia kamera, au pakia picha au klipu kutoka kifaa chako.",
+  "webCameraNoticeBlocked": "Ufikiaji wa kamera umezuiwa. Bofya ikoni ya kufuli kwenye upau wa anwani ili kuuruhusu.",
+  "webCameraNoticeBusy": "Imeshindwa kufungua kamera. Funga programu nyingine zinazoitumia.",
+  "webCameraNoticeInsecure": "Kamera inahitaji ukurasa salama. Fungua ukurasa huu kupitia https."
 }

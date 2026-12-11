@@ -504,7 +504,7 @@ A socket joins a live room only after common's `live-access` check (the room's o
 
 Add these to the infrastructure-as-code stack (your GCP project, `us-central1`). The first image can be any tag from
 Docker Hub, because every release replaces it by digest. The project also declares an Artifact Registry Docker
-repository `cuesoft` that the deploy account may write to: each release copies its digests there and deploys from it.
+repository `cuesoft` that the deploy account may write to: each staging release builds into it and deploys from it, and each production release copies the tested digests into it from the staging project's repository (the production deploy account holds `roles/artifactregistry.reader` there).
 
 | Name                        | Kind    | Account                 | Port | Instances | CPU / memory                                   | CPU allocation | Ingress / auth                                                                                                      |
 | --------------------------- | ------- | ----------------------- | ---- | --------- | ---------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -579,7 +579,7 @@ On `cuesoftinc/apparule`:
    also needs `roles/firebaseapphosting.developer`, `roles/serviceusage.serviceUsageViewer` and
    `roles/developerconnect.readTokenAccessor` (the backend's repository link and read token) on the project. Until the
    stack grants those three roles and publishes the two variables, every production release stops at its first checks,
-   before any service is touched. The Datadog and Docker Hub secrets are the repository's, shared with staging.
+   before any service is touched. The Datadog secrets are the repository's, shared with staging.
 
 ### 8.1 Production release (`release-production.yml`)
 
@@ -607,8 +607,8 @@ registry or cloud sign-in comes before the gate:
    release, and the deploy fails a service that exists with no digest or that the stack does not declare
    (`deploy-if-exists.sh`, `REQUIRE_DECLARED`), so nothing is skipped silently. Nothing is rebuilt. It refuses when `api/` changed
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
-   it never falls back to an older run. Then, signed in to Docker Hub, it refuses when a tag staging deployed
-   (`cuesoft/apparule-api-<svc>:<sha12>`) now resolves to another digest (`confirm-staging-digests.sh`).
+   it never falls back to an older run. The deploy job then copies exactly those digests from the staging project's Artifact Registry
+   (`copy-to-artifact-registry.sh`), which fails when the staging repository no longer serves one, so production never reads Docker Hub.
 3. **Web check.** The deployer holds every project permission the web rollout and its read-back use (the rollouts, builds
    and traffic reads, `serviceusage.services.get`, and Developer Connect's `gitRepositoryLinks.get` and `fetchReadToken`
    for the backend's repository link), each tested through `projects.testIamPermissions`, the backend exists, and the

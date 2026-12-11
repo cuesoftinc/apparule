@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/grounded_stream.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -21,6 +22,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
@@ -38,16 +40,11 @@ export 'package:apparule/src/features/messaging/presentation/messaging_providers
 /// Primary and Requests switch and the conversation rows, in Default,
 /// Loading, Empty and Error.
 class MessagesScreen extends ConsumerStatefulWidget {
-  const MessagesScreen({this.inPanes = false, this.alone = false, super.key});
+  const MessagesScreen({this.inPanes = false, super.key});
 
   /// The list pane of the iPad panes: rows select the open thread instead of
   /// pushing it, and the open row is marked.
   final bool inPanes;
-
-  /// The list drawn alone across the iPad region: no row to open beside it
-  /// (Empty, Error), so its header runs the width and the state is centred
-  /// below.
-  final bool alone;
 
   @override
   ConsumerState<MessagesScreen> createState() => _MessagesScreenState();
@@ -90,20 +87,28 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.inPanes && !widget.alone && hasPanes(context)) {
+    if (!widget.inPanes && hasPanes(context)) {
       return const MessagesSplit();
+    }
+    // A thread chosen in the panes stays open when the window narrows.
+    final chosen = widget.inPanes
+        ? null
+        : ref.watch(selectedConversationProvider);
+    if (chosen != null) {
+      return GroundedStream(
+        ground: context.appColors.bgSurface,
+        child: ChatScreen(
+          key: ValueKey<String>(chosen),
+          id: chosen,
+          onBack: () =>
+              ref.read(selectedConversationProvider.notifier).select(null),
+        ),
+      );
     }
     final l10n = context.l10n;
     final folder = ref.watch(messagesFolderProvider);
     final requests = folder == MessagesFolder.requests;
     final list = ref.watch(requests ? requestsProvider : inboxProvider);
-    // Across the region of an iPad (alone, or a tablet too narrow for two
-    // panes) the page keeps the whole-screen margin; the shared parts carry
-    // their own 20.
-    final side = widget.inPanes || context.windowClass.isCompact
-        ? 0.0
-        : AdaptiveMetrics.pageMargin(context.windowSize.width) -
-              AppLayoutTokens.pageMargin;
     final controls = _controls(context, folder);
     final body = switch (list) {
       AsyncValue(:final value?) => _Rows(
@@ -157,36 +162,35 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         ),
       ),
     };
-    return ColoredBox(
+    final page = ColoredBox(
       color: context.appColors.bgSurface,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: side),
-        child: AppScreen(
-          surface: true,
-          title: l10n.messagesTitle,
-          // On a phone Messages opens from Home's header: Back returns
-          // there. The iPad rail holds it as an item.
-          onBack: widget.inPanes || !context.windowClass.isCompact
-              ? null
-              : () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    const HomeRoute().go(context);
-                  }
-                },
-          backLabel: l10n.settingsBack,
-          headerAction: AppIconButton(
-            icon: AppIcons.edit,
-            size: AppIconButtonSize.l,
-            style: AppIconButtonStyle.bare,
-            semanticLabel: l10n.messagesNewLabel,
-            onPressed: () => unawaited(openNewMessage(context)),
-          ),
-          body: body,
+      child: AppScreen(
+        surface: true,
+        title: l10n.messagesTitle,
+        // On a phone Messages opens from Home's header: Back returns
+        // there. The iPad rail holds it as an item.
+        onBack: widget.inPanes || !context.windowClass.isCompact
+            ? null
+            : () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  const HomeRoute().go(context);
+                }
+              },
+        backLabel: l10n.settingsBack,
+        headerAction: AppIconButton(
+          icon: AppIcons.edit,
+          size: AppIconButtonSize.l,
+          style: AppIconButtonStyle.bare,
+          semanticLabel: l10n.messagesNewLabel,
+          onPressed: () => unawaited(openNewMessage(context)),
         ),
+        body: body,
       ),
     );
+    if (widget.inPanes) return page;
+    return GroundedStream(ground: context.appColors.bgSurface, child: page);
   }
 
   /// The search field with its unread filter and the Primary and Requests

@@ -1125,6 +1125,8 @@
   "messagesEmptyTitle": "No messages yet",
   "messagesEmptyBody": "Message a designer or a friend to start your first conversation.",
   "messagesEmptyAction": "New Message",
+  "messagesPromptTitle": "Your messages",
+  "messagesPromptBody": "Pick a conversation or start a new one.",
   "messagesRequestsEmptyTitle": "No requests",
   "messagesRequestsEmptyBody": "Messages from people you do not follow will show up here.",
   "messagesErrorTitle": "Couldn’t load your inbox",
@@ -5097,5 +5099,17 @@
   "webCopyStopSharingTitle": "Stop Sharing Their Copy?",
   "webCopyStopSharingBody": "Links already sent to {name} stop showing their measurements. You can send a new copy any time.",
   "webCopyStopSharingFailed": "Couldn’t stop sharing — try again.",
-  "webCopySharingStopped": "Sharing stopped"
+  "webCopySharingStopped": "Sharing stopped",
+  "webCopyManualSharedOnly": "Your measurements are shared only with this designer, for this order.",
+  "webCameraTurnOnTitle": "Turn on your camera",
+  "webCameraTurnOnBody": "Allow camera and microphone access to take a photo or record a clip, or upload one from your device.",
+  "webCameraTurnOnAction": "Turn On Camera",
+  "webCameraUploadAction": "Upload From Your Device",
+  "webCameraBlockedTitle": "Camera access is blocked",
+  "webCameraBlockedBody": "Click the lock icon in the address bar, allow Camera and Microphone for this site, then try again.",
+  "webCameraInsecureTitle": "The camera needs a secure page",
+  "webCameraInsecureBody": "Open this page over https to use the camera, or upload a photo or clip from your device.",
+  "webCameraNoticeBlocked": "Camera access is blocked. Click the lock icon in the address bar to allow it.",
+  "webCameraNoticeBusy": "Couldn’t open the camera. Close other apps that use it.",
+  "webCameraNoticeInsecure": "The camera needs a secure page. Open this page over https."
 }

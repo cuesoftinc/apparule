@@ -9,14 +9,17 @@ container must end where its data ends, its frame spacing must be constant,
 and its length is the span of the presentation timestamps. The child first
 reads every packet's timestamp without decoding, so the final length is known
 before a frame is picked; it then cuts that length into equal slices (one per
-1/VIDEO_SAMPLE_FPS seconds, or VIDEO_MAX_FRAMES slices when the clip is longer
-than that) and scores the frame at a random time inside each, drawn afresh for
-every slice and every clip. It also scores, for safety only, every frame where
-the picture cuts to something different from every frame already scored (up to
-VIDEO_MAX_CUTS; a clip with more is refused). A stretch of a second or more is
+1/VIDEO_SAMPLE_FPS seconds: a clip with more slices than VIDEO_MAX_FRAMES is
+longer than the budget allows and is refused, never sampled more thinly) and
+scores the frame at a random time inside each, drawn afresh for every slice and
+every clip. It also scores, for safety only, every frame where
+the picture cuts, and the frame before and the frame after each cut (up to
+VIDEO_MAX_CUTS to pictures new on a 16 x 16 thumbnail, and the rest of
+MAX_REQUEST_FRAMES for a lookalike of a scored frame; a clip with more is
+refused). A stretch of a second or more is
 therefore always scored, a shorter one that starts with a cut is scored
-wherever it falls, and only a shorter one that fades in can fall between the
-scored frames. A clip that breaks any of these checks is refused outright: the
+wherever it falls, and only a shorter one that moves the picture by less than
+the cut limit (a small patch, a fade) can fall between the scored frames. A clip that breaks any of these checks is refused outright: the
 gate never judges part of a clip.
 """
 
@@ -56,7 +59,7 @@ class ImageTooLarge(ValueError):
 
 
 class VideoTooLarge(ValueError):
-    """The clip is over the pixel limit, the decode budget, the decode deadline, the cut limit or the request's frame budget."""
+    """The clip is over the pixel limit, the decode budget, the decode memory cap, the decode deadline, the cut limit or the request's frame budget."""
 
     def __init__(self, reason: str):
         super().__init__(reason)
@@ -69,6 +72,8 @@ class Frames:
     frames: list[np.ndarray]
     # How many of the last `frames` are cuts, scored for safety only.
     cuts: int = 0
+    # Pixels decoded to make them (every frame of a clip), counted against the request's decode budget.
+    decoded_pixels: int = 0
 
 
 # ISO base media files that hold stills, not clips.
@@ -182,12 +187,35 @@ def _data_end(data: bytes) -> int:
     return mdat_end
 
 
-def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None, seconds_left: float | None = None) -> Frames:
+def decode_limits(policy: Policy, sample_phase: float | None = None, pixels_left: int | None = None) -> dict:
+    """What the decoding child is told: the policy's limits for one clip (`sample_phase` fixes the time sample, for tests;
+    `pixels_left` is what remains of the request's decode budget)."""
+    return {
+        "max_seconds": policy.clip_seconds,
+        "max_frames": policy.video_max_frames,
+        "sample_fps": policy.video_sample_fps,
+        "max_cuts": policy.video_max_cuts,
+        "max_lookalikes": policy.max_request_frames - policy.video_max_frames - policy.video_max_cuts,
+        "cut_threshold": policy.video_cut_threshold,
+        "cut_adapt": policy.video_cut_adapt,
+        "cut_ceiling": policy.video_cut_ceiling,
+        "cut_distinct": policy.video_cut_distinct,
+        "frame_edge": policy.video_frame_edge,
+        "max_pixels": policy.video_max_pixels,
+        "max_decoded_pixels": policy.video_max_decoded_pixels if pixels_left is None else min(policy.video_max_decoded_pixels, pixels_left),
+        "max_memory_bytes": policy.video_decode_memory_bytes,
+        "fps_jitter": policy.video_fps_jitter,
+        "sample_phase": sample_phase,
+    }
+
+
+def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None, seconds_left: float | None = None, pixels_left: int | None = None) -> Frames:
     """Decode a clip in a child process; refuse it unless all of it decodes.
     `sample_phase` (0 to under 1 of a slice) fixes where in each slice the frame
     is taken; left out, it is random. `seconds_left` is what remains of the
     request's deadline: the child is killed at the sooner of that and
-    VIDEO_DECODE_SECONDS, and none is started when nothing remains."""
+    VIDEO_DECODE_SECONDS, and none is started when nothing remains. `pixels_left`
+    is what remains of the request's VIDEO_MAX_DECODED_PIXELS."""
     deadline = policy.video_decode_seconds if seconds_left is None else min(policy.video_decode_seconds, seconds_left)
     if deadline <= 0:
         raise VideoTooLarge("deadline")
@@ -200,21 +228,7 @@ def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None,
         clip, out = os.path.join(work, "clip.bin"), os.path.join(work, "frames.npz")
         with open(clip, "wb") as handle:
             handle.write(data)
-        limits = {
-            "max_seconds": policy.video_max_seconds,
-            "max_frames": policy.video_max_frames,
-            "sample_fps": policy.video_sample_fps,
-            "max_cuts": policy.video_max_cuts,
-            "max_lookalikes": policy.max_request_frames - policy.video_max_frames - policy.video_max_cuts,
-            "cut_threshold": policy.video_cut_threshold,
-            "cut_distinct": policy.video_cut_distinct,
-            "frame_edge": policy.video_frame_edge,
-            "max_pixels": policy.video_max_pixels,
-            "max_decoded_pixels": policy.video_max_decoded_pixels,
-            "max_memory_bytes": policy.video_decode_memory_bytes,
-            "fps_jitter": policy.video_fps_jitter,
-            "sample_phase": sample_phase,
-        }
+        limits = decode_limits(policy, sample_phase, pixels_left)
         try:
             done = subprocess.run(
                 [sys.executable, "-I", str(WORKER), clip, container, out, json.dumps(limits)],
@@ -234,8 +248,9 @@ def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None,
             error = answer.get("error")
             if error == "too_long":
                 raise VideoTooLong(answer.get("message", ""))
-            if error in ("too_many_pixels", "decode_budget", "too_many_cuts"):
-                raise VideoTooLarge({"too_many_pixels": "pixels", "decode_budget": "decoded_pixels", "too_many_cuts": "cuts"}[error])
+            reasons = {"too_many_pixels": "pixels", "decode_budget": "decoded_pixels", "too_many_cuts": "cuts", "out_of_memory": "memory"}
+            if error in reasons:
+                raise VideoTooLarge(reasons[error])
             raise UnreadableMedia(answer.get("message", "video does not decode"))
         if answer["end_of_data"] != expected_end:
             raise UnreadableMedia("video data does not run to the end of its container")
@@ -243,6 +258,6 @@ def decode_video(data: bytes, policy: Policy, sample_phase: float | None = None,
             frames = [np.ascontiguousarray(frame) for frame in result["frames"]]
         if not frames:
             raise UnreadableMedia("video has no readable frames")
-        return Frames("video", frames, cuts=int(answer.get("cut_frames", 0)))
+        return Frames("video", frames, cuts=int(answer.get("cut_frames", 0)), decoded_pixels=int(answer.get("decoded_pixels", 0)))
     finally:
         shutil.rmtree(work, ignore_errors=True)

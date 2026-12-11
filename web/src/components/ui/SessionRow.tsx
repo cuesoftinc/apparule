@@ -9,6 +9,7 @@ import { FileDown, Trash2 } from "@/components/icons";
 import type { MeasurementSession } from "@/models";
 import { freshnessOf } from "@/models";
 import { formatCm } from "@/lib/format";
+import { useUnits } from "@/controllers/use-units";
 import { humanizeMeasureName } from "./ManualMeasureRow";
 import { StatusPill } from "./StatusPill";
 import { useT } from "@/i18n/I18nProvider";
@@ -37,6 +38,11 @@ const METHOD_LABEL: Record<string, string> = {
   manual: N_("Manual"),
 };
 
+/** The method chip's words for a session: Scan, Scan (3D) or Manual. */
+export function methodLabel(method: string): string {
+  return METHOD_LABEL[method] ?? method;
+}
+
 export function SessionRow({
   session,
   context = "history",
@@ -48,16 +54,17 @@ export function SessionRow({
 }: SessionRowProps) {
   const t = useT();
   const freshness = freshnessOf(session.created_at);
+  const unit = useUnits().system === "metric" ? "cm" : "in";
   const values = session.measurements
     .slice(0, 3)
-    .map((m) => `${humanizeMeasureName(m.name)} ${formatCm(m.value_cm)}`)
+    .map((m) => `${humanizeMeasureName(m.name)} ${formatCm(m.value_cm, unit)}`)
     .join(" · ");
 
-  const cmValues = session.measurements
+  const unitValues = session.measurements
     .slice(0, 2)
     .map(
       (m) =>
-        `${humanizeMeasureName(m.name).toLowerCase()} ${m.value_cm.toFixed(1)}`,
+        `${humanizeMeasureName(m.name).toLowerCase()} ${formatCm(m.value_cm, unit)}`,
     )
     .join(" · ");
 
@@ -98,7 +105,7 @@ export function SessionRow({
         {context === "picker" ? (
           <p className="tnum mt-0.5 text-micro text-text-2">
             {METHOD_LABEL[session.method] ?? session.method} ·{" "}
-            {session.measurements.length} {t("measurements ·")} {cmValues}
+            {session.measurements.length} {t("measurements ·")} {unitValues}
           </p>
         ) : (
           <p className="tnum mt-0.5 truncate text-caption text-text-2">

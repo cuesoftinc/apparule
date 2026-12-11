@@ -4,6 +4,7 @@ from app.config import Settings, policy_of
 from classifier import FrameScores
 from classifier.fake import FakeClassifier
 from gate.service import Gate, GateError
+from tests.budgets import FAST
 from tests.images import image, video
 
 
@@ -129,12 +130,20 @@ def test_one_unsafe_frame_in_a_video_refuses_it(gate):
     assert (verdict["outcome"], verdict["reason"]) == ("refused_unsafe", "nudity_sexual")
 
 
-def test_a_long_video_is_sampled_to_the_frame_cap_across_its_whole_length():
+def test_a_video_is_sampled_at_the_frame_cap_across_its_whole_length():
     settings = Settings(video_max_frames=4)
     gate = Gate(FakeClassifier(), policy_of(settings), settings)
-    # 20 s: unsafe only in the last quarter, which an "earliest frames" sampler would miss.
-    verdict = gate.moderate("video", [video(["fashion"] * 15 + ["nudity"] * 5)])
+    # 2 s, the longest the cap of 4 frames holds at 2 a second: unsafe only in the last quarter, which an "earliest frames" sampler would miss.
+    verdict = gate.moderate("video", [video(["fashion"] * 15 + ["nudity"] * 5, fps=10, per_scenario_frames=1)])
     assert verdict["items"][0]["frames"] == 4 and verdict["outcome"] == "refused_unsafe"
+
+
+def test_a_video_longer_than_the_frame_cap_holds_is_refused_not_sampled_more_thinly():
+    settings = Settings(video_max_frames=4)
+    gate = Gate(FakeClassifier(), policy_of(settings), settings)
+    with pytest.raises(GateError) as caught:
+        gate.moderate("video", [video(["fashion"] * 21, fps=10, per_scenario_frames=1)])  # 2.1 s: a frame every 0.52 s would leave a stretch of 1 s unscored
+    assert (caught.value.status, caught.value.code, caught.value.details["max_seconds"]) == (422, "video_too_long", 2.0)
 
 
 def test_too_long_a_video_is_refused_outright():
@@ -209,13 +218,13 @@ class Slow:
 def test_scoring_stops_between_chunks_when_the_request_deadline_has_passed():
     files = [image("fashion")] * 10  # 10 frames: two chunks of at most 8
     slow = Slow()
-    settings = Settings(request_deadline_seconds=0.2)
+    settings = Settings(request_deadline_seconds=0.2, **FAST)
     with pytest.raises(GateError) as caught:
         Gate(slow, policy_of(settings), settings).moderate("post", files)
     assert (caught.value.status, caught.value.code) == (503, "busy")
     assert slow.calls == [8]  # the second chunk was never started
     roomy = Slow()
-    settings = Settings(request_deadline_seconds=30)
+    settings = Settings(request_deadline_seconds=30, **FAST)
     assert Gate(roomy, policy_of(settings), settings).moderate("post", files)["outcome"] == "allowed"
     assert roomy.calls == [8, 2]
 

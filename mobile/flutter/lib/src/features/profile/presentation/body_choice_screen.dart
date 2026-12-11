@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
+import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/presentation/auth_step_scaffold.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/profile/presentation/body_choice_picker.dart';
@@ -33,12 +34,23 @@ class _BodyChoiceScreenState extends ConsumerState<BodyChoiceScreen> {
   Future<void> _continue() async {
     final choice = _choice;
     if (choice == null || _saving) return;
+    await _end(choice);
+  }
+
+  /// Records the answer; the step ends even when the write fails, and the
+  /// choice can be made again in Settings.
+  Future<void> _end(BodyChoice? choice) async {
     setState(() => _saving = true);
     try {
-      await ref.read(settingsViewModelProvider.notifier).setBodyChoice(choice);
+      final settings = ref.read(settingsViewModelProvider.notifier);
+      final kept =
+          choice ??
+          (await ref.read(settingsViewModelProvider.future))?.bodyChoice;
+      if (kept != null) await settings.setBodyChoice(kept, record: true);
     } on Object {
-      // The choice can be made again in Settings; the step still ends.
+      // Nothing more to do here.
     }
+    ref.read(bodyGateProvider.notifier).done();
     if (!mounted) return;
     const HomeRoute().go(context);
   }
@@ -75,7 +87,7 @@ class _BodyChoiceScreenState extends ConsumerState<BodyChoiceScreen> {
             kind: ButtonKind.ghost,
             expand: true,
             platform: platform,
-            onPressed: _saving ? null : () => const HomeRoute().go(context),
+            onPressed: _saving ? null : () => unawaited(_end(null)),
           ),
         ],
       ),

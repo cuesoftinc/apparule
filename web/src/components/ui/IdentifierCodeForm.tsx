@@ -56,6 +56,7 @@ export function IdentifierCodeForm({
   } = useAuth();
   const [step, setStep] = useState<"identifier" | "code">("identifier");
   const [typed, setTyped] = useState("");
+  const field = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const targetRef = useRef<Target | null>(null);
   const kind = identifierKind(typed);
@@ -63,6 +64,8 @@ export function IdentifierCodeForm({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A problem with the typed value lasts only while the value still has it.
+  const [problem, setProblem] = useState<IdentifierProblem | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const siteKey = env.turnstileSiteKey;
   const [proofToken, setProofToken] = useState<string | null>(null);
@@ -110,15 +113,20 @@ export function IdentifierCodeForm({
 
   async function sendCode() {
     if (busy) return;
+    // the field's own text backs up the state when a fill never reached it
+    const written = typed || field.current?.value || "";
     // a resend goes to the address the code step names, never to a re-read field
     const resolved =
       step === "code" && target
         ? ({ ok: true, ...target } as const)
-        : resolveIdentifier(typed, { region: browserRegion(), phoneEnabled });
+        : resolveIdentifier(written, { region: browserRegion(), phoneEnabled });
     if (!resolved.ok) {
-      setError(problemCopy(resolved.problem));
+      setError(null);
+      setProblem(resolved.problem);
       return;
     }
+    setProblem(null);
+    if (written !== typed) setTyped(written);
     targetRef.current = { kind: resolved.kind, value: resolved.value };
     if (siteKey && !proofToken && !checkFailed) {
       // the check is still running: send as soon as it hands over its token
@@ -190,6 +198,18 @@ export function IdentifierCodeForm({
     return t("Enter an email or a phone number.");
   }
 
+  const shownProblem =
+    problem &&
+    !resolveIdentifier(typed, { region: browserRegion(), phoneEnabled }).ok
+      ? problem
+      : null;
+  const shownError = shownProblem ? problemCopy(shownProblem) : error;
+
+  function onType(value: string) {
+    setTyped(value);
+    setError(null);
+  }
+
   const fieldLabel = phoneEnabled
     ? t("Email or phone number")
     : t("Email address");
@@ -211,9 +231,10 @@ export function IdentifierCodeForm({
           data-kind={kind}
           aria-label={fieldLabel}
           placeholder={fieldLabel}
+          ref={field}
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          disabled={busy}
+          onChange={(e) => onType(e.target.value)}
+          readOnly={busy}
         />
       ) : (
         <>
@@ -245,9 +266,9 @@ export function IdentifierCodeForm({
         />
       ) : null}
 
-      {error ? (
+      {shownError ? (
         <p role="alert" className="text-center text-caption text-error">
-          {error}
+          {shownError}
         </p>
       ) : null}
 
@@ -264,6 +285,7 @@ export function IdentifierCodeForm({
               setTarget(null);
               setCode("");
               setError(null);
+              setProblem(null);
             }}
             className="cursor-pointer text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start"
           >

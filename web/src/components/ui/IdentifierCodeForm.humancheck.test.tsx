@@ -94,7 +94,11 @@ describe("IdentifierCodeForm with the human check", () => {
     await enter();
     await submit();
     expect(requestEmailCode).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Email or phone number")).toBeDisabled();
+    // the typed address stays in full colour while the check runs
+    const field = screen.getByLabelText("Email or phone number");
+    expect(field).toHaveAttribute("readonly");
+    expect(field).not.toBeDisabled();
+    expect(field).toHaveValue("grace@example.com");
     await userEvent.click(screen.getByRole("button", { name: "solve one" }));
     await waitFor(() =>
       expect(requestEmailCode).toHaveBeenCalledWith("grace@example.com", {
@@ -196,6 +200,35 @@ describe("IdentifierCodeForm with the human check", () => {
     await submit();
     expect(await screen.findByRole("alert")).toHaveTextContent(/valid email/);
     expect(requestEmailCode).not.toHaveBeenCalled();
+  });
+
+  it("keeps the address and shows no problem once the field holds a valid one", async () => {
+    render(<IdentifierCodeForm phoneEnabled />);
+    const field = screen.getByLabelText("Email or phone number");
+    await submit();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Enter an email or a phone number.",
+    );
+    await userEvent.type(field, "grace@example.com");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await submit();
+    expect(field).toHaveValue("grace@example.com");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("reads the field itself when a fill never reached the state", async () => {
+    render(<IdentifierCodeForm phoneEnabled />);
+    await userEvent.click(screen.getByRole("button", { name: "solve one" }));
+    const field = screen.getByLabelText<HTMLInputElement>(
+      "Email or phone number",
+    );
+    field.value = "grace@example.com"; // an autofill that fired no input event
+    await submit();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requestEmailCode).toHaveBeenCalledWith("grace@example.com", {
+      platform: "web",
+      token: "tok-1",
+    });
   });
 
   it("sends the proof with a texted code too", async () => {

@@ -66,8 +66,13 @@ class ReelPlayer extends StatelessWidget {
     this.onMenu,
     this.onToggleSound,
     this.platform,
+    this.card = false,
     super.key,
   });
+
+  /// The player is a rounded card beside a rail (medium and expanded
+  /// windows): no bar sits under it, so its controls ride low.
+  final bool card;
 
   final Widget video;
   final String authorName;
@@ -128,8 +133,14 @@ class ReelPlayer extends StatelessWidget {
   /// The stack's bottom edge, from the player's bottom (Figma 740 of 852).
   static const double stackBottom = 112;
 
+  /// The stack's bottom edge in the card of a window with a rail.
+  static const double cardStackBottom = 20;
+
   /// The progress track's bottom edge (Figma top 748, 2 high).
   static const double trackBottom = 102;
+
+  /// The progress track's bottom edge in the card.
+  static const double cardTrackBottom = 8;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +152,7 @@ class ReelPlayer extends StatelessWidget {
     final tryOnLabel = this.tryOnLabel ?? l10n.tryOnPill;
     final colors = context.appColors;
     final type = context.appType;
-    const bottom = stackBottom;
+    final bottom = card ? cardStackBottom : stackBottom;
     final shadow = <Shadow>[
       Shadow(
         color: colors.overlayShadow,
@@ -413,7 +424,7 @@ class ReelPlayer extends StatelessWidget {
           Positioned(
             left: AppLayoutTokens.pageMargin,
             right: AppLayoutTokens.pageMargin,
-            bottom: trackBottom,
+            bottom: card ? cardTrackBottom : trackBottom,
             child: Semantics(
               label: context.l10n.reelsPlaybackPosition,
               value: context.l10n.uiBPercentValue((progress * 100).round()),

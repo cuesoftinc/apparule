@@ -16,21 +16,24 @@ import { useT } from "@/i18n/I18nProvider";
 
 export function BodyStep() {
   const t = useT();
-  const { replaceAccount } = useAuth();
+  const { account, replaceAccount } = useAuth();
   const [choice, setChoice] = useState<BodyChoice | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const save = async () => {
-    if (!choice || busy) return;
+  const answer = async (body: BodyChoice) => {
+    if (busy || !account) return;
     setBusy(true);
     try {
-      replaceAccount(await accountRepo.updateMe({ body_choice: choice }));
+      replaceAccount(await accountRepo.updateMe({ body_choice: body }));
     } catch {
       // It can be chosen again in Settings; the step still ends.
     } finally {
-      clearBodyStepPending();
+      clearBodyStepPending(account.id);
     }
   };
+  const save = () => (choice ? answer(choice) : undefined);
+  // Skipping keeps the body the account already reads, and records the answer.
+  const skip = () => answer(account?.body_choice ?? "neutral");
 
   return (
     <main
@@ -70,11 +73,7 @@ export function BodyStep() {
               <Button type="submit" loading={busy} disabled={!choice}>
                 {t("bodyChoiceContinue")}
               </Button>
-              <Button
-                kind="ghost"
-                disabled={busy}
-                onClick={() => clearBodyStepPending()}
-              >
+              <Button kind="ghost" disabled={busy} onClick={() => void skip()}>
                 {t("bodyChoiceSkip")}
               </Button>
             </ButtonGroup>

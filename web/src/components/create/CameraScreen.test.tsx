@@ -21,7 +21,7 @@ function camera(over: Record<string, unknown> = {}) {
     torchOn: false,
     torchSupported: false,
     attachVideo: vi.fn(),
-    retry: vi.fn(),
+    request: vi.fn(),
     flip: vi.fn(),
     toggleTorch: vi.fn(),
     takePhoto: vi.fn().mockResolvedValue(photo),

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Video check scores the frames before and after every cut.
+- Video with too many scene changes is told to trim it or use fewer cuts.
+- Video check never runs past its 90 second deadline.
+- Messages a worker cannot handle are kept as identifiers, not dropped.
+- Outbox rows that can never be sent are parked, not retried.
+- Daily retention stops starting account purges once its time budget passes.
+
 ## [1.1.7] - 2026-12-11
 
 ### Fixed

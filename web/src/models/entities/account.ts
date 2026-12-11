@@ -131,6 +131,8 @@ export interface Account {
    * on older mocks, which read as that too.
    */
   body_choice?: BodyChoice;
+  /** False until the account picks a body; the body step asks an adult one. Absent on older mocks. */
+  body_chosen?: boolean;
   /**
    * The interface language the account picked, which the server writes its
    * notifications, push and email in; null until it picks one or signs in

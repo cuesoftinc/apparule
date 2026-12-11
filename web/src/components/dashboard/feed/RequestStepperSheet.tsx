@@ -6,8 +6,10 @@
 // line) → submit (Idempotency-Key) → confetti ≤800ms + "View order".
 // Render-only: all state lives in useRequestStepper.
 import { ButtonLink } from "@/components/ui/Button";
+import { AddressFieldset } from "@/components/ui/AddressFieldset";
 import { Field } from "@/components/ui/FormRow";
 import { Input, BareInput } from "@/components/ui/Input";
+import type { AddressErrors } from "@/lib/address-errors";
 import { pickLocale } from "@/i18n/active";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
@@ -40,7 +42,8 @@ import type { LookOptions } from "@/models/repositories/orders-repo";
 import { DateInput } from "@/components/ui/DateInput";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
-import { SessionRow } from "@/components/ui/SessionRow";
+import { SessionRow, methodLabel } from "@/components/ui/SessionRow";
+import { useUnits } from "@/controllers/use-units";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
@@ -53,13 +56,6 @@ const STEP_TITLES = [
   "Pick a Measurement Snapshot",
   "Delivery and Notes",
   "Review Your Request",
-];
-
-/** Delivery fields a person fills; the rest come from their last order. */
-const EXTRA_DELIVERY: { key: keyof DeliveryAddress; label: string }[] = [
-  { key: "phone", label: N_("Phone") },
-  { key: "state", label: N_("State") },
-  { key: "country", label: N_("Country") },
 ];
 
 export interface RequestStepperSheetProps {
@@ -100,6 +96,7 @@ export function RequestStepperSheet({
   onOpenChange,
 }: RequestStepperSheetProps) {
   const t = useT();
+  const unit = useUnits().system === "metric" ? "cm" : "in";
   const { account } = useAuth();
   const location = account?.profile_location;
   const stepper = useRequestStepper(
@@ -151,6 +148,8 @@ export function RequestStepperSheet({
     selectedSession,
     details,
     setDetails,
+    setDelivery,
+    addressErrors,
     look,
     staleWarning,
     budgetWarning,
@@ -321,6 +320,8 @@ export function RequestStepperSheet({
               details={details}
               look={look}
               setDetail={setDetail}
+              setDelivery={setDelivery}
+              addressErrors={addressErrors}
               budgetWarning={budgetWarning}
               turnaroundWarning={turnaroundWarning}
             />
@@ -348,11 +349,14 @@ export function RequestStepperSheet({
                       title={t("Snapshot · {count} values", {
                         count: selectedSession.measurements.length,
                       })}
-                      subtitle={t("{date} · scan", {
-                        date: new Intl.DateTimeFormat(pickLocale("en-US"), {
+                      subtitle={`${new Intl.DateTimeFormat(
+                        pickLocale("en-US"),
+                        {
                           dateStyle: "medium",
-                        }).format(new Date(selectedSession.created_at)),
-                      })}
+                        },
+                      ).format(new Date(selectedSession.created_at))} · ${t(
+                        methodLabel(selectedSession.method),
+                      )}`}
                       chevron
                       onClick={() => setSnapshotOpen((v) => !v)}
                       testId="snapshot-toggle"
@@ -371,7 +375,7 @@ export function RequestStepperSheet({
                               {humanizeMeasureName(m.name)}
                             </span>
                             <span className="tnum text-text">
-                              {formatCm(m.value_cm)}
+                              {formatCm(m.value_cm, unit)}
                             </span>
                           </li>
                         ))}
@@ -411,9 +415,13 @@ export function RequestStepperSheet({
                 />
               </div>
               <p className="pt-2 text-micro text-text-2">
-                {t(
-                  "Measurements are AI-assisted estimates — confirm critical fits. Your measurements are shared only with this designer, for this order.",
-                )}
+                {selectedSession?.method === "manual"
+                  ? t(
+                      "Your measurements are shared only with this designer, for this order.",
+                    )
+                  : t(
+                      "Measurements are AI-assisted estimates — confirm critical fits. Your measurements are shared only with this designer, for this order.",
+                    )}
               </p>
             </div>
           ) : null}
@@ -491,12 +499,16 @@ function DeliveryStep({
   details,
   look,
   setDetail,
+  setDelivery,
+  addressErrors,
   budgetWarning,
   turnaroundWarning,
 }: {
   post: Post;
   details: StepperDetails;
   look: LookOptions;
+  setDelivery: (delivery: Partial<DeliveryAddress>) => void;
+  addressErrors: AddressErrors;
   setDetail: <K extends keyof StepperDetails>(
     key: K,
     value: StepperDetails[K],
@@ -505,12 +517,6 @@ function DeliveryStep({
   turnaroundWarning: boolean;
 }) {
   const t = useT();
-  // The fields the last order did not fill stay on the form while typing.
-  const [extra] = useState(() =>
-    EXTRA_DELIVERY.filter(({ key }) => !details.delivery[key]),
-  );
-  const setAddress = (key: keyof DeliveryAddress, value: string) =>
-    setDetail("delivery", { ...details.delivery, [key]: value });
   return (
     <div className="flex flex-col gap-3" data-testid="stepper-step-2">
       <h3 className="font-display text-body-lg font-bold text-text">
@@ -532,51 +538,12 @@ function DeliveryStep({
           onPick={(v) => setDetail("colour", v)}
         />
       ) : null}
-      <Field label={t("Recipient Name")}>
-        {({ id }) => (
-          <Input
-            id={id}
-            placeholder={t("Full name")}
-            autoComplete="name"
-            value={details.delivery.recipient_name ?? ""}
-            onChange={(e) => setAddress("recipient_name", e.target.value)}
-          />
-        )}
-      </Field>
-      <Field label={t("Address")}>
-        {({ id }) => (
-          <Input
-            id={id}
-            placeholder={t("Street address")}
-            autoComplete="street-address"
-            value={details.delivery.line1 ?? ""}
-            onChange={(e) => setAddress("line1", e.target.value)}
-          />
-        )}
-      </Field>
-      <Field label={t("City")}>
-        {({ id }) => (
-          <Input
-            id={id}
-            placeholder={t("City")}
-            autoComplete="address-level2"
-            value={details.delivery.city ?? ""}
-            onChange={(e) => setAddress("city", e.target.value)}
-          />
-        )}
-      </Field>
-      {extra.map(({ key, label }) => (
-        <Field key={key} label={label}>
-          {({ id }) => (
-            <Input
-              id={id}
-              placeholder={label}
-              value={details.delivery[key] ?? ""}
-              onChange={(e) => setAddress(key, e.target.value)}
-            />
-          )}
-        </Field>
-      ))}
+      <AddressFieldset
+        context="delivery"
+        value={details.delivery}
+        onChange={setDelivery}
+        errors={addressErrors}
+      />
       <Field
         label={t("Budget")}
         helper={

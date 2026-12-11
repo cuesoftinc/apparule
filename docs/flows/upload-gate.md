@@ -167,14 +167,15 @@ says is believed:
 | The frame count must be known and equal to the frames that decode; one video stream and nothing else | `422 undecodable_image` |
 | The container accounts for every byte (the MP4's boxes tile the file and its data ends where the container says; an AVI or any other container is not a video here; so a clip with anything after its last frame's data, such as trailing `free` or metadata boxes, is refused when sent to the service directly, and the gateway's own re-encode leaves none) | `422 undecodable_image` |
 | Length is the span of presentation timestamps; timestamps increase and spacing stays within `VIDEO_FPS_JITTER` of the median (no variable frame rate) | `422 undecodable_image` |
-| Longer than `VIDEO_MAX_SECONDS` | `422 video_too_long` |
-| A frame over `VIDEO_MAX_PIXELS` in the header, more than `VIDEO_MAX_DECODED_PIXELS` (6 Gpx: the longest clip the gateway makes, 120 s at 30 fps and 1280 x 1280) decoded in total, or decoding past `VIDEO_DECODE_SECONDS` | `422 video_too_large` (`details.reason`) |
-| A picture size in the stream's own parameter sets past twice `VIDEO_MAX_PIXELS` (the header can say less): the decoder refuses it before it allocates the frame; the child may use no more than `VIDEO_DECODE_MEMORY_BYTES` of address space (Linux) | `422 undecodable_image` |
+| Longer than `VIDEO_MAX_SECONDS` (120, the longest clip the gateway makes) or than the frame budget holds, `VIDEO_MAX_FRAMES` / `VIDEO_SAMPLE_FPS` (40 / 2, so 20 s): refused when its length is read, before any frame decodes, never sampled more thinly | `422 video_too_long` (`details.max_seconds`) |
+| A frame over `VIDEO_MAX_PIXELS` in the header, more than `VIDEO_MAX_DECODED_PIXELS` (1.5 Gpx, one request's clips together and sized from the deadline, section 7: the longest clip accepted, 20 s at 30 fps and 1280 x 1280, is 1 Gpx) decoded in total, or decoding past `VIDEO_DECODE_SECONDS` | `422 video_too_large` (`details.reason`) |
+| A picture size in the stream's own parameter sets past twice `VIDEO_MAX_PIXELS` (the header can say less): the decoder refuses it before it allocates the frame | `422 undecodable_image` |
+| The decoding child needs more than `VIDEO_DECODE_MEMORY_BYTES` (1.5 GiB) of address space (enforced on Linux; the child keeps its scored frames in one array allocated at the first frame, never copied). The longest clip the gate accepts (20 s at 30 fps, 1280 x 1280, about 50 frames scored) needs 617 MiB of address space on arm64 (40.2% of the cap) and 449 MiB on x86-64 (29.2%, read on 5 Dec 2026 in the model image with the child's `MALLOC_ARENA_MAX=2`), whatever the clip holds (the frame array is sized by the budgets, 77 rows), and `make check-decode-memory` fails in CI on x86-64 when it needs over 85% (1305 MiB) | `422 video_too_large` (`details.reason` `memory`) |
 | Read first without decoding, for every packet's timestamp and position, so the final length is known before a frame is picked; then decoded end to end, and the decoder's timestamps must be the packets' | `422 undecodable_image` |
-| Scored by time over that final length: equal slices (one per `1 / VIDEO_SAMPLE_FPS` seconds, 0.5 s by default, at most `VIDEO_MAX_FRAMES`, 240), each scoring the frame at a random time inside it, drawn afresh for every slice and clip, so which frames are scored cannot be known in advance. A stretch of a second or more always holds a scored frame; one of half a second is scored in at least three runs in four | n/a |
-| Scored at every cut, for safety only: each frame whose 16 x 16 colour thumbnail differs from the last frame's by `VIDEO_CUT_THRESHOLD` (8 of 255). A cut new on the thumbnail (`VIDEO_CUT_DISTINCT`, 3, from every scored frame) is scored against `VIDEO_MAX_CUTS`; a cut that matches a scored frame's thumbnail is compared with the nearest few at the classifier's size (about 256 px, mean difference under 6 and no patch over 0.5% of the pixels moved by over 32) and left out only when it is the same picture, otherwise scored as a lookalike against a budget of its own (`MAX_REQUEST_FRAMES` less `VIDEO_MAX_FRAMES` less `VIDEO_MAX_CUTS`, 120 by default). So a stretch of one frame that starts with a cut is scored wherever the clock falls, the same decoy flash repeated is one cut, and a frame built to match a safe one at 16 x 16 is scored. More than either budget refuses the clip. Only a stretch that fades in, is shorter than a slice and changes no thumbnail by the threshold can fall between the scored frames | n/a |
-| More than `VIDEO_MAX_CUTS` (120) different cuts: the clip is refused, never partly checked, so decoys cannot push the real thing out | `422 video_too_large` (`details.reason` `cuts`) |
-| More than `MAX_REQUEST_FRAMES` (480) frames scored across one request's files; frames are scored at no more than `VIDEO_FRAME_EDGE` (512) pixels on the long side, over the 384 the model reads | `422 video_too_large` (`details.reason` `frames`) |
+| Scored by time over that final length: equal slices (one per `1 / VIDEO_SAMPLE_FPS` seconds, 0.5 s by default, so at most `VIDEO_MAX_FRAMES`, 40, for a clip of the longest length accepted), each scoring the frame at a random time inside it, drawn afresh for every slice and clip, so which frames are scored cannot be known in advance. A stretch of a second or more always holds a scored frame; one of half a second is scored in at least three runs in four | n/a |
+| Scored at every cut, for safety only: a frame is a cut when its 64 x 64 colour picture differs from the last frame's by at least the larger of `VIDEO_CUT_THRESHOLD` (2 of 255) and `VIDEO_CUT_ADAPT` (3) times the median of the last 15 differences, and by at least `VIDEO_CUT_CEILING` (8) always, so a frame that keeps its neighbours' colours and changes their detail still moves it while a shaky or noisy clip raises its own baseline. A cut new on the 16 x 16 thumbnail (`VIDEO_CUT_DISTINCT`, 3, from every scored frame) is scored against `VIDEO_MAX_CUTS`; a cut that matches a scored frame's thumbnail is compared with the nearest 4 scored frames at the exact size the classifier is given (`VIDEO_FRAME_EDGE`, 512 px on the long side) and left out only when it is near-identical to one (PSNR over 40 dB and no 8 x 8 block whose mean difference is over 8 of 255), otherwise scored as a lookalike against a budget of its own (`MAX_REQUEST_FRAMES` less `VIDEO_MAX_FRAMES` less `VIDEO_MAX_CUTS`, 19 by default), so a patch added to a safe frame is scored. A stretch of one frame that starts with a cut is scored wherever the clock falls, the frame before each cut and the frame after it are asked the same way (a patch in one of them moves the picture by less than a cut, so it is no cut itself), and the same decoy flash repeated is one cut. More than either budget refuses the clip. Only a stretch that is shorter than a slice and moves the 64 x 64 picture by less than the cut limit (a small patch in one frame, a fade) can fall between the scored frames | n/a |
+| More than `VIDEO_MAX_CUTS` (17) different cuts, or more than the lookalike budget, counting the frames next to cuts that are not the same picture as one scored: the clip is refused, never partly checked, so decoys cannot push the real thing out. The sentence says what to do: "This video changes scene too often for us to check. Trim it or use fewer cuts, then try again." | `422 video_too_large` (`details.reason` `cuts`) |
+| More than `MAX_REQUEST_FRAMES` (76, sized from the deadline: section 7) frames scored across one request's files; frames are scored at no more than `VIDEO_FRAME_EDGE` (512) pixels on the long side, over the 256 the model reads | `422 video_too_large` (`details.reason` `frames`) |
 | A body over `MAX_REQUEST_BYTES` (refused before it is read), or the videos of one request decoding past `REQUEST_DEADLINE_SECONDS` together | `413 file_too_large`; `422 video_too_large` (`details.reason` `deadline`) |
 
 Per-kind length limits are checked at the gateway before the gate (**[Specified 2026-12-04]**, D67, D68): a story video over 15 seconds is
@@ -208,8 +209,8 @@ loaded, so the gate never opens by accident.
 | Fashion | `google/siglip2-base-patch16-256` zero-shot: 14 fashion against 14 non-fashion prompts (Nigerian and African attire, sketches, fabrics, hair and makeup, tailoring, runway, street, accessories included), log-sum-exp score | Apache-2.0 |
 | Safety | `Falconsai/nsfw_image_detection` plus zero-shot SigLIP2 nudity, gore and hate prompts on the same image embedding | Apache-2.0 |
 
-Both are pinned by revision (`classifier/siglip.py`), run on CPU (about 120 ms
-a photo, 0.9 GB resident, one frame at a time so a score never depends on its
+Both are pinned by revision (`classifier/siglip.py`), run on CPU (about 1 s
+a frame on the deploy's 2 vCPU, section 7, 0.9 GB resident, one frame at a time so a score never depends on its
 batch), and are fetched once at image build into `MODEL_CACHE_DIR` with
 `MODEL_OFFLINE=true`, so nothing is downloaded at start. Weights are never
 committed (`api/moderation/THIRD_PARTY.md`). `MODEL_THREADS` (default 4) sets
@@ -298,12 +299,90 @@ frames under one `REQUEST_DEADLINE_SECONDS` (90 s) for the whole request; past
 it the answer is `503 busy`, so nothing holds the slot longer. Uploads waits
 `MODERATION_VIDEO_TIMEOUT_MS` (105 s: the queue, the deadline and a margin) for
 a request that carries a video, and refuses to start with one under
-`MODERATION_TIMEOUT_MS`. A valid long clip is therefore never cut off by the
-gateway before the gate answers, and a gate that does not answer in time is
-`503` and the upload fails closed. At about 120 ms a frame the real model
-scores a 120 s clip (up to 360 frames) in about 43 s of the one slot, so while
-it does other requests queue, and are refused as busy after 8 s; raise
-`CLASSIFY_CONCURRENCY` only with the instance's CPU.
+`MODERATION_TIMEOUT_MS`. A gate that does not answer in time is `503` and the
+upload fails closed. While a video is scored other requests queue, and are
+refused as busy after 8 s; raise `CLASSIFY_CONCURRENCY` only with the
+instance's CPU.
+
+### Time budget (5 Dec 2026, ruling C55)
+
+No clip the gate accepts may reach the 90 s deadline, so the frame and decode
+budgets are sized from the time the model and the decoder take, and a clip past
+them is refused when it is read, never partly checked. The figures are measured
+through the real service on the deploy's limits (2 CPU, 2 GiB, `MODEL_THREADS=2`,
+no network) on an x86-64 host (i7-1065G7 with AVX-512), by
+`api/moderation/scripts/measure_gate_time.py` (`make gate-time-image`,
+`make gate-time-clips`, `make measure-gate-time`):
+
+| Figure | Measured | Setting |
+| --- | --- | --- |
+| Model, seconds a frame, two sibling threads (what 2 vCPU are believed to be) | 0.983 to 0.995 | `MODEL_SECONDS_PER_FRAME` 1.0 |
+| Model, seconds a frame, two separate cores | 0.675 (not used) | n/a |
+| Decode, seconds a billion decoded pixels | 1.6 to 2.4 (1.3 to 2.0 on the clips of the table below) | `DECODE_SECONDS_PER_GPX` 2.5 |
+| Margin left unspent | the owner's 10% | `DEADLINE_MARGIN` 0.10 |
+
+The docs' earlier 120 ms a frame was never measured on the deploy's CPU: the
+model takes about 1 s a frame there. Cloud Run's CPU is not stated anywhere in
+the repository, so these figures are those of the measuring host; on a faster
+CPU measure again and change the two settings and the budgets together.
+Production runs 4 vCPU with `MODEL_THREADS=4` and 4 GiB, which is not measured: a frame takes no
+longer there than on 2 threads, so the budgets hold with room to spare, and the memory is the same
+(the decode child's address space is capped at 1.5 GiB beside the model's 0.9 GB resident).
+
+The worst request the budgets accept is every decoded pixel the request may
+decode plus every frame it may score, and `Settings` refuses to start when that
+is over the deadline less the margin (`tests/test_deadline_budget.py` holds the
+same line):
+
+| Budget | Value | Why |
+| --- | --- | --- |
+| `VIDEO_MAX_DECODED_PIXELS` | 1.5 Gpx, one request's clips together | 3.75 s of decoding; the longest clip accepted (20 s, 30 fps, 1280 x 1280) is 0.98 Gpx |
+| `MAX_REQUEST_FRAMES` | 76 | 76 s of scoring |
+| Worst request | 79.75 s | 11.4% under 90 s; the limit is 81 s |
+| `VIDEO_MAX_FRAMES` | 40 | one frame per half second leaves room for a clip of 20 s |
+| `VIDEO_MAX_CUTS` | 17 | frames next to cuts that are pictures new to the clip |
+| Lookalike budget | 19 | `MAX_REQUEST_FRAMES` less `VIDEO_MAX_FRAMES` less `VIDEO_MAX_CUTS`, so one clip can never keep more than 76 |
+
+The sampling does not thin out to fit: a clip with more slices than
+`VIDEO_MAX_FRAMES` is longer than 20 s and is `422 video_too_long`, so a stretch of a second
+or more is always scored. A clip that needs more cut frames than the budgets is
+`422 video_too_large` with `details.reason` `cuts` ("This video changes scene too
+often for us to check. Trim it or use fewer cuts, then try again."), and a request
+past `MAX_REQUEST_FRAMES` is the `frames` reason. The decode budget is the
+request's, so several clips share it.
+
+Measured through the real service after the change, on the deploy's limits
+with the container pinned to two sibling threads (`--cpuset-cpus=1,5`), three
+runs a clip, the host idle (other CPUs under 1% busy); 120 s clips as the
+gateway makes them, shortened ones cut from the same clips at 30 fps and 1280 x
+1280 (photo scenes, a drifting clip pans 2% of the crop a second):
+
+| Clip | Frames scored | Wall, median / longest | Answer |
+| --- | --- | --- | --- |
+| 20 s, still scene, no cut | 40 to 41 | 42.1 s / 42.7 s | allowed |
+| 20 s, drifting, no cut | 43 to 44 | 45.4 s / 45.8 s | allowed |
+| 20 s, hard cut every 2 s | 49 to 50 | 50.7 s / 51.8 s | allowed |
+| 20 s, drifting, cut every 4 s | 51 to 52 | 52.5 s / 53.4 s | allowed |
+| 20 s, drifting, cut every 2 s (9 cuts) | 66 to 69 | 67.8 s / 70.7 s | allowed |
+| 20 s, drifting, cut every 1.9 s (10 cuts) | 66 to 68 | 67.6 s / 69.4 s | allowed |
+| A drifting 20 s clip with a still 4 s or 5 s one in one request, the runs that kept 75 frames (the budget is 76) | 75 | 75.4 s and 77.3 s | allowed (2 of 9 runs) |
+| The same requests when they kept 77 to 79 frames | 0 | 2.4 s to 2.6 s | `422 video_too_large`, `frames` (7 of 9 runs) |
+| 120 s (the longest the gateway makes, with or without cuts), and 60 s at 1280 x 720 | 0 | 0.2 s | `422 video_too_long` (2 of 2 runs each, 5 clips) |
+
+The longest wall time of an accepted request was 77.3 s of the 81 s the margin
+leaves, 14.1% under the deadline. Before the change none of the 120 s clips
+finished inside 90 s on this host (97.5 s for the longest, a `503 busy`), and
+the longest clip the gateway makes is now refused when its length is read. Two
+separate cores instead of two sibling threads give 0.673 s a frame and 45.5 s
+for the 20 s drifting clip cutting every 1.9 s; sibling threads are the figure
+the budgets use.
+
+What the neighbour frames cost (7a508e8): on the same 20 s clips the decode
+keeps up to 2 frames more without cuts, none more on the hard-cut clip, and
+about 17 more on a drifting one cutting every 2 s (49 to 51 before, 66 to 69
+after), a fifth of the budget. The change is kept: those clips still finish
+10 s inside the 81 s the margin leaves, and refusing a clip for cuts is the C56
+answer.
 
 ## 8. Audit
 
@@ -343,8 +422,9 @@ message is plain: "Several of your uploads were turned away, so uploads are
 paused for now. Try again in N minutes." A refusal that staff overturned on
 appeal does not count, a dismissed one does, and allowed uploads never do. The
 count is per account and is read from the decisions the gate recorded
-(`upload_moderation`), so it survives restarts and needs no counter. It stops
-someone probing the gate with variations of one picture.
+(`upload_moderation`), so it survives restarts and needs no counter. It slows
+someone probing the gate with variations of one picture once five refusals are
+recorded; uploads already in the gate when the fifth lands are still judged.
 
 ## 10. Where the sandbox runs
 

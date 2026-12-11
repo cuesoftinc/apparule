@@ -53,8 +53,20 @@ const double _playerGap = 24;
 /// The Header sits 12 below the card's top edge on the iPad frames.
 const double _playerHeaderTop = 12;
 
-/// The comments panel's width beside the player on a tall portrait window.
-const double _portraitPanel = 380;
+/// The comments panel's share of the window beside the player on a tall
+/// portrait window, kept between [_panelMin] and [_panelMax].
+const double _panelShare = 0.33;
+const double _panelMin = 360;
+const double _panelMax = 420;
+
+/// The comments card docked in the player's column on a medium window: its
+/// side and bottom gaps, and its tallest height.
+const double _dockGap = 8;
+const double _dockMax = 600;
+
+/// The comments panel's width in a window [windowWidth] wide.
+double reelsPanelWidth(double windowWidth) =>
+    (windowWidth * _panelShare).clamp(_panelMin, _panelMax).roundToDouble();
 
 /// The card's top and bottom margin on the iPad frames: 24 on a 744 high
 /// window (landscape), 38 on 1133 and 40 on 1194 (portrait).
@@ -110,7 +122,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   int _index = 0;
   bool _muted = true;
   bool _held = false;
-  bool _commentsOpen = true;
+
+  /// Whether the comments are open: the panel beside the player on an
+  /// expanded window, the card docked on the player on a medium one. Decided
+  /// at the first wide build, then kept as the window crosses 840.
+  bool? _commentsOpen;
 
   /// How far the playing clip is, 0 to 1; null while no clip runs.
   final ValueNotifier<double?> _videoProgress = ValueNotifier<double?>(null);
@@ -420,8 +436,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final current = reels == null || reels.isEmpty
         ? null
         : reels[_index.clamp(0, reels.length - 1)];
-    final panel =
-        windowClass.isExpanded && _commentsOpen && (current != null || loading);
+    final playing = current != null || loading;
+    final open = (_commentsOpen ??= windowClass.isExpanded) && playing;
+    final panel = open && windowClass.isExpanded;
+    final docked = open && !windowClass.isExpanded && current != null;
     final inset = playerInset(size.height);
     final margin = AdaptiveMetrics.pageMargin(context.windowSize.width);
     final ios = AppPlatform.resolve(context).isIos;
@@ -447,11 +465,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       );
       height = width * 16 / 9;
     } else if (panel) {
-      // A tall portrait window gives the player all but a 380 panel and the
+      // A tall portrait window gives the player all but the panel and the
       // full height; the 9:16 clip covers it.
       width = math.max<double>(
         0,
-        math.min(fromHeight, room - _playerGap - _portraitPanel),
+        math.min(
+          fromHeight,
+          room - _playerGap - reelsPanelWidth(context.windowSize.width),
+        ),
       );
       height = size.height - 2 * inset;
     } else if (!AdaptiveMetrics.isLandscape(context.windowSize)) {
@@ -464,20 +485,48 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       width = math.max<double>(0, fromHeight);
       height = width * 16 / 9;
     }
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final belowPlayer = (size.height - height) / AppSpaceTokens.s2;
     final player = SizedBox(
       width: width,
       height: height,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppSpaceTokens.s32),
-        child: ColoredBox(
-          color: context.appColors.overlayScrim,
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            removeBottom: true,
-            child: stack,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppSpaceTokens.s32),
+            child: ColoredBox(
+              color: context.appColors.overlayScrim,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                removeBottom: true,
+                child: stack,
+              ),
+            ),
           ),
-        ),
+          if (docked)
+            Positioned(
+              left: _dockGap,
+              right: _dockGap,
+              bottom: _dockGap,
+              height: math.min(_dockMax, height * 0.62),
+              child: Theme(
+                data: dark,
+                child: ReelCommentsSheet(
+                  key: ValueKey<String>(current.id),
+                  reelId: current.id,
+                  now: ref.read(clockProvider)(),
+                  onClose: () => setState(() => _commentsOpen = false),
+                  keyboardLift: math.max<double>(
+                    0,
+                    keyboard - belowPlayer - _dockGap,
+                  ),
+                  onCommented: () => unawaited(_recount(current.id)),
+                ),
+              ),
+            ),
+        ],
       ),
     );
     if (panel) {
@@ -506,8 +555,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                           panel: true,
                           keyboardLift: math.max<double>(
                             0,
-                            MediaQuery.viewInsetsOf(context).bottom -
-                                (size.height - height) / AppSpaceTokens.s2,
+                            keyboard - belowPlayer,
                           ),
                           onCommented: () => unawaited(_recount(current.id)),
                         ),
@@ -672,6 +720,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         return AnimatedBuilder(
           animation: playing ? _videoProgress : _play,
           builder: (context, _) => ReelPlayer(
+            card: context.windowClass.hasRail,
             video: ReelVideo(
               key: ValueKey<String>('reel-video-${reel.id}'),
               poster: seedMediaImage(reel.posterAsset),
@@ -752,8 +801,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
             ),
             onComment: () {
-              if (context.windowClass.isExpanded) {
-                setState(() => _commentsOpen = !_commentsOpen);
+              if (context.windowClass.hasRail) {
+                setState(
+                  () => _commentsOpen =
+                      !(_commentsOpen ?? context.windowClass.isExpanded),
+                );
                 return;
               }
               unawaited(

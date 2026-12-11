@@ -455,10 +455,26 @@ func startShared(root string, pg *embeddedpostgres.EmbeddedPostgres) error {
 	if err := os.RemoveAll(bin); err != nil {
 		return err
 	}
-	if err := pg.Start(); err != nil {
+	if err := startDownloading(pg); err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(bin, readyFile), nil, 0o600)
+}
+
+// startDownloading starts pg, which fetches the Postgres binaries from Maven Central on a first run; a refused or
+// unanswered fetch ("no version found", "unable to connect") is tried again a few times before it fails the run.
+func startDownloading(pg *embeddedpostgres.EmbeddedPostgres) error {
+	var err error
+	for attempt := 1; attempt <= 4; attempt++ {
+		if err = pg.Start(); err == nil {
+			return nil
+		}
+		if msg := err.Error(); !strings.Contains(msg, "no version found") && !strings.Contains(msg, "unable to connect") {
+			return err
+		}
+		time.Sleep(time.Duration(attempt) * 3 * time.Second)
+	}
+	return err
 }
 
 // StartEmbedded sweeps the user's embedded-server folder, then starts a server

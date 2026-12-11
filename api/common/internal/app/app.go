@@ -169,7 +169,13 @@ func smsSender(cfg *config.Config) sms.Sender {
 // settle is what the captures job runs after its sweep to publish the outbox
 // and drain the consumers; nil where a running server does that itself.
 func (a *App) Jobs(withMigrate bool, settle func(context.Context)) map[string]func(context.Context) error {
-	sweeper := &sweep.Sweeper{DB: a.DB, Store: a.Store, Services: a.Services, Now: time.Now, Settle: settle, Limits: a.Config.Limits}
+	// A scheduled job answers inside 50 s, so retention stops starting accounts
+	// at 40 s and resumes next run; the manual runner has no deadline.
+	budget := 40 * time.Second
+	if withMigrate {
+		budget = 0
+	}
+	sweeper := &sweep.Sweeper{DB: a.DB, Store: a.Store, Services: a.Services, Now: time.Now, Settle: settle, Limits: a.Config.Limits, Budget: budget}
 	jobs := sweeper.Jobs()
 	if withMigrate {
 		jobs["migrate"] = func(ctx context.Context) error { return migrations.Apply(ctx, a.DB.Pool) }
