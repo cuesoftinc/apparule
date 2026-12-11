@@ -107,8 +107,9 @@ void main() {
       expect(registrar.registeredToken, isNull);
 
       flaky.fail = false;
-      async.elapse(const Duration(seconds: 5));
-      async.flushMicrotasks();
+      async
+        ..elapse(const Duration(seconds: 5))
+        ..flushMicrotasks();
       expect(registrar.registeredToken, 'fake-device-token');
       expect(flaky.registered.keys, <String>['fake-device-token']);
 
@@ -129,11 +130,13 @@ void main() {
       );
 
       unawaited(registrar.start());
-      async.flushMicrotasks();
-      async.elapse(const Duration(minutes: 1));
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(minutes: 1));
       flaky.fail = false;
-      async.elapse(const Duration(minutes: 5));
-      async.flushMicrotasks();
+      async
+        ..elapse(const Duration(minutes: 5))
+        ..flushMicrotasks();
       expect(registrar.registeredToken, isNull);
 
       flaky.fail = true;

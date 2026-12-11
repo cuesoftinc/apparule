@@ -10,8 +10,6 @@ import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository.dart';
-import 'package:apparule/src/features/push/data/device_repository.dart';
-import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -27,6 +25,8 @@ import 'package:apparule/src/features/profile/data/notification_repository.dart'
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/push/data/device_repository.dart';
+import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
