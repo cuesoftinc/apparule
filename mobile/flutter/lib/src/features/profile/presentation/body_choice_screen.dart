@@ -47,6 +47,8 @@ class _BodyChoiceScreenState extends ConsumerState<BodyChoiceScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final platform = AppPlatform.resolve(context, widget.platform);
+    // Holds the account read while the step is open, so the save has it.
+    ref.watch(settingsViewModelProvider);
     return AuthStepScaffold(
       header: AppHeader(platform: platform, title: l10n.bodyChoiceHeading),
       lead: AppPageLead(
