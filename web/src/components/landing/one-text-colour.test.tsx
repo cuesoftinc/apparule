@@ -375,7 +375,6 @@ const PARTS: Record<string, ReactElement> = {
     />
   ),
   ChildSafetyPage: <ChildSafetyPage />,
-  PrivacyPage: <PrivacyPage />,
   DeleteAccountPage: <DeleteAccountPage />,
   SupportPage: <SupportPage />,
   PrivacyPage: <PrivacyPage />,
