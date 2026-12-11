@@ -72,15 +72,36 @@ void main() {
     expect(f.chipSelection, <int>{0});
   });
 
-  test('a category keeps its tagged posts, a search skips it', () {
+  test('a category never filters the loaded posts, the server does', () {
     final f = const ExploreFilters().tapChip(4);
+    expect(f.category, ExploreCategory.ankara);
     expect(
-      _ids(f.apply(posts, searching: false, rates: kSampleFxRates)),
-      <String>['a'],
+      _ids(f.apply(posts, rates: kSampleFxRates)),
+      _ids(posts),
     );
+  });
+
+  test('each chip names the category the server filters by', () {
     expect(
-      _ids(f.apply(posts, searching: true, rates: kSampleFxRates)).length,
-      posts.length,
+      <String?>[for (final c in ExploreCategory.values) c.serverValue],
+      <String?>[
+        null,
+        'women',
+        'men',
+        'ankara',
+        'aso_oke',
+        'lagos',
+      ],
+    );
+    final men = const ExploreFilters().tapChip(3);
+    expect(men.category, ExploreCategory.men);
+    expect(men.categoryFor(searching: false), 'men');
+    // A search never sends the category; All and Fits You send none.
+    expect(men.categoryFor(searching: true), isNull);
+    expect(const ExploreFilters().categoryFor(searching: false), isNull);
+    expect(
+      const ExploreFilters().tapChip(1).categoryFor(searching: false),
+      isNull,
     );
   });
 
@@ -91,7 +112,7 @@ void main() {
       _ids(
         band(
           PriceBand.budget,
-        ).apply(posts, searching: false, rates: kSampleFxRates),
+        ).apply(posts, rates: kSampleFxRates),
       ),
       <String>['a'],
     );
@@ -99,7 +120,7 @@ void main() {
       _ids(
         band(
           PriceBand.mid,
-        ).apply(posts, searching: false, rates: kSampleFxRates),
+        ).apply(posts, rates: kSampleFxRates),
       ),
       <String>[
         'b',
@@ -109,7 +130,7 @@ void main() {
       _ids(
         band(
           PriceBand.premium,
-        ).apply(posts, searching: false, rates: kSampleFxRates),
+        ).apply(posts, rates: kSampleFxRates),
       ),
       <String>['c'],
     );
@@ -119,7 +140,7 @@ void main() {
         band(
           PriceBand.premium,
           'GBP',
-        ).apply(posts, searching: false, rates: kSampleFxRates),
+        ).apply(posts, rates: kSampleFxRates),
       ),
       <String>['e'],
     );
@@ -128,13 +149,13 @@ void main() {
         band(
           PriceBand.budget,
           'GBP',
-        ).apply(posts, searching: false, rates: kSampleFxRates),
+        ).apply(posts, rates: kSampleFxRates),
       ),
       isEmpty,
     );
     // No rates yet: no band can be read, so a band keeps nothing.
     expect(
-      _ids(band(PriceBand.budget).apply(posts, searching: false, rates: null)),
+      _ids(band(PriceBand.budget).apply(posts, rates: null)),
       isEmpty,
     );
   });
@@ -167,7 +188,7 @@ void main() {
   test('city filters by the designer city', () {
     const f = ExploreFilters(city: 'Lagos');
     expect(
-      _ids(f.apply(posts, searching: false, rates: kSampleFxRates)),
+      _ids(f.apply(posts, rates: kSampleFxRates)),
       <String>['a', 'c'],
     );
   });
@@ -176,7 +197,7 @@ void main() {
     List<String> sorted(ExploreSort s) => _ids(
       ExploreFilters(
         sort: s,
-      ).apply(posts, searching: false, rates: kSampleFxRates),
+      ).apply(posts, rates: kSampleFxRates),
     );
     expect(sorted(ExploreSort.bestMatch), <String>['a', 'b', 'c', 'd', 'e']);
     expect(sorted(ExploreSort.newest), <String>['e', 'd', 'b', 'c', 'a']);

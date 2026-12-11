@@ -76,7 +76,7 @@ function StatBody({ stat }: { stat: ProfileStat }) {
     <>
       <span className="tnum font-display text-body-lg font-semibold leading-5 text-text">
         {formatCount(stat.figure)}
-      </span>
+      </span>{" "}
       <span className="text-caption text-text-2 md:text-body">
         {stat.label}
       </span>

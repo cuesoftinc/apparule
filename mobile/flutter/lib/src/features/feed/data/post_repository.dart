@@ -4,6 +4,7 @@ import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
+import 'package:apparule/src/features/feed/domain/tag_suggestion.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -22,7 +23,15 @@ abstract class PostRepository {
   /// results when [query] is non-empty, an optional [tag] chip filter,
   /// and the near-me proximity RE-RANKING — city > state > country
   /// tiers, never a hard gate (pages.md B2 [Revised 2026-07-19]).
-  Future<ExploreResults> explore({String query, String? tag, bool nearMe});
+  /// [category] is the server's (`women`, `men`, `ankara`, `aso_oke` or
+  /// `lagos`; null for All): the server filters, so a page is full of the
+  /// category (R120).
+  Future<ExploreResults> explore({
+    String query,
+    String? tag,
+    String? category,
+    bool nearMe,
+  });
 
   /// The designers Home's side column suggests (`GET
   /// /designers/suggested`, web FeedSidebar): designers the viewer does
@@ -92,12 +101,24 @@ abstract class PostRepository {
   /// Designers [username] follows (C12; web `followingOf`).
   Future<List<UserSummary>> followingOf(String username);
 
+  /// The composer's suggested audience and tags for the photos picked so
+  /// far (`POST /posts/tag-suggestions`, R120), read from their first four
+  /// and the [caption]. The photos go up first: [createPost] with the same
+  /// [media] reuses what was uploaded. A model that is off, slow or wrong
+  /// answers [TagSuggestion.none]; a failed call throws, and the composer
+  /// carries on without suggestions.
+  Future<TagSuggestion> suggestTags({
+    required List<PostMedia> media,
+    required String caption,
+  });
+
   /// C15 composer publish (web store `createPost` parity, trimmed to the
-  /// ratified mobile v1 contract — style tags / base price / turnaround
-  /// stay web-B5-only): appends a viewer-authored post at the top of the
-  /// corpus, so it leads the C2 feed, the C3 explore grid and the C9
-  /// own-profile grid. [media] carries 1–10 items (the caller validated
-  /// type/size; the repository re-asserts the count like the web store's
+  /// ratified mobile v1 contract — base price / turnaround stay web-B5-only;
+  /// [styleTags] are the audience word first, then the chosen tags, R120):
+  /// appends a viewer-authored post at the top of the corpus, so it leads the
+  /// C2 feed, the C3 explore grid and the C9 own-profile grid. [media] carries
+  /// 1–10 items (the caller validated type/size; the repository re-asserts
+  /// the count like the web store's
   /// `validation_failed`); [snapshotSessionId] is the vault's frozen
   /// measurement-snapshot ref when the attach toggle is ON (the fake keeps
   /// it; the toggle is drawn only where the server reports
@@ -108,6 +129,7 @@ abstract class PostRepository {
     required String caption,
     required List<PostMedia> media,
     String? snapshotSessionId,
+    List<String> styleTags,
   });
 
   /// F3-2: deletes the viewer's own post (`DELETE /posts/{id}`); it leaves

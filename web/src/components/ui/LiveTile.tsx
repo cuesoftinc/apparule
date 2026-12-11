@@ -59,16 +59,6 @@ export function LiveTile({
       href={href}
       data-kind={kind}
       data-testid="live-tile"
-      aria-label={t("{kind}: {title} by {host}", {
-        kind:
-          kind === "live"
-            ? t("Live now")
-            : kind === "upcoming"
-              ? t("Upcoming")
-              : t("Replay"),
-        title,
-        host: hostName,
-      })}
       className={clsx(
         "group relative block h-[260px] w-[170px] shrink-0 cursor-pointer overflow-hidden rounded-2xl bg-border/30",
         "transition-transform duration-120 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",

@@ -34,6 +34,11 @@ AGREEMENT_PERCENTILE = 1.0  # the confidence floor is the held-out captures' 1st
 RESIDUAL_PERCENTILE = 99.0
 
 
+def sets_meta(sets: list[tuple[str, str, str]]) -> dict[str, dict[str, str]]:
+    """The training sets as meta.json records them: the file and the set's name, never a local path, so the file written here is the file published."""
+    return {name: {"file": Path(npz).name, "photos": name} for name, npz, _ in sets}
+
+
 def split(arrays: Arrays, val_fraction: float, seed: int) -> tuple[Arrays, Arrays]:
     order = np.random.default_rng(seed).permutation(len(arrays))
     n_val = max(1, int(round(val_fraction * len(arrays))))
@@ -41,11 +46,13 @@ def split(arrays: Arrays, val_fraction: float, seed: int) -> tuple[Arrays, Array
 
 
 def augmented(arrays: Arrays, typed_draws: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
-    """Network inputs and targets: every capture at its exact stature, then at `typed_draws` typed heights."""
+    """Network inputs and targets: every capture at its exact stature with a typed weight, then at `typed_draws` typed heights, the weight typed on
+    every second draw and left out on the others (a weight is optional, so one network answers both)."""
     rng = np.random.default_rng(seed)
-    xs, ys = [ev.model_input(arrays)], [ev.targets(arrays)]
-    for _ in range(typed_draws):
-        xs.append(ev.model_input(arrays, ev.typed_heights(arrays.height_cm, rng)))
+    xs, ys = [ev.model_input(arrays, None, ev.typed_weights(arrays.masses, rng))], [ev.targets(arrays)]
+    for k in range(typed_draws):
+        weights = ev.typed_weights(arrays.masses, rng) if k % 2 == 1 else None
+        xs.append(ev.model_input(arrays, ev.typed_heights(arrays.height_cm, rng), weights))
         ys.append(ev.targets(arrays))
     return np.concatenate(xs), np.concatenate(ys)
 
@@ -118,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--members", type=int, default=5)
     ap.add_argument("--epochs", type=int, default=100)
-    ap.add_argument("--typed-draws", type=int, default=2, help="typed-height copies of every training capture, besides the exact one")
+    ap.add_argument("--typed-draws", type=int, default=4, help="typed-height copies of every training capture, besides the exact one")
     ap.add_argument("--hidden", type=int, nargs="+", default=[384, 384])
     ap.add_argument("--val-fraction", type=float, default=0.1)
     ap.add_argument("--mesh-val", type=int, default=200, help="held-out captures whose fitted body is refined and taped, to choose the routes")
@@ -146,14 +153,16 @@ def main(argv: list[str] | None = None) -> int:
         epochs=args.epochs,
         seed=args.seed,
         log=lambda m: print(m, file=sys.stderr, flush=True),
-        val=(ev.model_input(val, val_heights), ev.targets(val)),
+        val=(ev.model_input(val, val_heights), ev.targets(val)),  # without a weight, the stricter reading
     )
     train_seconds = time.perf_counter() - started
     print(f"trained in {train_seconds:.0f} s", file=sys.stderr)
 
+    val_weights = ev.typed_weights(val.masses, np.random.default_rng(args.seed + 3))
     pred_exact, pred = ev.predict(net, val), ev.predict(net, val, val_heights)
     direct_exact = ev.mae_table(pred_exact.direct, val.measures)
     direct_typed = ev.mae_table(pred.direct, val.measures)
+    direct_weight = ev.mae_table(ev.predict(net, val, val_heights, val_weights).direct, val.measures)
 
     # the routes: the arms-down tape needs no photo, so every held-out capture scores them; the refinement, which only sets the residual
     # ceiling, runs on the first `mesh_val`
@@ -161,10 +170,11 @@ def main(argv: list[str] | None = None) -> int:
     sources, scores = choose_sources(pred.direct, hanging, val.measures)
     unreadable = int(np.isnan(hanging).all(axis=1).sum())
     print(f"routes chosen on {len(val)} held-out captures; {unreadable} bodies could not be taped", file=sys.stderr)
-    n_mesh = min(args.mesh_val, len(val))
+    have = [k for k, i in enumerate(val.ids) if (photos[i.split("/", 1)[0]] / i.split("/", 1)[1]).is_dir()][: args.mesh_val]
+    n_mesh = len(have)
     mesh_started = time.perf_counter()
-    folders = [photos[i.split("/", 1)[0]] / i.split("/", 1)[1] for i in val.ids[:n_mesh]]
-    _, residual = ev.mesh_measures(folders, val.sex[:n_mesh], pred.params[:n_mesh], val_heights[:n_mesh], workers=args.workers)
+    folders = [photos[val.ids[k].split("/", 1)[0]] / val.ids[k].split("/", 1)[1] for k in have]
+    _, residual = ev.mesh_measures(folders, val.sex[have], pred.params[have], val_heights[have], workers=args.workers)
     mesh_seconds = (time.perf_counter() - mesh_started) / n_mesh
     print(f"refine {mesh_seconds:.1f} s per capture (pool of {args.workers}) on {n_mesh} held-out captures, for the residual ceiling", file=sys.stderr)
 
@@ -188,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     meta = {
         "method": METHOD,
         "label": "SYNTHETIC: trained on Anny captures only",
+        "weight_input": True,
         "truth_pose": args.truth_pose,
         "truth_definitions": TRUTH_DEFINITIONS,
         "outputs": [*ALL_NAMES, *FITTED],
@@ -207,12 +218,13 @@ def main(argv: list[str] | None = None) -> int:
             n: {
                 "direct_exact": round(direct_exact[n][0], 3),
                 "direct_typed": round(direct_typed[n][0], 3),
+                "direct_typed_weight": round(direct_weight[n][0], 3),
                 **{k: round(v, 3) for k, v in scores.get(n, {}).items() if k != "direct"},
             }
             for n in direct_typed
         },
         "train": {
-            "sets": {name: {"file": Path(npz).name, "photos": str(photos[name])} for name, npz, _ in args.set},
+            "sets": sets_meta(args.set),
             "captures": len(train),
             "rows": len(x),
             "typed_draws": args.typed_draws,

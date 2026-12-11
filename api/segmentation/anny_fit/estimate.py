@@ -7,7 +7,7 @@ reads both photos' features (anny_fit/features.py) and predicts every measure di
 mean, whichever scored best on held-out training captures (never the benchmark sets).
 
 Every measure is taped with the arms hanging (anny_fit.tape), the way the truth it learnt is taped (meta `truth_pose`); a model whose truth was
-taped another way (`truth_pose`, `truth_definitions`) is not loaded. A typed weight never changes a number: the model's `weight_gate` (fitted on
+taped another way (`truth_pose`, `truth_definitions`) is not loaded. A typed weight is an input of the network (optional: without it a result is marked `weight_used` False, less accurate); a model that still carries a `weight_gate` (fitted on
 real people's tape, dataset_validation/accuracy.py) withholds a girth it does not release, or whose photo reading lies more than `sigmas`
 of the height-and-weight guess's spread from that guess: it could not be measured well.
 
@@ -28,7 +28,7 @@ import numpy as np
 from anny_fit import METHOD
 from anny_fit.dataset import FITTED
 from anny_fit.envelope import ARMS_OUT_OF_RANGE, UNFAMILIAR_VIEW, Envelope
-from anny_fit.features import to_cm
+from anny_fit.features import to_cm, weight_inputs
 from anny_fit.regress import MLPEnsemble
 from benchmark.body_truth import TRUTH_DEFINITIONS
 from benchmark.fields import ALL_NAMES, TEMPLATES, target_cm
@@ -71,6 +71,7 @@ class CaptureFit:
     refinement: object | None = field(default=None, repr=False)  # the Refinement: arm poses and cameras
     body: "FittedBody | None" = field(default=None, repr=False)
     withheld: list[str] = field(default_factory=list)  # measures a typed weight's gate did not release: they could not be measured well
+    weight_used: bool = False  # a typed weight went into the reading; a result without one is less accurate
 
     def write_body(self, folder: Path, faces: np.ndarray) -> dict[str, Path]:
         """body.obj, body.glb (rest pose, metres; z up for the obj, y up for the glb) and fit.json (method and measure sources only); returns the paths."""
@@ -115,6 +116,7 @@ class AnnyFit:
         if self.meta.get("truth_definitions") != TRUTH_DEFINITIONS:
             learnt = self.meta.get("truth_definitions") or "an earlier definition"
             raise ModelMissing(f"{self.dir}: trained on truth of {learnt}, not {TRUTH_DEFINITIONS}; retrain on re-taped sets")
+        self.weight_input = bool(self.meta.get("weight_input"))  # a model trained before 9 Dec 2026 has no weight inputs
         self.gate = self.meta.get("weight_gate")
         envelope_path = self.dir / "envelope.npz"
         if not envelope_path.is_file():
@@ -165,9 +167,9 @@ class AnnyFit:
 
     # -- the learned part ---------------------------------------------------
 
-    def predict(self, raw: np.ndarray, height_cm: float, sex: str) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
-        """The direct measures, the fitted shape parameters and the ensemble spread of the measures, for one capture."""
-        x = np.concatenate([to_cm(raw, height_cm), [float(sex == "men")]])
+    def predict(self, raw: np.ndarray, height_cm: float, sex: str, weight_kg: float | None = None) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
+        """The direct measures, the fitted shape parameters and the ensemble spread of the measures, for one capture (with the typed weight, if any)."""
+        x = np.concatenate([to_cm(raw, height_cm), [float(sex == "men")], *([weight_inputs(weight_kg, 1)[0]] if self.weight_input else [])])
         members = self.net.predict_members(x)  # (members, outputs)
         mean, sd = members.mean(axis=0), members.std(axis=0)
         by_name = dict(zip(self.outputs, mean, strict=True))
@@ -181,10 +183,10 @@ class AnnyFit:
         """`obs` is the two photos' observations (anny_fit/observations.py). Without them there is no body: the measures are the direct
         prediction alone, which is what a test or the training of the routes uses; the service always gives them. `weight_kg` is the
         weight the person typed, if any: with the model's weight gate it withholds the girths that could not be measured well (`gated`)."""
-        direct, fitted, spread = self.predict(raw, height_cm, sex)
+        direct, fitted, spread = self.predict(raw, height_cm, sex, weight_kg)
         names = TEMPLATES[sex]
         agreement = capture_agreement(spread, names)
-        done = dict(sex=sex, height_cm=height_cm, direct=direct, spread=spread, agreement=agreement)
+        done = dict(sex=sex, height_cm=height_cm, direct=direct, spread=spread, agreement=agreement, weight_used=self.weight_input and weight_kg is not None)
         if outside := self.envelope.check(raw):
             return CaptureFit(measures={}, confidence={}, source={}, mesh=None, refused=outside, **done)
         if agreement < self.meta["confidence_floor"]:

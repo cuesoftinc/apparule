@@ -18,7 +18,7 @@ import { payoutsAvailable } from "@/models";
 import { AppBar } from "@/components/ui/AppBar";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import {
   ComposerMedia,
@@ -37,11 +37,11 @@ import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
   CAPTION_MAX,
   FABRIC_MAX,
-  STYLE_TAGS,
   useComposer,
 } from "@/controllers/use-composer";
 import { useCountries } from "@/controllers/use-countries";
 import { currencySymbol } from "@/lib/format";
+import { tagLabel, vocabularyTags, type PostAudience } from "@/lib/post-tags";
 import { currencyOfCountry } from "@/models/entities/reference";
 import {
   AppPage,
@@ -52,6 +52,12 @@ import {
 import { useToasts } from "../toast-context";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+
+const AUDIENCES: { value: PostAudience; label: string }[] = [
+  { value: "women", label: N_("Women") },
+  { value: "men", label: N_("Men") },
+  { value: "unisex", label: N_("Unisex") },
+];
 
 /**
  * The page title, from 744 (the phone keeps its bar), and for a designer the
@@ -136,7 +142,11 @@ export function ComposerView() {
       showToast({ kind: "error", message: N_("Couldn't tag the models") }),
   });
   const [tagging, setTagging] = useState(false);
-  const { details, update } = composer;
+  const { details, update, suggestion } = composer;
+  // The words the poster can still add: the server's vocabulary, less what they have.
+  const addable = vocabularyTags(suggestion.vocabulary).filter(
+    (tag) => !details.styleTags.includes(tag),
+  );
   const media = useRef<ComposerMediaHandle>(null);
   const paid = payoutsAvailable(account);
   // A look on an account never paid takes no requests, so none is quoted.
@@ -250,7 +260,7 @@ export function ComposerView() {
               aria-required
             />
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3">
               <h2
                 id="style-tags-title"
                 data-field-label=""
@@ -258,26 +268,101 @@ export function ComposerView() {
               >
                 {t("Style Tags")}
               </h2>
+              {count > 0 ? (
+                <p className="text-micro text-text-2">
+                  {t(
+                    "Suggested from your photos. Change any of it before you publish.",
+                  )}
+                </p>
+              ) : null}
               <ul
                 className="flex flex-wrap gap-2"
-                aria-labelledby="style-tags-title"
+                aria-label={t("Audience")}
+                data-testid="audience-chips"
               >
-                {STYLE_TAGS.map((tag) => {
-                  const selected = details.styleTags.includes(tag);
-                  return (
+                {AUDIENCES.map(({ value, label }) => (
+                  <li
+                    key={value}
+                    className="flex h-11 items-center pointer-fine:h-8"
+                  >
+                    <Chip
+                      label={t(label)}
+                      kind={details.audience === value ? "selected" : "default"}
+                      onClick={() =>
+                        composer.setAudience(
+                          details.audience === value ? null : value,
+                        )
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+              {suggestion.loading ? (
+                <ul
+                  aria-busy="true"
+                  aria-label={t("Style Tags")}
+                  data-testid="tags-loading"
+                  className="flex flex-wrap gap-2"
+                >
+                  {["w-14", "w-[72px]", "w-12", "w-16"].map((width) => (
+                    <li
+                      key={width}
+                      className="flex h-11 items-center pointer-fine:h-8"
+                    >
+                      <SkeletonBlock
+                        className={clsx("h-8 rounded-pill", width)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : details.styleTags.length > 0 ? (
+                <ul
+                  className="flex flex-wrap gap-2"
+                  aria-labelledby="style-tags-title"
+                  data-testid="chosen-tags"
+                >
+                  {details.styleTags.map((tag) => (
                     <li
                       key={tag}
                       className="flex h-11 items-center pointer-fine:h-8"
                     >
                       <Chip
-                        label={tag}
-                        kind={selected ? "selected" : "default"}
+                        label={tagLabel(tag)}
+                        kind="removable"
                         onClick={() => composer.toggleTag(tag)}
+                        onRemove={() => composer.toggleTag(tag)}
                       />
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              ) : null}
+              {addable.length > 0 ? (
+                <>
+                  <h3
+                    data-field-label=""
+                    className="text-body font-semibold text-text"
+                  >
+                    {t("Add Tags")}
+                  </h3>
+                  <ul
+                    className="flex flex-wrap gap-2"
+                    aria-label={t("Add Tags")}
+                    data-testid="vocabulary-tags"
+                  >
+                    {addable.map((tag) => (
+                      <li
+                        key={tag}
+                        className="flex h-11 items-center pointer-fine:h-8"
+                      >
+                        <Chip
+                          label={tagLabel(tag)}
+                          onClick={() => composer.toggleTag(tag)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
             </div>
 
             <TextField

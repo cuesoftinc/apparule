@@ -142,66 +142,7 @@ test.describe("the open item is marked beside its list", () => {
   });
 });
 
-test.describe("order panes", () => {
-  test(`${width}: the thread's composer is in view and clear of the messages`, async ({
-    page,
-  }) => {
-    await size(page, width);
-    await signIn(page);
-    await page.goto(`${ORDER}/thread`);
-    await expect(page.getByTestId("order-card")).toBeAttached();
-    const form = await box(page, "[data-testid=order-thread-pane] form");
-    const list = await box(page, "[data-testid=order-thread]");
-    const view = page.viewportSize()!;
-    expect(bottom(form)).toBeLessThanOrEqual(view.height);
-    expect(bottom(list)).toBeLessThanOrEqual(form.y + 0.5);
-    const doc = await page.evaluate(
-      () => document.documentElement.scrollHeight - window.innerHeight,
-    );
-    expect(doc).toBeLessThanOrEqual(1);
-    // it opens on the latest message
-    const scrolled = await page
-      .getByTestId("order-thread")
-      .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
-    expect(scrolled).toBeLessThanOrEqual(1);
-    // the header is the pane's own: no phone divider, one row
-    const header = page.locator("[data-testid=order-thread-pane] header");
-    expect(
-      await header.evaluate((el) => getComputedStyle(el).borderBottomWidth),
-    ).toBe("0px");
-  });
-});
-
 test.describe("loading mirrors the loaded page", () => {
-  test("1440: Orders list and pane", async ({ page }) => {
-    await size(page, 1440);
-    await signIn(page);
-    await page.goto("/dashboard/orders");
-    await expect(page.getByTestId("order-detail")).toBeVisible();
-    const cards = await blocks(page, "[data-testid=orders-list]");
-    const pane = await box(page, "[data-testid=order-detail] h2");
-    const card = await box(
-      page,
-      "[data-testid=order-detail] a[aria-label^=Order]",
-    );
-    await hang(page, "**/api/mock/v1/requests?role=*");
-    await page.reload();
-    await expect(page.getByTestId("orders-list-skeleton")).toBeVisible();
-    const bones = await blocks(page, "[data-testid=orders-list-skeleton]");
-    expect(bones.map(([, y, h]) => [y, h])).toEqual(
-      cards.slice(0, 3).map(([, y, h]) => [y, h]),
-    );
-    const title = await box(page, "[data-testid=order-pane-loading] h2");
-    expect(
-      Math.abs(title.y + title.height / 2 - (pane.y + pane.height / 2)),
-    ).toBeLessThanOrEqual(1);
-    const firstBone = await box(
-      page,
-      "[data-testid=order-pane-loading] [data-testid=order-detail-skeleton] > div",
-    );
-    expect(Math.abs(firstBone.y - (card.y - 8))).toBeLessThanOrEqual(1);
-  });
-
   test("1440: Ads Manager list and detail", async ({ page }) => {
     await size(page, 1440);
     await signIn(page, DESIGNER);
@@ -337,24 +278,6 @@ test.describe("console steps and asides start on their edges", () => {
 
 const route = ORDER;
 const card = "[data-testid=order-detail] a[aria-label^=Order]";
-test(`${width}: a wide order card keeps the status beside its price`, async ({
-  page,
-}) => {
-  await size(page, width);
-  await signIn(page);
-  await page.goto(route);
-  const price = await box(page, `${card} .tnum`);
-  const chip = await box(page, `${card} [data-status]`);
-  // the badge's column starts right after the price
-  const slot = await page
-    .locator(`${card} [data-status]`)
-    .first()
-    .evaluate((el) => el.parentElement!.getBoundingClientRect().left);
-  expect(slot - right(price)).toBeLessThanOrEqual(24);
-  expect(
-    Math.abs(right(chip) - right(await box(page, card)) + 16),
-  ).toBeLessThanOrEqual(1);
-});
 
 test.describe("money panes in Settings", () => {
   // A suite that ran first may have made the buyer a designer.

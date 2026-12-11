@@ -128,9 +128,9 @@ test("B1 journey: like/save/follow → request stepper → order → quote → p
 
   // MI-2 like (optimistic) + MI-3 save. exact: true — Playwright's default
   // substring matching would let "Like" match "Unlike".
-  await firstCard.getByRole("button", { name: "Like", exact: true }).click();
+  await firstCard.getByRole("button", { name: /^Like(,|$)/ }).click();
   await expect(
-    firstCard.getByRole("button", { name: "Unlike", exact: true }),
+    firstCard.getByRole("button", { name: /^Unlike(,|$)/ }),
   ).toBeVisible();
   await firstCard.getByRole("button", { name: "Save", exact: true }).click();
   await expect(

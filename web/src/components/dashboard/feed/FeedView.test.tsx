@@ -186,7 +186,7 @@ describe("FeedView — Figma states", () => {
     useFeedMock.mockReturnValue({ ...feedBase, posts: [post] });
     renderFeed();
     await userEvent.click(
-      screen.getByRole("button", { name: /Amara Designs, new story/ }),
+      screen.getByRole("button", { name: /Amara Designs.*new story/ }),
     );
     expect(await screen.findByTestId("story-viewer")).toBeInTheDocument();
   });

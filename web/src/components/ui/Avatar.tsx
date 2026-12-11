@@ -96,11 +96,12 @@ export function Avatar({
           <span
             role="img"
             aria-label={name}
+            data-initials={initials(name)}
             style={dimension}
             className={clsx(
               // Figma master (42:189): solid border-token fill, text-2
-              // initials (12px at 32 → 28px at 96).
-              "grid select-none place-items-center rounded-pill bg-border font-semibold text-text-2",
+              // initials (12px at 32 → 28px at 96), drawn as generated content.
+              "grid select-none place-items-center rounded-pill bg-border font-semibold text-text-2 before:content-[attr(data-initials)]",
               ring !== "none" && "border-2 border-bg",
               size >= 96
                 ? "text-title-lg"
@@ -110,9 +111,7 @@ export function Avatar({
                     ? "text-body"
                     : "text-micro",
             )}
-          >
-            {initials(name)}
-          </span>
+          />
         )}
       </span>
       {verified ? (

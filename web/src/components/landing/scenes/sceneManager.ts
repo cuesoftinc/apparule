@@ -35,10 +35,13 @@ export interface Surface {
 
 export const SCENE_ASSETS = {
   model: "/landing/models/chosen.glb",
+  modelMan: "/landing/models/chosen-man.glb",
   hdri: "/landing/models/studio.hdr",
   fabric: "/landing/models/ankara-print.webp",
   photoFront: "/landing/models/photo-front.jpg",
   photoSide: "/landing/models/photo-side.jpg",
+  manFront: "/landing/models/photo-man-front.jpg",
+  manSide: "/landing/models/photo-man-side.jpg",
 } as const;
 
 interface Live {

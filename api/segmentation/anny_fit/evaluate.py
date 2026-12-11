@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from anny_fit.dataset import FITTED, PARAMS, SEXES, Arrays
-from anny_fit.features import to_cm
+from anny_fit.features import to_cm, weight_inputs
 from anny_fit.regress import MLPEnsemble
 from benchmark.fields import ALL_NAMES, target_cm
 
@@ -25,9 +25,21 @@ def typed_heights(stature_cm: np.ndarray, rng: np.random.Generator) -> np.ndarra
     return np.clip(np.round(noisy / unit) * unit, 100.0, 230.0)
 
 
-def model_input(arrays: Arrays, height_cm: np.ndarray | None = None) -> np.ndarray:
+TYPED_WEIGHT_NOISE_KG = 2.5  # a typed weight is the body's mass plus clothes (up to 1.5 kg) and an error up to this, rounded to a kg or a pound
+KG_PER_LB = 0.45359237
+
+
+def typed_weights(mass_kg: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """What a user might type for these body masses."""
+    noisy = mass_kg + rng.uniform(0.0, 1.5, len(mass_kg)) + rng.uniform(-TYPED_WEIGHT_NOISE_KG, TYPED_WEIGHT_NOISE_KG, len(mass_kg))
+    unit = np.where(rng.random(len(mass_kg)) < 0.5, KG_PER_LB, 1.0)
+    return np.clip(np.round(noisy / unit) * unit, 30.0, 250.0)
+
+
+def model_input(arrays: Arrays, height_cm: np.ndarray | None = None, weight_kg: np.ndarray | None = None) -> np.ndarray:
+    """The network's inputs: features in cm, the sex, then the weight inputs (`weight_kg` None: no weight typed for any capture)."""
     heights = arrays.height_cm if height_cm is None else height_cm
-    return np.concatenate([to_cm(arrays.raw, heights), arrays.sex[:, None].astype(float)], axis=1)
+    return np.concatenate([to_cm(arrays.raw, heights), arrays.sex[:, None].astype(float), weight_inputs(weight_kg, len(arrays))], axis=1)
 
 
 def targets(arrays: Arrays) -> np.ndarray:
@@ -42,8 +54,8 @@ class Predictions:
     spread: np.ndarray  # (n, 24) ensemble standard deviation
 
 
-def predict(net: MLPEnsemble, arrays: Arrays, height_cm: np.ndarray | None = None) -> Predictions:
-    members = net.predict_members(model_input(arrays, height_cm))  # (members, n, outputs)
+def predict(net: MLPEnsemble, arrays: Arrays, height_cm: np.ndarray | None = None, weight_kg: np.ndarray | None = None) -> Predictions:
+    members = net.predict_members(model_input(arrays, height_cm, weight_kg))  # (members, n, outputs)
     mean, sd = members.mean(axis=0), members.std(axis=0)
     k = len(ALL_NAMES)
     return Predictions(mean[:, :k], mean[:, k:], sd[:, :k])
