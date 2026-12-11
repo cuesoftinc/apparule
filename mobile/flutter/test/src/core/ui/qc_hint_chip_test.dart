@@ -5,7 +5,6 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('QCHintChip', () {
-
     testWidgets('renders the safety refusal of a measurement photo', (
       tester,
     ) async {

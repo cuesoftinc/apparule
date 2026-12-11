@@ -115,7 +115,6 @@ void main() {
         findsNothing,
       );
     });
-
   });
 
   group('the order detail', () {

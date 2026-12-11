@@ -24,7 +24,6 @@ void main() {
   }
 
   group('AppChoiceRow', () {
-
     testWidgets('a radio only ever reports true', (tester) async {
       final values = <bool>[];
       await pumpComponent(

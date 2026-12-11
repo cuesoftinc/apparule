@@ -1,11 +1,9 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
-import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
-import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -14,8 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_app.dart';
 
 /// A fake whose post read is refused (blocked, removed or made private).
 class _Closed extends PostRepositoryFake {
@@ -194,12 +190,4 @@ void main() {
 
     expect(find.text('Post Options'), findsOneWidget);
   });
-
-  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-    for (final platform in <TargetPlatform>[
-      TargetPlatform.iOS,
-      TargetPlatform.android,
-    ]) {
-    }
-  }
 }

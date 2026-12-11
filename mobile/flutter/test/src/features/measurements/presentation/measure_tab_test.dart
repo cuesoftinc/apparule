@@ -1,11 +1,7 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
-import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
-import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';

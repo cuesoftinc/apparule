@@ -13,7 +13,6 @@ import {
 const ALL_CODES = Object.keys(QC_GUIDANCE) as QcFailCode[];
 
 describe("QCHintChip (§8.2b)", () => {
-
   it("arms_position guidance is per pose (capture-qc.md §2 pose-2 delta)", () => {
     expect(qcGuidance("arms_position", "front")).toBe(
       "Keep arms slightly away from your body",

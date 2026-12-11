@@ -36,7 +36,6 @@ describe("acceptableImage", () => {
 });
 
 describe("PoseDropzone", () => {
-
   it("picking a file hands it up and clears the input", () => {
     const onFile = vi.fn();
     render(<PoseDropzone {...base} onFile={onFile} />);

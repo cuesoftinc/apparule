@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Avatar, freshnessRing } from "./Avatar";
+import { Avatar } from "./Avatar";
 
 describe("Avatar (§8.2)", () => {
   it("falls back to initials when there is no image", () => {
@@ -14,5 +14,4 @@ describe("Avatar (§8.2)", () => {
     render(<Avatar name="Amara Designs" verified />);
     expect(screen.getByTestId("verified-badge")).toBeInTheDocument();
   });
-
 });

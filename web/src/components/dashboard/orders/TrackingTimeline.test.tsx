@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Shipment } from "@/models";
-import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
+import { TrackingTimeline } from "./TrackingTimeline";
 
 const shipment = (over: Partial<Shipment> = {}): Shipment => ({
   ship_from: {},

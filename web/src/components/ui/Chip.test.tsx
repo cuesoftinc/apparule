@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { Chip } from "./Chip";
 
 describe("Chip (§8.2)", () => {
-
   it("selected chip exposes aria-pressed", () => {
     render(<Chip kind="selected" label="aso-oke" />);
     expect(screen.getByRole("button", { name: "aso-oke" })).toHaveAttribute(

@@ -73,7 +73,6 @@ void main() {
       );
       expect(find.byIcon(AppIcons.check), findsOneWidget);
     });
-
   });
 }
 

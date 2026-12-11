@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { ordersRepo } from "@/models/repositories/orders-repo";
@@ -56,5 +55,4 @@ describe("ShippingVarianceView", () => {
     render(<ShippingVarianceView />);
     expect(await screen.findByText("Staff only")).toBeInTheDocument();
   });
-
 });

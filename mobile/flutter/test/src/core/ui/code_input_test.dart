@@ -24,15 +24,9 @@ Iterable<AppCodeBoxState> _states(WidgetTester tester) =>
     tester.widgetList<AppCodeBox>(find.byType(AppCodeBox)).map((b) => b.state);
 
 void main() {
-  group('AppCodeBox', () {
-    for (final brightness in Brightness.values) {
-      for (final state in AppCodeBoxState.values) {
-      }
-    }
-  });
+  group('AppCodeBox', () {});
 
   group('AppCodeInput', () {
-
     testWidgets('typing fills the cells and completes once', (tester) async {
       final completed = <String>[];
       await pumpComponent(tester, _input(onCompleted: completed.add));
@@ -59,6 +53,5 @@ void main() {
         '12',
       );
     });
-
   });
 }

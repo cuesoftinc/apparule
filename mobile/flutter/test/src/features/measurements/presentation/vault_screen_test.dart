@@ -21,7 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 
 /// C7 over the seeded fake, in the Figma `Measurements` layout: the freshness
 /// eyebrow and read-out, one Measurement Row per METRIC (tap opens the

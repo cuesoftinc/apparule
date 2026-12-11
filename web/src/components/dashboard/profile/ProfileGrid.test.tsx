@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ProfileTileData } from "@/models";
-import { layoutOf } from "@/components/ui/test-layout";
 import { ProfileGrid, type ProfileGridProps } from "./ProfileGrid";
 
 const tile = (id: string, extra: Partial<ProfileTileData> = {}) =>
@@ -30,7 +29,6 @@ function renderGrid(props: Partial<ProfileGridProps>) {
 }
 
 describe("ProfileGrid states", () => {
-
   it("ready draws one tile per look and opens the tapped one", async () => {
     const onOpen = vi.fn();
     renderGrid({
@@ -90,4 +88,3 @@ describe("ProfileGrid states", () => {
     expect(screen.queryByTestId("profile-grid")).toBeNull();
   });
 });
-

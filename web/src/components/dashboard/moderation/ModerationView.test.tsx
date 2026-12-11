@@ -152,7 +152,6 @@ describe("ModerationView list", () => {
 });
 
 describe("ModerationView states", () => {
-
   it("a non-staff account sees no access and no queue", () => {
     queue = { ...queue, reports: [], forbidden: true };
     render(<ModerationView />);

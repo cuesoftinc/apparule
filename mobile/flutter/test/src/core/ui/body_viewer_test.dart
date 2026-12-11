@@ -1,8 +1,4 @@
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
-import 'package:apparule/src/core/ui/chip.dart';
-import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -148,6 +144,5 @@ void main() {
       expect(tester.element(find.byKey(const Key('surface'))), before);
       expect(find.byType(BodyFigureSkeleton), findsNothing);
     });
-
   });
 }

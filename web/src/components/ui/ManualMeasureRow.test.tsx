@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { ManualMeasureRow, humanizeMeasureName } from "./ManualMeasureRow";
 
 describe("ManualMeasureRow (§8.2, MI-13)", () => {
-
   it("humanizes measurement names", () => {
     expect(humanizeMeasureName("shoulder")).toBe("Shoulder");
     // Sentence case, not title case — the canvas idiom (A-10 names).

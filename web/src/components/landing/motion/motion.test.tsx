@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
 import { FAST_SCROLL_SETTLE_MS, LandingMotion } from "./LandingMotion";
 import { CLIPS } from "../landing-clips";
-import { LivePhone, PHONE_TILT_DEG } from "./LivePhone";
+import { LivePhone } from "./LivePhone";
 import { Parallax } from "./Parallax";
 import { Reveal } from "./Reveal";
 import { SplitWords } from "./SplitWords";
@@ -12,7 +12,7 @@ import { watchedCount } from "./reveal-observer";
 import { scrollSubscribers } from "./scroll-loop";
 import { formatCount, parseCount } from "./useCounter";
 import { exitCount } from "./useExit";
-import { WIGGLE_MAX_DEG, WIGGLE_MAX_PX, wiggle } from "./wiggle";
+import { wiggle } from "./wiggle";
 
 type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
 
@@ -326,7 +326,6 @@ describe("tilt", () => {
     );
     return { view, el: view.container.firstElementChild as HTMLElement };
   }
-
 });
 
 describe("parallax", () => {
@@ -357,7 +356,6 @@ describe("parallax", () => {
     unmount();
     expect(observer().disconnected).toBe(true);
   });
-
 });
 
 describe("counter", () => {
@@ -416,7 +414,6 @@ describe("counter", () => {
     expect(FakeObserver.instances).toHaveLength(0);
     unmount();
   });
-
 });
 
 describe("SplitWords", () => {
@@ -554,7 +551,6 @@ describe("slide out", () => {
     expect(el.dataset.exit).toBe("out");
     unmount();
   });
-
 });
 
 describe("LivePhone", () => {
@@ -644,5 +640,4 @@ describe("fast scroll", () => {
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
     vi.useRealTimers();
   });
-
 });

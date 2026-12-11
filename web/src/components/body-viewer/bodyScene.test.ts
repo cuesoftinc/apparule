@@ -1,14 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { ShaderChunk } from "three";
 import {
-  cameraPose,
   DIRECT_DIFFUSE,
   figureTone,
   LIGHT_SKIN_LUMINANCE,
   sceneTheme,
   skinWrapChunk,
   THEME_LOOK,
-  VIEW_AZIMUTH,
 } from "./bodyScene";
 
 describe("skinWrapChunk", () => {

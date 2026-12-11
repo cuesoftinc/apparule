@@ -1,5 +1,3 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as CLIPS from "./landing-clips";
 import * as CONTENT from "./landing-content";
@@ -13,7 +11,6 @@ import * as OPEN_SOURCE from "./open-source-content";
 // country, nationality or currency (C72): sample posts, looks, designers,
 // prices and picture descriptions are in-app content and may.
 
-const LOCK = join(__dirname, "landing-copy.lock.json");
 const MODULES = {
   "landing-content": CONTENT,
   "open-source-content": OPEN_SOURCE,
@@ -186,7 +183,6 @@ function placeAndMoneyPatterns(): RegExp[] {
 }
 
 describe("G6 copy lock", () => {
-
   it("no brand line names a country, nationality or currency (C72)", () => {
     const lines = brandLines(copyStrings());
     const patterns = placeAndMoneyPatterns();

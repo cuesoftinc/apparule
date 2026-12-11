@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/ui/app_surface.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +19,6 @@ void main() {
     );
 
     group('AppSurface states ($tag)', () {
-
       testWidgets('a tap fires; without a handler the surface is inert', (
         tester,
       ) async {
@@ -36,5 +34,4 @@ void main() {
       });
     });
   }
-
 }

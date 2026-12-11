@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 
 /// The C6 guide (M-8/M-10 canvas-first rebuild): five GuidePage steps —
 /// intro · get ready · phone setup · front pose · side pose — through
@@ -37,9 +36,6 @@ void main() {
 
   GuideStep stepOf(WidgetTester tester) =>
       tester.widget<GuidePage>(find.byType(GuidePage)).step;
-
-  for (final size in const <Size>[Size(744, 1133), Size(1366, 1024)]) {
-  }
 
   testWidgets('pages through the five canvas steps (M-10: side pose is '
       'step 5)', (tester) async {
@@ -148,5 +144,4 @@ void main() {
 
     expect(find.byType(CaptureScreen), findsOneWidget);
   });
-
 }

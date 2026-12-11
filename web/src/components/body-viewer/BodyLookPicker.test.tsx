@@ -1,12 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { BodyLookPicker } from "./BodyLookPicker";
-import {
-  HAIR_STYLES,
-  SKIN_TONES,
-  WRAP_COLOURS,
-  HAIR_COLOURS,
-} from "./bodyLook";
+import { SKIN_TONES, WRAP_COLOURS } from "./bodyLook";
 
 const LOOK = {
   hair: "fade",
@@ -16,7 +11,6 @@ const LOOK = {
 };
 
 describe("BodyLookPicker", () => {
-
   it("marks what the body wears and reports each choice", () => {
     const onChange = vi.fn();
     render(<BodyLookPicker look={LOOK} onChange={onChange} />);

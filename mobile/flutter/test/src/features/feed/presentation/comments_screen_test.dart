@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
@@ -14,8 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_app.dart';
 
 /// C11 over the seeded fake: CommentRow list, comment hearts, MI-18
 /// composer — count == list stays true through mutations. 390px width.
@@ -211,20 +206,6 @@ void main() {
     // The filled heart announces the toggled state (D60).
     expect(find.bySemanticsLabel('Unlike comment'), findsOneWidget);
   });
-
-  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-    for (final platform in <TargetPlatform>[
-      TargetPlatform.iOS,
-      TargetPlatform.android,
-    ]) {
-    }
-  }
-}
-
-class _Loading extends PostRepositoryFake {
-  @override
-  Future<List<PostComment>> comments(String postId) =>
-      Completer<List<PostComment>>().future;
 }
 
 class _NoComments extends PostRepositoryFake {

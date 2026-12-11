@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { UserRow } from "./UserRow";
 
 describe("UserRow (§8.2b, MI-7)", () => {
-
   it("Follow fires onFollow (gradient CTA)", async () => {
     const onFollow = vi.fn();
     render(

@@ -31,7 +31,6 @@ beforeEach(() => {
 });
 
 describe("Body3D", () => {
-
   it("hands the fitted glb to the viewer with the drive props", async () => {
     body.mockResolvedValue({
       status: "ready",

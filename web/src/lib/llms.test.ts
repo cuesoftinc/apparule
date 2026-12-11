@@ -41,9 +41,6 @@ function routeExists(pathname: string): boolean {
   return ["page.tsx", "route.ts"].some((file) => existsSync(join(dir, file)));
 }
 
-const PLACE_OR_MONEY =
-  /\b(Nigeria|Nigerian|Lagos|Ghana|Kenya|Africa|African|United States|America|American|United Kingdom|Britain|British|naira|dollars?|pounds?|euros?)\b/i;
-
 describe.each([
   ["open-source", "open-source", "https://apparule.cuesoft.io"],
   ["commercial", "", "https://apparule.com"],
@@ -69,7 +66,6 @@ describe.each([
       : "https://apparule.cuesoft.io";
     expect(text()).not.toContain(other);
   });
-
 });
 
 describe("llms.txt, edition by edition", () => {

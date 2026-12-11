@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AddressFieldset, NG_STATES } from "./AddressFieldset";
+import { AddressFieldset } from "./AddressFieldset";
 import { resetCountriesForTest } from "@/controllers/use-countries";
 
 vi.mock("@/models/repositories/reference-repo", () => ({

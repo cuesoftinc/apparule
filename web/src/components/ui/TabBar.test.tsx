@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Home, Search } from "@/components/icons";
-import { TabBar, DEFAULT_TAB_ITEMS } from "./TabBar";
+import { TabBar } from "./TabBar";
 
 describe("TabBar (§8.2)", () => {
-
   it("is a floating glass pill: glass surface, pill, no border-top slab", () => {
     render(<TabBar activeKey="home" />);
     const nav = screen.getByRole("navigation", { name: "Tabs" });

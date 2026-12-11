@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
-import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
@@ -23,8 +22,6 @@ const TryOnPolling _fast = TryOnPolling(
   every: Duration(milliseconds: 10),
   renderTimeout: Duration(milliseconds: 100),
 );
-
-const TryOnRender _making = TryOnRender.rendering();
 
 /// A portrait request that waits for the test to answer.
 class _SlowPortrait extends PortraitRepositoryFake {
@@ -258,5 +255,4 @@ void main() {
       expect(find.byType(TryOnPhotoStage), findsNothing);
     });
   });
-
 }

@@ -5,7 +5,6 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
-import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -138,7 +137,6 @@ void main() {
       );
       expect(pill.center.dx, closeTo(393 / 2, 0.5));
     });
-
   });
 
   group('live leaves every list', () {

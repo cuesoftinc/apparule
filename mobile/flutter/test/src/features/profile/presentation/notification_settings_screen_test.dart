@@ -1,13 +1,10 @@
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// B7 Notifications sub-screen (562:21503): the seven toggles as flat icon
 /// rows under section heads, persisting through the account repository.
@@ -59,5 +56,4 @@ void main() {
     await tester.pumpAndSettle();
     expect((await repository.me())!.notificationPrefs.emailDigest, isTrue);
   });
-
 }

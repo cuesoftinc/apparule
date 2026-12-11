@@ -16,7 +16,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// The seeded orders with every measurement copy erased, as the API serves
@@ -678,7 +677,6 @@ void main() {
       expect(thread.last.imageUrl, isNotNull);
     });
   });
-
 }
 
 /// D07's pending-future gate: `pay` blocks on [payGate] so the test can

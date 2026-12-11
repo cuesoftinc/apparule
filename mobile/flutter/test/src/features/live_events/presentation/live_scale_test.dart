@@ -107,23 +107,6 @@ void main() {
       await _pump(tester, const LiveLoadNotice(load: LiveLoad.normal));
       expect(find.byKey(const Key('live-load-notice')), findsNothing);
     });
-
-    for (final c in <(LiveChatMode, LiveLoadLevel, String)>[
-      (LiveChatMode.open, LiveLoadLevel.busy, 'A busy room: chat is slower'),
-      (
-        LiveChatMode.followers,
-        LiveLoadLevel.heavy,
-        'A full room: only followers and ticket holders can chat',
-      ),
-      (
-        LiveChatMode.closed,
-        LiveLoadLevel.overflow,
-        'A very full room: chat is closed, the show keeps playing',
-      ),
-    ]) {
-      for (final brightness in Brightness.values) {
-      }
-    }
   });
 
   group('HostRunwayControls', () {

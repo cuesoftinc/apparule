@@ -161,7 +161,6 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       expect(find.text('Link copied'), findsNothing);
     });
-
   });
 
   group('first-save toast', () {

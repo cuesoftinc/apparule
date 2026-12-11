@@ -159,7 +159,6 @@ function pickBoth() {
 }
 
 describe("VaultView states", () => {
-
   it("empty: the first-measurement call to action opens the options", () => {
     useVaultMock.mockReturnValue(vaultState({ sessions: [] }));
     renderView();

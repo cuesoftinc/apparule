@@ -179,7 +179,6 @@ void main() {
   });
 
   group("the Rendering… skeleton is the picture's rectangle", () {
-
     testWidgets('a new fabric dims the old picture under the skeleton', (
       tester,
     ) async {
@@ -387,14 +386,5 @@ void main() {
     await _pump(tester, TryOnRepositoryFake());
     expect(find.textContaining('Share'), findsNothing);
     expect(find.byTooltip('Share'), findsNothing);
-  });
-
-  group('iPad', () {
-
-    for (final (name, size) in const <(String, Size)>[
-      ('landscape', Size(1194, 834)),
-      ('portrait', Size(744, 1133)),
-    ]) {
-    }
   });
 }

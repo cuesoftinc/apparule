@@ -32,7 +32,6 @@ vi.mock("@/components/dashboard/feed/RequestStepperSheet", () => ({
 
 import { parseLook } from "@/models/repositories/try-on-repo";
 import { TryOnView } from "./TryOnView";
-import { TryOnSkeleton } from "./TryOnSkeleton";
 
 const look = (extra = {}) =>
   parseLook({
@@ -57,11 +56,6 @@ const READY = {
   person_kind: "photo",
 };
 const FIT = { status: "ready", glb_url: "/fit.glb", body_included: true };
-
-const slots = (root: HTMLElement) =>
-  [...root.querySelectorAll("[data-slot]")].map((n) =>
-    n.getAttribute("data-slot"),
-  );
 
 beforeEach(() => {
   vi.clearAllMocks();

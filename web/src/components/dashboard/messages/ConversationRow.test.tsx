@@ -95,5 +95,4 @@ describe("ConversationRow", () => {
     render(<ConversationRow item={direct} request now={NOW} />);
     expect(screen.getByText("Request")).toBeInTheDocument();
   });
-
 });

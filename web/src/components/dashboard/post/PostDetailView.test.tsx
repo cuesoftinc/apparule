@@ -367,7 +367,6 @@ describe("share", () => {
 });
 
 describe("states", () => {
-
   it("a post the API cannot find says so and leads home, with no retry", async () => {
     const onClose = vi.fn();
     postMock.mockReturnValue({
@@ -388,7 +387,6 @@ describe("states", () => {
     expect(onClose).toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith("/dashboard");
   });
-
 });
 
 describe("page variant", () => {

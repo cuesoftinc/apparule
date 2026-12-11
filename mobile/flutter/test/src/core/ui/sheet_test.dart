@@ -7,7 +7,6 @@ import '../../adaptive/adaptive_helpers.dart';
 
 void main() {
   group('Sheet', () {
-
     testWidgets('Sheet.show presents and Close dismisses', (tester) async {
       useWindow(tester, const Size(390, 844));
       await tester.pumpApp(

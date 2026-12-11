@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
@@ -37,20 +35,6 @@ Widget _routed(Widget screen) => InheritedGoRouter(
   ),
   child: screen,
 );
-
-/// A book that answers when told to, so the loading state can be looked at.
-class _SlowBook extends ClientBookRepositoryFake {
-  final Completer<void> gate = Completer<void>();
-
-  @override
-  Future<List<Client>> clients({
-    String query = '',
-    ClientSort sort = ClientSort.name,
-  }) async {
-    await gate.future;
-    return super.clients(query: query, sort: sort);
-  }
-}
 
 void main() {
   group('the client book page', () {

@@ -16,7 +16,6 @@ void main() {
   });
 
   group('TryOnRepositoryFake', () {
-
     test('fits a ready glb, then none without measurements', () async {
       final repo = TryOnRepositoryFake();
       expect((await repo.fit('p9')).processing, isFalse);

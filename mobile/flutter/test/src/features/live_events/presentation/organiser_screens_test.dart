@@ -1,6 +1,3 @@
-import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -21,7 +18,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_app.dart';
-import '../../../adaptive/live_lock.dart' show expectButtonsAtDesignedSize;
 import 'live_stubs.dart';
 
 const SignedInViewer _designer = SignedInViewer(
@@ -524,43 +520,7 @@ void main() {
     });
   });
 
-  group('Tablet', () {
-    const sizes = <Size>[Size(744, 1133), Size(1024, 1366)];
+  group('Tablet', () {});
 
-    for (final size in sizes) {
-
-    }
-  });
-
-  group('Loading layouts match the loaded rows', () {
-    const sizes = <Size>[Size(393, 2400), Size(744, 2400), Size(1024, 2400)];
-
-    for (final size in sizes) {
-    }
-  });
-}
-
-/// Holds the host's lists until [gate] opens.
-class _Gated extends StubEvents {
-  _Gated(this.gate, {super.inner});
-
-  final Completer<void> gate;
-
-  @override
-  Future<List<Event>> myEvents() async {
-    await gate.future;
-    return super.myEvents();
-  }
-
-  @override
-  Future<List<MyTicket>> myTickets() async {
-    await gate.future;
-    return super.myTickets();
-  }
-
-  @override
-  Future<List<EventInvite>> myInvites({InviteState? state}) async {
-    await gate.future;
-    return super.myInvites(state: state);
-  }
+  group('Loading layouts match the loaded rows', () {});
 }

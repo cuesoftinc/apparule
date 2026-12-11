@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  ALL_CAPABILITIES,
-  CAPABILITY_COPY,
-  readCapabilities,
-} from "./capabilities";
+import { ALL_CAPABILITIES, readCapabilities } from "./capabilities";
 
 describe("readCapabilities", () => {
   it("reads the seven booleans the server reports", () => {
@@ -62,4 +58,3 @@ describe("readCapabilities", () => {
     expect(got.ads_media).toBe(true);
   });
 });
-

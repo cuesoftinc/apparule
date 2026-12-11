@@ -19,7 +19,6 @@ void main() {
   );
 
   group('AppShutterButton', () {
-
     testWidgets('announces its label and reports taps', (tester) async {
       final handle = tester.ensureSemantics();
       var taps = 0;

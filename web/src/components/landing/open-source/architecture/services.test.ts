@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GROUPS, LINKS, NODES, ZONES, nodeById, zoneOf } from "./services";
+import { NODES, nodeById } from "./services";
 
 const REPO = resolve(process.cwd(), "..");
 const read = (path: string) => readFileSync(resolve(REPO, path), "utf8");

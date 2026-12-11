@@ -1,6 +1,4 @@
 // What every public page publishes about itself, per edition: titles, canonicals, link cards and structured data.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import type { Metadata } from "next";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,16 +36,6 @@ function jsonLd(): Record<string, unknown>[] {
     });
 }
 
-function strings(value: unknown, skip: ReadonlySet<string>): string[] {
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.flatMap((item) => strings(item, skip));
-  if (value && typeof value === "object")
-    return Object.entries(value).flatMap(([key, item]) =>
-      skip.has(key) ? [] : strings(item, skip),
-    );
-  return [];
-}
-
 const EDITIONS = [
   {
     name: "open-source",
@@ -72,11 +60,7 @@ const publicPages = (): [string, string, Metadata][] => [
 ];
 
 // Brand copy names no country, nationality or currency: the products are global.
-const PLACE_OR_MONEY =
-  /\b(Nigeria|Nigerian|Lagos|Ghana|Kenya|Africa|African|United States|America|American|United Kingdom|Britain|British|naira|dollars?|pounds?|euros?)\b/i;
 // Search terms and the bare alternate name are matched as typed, so they keep no mark.
-const UNMARKED = new Set(["keywords", "alternateName"]);
-const UNMARKED_MARK = /\bCueLABS(?!™)/;
 
 describe.each(EDITIONS)("the $name edition", (site) => {
   const setup = () => vi.stubEnv("NEXT_PUBLIC_EDITION", site.edition);
@@ -156,7 +140,6 @@ describe.each(EDITIONS)("the $name edition", (site) => {
     ]);
     expect(all).not.toMatch(site.foreign);
   });
-
 });
 
 describe("a self-hosted deployment on its own host", () => {

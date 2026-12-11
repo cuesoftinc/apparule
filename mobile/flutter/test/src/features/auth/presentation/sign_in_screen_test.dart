@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -12,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/throwing_auth_repository.dart';
 
@@ -22,7 +20,6 @@ void main() {
       final tag = '${platform.name} ${mode.name}';
 
       group('Welcome ($tag)', () {
-
         testWidgets('the legal links open the Cuesoft policies', (
           tester,
         ) async {
@@ -201,16 +198,6 @@ void main() {
     });
   });
 
-  group('Welcome layout', () {
-    for (final size in const <Size>[
-      Size(320, 480),
-      Size(375, 667),
-      Size(402, 874),
-      Size(744, 1133),
-    ]) {
-    }
-  });
-
   group('providers the server has not configured stay hidden', () {
     Future<void> pumpWith(WidgetTester tester, AuthProviders providers) async {
       await tester.pumpApp(
@@ -252,5 +239,4 @@ void main() {
       expect(find.text('Sign-in is not available right now.'), findsOneWidget);
     });
   });
-
 }

@@ -27,5 +27,4 @@ describe("githubRepo.stars", () => {
     );
     await expect(githubRepo.stars()).resolves.toBeNull();
   });
-
 });

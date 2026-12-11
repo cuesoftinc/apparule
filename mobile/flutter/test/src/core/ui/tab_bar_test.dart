@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -125,7 +124,6 @@ void main() {
             isFalse,
           );
         });
-
       });
     }
   }

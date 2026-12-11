@@ -203,7 +203,6 @@ describe("control labels are Title Case", () => {
       .map((l) => `${l.file}:${l.line}: "${l.label}" (${l.words.join(", ")})`);
     expect(faults).toEqual([]);
   });
-
 });
 
 /** The state parts whose title is an empty-state or error title. */
@@ -289,5 +288,4 @@ describe("empty-state and error titles are sentence case", () => {
       .map((t) => `${t.file}:${t.line}: "${t.label}" (${t.words.join(", ")})`);
     expect(faults).toEqual([]);
   });
-
 });

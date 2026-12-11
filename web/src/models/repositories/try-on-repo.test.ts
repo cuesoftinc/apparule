@@ -9,7 +9,6 @@ import {
 afterEach(() => vi.restoreAllMocks());
 
 describe("parseLook", () => {
-
   it("keeps the garment's fields and fills a missing base colour", () => {
     const look = parseLook({
       post_id: "p1",
@@ -130,5 +129,4 @@ describe("tryOnRepo", () => {
       tryOnRepo.render("p1", { fabric_id: null, colour_id: null }),
     ).rejects.toMatchObject({ status: 429 });
   });
-
 });

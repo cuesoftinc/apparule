@@ -14,12 +14,7 @@ Widget _feedTabs(String selected, ValueChanged<String> onChanged) =>
     AppFeedTabs<String>(tabs: _tabs, selected: selected, onChanged: onChanged);
 
 void main() {
-  for (final brightness in Brightness.values) {
-    final colors = colorsOf(brightness);
-  }
-
   group('AppFeedTabs', () {
-
     testWidgets('tabs are 48 high with 12 px sides, the underline below', (
       tester,
     ) async {

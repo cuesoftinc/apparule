@@ -14,23 +14,6 @@ void main() {
     caseSensitive: false,
   );
 
-  const approved = <String, String>{
-    'NSCameraUsageDescription':
-        'Apparule uses the camera to take the full-body photos that become '
-        'your measurements, and the photos and videos you choose to post. '
-        'Measurement photos stay private and are deleted after 30 days; '
-        'measurements are shared only inside an order you place.',
-    'NSMicrophoneUsageDescription':
-        'Apparule uses the microphone for the sound in the videos you take '
-        'and share.',
-    'NSPhotoLibraryUsageDescription':
-        'Apparule opens your photo library so you can pick photos and videos '
-        'to post. Only the items you select are attached.',
-    'NSLocalNetworkUsageDescription':
-        'Apparule connects to the development server on your local network '
-        'to load your account and looks.',
-  };
-
   Map<String, String> usageStrings() {
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
     final entry = RegExp(

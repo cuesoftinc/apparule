@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/ui/app_bar.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +39,5 @@ void main() {
       expect(backs, 1);
       expect(find.text('Order #A2041'), findsOneWidget);
     });
-
   });
 }

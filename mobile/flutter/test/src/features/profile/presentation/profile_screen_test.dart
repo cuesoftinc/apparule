@@ -1,7 +1,5 @@
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
-import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
@@ -15,9 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// The You tab: the Figma header, counts off the lists, the four tabs.
 void main() {
@@ -150,5 +146,4 @@ void main() {
       findsOneWidget,
     );
   });
-
 }

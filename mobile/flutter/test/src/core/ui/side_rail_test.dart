@@ -1,7 +1,6 @@
 import 'dart:ui' show Tristate;
 
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

@@ -31,7 +31,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/height_boxes.dart';
-import '../../../../helpers/notched.dart';
 
 /// C6 two-pose capture over the fake camera (mobile-implementation.md
 /// §10, M-10), in the new design: front "Step 1 of 2 · Front Photo" → side
@@ -112,7 +111,6 @@ void main() {
   }
 
   group('two-pose sequence (M-10: front → side → processing)', () {
-
     testWidgets('advances to the side step with the side silhouette hint '
         'after the front capture', (tester) async {
       await bootToCapture(tester);
@@ -433,7 +431,6 @@ void main() {
   });
 
   group('capture controls (shutter, Timer chip, Help, height field)', () {
-
     testWidgets('the Timer chip is on and the 3-2-1 arms by itself after '
         'the searching beat', (tester) async {
       await bootToCapture(tester);
@@ -1023,7 +1020,6 @@ void main() {
       expect(camera.frontSampleId, 'qc_multiple_bodies');
     });
   });
-
 }
 
 /// Serves every dev seed EXCEPT the vault sessions — the no-height-on-file

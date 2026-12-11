@@ -168,5 +168,4 @@ describe("FollowListDialog", () => {
     expect(onClose).toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith("/dashboard/atelier.zainab");
   });
-
 });

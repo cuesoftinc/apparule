@@ -541,7 +541,6 @@ describe("tabs and states", () => {
     await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
     expect(push).toHaveBeenCalledWith("/dashboard");
   });
-
 });
 
 describe("followers and following", () => {

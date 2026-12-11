@@ -1,6 +1,4 @@
 // Inbox pane: the rows, Requests banner, and every state of DM1 and DM2.
-import { expectGlyph, expectNoGlyph } from "@/components/ui/test-glyph";
-import { Bell, Send } from "@/components/icons";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

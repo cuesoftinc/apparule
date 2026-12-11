@@ -1,8 +1,6 @@
-import 'package:apparule/src/core/ui/capture_outline_paths.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
-import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -63,13 +61,5 @@ void main() {
     });
   });
 
-  group('outline placement', () {
-    void expectRect(Rect got, List<double> want) {
-      expect(got.left, closeTo(want[0], 2));
-      expect(got.top, closeTo(want[1], 1));
-      expect(got.width, closeTo(want[2], 1));
-      expect(got.height, closeTo(want[3], 1));
-    }
-
-  });
+  group('outline placement', () {});
 }

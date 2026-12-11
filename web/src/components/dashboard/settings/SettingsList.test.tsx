@@ -73,7 +73,6 @@ describe("paneForPath", () => {
 });
 
 describe("SettingsList", () => {
-
   it("lists Body with the body the account's models show, linked to its pane", () => {
     account = baseAccount({ body_choice: "men" });
     render(<SettingsList active="body" />);

@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -277,9 +276,6 @@ void main() {
 
     expectOnlyUnavailable(tester);
   });
-
-  for (final variant in screenVariants) {
-  }
 }
 
 /// The store review account's payout form: the API refuses every payout

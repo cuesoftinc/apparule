@@ -156,5 +156,4 @@ describe("RunwayEvents", () => {
     }
     expect(licence).toContain("Generated");
   });
-
 });

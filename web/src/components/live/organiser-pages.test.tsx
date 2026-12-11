@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "@/components/dashboard/toast-context";
-import { aspectOf, columnsOf } from "@/components/ui/test-layout";
+import { aspectOf } from "@/components/ui/test-layout";
 import type {
   EventInvite,
   MyEventInvite,
@@ -216,7 +216,6 @@ describe("TicketManageScreen", () => {
       await screen.findByText("Only the host manages tickets"),
     ).toBeVisible();
   });
-
 });
 
 const invitee = (username: string, name: string) => ({
@@ -406,7 +405,6 @@ describe("InviteInboxScreen", () => {
     render(<InviteInboxScreen />);
     expect(screen.getByText("Invites are for designers")).toBeVisible();
   });
-
 });
 
 const myTicket = (id: string, code: string): MyTicket => ({
@@ -460,5 +458,4 @@ describe("MyTicketsScreen", () => {
       "/dashboard/events",
     );
   });
-
 });

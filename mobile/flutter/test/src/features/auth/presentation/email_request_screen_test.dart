@@ -1,6 +1,4 @@
 import 'package:apparule/src/app/app.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/email_sign_in_draft.dart';
 import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
@@ -11,14 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/throwing_auth_repository.dart';
 
 void main() {
-  for (final platform in AppPlatform.values) {
-  }
-
   testWidgets('a malformed address is refused before any request', (
     tester,
   ) async {
@@ -106,5 +100,4 @@ void main() {
     expect(find.byType(EmailRequestScreen), findsNothing);
     semantics.dispose();
   });
-
 }

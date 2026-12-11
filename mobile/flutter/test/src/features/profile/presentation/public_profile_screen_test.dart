@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_people.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -18,10 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pending_morph.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// A fake whose profile read is refused, as for an account that closed its
 /// doors to the viewer.
@@ -253,7 +250,6 @@ void main() {
     expect(find.textContaining('Exception'), findsNothing);
     expect(find.textContaining('StateError'), findsNothing);
   });
-
 }
 
 /// The CLASS 2 gate: `setFollow` blocks on a completer the test never

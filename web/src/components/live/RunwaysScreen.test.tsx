@@ -135,7 +135,6 @@ describe("RunwaysScreen with live off", () => {
 });
 
 describe("RunwaysScreen", () => {
-
   it("lists Live Now as tiles and one fashion week", async () => {
     render(<RunwaysScreen />);
     const tiles = await screen.findAllByTestId("live-tile");

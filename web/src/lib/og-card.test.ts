@@ -1,5 +1,4 @@
 // The link cards are rendered by the Cuesoft design system (web/tools/og-card), never drawn by hand: the committed image must be the one its manifest records.
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,18 +14,11 @@ const manifestOf = (name: string) =>
     generator: string;
     html: string;
   };
-const pin = (
-  JSON.parse(read("tools/og-card/package.json").toString()) as {
-    dependencies: Record<string, string>;
-  }
-).dependencies["@cuesoftinc/design-system"];
 
 describe.each([
   ["commercial", "public/og-image.png"],
   ["open-source", "public/og-image-open-source.png"],
-])("the %s link card", (name, image) => {
-
-});
+])("the %s link card", (name, image) => {});
 
 // The configs say their words are the landing HERO's: a HERO change must fail here, not leave a stale card.
 describe.each([

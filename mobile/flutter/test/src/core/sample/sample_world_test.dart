@@ -13,7 +13,6 @@ void main() {
   final usernames = samplePeople.map((p) => p.username).toSet();
   final postIds = samplePosts.map((p) => p.id).toSet();
   final orderIds = sampleOrders.map((o) => o.id).toSet();
-  final isoCode = RegExp(r'\b[A-Z]{3}\b');
 
   test('every person reference resolves', () {
     final referenced = <String>{
@@ -166,5 +165,4 @@ void main() {
       );
     }
   });
-
 }

@@ -37,7 +37,7 @@ vi.mock("./architecture/scene", () => ({
 }));
 
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
-import { GROUPS, NODES, ZONES, zoneOf } from "./architecture/services";
+import { GROUPS, NODES, ZONES } from "./architecture/services";
 
 function stubBrowser(reduced: boolean) {
   vi.stubGlobal(
@@ -114,7 +114,6 @@ async function ready() {
 }
 
 describe("ArchitectureDiagram with WebGL", () => {
-
   it("keeps the connections as text for a screen reader", async () => {
     await ready();
     const links = screen.getByRole("list", { name: "Connections" });

@@ -31,13 +31,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
 
-import {
-  HostTools,
-  InviteNotice,
-  LineUp,
-  TicketPanel,
-  TicketPanelSkeleton,
-} from "./EventExtras";
+import { HostTools, InviteNotice, LineUp, TicketPanel } from "./EventExtras";
 
 const tier = (patch: Partial<TicketTier> = {}): TicketTier => ({
   id: "t1",
@@ -191,7 +185,6 @@ describe("TicketPanel", () => {
     expect(await screen.findByText("Not enough tickets left")).toBeVisible();
     expect(screen.getByRole("button", { name: "Buy Tickets" })).toBeEnabled();
   });
-
 });
 
 describe("LineUp and InviteNotice", () => {

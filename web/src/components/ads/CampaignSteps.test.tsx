@@ -371,7 +371,6 @@ describe("AudienceStep (AD8)", () => {
       language.mockRestore();
     }
   });
-
 });
 
 describe("BudgetStep (AD9)", () => {

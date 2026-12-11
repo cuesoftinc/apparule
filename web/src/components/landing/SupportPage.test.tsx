@@ -37,5 +37,4 @@ describe("Apparule Support", () => {
       screen.getByRole("link", { name: /Delete Your Account/ }),
     ).toHaveAttribute("href", DELETE_ACCOUNT_PATH);
   });
-
 });

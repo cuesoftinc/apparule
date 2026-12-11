@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { CapabilitiesProvider } from "@/controllers/use-capabilities";
 import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
-import { CapabilityGate, CapabilityState } from "./CapabilityState";
+import { CapabilityGate } from "./CapabilityState";
 
 describe("CapabilityGate", () => {
   it("draws its children where nothing says a part is off", () => {
@@ -64,4 +64,3 @@ describe("CapabilityGate", () => {
     ).toBeInTheDocument();
   });
 });
-

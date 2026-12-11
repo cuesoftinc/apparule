@@ -164,5 +164,4 @@ describe("LandingNav Menu sheet", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     },
   );
-
 });

@@ -60,7 +60,6 @@ describe("shared states", () => {
     ["Profile Location", LocationPane, "Couldn't load your location"],
     ["Edit Profile", EditProfilePane, "Couldn't load your profile"],
   ] as const;
-
 });
 
 describe("AccountDataPane", () => {

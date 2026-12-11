@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { COMMERCIAL_LIVE } from "@/lib/site";
-import { StoreBadge, StoreBadges, STORE_URLS } from "./StoreBadge";
+import { StoreBadge, STORE_URLS } from "./StoreBadge";
 
 // G7, store badges (spec C85 §1.9, decision 3): until a listing URL is set
 // a badge is a plain picture (not focusable, no pointer, hover or press);
@@ -70,5 +70,4 @@ describe("G7 store badges", () => {
     );
     if (missing.length > 0) expect(COMMERCIAL_LIVE).toBe(false);
   });
-
 });

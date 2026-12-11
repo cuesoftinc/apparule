@@ -94,4 +94,3 @@ describe("Sheet (§8.2)", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
-

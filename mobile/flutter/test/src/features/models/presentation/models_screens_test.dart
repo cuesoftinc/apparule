@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:apparule/src/core/ui/skeleton.dart' show SkeletonFill;
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/data/models_repository_fake.dart';
@@ -28,7 +25,6 @@ final DateTime _today = DateTime(2026, 12, 9);
 
 const Size _phone = Size(393, 1800);
 const Size _ipadPortrait = Size(744, 1800);
-const Size _ipadLandscape = Size(1024, 1800);
 
 const SignedInViewer _designer = SignedInViewer(
   id: 'maisonadaora',
@@ -53,34 +49,6 @@ ModelsRepositoryFake _repo({
   canBook: () => canBook,
   now: () => _today,
 );
-
-/// Holds the discovery list until [gate] completes.
-class _GatedModels extends ModelsRepositoryFake {
-  _GatedModels(this.gate) : super(viewer: 'maisonadaora', now: () => _today);
-
-  final Completer<void> gate;
-
-  @override
-  Future<List<ModelSummary>> models({String? city, String? query}) async {
-    await gate.future;
-    return super.models(city: city, query: query);
-  }
-
-  @override
-  Future<ModelProfile> model(String username) async {
-    await gate.future;
-    return super.model(username);
-  }
-
-  @override
-  Future<List<ModelBooking>> bookings(
-    BookingSide side, {
-    BookingState? state,
-  }) async {
-    await gate.future;
-    return super.bookings(side, state: state);
-  }
-}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -126,13 +94,6 @@ List<Rect> _rects(WidgetTester tester, Finder finder) {
 
 void main() {
   group('Models grid', () {
-    for (final (size, columns) in <(Size, int)>[
-      (_phone, 3),
-      (_ipadPortrait, 4),
-      (_ipadLandscape, 6),
-    ]) {
-    }
-
     testWidgets('searches by name and city and names an empty result', (
       tester,
     ) async {
@@ -150,7 +111,6 @@ void main() {
       expect(find.byType(ModelTile), findsNothing);
       expect(find.text('No models match'), findsOneWidget);
     });
-
   });
 
   group('Model profile', () {
@@ -212,7 +172,6 @@ void main() {
       expect(find.text('Junior Teen'), findsNothing);
       expect(find.text('Couldn’t load this model'), findsOneWidget);
     });
-
   });
 
   group('Booking request', () {

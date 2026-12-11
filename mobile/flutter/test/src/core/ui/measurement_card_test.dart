@@ -7,7 +7,6 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('MeasurementCard', () {
-
     testWidgets('cm display converts when the toggle flips (MI-13)', (
       tester,
     ) async {

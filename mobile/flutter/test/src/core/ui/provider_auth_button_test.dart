@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,10 +27,6 @@ void main() {
   }
 
   group('ProviderAuthButton', () {
-    for (final brightness in Brightness.values) {
-
-    }
-
     testWidgets('loading swaps the title for a spinner and blocks taps', (
       tester,
     ) async {

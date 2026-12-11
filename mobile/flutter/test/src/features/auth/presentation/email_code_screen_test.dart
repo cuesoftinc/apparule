@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -16,7 +15,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/throwing_auth_repository.dart';
 
@@ -60,12 +58,6 @@ bool _verifyEnabled(WidgetTester tester) => tester
     .any((b) => b.onPressed != null);
 
 void main() {
-  for (final platform in AppPlatform.values) {
-    for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-
-    }
-  }
-
   testWidgets('the resend countdown ticks, ends, and Resend Code restarts it', (
     tester,
   ) async {
@@ -188,5 +180,4 @@ void main() {
     expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.byType(EmailCodeScreen), findsNothing);
   });
-
 }

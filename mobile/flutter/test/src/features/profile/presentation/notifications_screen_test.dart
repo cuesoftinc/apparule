@@ -1,13 +1,11 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
-import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -19,8 +17,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_variant.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// C10 over the seeded fake: day grouping, unread tint/dot for the
@@ -206,7 +202,6 @@ void main() {
       findsOneWidget,
     );
   });
-
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.

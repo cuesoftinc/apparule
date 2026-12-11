@@ -16,7 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../adaptive/adaptive_helpers.dart';
 
@@ -47,7 +46,6 @@ AgeConsentRepositoryFake _repositoryOf(WidgetTester tester) =>
 void main() {
   for (final platform in AppPlatform.values) {
     for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-
       testWidgets('choosing 13 to 17 reveals the parent fields '
           '(${platform.name} ${mode.name})', (tester) async {
         await tester.pumpApp(
@@ -197,5 +195,4 @@ void main() {
     expect(find.byType(AgeConsentScreen), findsNothing);
     semantics.dispose();
   });
-
 }

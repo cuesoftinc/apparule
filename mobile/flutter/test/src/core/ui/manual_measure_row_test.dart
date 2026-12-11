@@ -56,6 +56,5 @@ void main() {
       expect(values.single! * 2, values.single! * 2 ~/ 1);
       expect(values.single, greaterThan(100));
     });
-
   });
 }

@@ -251,7 +251,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(OwnStoryScreen), findsOneWidget);
     });
-
   });
 
   group('the profile', () {
@@ -305,7 +304,6 @@ void main() {
       expect(labels, isNot(contains('Live')));
       expect(labels, contains('Looks'));
     });
-
   });
 
   group('the story camera', () {
@@ -383,7 +381,6 @@ void main() {
       await gesture.cancel();
       await tester.pump();
     });
-
   });
 
   group('the create chooser', () {
@@ -405,7 +402,6 @@ void main() {
       await open(tester, noPhotos);
       expect(find.text('Post an Outfit'), findsNothing);
     });
-
   });
 
   group('ads', () {

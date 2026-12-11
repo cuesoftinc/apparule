@@ -14,12 +14,10 @@ import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart'
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 
 /// The first read fails and the second waits until [release] completes.
@@ -241,12 +239,4 @@ void main() {
     expect(find.widgetWithText(AppSectionHead, 'Designers'), findsOneWidget);
     expect(find.text('Maison Adaora'), findsOneWidget);
   });
-
-  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-    for (final platform in <TargetPlatform>[
-      TargetPlatform.iOS,
-      TargetPlatform.android,
-    ]) {
-    }
-  }
 }

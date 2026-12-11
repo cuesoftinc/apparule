@@ -19,7 +19,7 @@ vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
   };
 });
 
-import { CARD_INSET, CodeSnippet } from "./CodeSnippet";
+import { CodeSnippet } from "./CodeSnippet";
 import { CommunitySection } from "./CommunitySection";
 import { DevelopersSection } from "./DevelopersSection";
 import { FaqSection } from "./FaqSection";
@@ -80,7 +80,6 @@ describe("OpenSourceSections", () => {
 });
 
 describe("DevelopersSection", () => {
-
   it("leaves no empty slot while the star count is missing", async () => {
     render(<DevelopersSection />);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -137,7 +136,6 @@ describe("DevelopersSection", () => {
       props: { section: "developers" },
     });
   });
-
 });
 
 describe("SelfHostSection", () => {
@@ -273,11 +271,9 @@ describe("CommunitySection", () => {
     );
     expect(screen.getByTestId("member-badge")).not.toHaveTextContent("members");
   });
-
 });
 
 describe("FinalCallSection", () => {
-
   it("repeats the pair with the MIT line, and the links fire their events", async () => {
     render(<FinalCallSection />);
     const section = screen

@@ -15,9 +15,6 @@ import { DELETE_PAGE } from "./public-pages-content";
 const REPO = resolve(__dirname, "../../../..");
 const read = (path: string) => readFileSync(join(REPO, path), "utf8");
 
-const PLACE_OR_MONEY =
-  /\b(Nigeria|Nigerian|Lagos|Ghana|Kenya|Africa|African|United States|America|American|United Kingdom|Britain|British|naira|dollars?|pounds?|euros?)\b/i;
-
 /** One string of app_en.arb, by key. */
 function arb(key: string): string {
   const value = read("mobile/flutter/lib/l10n/app_en.arb").match(
@@ -212,5 +209,4 @@ describe("Delete Your Apparule Account", () => {
       expect(text()).toContain(fact.body);
     }
   });
-
 });

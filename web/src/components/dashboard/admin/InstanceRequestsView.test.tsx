@@ -230,7 +230,6 @@ describe("InstanceRequestsView moves", () => {
 });
 
 describe("InstanceRequestsView states", () => {
-
   it("a non-staff account sees no access and no queue", () => {
     queue = { ...queue, items: [], forbidden: true };
     render(<InstanceRequestsView />);

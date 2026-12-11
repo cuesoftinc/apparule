@@ -1,9 +1,6 @@
 import 'package:apparule/src/app/boot_screen.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
@@ -18,7 +15,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/in_memory_persistence.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/pump_component.dart'
     show colorsOf, fillOf, focusRingOf;
@@ -204,7 +200,6 @@ void main() {
       expect(find.byType(SignInScreen), findsOneWidget);
       expect((await _storedPreferences())['onboarding_seen'], isTrue);
     });
-
   });
 
   group('OnboardingScreen', () {
@@ -340,9 +335,6 @@ void main() {
       expect(focusRingOf(colors.focusRing), findsOneWidget);
     });
 
-    for (final brightness in Brightness.values) {
-    }
-
     testWidgets(
       'iOS: 48 px md-radius button, full-width picture, 224 px copy',
       (tester) async {
@@ -386,21 +378,6 @@ void main() {
       expect(skip.height, 48);
       expect(skip.right, _androidPhone.width - 12);
     });
-
-    for (final platform in <AppPlatform>[
-      AppPlatform.ios,
-      AppPlatform.android,
-    ]) {
-      for (final size in <Size>[
-        const Size(360, 800),
-        const Size(360, 640),
-        const Size(320, 568),
-        _iosPhone,
-        _androidPhone,
-      ]) {
-      }
-    }
-
   });
 }
 
@@ -429,8 +406,3 @@ BoxDecoration _buttonDecoration(WidgetTester tester) {
   );
   return container.decoration! as BoxDecoration;
 }
-
-Color? _buttonFill(WidgetTester tester) => _buttonDecoration(tester).color;
-
-Color? _labelColor(WidgetTester tester, String text) =>
-    tester.widget<Text>(find.text(text)).style?.color;

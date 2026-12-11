@@ -1,7 +1,6 @@
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/data/reference_repository_fake.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
@@ -14,8 +13,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// The countries read fails [failures] times, then serves the fake's.
 class _FlakyReference extends ReferenceRepositoryFake {
@@ -318,5 +315,4 @@ void main() {
     expect(me!.location?.city, 'Toronto');
     expect(me.location?.country, 'CA');
   });
-
 }

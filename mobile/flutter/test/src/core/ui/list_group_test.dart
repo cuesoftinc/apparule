@@ -8,22 +8,10 @@ import '../../../helpers/pump_component.dart';
 
 void main() {
   for (final brightness in Brightness.values) {
-    final colors = colorsOf(brightness);
-    group('AppListRow states (${brightness.name})', () {
-      Future<void> pump(WidgetTester tester) => pumpComponent(
-        tester,
-        SizedBox(
-          width: 360,
-          child: AppListRow(title: 'Notifications', onPressed: () {}),
-        ),
-        brightness: brightness,
-      );
-
-    });
+    group('AppListRow states (${brightness.name})', () {});
   }
 
   group('AppListGroup and AppListRow', () {
-
     testWidgets('a pressable row defaults to a chevron; a plain row has '
         'none', (tester) async {
       await pumpComponent(

@@ -5,7 +5,6 @@ import { Toast } from "./Toast";
 import { ToastProvider, useToasts } from "../dashboard/toast-context";
 
 describe("Toast (§8.2)", () => {
-
   it("an action reads in the accent with hover and pressed states", () => {
     render(
       <Toast

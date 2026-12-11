@@ -1,15 +1,12 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RUNWAY_EVENTS } from "./runway-events";
-import { scrubSrc, SCRUB_SMALL_PX } from "./runway-clips";
 
 const RUNWAY_CLIPS = RUNWAY_EVENTS.map((event) => event.clip);
-const FIRST = RUNWAY_EVENTS[0].clip;
 
 const PUBLIC = join(__dirname, "../../../public");
 
 describe("runway clips", () => {
-
   it("lists the scrub files and poster of every show in the licence table as the owner's paid clip", async () => {
     const { readFileSync } = await import("node:fs");
     const licence = readFileSync(

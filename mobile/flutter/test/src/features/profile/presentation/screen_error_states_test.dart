@@ -10,7 +10,6 @@ import 'package:apparule/src/features/profile/data/notification_repository.dart'
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
 import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
-import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
@@ -81,10 +80,6 @@ class _FailingPosts implements PostRepository {
 final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
 
 void main() {
-  final profileScreens = <String, Widget Function()>{
-    'Profile': ProfileScreen.new,
-    'Edit Profile': EditProfileScreen.new,
-  };
   final settingsScreens = <String, Widget Function()>{
     'Settings': SettingsScreen.new,
     'Notification settings': NotificationSettingsScreen.new,
@@ -92,19 +87,6 @@ void main() {
     'Account and data': AccountDataScreen.new,
     'Appearance': AppearanceScreen.new,
   };
-
-  Future<void> expectDesignedError(WidgetTester tester) async {
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AppLoadFailed), findsOneWidget);
-    expect(find.text('We couldn’t load this. Try again.'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
-    expect(find.textContaining('DioException'), findsNothing);
-    expect(find.textContaining('404'), findsNothing);
-    expect(find.textContaining('validateStatus'), findsNothing);
-    expect(find.textContaining('not available'), findsNothing);
-    expect(find.byType(NotFoundState), findsNothing);
-  }
 
   Future<void> expectNotFound(
     WidgetTester tester, {
@@ -170,26 +152,6 @@ void main() {
     expect(find.text('Try Again'), findsOneWidget);
     expect(find.textContaining('DioException'), findsNothing);
   });
-
-  final postScreens = <String, Widget Function()>{
-    'Public profile': () => const PublicProfileScreen(username: 'nobody.here'),
-    'Follow list': () => const FollowListScreen(
-      username: 'nobody.here',
-      initialKind: FollowListKind.followers,
-    ),
-  };
-
-  final postStateScreens = <String, (Widget Function(), String)>{
-    'Post detail': (
-      () => const PostDetailScreen(postId: 'missing'),
-      'Couldn’t load this post',
-    ),
-    'Comments': (
-      () => const CommentsScreen(postId: 'missing'),
-      'Couldn’t load comments',
-    ),
-    'Discover': (ExploreScreen.new, 'Couldn’t load Discover'),
-  };
 
   group('a 404 means the thing does not exist', () {
     testWidgets('Profile shows the not-found state', (tester) async {

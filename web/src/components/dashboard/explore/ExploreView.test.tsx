@@ -7,7 +7,6 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Post, UserSummary } from "@/models";
 import { DEFAULT_FILTERS } from "@/lib/discover-filters";
-import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 
 const exploreMock = vi.fn();
 vi.mock("@/controllers/use-explore", () => ({
@@ -289,7 +288,6 @@ describe("search results", () => {
     await userEvent.click(screen.getByRole("button", { name: /See All/ }));
     expect(screen.getByText("Designer 4")).toBeInTheDocument();
   });
-
 });
 
 describe("search field", () => {

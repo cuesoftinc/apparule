@@ -3,7 +3,6 @@ import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
-import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,5 +154,4 @@ void main() {
     expect(find.text('Follow designers to see their Reels'), findsOneWidget);
     expect(find.text('Find Designers'), findsOneWidget);
   });
-
 }

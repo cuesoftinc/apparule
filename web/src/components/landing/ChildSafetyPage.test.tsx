@@ -5,14 +5,12 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { PRIVACY_NOTICE_URL, SUPPORT_EMAIL, TERMS_URL } from "@/lib/support";
 import { ChildSafetyPage } from "./ChildSafetyPage";
-import { DeleteAccountPage } from "./DeleteAccountPage";
 import { FOOTER } from "./landing-content";
 import {
   CHILD_SAFETY_PAGE,
   DELETE_PAGE,
   SUPPORT_PAGE,
 } from "./public-pages-content";
-import { SupportPage } from "./SupportPage";
 
 const REPO = resolve(__dirname, "../../../..");
 const read = (path: string) => readFileSync(join(REPO, path), "utf8");
@@ -46,25 +44,6 @@ const PAGE_SENTENCES = sentences(CHILD_SAFETY_PAGE);
 
 // Interface chrome is Title Case: articles, coordinating conjunctions and every
 // preposition stay lowercase unless first or last.
-const LOWER = new Set(
-  "a an the and but or nor for so yet as at by in of off on onto out over per to up via with from into under upon about after before below above near past than till until".split(
-    " ",
-  ),
-);
-function titleCaseFaults(title: string): string[] {
-  const words = title.split(/\s+/);
-  return words.flatMap((word, i) => {
-    const bare = word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
-    if (!/^[A-Za-z]/.test(bare)) return [];
-    const edge = i === 0 || i === words.length - 1;
-    if (!edge && LOWER.has(bare.toLowerCase()))
-      return bare === bare.toLowerCase() ? [] : [`${title}: ${bare}`];
-    return /^[A-Z]/.test(bare) ? [] : [`${title}: ${bare}`];
-  });
-}
-
-const PLACE_OR_MONEY =
-  /\b(Nigeria|Nigerian|Lagos|Ghana|Kenya|Africa|African|United States|America|American|United Kingdom|Britain|British|naira|dollars?|pounds?|euros?)\b/i;
 
 // The developer name on the Google Play listing (Play Console account "Cuesoft").
 const PLAY_DEVELOPER = "Cuesoft";
@@ -964,5 +943,4 @@ describe("Apparule Child Safety Standards", () => {
         /\bkeep(s|ing)? (what|whatever|everything|it|them|records?|evidence)\b|preserv|retain|as long as (the )?law|the law (asks|requires) us to keep/i,
       );
   });
-
 });

@@ -1,16 +1,12 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
-import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
-import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,13 +14,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_fit_screen.dart';
-
-class _PendingLook extends TryOnRepositoryFake {
-  final Completer<TryOnLook> completer = Completer<TryOnLook>();
-
-  @override
-  Future<TryOnLook> look(String postId) => completer.future;
-}
 
 class _BrokenLook extends TryOnRepositoryFake {
   int calls = 0;
@@ -276,7 +265,6 @@ void main() {
   });
 
   group('loading', () {
-
     testWidgets('fitting shows the stage skeleton and says so, then ready', (
       tester,
     ) async {
@@ -354,5 +342,4 @@ void main() {
       expect(repo.calls, 2);
     });
   });
-
 }

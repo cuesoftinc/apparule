@@ -5,7 +5,6 @@ import {
   currencyRowTitle,
   formatClock,
   formatDateSpan,
-  formatImpressions,
   formatMoneyExact,
   formatReach,
   matchesFilter,

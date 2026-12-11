@@ -129,22 +129,6 @@ void main() {
     expect(find.byType(FeedPost), findsNothing);
   });
 
-  for (final tab in <(String, String, String, String)>[
-    (
-      'Following',
-      'Follow designers to fill your feed',
-      'Posts, Reels and looks from designers you follow show up here.',
-      'Find Designers',
-    ),
-    (
-      'For You',
-      'Your feed is warming up',
-      'Explore looks and follow designers to shape what you see.',
-      'Explore Looks',
-    ),
-  ]) {
-  }
-
   testWidgets('a failed load shows the Error State and Try Again', (
     tester,
   ) async {

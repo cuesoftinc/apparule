@@ -20,7 +20,6 @@ const show = (list: FashionWeekPicture[] | undefined = pictures) =>
   render(<WeekPictureStrip pictures={list} weekName="Lagos Fashion Week" />);
 
 describe("WeekPictureStrip", () => {
-
   it("draws only the slots the week has, and nothing without any", () => {
     show([pictures[0]!, pictures[3]!]);
     expect(

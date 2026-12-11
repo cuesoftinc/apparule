@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,10 +37,6 @@ void main() {
   }
 
   group('AppSegmentedControl', () {
-    for (final brightness in Brightness.values) {
-
-    }
-
     testWidgets('tapping a segment reports its value', (tester) async {
       final picked = <String>[];
       await pumpComponent(

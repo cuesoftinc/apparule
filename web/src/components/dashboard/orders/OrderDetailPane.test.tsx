@@ -3,7 +3,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ORDER_STATUSES } from "@/models";
 import { orderApi, orderAt, push, showToast } from "./pane-test-utils";
 
 const useOrderMock = vi.fn();

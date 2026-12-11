@@ -6,7 +6,6 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('CaptureOptionCard', () {
-
     testWidgets('manual-entry carries the tape-measure copy and taps', (
       tester,
     ) async {

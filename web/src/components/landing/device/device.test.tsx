@@ -1,13 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLIPS, type Clip } from "../landing-clips";
-import {
-  DEVICE_SIZES,
-  DeviceFrame,
-  FRAME,
-  SCREEN,
-  SCREEN_STYLE,
-} from "./DeviceFrame";
+import { FRAME, SCREEN } from "./DeviceFrame";
 import { Device, playingNow } from "./Recording";
 
 // The device frame and the recording player (spec C85 §1.7, §1.5).

@@ -21,7 +21,6 @@ function renderRail(props: Partial<Parameters<typeof NavRail>[0]> = {}) {
 }
 
 describe("NavRail (§8.2b)", () => {
-
   it("marks the active item with aria-current", () => {
     renderRail({ expanded: true, activeKey: "measure" });
     expect(screen.getByRole("link", { name: "Measure" })).toHaveAttribute(

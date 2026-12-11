@@ -4,12 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChatEntry } from "@/controllers/use-conversation";
-import {
-  MessageActionsDialog,
-  QUICK_REACTIONS,
-  REACTION_BAR,
-  reactionBarTop,
-} from "./MessageActionsDialog";
+import { MessageActionsDialog, QUICK_REACTIONS } from "./MessageActionsDialog";
 
 const rect = {
   top: 200,

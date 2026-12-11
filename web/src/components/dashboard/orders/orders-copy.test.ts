@@ -8,7 +8,6 @@ import {
   canOpenDispute,
   matchesFilter,
   settlementNote,
-  statusLabel,
 } from "./orders-copy";
 
 const orderIn = (status: (typeof ORDER_STATUSES)[number]) => ({

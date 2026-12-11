@@ -1,19 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
 import { StoreBadge, STORE_URLS } from "./StoreBadge";
-import {
-  SCENE_CARD_CLASS,
-  SCENE_CARD_COLS_CLASS,
-  SCENE_CARD_COLS_FLIP_CLASS,
-  SCENE_PHOTO_CLASS,
-  SCENE_PHOTO_FLIP_CLASS,
-  SCENE_SCRUB_CLASS,
-  SCENE_STAGE_CLASS,
-  SCENE_TEXT_CLASS,
-} from "./ScrollScenes";
+import { SCENE_SCRUB_CLASS, SCENE_STAGE_CLASS } from "./ScrollScenes";
 import {
   FOOTER,
   HERO_DESIGNER,
@@ -22,11 +13,9 @@ import {
   MARKET_DESIGNER,
   MARKET_POST,
   NAV_LINKS,
-  SCENES,
   SPONSORED,
 } from "./landing-content";
 import {
-  CLIP_IDS,
   CLIP_THEMES,
   CLIP_WIDTHS,
   CLIPS,
@@ -137,7 +126,6 @@ describe("LandingPage", () => {
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:h-auto");
     expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");
   });
-
 });
 
 describe("scene assets", () => {
@@ -198,7 +186,6 @@ describe("landing pictures", () => {
 });
 
 describe("landing clips", () => {
-
   it("every clip has the files of its stage on disk", () => {
     let read = 0;
     for (const clip of [

@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { Tabs } from "./Tabs";
 
 describe("Tabs (§8.2b as built)", () => {
-
   it("active axis first/second drives selection + underline", () => {
     const { rerender } = render(<Tabs active="first" onChange={() => {}} />);
     expect(screen.getByRole("tab", { name: "As customer" })).toHaveAttribute(
@@ -25,5 +24,4 @@ describe("Tabs (§8.2b as built)", () => {
     await userEvent.click(screen.getByRole("tab", { name: "As designer" }));
     expect(onChange).toHaveBeenCalledWith("second");
   });
-
 });

@@ -143,7 +143,6 @@ describe("HistoryDialog", () => {
       [sessions[1], "pdf"],
     ]);
   });
-
 });
 
 describe("HistoryDialog corrections", () => {

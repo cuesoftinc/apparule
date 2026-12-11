@@ -1,7 +1,6 @@
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -118,5 +117,4 @@ void main() {
     await tester.tap(find.text('Retry'));
     expect(retries, 1);
   });
-
 }

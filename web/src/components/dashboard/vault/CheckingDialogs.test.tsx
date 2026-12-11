@@ -187,7 +187,6 @@ describe("UploadErrorDialog for photos that are in but were not measured", () =>
       expect(onRetry).toHaveBeenCalled();
     },
   );
-
 });
 
 describe("the cards of a capture for a client", () => {
@@ -223,5 +222,4 @@ describe("the cards of a capture for a client", () => {
       "We send Zainab’s photos again",
     );
   });
-
 });

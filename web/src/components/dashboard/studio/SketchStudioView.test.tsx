@@ -65,7 +65,7 @@ HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
 URL.createObjectURL = vi.fn(() => "blob:x");
 URL.revokeObjectURL = vi.fn();
 
-import { SketchListSkeleton, SketchStudioView } from "./SketchStudioView";
+import { SketchStudioView } from "./SketchStudioView";
 
 const sketch = (over: Partial<GarmentSketch>): GarmentSketch => ({
   id: "s1",
@@ -76,11 +76,6 @@ const sketch = (over: Partial<GarmentSketch>): GarmentSketch => ({
   base_colour: "#C9A14A",
   ...over,
 });
-
-const slots = (root: HTMLElement) =>
-  [...root.querySelectorAll("[data-slot]")].map((n) =>
-    n.getAttribute("data-slot"),
-  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -180,5 +175,4 @@ describe("SketchStudioView", () => {
       expect(repo.attachSketch).toHaveBeenCalledWith("post-9", "s1"),
     );
   });
-
 });

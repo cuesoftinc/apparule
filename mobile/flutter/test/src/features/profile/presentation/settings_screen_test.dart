@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/height_unit_controller.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
@@ -17,9 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// B7 settings root (Figma 562:21420): flat icon rows under Account, App
 /// and Designers, the designer rows off the earnings status, Log Out, and

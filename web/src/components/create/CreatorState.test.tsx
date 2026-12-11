@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { CreatorState } from "./CreatorState";
 
 describe("CreatorState", () => {
-
   it("a locked state with a link goes to the href", () => {
     render(
       <CreatorState

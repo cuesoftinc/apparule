@@ -1,20 +1,9 @@
-import { Bell, Home, Ruler, Search, ShoppingBag } from "@/components/icons";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { EmptyState, type EmptyStateContext } from "./EmptyState";
-import { expectGlyph } from "./test-glyph";
-
-const CONTEXTS: EmptyStateContext[] = [
-  "feed",
-  "vault",
-  "orders",
-  "explore",
-  "notifications",
-];
+import { EmptyState } from "./EmptyState";
 
 describe("EmptyState (§8.2 — 5 contexts)", () => {
-
   it("CTA fires + copy overrides apply", async () => {
     const onCta = vi.fn();
     render(

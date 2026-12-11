@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// One support destination: every support or contact address in lib/ is
 /// kSupportUrl, the web's support page (web/src/lib/support.test.ts).
 void main() {
-
   test('every privacy and terms link is the Apparule page', () {
     expect(kPrivacyUrl, 'https://privacy.cuesoft.io/apparule/');
     expect(kTermsUrl, 'https://terms.cuesoft.io/apparule/');

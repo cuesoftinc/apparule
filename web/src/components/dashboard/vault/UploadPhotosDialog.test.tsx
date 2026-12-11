@@ -26,7 +26,6 @@ function setup(
 }
 
 describe("UploadPhotosDialog", () => {
-
   it("Measure Me wakes once both photos are in", () => {
     const onMeasure = vi.fn();
     setup({

@@ -1,5 +1,5 @@
 // Analytics controller — event register + transport seam (pages.md Part A).
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { renderHook } from "@testing-library/react";
 import {
   setAnalyticsTransport,
@@ -13,7 +13,6 @@ afterEach(() => {
 });
 
 describe("analytics controller", () => {
-
   it("never throws when the transport fails", () => {
     setAnalyticsTransport({
       send: () => {

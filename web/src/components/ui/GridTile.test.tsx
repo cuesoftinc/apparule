@@ -3,7 +3,6 @@ import { render, screen } from "@testing-library/react";
 import { GridTile } from "./GridTile";
 
 describe("GridTile (§8.2b)", () => {
-
   it("corner badge renders only for carousels", () => {
     const { rerender } = render(
       <GridTile src="/demo/outfit-w19.jpg" carousel />,
@@ -22,7 +21,6 @@ describe("GridTile (§8.2b)", () => {
 });
 
 describe("GridTile profile tile (Figma Reel Grid Tile)", () => {
-
   it("a Reel shows its compact view count in the chip", () => {
     render(<GridTile src="/demo/outfit-w19.jpg" alt="Reel" views={21000} />);
     expect(screen.getByTestId("views-chip")).toHaveTextContent("21k");

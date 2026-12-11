@@ -13,7 +13,6 @@ function fetchOnce(body: unknown, status = 200) {
 }
 
 describe("portraitRepo", () => {
-
   it("posts the render and reads 200 and 202", async () => {
     const spy = fetchOnce(
       { status: "ready", image_url: "/p.jpg", person_kind: "photo" },
@@ -36,5 +35,4 @@ describe("portraitRepo", () => {
       status: 409,
     });
   });
-
 });

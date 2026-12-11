@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ReactElement } from "react";
-import { Check, CircleAlert } from "@/components/icons";
 import type { Measurement } from "@/models";
 import {
   MeasurementsPanel,
@@ -41,18 +39,6 @@ function setup(over: Partial<MeasurementsPanelProps> = {}) {
   render(<MeasurementsPanel {...props} />);
   return props;
 }
-
-const markup = (icon: ReactElement) => {
-  const { container, unmount } = render(icon);
-  const html = container.innerHTML.replace(/ class="[^"]*"/, "");
-  unmount();
-  return html;
-};
-
-const glyphSvg = () =>
-  screen
-    .getByTestId("confidence-glyph")
-    .innerHTML.replace(/ class="[^"]*"/, "");
 
 describe("MeasurementsPanel", () => {
   it("says the measurements are estimates", () => {

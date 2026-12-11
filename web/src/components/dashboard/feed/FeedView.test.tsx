@@ -133,7 +133,6 @@ beforeEach(() => {
 });
 
 describe("FeedView — Figma states", () => {
-
   it("caught up (follows designers, nothing new): divider then Suggested Looks", () => {
     useFeedMock.mockReturnValue(feedBase);
     renderFeed();

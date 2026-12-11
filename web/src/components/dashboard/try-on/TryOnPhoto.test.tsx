@@ -2,10 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PhotoState } from "@/controllers/try-on-photo-state";
-import { TRY_ON_PHOTO_BOX } from "./TryOnLayout";
 import { CONSENT_COPY } from "./TryOnPhotoDialogs";
 import { RATE_LIMITED_COPY, TryOnPhoto } from "./TryOnPhoto";
-import { TryOnPhotoSkeleton } from "./TryOnSkeleton";
 
 const PICTURE = {
   imageUrl: "https://signed.example/a.jpg",

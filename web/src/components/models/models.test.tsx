@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "@/components/dashboard/toast-context";
-import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 import type { ModelBooking, ModelSummary } from "@/models/entities/modelling";
 
 const push = vi.fn();
@@ -38,7 +37,7 @@ vi.mock("@/controllers/use-roles", () => ({
 import { BookingsScreen } from "./BookingsScreen";
 import { ModelChips } from "./ModelChips";
 import { ModelsScreen } from "./ModelsScreen";
-import { MODEL_GRID, ModelTile, ModelGridSkeleton } from "./model-parts";
+import { ModelTile } from "./model-parts";
 import { sizeRows } from "./ModelProfileScreen";
 
 const model = (
@@ -73,12 +72,10 @@ beforeEach(() => {
 });
 
 describe("ModelTile and the discovery grid", () => {
-
   it("flags a model who is not taking bookings", () => {
     render(<ModelTile model={model("emeka.u", { bookable: false })} />);
     expect(screen.getByText("Not taking bookings")).toBeInTheDocument();
   });
-
 });
 
 describe("ModelsScreen states", () => {

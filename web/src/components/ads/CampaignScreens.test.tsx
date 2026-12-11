@@ -1,5 +1,3 @@
-import { expectGlyph } from "@/components/ui/test-glyph";
-import { CreditCard } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -160,7 +158,6 @@ describe("CampaignReviewScreen (AD11)", () => {
     ).toBeInTheDocument();
     vi.useRealTimers();
   });
-
 });
 
 describe("CampaignPaymentScreen (AD12)", () => {
@@ -472,5 +469,4 @@ describe("AdReceiptsScreen (AD15)", () => {
     await user.click(screen.getByRole("button", { name: "Try Again" }));
     expect(await screen.findAllByTestId("receipt-row")).toHaveLength(1);
   });
-
 });

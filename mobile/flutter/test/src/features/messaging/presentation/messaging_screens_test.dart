@@ -1,19 +1,13 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
-import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/request_banner.dart';
-import 'package:apparule/src/core/ui/search_field.dart';
-import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
@@ -28,13 +22,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
-
-final double _bodyLine =
-    AppTypeTokens.bodyLg.fontSize! * AppTypeTokens.bodyLg.height!;
-final double _microLine =
-    AppTypeTokens.micro.fontSize! * AppTypeTokens.micro.height!;
-final double _captionLine =
-    AppTypeTokens.caption.fontSize! * AppTypeTokens.caption.height!;
 
 /// A fake whose reads can be held, emptied or failed per test.
 class _Repo extends ConversationRepositoryFake {
@@ -141,11 +128,9 @@ void main() {
   }
 
   for (final variant in screenVariants) {
-    final ios = variant.platform == TargetPlatform.iOS;
     // The Figma frames start under the status bar (54 on iOS, 24 on
     // Android); the test has none, so every y is the frame y minus it.
     group('Messages (${variant.name})', () {
-
       testWidgets('requests lists the payments banner and the request row', (
         tester,
       ) async {

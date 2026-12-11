@@ -102,5 +102,4 @@ describe("BlockedAccountsSection", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Unblock/ })).toBeNull();
   });
-
 });

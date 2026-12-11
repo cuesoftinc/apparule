@@ -17,7 +17,7 @@ vi.mock("./bodyScene", () => ({
 }));
 vi.mock("./webgl", () => ({ webglAvailable: () => webglAvailable() }));
 
-import BodyViewerCanvas, { STAGE_BACKDROP } from "./BodyViewerCanvas";
+import BodyViewerCanvas from "./BodyViewerCanvas";
 
 const props = { modelUrl: "/m.glb", hdriUrl: "/e.hdr" };
 

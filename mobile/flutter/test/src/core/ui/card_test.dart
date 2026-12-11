@@ -22,7 +22,6 @@ void main() {
   );
 
   group('AppLookCard', () {
-
     testWidgets('a tap reports once', (tester) async {
       var taps = 0;
       await pumpComponent(

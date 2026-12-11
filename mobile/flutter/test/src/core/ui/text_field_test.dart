@@ -4,27 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_component.dart';
 
-/// The field's box: the 48 px container's decoration.
-BoxDecoration _fieldDecoration(WidgetTester tester) {
-  final box = tester.widget<Container>(
-    find
-        .descendant(
-          of: find.byType(AppTextField),
-          matching: find.byType(Container),
-        )
-        .first,
-  );
-  return box.decoration! as BoxDecoration;
-}
-
 void main() {
   group('AppTextField', () {
-    for (final brightness in Brightness.values) {
-      final colors = colorsOf(brightness);
-      final tag = brightness.name;
-
-    }
-
     testWidgets('typing updates the controller and onChanged', (tester) async {
       final controller = TextEditingController();
       addTearDown(controller.dispose);

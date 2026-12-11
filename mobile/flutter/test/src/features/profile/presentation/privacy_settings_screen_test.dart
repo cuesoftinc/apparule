@@ -1,13 +1,10 @@
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/privacy_settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// B7 Privacy & consent sub-screen (207:7155): AI-processing + nearby
 /// toggles, the retention notice, the seeded consent ledger.
@@ -91,5 +88,4 @@ void main() {
       findsOneWidget,
     );
   });
-
 }

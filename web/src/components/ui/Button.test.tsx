@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { Button } from "./Button";
 
 describe("Button (§8.2)", () => {
-
   it("quiet-danger is the danger-ladder row rung: quiet chrome + error label", () => {
     render(<Button kind="quietDanger">Delete all</Button>);
     const button = screen.getByRole("button");

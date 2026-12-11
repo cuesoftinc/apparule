@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
+import { YouShortcuts } from "./YouShortcuts";
 
 describe("YouShortcuts (R15)", () => {
   it("a shopper gets Orders, Saved and Try-On Vault", async () => {
@@ -28,5 +28,4 @@ describe("YouShortcuts (R15)", () => {
     );
     expect(screen.queryByRole("button", { name: "Saved" })).toBeNull();
   });
-
 });

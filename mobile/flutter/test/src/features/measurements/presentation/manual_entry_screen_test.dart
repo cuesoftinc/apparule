@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/weight_field.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
@@ -215,7 +214,6 @@ void main() {
     final me = await profileRepository.me();
     expect(me?.measurementTemplate, MeasurementTemplate.men);
   });
-
 }
 
 /// The weight box of the form.

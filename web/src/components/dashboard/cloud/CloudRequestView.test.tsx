@@ -119,5 +119,4 @@ describe("CloudRequestView", () => {
     );
     expect(push).toHaveBeenCalledWith("/dashboard/settings/privacy");
   });
-
 });

@@ -21,7 +21,6 @@ describe("DailyChart", () => {
     expect(peaks[0]).toHaveClass("bg-accent");
     expect(screen.getAllByText(/^[MTWFS]$/)).toHaveLength(7);
   });
-
 });
 
 describe("SpendBar", () => {

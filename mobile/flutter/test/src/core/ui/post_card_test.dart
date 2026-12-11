@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/ui/post_card.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

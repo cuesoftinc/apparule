@@ -81,7 +81,6 @@ describe("CapabilitiesProvider", () => {
     expect(capabilitiesRepo.get).not.toHaveBeenCalled();
     expect(screen.getByText("reels true, images false")).toBeInTheDocument();
   });
-
 });
 
 describe("isCapabilityUnavailable", () => {

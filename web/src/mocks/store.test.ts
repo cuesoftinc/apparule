@@ -114,7 +114,6 @@ describe("engagement", () => {
       store.addComment("post-ankara-gown", "kiki.adeyemi", "x".repeat(501)),
     ).toThrow(expect.objectContaining({ code: "validation_failed" }));
   });
-
 });
 
 describe("earnings (designer view)", () => {
@@ -432,7 +431,6 @@ describe("profile", () => {
       );
     }
   });
-
 });
 
 // ---------------------------------------------------------------------------
@@ -500,7 +498,6 @@ describe("profiles & social lists", () => {
       }
       return profile.designer;
     }
-
   });
 });
 
@@ -656,11 +653,9 @@ describe("ranked pagination (api.md §5 — snapshot cursors)", () => {
       cursor,
       limit,
     );
-
 });
 
 describe("designer KYC gate + payout scripting", () => {
-
   it("allows requote while quoted without a transition", () => {
     const requoted = store.quote(
       "req-apr-1033",

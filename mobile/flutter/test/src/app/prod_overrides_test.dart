@@ -2,7 +2,6 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
-import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,5 +21,4 @@ void main() {
 
     expect(container.read(authRepositoryProvider), isA<AuthRepositoryApi>());
   });
-
 }

@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
@@ -15,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// C8 list over the seeded fake: the ten-state chip ladder, contextual
@@ -187,7 +185,6 @@ void main() {
     final rows = await notifications.notifications();
     expect(rows.where((row) => row.unread).length, 2);
   });
-
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.

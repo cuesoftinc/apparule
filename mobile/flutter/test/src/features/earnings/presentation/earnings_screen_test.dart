@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -9,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
 
@@ -219,9 +217,6 @@ void main() {
     expect(find.text('Re-Verify'), findsOneWidget);
     expect(find.text('Lapsed'), findsOneWidget);
   });
-
-  for (final variant in screenVariants) {
-  }
 
   testWidgets('a designer paid through Stripe sees the Connect status and the '
       'way to finish it, not a bank account', (tester) async {

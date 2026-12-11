@@ -240,7 +240,6 @@ void main() {
   });
 
   group('states', () {
-
     testWidgets('a new value from outside rewrites the boxes', (tester) async {
       reported = <double?>[];
       final cm = ValueNotifier<double?>(160);
@@ -272,6 +271,5 @@ void main() {
       await tester.pump();
       expect(text(tester, 'Height, feet'), isEmpty);
     });
-
   });
 }

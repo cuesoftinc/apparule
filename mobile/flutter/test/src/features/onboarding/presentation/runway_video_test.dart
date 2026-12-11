@@ -59,7 +59,6 @@ IconData? _glyph(WidgetTester tester) =>
     tester.widget<AppMediaPill>(find.byType(AppMediaPill)).icon;
 
 void main() {
-
   testWidgets('plays the bundled clip muted and looped when its page shows, '
       'and the pill reads Pause with the real clock', (tester) async {
     final videos = FakeReelVideos();
@@ -240,5 +239,4 @@ void main() {
     expect(find.byType(Icon), findsNothing);
     expect(find.bySemanticsLabel('Seek Runway Walk'), findsNothing);
   });
-
 }

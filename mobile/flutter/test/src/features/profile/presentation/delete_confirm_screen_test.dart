@@ -1,18 +1,13 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
-import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/delete_confirm_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/notched.dart';
-import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/pump_variant.dart';
 
 /// Settings · Delete Account · Confirm — Figma 68:943 / 70:936 (iOS Light /
@@ -69,7 +64,6 @@ void main() {
     expect(find.text('DELETE'), findsOneWidget);
     expect(deleteButton(tester).onPressed, isNotNull);
   });
-
 }
 
 /// A deletion request that stays pending until [fail] refuses it.

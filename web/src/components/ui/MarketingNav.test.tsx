@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MarketingNav } from "./MarketingNav";
 
 describe("MarketingNav (§8.2b marketing)", () => {
-
   it("star badge is neutral until the live count arrives (never invented)", () => {
     const { rerender } = render(<MarketingNav starCount={null} />);
     expect(screen.getByTestId("star-badge")).toHaveTextContent("Star");

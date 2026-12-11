@@ -1,9 +1,5 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/data/height_unit_controller.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/angle_thumb.dart';
-import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
@@ -12,7 +8,6 @@ import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
-import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/body/presentation/your_body_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +16,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../helpers/pump_component.dart' show colorsOf;
 import '../../../../helpers/pump_fit_screen.dart';
 
 class _ThrowingBody implements BodyRepository {
@@ -32,16 +26,6 @@ class _ThrowingBody implements BodyRepository {
     calls++;
     throw StateError('offline');
   }
-
-  @override
-  Future<Body3DModel?> body3d() async => null;
-}
-
-class _PendingBody implements BodyRepository {
-  final Completer<BodyProfile?> completer = Completer<BodyProfile?>();
-
-  @override
-  Future<BodyProfile?> currentBody() => completer.future;
 
   @override
   Future<Body3DModel?> body3d() async => null;
@@ -86,7 +70,6 @@ void main() {
       final name = '${platform.name} ${brightness.name}';
 
       group('YourBodyScreen ($name)', () {
-
         testWidgets('Side swaps the thumbs to Front and Back', (tester) async {
           await _pump(tester, brightness: brightness, platform: platform);
           List<String> thumbs() => tester
