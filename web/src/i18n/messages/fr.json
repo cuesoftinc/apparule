@@ -986,6 +986,8 @@
   "messagesEmptyTitle": "Aucun message pour l’instant",
   "messagesEmptyBody": "Écrivez à un styliste ou à un ami pour démarrer votre première conversation.",
   "messagesEmptyAction": "Nouveau message",
+  "messagesPromptTitle": "Vos messages",
+  "messagesPromptBody": "Choisissez une conversation ou commencez-en une nouvelle.",
   "messagesRequestsEmptyTitle": "Aucune demande",
   "messagesRequestsEmptyBody": "Les messages de personnes que vous ne suivez pas apparaîtront ici.",
   "messagesErrorTitle": "Impossible de charger votre boîte de réception",
