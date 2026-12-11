@@ -288,7 +288,6 @@ test("post, request, quote and a stubbed pay answer the same shapes on the mock 
     },
   );
   expect(sent.status(), await sent.text()).toBe(202);
-  media.stack = asRecord(b.items[0]).id;
   await expect
     .poll(
       async () =>
@@ -306,6 +305,15 @@ test("post, request, quote and a stubbed pay answer the same shapes on the mock 
       { timeout: 60_000 },
     )
     .toBe("ready");
+  // The items exist once the upload is processed, not when the ticket is reserved.
+  const ready = await call(
+    request,
+    "stack",
+    "designer",
+    "GET",
+    `/media/batches/${b.id}`,
+  );
+  media.stack = asRecord(asRecord(ready.body).items[0]).id;
 
   const postBody = (id: string) => ({
     caption: "Compose journey look",
