@@ -12,6 +12,7 @@
 // hamburger and the panel carries the links + ThemeToggle + Sign in
 // [Revised 2026-07-19 canon].
 import { Pressable } from "./Pressable";
+import { useHideOnScroll } from "./useHideOnScroll";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
@@ -99,6 +100,7 @@ export function MarketingNav({
   const t = useT();
   const [stuck, setStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { barProps } = useHideOnScroll({ disabled: menuOpen });
   const githubAriaLabel = tNow("Star {githubRepoSlug} on GitHub", {
     githubRepoSlug: githubRepoSlug(githubHref),
   });
@@ -122,14 +124,14 @@ export function MarketingNav({
 
   return (
     <nav
+      {...barProps}
       data-state={stuck ? "stuck-blurred" : "top"}
       aria-label={t("Home")}
       className={clsx(
-        "sticky top-0 z-10 h-16 px-6 transition-colors duration-200 ease-standard",
+        "sticky top-0 z-10 h-16 px-6",
         stuck || menuOpen
           ? "border-b border-border bg-bg/80 backdrop-blur-md"
           : "bg-transparent",
-        "motion-reduce:transition-none",
         className,
       )}
     >

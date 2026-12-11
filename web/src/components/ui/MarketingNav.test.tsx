@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MarketingNav } from "./MarketingNav";
 
@@ -147,5 +147,30 @@ describe("MarketingNav (§8.2b marketing)", () => {
     fireEvent.scroll(window);
     expect(nav).toHaveAttribute("data-state", "stuck-blurred");
     expect(nav).toHaveClass("border-border", "bg-bg/80", "backdrop-blur-md");
+  });
+
+  it("slides away scrolling down and stays put while the menu is open", async () => {
+    const root = document.documentElement;
+    root.style.setProperty("--ap-scroll-hide-distance", "56px");
+    root.style.setProperty("--ap-scroll-reveal-distance", "24px");
+    const scrollTo = (y: number) => {
+      window.scrollY = y;
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+    };
+    scrollTo(0);
+    render(<MarketingNav />);
+    const nav = screen.getByRole("navigation", { name: "Home" });
+    expect(nav).toHaveAttribute("data-hide-on-scroll", "top");
+    scrollTo(200);
+    expect(nav).toHaveAttribute("data-hidden");
+    scrollTo(100);
+    expect(nav).not.toHaveAttribute("data-hidden");
+    await userEvent.click(screen.getByTestId("nav-menu-button"));
+    scrollTo(400);
+    expect(nav).not.toHaveAttribute("data-hidden");
+    root.style.removeProperty("--ap-scroll-hide-distance");
+    root.style.removeProperty("--ap-scroll-reveal-distance");
   });
 });
