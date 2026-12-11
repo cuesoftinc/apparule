@@ -93,7 +93,19 @@ GoRouter router(Ref ref) {
   final holdLocation = const ParentHoldRoute().location;
   // A shared link opened while signed out, kept until the visitor is in.
   String? pendingLink;
-  return GoRouter(
+  String? takePendingLink() {
+    final link = pendingLink;
+    pendingLink = null;
+    return link;
+  }
+
+  GoRouter? created;
+  String? landedLocation() {
+    final uri = created?.routerDelegate.currentConfiguration.uri;
+    return uri == null || uri.path.isEmpty ? null : uri.toString();
+  }
+
+  final goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
@@ -142,17 +154,28 @@ GoRouter router(Ref ref) {
         // A sign-in waits while this account's answer loads (a previous
         // account's answer may still be held).
         if (age.isLoading) return null;
-        // A shopper lands on the feed after sign-up (R3).
-        return homeLocation;
+        // A refresh re-reads the location the sign-in started from, after
+        // the visitor has already landed elsewhere: stay where they are.
+        final current = landedLocation();
+        if (current != null &&
+            !<String>{
+              ...signInLocations,
+              ageLocation,
+              holdLocation,
+              onboardingLocation,
+            }.contains(Uri.parse(current).path)) {
+          return current;
+        }
+        // A shopper lands on the feed after sign-up (R3), or on the shared
+        // link they opened while signed out.
+        return takePendingLink() ?? homeLocation;
       }
       // Past sign-in and the age step, a link opened while signed out is
       // the first place the visitor lands.
-      if (state.matchedLocation == homeLocation && pendingLink != null) {
-        final link = pendingLink!;
-        pendingLink = null;
-        return link;
-      }
+      if (state.matchedLocation == homeLocation) return takePendingLink();
       return null;
     },
   );
+  created = goRouter;
+  return goRouter;
 }
