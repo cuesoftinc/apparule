@@ -75,6 +75,111 @@
 }
 
 /*
+ * Section grounds (the Apple-style landing): purple, warm sand, ink and soft
+ * white. A section sets `data-ground`; the dark grounds (purple, ink) carry the
+ * dark token set in either page theme, the light grounds change only the
+ * ground. In the dark theme sand and soft take their dark counterparts.
+ */
+.landing {
+  --ln-g-purple: #6a58e6;
+  --ln-g-sand: #f2eadf;
+  --ln-g-ink: #1e2433;
+  --ln-g-soft: #f7f8fb;
+}
+[data-theme="dark"] .landing {
+  --ln-g-purple: #4538b4;
+  --ln-g-sand: #2a251e;
+  --ln-g-ink: #141824;
+  --ln-g-soft: #1b2130;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
+    --ln-g-purple: #4538b4;
+    --ln-g-sand: #2a251e;
+    --ln-g-ink: #141824;
+    --ln-g-soft: #1b2130;
+  }
+}
+.landing [data-ground="purple"] {
+  --ln-ground: var(--ln-g-purple);
+}
+.landing [data-ground="sand"] {
+  --ln-ground: var(--ln-g-sand);
+}
+.landing [data-ground="ink"] {
+  --ln-ground: var(--ln-g-ink);
+}
+.landing [data-ground="soft"] {
+  --ln-ground: var(--ln-g-soft);
+}
+.landing [data-ground="purple"],
+.landing [data-ground="ink"] {
+  --ln-surface: #5a49d6;
+  --ln-raised: #6657e0;
+  --ln-line: rgb(255 255 255 / 0.2);
+  --ln-line-strong: rgb(255 255 255 / 0.4);
+  --ln-text: #ffffff;
+  --ln-text-2: rgb(255 255 255 / 0.82);
+  --ln-accent: #ffffff;
+  --ln-accent-pressed: #e9e6fd;
+  --ln-accent-tint: rgb(255 255 255 / 0.14);
+  --ln-on-accent: #3d2fb0;
+  --ln-hover: rgb(255 255 255 / 0.1);
+  --ln-pressed: rgb(255 255 255 / 0.18);
+  --ln-card-edge: rgb(255 255 255 / 0.16);
+  --ln-card-shadow: none;
+  --ln-device-shadow: none;
+}
+.landing [data-ground="ink"] {
+  --ln-text-2: #aeb8cb;
+  --ln-accent: #a296f4;
+  --ln-accent-pressed: #b4aaf8;
+  --ln-on-accent: #141824;
+  --ln-surface: #2a3144;
+  --ln-raised: #323a50;
+}
+.landing [data-ground="purple"] {
+  --ln-surface: #5a49d6;
+  --ln-raised: #6657e0;
+}
+/* The ground changes over the two empty stretches either side of a section
+   boundary: the section above ends half way to the next ground and the next
+   begins from there (`--ln-prev` and `--ln-next` are set from script). */
+.landing [data-morph] {
+  position: absolute;
+  inset-inline: 0;
+  height: 4rem;
+  z-index: -1;
+  pointer-events: none;
+}
+.landing [data-morph="start"] {
+  top: 0;
+  background: linear-gradient(
+    in oklab to bottom,
+    color-mix(in oklab, var(--ln-prev, var(--ln-ground)) 50%, var(--ln-ground)),
+    var(--ln-ground)
+  );
+}
+.landing [data-morph="end"] {
+  bottom: 0;
+  background: linear-gradient(
+    in oklab to bottom,
+    var(--ln-ground),
+    color-mix(in oklab, var(--ln-next, var(--ln-ground)) 50%, var(--ln-ground))
+  );
+}
+@media (min-width: 744px) {
+  .landing [data-morph] {
+    height: 6rem;
+  }
+}
+@media (min-width: 1180px) {
+  .landing [data-morph] {
+    height: 8rem;
+  }
+}
+
+/*
  * The landing's shared system (spec C85 §1): the grid, the rhythm, the
  * shapes and the device sizes, per band. Phone under 744, tablet 744 to 1179,
  * desktop from 1180. Sections read these; nothing restates a value.

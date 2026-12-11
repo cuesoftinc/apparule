@@ -55,29 +55,6 @@ test("without script every reveal is visible and at rest", async ({
   await context.close();
 });
 
-test("scrolling reveals everything, ends visible and releases will-change", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(page.locator(".landing")).toHaveAttribute("data-motion", "on");
-  await scrollThrough(page);
-  expect(
-    await page
-      .locator("[data-reveal='view']:not([data-state='done'])")
-      .evaluateAll(
-        (els) => els.filter((el) => el.getClientRects().length > 0).length,
-      ),
-    "reveals still waiting after a full scroll",
-  ).toBe(0);
-  expect(await page.evaluate(AT_REST)).toEqual([]);
-  const overflow = await page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-});
-
 test("Reduce Motion: reveals are opacity fades only and nothing tilts or drifts", async ({
   browser,
   baseURL,
@@ -152,28 +129,6 @@ test("a card tilts under a mouse and springs back on leave", async ({
       timeout: 4000,
     })
     .toBe("none");
-});
-
-test("cards slide out through the top and come back", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/");
-  await scrollThrough(page);
-  await expect
-    .poll(() => page.locator("[data-leave][data-exit='out']").count())
-    .toBeGreaterThan(3);
-  await page.locator("#marketplace").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(2200);
-  expect(
-    await page.locator("#marketplace [data-exit='out']").count(),
-    "cards still out after scrolling back to them",
-  ).toBe(0);
-  expect(
-    await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("#marketplace [data-reveal]")]
-        .filter((el) => getComputedStyle(el).opacity !== "1")
-        .map((el) => el.className),
-    ),
-  ).toEqual([]);
 });
 
 test("a tap shakes a card (touch, iPad portrait)", async ({

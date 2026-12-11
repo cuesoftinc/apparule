@@ -7,6 +7,7 @@ import { FINAL_CALL } from "../open-source-content";
 import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Section } from "../parts";
+import { OBJECTS } from "../landing-objects";
 
 // Final call (spec C85 P11e): the page's second ending, a full-bleed band on
 // the accent tint like Get the App, centred: the title in the section role
@@ -14,7 +15,12 @@ import { LandingButton, Section } from "../parts";
 // column on phones), 24, then the MIT line.
 export function FinalCallSection() {
   return (
-    <Section tint screen labelledBy="final-call-heading">
+    <Section
+      ground="purple"
+      objects={OBJECTS.finalCall}
+      screen
+      labelledBy="final-call-heading"
+    >
       <Reveal
         data-testid="final-call"
         className="flex flex-col items-center text-center"

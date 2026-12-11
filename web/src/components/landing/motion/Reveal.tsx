@@ -11,8 +11,8 @@ import {
 } from "react";
 import { SplitWords } from "./SplitWords";
 import { holdsControl } from "./controls";
-import { useExit } from "./useExit";
 import { useReveal } from "./useReveal";
+import { useScrub } from "./useScrub";
 import { useTilt } from "./useTilt";
 import { useWiggle } from "./useWiggle";
 import "./motion.css";
@@ -65,8 +65,6 @@ export interface RevealProps extends Omit<
   tilt?: boolean;
   /** Gentle shake on hover or tap (defaults to on with `tilt`). */
   wiggle?: boolean;
-  /** Slides out through the top and back in (defaults to on with `tilt` and `fan`). */
-  exit?: boolean;
   /** `false` keeps the arrival of a reveal that holds a control (a phone's Play control); by default a reveal holding one fades plainly. */
   plain?: boolean;
   /** Corner radius in px of the tilt highlight and shadow. */
@@ -94,7 +92,6 @@ export function Reveal({
   stagger = false,
   tilt = false,
   wiggle,
-  exit,
   plain: forcePlain,
   radius = 16,
   fill = false,
@@ -115,11 +112,18 @@ export function Reveal({
   const arrival: RevealFrom = plain ? "fade" : from;
   const tilts = tilt && !plain;
   const shakes = !plain && (wiggle ?? tilt);
-  const leaves = !plain && (exit ?? (tilt || from === "fan"));
-  useReveal(ref, { on, index, ranked: from !== "ground" });
+  const scrubbed = on === "view" && from !== "ground";
+  useReveal(ref, {
+    on: scrubbed ? "load" : on,
+    index,
+    ranked: from !== "ground",
+  });
+  useScrub(ref, {
+    enabled: scrubbed || (on === "load" && from !== "ground"),
+    leaveOnly: !scrubbed,
+  });
   useTilt(ref, { enabled: tilts });
   useWiggle(ref, { enabled: shakes });
-  useExit(ref, { enabled: leaves });
   const Element = Component as ElementType;
   const merged: CSSProperties = {
     ...(index !== undefined ? { ["--ln-i" as string]: index } : null),
@@ -134,7 +138,6 @@ export function Reveal({
       data-plain={plain || undefined}
       data-stagger={(stagger && !plain) || undefined}
       data-tilt={tilts || undefined}
-      data-leave={leaves || undefined}
       data-alt={(tilts && on === "view" && arrival === "rise") || undefined}
       data-fill={fill || undefined}
       data-words={words || undefined}

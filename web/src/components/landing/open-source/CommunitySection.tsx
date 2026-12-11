@@ -11,6 +11,7 @@ import {
 import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Section, SectionHeader } from "../parts";
+import { OBJECTS } from "../landing-objects";
 
 // Community (spec C85 P11d), header pattern A: one card across the content
 // (cols 1 to 12) in the card frame, the Discord mark in its 40 circle, the
@@ -27,7 +28,13 @@ export function CommunitySection({
 }) {
   const { card } = COMMUNITY;
   return (
-    <Section id="community" screen labelledBy="community-heading">
+    <Section
+      id="community"
+      ground="ink"
+      objects={OBJECTS.community}
+      screen
+      labelledBy="community-heading"
+    >
       <SectionHeader
         eyebrow={COMMUNITY.eyebrow}
         title={COMMUNITY.title}

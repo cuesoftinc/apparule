@@ -39,6 +39,7 @@ export function LandingNav({
   const [scrolledBy, setScrolled] = useState(false);
   const [heroUnder, setHeroUnder] = useState(!solid);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [under, setUnder] = useState<string | undefined>(undefined);
   const menuButton = useRef<HTMLButtonElement>(null);
   const scrolled = solid || scrolledBy;
   const overHero = !solid && heroUnder;
@@ -55,6 +56,17 @@ export function LandingNav({
       const hero = document.getElementById("top");
       const bar = navRef.current?.offsetHeight ?? 0;
       setHeroUnder(!!hero && hero.getBoundingClientRect().bottom > bar);
+      // the bar takes the ground of the section it floats over
+      const line = bar / 2;
+      const section = [
+        ...document.querySelectorAll<HTMLElement>(
+          "main > section[data-ground]",
+        ),
+      ].find((el) => {
+        const box = el.getBoundingClientRect();
+        return box.top <= line && box.bottom > line;
+      });
+      setUnder(section?.dataset.ground);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -75,6 +87,7 @@ export function LandingNav({
         aria-label="Home"
         data-state={scrolled ? "scrolled" : "top"}
         data-over={overHero ? "hero" : "page"}
+        data-ground={solid ? undefined : under}
         className={clsx(
           "top-0 z-10 flex h-(--landing-nav-h) items-center rounded-none border-x-0 border-t-0 border-b border-solid",
           solid ? "sticky" : "fixed inset-x-0",

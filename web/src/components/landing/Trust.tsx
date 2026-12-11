@@ -8,13 +8,20 @@ import { TRUST_PHONES } from "./landing-clips";
 import { SECTION_COPY, TRUST_CHECKS } from "./landing-content";
 import { ty } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
+import { OBJECTS } from "./landing-objects";
 
 // Trust: copy, two app screens (the vault and the age check) and the three
 // checks on a three-track row (400, 342, the rest); stacked on phones and
 // tablets.
 export function Trust() {
   return (
-    <Section id="trust" tone="ground" screen labelledBy="trust-heading">
+    <Section
+      id="trust"
+      ground="soft"
+      objects={OBJECTS.trust}
+      screen
+      labelledBy="trust-heading"
+    >
       <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-10 xl:grid-cols-[400px_342px_minmax(0,1fr)]">
         <div className="min-[744px]:col-span-2 xl:col-span-1">
           <SectionHeader {...SECTION_COPY.trust} titleId="trust-heading" />

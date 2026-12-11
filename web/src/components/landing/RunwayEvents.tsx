@@ -10,6 +10,8 @@ import {
 import clsx from "clsx";
 import { Container, LandingButton, SectionHeader } from "./parts";
 import { EventPictures } from "./EventPictures";
+import { Objects } from "./Objects";
+import { OBJECTS } from "./landing-objects";
 import {
   prefersReducedMotion,
   slowConnection,
@@ -650,9 +652,13 @@ export function RunwayEvents() {
       id="fashion-weeks"
       aria-labelledby="fashion-weeks-heading"
       data-section=""
-      className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground pt-16 supports-[height:100svh]:min-h-svh min-[744px]:pt-24 min-[1180px]:pt-32 motion-reduce:pb-16 motion-reduce:min-[744px]:pb-24 motion-reduce:min-[1180px]:pb-32"
+      data-ground="sand"
+      className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text pt-16 supports-[height:100svh]:min-h-svh min-[744px]:pt-24 min-[1180px]:pt-32 motion-reduce:pb-16 motion-reduce:min-[744px]:pb-24 motion-reduce:min-[1180px]:pb-32"
     >
-      <Container>
+      <span data-morph="start" aria-hidden="true" />
+      <span data-morph="end" aria-hidden="true" />
+      <Objects items={OBJECTS.events} />
+      <Container className="relative z-10">
         <SectionHeader
           title="Fashion Weeks and Runways"
           titleId="fashion-weeks-heading"

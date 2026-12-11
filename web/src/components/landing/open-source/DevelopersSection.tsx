@@ -11,6 +11,7 @@ import { MEASURE, ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { IconWrap, LandingButton, Section, SectionHeader } from "../parts";
 import { keepDash } from "./dash";
+import { OBJECTS } from "../landing-objects";
 
 const EXTERNAL = { target: "_blank", rel: "noreferrer" } as const;
 
@@ -45,7 +46,13 @@ export function DevelopersSection() {
   const stars = useGithubStars();
   const copy = DEVELOPERS;
   return (
-    <Section id="developers" screen labelledBy="developers-heading">
+    <Section
+      id="developers"
+      ground="soft"
+      objects={OBJECTS.developers}
+      screen
+      labelledBy="developers-heading"
+    >
       <SectionHeader
         eyebrow={copy.eyebrow}
         title={keepDash(copy.title)}

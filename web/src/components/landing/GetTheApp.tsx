@@ -6,11 +6,18 @@ import { StoreBadges } from "./StoreBadge";
 import { GET_PHONES } from "./landing-clips";
 import { SECTION_COPY } from "./landing-content";
 import { Section, SectionHeader } from "./parts";
+import { OBJECTS } from "./landing-objects";
 
 // Get the App: three phones of the app (feed, Reels, measurements), the centred header and the badges.
 export function GetTheApp() {
   return (
-    <Section id="get-the-app" tone="tint" screen labelledBy="get-heading">
+    <Section
+      id="get-the-app"
+      ground="purple"
+      objects={OBJECTS.getTheApp}
+      screen
+      labelledBy="get-heading"
+    >
       <div className="flex flex-col items-center gap-10">
         <ul
           data-grid="faces"

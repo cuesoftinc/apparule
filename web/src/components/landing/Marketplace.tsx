@@ -12,6 +12,7 @@ import {
   Section,
   SectionHeader,
 } from "./parts";
+import { OBJECTS } from "./landing-objects";
 
 const LOOK_SIZES = "(min-width: 1024px) 224px, (min-width: 744px) 184px, 172px";
 
@@ -22,7 +23,8 @@ export function Marketplace() {
   return (
     <Section
       id="marketplace"
-      tone="surface"
+      ground="soft"
+      objects={OBJECTS.marketplace}
       screen
       labelledBy="marketplace-heading"
     >

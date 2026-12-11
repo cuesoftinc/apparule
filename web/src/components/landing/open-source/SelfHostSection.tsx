@@ -8,6 +8,7 @@ import { LandingButton, Pill, Section, SectionHeader } from "../parts";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { CodeSnippet } from "./CodeSnippet";
 import { keepDash } from "./dash";
+import { OBJECTS } from "../landing-objects";
 
 // Self-Host (spec C85 P11b), header pattern B: the copy in cols 1 to 7, 48
 // below it the code card across the content, 32, then the architecture map
@@ -19,7 +20,13 @@ import { keepDash } from "./dash";
 export function SelfHostSection() {
   const copy = SELF_HOST;
   return (
-    <Section id="self-host" screen labelledBy="self-host-heading">
+    <Section
+      id="self-host"
+      ground="sand"
+      objects={OBJECTS.selfHost}
+      screen
+      labelledBy="self-host-heading"
+    >
       <div data-grid="self-host" className="ln-grid gap-y-8">
         <div className="col-span-full mb-2 min-[744px]:mb-4 min-[1180px]:col-[1/8]">
           <SectionHeader
