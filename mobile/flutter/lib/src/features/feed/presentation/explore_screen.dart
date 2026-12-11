@@ -7,6 +7,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -288,90 +289,99 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       backgroundColor: colors.bgSurface,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16 + inset,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16 + inset,
-                AppSpaceTokens.s4,
-              ),
-              child: SearchField(
-                controller: _search,
-                focusNode: _searchFocus,
-                hint: l10n.discoverSearchHint,
-                filterLabel: l10n.discoverFilterLabel,
-                clearLabel: l10n.exploreClearSearch,
-                onChanged: _onSearchChanged,
-                onSubmitted: _submit,
-                onFilter: _openFilters,
-              ),
-            ),
-            if (showRecent)
+        child: TopBarHost(
+          ground: colors.bgSurface,
+          hides: !framed,
+          body: body,
+          bar: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   AppSpaceTokens.s16 + inset,
-                  AppSpaceTokens.s4,
+                  AppSpaceTokens.s8,
                   AppSpaceTokens.s16 + inset,
-                  0,
+                  AppSpaceTokens.s4,
                 ),
-                child: Semantics(
-                  container: true,
-                  label: l10n.exploreRecentSearches,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.bgSurface,
-                      border: Border.all(color: colors.lineHairline),
-                      borderRadius: BorderRadius.circular(context.appRadii.md),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        for (final term in _recent)
-                          AppTapArea(
-                            onPressed: () => _submitRecent(term),
-                            radius: BorderRadius.circular(context.appRadii.md),
-                            semanticLabel: term,
-                            builder: (context, state) => Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpaceTokens.s12,
-                                vertical: AppSpaceTokens.s10,
+                child: SearchField(
+                  controller: _search,
+                  focusNode: _searchFocus,
+                  hint: l10n.discoverSearchHint,
+                  filterLabel: l10n.discoverFilterLabel,
+                  clearLabel: l10n.exploreClearSearch,
+                  onChanged: _onSearchChanged,
+                  onSubmitted: _submit,
+                  onFilter: _openFilters,
+                ),
+              ),
+              if (showRecent)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s16 + inset,
+                    AppSpaceTokens.s4,
+                    AppSpaceTokens.s16 + inset,
+                    0,
+                  ),
+                  child: Semantics(
+                    container: true,
+                    label: l10n.exploreRecentSearches,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.bgSurface,
+                        border: Border.all(color: colors.lineHairline),
+                        borderRadius: BorderRadius.circular(
+                          context.appRadii.md,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (final term in _recent)
+                            AppTapArea(
+                              onPressed: () => _submitRecent(term),
+                              radius: BorderRadius.circular(
+                                context.appRadii.md,
                               ),
-                              child: Text(
-                                term,
-                                style: type.body.copyWith(
-                                  color: colors.textPrimary,
+                              semanticLabel: term,
+                              builder: (context, state) => Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpaceTokens.s12,
+                                  vertical: AppSpaceTokens.s10,
+                                ),
+                                child: Text(
+                                  term,
+                                  style: type.body.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            if (!(framed && failed))
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: inset,
-                  vertical: AppSpaceTokens.s8,
+              if (!(framed && failed))
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: inset,
+                    vertical: AppSpaceTokens.s8,
+                  ),
+                  child: ChipRow.filter(
+                    labels: labels,
+                    selected: selected,
+                    onToggle: (i) => setState(() {
+                      if (searching) {
+                        _scope = scopes[i];
+                      } else {
+                        _filters = _filters.tapChip(i);
+                      }
+                    }),
+                  ),
                 ),
-                child: ChipRow.filter(
-                  labels: labels,
-                  selected: selected,
-                  onToggle: (i) => setState(() {
-                    if (searching) {
-                      _scope = scopes[i];
-                    } else {
-                      _filters = _filters.tapChip(i);
-                    }
-                  }),
-                ),
-              ),
-            Expanded(child: body),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -411,6 +421,7 @@ class _Centered extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(
+      top: MediaQuery.paddingOf(context).top,
       bottom: AppSpaceTokens.s2 * lift + tabBarClearance(context),
     ),
     child: Center(child: SingleChildScrollView(child: child)),
@@ -430,8 +441,8 @@ class _DiscoverSkeleton extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       slivers: <Widget>[
         SliverPadding(
-          padding: const EdgeInsets.only(
-            top: AppSpaceTokens.s8,
+          padding: EdgeInsets.only(
+            top: AppSpaceTokens.s8 + MediaQuery.paddingOf(context).top,
             bottom: AppSpaceTokens.s12,
           ),
           sliver: SliverToBoxAdapter(
@@ -511,6 +522,9 @@ class _Results extends ConsumerWidget {
     Widget scroll(List<Widget> slivers) => CustomScrollView(
       physics: physics,
       slivers: <Widget>[
+        SliverPadding(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+        ),
         ...slivers,
         SliverPadding(padding: inset),
       ],
