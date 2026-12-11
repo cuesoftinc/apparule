@@ -21,14 +21,30 @@ var (
 	bodySkinTones   = []string{"very_light", "light", "light_medium", "medium", "medium_deep", "deep", "very_deep", "ebony"}
 )
 
-// bodySexOf is the body's sex: the customer's template, else the template of the session the body is built from, else neutral.
-func bodySexOf(template, sessionTemplate *string) string {
+// bodyChoices are the bodies an account can choose: Woman, Man and the unisex body.
+var bodyChoices = []string{"women", "men", "neutral"}
+
+func validBodyChoice(choice string) bool { return slices.Contains(bodyChoices, choice) }
+
+// bodySexOf is the body's sex: the account's choice, else the customer's template, else the template of the session the body is built from, else neutral.
+func bodySexOf(choice, template, sessionTemplate *string) string {
+	if choice != nil && validBodyChoice(*choice) {
+		return *choice
+	}
 	for _, t := range []*string{template, sessionTemplate} {
 		if t != nil && (*t == "women" || *t == "men") {
 			return *t
 		}
 	}
 	return "neutral"
+}
+
+// wearerTemplateOf is the template a garment's wearer is read from when the garment names none: the account's Woman or Man choice, else the session's own template.
+func wearerTemplateOf(choice, sessionTemplate *string) *string {
+	if choice != nil && (*choice == "women" || *choice == "men") {
+		return choice
+	}
+	return sessionTemplate
 }
 
 // defaultHair is the style a body wears until its owner picks one.
@@ -105,7 +121,7 @@ func (s *Services) SetBodyLook(ctx context.Context, p *Principal, in model.BodyL
 		if err := repository.SetCustomerBodyLook(ctx, tx, p.SelfCustomerID, row); err != nil {
 			return err
 		}
-		out = bodyLookOf(bodySexOf(template, nil), row)
+		out = bodyLookOf(bodySexOf(row.Choice, template, nil), row)
 		return nil
 	})
 	if err != nil {

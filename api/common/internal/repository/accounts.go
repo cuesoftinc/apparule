@@ -274,13 +274,13 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral')
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -474,6 +474,7 @@ type AccountPatch struct {
 	NotificationPrefs   *model.NotificationPrefs
 	PrivacyPrefs        *model.PrivacyPrefs
 	MeasurementTemplate *string
+	BodyChoice          *string
 }
 
 func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPatch) error {
@@ -521,6 +522,18 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 		if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE account_id = $1 AND kind = 'self'`,
 			accountID, *p.MeasurementTemplate); err != nil {
 			return err
+		}
+	}
+	if p.BodyChoice != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET body_choice = $2 WHERE id = $1`, accountID, *p.BodyChoice); err != nil {
+			return err
+		}
+		// The measurement set starts from the body chosen; one already set stays.
+		if *p.BodyChoice != "neutral" {
+			if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE account_id = $1 AND kind = 'self' AND measurement_template IS NULL`,
+				accountID, *p.BodyChoice); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

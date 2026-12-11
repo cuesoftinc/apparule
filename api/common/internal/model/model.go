@@ -138,7 +138,9 @@ type Account struct {
 	// ParentConsent is set only for a 13_17 account: whether a parent or
 	// guardian approved it from the emailed link.
 	ParentConsent *ParentConsent `json:"parent_consent"`
-	CreatedAt     time.Time      `json:"created_at"`
+	// BodyChoice is the body the account's 3D models show: women, men or neutral (the unisex body). An account that never chose reads its measurement template's body, else neutral.
+	BodyChoice string    `json:"body_choice"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // ParentConsent is a 13 to 17 account's approval (GET /me). State is pending

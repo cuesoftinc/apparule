@@ -297,9 +297,10 @@ paths:
     patch:
       tags: [auth]
       summary: Update profile incl. username claim/rename (1x/30d)
-      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" }, body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (R118): Woman, Man or the unisex body; choosing women or men also starts the measurement set when none is set; null changes nothing" } } } } } }
       responses:
         "200": { description: Account }
+        "422": { description: validation_failed (body_choice is not women, men or neutral), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: name_taken (also for a reserved app page name), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/consent:
     get: { tags: [auth], summary: Accepted document versions, responses: { "200": { description: Consent list } } }
@@ -2929,6 +2930,7 @@ components:
         username: { type: string }
         email: { type: string }
         bio: { type: string, description: "at most 300 characters; set by PATCH /me" }
+        body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (Measure, Try On, Vault) with its default hair and measurement set; set by PATCH /me. neutral is the unisex body; an account that never chose reads its measurement_template's body, else neutral" }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }
         parent_consent: { $ref: "#/components/schemas/ParentConsent" }

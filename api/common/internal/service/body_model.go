@@ -98,7 +98,7 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 		if !ok {
 			continue
 		}
-		sex := bodySexOf(template, sess.Template)
+		sex := bodySexOf(row.Choice, template, sess.Template)
 		look := bodyLookOf(sex, row)
 		height := math.Round(*sess.InputHeightCM*10) / 10
 		key := bodyKey(height, girths) + "-" + lookKey(sex, look)
@@ -109,7 +109,7 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 		at := sess.CreatedAt
 		return &model.BodyModel{Status: "ready", ModelURL: url, Key: key, SessionID: sess.ID, MeasuredAt: &at, Sex: sex, Look: look}, nil
 	}
-	sex := bodySexOf(template, nil)
+	sex := bodySexOf(row.Choice, template, nil)
 	return &model.BodyModel{Status: "no_measurements", Sex: sex, Look: bodyLookOf(sex, row)}, nil
 }
 
