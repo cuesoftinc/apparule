@@ -8,9 +8,9 @@
   "additionalProperties": false,
   "properties": {
     "customer_id": { "$ref": "defs.schema.json#/$defs/id" },
-    "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "key": { "type": "string", "pattern": "^[0-9a-f]{32}-[0-9a-f]{12}$" },
     "status": { "enum": ["ready", "failed"] },
-    "glb_key": { "type": ["string", "null"], "minLength": 1 },
+    "glb_key": { "type": ["string", "null"], "pattern": "^([A-Za-z0-9_-]+/)*compute/body-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.glb$" },
     "reason": { "type": ["string", "null"], "maxLength": 200 }
   },
   "allOf": [

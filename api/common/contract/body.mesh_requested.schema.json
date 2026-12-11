@@ -8,7 +8,7 @@
   "additionalProperties": false,
   "properties": {
     "customer_id": { "$ref": "defs.schema.json#/$defs/id" },
-    "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "key": { "type": "string", "pattern": "^[0-9a-f]{32}-[0-9a-f]{12}$" },
     "height_cm": { "type": "number", "minimum": 100, "maximum": 230 },
     "measurements": {
       "type": "object",

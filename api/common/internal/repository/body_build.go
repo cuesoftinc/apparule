@@ -43,7 +43,7 @@ func QueueBodyBuild(ctx context.Context, tx pgx.Tx, accountID, customerID, key s
 // customer has since replaced changes nothing.
 func FinishBodyBuild(ctx context.Context, tx pgx.Tx, customerID, key string, ready bool, reason string) error {
 	if ready {
-		_, err := tx.Exec(ctx, `DELETE FROM body_build WHERE customer_id = $1 AND key = $2`, customerID, key)
+		_, err := tx.Exec(ctx, `DELETE FROM body_build WHERE customer_id = $1 AND key = $2 AND status = 'building'`, customerID, key)
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE body_build SET status = 'failed', reason = $3, updated_at = now() WHERE customer_id = $1 AND key = $2 AND status = 'building'`,

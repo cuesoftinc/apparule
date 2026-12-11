@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -208,33 +209,53 @@ type bodyMeshResultMsg struct {
 	Reason     *string `json:"reason"`
 }
 
-// OnBodyMeshResult applies api/segmentation's answer (body.mesh_result): a repeated one changes nothing. A finished mesh is
-// moved from compute/ into the customer's folder (a key outside this environment's compute/ fails the build) and the build
-// row goes; meshes of the same measurement set in another look are dropped. A result for a build the customer has replaced
-// since changes nothing.
+// bodyBuildKey is a build's key as bodyKey and lookKey make it: 32 and 12 hex digits.
+var bodyBuildKey = regexp.MustCompile(`^[0-9a-f]{32}-[0-9a-f]{12}$`)
+
+// bodyScratchKey is where api/segmentation leaves a built mesh: this environment's compute/ folder, one uuid-named file.
+func (s *Services) bodyScratchKey(key string) bool {
+	rest, ok := strings.CutPrefix(key, s.Store.Prefix()+"/compute/body-")
+	id, ok2 := strings.CutSuffix(rest, ".glb")
+	return ok && ok2 && validUUID(id) && !strings.ContainsAny(id, "/")
+}
+
+// OnBodyMeshResult applies api/segmentation's answer (body.mesh_result). It acts only on the build the customer is waiting
+// for: a result whose customer or key is malformed, or for which no building row exists (a replay, a build replaced since,
+// a message nobody asked for), changes nothing and touches no file. A finished mesh named outside this environment's
+// body-<uuid>.glb scratch files fails the build; a good one is moved from compute/ into the customer's folder, meshes of
+// the same measurement set in another look are dropped, and the row goes in the transaction that claims the result.
 func (s *Services) OnBodyMeshResult(ctx context.Context, raw json.RawMessage) error {
 	var msg bodyMeshResultMsg
 	if err := json.Unmarshal(raw, &msg); err != nil {
 		return err
 	}
+	if !validUUID(msg.CustomerID) || !bodyBuildKey.MatchString(msg.Key) {
+		slog.WarnContext(ctx, "body mesh result dropped", "step", "body", "reason", "bad_key")
+		return nil
+	}
+	var waiting bool
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		row, err := repository.GetBodyBuild(ctx, tx, msg.CustomerID)
+		waiting = row != nil && row.Key == msg.Key && row.Status == "building"
+		return err
+	}); err != nil {
+		return err
+	}
+	if !waiting {
+		slog.InfoContext(ctx, "body mesh result dropped", "step", "body", "reason", "not_building")
+		return nil
+	}
 	ready, reason := msg.Status == "ready", deref(msg.Reason)
-	if ready && (msg.GLBKey == nil || !strings.HasPrefix(*msg.GLBKey, s.Store.Prefix()+"/compute/")) {
+	if ready && (msg.GLBKey == nil || !s.bodyScratchKey(*msg.GLBKey)) {
 		slog.WarnContext(ctx, "body mesh refused", "step", "body", "reason", "foreign_key")
 		ready, reason = false, "result_rejected"
 	}
 	if !ready && reason == "" {
 		reason = "build_failed"
 	}
-	object := bodyObject(s.Store, msg.CustomerID, msg.Key)
 	if ready {
-		err := s.Store.Copy(ctx, *msg.GLBKey, object)
-		if errors.Is(err, storage.ErrMissing) {
-			// A repeated result: the scratch copy was moved by the first one.
-			if have, herr := s.bodyExists(ctx, object); herr == nil && have {
-				err = nil
-			}
-		}
-		if err != nil {
+		object := bodyObject(s.Store, msg.CustomerID, msg.Key)
+		if err := s.Store.Copy(ctx, *msg.GLBKey, object); err != nil {
 			return err
 		}
 		if err := s.Store.Delete(ctx, *msg.GLBKey); err != nil && !errors.Is(err, storage.ErrMissing) {
@@ -243,6 +264,9 @@ func (s *Services) OnBodyMeshResult(ctx context.Context, raw json.RawMessage) er
 		s.dropOtherLooksOf(ctx, msg.CustomerID, msg.Key)
 	}
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		if first, err := s.firstResult(ctx, tx, kafka.EventBodyMeshResult); err != nil || !first {
+			return err
+		}
 		return repository.FinishBodyBuild(ctx, tx, msg.CustomerID, msg.Key, ready, reason)
 	})
 }

@@ -30,29 +30,64 @@ export interface Body3DProps {
   className?: string;
 }
 
+type Built = Extract<BodyModel, { status: "ready" | "no_measurements" }>;
+
 type Load =
   | { state: "loading" }
+  | { state: "building" }
   | { state: "error" }
-  | { state: "done"; body: BodyModel };
+  | { state: "done"; body: Built };
+
+/** Ask again after 2 s, then 3 s, 4.5 s and on to 15 s; a body that is not built after about 10 minutes is an error. */
+const POLL_MAX = 45;
+const pollPause = (n: number) => Math.min(2000 * 1.5 ** n, 15000);
+
+/** Reads the body until it is built: a body still building is asked for again with a growing pause, and onBuilding tells the screen. Resolves null when the caller has gone. */
+async function readBuilt(
+  wanted: () => boolean,
+  onBuilding?: () => void,
+): Promise<Built | null> {
+  for (let n = 0; wanted(); n++) {
+    const body = await vaultRepo.body();
+    if (!wanted()) return null;
+    if (body.status === "failed") throw new Error(body.reason);
+    if (body.status !== "building") return body;
+    if (n >= POLL_MAX) throw new Error("body build timed out");
+    onBuilding?.();
+    await new Promise((resolve) => setTimeout(resolve, pollPause(n)));
+  }
+  return null;
+}
 
 /** The loading view: the stage and, with controls, the row of four chips, so nothing moves when the body arrives. */
 export function Body3DSkeleton({
   stageClassName = "h-[520px]",
   controls = true,
+  building = false,
   className,
-}: Pick<Body3DProps, "stageClassName" | "controls" | "className">) {
+}: Pick<Body3DProps, "stageClassName" | "controls" | "className"> & {
+  /** The body is being fitted: the stage says so. */
+  building?: boolean;
+}) {
   const t = useT();
   return (
     <div
       className={clsx("flex flex-col gap-3", className)}
       data-testid="body3d-loading"
       role="status"
-      aria-label={t("Loading your 3D body")}
+      aria-label={t(building ? "Building your 3D body" : "Loading your 3D body")}
     >
-      <Skeleton
-        kind="media"
-        className={clsx("w-full rounded-card", stageClassName)}
-      />
+      <div className="relative">
+        <Skeleton
+          kind="media"
+          className={clsx("w-full rounded-card", stageClassName)}
+        />
+        {building ? (
+          <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-body font-semibold text-text-2">
+            {t("Building your 3D body")}
+          </p>
+        ) : null}
+      </div>
       {controls ? (
         <div className="flex flex-wrap items-center gap-2">
           {[0, 1, 2, 3].map((i) => (
@@ -85,9 +120,11 @@ export function Body3D({
 
   useEffect(() => {
     let live = true;
-    vaultRepo
-      .body()
-      .then((body) => live && setLoad({ state: "done", body }))
+    readBuilt(
+      () => live,
+      () => setLoad({ state: "building" }),
+    )
+      .then((body) => live && body && setLoad({ state: "done", body }))
       .catch(() => live && setLoad({ state: "error" }));
     return () => {
       live = false;
@@ -100,17 +137,18 @@ export function Body3D({
     setRebuilding(true);
     vaultRepo
       .setBodyLook(change)
-      .then(() => vaultRepo.body())
-      .then((body) => setLoad({ state: "done", body }))
+      .then(() => readBuilt(() => true))
+      .then((body) => body && setLoad({ state: "done", body }))
       .catch(() => setSaveFailed(true))
       .finally(() => setRebuilding(false));
   }, []);
 
-  if (load.state === "loading") {
+  if (load.state === "loading" || load.state === "building") {
     return (
       <Body3DSkeleton
         stageClassName={stageClassName}
         controls={controls}
+        building={load.state === "building"}
         className={className}
       />
     );

@@ -30,4 +30,23 @@ export type BodyModel =
       sex: BodySex;
       look: BodyLook;
     }
+  | {
+      /** The glb is being fitted: ask again after a short, growing pause. */
+      status: "building";
+      key: string;
+      session_id: string;
+      measured_at: string;
+      sex: BodySex;
+      look: BodyLook;
+    }
+  | {
+      /** The build failed; asking again after about 30 seconds starts a new one. */
+      status: "failed";
+      reason: string;
+      key: string;
+      session_id: string;
+      measured_at: string;
+      sex: BodySex;
+      look: BodyLook;
+    }
   | { status: "no_measurements"; sex: BodySex; look: BodyLook };

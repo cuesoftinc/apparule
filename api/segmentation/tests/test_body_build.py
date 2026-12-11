@@ -6,7 +6,7 @@ from kafka import topics
 
 REQUEST = {
     "customer_id": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
-    "key": "k-1",
+    "key": "9f86d081884c7d659a2feaa0c55ad015-3a7bd3e2360a",
     "height_cm": 170,
     "measurements": {"bust": 92, "waist": 74, "hip": 100},
     "sex": "women",
@@ -46,7 +46,7 @@ async def test_a_built_body_is_stored_and_answered_ready(contract, store):
     builds, sent, settled = build(Mesher(), contract, store)
     await builds.on_requested(REQUEST, "r1")
     ((event, key, data, request_id),) = sent
-    assert (event, key, request_id, data["status"], data["key"]) == (topics.BODY_MESH_RESULT, REQUEST["customer_id"], "r1", "ready", "k-1")
+    assert (event, key, request_id, data["status"], data["key"]) == (topics.BODY_MESH_RESULT, REQUEST["customer_id"], "r1", "ready", REQUEST["key"])
     assert data["glb_key"].startswith("apparule/test/compute/body-") and store.objects[data["glb_key"]] == b"glTF-bytes"
     assert settled == [topics.BODY_MESH_RESULT]
 

@@ -1984,6 +1984,10 @@
     "description": "Design-silent: shown under the stage when the live 3D viewer fails; the rendered views stay."
   },
   "yourBodyViewerRetry": "Retry",
+  "yourBodyBuilding": "Building your 3D body",
+  "@yourBodyBuilding": {
+    "description": "Shown on the 3D body stage while the server fits the body to the measurements."
+  },
   "tryOnTitle": "Try On",
   "@tryOnTitle": {
     "description": "Try On (Figma file A, frame 27:295): the inline header title."
