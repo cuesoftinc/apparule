@@ -102,16 +102,22 @@ func (d *Double) Count(call string) int {
 
 func (d *Double) shipment(n int) string {
 	list := d.Rates[min(n, len(d.Rates))-1]
-	rates := make([]string, len(list))
+	rates := make([]json.RawMessage, len(list))
 	for i, r := range list {
-		rates[i] = r.JSON()
+		rates[i] = json.RawMessage(r.JSON())
 	}
-	return fmt.Sprintf(`{"id":"shp_%d","rates":[%s],"messages":[]}`, n, strings.Join(rates, ","))
+	out, _ := json.Marshal(struct {
+		ID       string            `json:"id"`
+		Rates    []json.RawMessage `json:"rates"`
+		Messages []string          `json:"messages"`
+	}{fmt.Sprintf("shp_%d", n), rates, []string{}})
+	return string(out)
 }
 
 func (d *Double) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
 	key := r.Method + " " + r.URL.Path
 	d.Calls = append(d.Calls, key)
 	if u, p, ok := r.BasicAuth(); !ok || u != Key || p != "" {
@@ -160,11 +166,11 @@ func (d *Double) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 
 // purchased is a shipment as EasyPost answers once its rate was bought: the label, the forms, the tracker and the fees.
 func (d *Double) purchased(id, rate, fee string) string {
-	amount, currency := "120.50", "USD"
+	postage, unit := "120.50", "USD"
 	for _, list := range d.Rates {
 		for _, rt := range list {
 			if rt.ID == rate {
-				amount, currency = rt.Amount, rt.Currency
+				postage, unit = rt.Amount, rt.Currency
 			}
 		}
 	}
@@ -172,5 +178,5 @@ func (d *Double) purchased(id, rate, fee string) string {
 		"forms":[{"form_type":"commercial_invoice","form_url":"https://files/%s-ci.pdf"},{"form_type":"other","form_url":"https://files/x"}],
 		"tracker":{"id":"trk_1","public_url":"https://track.easypost.com/%s"},
 		"selected_rate":{"id":%q,"carrier":"DHLExpress","service":"ExpressWorldwide","rate":%q,"currency":%q},
-		"fees":[{"type":"LabelFee","amount":"0.00"},{"type":"InsuranceFee","amount":%q}]}`, id, id, id, id, id, id, rate, amount, currency, fee)
+		"fees":[{"type":"LabelFee","amount":"0.00"},{"type":"InsuranceFee","amount":%q}]}`, id, id, id, id, id, id, rate, postage, unit, fee)
 }

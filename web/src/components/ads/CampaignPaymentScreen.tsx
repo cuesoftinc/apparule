@@ -2,7 +2,7 @@
 
 // AD12 · Campaign Payment: the budget, its VAT line and the total, paid once
 // the review has passed, then the receipt.
-import { Info } from "lucide-react";
+import { Info } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { useAdCampaign, useAdPay } from "@/controllers/use-ads";

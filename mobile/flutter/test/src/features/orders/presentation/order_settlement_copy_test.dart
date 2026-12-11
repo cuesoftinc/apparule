@@ -1,9 +1,9 @@
-import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/l10n/generated/app_localizations_en.dart';
 import 'package:apparule/src/core/utils/format_locale.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/orders/data/order_repository_api.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_settlement_copy.dart';
-import 'package:apparule/l10n/generated/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _json({
@@ -69,7 +69,8 @@ void main() {
       );
       expect(
         releaseWhen(l10n, order),
-        'on ${formatMonthDay(at.toLocal())}, 14 days after the carrier delivered it',
+        'on ${formatMonthDay(at.toLocal())}, '
+        '14 days after the carrier delivered it',
       );
     });
   });

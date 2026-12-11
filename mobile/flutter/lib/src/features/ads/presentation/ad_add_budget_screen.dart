@@ -148,98 +148,100 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
             ? context.pop()
             : AdsCampaignRoute(id: widget.id).go(context),
         backLabel: context.l10n.screenBackLabel,
-        body: c == null
-            ? (ref.watch(adsCampaignProvider(widget.id)).hasError
-                  ? YouLoadFailed(
-                      message: context.l10n.copy022,
-                      retryLabel: context.l10n.screenRetry,
-                      onRetry: () =>
-                          ref.invalidate(adsCampaignProvider(widget.id)),
-                    )
-                  : ListView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: appScrollPadding(
+        body: Builder(
+          builder: (context) => c == null
+              ? (ref.watch(adsCampaignProvider(widget.id)).hasError
+                    ? YouLoadFailed(
+                        message: context.l10n.copy022,
+                        retryLabel: context.l10n.screenRetry,
+                        onRetry: () =>
+                            ref.invalidate(adsCampaignProvider(widget.id)),
+                      )
+                    : ListView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: appScrollPadding(
+                          context,
+                          const EdgeInsets.fromLTRB(
+                            AppSpaceTokens.s20,
+                            AppSpaceTokens.s12,
+                            AppSpaceTokens.s20,
+                            AppSpaceTokens.s24,
+                          ),
+                        ),
+                        children: const <Widget>[
+                          AppBone(height: 56),
+                          SizedBox(height: AppSpaceTokens.s16),
+                          AppBone(height: 48),
+                          SizedBox(height: AppSpaceTokens.s24),
+                          AppBone(height: 80),
+                        ],
+                      ))
+              : ListView(
+                  padding: appScrollPadding(
+                    context,
+                    const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+                  ),
+                  children: <Widget>[
+                    CampaignHeaderRow(
+                      campaign: c,
+                      onPressed: () =>
+                          AdsCampaignRoute(id: c.id).push<void>(context),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpaceTokens.s20,
+                      ),
+                      child: MoneyInput(
+                        label: context.l10n.copy037,
+                        controller: _amount,
+                        currency: c.currency,
+                        leading: true,
+                        helperText: minimum > 0
+                            ? context.l10n.adsMinimumHelper(minimumText)
+                            : null,
+                        errorText: below
+                            ? context.l10n.adsMinimumError(minimumText)
+                            : null,
+                        onChanged: (v) => _changed(c, v),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpaceTokens.s20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpaceTokens.s20,
+                      ),
+                      child: EstimatePanel(
+                        currency: c.currency,
+                        budgetMinor: minor ?? 0,
+                        estimate: below ? null : _estimate,
+                        loading: _estimating,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpaceTokens.s20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpaceTokens.s20,
+                      ),
+                      // An iPad window: the box at its designed width.
+                      child: youDesignedWidth(
                         context,
-                        const EdgeInsets.fromLTRB(
-                          AppSpaceTokens.s20,
-                          AppSpaceTokens.s12,
-                          AppSpaceTokens.s20,
-                          AppSpaceTokens.s24,
+                        CheckoutPaymentBox(
+                          state: _pay,
+                          amount: amountText,
+                          title: context.l10n.copy038,
+                          actionLabel: _pay == CheckoutState.error
+                              ? context.l10n.adsTryAgain
+                              : context.l10n.adsPayAmount(amountText),
+                          message: _message,
+                          onAction: minor == null || below || _estimating
+                              ? null
+                              : () => _payNow(c),
                         ),
                       ),
-                      children: const <Widget>[
-                        AppBone(height: 56),
-                        SizedBox(height: AppSpaceTokens.s16),
-                        AppBone(height: 48),
-                        SizedBox(height: AppSpaceTokens.s24),
-                        AppBone(height: 80),
-                      ],
-                    ))
-            : ListView(
-                padding: appScrollPadding(
-                  context,
-                  const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+                    ),
+                  ],
                 ),
-                children: <Widget>[
-                  CampaignHeaderRow(
-                    campaign: c,
-                    onPressed: () =>
-                        AdsCampaignRoute(id: c.id).push<void>(context),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpaceTokens.s20,
-                    ),
-                    child: MoneyInput(
-                      label: context.l10n.copy037,
-                      controller: _amount,
-                      currency: c.currency,
-                      leading: true,
-                      helperText: minimum > 0
-                          ? context.l10n.adsMinimumHelper(minimumText)
-                          : null,
-                      errorText: below
-                          ? context.l10n.adsMinimumError(minimumText)
-                          : null,
-                      onChanged: (v) => _changed(c, v),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s20),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpaceTokens.s20,
-                    ),
-                    child: EstimatePanel(
-                      currency: c.currency,
-                      budgetMinor: minor ?? 0,
-                      estimate: below ? null : _estimate,
-                      loading: _estimating,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s20),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpaceTokens.s20,
-                    ),
-                    // An iPad window: the box at its designed width.
-                    child: youDesignedWidth(
-                      context,
-                      CheckoutPaymentBox(
-                        state: _pay,
-                        amount: amountText,
-                        title: context.l10n.copy038,
-                        actionLabel: _pay == CheckoutState.error
-                            ? context.l10n.adsTryAgain
-                            : context.l10n.adsPayAmount(amountText),
-                        message: _message,
-                        onAction: minor == null || below || _estimating
-                            ? null
-                            : () => _payNow(c),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        ),
       ),
     );
   }

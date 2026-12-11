@@ -210,7 +210,8 @@ enum PaymentChargeback {
 
   final String wireName;
 
-  /// Null for no dispute (an absent or empty value) or a value this build does not know.
+  /// Null for no dispute (an absent or empty value) or a value this build
+  /// does not know.
   static PaymentChargeback? fromWireName(Object? name) {
     for (final value in values) {
       if (value.wireName == name) return value;

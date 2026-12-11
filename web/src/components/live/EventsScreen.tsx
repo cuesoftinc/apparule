@@ -7,7 +7,7 @@
 // that is empty or failed takes the whole body, its state centred in the
 // space left. Under 744 the phone layout is kept as drawn.
 import clsx from "clsx";
-import { Calendar } from "lucide-react";
+import { Calendar } from "@/components/icons";
 import { useCallback, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
@@ -96,7 +96,7 @@ function YourEvents({ host, designer }: { host: boolean; designer: boolean }) {
     <nav
       aria-label={t("Your events")}
       data-testid="your-events"
-      className="mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:px-0"
+      className="mt-3 flex gap-2 overflow-x-auto px-page [scrollbar-width:none] md:px-0"
     >
       {host ? (
         <PillLink href={`${EVENTS_HOME}/mine`}>{t("My Events")}</PillLink>
@@ -225,7 +225,7 @@ export function EventsScreen({
             designer={account?.designer.enabled === true}
           />
           {chips ? (
-            <PageToolbar className="max-md:px-4">
+            <PageToolbar className="max-md:px-page">
               <Chips
                 filter={filter}
                 onChange={setFilter}
@@ -285,7 +285,7 @@ export function EventsScreen({
               aria-label={t("Events")}
               data-testid="events-list-pane"
               className={clsx(
-                "w-full px-4 md:px-0",
+                "w-full px-page md:px-0",
                 SPLIT_LIST,
                 selectedId && "hidden min-[880px]:block",
               )}

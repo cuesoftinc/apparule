@@ -57,6 +57,12 @@ void main() {
     final link = find.widgetWithText(Button, 'Read the Account Deletion Page');
     expect(tester.widget<Button>(link).kind, ButtonKind.ghost);
     await tester.ensureVisible(link);
+    // The page runs under the floating bar: scroll the link clear of it.
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(link);
     await tester.pumpAndSettle();
 

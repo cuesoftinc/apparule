@@ -95,6 +95,7 @@ void main() {
     await bootToComments(tester, postRepository: repository);
 
     await tester.enterText(sheetField, 'Gorgeous work!');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 
@@ -122,6 +123,7 @@ void main() {
     expect(find.text('Replying to @yabathreadclub'), findsOneWidget);
 
     await tester.enterText(sheetField, '@yabathreadclub so good right?');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 
@@ -148,6 +150,7 @@ void main() {
     repository.failNext = Exception('500');
 
     await tester.enterText(sheetField, 'Lovely tailoring');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 
@@ -205,7 +208,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Like comment').first);
     await tester.pumpAndSettle();
     expect(find.text('5'), findsWidgets);
-    // The filled DS Lucide heart announces the toggled state (D60).
+    // The filled heart announces the toggled state (D60).
     expect(find.bySemanticsLabel('Unlike comment'), findsOneWidget);
   });
 

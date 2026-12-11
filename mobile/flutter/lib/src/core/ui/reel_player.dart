@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -11,7 +12,6 @@ import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/try_on_pill.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ReelPlayer — the Figma `Reel Player` set (277:2242): one full-bleed
@@ -243,11 +243,11 @@ class ReelPlayer extends StatelessWidget {
               ),
             ),
           PositionedDirectional(
-            end: AppSpaceTokens.s4,
+            end: AppSpaceTokens.s8,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              spacing: AppSpaceTokens.s4,
+              spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpaceTokens.s4),
@@ -312,20 +312,22 @@ class ReelPlayer extends StatelessWidget {
           ),
           PositionedDirectional(
             start: 0,
-            end: 56,
+            end: 64,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 if (lookLabel != null || onTryOn != null)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
-                      start: AppSpaceTokens.s16,
+                      start: AppLayoutTokens.pageMargin,
                     ),
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpaceTokens.s8,
+                      spacing: AppSpaceTokens.s12,
+                      runSpacing: AppSpaceTokens.s8,
                       children: <Widget>[
                         if (lookLabel != null)
                           LookTagChip(label: lookLabel!, onPressed: onLook),
@@ -336,7 +338,7 @@ class ReelPlayer extends StatelessWidget {
                   ),
                 Padding(
                   padding: const EdgeInsetsDirectional.only(
-                    start: AppSpaceTokens.s12,
+                    start: AppSpaceTokens.s14,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -346,7 +348,7 @@ class ReelPlayer extends StatelessWidget {
                         size: StoryRingSize.s,
                         onPressed: onAuthor,
                       ),
-                      const SizedBox(width: AppSpaceTokens.s8),
+                      const SizedBox(width: AppSpaceTokens.s12),
                       Flexible(
                         child: AuthorNameTap(
                           onPressed: onAuthor,
@@ -359,7 +361,7 @@ class ReelPlayer extends StatelessWidget {
                         ),
                       ),
                       if (!following) ...<Widget>[
-                        const SizedBox(width: AppSpaceTokens.s8),
+                        const SizedBox(width: AppSpaceTokens.s12),
                         LookTagChip(
                           label: followLabel,
                           kind: LookTagKind.follow,
@@ -371,7 +373,7 @@ class ReelPlayer extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s16,
+                    horizontal: AppLayoutTokens.pageMargin,
                   ),
                   child: _ReelCaption(
                     text: caption,
@@ -381,17 +383,16 @@ class ReelPlayer extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsetsDirectional.only(
-                    start: AppSpaceTokens.s16,
-                    top: AppSpaceTokens.s6,
+                    start: AppLayoutTokens.pageMargin,
                   ),
                   child: Row(
                     children: <Widget>[
                       Icon(
-                        LucideIcons.stickyNote,
+                        AppIcons.note,
                         size: 14,
                         color: colors.textOnMediaSoft,
                       ),
-                      const SizedBox(width: AppSpaceTokens.s6),
+                      const SizedBox(width: AppSpaceTokens.s8),
                       Flexible(
                         child: Text(
                           audioLabel,
@@ -410,8 +411,8 @@ class ReelPlayer extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: AppSpaceTokens.s16,
-            right: AppSpaceTokens.s16,
+            left: AppLayoutTokens.pageMargin,
+            right: AppLayoutTokens.pageMargin,
             bottom: trackBottom,
             child: Semantics(
               label: context.l10n.reelsPlaybackPosition,

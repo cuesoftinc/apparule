@@ -323,7 +323,7 @@ make ticketkey KEY_ID=2026-10
 
 #### Capabilities: which switch turns which part on
 
-`GET /api/v1/capabilities` (public, `Cache-Control: public, max-age=60`) answers `{uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views, try_on_3d}` as booleans, derived from the settings below when common starts and never from a client, except that a store build's `X-Apparule-Store` header can turn `buy_promotion` off. A part that is off answers `503 capability_unavailable` with `details.capability` naming it, so a client hides its entry point (the capture entry included: the app's capture route and the web's Upload Two Photos option are gated on `uploads_images`, and tape entry stays) and a stale one fails with a typed error instead of a hang or a 500. A deployment that leaves api/moderation, api/media and a live provider out (the staging ship's step 1) sets none of them and everything else works: sign-in, manual measurements, the vault, orders, the feed, messaging, events and fashion weeks. Captures need the gate, since their two photos pass its safety check.
+`GET /api/v1/capabilities` (public, `Cache-Control: public, max-age=60`) answers `{uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views, try_on_3d, press_buyers}` as booleans (`press_buyers` is always on: its routes ship in common), derived from the settings below when common starts and never from a client, except that a store build's `X-Apparule-Store` header can turn `buy_promotion` off. A part that is off answers `503 capability_unavailable` with `details.capability` naming it, so a client hides its entry point (the capture entry included: the app's capture route and the web's Upload Two Photos option are gated on `uploads_images`, and tape entry stays) and a stale one fails with a typed error instead of a hang or a 500. A deployment that leaves api/moderation, api/media and a live provider out (the staging ship's step 1) sets none of them and everything else works: sign-in, manual measurements, the vault, orders, the feed, messaging, events and fashion weeks. Captures need the gate, since their two photos pass its safety check.
 
 | Capability       | On when                                                                                                                          | Set on                              | Off means                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -567,8 +567,9 @@ On `cuesoftinc/apparule`:
    `roles/iam.workloadIdentityUser`.
    **Environment secret `SMOKE_SESSION_TOKEN`** (Sandbox): a session token for a seeded
    sandbox account, for the post-deploy smoke journey (one capture, one feed read). Until it
-   exists the journey is reported as not run, never as passed; the token is minted by the
-   test-only session command of #430, which does not exist yet.
+   exists the journey is reported as not run, never as passed. `make mint-session` (#430) cannot make it: it
+   refuses any database but the local compose stack and any seeded account, and the sandbox `sandbox-db` accepts only the
+   project's own egress address, the office and the other staging projects, so a GitHub-hosted runner cannot reach it.
 4. **Environment `Production`** (made by the cuesoft-iac apparule stack, project `apparule-website`) with the same four
    variables plus `FIREBASE_APPHOSTING_BACKEND_ID` (`apparule-website`) and `FIREBASE_PROJECT_ID` (`apparule-website`);
    its deployment policies allow only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`. The deployer
@@ -601,7 +602,7 @@ registry or cloud sign-in comes before the gate:
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
    requires `api/` unchanged between that commit and the tag, and downloads that run's `staging-digests`: the digests
    its services ran, for that commit (`production-release-images.sh`), plus the image it built for any service staging does
-   not run (media today; the record's `unstaged=` line). Every service is required: a record without one refuses the
+   not run (the record's `unstaged=` line; none today, since staging runs media). Every service is required: a record without one refuses the
    release, and the deploy fails a service that exists with no digest or that the stack does not declare
    (`deploy-if-exists.sh`, `REQUIRE_DECLARED`), so nothing is skipped silently. Nothing is rebuilt. It refuses when `api/` changed
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);

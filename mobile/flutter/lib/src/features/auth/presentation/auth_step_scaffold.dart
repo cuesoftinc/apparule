@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -5,8 +6,8 @@ import 'package:apparule/src/features/auth/presentation/auth_hero.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The frame the email, code and age steps share in Figma: the inline
-/// [header], the page [lead], a scrolling [body] form (16 px sides, 8 px
-/// above) and the [actions] block pinned to the bottom (16 px sides, 8 px
+/// [header], the page [lead], a scrolling [body] form (20 px sides, 12 px
+/// above) and the [actions] block pinned to the bottom (20 px sides, 12 px
 /// above, 34 px below the button at least, the Figma Actions block) so the
 /// primary button stays above the keyboard. On a medium or expanded window
 /// the step is a whole-screen form beside or under the Welcome hero photo
@@ -55,10 +56,10 @@ class AuthStepScaffold extends StatelessWidget {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s16,
-                    AppSpaceTokens.s8,
-                    AppSpaceTokens.s16,
-                    AppSpaceTokens.s16,
+                    AppLayoutTokens.pageMargin,
+                    AppSpaceTokens.s12,
+                    AppLayoutTokens.pageMargin,
+                    AppLayoutTokens.blockGap,
                   ),
                   child: body,
                 ),
@@ -66,9 +67,9 @@ class AuthStepScaffold extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
+                AppLayoutTokens.pageMargin,
+                AppSpaceTokens.s12,
+                AppLayoutTokens.pageMargin,
                 0,
               ),
               child: actions,

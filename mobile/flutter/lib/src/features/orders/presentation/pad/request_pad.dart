@@ -19,7 +19,6 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The padding every request step shares: [kPadInset] sides, the step
@@ -304,7 +303,7 @@ class PadDetailsStep extends StatelessWidget {
           child: Builder(
             builder: (field) => PadSelectField(
               label: l10n.requestNeedByLabel,
-              icon: LucideIcons.calendar,
+              icon: AppIcons.calendar,
               value: needBy == null ? null : formatMonthDayYear(needBy!),
               hintText: l10n.requestNeedByHint,
               onPressed: () => onPickNeedBy(field),
@@ -475,7 +474,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
             '${formatMonthDayYear(session.createdAt)} · $method',
             onPressed: () => setState(() => _open = !_open),
             trailing: Icon(
-              _open ? LucideIcons.chevronUp : LucideIcons.chevronRight,
+              _open ? AppIcons.chevronUp : AppIcons.chevronRight,
               size: 20,
               color: colors.textSecondary,
             ),
@@ -525,9 +524,9 @@ class _PadReviewStepState extends State<PadReviewStep> {
             formatMonthDayYear(widget.needBy!),
           ),
         if (widget.notes.trim().isNotEmpty)
-          row(LucideIcons.fileText, l10n.padDetailsNotes, widget.notes.trim()),
+          row(AppIcons.fileText, l10n.padDetailsNotes, widget.notes.trim()),
         row(
-          LucideIcons.creditCard,
+          AppIcons.creditCard,
           l10n.requestBudgetLabel,
           budgetMinor == null
               ? '—'

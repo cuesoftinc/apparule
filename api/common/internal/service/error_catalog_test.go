@@ -238,6 +238,11 @@ var computed = map[pair]struct {
 	{503, "human_proof_unavailable"}: {"api/common/internal/proof/proof.go", []string{`"human_proof_unavailable"`, "with 503"}},
 }
 
+// knownUntested are documented codes with a producer and no test naming them
+// yet. A code leaves the list when a test names it (the stale entry fails); a
+// new documented code with no test fails at once.
+var knownUntested = map[string]bool{}
+
 // TestEveryDocumentedErrorCodeIsProducedWithItsStatus: a code the docs promise
 // is one the source answers, with the status the docs give.
 func TestEveryDocumentedErrorCodeIsProducedWithItsStatus(t *testing.T) {

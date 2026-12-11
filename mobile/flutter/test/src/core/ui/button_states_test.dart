@@ -21,6 +21,41 @@ void main() {
   }
 
   group('Button variants', () {
+    testWidgets('both platforms are 48 px, iOS 12 px corners, Android pill', (
+      tester,
+    ) async {
+      await pumpComponent(
+        tester,
+        const Button(
+          label: 'Continue',
+          onPressed: _noop,
+          platform: AppPlatform.ios,
+        ),
+      );
+      expect(tester.getSize(find.byType(Button)).height, 48);
+      await pumpComponent(
+        tester,
+        const Button(
+          label: 'Continue',
+          onPressed: _noop,
+          platform: AppPlatform.android,
+        ),
+      );
+      expect(tester.getSize(find.byType(Button)).height, 48);
+    });
+
+    testWidgets('sm is 40 px on both platforms', (tester) async {
+      await pumpComponent(
+        tester,
+        const Button(
+          label: 'Continue',
+          size: ButtonSize.sm,
+          onPressed: _noop,
+          platform: AppPlatform.ios,
+        ),
+      );
+      expect(tester.getSize(find.byType(Button)).height, 40);
+    });
 
     testWidgets('expand fills the parent width', (tester) async {
       await pumpComponent(
@@ -39,8 +74,6 @@ void main() {
       expect(find.byIcon(AppIcons.check), findsOneWidget);
     });
 
-    for (final brightness in Brightness.values) {
-    }
   });
 }
 

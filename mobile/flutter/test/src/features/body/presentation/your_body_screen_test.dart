@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/angle_thumb.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
@@ -184,9 +185,6 @@ void main() {
       });
     }
   }
-
-  group('YourBodyScreen on a small phone', () {
-  });
 
   group('YourBodyScreen height unit (C68)', () {
     testWidgets('reads the height in feet and inches where the region quotes '

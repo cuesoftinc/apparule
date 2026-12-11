@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
@@ -283,14 +284,19 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
       onBack: _leave,
       backLabel: l10n.safetyReviewBack,
       actions: <Widget>[if (withActions) ..._actions(context)],
-      body: switch (_page) {
-        _Page.loading => const _Skeletons(),
-        _Page.ready => ListView(
-          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-          children: <Widget>[_Ready(item: _item)],
-        ),
-        _Page.failed || _Page.noAccess => Center(child: _state(context)),
-      },
+      body: Builder(
+        builder: (context) => switch (_page) {
+          _Page.loading => const _Skeletons(),
+          _Page.ready => ListView(
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.only(top: AppSpaceTokens.s8),
+            ),
+            children: <Widget>[_Ready(item: _item)],
+          ),
+          _Page.failed || _Page.noAccess => Center(child: _state(context)),
+        },
+      ),
     );
   }
 }

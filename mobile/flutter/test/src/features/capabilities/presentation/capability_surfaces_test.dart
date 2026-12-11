@@ -1,5 +1,7 @@
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
@@ -127,9 +129,13 @@ void main() {
               of: find.bySemanticsLabel('Home'),
               matching: find.byType(SizedBox),
             )
-            .last,
+            .first,
       );
-      expect(pill.width, 2 * 9 + 4 * 68);
+      expect(
+        pill.width,
+        2 * AppLayoutTokens.barInset +
+            4 * (AppSpaceTokens.s64 + AppSpaceTokens.s8),
+      );
       expect(pill.center.dx, closeTo(393 / 2, 0.5));
     });
 

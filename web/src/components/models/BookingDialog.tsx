@@ -4,7 +4,7 @@
 // a note and an optional rate offer. A clash with an accepted booking comes
 // back as the date_taken message in the dialog.
 import { Pressable } from "@/components/ui/Pressable";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays } from "@/components/icons";
 import { useState } from "react";
 import { labelYmd, ymd } from "@/components/ads/calendar-days";
 import { EventDateDialog } from "@/components/live/EventDateDialog";

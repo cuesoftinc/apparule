@@ -338,5 +338,3 @@ def test_a_portrait_without_its_stock_picture_or_with_a_foreign_photo_fails_plai
     foreign["data"]["person"]["key"] = "apparule/stg/captures/x/front.jpg"
     rig.deliver(foreign)
     assert [r[2]["reason"] for r in rig.results()] == [GENERIC, "The picture is outside this environment."] and rig.provider.calls == []
-
-

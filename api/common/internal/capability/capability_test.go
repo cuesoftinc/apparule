@@ -31,8 +31,10 @@ func TestFromDerivesEveryCapabilityFromSettings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := From(tt.in); got != tt.want {
-				t.Fatalf("From(%+v) = %+v, want %+v", tt.in, got, tt.want)
+			want := tt.want
+			want.PressBuyers = true // the press and buyer routes are in every deployment
+			if got := From(tt.in); got != want {
+				t.Fatalf("From(%+v) = %+v, want %+v", tt.in, got, want)
 			}
 		})
 	}

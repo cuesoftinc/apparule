@@ -177,5 +177,3 @@ def test_when_both_models_give_a_bad_reading_the_error_is_claudes(tmp_path):
     img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
     with pytest.raises(DesignError, match="could not be read"):
         _chain_reader("nope", "still nope", [])([img], None)
-
-

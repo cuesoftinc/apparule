@@ -32,7 +32,17 @@ enum NotificationKind {
 
   /// What staff decided on a report the person filed (Report Sent's "let
   /// you know what we decide").
-  reportUpdate('report_update');
+  reportUpdate('report_update'),
+
+  /// A buyer sent a wholesale order, or the designer decided on it: the row
+  /// opens the order.
+  wholesaleOrder('wholesale_order'),
+  wholesaleOrderDecision('wholesale_order_decision'),
+
+  /// A buyer asked for a sample, or the designer answered: the row opens the
+  /// request.
+  sampleRequest('sample_request'),
+  sampleDecision('sample_decision');
 
   const NotificationKind(this.wireName);
 
@@ -64,7 +74,11 @@ enum NotificationKind {
     NotificationKind.parentConsentExpired ||
     NotificationKind.measurementShareRequest ||
     NotificationKind.measurementShareRevoked ||
-    NotificationKind.reportUpdate => false,
+    NotificationKind.reportUpdate ||
+    NotificationKind.wholesaleOrder ||
+    NotificationKind.wholesaleOrderDecision ||
+    NotificationKind.sampleRequest ||
+    NotificationKind.sampleDecision => false,
   };
 
   /// A parent or guardian approved or declined the account, or the link

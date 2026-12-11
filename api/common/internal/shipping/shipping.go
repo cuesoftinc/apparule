@@ -347,10 +347,22 @@ func (c Config) Names() []string {
 	return out
 }
 
-// credentials is an adapter's settings: its own, else the flat ones when it is the only carrier.
+// flatOwner is the carrier the flat SHIPPING_API_KEY and its companions belong to: the only carrier, else the
+// first one listed that is not EasyPost (EasyPost reads EASYPOST_API_KEY and EASYPOST_WEBHOOK_SECRET, so a
+// deployment adds it beside its current carrier without renaming that carrier's settings).
+func (c Config) flatOwner() string {
+	for _, n := range c.Names() {
+		if n != "easypost" {
+			return n
+		}
+	}
+	return ""
+}
+
+// credentials is an adapter's settings: its own, else the flat ones when it is the only carrier or owns them.
 func (c Config) credentials(name string, only bool) Credentials {
 	cr := Credentials{}
-	if only {
+	if only || name == c.flatOwner() {
 		cr = Credentials{APIKey: c.APIKey, APISecret: c.APISecret, AccountNumber: c.AccountNumber, BaseURL: c.BaseURL, WebhookSecret: c.WebhookSecret}
 	}
 	w := c.With[name]

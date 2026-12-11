@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Flag } from "lucide-react";
+import { Flag } from "@/components/icons";
 import { MenuItem, Popover } from "./Popover";
 
 describe("Popover / MenuItem (§8.2b)", () => {

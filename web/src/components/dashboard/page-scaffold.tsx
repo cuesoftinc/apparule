@@ -29,9 +29,11 @@
 // Lock tests: e2e/desktop-scaffold.spec.ts (PAGES lists every converted
 // route and its states) and e2e/nav-rail-centre.spec.ts.
 import { Pressable } from "@/components/ui/Pressable";
+import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 
 export function AppPage({
   children,
@@ -92,14 +94,19 @@ export function PageHeader({
   hideOnPhone?: boolean;
 }) {
   const arrow = back ?? phoneBack;
+  // Under 744 the header is a glass bar that slides away on scroll down and
+  // returns on scroll up; from 744 it is the page's plain title row.
+  const { barProps } = useHideOnScroll({ below: 744 });
   // One header: the phone's centred title under 744, the page's left title
   // from 744, so the page carries one h1 and one back button.
   return (
     <header
+      {...barProps}
       data-page-header=""
       className={clsx(
-        "relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5",
-        "md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:p-0",
+        PHONE_TOP_BAR,
+        "flex h-top-bar shrink-0 items-center justify-center px-page",
+        "md:h-auto md:min-h-10 md:justify-start md:gap-3 md:p-0",
         hideOnPhone && "max-md:hidden",
       )}
     >
@@ -110,7 +117,7 @@ export function PageHeader({
           aria-label={arrow.label}
           className={clsx(
             backButton,
-            "absolute start-3 top-[26px]",
+            "absolute start-3 top-2",
             back ? "md:static md:-ms-4" : "md:hidden",
           )}
         >

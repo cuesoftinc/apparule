@@ -117,6 +117,27 @@ describe("LandingPage", () => {
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
 
+  it("a scene stage is pinned one screen tall with the card centred under the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
+    const { container } = render(<LandingPage />);
+    const stages = container.querySelectorAll("section[data-scene]");
+    stages.forEach((track) => {
+      const stage = track.firstElementChild as HTMLElement;
+      expect(stage.className).toBe(SCENE_STAGE_CLASS);
+      expect(track.className).toBe("relative");
+      const scrub = track.lastElementChild as HTMLElement;
+      expect(scrub.className).toBe(SCENE_SCRUB_CLASS);
+      expect(scrub.getAttribute("aria-hidden")).toBe("true");
+    });
+    // one screen tall: 100svh, 100vh where svh is not supported
+    expect(SCENE_STAGE_CLASS).toContain("sticky top-0");
+    expect(SCENE_STAGE_CLASS).toContain("h-screen");
+    expect(SCENE_STAGE_CLASS).toContain("supports-[height:100svh]:h-svh");
+    expect(SCENE_STAGE_CLASS).toContain("pt-(--landing-nav-h)");
+    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
+    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:h-auto");
+    expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");
+  });
+
 });
 
 describe("scene assets", () => {

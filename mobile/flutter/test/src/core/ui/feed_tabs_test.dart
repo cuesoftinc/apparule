@@ -20,6 +20,38 @@ void main() {
 
   group('AppFeedTabs', () {
 
+    testWidgets('tabs are 48 high with 12 px sides, the underline below', (
+      tester,
+    ) async {
+      await pumpComponent(tester, _feedTabs('following', (_) {}));
+      final label = tester.getRect(find.text('Following'));
+      final next = tester.getRect(find.text('For You'));
+      // 12 + label + 12 beside 12 + label + 12: the labels sit 24 apart.
+      expect(next.left - label.right, 24);
+      final tab = tester.getSize(
+        find
+            .ancestor(
+              of: find.text('Following'),
+              matching: find.byWidgetPredicate(
+                (w) => w is SizedBox && w.height == 48,
+              ),
+            )
+            .first,
+      );
+      expect(tab.height, 48);
+      final underline = tester.getRect(
+        find
+            .byWidgetPredicate(
+              (w) =>
+                  w is Container &&
+                  w.constraints?.maxWidth == 24 &&
+                  w.constraints?.maxHeight == 3,
+            )
+            .first,
+      );
+      expect(underline.top, greaterThanOrEqualTo(label.bottom));
+    });
+
     testWidgets('tapping a tab reports its value', (tester) async {
       final picked = <String>[];
       await pumpComponent(tester, _feedTabs('following', picked.add));

@@ -37,7 +37,7 @@ func TestCapabilitiesSellPromotionOnlyWhereTheStoreAllowsIt(t *testing.T) {
 	}
 	for _, store := range []string{"app_store", "play"} {
 		got, _ := capabilitiesBody(t, open, store)
-		want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":false,"try_on_render":true,"body_views":true,"try_on_3d":true}`
+		want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":false,"try_on_render":true,"body_views":true,"try_on_3d":true,"press_buyers":true}`
 		if got != want {
 			t.Fatalf("%s = %s", store, got)
 		}

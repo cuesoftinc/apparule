@@ -4,7 +4,7 @@
 // other, what is held until you accept (links and images), that declining
 // mutes for 30 days, then Accept and Decline (D71). In a bar 560 px wide or
 // more (a tablet or desktop chat) the actions sit to the right at button size.
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/icons";
 import type { AccountRef } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Face } from "./parts";
@@ -26,7 +26,7 @@ export function RequestBar({
     <section
       aria-label={t("Message request")}
       data-testid="request-bar"
-      className="@container flex shrink-0 flex-col border-t border-border bg-bg px-4 pb-7 pt-4"
+      className="@container flex shrink-0 flex-col border-t border-border bg-bg px-page pb-7 pt-4"
     >
       <div className="flex flex-col gap-3 @[560px]:flex-row @[560px]:items-center @[560px]:gap-6">
         <div className="flex min-w-0 flex-col gap-3 @[560px]:flex-1">

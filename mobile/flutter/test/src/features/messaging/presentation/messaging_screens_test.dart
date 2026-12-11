@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/member_row.dart';
@@ -25,6 +28,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
+
+final double _bodyLine =
+    AppTypeTokens.bodyLg.fontSize! * AppTypeTokens.bodyLg.height!;
+final double _microLine =
+    AppTypeTokens.micro.fontSize! * AppTypeTokens.micro.height!;
+final double _captionLine =
+    AppTypeTokens.caption.fontSize! * AppTypeTokens.caption.height!;
 
 /// A fake whose reads can be held, emptied or failed per test.
 class _Repo extends ConversationRepositoryFake {
@@ -259,8 +269,8 @@ void main() {
           ),
           findsOneWidget,
         );
-        final composer = tester.widget<ChatComposer>(find.byType(ChatComposer));
-        expect(composer.state, ChatComposerState.disabled);
+        final composer = tester.widget<AppComposer>(find.byType(AppComposer));
+        expect(composer.state, AppComposerState.disabled);
         await tester.tap(find.text('Ask for Review'));
         await tester.pumpAndSettle();
         expect(safety.reviewRequests, 1);
@@ -308,7 +318,7 @@ void main() {
           variant: variant,
         );
         expect(find.byType(RequestBanner), findsOneWidget);
-        expect(find.byType(ChatComposer), findsNothing);
+        expect(find.byType(AppComposer), findsNothing);
         expect(find.text('Message request'), findsOneWidget);
         await tester.tap(find.text('Accept'));
         await tester.pumpAndSettle();

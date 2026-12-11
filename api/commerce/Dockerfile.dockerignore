@@ -1,9 +1,13 @@
 # BuildKit per-Dockerfile ignore (repo-root context: docker build -f
-# api/commerce/Dockerfile .). Only this service and the contract schemas
-# ship into the context.
+# api/commerce/Dockerfile .). Only this service, the contract schemas and the
+# email layout and currency table it reads ship into the context.
 *
 !api/commerce
 !api/common/contract/*.schema.json
+!api/common/contract/email/layout.html.mustache
+!api/common/contract/email/layout.txt.mustache
+!api/common/contract/email/brand.json
+!api/common/contract/currency/currencies.json
 
 api/commerce/tests
 api/commerce/**/__pycache__

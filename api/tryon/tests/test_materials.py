@@ -33,5 +33,3 @@ def test_fabric_has_pbr_maps_sheen_and_licences(weave):
     assert f.sheen_roughness > 0 and max(f.sheen_color) > 0
     assert any("CC0" in line for line in f.licences)
     assert any("no third-party licence" in line for line in f.licences)
-
-

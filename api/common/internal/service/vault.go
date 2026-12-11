@@ -116,16 +116,44 @@ func validMeasurements(ms []ManualInput) error {
 	return nil
 }
 
-// CreateManualSession stores tape values (MI-13): complete at once, no height.
-func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []ManualInput, key string) (*model.Session, error) {
-	return s.createManual(ctx, p, p.SelfCustomerID, ms, key)
+// CreateManualSession stores tape values (MI-13): complete at once. The
+// height (100-230 cm) and the weight (25-300 kg) are optional and stored on
+// the session; a session with a height also builds the 3D body (R130).
+func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []ManualInput, heightCM, weightKG *float64, key string) (*model.Session, error) {
+	return s.createManual(ctx, p, p.SelfCustomerID, ms, heightCM, weightKG, key)
+}
+
+// validHeight is the capture range for a height that is optional.
+func validHeight(cm *float64) error {
+	if cm == nil {
+		return nil
+	}
+	if math.IsNaN(*cm) || *cm < 100 || *cm > 230 {
+		return invalid("Height must be 100-230 cm")
+	}
+	return nil
 }
 
 // createManual stores tape values for customerID, the caller's own vault or
 // one of their clients.
-func (s *Services) createManual(ctx context.Context, p *Principal, customerID string, ms []ManualInput, key string) (*model.Session, error) {
+func (s *Services) createManual(ctx context.Context, p *Principal, customerID string, ms []ManualInput, heightCM, weightKG *float64, key string) (*model.Session, error) {
 	if err := validMeasurements(ms); err != nil {
 		return nil, err
+	}
+	if err := validHeight(heightCM); err != nil {
+		return nil, err
+	}
+	if err := validWeight(weightKG); err != nil {
+		return nil, err
+	}
+	var h, w *float64
+	if heightCM != nil {
+		r := round1(*heightCM)
+		h = &r
+	}
+	if weightKG != nil {
+		r := round1(*weightKG)
+		w = &r
 	}
 	var out model.Session
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
@@ -142,7 +170,7 @@ func (s *Services) createManual(ctx context.Context, p *Principal, customerID st
 			}
 		}
 		id, err := repository.InsertSession(ctx, tx, repository.NewSession{
-			WorkspaceID: p.WorkspaceID, CustomerID: customerID, Method: "manual", Status: "complete", IdempotencyKey: optional(key),
+			WorkspaceID: p.WorkspaceID, CustomerID: customerID, Method: "manual", HeightCM: h, WeightKG: w, Status: "complete", IdempotencyKey: optional(key),
 		})
 		if err != nil {
 			return err

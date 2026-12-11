@@ -136,6 +136,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
     // Neither is asked again.

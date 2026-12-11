@@ -11,6 +11,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -19,7 +20,6 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Dispute reason display copy (order-lifecycle.md §1 reasons).
@@ -360,7 +360,7 @@ class _QuoteFormState extends State<_QuoteForm> {
         Builder(
           builder: (field) => AppSelectField(
             label: l10n.quoteDueLabel,
-            icon: LucideIcons.calendar,
+            icon: AppIcons.calendar,
             value:
                 '${_dueAt.year}-'
                 '${_dueAt.month.toString().padLeft(2, '0')}-'

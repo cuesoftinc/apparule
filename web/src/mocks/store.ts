@@ -1910,6 +1910,8 @@ export class MockStore {
     username: string,
     input: {
       measurements: { name: string; value_cm: number }[];
+      input_height_cm?: number | null;
+      input_weight_kg?: number | null;
     },
     customerId?: string,
   ): MeasurementSession {
@@ -1921,15 +1923,32 @@ export class MockStore {
         422,
       );
     }
+    const height = input.input_height_cm ?? null;
+    if (height !== null && !(height >= 100 && height <= 230)) {
+      throw new MockApiError(
+        "validation_failed",
+        "Height must be 100-230 cm",
+        422,
+      );
+    }
+    const weight = input.input_weight_kg ?? null;
+    if (weight !== null && !(weight >= 25 && weight <= 300)) {
+      throw new MockApiError(
+        "validation_failed",
+        "Weight must be 25-300 kg",
+        422,
+      );
+    }
     requireConsent(account);
     const sessionId = id("sess");
     const session: MeasurementSession = {
       id: sessionId,
       customer_id: customerId ?? account.id,
       method: "manual",
-      // Manual sessions carry no height (flows/vault.md §2; data-model.md
-      // §2: input_height_cm nullable — null for method: manual).
-      input_height_cm: null,
+      // R130: the height and weight typed beside the tape values; an older
+      // client sends none and the session carries null.
+      input_height_cm: height === null ? null : Math.round(height * 10) / 10,
+      input_weight_kg: weight === null ? null : Math.round(weight * 10) / 10,
       status: "complete",
       measurements: input.measurements.map((m, i) => ({
         id: `${sessionId}-m${i}`,
@@ -1980,6 +1999,14 @@ export class MockStore {
       );
     }
     requireConsent(account);
+    // api/common checks the switch after consent and before the template.
+    if (!account.privacy_prefs.ai_processing) {
+      throw new MockApiError(
+        "ai_processing_off",
+        "Photo processing is off in Privacy settings; turn it on to measure by camera, or enter measurements by hand",
+        409,
+      );
+    }
     const poses: [
       pose: "front" | "side",
       name: string,

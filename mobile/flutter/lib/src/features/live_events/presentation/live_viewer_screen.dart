@@ -6,10 +6,12 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
@@ -32,6 +34,7 @@ import 'package:apparule/src/features/live_events/presentation/live_screen_kit.d
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
+import 'package:apparule/src/features/press/presentation/press_access_panel.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -271,15 +274,25 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     if (error is LiveTicketRequired) {
       return LivePage(
         title: l10n.liveViewerTitle,
-        body: LiveStateView.noAccess(
-          title: l10n.liveTicketTitle,
-          body: l10n.liveTicketBody(error.title),
-          actionLabel: l10n.liveTicketGet,
-          onAction: () => unawaited(
-            error.eventId == null
-                ? const EventsRoute().push<void>(context)
-                : EventRoute(id: error.eventId!).push<void>(context),
-          ),
+        body: Column(
+          children: <Widget>[
+            Expanded(
+              child: LiveStateView.noAccess(
+                title: l10n.liveTicketTitle,
+                body: l10n.liveTicketBody(error.title),
+                actionLabel: l10n.liveTicketGet,
+                onAction: () => unawaited(
+                  error.eventId == null
+                      ? const EventsRoute().push<void>(context)
+                      : EventRoute(id: error.eventId!).push<void>(context),
+                ),
+              ),
+            ),
+            PressAccessPanel(
+              streamId: widget.id,
+              onJoin: () => unawaited(_load()),
+            ),
+          ],
         ),
       );
     }
@@ -395,129 +408,146 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     if (LiveLayout.wide(context)) {
       return _wideStage(context, stream, connecting: connecting);
     }
+    final stage = Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        if (stream != null && !_loading)
+          if (!ended && stream.manifestUrl != null)
+            video(
+              context,
+              url: stream.manifestUrl!,
+              poster: poster,
+              onError: () {
+                if (mounted) setState(() => _playerFailed = true);
+              },
+              onPlaying: () {
+                if (mounted) setState(() => _playing = true);
+              },
+            )
+          else
+            AppPhoto(image: poster),
+        const Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 140,
+          child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
+        ),
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 360,
+          child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              ended ? AppSpaceTokens.s16 : 0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _header(context, stream),
+                const Spacer(),
+                if (_loading || connecting || _playerFailed || ended)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: AppSpaceTokens.s12,
+                    ),
+                    child: StreamStatusBanner(
+                      kind: ended
+                          ? StreamStatusKind.ended
+                          : _playerFailed
+                          ? StreamStatusKind.reconnecting
+                          : StreamStatusKind.connecting,
+                      label: ended
+                          ? l10n.liveViewerEnded
+                          : _playerFailed
+                          ? l10n.liveViewerReconnecting
+                          : l10n.liveViewerConnecting,
+                    ),
+                  ),
+                if (ended)
+                  Button(
+                    label: l10n.liveViewerBack,
+                    expand: true,
+                    onPressed: () =>
+                        unawaited(const RunwaysRoute().push<void>(context)),
+                  )
+                else ...<Widget>[
+                  if (stream != null && stream.load.crowded)
+                    LiveLoadNotice(load: stream.load),
+                  if (stream != null)
+                    LiveLookRail(
+                      streamId: stream.id,
+                      fallback: stream.lookPostId == null
+                          ? null
+                          : _LookChip(postId: stream.lookPostId!),
+                    ),
+                  _chat(context, shown),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (!ended && !_loading)
+          PositionedDirectional(
+            end: AppSpaceTokens.s16,
+            bottom: 150,
+            child: Column(
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                for (final kind in LiveReactionKind.values)
+                  LiveReaction(kind: kind, onPressed: () => _react(kind)),
+              ],
+            ),
+          ),
+        for (final f in _floating)
+          PositionedDirectional(
+            key: ValueKey<int>(f.id),
+            end: AppSpaceTokens.s16,
+            bottom: 150 + (f.id % 3) * 52.0,
+            child: IgnorePointer(
+              child: LiveReaction(kind: f.kind, floating: true),
+            ),
+          ),
+      ],
+    );
     return Scaffold(
       backgroundColor: colors.bgImmersive,
-      resizeToAvoidBottomInset: true,
-      body: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          if (stream != null && !_loading)
-            if (!ended && stream.manifestUrl != null)
-              video(
-                context,
-                url: stream.manifestUrl!,
-                poster: poster,
-                onError: () {
-                  if (mounted) setState(() => _playerFailed = true);
-                },
-                onPlaying: () {
-                  if (mounted) setState(() => _playing = true);
-                },
-              )
-            else
-              AppPhoto(image: poster),
-          const Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: 140,
-            child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
-          ),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 360,
-            child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s16,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _header(context, stream),
-                  const Spacer(),
-                  if (_loading || connecting || _playerFailed || ended)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: AppSpaceTokens.s12,
-                      ),
-                      child: StreamStatusBanner(
-                        kind: ended
-                            ? StreamStatusKind.ended
-                            : _playerFailed
-                            ? StreamStatusKind.reconnecting
-                            : StreamStatusKind.connecting,
-                        label: ended
-                            ? l10n.liveViewerEnded
-                            : _playerFailed
-                            ? l10n.liveViewerReconnecting
-                            : l10n.liveViewerConnecting,
-                      ),
-                    ),
-                  if (ended)
-                    Button(
-                      label: l10n.liveViewerBack,
-                      expand: true,
-                      onPressed: () =>
-                          unawaited(const RunwaysRoute().push<void>(context)),
-                    )
-                  else ...<Widget>[
-                    if (stream != null && stream.load.crowded)
-                      LiveLoadNotice(load: stream.load),
-                    if (stream != null)
-                      LiveLookRail(
-                        streamId: stream.id,
-                        fallback: stream.lookPostId == null
-                            ? null
-                            : _LookChip(postId: stream.lookPostId!),
-                      ),
-                    _chat(context, shown),
-                    const SizedBox(height: AppSpaceTokens.s12),
-                    if (_loading)
-                      const _ComposerSkeleton()
-                    else
-                      LiveComposer(
-                        controller: _composer,
-                        enabled: _chatOpen(stream),
-                        hint: _composerHint(l10n, stream),
-                        onSend: (text) => unawaited(_send(text)),
-                        onHeart: () => _react(LiveReactionKind.heart),
-                      ),
-                  ],
-                ],
-              ),
+      resizeToAvoidBottomInset: false,
+      body: ended
+          ? stage
+          : FloatingBarHost(
+              body: stage,
+              bar: _loading
+                  ? const _ComposerSkeleton()
+                  : _composerBar(context, stream),
             ),
-          ),
-          if (!ended && !_loading)
-            PositionedDirectional(
-              end: AppSpaceTokens.s16,
-              bottom: 150,
-              child: Column(
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  for (final kind in LiveReactionKind.values)
-                    LiveReaction(kind: kind, onPressed: () => _react(kind)),
-                ],
-              ),
-            ),
-          for (final f in _floating)
-            PositionedDirectional(
-              key: ValueKey<int>(f.id),
-              end: AppSpaceTokens.s16,
-              bottom: 150 + (f.id % 3) * 52.0,
-              child: IgnorePointer(
-                child: LiveReaction(kind: f.kind, floating: true),
-              ),
-            ),
-        ],
-      ),
+    );
+  }
+
+  Widget _composerBar(BuildContext context, LiveStream? stream) {
+    final l10n = context.l10n;
+    final open = _chatOpen(stream);
+    return AppComposer(
+      variant: AppComposerVariant.onMedia,
+      controller: _composer,
+      state: open ? AppComposerState.empty : AppComposerState.disabled,
+      hint: _composerHint(l10n, stream),
+      sendLabel: l10n.sendToSend,
+      onSend: (text) => unawaited(_send(text)),
+      trailing: <Widget>[
+        AppComposerAction(
+          icon: AppIcons.heart,
+          label: l10n.liveViewerHeart,
+          onPressed: () => _react(LiveReactionKind.heart),
+        ),
+      ],
     );
   }
 
@@ -554,7 +584,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final showBanner = _loading || connecting || _playerFailed || ended;
     void back() => unawaited(const RunwaysRoute().push<void>(context));
     final landscape = AdaptiveMetrics.isLandscape(MediaQuery.sizeOf(context));
-    final Widget foot = ended
+    final foot = ended
         ? LiveButtonBox(
             child: Button(
               label: l10n.liveViewerBack,
@@ -564,13 +594,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
           )
         : _loading
         ? const _ComposerSkeleton()
-        : LiveComposer(
-            controller: _composer,
-            enabled: _chatOpen(stream),
-            hint: _composerHint(l10n, stream),
-            onSend: (text) => unawaited(_send(text)),
-            onHeart: () => _react(LiveReactionKind.heart),
-          );
+        : _composerBar(context, stream);
     return LiveStage(
       media: media,
       top: _header(context, stream),
@@ -680,6 +704,11 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
               name: c.author,
               image: livePicture(c.avatarAsset),
               text: c.text,
+              pressVerified: c.pressVerified,
+              buyerVerified: c.buyerVerified,
+              onPressVerified: () => unawaited(
+                PressProfileRoute(username: c.author).push<void>(context),
+              ),
               kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
             ),
           ),
@@ -870,6 +899,13 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                       name: c.author,
                       image: livePicture(c.avatarAsset),
                       text: c.text,
+                      pressVerified: c.pressVerified,
+                      buyerVerified: c.buyerVerified,
+                      onPressVerified: () => unawaited(
+                        PressProfileRoute(
+                          username: c.author,
+                        ).push<void>(context),
+                      ),
                       kind: c.isHost
                           ? LiveCommentKind.host
                           : LiveCommentKind.comment,

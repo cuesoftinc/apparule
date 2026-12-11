@@ -4,7 +4,7 @@
 // interest in the picked styles, in one country and an age range.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Bell } from "lucide-react";
+import { Bell } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { Select } from "@/components/ui/Select";
 import {

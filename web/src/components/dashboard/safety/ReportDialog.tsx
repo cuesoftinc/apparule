@@ -5,7 +5,7 @@
 // When an account stands behind the subject, Sent offers "Block {name}",
 // which opens the Block Confirm.
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { useState } from "react";
 import { useReport } from "@/controllers/use-moderation";
 import type { ReportSubjectKind } from "@/models";
@@ -90,7 +90,7 @@ export function ReportDialog({
         {phase === "sent" ? (
           <div
             data-testid="report-sent"
-            className="flex flex-col items-center px-4 pb-2 pt-9"
+            className="flex flex-col items-center px-page pb-2 pt-9"
           >
             <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-pressed">
               <Check size={24} aria-hidden />
@@ -115,7 +115,7 @@ export function ReportDialog({
           </div>
         ) : (
           <form
-            className="px-4 pb-2"
+            className="px-page pb-2"
             onSubmit={(e) => {
               e.preventDefault();
               void submit();

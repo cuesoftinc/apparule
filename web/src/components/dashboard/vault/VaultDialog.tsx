@@ -6,7 +6,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, X } from "@/components/icons";
 import { useRef, type ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -70,7 +70,7 @@ export function VaultDialog({
           )}
         >
           {onBack ? (
-            <header className="flex items-center gap-3 px-4 pt-4">
+            <header className="flex items-center gap-3 px-page pt-4">
               <Pressable
                 type="button"
                 onClick={onBack}
@@ -84,7 +84,7 @@ export function VaultDialog({
               </RadixDialog.Title>
             </header>
           ) : (
-            <header className="flex items-center gap-3 border-b border-border px-4 py-3 ps-4">
+            <header className="flex items-center gap-3 border-b border-border px-page py-3 ps-4">
               <RadixDialog.Title className="flex-1 truncate text-body-lg font-semibold text-text">
                 {title}
               </RadixDialog.Title>

@@ -121,12 +121,18 @@ void main() {
       expect(body, isNull);
     });
 
-    test('a manual session never builds a body', () {
+    test('a manual session builds a body once it carries a height (R130)', () {
+      final body = bodyFromSessions(<BodySource>[
+        (method: 'manual', heightCm: 172.7, measurementsCm: _women),
+      ]);
+      expect(body?.heightCm, 172.7);
+      expect(body?.torsoCm, 92.7);
       expect(
         bodyFromSessions(<BodySource>[
-          (method: 'manual', heightCm: 172.7, measurementsCm: _women),
+          (method: 'manual', heightCm: null, measurementsCm: _women),
         ]),
         isNull,
+        reason: 'an older tape entry has no height',
       );
     });
 
@@ -278,9 +284,10 @@ void main() {
     test("a session's served views draw the body it measures", () async {
       final adapter = _StubAdapter(
         page(<Map<String, dynamic>>[
-          // A manual session builds no body, so its views are not used.
+          // A manual session without a height builds no body, so its views
+          // are not used.
           <String, dynamic>{
-            ...wire('complete', 'manual', 172.7, _women),
+            ...wire('complete', 'manual', null, _women),
             'views': <String, dynamic>{'front_url': 'https://cdn/x.jpg'},
           },
           <String, dynamic>{
@@ -347,9 +354,6 @@ void main() {
         ..httpClientAdapter = _StubAdapter(page(<Map<String, dynamic>>[]));
       expect(await BodyRepositoryApi(dio).currentBody(), isNull);
     });
-  });
-
-  group('BodyRepositoryFake', () {
   });
 
   test(

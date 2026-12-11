@@ -1,7 +1,7 @@
 // Order thread (Figma Web 06 · Order Thread): header, summary, bubbles, notes
 // and the composer; loading, error and empty states.
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

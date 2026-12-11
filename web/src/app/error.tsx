@@ -4,7 +4,7 @@
 // (system QA: an uncaught render error previously fell through to Next's
 // unstyled default). Retry re-renders the segment; the quiet link goes home:
 // a signed-in visitor to their feed, anyone else to the landing page.
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/components/icons";
 import { AppHomeLink } from "@/components/auth/AppHomeLink";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";

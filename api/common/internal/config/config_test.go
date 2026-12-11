@@ -273,3 +273,18 @@ func TestShippingCarriersReadEachNamedAdaptersOwnSettings(t *testing.T) {
 		t.Fatalf("terminal: %+v of %d", got["terminal"], len(got))
 	}
 }
+
+// EasyPost's settings carry no SHIPPING_ prefix (EASYPOST_API_KEY, EASYPOST_WEBHOOK_SECRET); a prefixed name still wins.
+func TestShippingCarriersReadUnprefixedNamesToo(t *testing.T) {
+	t.Setenv("EASYPOST_API_KEY", " EZTKtest ")
+	t.Setenv("EASYPOST_WEBHOOK_SECRET", "hook")
+	t.Setenv("TERMINAL_API_KEY", "other")
+	t.Setenv("SHIPPING_TERMINAL_API_KEY", "prefixed")
+	got := shippingCarriers("terminal,easypost")
+	if ep := got["easypost"]; ep.APIKey != "EZTKtest" || ep.WebhookSecret != "hook" {
+		t.Fatalf("easypost: %+v", ep)
+	}
+	if got["terminal"].APIKey != "prefixed" {
+		t.Fatalf("the prefixed name must win: %+v", got["terminal"])
+	}
+}

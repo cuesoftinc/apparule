@@ -360,6 +360,32 @@ describe("profile", () => {
     ).toThrow(expect.objectContaining({ code: "template_required" }));
   });
 
+  it("a scan is refused with 409 ai_processing_off while photo processing is off, and manual entry stays open", () => {
+    store.updateMe("kiki.adeyemi", { privacy_prefs: { ai_processing: false } });
+    expect(() =>
+      store.createCaptureSession("kiki.adeyemi", {
+        input_height_cm: 168,
+        filenameFront: "front.jpg",
+        filenameSide: "side.jpg",
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: "ai_processing_off", status: 409 }),
+    );
+    expect(
+      store.createManualSession("kiki.adeyemi", {
+        measurements: [{ name: "waist", value_cm: 70 }],
+      }).method,
+    ).toBe("manual");
+    store.updateMe("kiki.adeyemi", { privacy_prefs: { ai_processing: true } });
+    expect(
+      store.createCaptureSession("kiki.adeyemi", {
+        input_height_cm: 168,
+        filenameFront: "front.jpg",
+        filenameSide: "side.jpg",
+      }).status,
+    ).toBe("pending_save");
+  });
+
   it("F2-4: a photo named height_suspect comes back flagged, any other does not", () => {
     const flagged = store.createCaptureSession("kiki.adeyemi", {
       input_height_cm: 168,

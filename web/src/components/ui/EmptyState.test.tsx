@@ -1,4 +1,4 @@
-import { Bell, Home, Ruler, Search, ShoppingBag } from "lucide-react";
+import { Bell, Home, Ruler, Search, ShoppingBag } from "@/components/icons";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

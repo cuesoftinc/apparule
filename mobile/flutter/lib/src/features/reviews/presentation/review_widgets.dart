@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/progress.dart';
@@ -8,7 +9,6 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/reviews/domain/review.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One to five stars, read-only: the stars up to [value] filled.
@@ -169,9 +169,7 @@ class ReviewCard extends StatelessWidget {
                     ),
                     Text(
                       formatMonthDay(review.createdAt),
-                      style: type.caption.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                      style: type.caption.copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ),
@@ -243,9 +241,9 @@ class ReviewCard extends StatelessWidget {
             Row(
               children: <Widget>[
                 if (review.canReply && onReply != null)
-                  action(LucideIcons.reply, l10n.reviewReply, onReply!),
+                  action(AppIcons.reply, l10n.reviewReply, onReply!),
                 if (!review.mine && onReport != null)
-                  action(LucideIcons.flag, l10n.reviewReport, onReport!),
+                  action(AppIcons.flag, l10n.reviewReport, onReport!),
               ],
             ),
         ],

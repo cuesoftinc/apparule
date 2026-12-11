@@ -6,7 +6,7 @@
 // every width.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Camera, Shirt } from "lucide-react";
+import { Camera, Shirt } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import {
   AppPage,
@@ -69,7 +69,7 @@ function Details({ profile }: { profile: ModelProfile }) {
   return (
     <div
       data-testid="model-details"
-      className="flex flex-col gap-4 px-4 pb-4 md:px-0"
+      className="flex flex-col gap-4 px-page pb-4 md:px-0"
     >
       {profile.bio ? (
         <p className="max-w-[560px] text-body text-text">{profile.bio}</p>
@@ -98,7 +98,7 @@ export function ModelProfileSkeleton() {
   return (
     <div data-testid="model-profile-skeleton" aria-hidden>
       <ProfileHeaderSkeleton />
-      <div className="flex flex-col gap-3 px-4 pb-4 md:px-0">
+      <div className="flex flex-col gap-3 px-page pb-4 md:px-0">
         <SkeletonBlock className="h-3.5 w-80 max-w-full rounded-pill" />
         <SkeletonBlock className="h-10 w-full max-w-[560px] rounded-card" />
       </div>

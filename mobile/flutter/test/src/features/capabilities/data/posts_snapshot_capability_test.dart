@@ -90,6 +90,7 @@ void main() {
         Capability.buyPromotion,
         Capability.tryOnRender,
         Capability.bodyViews,
+        Capability.pressBuyers,
       };
       for (final capability in Capability.values) {
         expect(

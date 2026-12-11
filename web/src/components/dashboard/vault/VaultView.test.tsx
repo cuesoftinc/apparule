@@ -391,8 +391,30 @@ describe("VaultView manual entry", () => {
     expect(screen.getByTestId("manual-shoulder")).toHaveValue("15.0");
     fireEvent.click(screen.getByTestId("manual-save"));
     await waitFor(() => expect(state.addManualSession).toHaveBeenCalled());
+    expect(state.addManualSession).toHaveBeenCalledWith(expect.any(Array), {
+      heightCm: 167.6,
+      weightKg: null,
+    });
     expect(await screen.findByText("Saved to your vault")).toBeInTheDocument();
     expect(localStorage.getItem("apparule.height_cm")).not.toBeNull();
+  });
+
+  it("a tape entry with a height builds the body panel without photos (R130)", () => {
+    localStorage.clear();
+    const typed: MeasurementSession = {
+      ...old,
+      id: "typed",
+      input_height_cm: 172.7,
+      measurements: [
+        row("typed", "waist", 70, null),
+        row("typed", "bust", 90, null),
+      ],
+      created_at: daysAgo(1),
+    };
+    useVaultMock.mockReturnValue(vaultState({ sessions: [typed] }));
+    renderView();
+    expect(screen.getByTestId("height-stat")).toHaveTextContent("5 ft 8 in");
+    expect(screen.queryByText(/Photos/)).toBeNull();
   });
 });
 

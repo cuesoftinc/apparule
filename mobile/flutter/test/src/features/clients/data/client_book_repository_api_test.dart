@@ -165,6 +165,27 @@ void main() {
     });
 
     test(
+      'sends the height and weight typed beside the values (R130)',
+      () async {
+        reply = <String, Object?>{};
+        await repository.addManualSession(
+          'c-1',
+          <String, double>{'waist': 70},
+          heightCm: 172,
+          weightKg: 70.5,
+        );
+        expect(jsonDecode(adapter.requests.single.body), <String, Object?>{
+          'method': 'manual',
+          'measurements': <Object?>[
+            <String, Object?>{'name': 'waist', 'value_cm': 70.0},
+          ],
+          'input_height_cm': 172.0,
+          'input_weight_kg': 70.5,
+        });
+      },
+    );
+
+    test(
       "another designer's client is not found; a refusal is typed",
       () async {
         status = 404;

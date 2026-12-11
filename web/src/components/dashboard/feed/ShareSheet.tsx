@@ -12,7 +12,13 @@ import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { uuid } from "@/lib/uuid";
 import clsx from "clsx";
-import { Check, Link2, Ruler, Search, SlidersHorizontal } from "lucide-react";
+import {
+  Check,
+  Link2,
+  Ruler,
+  Search,
+  SlidersHorizontal,
+} from "@/components/icons";
 import { useMemo, useState } from "react";
 import type { Post, Recipient } from "@/models";
 import { Button } from "@/components/ui/Button";

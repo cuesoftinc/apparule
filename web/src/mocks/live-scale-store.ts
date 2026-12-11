@@ -10,6 +10,7 @@ import type {
 } from "@/models/entities/live";
 import { MockApiError } from "./http";
 import { getLiveStore } from "./live-store";
+import { getTradeStore } from "./trade-store";
 
 const KEY = Symbol.for("apparule.mock-live-scale-store");
 
@@ -130,14 +131,16 @@ export class LiveScaleStore {
   /** A ticketed room admits the host and ticket holders; nobody else. */
   admit(viewer: string, stream: LiveStream) {
     const r = this.room(stream.id);
+    const eventId = stream.event_id ?? "event-ade-aso-oke-night";
     if (
       r.access === "ticketed" &&
       viewer !== stream.host.username &&
-      !r.tickets.has(viewer)
+      !r.tickets.has(viewer) &&
+      !getTradeStore().pressAdmitted(viewer, eventId)
     ) {
       throw new MockApiError("forbidden", "This show needs a ticket", 403, {
         reason: "ticket_required",
-        event_id: stream.event_id ?? "event-ade-aso-oke-night",
+        event_id: eventId,
       });
     }
   }

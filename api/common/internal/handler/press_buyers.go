@@ -238,3 +238,18 @@ func (h *Handlers) CloseInquiry(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.CloseInquiry(r.Context(), principal(r), r.PathValue("id"))
 	h.respond(w, r, http.StatusOK, out, err)
 }
+
+func (h *Handlers) PressLiveAccess(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.PressLiveAccess(r.Context(), principal(r), r.PathValue("id"))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) KitDownloads(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.KitDownloads(r.Context(), principal(r), r.PathValue("id"))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) KitDownload(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.KitDownload(r.Context(), principal(r), r.PathValue("id"), r.PathValue("file"))
+	h.respond(w, r, http.StatusOK, out, err)
+}

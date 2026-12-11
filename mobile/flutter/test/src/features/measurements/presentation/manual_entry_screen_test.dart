@@ -1,14 +1,20 @@
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
+import 'package:apparule/src/core/ui/weight_field.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
+import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/height_boxes.dart';
 
 /// MI-13 manual entry: the A-10 tailor templates select the field set
 /// (seeded profile = women; a null template interposes the one-time
@@ -18,6 +24,7 @@ void main() {
   Future<void> bootToManualEntry(
     WidgetTester tester, {
     ProfileRepositoryFake? profileRepository,
+    MeasurementRepository? measurementRepository,
     Size size = const Size(390, 1200),
   }) async {
     // A tall phone: the template rows + the save CTA overflow a short
@@ -33,6 +40,7 @@ void main() {
         initialSession: AuthRepositoryFake.seedSession,
       ),
       profileRepository: profileRepository,
+      measurementRepository: measurementRepository,
     );
     routerOf(tester).go(const ManualEntryRoute().location);
     await tester.pumpAndSettle();
@@ -92,6 +100,74 @@ void main() {
     expect(find.textContaining('Manual Entry'), findsWidgets);
   });
 
+  testWidgets('save waits for a height; the height and weight ride the '
+      'session (R130)', (tester) async {
+    // An empty vault: nothing to prefill the height from.
+    final repo = MeasurementRepositoryFake(bundle: _EmptyAssetBundle());
+    await bootToManualEntry(tester, measurementRepository: repo);
+
+    await tester.enterText(find.bySemanticsLabel('Shoulder value'), '21');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+
+    // A value alone is not enough: the save stays shut without a height.
+    await scrollToSave(tester);
+    await tester.tap(find.text('Save to Vault'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultScreen), findsNothing);
+    expect(await repo.vaultSessions(), isEmpty);
+
+    // Entry is feet and inches by default; weight follows in pounds.
+    await tester.scrollUntilVisible(
+      heightBox('Height, feet'),
+      -120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await enterHeight(tester, feet: '5', inches: '8');
+    await tester.enterText(weightBox(), '150');
+    await tester.pump();
+
+    await scrollToSave(tester);
+    await tester.tap(find.text('Save to Vault'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VaultScreen), findsOneWidget);
+    final saved = (await repo.vaultSessions()).first;
+    expect(saved.isManual, isTrue);
+    expect(saved.inputHeightCm, 172.7);
+    expect(saved.inputWeightKg, 68.0);
+  });
+
+  testWidgets('the weight is optional; the height alone saves', (
+    tester,
+  ) async {
+    final repo = MeasurementRepositoryFake(bundle: _EmptyAssetBundle());
+    await bootToManualEntry(tester, measurementRepository: repo);
+
+    await tester.enterText(find.bySemanticsLabel('Shoulder value'), '21');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await enterHeight(tester, feet: '5', inches: '8');
+
+    await scrollToSave(tester);
+    await tester.tap(find.text('Save to Vault'));
+    await tester.pumpAndSettle();
+
+    final saved = (await repo.vaultSessions()).first;
+    expect(saved.inputHeightCm, 172.7);
+    expect(saved.inputWeightKg, isNull);
+  });
+
+  testWidgets('the height starts from the last one in the vault', (
+    tester,
+  ) async {
+    final repo = MeasurementRepositoryFake();
+    await bootToManualEntry(tester, measurementRepository: repo);
+
+    final last = await repo.lastInputHeightCm();
+    expect(last, isNotNull);
+    expect(heightBoxText(tester, 'Height, feet'), isNotEmpty);
+  });
+
   testWidgets('out-of-range values prompt a double-check, never a block', (
     tester,
   ) async {
@@ -142,6 +218,12 @@ void main() {
 
 }
 
+/// The weight box of the form.
+Finder weightBox() => find.descendant(
+  of: find.byType(WeightField),
+  matching: find.byType(TextField),
+);
+
 /// The seeded profile minus its template — reaches the A-10 chooser
 /// (assets/seed/dev/me.json carries `"measurement_template": "women"`).
 class _NoTemplateProfileFake extends ProfileRepositoryFake {
@@ -157,5 +239,12 @@ class _NoTemplateProfileFake extends ProfileRepositoryFake {
   Future<Profile> setMeasurementTemplate(MeasurementTemplate template) async {
     _template = template;
     return (await me())!;
+  }
+}
+
+class _EmptyAssetBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async {
+    throw FlutterError('Unable to load asset: $key');
   }
 }

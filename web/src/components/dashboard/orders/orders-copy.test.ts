@@ -122,7 +122,7 @@ describe("orders copy (Figma Web 06)", () => {
         /opened a dispute.*frozen/,
       );
       expect(settlementNote(paid({ chargeback: "lost" }), "designer")).toMatch(
-        /customer's favour/,
+        /customer’s favour/,
       );
       expect(settlementNote(paid({ chargeback: "won" }), "designer")).toMatch(
         /payment stands/,

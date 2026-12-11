@@ -3,8 +3,8 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/role_badge.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +21,9 @@ class LiveCommentRow extends StatelessWidget {
     required this.text,
     this.kind = LiveCommentKind.comment,
     this.hostLabel,
+    this.pressVerified = false,
+    this.buyerVerified = false,
+    this.onPressVerified,
     super.key,
   });
 
@@ -29,6 +32,13 @@ class LiveCommentRow extends StatelessWidget {
   final String text;
   final LiveCommentKind kind;
   final String? hostLabel;
+
+  /// The commenter is verified press or a verified buyer: a mark by the name.
+  final bool pressVerified;
+  final bool buyerVerified;
+
+  /// Opens the commenter's press profile from the press mark.
+  final VoidCallback? onPressVerified;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +65,14 @@ class LiveCommentRow extends StatelessWidget {
                         style: type.label.copyWith(color: colors.textOnMedia),
                       ),
                     ),
+                    if (pressVerified || buyerVerified) ...<Widget>[
+                      const SizedBox(width: AppSpaceTokens.s6),
+                      RoleVerifiedMarks(
+                        pressVerified: pressVerified,
+                        buyerVerified: buyerVerified,
+                        onPressedPress: onPressVerified,
+                      ),
+                    ],
                     if (kind == LiveCommentKind.host) ...<Widget>[
                       const SizedBox(width: AppSpaceTokens.s6),
                       Container(
@@ -84,95 +102,6 @@ class LiveCommentRow extends StatelessWidget {
                   style: type.body.copyWith(color: colors.textOnMedia),
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// LiveComposer — the Figma `Live Composer` (282:1766): the outlined
-/// comment field with a heart and a send. Disabled when comments are off
-/// or the viewer is restricted.
-class LiveComposer extends StatelessWidget {
-  const LiveComposer({
-    required this.controller,
-    required this.onSend,
-    required this.onHeart,
-    this.enabled = true,
-    this.hint,
-    super.key,
-  });
-
-  final TextEditingController controller;
-  final ValueChanged<String> onSend;
-  final VoidCallback? onHeart;
-  final bool enabled;
-  final String? hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return SizedBox(
-      height: 44,
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              alignment: AlignmentDirectional.centerStart,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(context.appRadii.full),
-                border: Border.all(color: colors.textOnMediaSoft),
-              ),
-              child: TextField(
-                controller: controller,
-                enabled: enabled,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (value) {
-                  if (value.trim().isNotEmpty) onSend(value.trim());
-                },
-                style: type.body.copyWith(color: colors.textOnMedia),
-                cursorColor: colors.textOnMedia,
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  hintText: hint ?? context.l10n.liveViewerComment,
-                  hintStyle: type.body.copyWith(color: colors.textOnMediaSoft),
-                ),
-              ),
-            ),
-          ),
-          AppTapArea(
-            onPressed: enabled ? onHeart : null,
-            radius: BorderRadius.circular(context.appRadii.full),
-            semanticLabel: context.l10n.liveViewerHeart,
-            builder: (context, state) => SizedBox.square(
-              dimension: 44,
-              child: Icon(AppIcons.heart, size: 24, color: colors.textOnMedia),
-            ),
-          ),
-          AppTapArea(
-            onPressed: enabled
-                ? () {
-                    final value = controller.text.trim();
-                    if (value.isNotEmpty) onSend(value);
-                  }
-                : null,
-            radius: BorderRadius.circular(context.appRadii.full),
-            semanticLabel: context.l10n.sendToSend,
-            builder: (context, state) => SizedBox.square(
-              dimension: 44,
-              child: Icon(
-                AppIcons.messages,
-                size: 24,
-                color: colors.textOnMedia,
-              ),
             ),
           ),
         ],

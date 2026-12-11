@@ -220,11 +220,13 @@ describe("ReelCommentsPanel", () => {
     expect(screen.queryByRole("group", { name: "Quick reactions" })).toBeNull();
   });
 
-  it("Send is off until there is text, and the field stops at 500 characters", async () => {
+  it("Send waits for text, and the field stops at 500 characters", async () => {
     comments.mockResolvedValue({ items: [], next_cursor: null });
     setup();
     await screen.findByText("No comments yet");
-    expect(screen.getByRole("button", { name: "Post comment" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Post comment" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Add a comment"), "hi");
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeEnabled();
     expect(screen.getByLabelText("Add a comment")).toHaveAttribute(
       "maxlength",
       "500",

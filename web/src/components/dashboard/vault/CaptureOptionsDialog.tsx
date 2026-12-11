@@ -8,8 +8,8 @@ import {
   ImageUp,
   Info,
   Ruler,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { useCapability } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { VaultDialog } from "./VaultDialog";
@@ -23,7 +23,7 @@ const OPTIONS: {
   mode: CaptureMode;
   title: string;
   detail: string;
-  icon: LucideIcon;
+  icon: IconComponent;
 }[] = [
   {
     mode: "photo-upload",
@@ -66,7 +66,7 @@ export function CaptureOptionsDialog({
         <div
           role="status"
           data-testid="capture-uploads-unavailable"
-          className="mx-4 mt-3 flex flex-col gap-1 rounded-card bg-border/30 px-4 py-3"
+          className="mx-4 mt-3 flex flex-col gap-1 rounded-card bg-border/30 px-page py-3"
         >
           <span className="text-body font-semibold text-text">
             {CAPABILITY_COPY.uploads_images.title}
@@ -76,7 +76,7 @@ export function CaptureOptionsDialog({
           </span>
         </div>
       )}
-      <ul className="flex flex-col px-4 py-2">
+      <ul className="flex flex-col px-page py-2">
         {options.map((option) => (
           <li key={option.mode}>
             <Pressable

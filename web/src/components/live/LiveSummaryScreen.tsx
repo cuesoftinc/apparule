@@ -5,7 +5,7 @@
 // or Discard.
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { useToasts } from "@/components/dashboard/toast-context";

@@ -6,11 +6,11 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/chat_thread_view.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -40,7 +40,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Chat: the Figma `Chat` frames. The header with the person (or group),
@@ -485,7 +484,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final thread = _thread;
     return Scaffold(
       backgroundColor: widget.ground ?? colors.bgSurface,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: <Widget>[
             _header(context, thread),
@@ -511,7 +512,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                       child: SingleChildScrollView(
                         child: StateMessage(
                           kind: StateMessageKind.error,
-                          icon: LucideIcons.circleAlert,
+                          icon: AppIcons.alertCircle,
                           title:
                               !context.windowClass.isCompact &&
                                   _listed()?.kind == ConversationKind.request
@@ -740,8 +741,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         _restriction != null && !order && !request && thread.canSend;
     final attachedLook = ref.watch(attachedLookProvider)[widget.id];
     final composerState = thread.canSend && !restricted
-        ? ChatComposerState.empty
-        : ChatComposerState.disabled;
+        ? AppComposerState.empty
+        : AppComposerState.disabled;
     if (request) {
       return Column(
         children: <Widget>[
@@ -759,16 +760,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               showDates: false,
             ),
           ),
-          RequestBanner(
-            title: summary.title,
-            image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
-            subtitle: l10n.chatRequestNote,
-            held: l10n.chatRequestHeld,
-            note: l10n.chatRequestDecline,
-            acceptLabel: l10n.chatRequestAccept,
-            declineLabel: l10n.chatRequestDeclineAction,
-            onAccept: () => unawaited(_accept()),
-            onDecline: () => unawaited(_decline()),
+          SafeArea(
+            top: false,
+            child: RequestBanner(
+              title: summary.title,
+              image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
+              subtitle: l10n.chatRequestNote,
+              held: l10n.chatRequestHeld,
+              note: l10n.chatRequestDecline,
+              acceptLabel: l10n.chatRequestAccept,
+              declineLabel: l10n.chatRequestDeclineAction,
+              onAccept: () => unawaited(_accept()),
+              onDecline: () => unawaited(_decline()),
+            ),
           ),
         ],
       );
@@ -802,7 +806,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ui.MessageDelivery.read: l10n.chatDelivered,
       },
       onLongPress: (id) => unawaited(_longPress(context, thread, all, id)),
-      ground: widget.ground,
       composerState: composerState,
       typing: _typing,
       composerHint: l10n.chatComposerHint,
@@ -831,7 +834,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ? AppBannerRow(
               title: l10n.chatLoadFailedTitle,
               message: l10n.chatLoadFailedBody,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               tone: BannerTone.error,
             )
           : null,

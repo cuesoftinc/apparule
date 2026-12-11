@@ -7,7 +7,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, ImageOff } from "lucide-react";
+import { ChevronRight, ImageOff } from "@/components/icons";
 import type { AdCampaign } from "@/models/entities/ads";
 import { AdsStatusBadge } from "./AdsStatusBadge";
 import { SELECTED_ROW } from "@/components/ui/selected-row";

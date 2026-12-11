@@ -6,7 +6,7 @@
 // policy). Tap → history sheet (wired by the vault view).
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
-import { Camera, Pencil } from "lucide-react";
+import { Camera, Pencil } from "@/components/icons";
 import { formatAgoPhrase, formatCm } from "@/lib/format";
 import { humanizeMeasureName } from "./ManualMeasureRow";
 import type { MeasureUnit } from "./Input";

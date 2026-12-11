@@ -17,8 +17,8 @@ import {
   Clock,
   ShieldCheck,
   X,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import type { Notification } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
@@ -27,7 +27,7 @@ import { IconButton } from "./IconButton";
 import { useT } from "@/i18n/I18nProvider";
 
 /** The trailing icon of a parent approval notice. */
-const NOTICE_ICON: Partial<Record<Notification["kind"], LucideIcon>> = {
+const NOTICE_ICON: Partial<Record<Notification["kind"], IconComponent>> = {
   parent_consent_approved: ShieldCheck,
   parent_consent_declined: CircleAlert,
   parent_consent_expired: Clock,
@@ -70,7 +70,7 @@ export function NotificationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "relative flex w-full items-center gap-3 rounded-card px-4 py-3",
+        "relative flex w-full items-center gap-3 rounded-card px-page py-3",
         selected && "bg-accent-tint",
         onOpen &&
           "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
@@ -101,7 +101,7 @@ export function NotificationRow({
           aria-label={t("Clear notification")}
           onClick={onDismiss}
         >
-          <X size={20} strokeWidth={1.5} aria-hidden />
+          <X size={20} aria-hidden />
         </IconButton>
       ) : null}
     </div>
@@ -164,7 +164,6 @@ function RowBody({
       {thumb && NoticeIcon ? (
         <NoticeIcon
           size={24}
-          strokeWidth={1.5}
           aria-hidden
           data-testid="notice-icon"
           className="shrink-0 text-text-2"

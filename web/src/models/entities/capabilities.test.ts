@@ -6,7 +6,7 @@ import {
 } from "./capabilities";
 
 describe("readCapabilities", () => {
-  it("reads the six booleans the server reports", () => {
+  it("reads the seven booleans the server reports", () => {
     expect(
       readCapabilities({
         uploads_images: true,
@@ -15,6 +15,7 @@ describe("readCapabilities", () => {
         live: false,
         ads_media: true,
         realtime: false,
+        press_buyers: true,
       }),
     ).toEqual({
       uploads_images: true,
@@ -23,13 +24,35 @@ describe("readCapabilities", () => {
       live: false,
       ads_media: true,
       realtime: false,
+      press_buyers: true,
     });
   });
 
-  it("reads everything as on when nothing usable came back", () => {
+  it("reads everything as on, except press and buyer accounts, when nothing usable came back", () => {
     for (const body of [null, undefined, {}, "x", []]) {
-      expect(readCapabilities(body)).toEqual(ALL_CAPABILITIES);
+      expect(readCapabilities(body)).toEqual({
+        ...ALL_CAPABILITIES,
+        press_buyers: false,
+      });
     }
+  });
+
+  it("reads press and buyer accounts as off when an older server omits the key", () => {
+    const older = {
+      uploads_images: true,
+      uploads_video: true,
+      reels: true,
+      live: true,
+      ads_media: true,
+      realtime: true,
+    };
+    expect(readCapabilities(older).press_buyers).toBe(false);
+    expect(
+      readCapabilities({ ...older, press_buyers: "yes" }).press_buyers,
+    ).toBe(false);
+    expect(
+      readCapabilities({ ...older, press_buyers: true }).press_buyers,
+    ).toBe(true);
   });
 
   it("turns off only a part the server says is false", () => {

@@ -86,5 +86,3 @@ def test_the_capture_nudity_cut_is_lower_and_never_weaker():
     nsfw = siglip.scores_of(clean, siglip.FLAG_FALCONSAI)
     assert rules.judge_item(0, "image", [nsfw], ("safety",), POLICY, capture=True).outcome == "refused_unsafe"
     assert siglip.CAPTURE_NUDITY_MARGIN < siglip.FLAG_MARGIN["nudity_sexual"]
-
-

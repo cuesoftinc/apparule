@@ -205,8 +205,6 @@ void main() {
       expect((await _storedPreferences())['onboarding_seen'], isTrue);
     });
 
-    for (final mode in <String>['light', 'dark']) {
-    }
   });
 
   group('OnboardingScreen', () {
@@ -345,6 +343,50 @@ void main() {
     for (final brightness in Brightness.values) {
     }
 
+    testWidgets(
+      'iOS: 48 px md-radius button, full-width picture, 224 px copy',
+      (tester) async {
+        await pump(tester);
+        final next = find.widgetWithText(Button, 'Next');
+        final size = tester.getSize(next);
+        expect(size.height, 48);
+        expect(size.width, _iosPhone.width - 40);
+        expect(
+          _buttonDecoration(tester).borderRadius,
+          BorderRadius.circular(12),
+        );
+        // 34 px under the button, 12 above, 16 of dots with 8 above them.
+        expect(tester.getRect(next).bottom, _iosPhone.height - 34);
+        final pageView = tester.getRect(find.byType(PageView));
+        expect(pageView.top, 48);
+        expect(
+          pageView.bottom,
+          tester.getRect(find.byType(AppPageDots)).top - 8,
+        );
+        _expectCopyBelowPicture(tester);
+        final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
+        expect(skip.height, 48);
+        expect(skip.right, _iosPhone.width - 12);
+      },
+    );
+
+    testWidgets('Android: 48 px pill button, full-width picture, 224 px copy', (
+      tester,
+    ) async {
+      await pump(tester, size: _androidPhone, platform: AppPlatform.android);
+      final next = find.widgetWithText(Button, 'Next');
+      expect(tester.getSize(next).height, 48);
+      expect(
+        _buttonDecoration(tester).borderRadius,
+        BorderRadius.circular(100),
+      );
+      expect(tester.getRect(next).bottom, _androidPhone.height - 34);
+      _expectCopyBelowPicture(tester);
+      final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
+      expect(skip.height, 48);
+      expect(skip.right, _androidPhone.width - 12);
+    });
+
     for (final platform in <AppPlatform>[
       AppPlatform.ios,
       AppPlatform.android,
@@ -362,12 +404,12 @@ void main() {
   });
 }
 
-/// The copy starts 20 px under the picture and fills at least the 224 px
+/// The copy starts 24 px under the picture and fills at least the 224 px
 /// Figma block down to the page dots.
 void _expectCopyBelowPicture(WidgetTester tester) {
   final picture = tester.getRect(find.byType(Image));
   final eyebrow = tester.getTopLeft(find.text(_pages[0].eyebrow)).dy;
-  expect(eyebrow, picture.bottom + 20);
+  expect(eyebrow, picture.bottom + 24);
   expect(
     tester.getRect(find.byType(PageView)).bottom - picture.bottom,
     greaterThanOrEqualTo(224),

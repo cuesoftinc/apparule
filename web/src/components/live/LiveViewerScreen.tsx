@@ -17,7 +17,7 @@ import {
   Send,
   Shirt,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -37,6 +37,7 @@ import { formatClock, formatDay } from "./live-format";
 import { ViewerCount } from "./live-parts";
 import { LiveBadge } from "@/components/ui/StoryRing";
 import { LoadNotice, LiveLookCard, LookRail, TicketGate } from "./LiveScale";
+import { PressAccessPanel } from "./PressAccessPanel";
 import { StatePage } from "./live-page";
 import {
   REACTIONS,
@@ -382,10 +383,10 @@ function LiveRoom({
                 value={text}
                 maxLength={200}
                 onChange={(e) => setText(e.target.value)}
-                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft px-4 transition-colors duration-120 ease-standard focus-visible:border-on-media motion-reduce:transition-none"
+                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft px-page transition-colors duration-120 ease-standard focus-visible:border-on-media motion-reduce:transition-none"
               />
             ) : (
-              <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
+              <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-page text-body text-on-media-soft">
                 {stream.comments_enabled
                   ? chat === "closed"
                     ? tNow("Chat is closed in this full room")
@@ -561,7 +562,9 @@ export function LiveViewerScreen({ id }: { id: string }) {
         title={stream?.title ?? tNow("This show")}
         eventId={state.ticketEventId ?? null}
         back={BACK}
-      />
+      >
+        <PressAccessPanel liveId={id} onApproved={retry} />
+      </TicketGate>
     );
   }
   if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;

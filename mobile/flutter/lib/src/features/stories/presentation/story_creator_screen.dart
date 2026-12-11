@@ -20,6 +20,7 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -43,7 +44,6 @@ import 'package:apparule/src/features/stories/presentation/story_providers.dart'
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum _Stage { capture, edit, posting }
@@ -413,7 +413,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               final denied = _camera == _CameraState.denied;
               final message = StateMessage(
                 kind: denied ? StateMessageKind.empty : StateMessageKind.error,
-                icon: denied ? LucideIcons.camera : LucideIcons.circleAlert,
+                icon: denied ? AppIcons.camera : AppIcons.alertCircle,
                 title: denied
                     ? l10n.storyCameraDeniedTitle
                     : l10n.storyCameraErrorTitle,
@@ -718,7 +718,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                             maxWidth: layout.card.width - 32,
                             child: StateMessage(
                               kind: StateMessageKind.error,
-                              icon: LucideIcons.circleAlert,
+                              icon: AppIcons.alertCircle,
                               title: l10n.storyPhotoErrorTitle,
                               body: l10n.storyPhotoErrorBody,
                               actionLabel: l10n.homeTryAgain,
@@ -758,7 +758,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                     child: Center(
                       child: StateMessage(
                         kind: StateMessageKind.error,
-                        icon: LucideIcons.circleAlert,
+                        icon: AppIcons.alertCircle,
                         title: l10n.storyPhotoErrorTitle,
                         body: l10n.storyPhotoErrorBody,
                         actionLabel: l10n.homeTryAgain,
@@ -1183,7 +1183,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     if (_post == _PostState.gone) {
       final gone = StateMessage(
         kind: StateMessageKind.empty,
-        icon: LucideIcons.lock,
+        icon: AppIcons.lock,
         title: l10n.storyPostingGoneTitle,
         body: _limitHit
             ? l10n.storyPostingLimitBody
@@ -1278,29 +1278,34 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       backLabel: l10n.storyBackLabel,
       onBack: () => setState(_backToEdit),
       actions: <Widget>[action],
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s40,
-          AppSpaceTokens.s16,
-          0,
-        ),
-        child: Column(
-          children: <Widget>[
-            Center(
-              child: AppPhoto(
-                image: image,
-                width: 118,
-                height: 148,
-                radius: context.appRadii.sm,
-                child: clipOnly ? ClipPreview(path: _path!) : null,
-              ),
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s40,
+              AppSpaceTokens.s16,
+              0,
             ),
-            const SizedBox(height: AppSpaceTokens.s24),
-            card,
-            const SizedBox(height: AppSpaceTokens.s16),
-            note(TextAlign.center),
-          ],
+          ),
+          child: Column(
+            children: <Widget>[
+              Center(
+                child: AppPhoto(
+                  image: image,
+                  width: 118,
+                  height: 148,
+                  radius: context.appRadii.sm,
+                  child: clipOnly ? ClipPreview(path: _path!) : null,
+                ),
+              ),
+              const SizedBox(height: AppSpaceTokens.s24),
+              card,
+              const SizedBox(height: AppSpaceTokens.s16),
+              note(TextAlign.center),
+            ],
+          ),
         ),
       ),
     );

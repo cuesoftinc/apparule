@@ -5,9 +5,9 @@
 // 44px target with hover, pressed and focus states; a sponsored post carries
 // no Repost control (api.md, D77).
 import { Pressable } from "./Pressable";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { Heart, MessageCircle, Repeat2, Send } from "lucide-react";
+import { Heart, MessageCircle, Repeat2, Send } from "@/components/icons";
 import { HangerIcon } from "@/components/icons/HangerIcon";
 import { formatCount } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
@@ -84,6 +84,17 @@ export function ActionRow({
   const t = useT();
   const [likeBurst, setLikeBurst] = useState(false);
   const [saveDip, setSaveDip] = useState(false);
+  const dipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const burstTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(
+    () => () => {
+      clearTimeout(dipTimer.current);
+      clearTimeout(burstTimer.current);
+    },
+    [],
+  );
 
   return (
     <div
@@ -98,15 +109,17 @@ export function ActionRow({
         onClick={() => {
           if (!liked) {
             setLikeBurst(true);
-            setTimeout(() => setLikeBurst(false), 240);
+            clearTimeout(burstTimer.current);
+            burstTimer.current = setTimeout(() => setLikeBurst(false), 240);
           }
           onToggleLike();
         }}
       >
         <Heart
           size={24}
+          filled={liked}
           className={clsx(
-            liked ? "fill-like text-like" : "text-text",
+            liked ? "text-like" : "text-text",
             likeBurst &&
               "animate-[like-burst_240ms_var(--ap-ease-standard)] motion-reduce:animate-none",
           )}
@@ -139,7 +152,8 @@ export function ActionRow({
         pressed={saved}
         onClick={() => {
           setSaveDip(true);
-          setTimeout(() => setSaveDip(false), 200);
+          clearTimeout(dipTimer.current);
+          dipTimer.current = setTimeout(() => setSaveDip(false), 200);
           onToggleSave();
         }}
       >
