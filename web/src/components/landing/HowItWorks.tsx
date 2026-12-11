@@ -1,3 +1,4 @@
+// ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import clsx from "clsx";
 import { HOW_PHONES } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
