@@ -425,7 +425,7 @@ class AppHeaderAction extends StatelessWidget {
       builder: (context, state) => appDim(
         state,
         SizedBox(
-          height: 40,
+          height: 44,
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
