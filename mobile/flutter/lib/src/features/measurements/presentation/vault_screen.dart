@@ -230,7 +230,6 @@ Future<void> showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
   return Sheet.show<void>(
     context,
     title: l10n.vaultRetakeSheetTitle,
-    bodyPadding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
     child: Builder(
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,

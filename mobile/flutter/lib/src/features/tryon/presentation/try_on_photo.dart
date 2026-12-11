@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -282,7 +281,6 @@ Future<bool> showTryOnConsentSheet(
   final allowed = await Sheet.show<bool>(
     context,
     title: context.l10n.tryOnConsentTitle,
-    bodyPadding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
     child: _ConsentBody(portrait: portrait),
   );
   return allowed ?? false;
@@ -333,7 +331,6 @@ Future<bool> showTryOnDeleteSheet(
   final confirmed = await Sheet.show<bool>(
     context,
     title: context.l10n.tryOnDeletePicture,
-    bodyPadding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
     child: _DeleteBody(portrait: portrait),
   );
   return confirmed ?? false;

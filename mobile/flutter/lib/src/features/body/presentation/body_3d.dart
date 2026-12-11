@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -95,7 +94,6 @@ class BodyLookRow extends ConsumerWidget {
         Sheet.show<void>(
           context,
           title: l10n.bodyLookSheetTitle,
-          bodyPadding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
           child: Consumer(
             builder: (context, ref, _) => BodyLookPicker(
               look: ref.watch(body3dProvider).value?.look ?? look,
