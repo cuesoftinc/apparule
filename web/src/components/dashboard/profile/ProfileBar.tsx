@@ -11,6 +11,7 @@
 import clsx from "clsx";
 import { ChevronDown, ChevronLeft, Ellipsis, Plus } from "@/components/icons";
 import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
+import { BLEED_GUTTER } from "@/components/dashboard/page-scaffold";
 import { IconButton } from "@/components/ui/IconButton";
 import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { useT } from "@/i18n/I18nProvider";
@@ -38,7 +39,9 @@ export function ProfileBar({
       data-page-header=""
       className={clsx(
         PHONE_TOP_BAR,
-        "flex h-top-bar shrink-0 items-center justify-between px-3 md:h-auto md:min-h-10 md:justify-start md:gap-3 md:p-0",
+        "flex h-top-bar shrink-0 items-center justify-between px-3 md:h-auto md:min-h-10 md:justify-start md:gap-3 md:py-0",
+        BLEED_GUTTER,
+        "lg:px-0",
       )}
     >
       <div

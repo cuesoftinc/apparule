@@ -8,6 +8,7 @@
 // Render-only over usePublicProfile and useProfileTiles.
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import clsx from "clsx";
 import {
   Ban,
   Bell,
@@ -38,7 +39,11 @@ import {
   type ProfileAction,
 } from "@/components/ui/ProfileHeader";
 import { ProfileTabs } from "@/components/ui/ProfileTabs";
-import { AppPage, PageState } from "@/components/dashboard/page-scaffold";
+import {
+  AppPage,
+  BLEED_GUTTER,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
 import { PostDialog } from "../post/PostDialog";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import { useShellChrome } from "../shell-chrome";
@@ -127,15 +132,22 @@ export function ProfileView({ username }: { username: string }) {
 
   async function shareProfile() {
     const url = `${window.location.origin}/dashboard/${username}`;
-    try {
-      if (typeof navigator.share === "function") {
+    if (typeof navigator.share === "function") {
+      try {
         await navigator.share({ url });
         return;
+      } catch (reason) {
+        // a dismissed share sheet is not an error
+        if (reason instanceof DOMException && reason.name === "AbortError") {
+          return;
+        }
       }
+    }
+    try {
       await copyText(url);
-      showToast({ message: N_("Link copied") });
+      showToast({ kind: "success", message: N_("Link copied") });
     } catch {
-      // a dismissed share sheet is not an error
+      showToast({ kind: "error", message: N_("Couldn't copy the link") });
     }
   }
 
@@ -255,9 +267,10 @@ export function ProfileView({ username }: { username: string }) {
       ];
 
   // The desktop page scaffold: from 744 the profile uses the content column
-  // (the header beside a 120 px avatar, the tile grid across the width).
+  // (the header beside a 120 px avatar); the tabs and tile grid bleed to the
+  // screen edge on iPad as on the phone.
   const shell = (children: React.ReactNode) => (
-    <AppPage>
+    <AppPage bleed>
       <ProfileBar
         handle={username}
         own={self}
@@ -403,26 +416,28 @@ export function ProfileView({ username }: { username: string }) {
     <>
       {shell(
         <>
-          <div className="flex flex-col md:mt-6">{header}</div>
-          {profile?.kind === "designer" ? (
-            <ReviewsLink
-              scope={{ kind: "designer", username }}
-              designerName={profile.designer.username}
-              className="mx-4 mb-1 w-fit"
-            />
-          ) : null}
-          {self ? <PausedBanner className="mx-4 mt-3" /> : null}
-          {self ? <UnderReviewBanner items={held} /> : null}
-          {self ? (
-            profile ? (
-              <YouShortcuts
-                designer={Boolean(designer)}
-                onSaved={() => setTab("looks")}
+          <div className={clsx("flex flex-col", BLEED_GUTTER)}>
+            <div className="flex flex-col md:mt-6">{header}</div>
+            {profile?.kind === "designer" ? (
+              <ReviewsLink
+                scope={{ kind: "designer", username }}
+                designerName={profile.designer.username}
+                className="mx-2 mb-1 w-fit md:-mx-3"
               />
-            ) : (
-              <YouShortcutsSkeleton />
-            )
-          ) : null}
+            ) : null}
+            {self ? <PausedBanner className="mx-4 mt-3 md:mx-0" /> : null}
+            {self ? <UnderReviewBanner items={held} /> : null}
+            {self ? (
+              profile ? (
+                <YouShortcuts
+                  designer={Boolean(designer)}
+                  onSaved={() => setTab("looks")}
+                />
+              ) : (
+                <YouShortcutsSkeleton />
+              )
+            ) : null}
+          </div>
           <ProfileTabs
             selected={tab}
             onSelect={setTab}

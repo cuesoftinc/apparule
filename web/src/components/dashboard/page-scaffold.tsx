@@ -37,7 +37,7 @@ import { ChevronLeft } from "@/components/icons";
 const BleedContext = createContext(false);
 
 /** Gutter the header and toolbar keep on a page whose body bleeds at md. */
-const BLEED_GUTTER = "max-lg:md:px-8";
+export const BLEED_GUTTER = "max-lg:md:px-8";
 
 export function AppPage({
   children,

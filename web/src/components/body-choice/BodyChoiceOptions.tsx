@@ -32,7 +32,7 @@ export function BodyChoiceOptions({
     },
     {
       value: "neutral",
-      title: t("bodyChoiceNeutral"),
+      title: t("Unisex"),
       detail: t("bodyChoiceNeutralDetail"),
     },
   ];
