@@ -6,14 +6,13 @@ root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 scripts="$root/.github/scripts"
 gate="$scripts/assert-production-release.sh"
 images="$scripts/production-release-images.sh"
-confirm="$scripts/confirm-staging-digests.sh"
 record="$scripts/record-staging-digests.sh"
 verify="$scripts/verify-cloud-run-release.sh"
 export READY_WAIT_SECONDS=0
 served="$scripts/cloud-run-image-digests.sh"
 target="$scripts/assert-production-target.sh"
 web="$scripts/app-hosting-release.sh"
-for script in "$gate" "$images" "$confirm" "$record" "$verify" "$served" "$target" "$web"; do
+for script in "$gate" "$images" "$record" "$verify" "$served" "$target" "$web"; do
   [ -x "$script" ] || { echo "missing $script" >&2; exit 1; }
 done
 for tool in jq git; do command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }; done
@@ -139,9 +138,6 @@ fresh() {
   STATE=$(mktemp -d "$work/case.XXXX"); export STATE
   : >"$STATE/registry"
   : >"$STATE/raw"
-  for svc in $SERVICES_ALL; do
-    echo "docker.io/cuesoft/apparule-api-$svc:${B::12} $D" >>"$STATE/registry"
-  done
   echo "101 $B" >"$STATE/runs"
   artifact 101 "$B"
 }
@@ -193,22 +189,6 @@ check "images: a service staging recorded no digest for refuses" 1 $s "recorded 
 
 fresh; echo "uploads=$OTHER" >>"$STATE/artifact-101/staging-digests.txt"; run_images v1.2.3 "$C"; s=$?
 check "images: two recorded digests for one service refuse" 1 $s "recorded no single digest for uploads"
-
-pairs() { for svc in $SERVICES_ALL; do printf '%s ' "$svc=${1:-$D}"; done; }
-run_confirm() { env PATH="$work/bin:$PATH" "$confirm" "$B" "$@" >"$STATE/out" 2>&1; }
-# shellcheck disable=SC2046 # one argument per service
-{ fresh; run_confirm $(pairs); s=$?; }
-check "confirm: tags that still hold the digests staging ran pass" 0 $s "confirmed 9 tags"
-
-# shellcheck disable=SC2046 # one argument per service
-{ fresh; run_confirm $(pairs) "live-provider=$D"; s=$?; }
-check "confirm: live-provider is checked against the common image it runs" 0 $s "live-provider: docker.io/cuesoft/apparule-api-common"
-# shellcheck disable=SC2046 # one argument per service
-{ fresh; echo "docker.io/cuesoft/apparule-api-uploads:${B::12} $OTHER" >>"$STATE/registry"; run_confirm $(pairs); s=$?; }
-check "confirm: a tag moved after the staging run refuses" 1 $s "now resolves to $OTHER, not $D"
-# shellcheck disable=SC2046 # one argument per service
-{ fresh; grep -v apparule-api-commerce "$STATE/registry" >"$STATE/r" && mv "$STATE/r" "$STATE/registry"; run_confirm $(pairs); s=$?; }
-check "confirm: a tag that no longer resolves refuses" 1 $s "apparule-api-commerce:${B::12} no longer resolves"
 
 # A service and its newest revision; overrides as jq assignments.
 service() {

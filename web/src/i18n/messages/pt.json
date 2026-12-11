@@ -5098,5 +5098,16 @@
   "webCopyStopSharingBody": "As ligações já enviadas a {name} deixam de mostrar as medidas. Podes enviar uma nova cópia a qualquer momento.",
   "webCopyStopSharingFailed": "Não foi possível parar a partilha — tenta novamente.",
   "webCopySharingStopped": "Partilha parada",
-  "webCopyManualSharedOnly": "As tuas medidas só são partilhadas com este estilista, para esta encomenda."
+  "webCopyManualSharedOnly": "As tuas medidas só são partilhadas com este estilista, para esta encomenda.",
+  "webCameraTurnOnTitle": "Ativa a tua câmara",
+  "webCameraTurnOnBody": "Permite o acesso à câmara e ao microfone para tirar uma foto ou gravar um clipe, ou carrega um do teu dispositivo.",
+  "webCameraTurnOnAction": "Ativar Câmara",
+  "webCameraUploadAction": "Carregar do Teu Dispositivo",
+  "webCameraBlockedTitle": "O acesso à câmara está bloqueado",
+  "webCameraBlockedBody": "Clica no ícone do cadeado na barra de endereço, permite a câmara e o microfone para este site e tenta novamente.",
+  "webCameraInsecureTitle": "A câmara precisa de uma página segura",
+  "webCameraInsecureBody": "Abre esta página por https para usar a câmara, ou carrega uma foto ou um clipe do teu dispositivo.",
+  "webCameraNoticeBlocked": "O acesso à câmara está bloqueado. Clica no ícone do cadeado na barra de endereço para o permitir.",
+  "webCameraNoticeBusy": "Não foi possível abrir a câmara. Fecha as outras aplicações que a usam.",
+  "webCameraNoticeInsecure": "A câmara precisa de uma página segura. Abre esta página por https."
 }

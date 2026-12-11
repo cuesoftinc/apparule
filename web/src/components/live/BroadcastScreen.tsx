@@ -25,6 +25,7 @@ import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
 import { useHostModeration, useHostRunway } from "@/controllers/use-live-scale";
 import { useOwnLooks } from "@/controllers/use-live";
+import { CameraNotice } from "./CameraNotice";
 import { LiveColumn, ViewerCount } from "./live-parts";
 import { LiveBadge } from "@/components/ui/StoryRing";
 import { RunwayControls, RunwayNote } from "./LiveScale";
@@ -150,6 +151,11 @@ export function BroadcastScreen({ id }: { id: string }) {
                 )}
               />
             </RoomMedia>
+            <CameraNotice
+              status={camera.status}
+              onRequest={camera.request}
+              className="absolute inset-x-4 top-[140px] z-20 flex flex-col items-start gap-2 rounded-xl bg-immersive-card/95 p-3 me-14"
+            />
             <div className="absolute inset-x-4 top-4 z-20 flex items-center gap-3 md:top-[27px]">
               <LiveBadge />
               <ViewerCount count={stream.viewers} plain className="px-0" />
