@@ -298,7 +298,7 @@ export function ReelPlayer({
     <div
       data-testid="reel-player"
       data-playing={playing || undefined}
-      className="relative size-full overflow-hidden rounded-2xl bg-immersive text-on-media max-md:rounded-none"
+      className="relative size-full overflow-hidden rounded-2xl bg-immersive text-on-media max-lg:rounded-none"
     >
       <div
         key={reel.id}

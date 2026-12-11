@@ -62,7 +62,8 @@ function mockWidth(kind: "wide" | "tablet" | "phone") {
   window.matchMedia = ((query: string) => ({
     matches:
       (query.includes("max-width: 743px") && kind === "phone") ||
-      (query.includes("max-width: 959px") && kind !== "wide"),
+      (query.includes("max-width: 959px") && kind !== "wide") ||
+      (query.includes("max-width: 1023px") && kind !== "wide"),
     media: query,
     onchange: null,
     addListener: () => {},
