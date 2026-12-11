@@ -595,11 +595,16 @@ func AccountByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	return id, translate(err)
 }
 
+// SetDeviceToken gives the phone's token to accountID. A token held by another
+// account (the last person on this phone never signed out) moves over, which
+// the owner's row policy alone would refuse.
 func SetDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token, platform string) error {
-	_, err := tx.Exec(ctx, `INSERT INTO device_token (token, account_id, platform) VALUES ($1, $2, $3)
-		ON CONFLICT (token) DO UPDATE SET account_id = EXCLUDED.account_id, platform = EXCLUDED.platform, updated_at = now()`,
-		token, accountID, platform)
-	return err
+	return Bypass(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `INSERT INTO device_token (token, account_id, platform) VALUES ($1, $2, $3)
+			ON CONFLICT (token) DO UPDATE SET account_id = EXCLUDED.account_id, platform = EXCLUDED.platform, updated_at = now()`,
+			token, accountID, platform)
+		return err
+	})
 }
 
 func DeleteDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token string) error {
