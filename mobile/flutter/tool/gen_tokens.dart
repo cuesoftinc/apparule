@@ -230,7 +230,7 @@ String _languageTokens({
   doubles('AppIconTokens', 'Icon sizes.', icon);
   doubles(
     'AppScrollTokens',
-    'Bar scroll behaviour: distances in dp, scale as a ratio, velocity in dp per second.',
+    'Bar scroll: distances in dp, scale a ratio, velocity in dp per second.',
     scroll,
   );
   buffer
