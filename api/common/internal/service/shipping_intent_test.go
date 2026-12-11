@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 )
 
@@ -260,5 +261,36 @@ func TestADraftThatCannotBeKeptStopsThePurchaseBeforeTheCarrierIsAsked(t *testin
 	})
 	if _, err := e.s.SetStatus(ctx, r.designer, id, "shipped", nil, nil); err == nil || r.fake.Purchases != 0 {
 		t.Fatalf("%v after %d purchases", err, r.fake.Purchases)
+	}
+}
+
+func TestALabelIsNotDroppedFromTheIntentWhenTheShipmentCannotTakeIt(t *testing.T) {
+	e, r := labelRig(t, "shipx")
+	id := r.order.ID
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO shipment_label_intent (request_id, idempotency_key, adapter, rate_id, state, tried, label)
+			VALUES ($1, 'k', 'fake', 'x', 'bought', '{d1}', '{"TrackingNumber":"FKKEEP1"}')`, id)
+		if err != nil {
+			return err
+		}
+		// A shipment no longer waiting for its label: the update matches nothing.
+		_, err = tx.Exec(ctx, `UPDATE shipment SET status = 'quoted', selected = NULL WHERE request_id = $1`, id)
+		return err
+	})
+	var recordErr error
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		recordErr = repository.RecordLabel(ctx, tx, id, shipping.Label{TrackingNumber: "FKKEEP1"})
+		return nil
+	})
+	if recordErr == nil {
+		t.Fatal("a label the shipment did not take was reported saved")
+	}
+	var label *string
+	var tried []string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT label::text, tried FROM shipment_label_intent WHERE request_id = $1`, id).Scan(&label, &tried)
+	})
+	if label == nil || len(tried) != 1 {
+		t.Fatalf("the intent lost the only copy of the label: %v %v", label, tried)
 	}
 }
