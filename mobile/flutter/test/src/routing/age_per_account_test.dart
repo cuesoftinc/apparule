@@ -136,6 +136,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    // The body step follows the age step; Skip leaves it.
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
     // Neither is asked again.
