@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
@@ -23,7 +24,7 @@ class MeasureNudge extends ConsumerWidget {
     final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
+        horizontal: AppLayoutTokens.pageMargin,
         vertical: AppSpaceTokens.s8,
       ),
       child: AppBanner(

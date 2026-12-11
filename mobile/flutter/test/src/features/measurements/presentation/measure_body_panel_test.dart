@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
@@ -104,6 +106,33 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('the note and Delete sit on the 20 margin, 12 under the '
+      'toggle and the card, and Delete is a 44 target', (tester) async {
+    await _boot(tester, PortraitRepositoryFake());
+    final note = find.text(
+      'Realistic preview. The picture is generated, so judge the fit in 3D.',
+    );
+    expect(
+      tester.getTopLeft(note).dx,
+      greaterThanOrEqualTo(AppLayoutTokens.pageMargin),
+    );
+    expect(
+      tester.getTopRight(note).dx,
+      lessThanOrEqualTo(400 - AppLayoutTokens.pageMargin),
+    );
+    final stage = tester.getRect(find.byType(TryOnPhotoStage));
+    final tabs = tester.getRect(find.text('Photo'));
+    expect(stage.top - tabs.bottom, greaterThanOrEqualTo(12));
+    expect(tester.getTopLeft(note).dy - stage.bottom, greaterThanOrEqualTo(12));
+    final delete = tester.getRect(
+      find.ancestor(
+        of: find.text('Delete This Picture'),
+        matching: find.byType(Button),
+      ),
+    );
+    expect(delete.height, greaterThanOrEqualTo(44));
   });
 
   testWidgets('3D is one tap away, the portrait comes back', (tester) async {

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
@@ -14,6 +15,7 @@ import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
@@ -22,6 +24,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
@@ -76,7 +79,7 @@ class VaultScreen extends ConsumerWidget {
     // medium one (portrait) fills the region with the list alone (C84).
     if (context.windowClass.isCompact) return scaffold;
     if (!context.windowClass.isExpanded) {
-      return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+      return YouInset(child: scaffold);
     }
     // An empty or failed vault has no body to draw: one state across the
     // region, its bar the full width (C84), not two half states.
@@ -85,7 +88,7 @@ class VaultScreen extends ConsumerWidget {
       AsyncError() => true,
       _ => false,
     };
-    if (alone) return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+    if (alone) return YouInset(child: scaffold);
     // One back in the window, at the page's start on the 3D body pane; the
     // measurements beside it carry none.
     return SplitPanes(
@@ -227,6 +230,7 @@ Future<void> showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
   return Sheet.show<void>(
     context,
     title: l10n.vaultRetakeSheetTitle,
+    bodyPadding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
     child: Builder(
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -593,6 +597,7 @@ Future<void> showSessionsSheet(BuildContext context) {
   return Sheet.show<void>(
     context,
     title: context.l10n.vaultSessionsTitle,
+    bodyPadding: EdgeInsets.zero,
     child: const _SessionsSheet(),
   );
 }
@@ -620,6 +625,7 @@ Future<void> shareMeasurements(
   final format = await Sheet.show<_ShareFormat>(
     context,
     title: l10n.vaultShareSheetTitle,
+    bodyPadding: EdgeInsets.zero,
     child: const _ShareOptionsSheet(),
   );
   if (format == null || !context.mounted) return;
@@ -754,39 +760,16 @@ class _SessionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
+    final colors = context.appColors;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s20,
-        vertical: AppSpaceTokens.s6,
-      ),
-      child: Row(
-        spacing: AppSpaceTokens.s8,
+    return AppFlatRow.trailing(
+      title: formatMonthDayYear(session.createdAt),
+      detail: subtitle,
+      // Per-session export (D50, F2-9): PDF or CSV, handed to the system
+      // share sheet.
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  formatMonthDayYear(session.createdAt),
-                  style: typography.bodyStrong.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: typography.caption.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Per-session export (D50, F2-9): PDF or CSV, handed to the
-          // system share sheet.
           AppIconButton(
             icon: AppIcons.download,
             size: AppIconButtonSize.s,
@@ -834,6 +817,7 @@ Future<void> _exportSession(
   final format = await Sheet.show<_ExportFormat>(
     context,
     title: l10n.vaultExportSheetTitle,
+    bodyPadding: EdgeInsets.zero,
     child: const _ExportOptionsSheet(),
   );
   if (format == null || !context.mounted) return;
@@ -906,20 +890,20 @@ class _ShareOptionsSheet extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _ExportOptionRow(
-          label: l10n.vaultShareText,
+        AppFlatRow(
+          title: l10n.vaultShareText,
           icon: AppIcons.comment,
-          onTap: () => Navigator.of(context).pop(_ShareFormat.text),
+          onPressed: () => Navigator.of(context).pop(_ShareFormat.text),
         ),
-        _ExportOptionRow(
-          label: l10n.vaultExportPdf,
+        AppFlatRow(
+          title: l10n.vaultExportPdf,
           icon: AppIcons.fileText,
-          onTap: () => Navigator.of(context).pop(_ShareFormat.pdf),
+          onPressed: () => Navigator.of(context).pop(_ShareFormat.pdf),
         ),
-        _ExportOptionRow(
-          label: l10n.vaultExportCsv,
+        AppFlatRow(
+          title: l10n.vaultExportCsv,
           icon: AppIcons.fileCsv,
-          onTap: () => Navigator.of(context).pop(_ShareFormat.csv),
+          onPressed: () => Navigator.of(context).pop(_ShareFormat.csv),
         ),
       ],
     );
@@ -937,77 +921,17 @@ class _ExportOptionsSheet extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _ExportOptionRow(
-          label: l10n.vaultExportPdf,
+        AppFlatRow(
+          title: l10n.vaultExportPdf,
           icon: AppIcons.fileText,
-          onTap: () => Navigator.of(context).pop(_ExportFormat.pdf),
+          onPressed: () => Navigator.of(context).pop(_ExportFormat.pdf),
         ),
-        _ExportOptionRow(
-          label: l10n.vaultExportCsv,
+        AppFlatRow(
+          title: l10n.vaultExportCsv,
           icon: AppIcons.fileCsv,
-          onTap: () => Navigator.of(context).pop(_ExportFormat.csv),
+          onPressed: () => Navigator.of(context).pop(_ExportFormat.csv),
         ),
       ],
-    );
-  }
-}
-
-class _ExportOptionRow extends StatelessWidget {
-  const _ExportOptionRow({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final radius = BorderRadius.circular(radii.md);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
-      child: AppPressable(
-        onPressed: onTap,
-        semanticLabel: label,
-        excludeSemantics: true,
-        builder: (context, state) => Stack(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s12,
-                vertical: AppSpaceTokens.s14,
-              ),
-              child: Row(
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  Icon(icon, size: 20, color: colors.textPrimary),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: typography.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    AppIcons.chevronRight,
-                    size: 16,
-                    color: colors.textSecondary,
-                  ),
-                ],
-              ),
-            ),
-            ...appControlOverlays(context, state, radius: radius),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1029,11 +953,18 @@ class _RightsLink extends StatelessWidget {
       excludeSemantics: true,
       builder: (context, state) => appDim(
         state,
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s6),
-          child: Text(
-            label,
-            style: typography.bodyStrong.copyWith(color: colors.accentPressed),
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppLayoutTokens.touchTarget,
+          ),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: typography.bodyStrong.copyWith(
+                color: colors.accentPressed,
+              ),
+            ),
           ),
         ),
       ),

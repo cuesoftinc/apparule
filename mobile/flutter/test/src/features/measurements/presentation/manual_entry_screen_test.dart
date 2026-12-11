@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
@@ -138,6 +140,47 @@ void main() {
     // Persisted (the PATCH /me analogue): the profile now carries it.
     final me = await profileRepository.me();
     expect(me?.measurementTemplate, MeasurementTemplate.men);
+  });
+
+  testWidgets('Save floats in the shared action bar, the cards pad 20 and sit '
+      '12 apart, and the last card rests clear of the bar', (tester) async {
+    await bootToManualEntry(tester, size: const Size(390, 844));
+
+    expect(
+      find.descendant(
+        of: find.byType(FloatingActionBar),
+        matching: find.text('Save to Vault'),
+      ),
+      findsOneWidget,
+    );
+    final first = tester.getRect(find.byType(ManualMeasureRow).first);
+    expect(first.left, AppLayoutTokens.pageMargin);
+    expect(
+      tester.getTopLeft(find.text('Shoulder')).dx - first.left,
+      greaterThanOrEqualTo(AppLayoutTokens.cardPadding),
+    );
+    final second = tester.getRect(find.byType(ManualMeasureRow).at(1));
+    expect(second.top - first.bottom, AppLayoutTokens.itemGap);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final last = tester.getRect(find.byType(ManualMeasureRow).last);
+    expect(last.bottom, lessThanOrEqualTo(bar.top));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every tap on a card is 44 or more: the value field and the '
+      'unit switch', (tester) async {
+    await bootToManualEntry(tester, size: const Size(390, 844));
+
+    final field = tester.getSize(find.bySemanticsLabel('Shoulder value'));
+    expect(field.height, greaterThanOrEqualTo(44));
+    final unit = tester.getSize(
+      find.bySemanticsLabel(RegExp('Switch to (cm|in)')).first,
+    );
+    expect(unit.width, greaterThanOrEqualTo(44));
+    expect(unit.height, greaterThanOrEqualTo(44));
   });
 
   testWidgets('an iPad lays the rows in columns, the actions at the end', (
