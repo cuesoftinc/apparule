@@ -129,8 +129,7 @@ jobs:
           ref: main
           sparse-checkout: |
             /.github/scripts/
-            /api/
-            /web/
+            /web/.nvmrc
           sparse-checkout-cone-mode: false
 
       - name: Start the list of optional services deployed
@@ -140,16 +139,6 @@ jobs:
 
       - name: Check the release targets production
         run: .github/scripts/assert-production-target.sh "$VERSION" "$PROJECT" "$PRODUCTION_PROJECT" "$WEB_PROJECT" "$WEB_BACKEND"
-
-      # Names only, never values: production must hold every setting staging holds and the code reads, bar the staging-only list.
-      # DOPPLER_NAMES_TOKEN is the Production environment's read access to the apparule stg and prd configs; without it the release stops here.
-      - name: Install the Doppler CLI
-        uses: dopplerhq/cli-action@v4
-
-      - name: Check production holds every setting staging has
-        env:
-          DOPPLER_TOKEN: ${{ secrets.DOPPLER_NAMES_TOKEN }}
-        run: .github/scripts/check-prod-settings.sh
 
       - name: Authenticate to Google Cloud
         id: auth

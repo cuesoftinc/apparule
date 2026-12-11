@@ -244,7 +244,7 @@ check-production-release: ## Fail when a production deploy can run from anything
 test-production-release-scripts: ## Run the production gate, staging-digest, web rollout and read-back scripts against stub gh, docker, gcloud, curl and npx
 	@scripts/test-production-release-scripts.sh
 
-check-prod-settings: ## Fail (exit 3) when Doppler apparule/prd lacks a setting name that stg holds and the code reads (names only; needs doppler login or DOPPLER_TOKEN)
+check-prod-settings: ## Fail (exit 3) when Doppler apparule/prd lacks a setting name that stg holds and the code reads (names only; needs doppler login)
 	@.github/scripts/check-prod-settings.sh
 
 test-check-prod-settings: ## Run the production settings gate against fixture name lists; it fails when a name the code reads leaves prd
