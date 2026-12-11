@@ -33,6 +33,8 @@ describe("accountRepo", () => {
       apiFetch.mockResolvedValue(olderApi);
       const account = await call();
       expect(account.privacy_prefs).toEqual({
+        ai_processing: true,
+        nearby_recommendations: true,
         model_training: false,
         share_links: false,
       });
