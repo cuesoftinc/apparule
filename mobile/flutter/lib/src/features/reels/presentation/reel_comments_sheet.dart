@@ -262,6 +262,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                   onVerticalDragUpdate: card ? _dragUpdate : null,
                   onVerticalDragEnd: card ? _dragEnd : null,
                   child: SizedBox(
+                    width: double.infinity,
                     height: AppLayoutTokens.topBarHeight,
                     child: Stack(
                       alignment: Alignment.center,
