@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { N_, tNow } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 import { CLIP_THEMES, CLIPS, clipFile, type Clip } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
 import { ty } from "./landing-type";
@@ -17,8 +17,8 @@ import "./motion/how-walk.css";
 
 // How It Works, pinned (the Apple-style walk-through): the stage holds for
 // five steps while the scroll plays them one after another, each with its real
-// app screen in the phone, the 3D body beside it on step three and a tailoring
-// object flying through with every step. Positions are in svh of scroll from
+// app screen in the phone, one step at a time, and a tailoring object flying
+// through with the first and third steps. Positions are in svh of scroll from
 // the moment the stage pins (negative: still arriving); every move is one
 // power2.inOut segment of that scroll, so it runs backwards going up. Reduce
 // Motion shows the step cards instead (HowSteps).
@@ -31,12 +31,6 @@ const SHOTS: readonly Clip[] = [
   CLIPS["try-on"],
   CLIPS.request,
 ];
-const BODY = ["front", "side", "back"] as const;
-const BODY_ALT = {
-  front: N_("Your 3D body, front"),
-  side: N_("Your 3D body, side"),
-  back: N_("Your 3D body, back"),
-} as const;
 /** The two clay objects of the walk: each flies through with one step (the camera with the first photos, the lens with the 3D body). */
 const OBJECTS_AT = [
   { kind: "how-camera", step: 0, x: 7, y: -10, r: 40 },
@@ -75,8 +69,6 @@ export function HowWalk() {
   const steps = useRef<(HTMLLIElement | null)[]>([]);
   const phone = useRef<HTMLDivElement>(null);
   const shots = useRef<(HTMLElement | null)[]>([]);
-  const body = useRef<HTMLDivElement>(null);
-  const bodyPictures = useRef<(HTMLImageElement | null)[]>([]);
   const objects = useRef<(HTMLElement | null)[]>([]);
 
   useEffect(() => {
@@ -127,14 +119,14 @@ export function HowWalk() {
         const a = STEP_AT + i * STEP_LEN;
         const b = a + STEP_LEN;
         const last = i === STEPS.length - 1;
-        const arrives = seg(u, a, a + 22);
-        const leaves = last ? seg(u, 536, 580) : seg(u, b - 20, b);
+        const arrives = seg(u, a + 4, a + 22);
+        const leaves = last ? seg(u, 536, 580) : seg(u, b - 20, b - 6);
         put(steps.current[i], {
           o: arrives * (1 - leaves),
           y: vh * (9 * (1 - arrives) - 8 * leaves),
         });
-        const shotIn = i === 0 ? seg(u, 36, 84) : seg(u, a - 6, a + 18);
-        const shotOut = last ? 0 : seg(u, b - 8, b + 10);
+        const shotIn = i === 0 ? seg(u, 36, 84) : seg(u, a + 4, a + 18);
+        const shotOut = last ? 0 : seg(u, b - 16, b - 4);
         const shot = shots.current[i];
         if (shot) {
           shot.style.opacity = (shotIn * (1 - shotOut)).toFixed(3);
@@ -155,22 +147,6 @@ export function HowWalk() {
           s: 0.55 + 0.45 * flyIn - 0.3 * flyOut,
         });
       });
-      const bodyA = STEP_AT + 2 * STEP_LEN;
-      const bodyIn = seg(u, bodyA - 14, bodyA + 26);
-      const bodyOut = seg(u, bodyA + 82, bodyA + 104);
-      put(body.current, {
-        o: bodyIn * (1 - bodyOut),
-        x: vw * (8 * (1 - bodyIn) - 5 * bodyOut),
-        y: vh * (14 * (1 - bodyIn) - 10 * bodyOut),
-        s: 0.86 + 0.14 * bodyIn - 0.08 * bodyOut,
-      });
-      const side = seg(u, bodyA + 30, bodyA + 40);
-      const back = seg(u, bodyA + 62, bodyA + 72);
-      const pictures = bodyPictures.current;
-      if (pictures[0]) pictures[0].style.opacity = (1 - side).toFixed(3);
-      if (pictures[1])
-        pictures[1].style.opacity = (side * (1 - back)).toFixed(3);
-      if (pictures[2]) pictures[2].style.opacity = back.toFixed(3);
     };
     write();
     let stop: (() => void) | null = null;
@@ -242,24 +218,6 @@ export function HowWalk() {
             </li>
           ))}
         </ol>
-        <div ref={body} className="hw-body" data-walk="body">
-          {BODY.map((view, i) => (
-            // eslint-disable-next-line @next/next/no-img-element -- a static render
-            <img
-              key={view}
-              ref={(node) => {
-                bodyPictures.current[i] = node;
-              }}
-              src={near ? `/demo/body-render-${view}.jpg` : undefined}
-              width={1024}
-              height={1536}
-              alt={BODY_ALT[view]}
-              decoding="async"
-              draggable={false}
-              className="size-full object-cover"
-            />
-          ))}
-        </div>
         <div ref={phone} className="hw-phone" data-walk="phone">
           <DeviceFrame kind="iphone" size="fluid">
             <div className="hw-shots">

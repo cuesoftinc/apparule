@@ -14629,27 +14629,6 @@
     "sw": "Hatua {n}",
     "ar": "الخطوة {n}"
   },
-  "lnYour3DBodyFront": {
-    "en": "Your 3D body, front",
-    "fr": "Votre corps en 3D, de face",
-    "pt": "O teu corpo 3D, de frente",
-    "sw": "Mwili wako wa 3D, mbele",
-    "ar": "جسمك ثلاثي الأبعاد، من الأمام"
-  },
-  "lnYour3DBodySide": {
-    "en": "Your 3D body, side",
-    "fr": "Votre corps en 3D, de profil",
-    "pt": "O teu corpo 3D, de lado",
-    "sw": "Mwili wako wa 3D, pembeni",
-    "ar": "جسمك ثلاثي الأبعاد، من الجانب"
-  },
-  "lnYour3DBodyBack": {
-    "en": "Your 3D body, back",
-    "fr": "Votre corps en 3D, de dos",
-    "pt": "O teu corpo 3D, de costas",
-    "sw": "Mwili wako wa 3D, nyuma",
-    "ar": "جسمك ثلاثي الأبعاد، من الخلف"
-  },
   "lnApparuleBackToTheTop": {
     "en": "Apparule, back to the top",
     "fr": "Apparule, retour en haut de page",

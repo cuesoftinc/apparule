@@ -1,13 +1,15 @@
 /*
  * How It Works, pinned: one sticky stage of 100svh in a long track. Landscape
- * desktop lays the steps on the left, the 3D body in the middle and the phone
- * on the right; everywhere else the step sits on top and the phone and the
- * body stand under it. Positions only; the scroll writes opacity and transform.
+ * desktop lays the steps on the left and the phone on the right, on the
+ * content's 7vw edges; everywhere else the step sits centred on top and the
+ * phone stands centred under it, the two clay objects beside the phone, clear
+ * of the words. Positions only; the scroll writes opacity and transform.
  */
 .landing .hw-track {
   position: relative;
 }
 .landing .hw-stage {
+  --hw-w: calc(50svh * 411 / 869);
   position: sticky;
   top: 0;
   height: 100svh;
@@ -37,41 +39,31 @@
   inset-inline: 0;
   top: 11svh;
   opacity: 0;
+  text-align: center;
+}
+.landing .hw-step > * {
+  margin-inline: auto;
 }
 .landing .hw-step[data-i="0"] {
   opacity: 1;
 }
 .landing .hw-phone {
   position: absolute;
-  --hw-w: calc(50svh * 411 / 869);
   width: var(--hw-w);
-  left: calc(50% - var(--hw-w) / 2 + 14vw);
+  inset-inline-start: calc(50% - var(--hw-w) / 2);
   top: 42svh;
-  opacity: 0;
-}
-.landing .hw-body {
-  position: absolute;
-  left: 7vw;
-  top: 46svh;
-  width: 34vw;
-  height: 44svh;
-  overflow: hidden;
-  border-radius: 20px;
-  background: #d8d9dc;
   opacity: 0;
 }
 .landing .hw-shots {
   position: absolute;
   inset: 0;
 }
-.landing .hw-shots > *,
-.landing .hw-body > img {
+.landing .hw-shots > * {
   position: absolute;
   inset: 0;
   opacity: 0;
 }
-.landing .hw-shots > :first-child,
-.landing .hw-body > img:first-child {
+.landing .hw-shots > :first-child {
   opacity: 1;
 }
 .landing .hw-obj {
@@ -79,25 +71,30 @@
   opacity: 0;
   pointer-events: none;
 }
+.landing .hw-obj {
+  --hw-ow: min(18vw, calc(50% - var(--hw-w) / 2 - 3vw));
+  width: var(--hw-ow);
+}
 .landing .hw-obj[data-i="0"] {
-  left: 80vw;
-  top: 4svh;
-  width: 12vw;
+  inset-inline-start: calc(50% + var(--hw-w) / 2 + 1.5vw);
+  top: 50svh;
 }
 .landing .hw-obj[data-i="1"] {
-  left: 3vw;
-  top: 30svh;
-  width: 22vw;
+  inset-inline-start: calc(50% - var(--hw-w) / 2 - 1.5vw - var(--hw-ow));
+  top: 68svh;
 }
 
 @media (min-width: 1024px) and (orientation: landscape) {
+  .landing .hw-stage {
+    --hw-w: calc(78svh * 411 / 869);
+  }
   .landing .hw-head {
     top: 27svh;
   }
   .landing .hw-rail {
     display: block;
     position: absolute;
-    left: 3.2vw;
+    inset-inline-start: 7vw;
     top: 30svh;
     height: 40svh;
     width: 2px;
@@ -115,32 +112,29 @@
   }
   .landing .hw-steps {
     inset-inline: auto;
-    left: 7vw;
+    inset-inline-start: calc(7vw + 32px);
     width: 30vw;
   }
   .landing .hw-step {
     top: 31svh;
+    text-align: start;
+  }
+  .landing .hw-step > * {
+    margin-inline: 0;
   }
   .landing .hw-phone {
-    --hw-w: calc(78svh * 411 / 869);
-    left: 63vw;
+    inset-inline-start: calc(68vw - var(--hw-w) / 2);
     top: 11svh;
   }
-  .landing .hw-body {
-    left: 41.5vw;
-    top: 13svh;
-    width: 19.5vw;
-    height: 74svh;
-    border-radius: 28px;
+  .landing .hw-obj {
+    width: 8vw;
   }
   .landing .hw-obj[data-i="0"] {
-    left: 84vw;
-    top: 9svh;
-    width: 7vw;
+    inset-inline-start: calc(68vw - var(--hw-w) / 2 - 11vw);
+    top: 14svh;
   }
   .landing .hw-obj[data-i="1"] {
-    left: 29vw;
+    inset-inline-start: calc(68vw + var(--hw-w) / 2 + 2vw);
     top: 70svh;
-    width: 11vw;
   }
 }
