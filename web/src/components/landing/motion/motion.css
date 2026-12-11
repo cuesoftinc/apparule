@@ -660,3 +660,30 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
 .landing nav[data-ground="ink"] svg path {
   fill: #ffffff;
 }
+
+/* ---- clay objects: one place per screen ------------------------------------- */
+.landing [data-object] {
+  left: var(--ln-l);
+  right: var(--ln-r);
+  top: var(--ln-t);
+  bottom: var(--ln-b);
+  width: var(--ln-w);
+}
+@media (width < 1264px) {
+  .landing [data-object] {
+    left: var(--ln-tl, var(--ln-l));
+    right: var(--ln-tr, var(--ln-r));
+    top: var(--ln-tt, var(--ln-t));
+    bottom: var(--ln-tb, var(--ln-b));
+    width: var(--ln-tw, var(--ln-w));
+  }
+}
+@media (width < 744px) {
+  .landing [data-object] {
+    left: var(--ln-pl, var(--ln-tl, var(--ln-l)));
+    right: var(--ln-pr, var(--ln-tr, var(--ln-r)));
+    top: var(--ln-pt, var(--ln-tt, var(--ln-t)));
+    bottom: var(--ln-pb, var(--ln-tb, var(--ln-b)));
+    width: var(--ln-pw, var(--ln-tw, var(--ln-w)));
+  }
+}
