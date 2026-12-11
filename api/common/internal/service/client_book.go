@@ -375,11 +375,11 @@ func (s *Services) checkClient(ctx context.Context, p *Principal, id string) err
 }
 
 // CreateClientManual stores tape values for a client (typed by hand).
-func (s *Services) CreateClientManual(ctx context.Context, p *Principal, clientID string, ms []ManualInput, key string) (*model.Session, error) {
+func (s *Services) CreateClientManual(ctx context.Context, p *Principal, clientID string, ms []ManualInput, heightCM, weightKG *float64, key string) (*model.Session, error) {
 	if err := s.checkClient(ctx, p, clientID); err != nil {
 		return nil, err
 	}
-	return s.createManual(ctx, p, clientID, ms, key)
+	return s.createManual(ctx, p, clientID, ms, heightCM, weightKG, key)
 }
 
 // CreateClientCapture starts the two-photo capture on a client's behalf, with
