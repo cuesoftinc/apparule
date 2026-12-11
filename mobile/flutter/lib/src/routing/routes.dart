@@ -65,6 +65,7 @@ import 'package:apparule/src/features/press/presentation/event_press_screen.dart
 import 'package:apparule/src/features/press/presentation/press_kit_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_replays_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_screen.dart';
+import 'package:apparule/src/features/press/presentation/staff_verifications_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/designer_studio_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
@@ -1193,6 +1194,16 @@ class PressReplaysRoute extends GoRouteData with $PressReplaysRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const PressReplaysScreen();
+}
+
+@TypedGoRoute<StaffVerificationsRoute>(path: '/staff/verifications')
+class StaffVerificationsRoute extends GoRouteData
+    with $StaffVerificationsRoute {
+  const StaffVerificationsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const StaffVerificationsScreen();
 }
 
 @TypedGoRoute<DesignerPressKitRoute>(path: '/press-kit/designer/:username')

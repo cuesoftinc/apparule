@@ -171,6 +171,7 @@ class PressRepositoryApi implements PressRepository {
     String kitId,
     String path, {
     String caption = '',
+    PressKitImageKind kind = PressKitImageKind.photo,
   }) => mapApiErrors(() async {
     final mediaId = await _uploader.upload(
       UploadSource(path),
@@ -179,14 +180,14 @@ class PressRepositoryApi implements PressRepository {
     final json = await _body(
       _dio.post<Object?>(
         '/api/v1/press-kits/$kitId/images',
-        data: <String, Object?>{'media_id': mediaId, 'caption': caption},
+        data: <String, Object?>{
+          'media_id': mediaId,
+          'caption': caption,
+          'kind': kind.name,
+        },
       ),
     );
-    return PressKitImage(
-      id: json['id'] as String,
-      caption: json['caption'] as String? ?? '',
-      url: json['url'] as String?,
-    );
+    return PressKitImage.fromJson(json);
   });
 
   @override
@@ -196,4 +197,72 @@ class PressRepositoryApi implements PressRepository {
         PressReplay.fromJson(json),
     ],
   );
+
+  @override
+  Future<KitDownloads> kitDownloads(String kitId) => mapApiErrors(() async {
+    return KitDownloads.fromJson(
+      await _body(_dio.get<Object?>('/api/v1/press-kits/$kitId/downloads')),
+    );
+  });
+
+  @override
+  Future<KitDownload> kitDownload(String kitId, String fileId) =>
+      mapApiErrors(() async {
+        return KitDownload.fromJson(
+          await _body(
+            _dio.get<Object?>('/api/v1/press-kits/$kitId/downloads/$fileId'),
+          ),
+        );
+      });
+
+  @override
+  Future<PressProfile> publicProfile(String username) => mapApiErrors(() async {
+    return PressProfile.fromJson(
+      await _body(
+        _dio.get<Object?>('/api/v1/press/${Uri.encodeComponent(username)}'),
+      ),
+    );
+  });
+
+  @override
+  Future<PressAccess> liveAccess(String streamId) => mapApiErrors(() async {
+    return PressAccess.fromJson(
+      await _body(_dio.get<Object?>('/api/v1/live/$streamId/press-access')),
+    );
+  });
+
+  @override
+  Future<List<StaffVerification>> staffQueue({
+    required VerificationKind kind,
+    VerificationStatus state = VerificationStatus.pending,
+  }) => mapApiErrors(
+    () async => <StaffVerification>[
+      for (final json in await fetchAll(
+        _dio,
+        '/api/v1/staff/verifications',
+        query: <String, Object?>{'kind': kind.name, 'state': state.name},
+      ))
+        StaffVerification.fromJson(json),
+    ],
+  );
+
+  @override
+  Future<StaffVerification> decideVerification(
+    VerificationKind kind,
+    String username, {
+    required bool approve,
+    String note = '',
+  }) => mapApiErrors(() async {
+    return StaffVerification.fromJson(
+      await _body(
+        _dio.post<Object?>(
+          '/api/v1/staff/verifications/${kind.name}/${Uri.encodeComponent(username)}',
+          data: <String, Object?>{
+            'decision': approve ? 'approve' : 'reject',
+            'note': note,
+          },
+        ),
+      ),
+    );
+  });
 }

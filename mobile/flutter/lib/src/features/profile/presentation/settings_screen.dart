@@ -324,6 +324,15 @@ class _SettingsBody extends ConsumerWidget {
                 : context.l10n.adsSettingsRowStore,
             onPressed: () => const AdsManagerRoute().push<void>(context),
           ),
+        if ((ref.watch(signedInViewerProvider).value?.isStaff ?? false) &&
+            ref.capabilityOn(Capability.pressBuyers))
+          AppFlatRow(
+            icon: AppIcons.shieldCheck,
+            title: l10n.staffVerificationsTitle,
+            detail: l10n.staffVerificationsMeta,
+            onPressed: () =>
+                unawaited(const StaffVerificationsRoute().push<void>(context)),
+          ),
         AppFlatRow(
           icon: AppIcons.users,
           title: l10n.rolesTitle,
