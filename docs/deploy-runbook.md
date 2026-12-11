@@ -481,8 +481,8 @@ last 2 days.
 
 ### 6.2 api/realtime (WebSocket gateway)
 
-Declared in the stack behind the `realtime` flag; the release workflows deploy it only once the stack has created the service
-(`deploy-if-exists.sh`). Port 8086, request timeout 3600 s (the app reconnects with a new ticket before 55 minutes), `maxInstances` 2,
+Declared in the stack behind the `realtime` flag; staging deploys it only once the stack has created the service
+(`deploy-if-exists.sh`), and production requires it (`REQUIRE_DECLARED`). Port 8086, request timeout 3600 s (the app reconnects with a new ticket before 55 minutes), `maxInstances` 2,
 512 Mi, session affinity on. It scales on connections, so a connection cap per instance (`MAX_CONNECTIONS`, default 1000) answers 503 and the app polls.
 
 | Variable | Where | Meaning |
@@ -600,7 +600,10 @@ registry or cloud sign-in comes before the gate:
    (`assert-production-target.sh`).
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
    requires `api/` unchanged between that commit and the tag, and downloads that run's `staging-digests`: the digests
-   its services ran, for that commit (`production-release-images.sh`). Nothing is rebuilt. It refuses when `api/` changed
+   its services ran, for that commit (`production-release-images.sh`), plus the image it built for any service staging does
+   not run (media today; the record's `unstaged=` line). Every service is required: a record without one refuses the
+   release, and the deploy fails a service that exists with no digest or that the stack does not declare
+   (`deploy-if-exists.sh`, `REQUIRE_DECLARED`), so nothing is skipped silently. Nothing is rebuilt. It refuses when `api/` changed
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
    it never falls back to an older run. Then, signed in to Docker Hub, it refuses when a tag staging deployed
    (`cuesoft/apparule-api-<svc>:<sha12>`) now resolves to another digest (`confirm-staging-digests.sh`).
@@ -610,7 +613,7 @@ registry or cloud sign-in comes before the gate:
    deployer may act as the account the backend runs as (`iam.serviceAccounts.actAs`, tested on that account through
    `serviceAccounts.testIamPermissions`) (`app-hosting-release.sh preflight`), so a release that could not roll the web
    out stops before the first service.
-4. **Copy.** Copies the five digests into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
+4. **Copy.** Copies every digest into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
    `vX.Y.Z-<digest12>` and proves the registry serves them. The registry keeps every `v` tag, so each release stays
    restorable.
 5. **Deploy.** `gcloud run services update --image <registry>@<digest>` with `DD_VERSION=vX.Y.Z`, retried only on CPU

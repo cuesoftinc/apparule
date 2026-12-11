@@ -386,3 +386,54 @@ func TestAStreamThatNeverSentMediaHasNoRecording(t *testing.T) {
 		}
 	}
 }
+
+// scriptedMedia answers Ready from a script of results and cancels the run
+// once the script is spent.
+type scriptedMedia struct {
+	fakeMedia
+	script []error
+	n      int
+	cancel context.CancelFunc
+}
+
+func (m *scriptedMedia) Ready(ctx context.Context) (map[string]bool, error) {
+	if m.n >= len(m.script) {
+		m.cancel()
+		return nil, nil
+	}
+	err := m.script[m.n]
+	m.n++
+	return nil, err
+}
+
+func runScript(script []error) int {
+	p, _, _ := newProvider(&memBlobs{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p.media = &scriptedMedia{script: script, cancel: cancel}
+	reports := 0
+	p.Run(ctx, time.Millisecond, func(error) { reports++ })
+	return reports
+}
+
+func failures(n int) []error {
+	out := make([]error, n)
+	for i := range out {
+		out[i] = errors.New("media down")
+	}
+	return out
+}
+
+func TestAFailingPollIsReportedOnceThenRarely(t *testing.T) {
+	if got := runScript(failures(2*pollWarnEvery + 5)); got != 3 {
+		t.Fatalf("reported %d times over %d failed polls, want 3", got, 2*pollWarnEvery+5)
+	}
+}
+
+func TestARecoveredPollStartsANewStreak(t *testing.T) {
+	script := append(failures(3), nil)
+	script = append(script, failures(3)...)
+	if got := runScript(script); got != 2 {
+		t.Fatalf("reported %d times, want one per streak (2)", got)
+	}
+}

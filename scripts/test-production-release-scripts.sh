@@ -24,7 +24,7 @@ OTHER=sha256:$(printf 'f%.0s' {1..64})
 INDEX=sha256:$(printf 'a%.0s' {1..64})
 ATTESTATION=sha256:$(printf 'b%.0s' {1..64})
 AR=us-central1-docker.pkg.dev/apparule-website/cuesoft
-SERVICES_ALL="common moderation uploads segmentation commerce"
+SERVICES_ALL="common moderation uploads segmentation commerce media realtime live-provider tryon"
 
 mkdir -p "$work/bin"
 # gh: run list prints $STATE/runs ("<run id> <sha>" lines, newest first) as push runs and $STATE/manual (JSON) as manual runs; run download copies $STATE/artifact-<id>/.
@@ -167,8 +167,8 @@ check "gate: a dispatch refuses" 1 $s "only on a published release"
 
 fresh; run_images v1.2.3 "$C"; s=$?
 check "images: a tag after the tested run promotes the digests that run recorded" 0 $s "tested=$B"
-if ! { [ "$(grep -c "=$D\$" "$STATE/out")" -eq 5 ] && grep -qx 'run=101' "$STATE/out"; }; then
-  failed=$((failed + 1)); echo "FAIL images: not five recorded digests and the run id"
+if ! { [ "$(grep -c "=$D\$" "$STATE/out")" -eq 9 ] && grep -qx 'run=101' "$STATE/out"; }; then
+  failed=$((failed + 1)); echo "FAIL images: not nine recorded digests and the run id"
 fi
 
 fresh; printf '%s\n%s\n' "102 $D2" "101 $B" >"$STATE/runs"; run_images v1.2.3 "$C"; s=$?
@@ -197,7 +197,7 @@ pairs() { for svc in $SERVICES_ALL; do printf '%s ' "$svc=${1:-$D}"; done; }
 run_confirm() { env PATH="$work/bin:$PATH" "$confirm" "$B" "$@" >"$STATE/out" 2>&1; }
 # shellcheck disable=SC2046 # one argument per service
 { fresh; run_confirm $(pairs); s=$?; }
-check "confirm: tags that still hold the digests staging ran pass" 0 $s "confirmed 5 tags"
+check "confirm: tags that still hold the digests staging ran pass" 0 $s "confirmed 9 tags"
 
 # shellcheck disable=SC2046 # one argument per service
 { fresh; run_confirm $(pairs) "live-provider=$D"; s=$?; }
@@ -278,11 +278,16 @@ check "verify: a warm service not named in WARM_SERVICES fails" 1 $s "not 0"
 WARM_SERVICES="apparule-api-live-provider" run_verify apparule-api-live-provider "$AR/apparule-api-live-provider@$D"; s=$?
 check "verify: a service named in WARM_SERVICES may keep its instance" 0 $s "warm by design"
 
-# Optional services (media, live-provider, tryon): promoted only when staging recorded them; a manual staging run counts.
-fresh; printf 'media=%s\nlive-provider=%s\ntryon=%s\n' "$D" "$D" "$D" >>"$STATE/artifact-101/staging-digests.txt"; run_images v1.2.3 "$C"; s=$?
-check "images: optional services staging ran are promoted" 0 $s "tryon=$D"
-fresh; run_images v1.2.3 "$C"; s=$?
-check "images: an optional service staging did not run is left out, not refused" 0 $s "media: staging did not run it"
+# Every service is required: media, realtime, live-provider and tryon are refused when the record lacks them, never left out.
+for svc in media realtime live-provider tryon; do
+  fresh; grep -v "^${svc}=" "$STATE/artifact-101/staging-digests.txt" >"$STATE/r" && mv "$STATE/r" "$STATE/artifact-101/staging-digests.txt"
+  run_images v1.2.3 "$C"; s=$?
+  check "images: a record without $svc refuses, it is not left out" 1 $s "recorded no single digest for $svc"
+done
+fresh; printf 'unstaged=media tryon\n' >>"$STATE/artifact-101/staging-digests.txt"; run_images v1.2.3 "$C"; s=$?
+check "images: a service staging never ran is promoted with a warning" 0 $s "media: staging has no such service; promoting the image built at ${B::12}"
+[ "$(grep -c "^media=$D\$" "$STATE/out")" -eq 1 ] || { failed=$((failed + 1)); echo "FAIL images: the unstaged media digest is not printed"; }
+grep -q "realtime: staging has no such service" "$STATE/out" && { failed=$((failed + 1)); echo "FAIL images: a staged service is called unstaged"; }
 fresh; echo "media=$OTHER" >>"$STATE/artifact-101/staging-digests.txt"; echo "media=$D" >>"$STATE/artifact-101/staging-digests.txt"; run_images v1.2.3 "$C"; s=$?
 check "images: two recorded digests for an optional service refuse" 1 $s "recorded no single digest for media"
 fresh; printf '%s\n' '[{"databaseId":102,"headSha":"'"$B"'","createdAt":"2026-01-02T00:00:00Z"}]' >"$STATE/manual"; : >"$STATE/runs"
@@ -298,6 +303,16 @@ fresh; service apparule-api-common; service apparule-api-uploads
 run_record apparule-api-common "$AR/apparule-api-common@$D" apparule-api-uploads "$AR/apparule-api-uploads@$D"; s=$?
 check "record: Ready revisions on the digests and the commit print the record" 0 $s "commit=$B"
 [ "$(grep -cE "^(common|uploads)=$D\$" "$STATE/out")" -eq 2 ] || { failed=$((failed + 1)); echo "FAIL record: not two service lines"; }
+fresh; service apparule-api-common
+run_record apparule-api-common "$AR/apparule-api-common@$D" built:apparule-api-media "$AR/apparule-api-media@$OTHER" built:apparule-api-tryon "$AR/apparule-api-tryon@$OTHER"; s=$?
+check "record: a service this project does not run is recorded as built, with no revision read" 0 $s "unstaged=media tryon"
+[ "$(grep -cE "^(media|tryon)=$OTHER\$" "$STATE/out")" -eq 2 ] || { failed=$((failed + 1)); echo "FAIL record: the built digests are not recorded"; }
+fresh; service apparule-api-common
+run_record apparule-api-common "$AR/apparule-api-common@$D" built:apparule-api-media "$AR/apparule-api-media@"; s=$?
+check "record: a built service with no digest fails" 1 $s "is not sha256"
+fresh; service apparule-api-common
+run_record apparule-api-common "$AR/apparule-api-common@$D"; s=$?
+grep -q '^unstaged=' "$STATE/out" && { failed=$((failed + 1)); echo "FAIL record: a record with every service staged lists an unstaged line"; }
 fresh; service apparule-api-common; manifest "$AR/apparule-api-common@$OTHER"
 run_record apparule-api-common "$AR/apparule-api-common@$OTHER"; s=$?
 check "record: a revision on another digest fails" 1 $s "not $OTHER or its linux/amd64 image"
