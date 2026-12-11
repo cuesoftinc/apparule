@@ -1,4 +1,7 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
+import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
@@ -61,6 +64,31 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Next floats in the shared action bar under the page dots, and '
+      'the illustration card keeps the 20 margin', (tester) async {
+    await bootToGuide(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(FloatingActionBar),
+        matching: find.text('Next'),
+      ),
+      findsOneWidget,
+    );
+    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final dots = tester.getRect(find.byType(AppPageDots));
+    expect(dots.bottom, lessThanOrEqualTo(bar.top));
+    expect(bar.bottom, lessThan(844));
+    final card = tester.getRect(find.byType(GuideIllustration).first);
+    expect(card.left - AppLayoutTokens.pageMargin, closeTo(1, 1.5));
+    expect(844 - bar.bottom, greaterThanOrEqualTo(AppLayoutTokens.barBottom));
+    expect(tester.getSize(find.text('Next')).height, greaterThan(0));
+    expect(
+      tester.getSize(find.byType(FloatingActionBar)).height,
+      greaterThanOrEqualTo(AppLayoutTokens.touchTarget),
+    );
+  });
 
   testWidgets('pages through the five canvas steps (M-10: side pose is '
       'step 5)', (tester) async {

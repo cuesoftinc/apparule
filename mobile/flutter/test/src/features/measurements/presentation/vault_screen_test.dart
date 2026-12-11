@@ -1,11 +1,15 @@
 import 'dart:convert';
 
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
@@ -345,6 +349,82 @@ void main() {
     final pdfContent = latin1.decode(pdfBytes);
     expect(pdfContent, startsWith('%PDF-1.4'));
     expect(pdfContent, contains(r'Shoulder: 16.7 in \(42.5 cm\)'));
+  });
+
+  testWidgets('rows are 60 high flat rows on the 20 margin, the lead and the '
+      'toggles reach 44, and the last row clears the floating bar', (
+    tester,
+  ) async {
+    await bootToVault(tester);
+
+    final row = tester.getRect(find.byType(AppMeasurementRow).first);
+    expect(row.height, AppLayoutTokens.rowHeight);
+    expect(row.left, AppLayoutTokens.pageMargin);
+    expect(row.right, 400 - AppLayoutTokens.pageMargin);
+    expect(
+      tester
+          .getSize(
+            find.ancestor(
+              of: find.text('History'),
+              matching: find.byType(AppPressable),
+            ),
+          )
+          .height,
+      greaterThanOrEqualTo(44),
+    );
+    expect(
+      tester
+          .getSize(
+            find.ancestor(
+              of: find.text('cm'),
+              matching: find.byType(AppPressable),
+            ),
+          )
+          .height,
+      greaterThanOrEqualTo(44),
+    );
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final links = tester.getRect(find.text('Delete All Measurements'));
+    expect(links.bottom, lessThanOrEqualTo(bar.top));
+    expect(
+      tester
+          .getSize(
+            find.ancestor(
+              of: find.text('Delete All Measurements'),
+              matching: find.byType(AppPressable),
+            ),
+          )
+          .height,
+      greaterThanOrEqualTo(44),
+    );
+  });
+
+  testWidgets('the sessions, share and export sheets use 60 high flat rows '
+      'with a 20 margin', (tester) async {
+    await bootToVault(tester);
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    final session = find.ancestor(
+      of: find.bySemanticsLabel('Export Session').first,
+      matching: find.byType(AppFlatRow),
+    );
+    expect(tester.getSize(session).height, AppLayoutTokens.rowHeight);
+    expect(
+      tester.getSize(find.bySemanticsLabel('Delete Session').first).height,
+      greaterThanOrEqualTo(44),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Export Session').first);
+    await tester.pumpAndSettle();
+    final pdf = tester.getRect(
+      find.ancestor(of: find.text('PDF'), matching: find.byType(AppFlatRow)),
+    );
+    expect(pdf.height, AppLayoutTokens.rowHeight);
+    expect(tester.getTopLeft(find.text('PDF')).dx - pdf.left, 44);
   });
 
   testWidgets('an empty vault renders the vault EmptyState; its CTA opens '
