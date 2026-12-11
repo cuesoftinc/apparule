@@ -67,6 +67,8 @@ class PushServiceFirebase implements PushService {
       }
     }
     try {
+      // The API sends to FCM registration tokens, not installation ids.
+      // ignore: deprecated_member_use
       return await messaging.getToken();
     } on FirebaseException {
       return null;
@@ -76,6 +78,8 @@ class PushServiceFirebase implements PushService {
   @override
   Stream<String> get tokenRefreshes => Stream<FirebaseMessaging>.fromFuture(
     _messaging(),
+    // The API sends to FCM registration tokens, not installation ids.
+    // ignore: deprecated_member_use
   ).asyncExpand((messaging) => messaging.onTokenRefresh);
 
   @override
@@ -96,6 +100,8 @@ class PushServiceFirebase implements PushService {
 
   @override
   Future<void> forgetToken() async {
+    // The API sends to FCM registration tokens, not installation ids.
+    // ignore: deprecated_member_use
     await (await _messaging()).deleteToken();
   }
 

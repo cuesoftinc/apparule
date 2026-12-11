@@ -296,11 +296,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
     patch:
       tags: [auth]
-      summary: Update profile incl. username claim/rename (1x/30d)
-      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" } } } } } }
+      summary: Update profile incl. username claim/rename (1x/30d), the profile photo and its removal
+      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" }, avatar_media_id: { type: [string, "null"], format: uuid, description: "The profile photo: the id of a ready, unused upload of kind avatar that the caller made (POST /media/tickets, one square image, safety check only). The API stores it, signs it into avatar_url and deletes the photo it replaces. null removes the photo (the app shows initials again); the same id sent again leaves the photo as it is." } } } } } }
       responses:
-        "200": { description: Account }
+        "200": { description: Account (avatar_url is the signed photo, or null), content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
         "409": { description: name_taken (also for a reserved app page name), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed: avatar_media_id is not a ready, unused avatar upload of the caller (someone else's, another kind, unknown, still in review), or the photo is not square (\"Choose a square photo\")", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/consent:
     get: { tags: [auth], summary: Accepted document versions, responses: { "200": { description: Consent list } } }
     post:
@@ -464,7 +465,7 @@ paths:
   /api/v1/requests/{id}/decline:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Designer decline (reason required), responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/status:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only). Shipping on a paid shipping choice buys the label first and sets tracking from it; an optional parcel is the piece as weighed. 409 shipping_mismatch, 502 shipping_unavailable", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only). Shipping on a paid shipping choice buys the label first, from the adapter that quoted the rate, and sets tracking from it; an optional parcel is the piece as weighed. A parcel or declaration changed since the quote, or a quote the carrier no longer holds, is quoted again and the same carrier and service bought if it costs no more than was paid. 409 shipping_mismatch | shipping_rate_gone, 422 customs_invalid | parcel_invalid, 502 shipping_unavailable", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/pay:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], summary: "Start the hosted checkout (Paystack or Stripe by currency); a verified successful charge settles through webhook or reference verification", responses: { "200": { description: "The order (still quoted) with checkout {provider, reference, amount_cents, currency, email, public_key, url}" } } }
   /api/v1/requests/{id}/verify-payment:
@@ -510,14 +511,14 @@ paths:
   /api/v1/requests/{id}/shipping/parcel:
     put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer corrects the parcel estimate (garment type, weight in grams, centimetres)", requestBody: { content: { application/json: { schema: { type: object, required: [garment_type, weight_g, length_cm, width_cm, height_cm], properties: { garment_type: { enum: [dress, gown, skirt, trousers, shirt, blouse, jacket, suit, agbada, kaftan, headwear, accessory] }, weight_g: { type: integer }, length_cm: { type: integer }, width_cm: { type: integer }, height_cm: { type: integer } } } } } }, responses: { "200": { description: Request }, "422": { description: parcel_invalid } } }
   /api/v1/requests/{id}/shipping/customs:
-    put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer confirms the customs declaration: HS code, contents description, quantity, declared value and country of origin per item", requestBody: { content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [description, hs_code, origin_country, quantity, declared_cents], properties: { description: { type: string }, hs_code: { type: string }, origin_country: { type: string }, quantity: { type: integer }, declared_cents: { type: integer } } } } } } } } }, responses: { "200": { description: Request }, "422": { description: customs_invalid } } }
+    put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer confirms the customs declaration: HS code, contents description, quantity, declared value and country of origin per item, and optionally the contents type and the incoterm (only DAP until a duty calculator prices duties; an omitted one keeps what the shipment has)", requestBody: { content: { application/json: { schema: { type: object, required: [items], properties: { contents_type: { enum: [merchandise, gift, sample, returned_goods, documents, other] }, incoterm: { enum: [DAP] }, items: { type: array, items: { type: object, required: [description, hs_code, origin_country, quantity, declared_cents], properties: { description: { type: string }, hs_code: { type: string }, origin_country: { type: string }, quantity: { type: integer }, declared_cents: { type: integer } } } } } } } } }, responses: { "200": { description: Request }, "422": { description: customs_invalid } } }
   /api/v1/staff/shipping-variance:
     get: { tags: [requests], summary: "Staff reporting: labels whose cost differed from the shipping the shopper paid, with the platform's net cost per currency. from and to are YYYY-MM-DD (default: the last month)", parameters: [{ name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } }], responses: { "200": { description: "{ items: [{ request_id, order_number, currency, paid_cents, label_cents, variance_cents, at }], totals }" }, "403": { description: forbidden } } }
   /api/v1/shipping/garments:
     get: { tags: [requests], summary: "The garment types a parcel and a customs line are made from, with the HS code of each by fibre (hs_cotton, hs_synthetic, hs_other) and the default parcel: the source of the designer's pickers", responses: { "200": { description: "{ items: [{ type, label, hs_cotton, hs_synthetic, hs_other, weight_g, length_cm, width_cm, height_cm }] }" } } }
   /api/v1/me/ship-from:
     get: { tags: [requests], summary: "Designer's pickup address for labels (null until set)", responses: { "200": { description: "{ ship_from }" } } }
-    put: { tags: [requests], summary: "Designer sets the pickup address; validated per country (postcode, phone)", requestBody: { content: { application/json: { schema: { type: object } } } }, responses: { "200": { description: "{ ship_from }" }, "422": { description: address_invalid } } }
+    put: { tags: [requests], summary: "Designer sets the pickup address; validated per country (postcode, phone). Optional email, company and tax_id (a tax, VAT or EORI number) are printed on the carrier's customs forms", requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, phone: { type: string }, line1: { type: string }, line2: { type: string }, city: { type: string }, state: { type: string }, postal_code: { type: string }, country: { type: string }, email: { type: string }, company: { type: string, maxLength: 80 }, tax_id: { type: string, description: "3 to 40 letters, digits, spaces, dots, slashes or hyphens" } } } } } }, responses: { "200": { description: "{ ship_from }" }, "422": { description: address_invalid } } }
   /api/v1/requests/{id}/review:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Shopper reviews a delivered, paid order once", requestBody: { content: { application/json: { schema: { type: object, required: [rating, body], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, minLength: 1, maxLength: 1000 }, photo_ids: { type: array, maxItems: 3, items: { type: string, format: uuid } } } } } } }, responses: { "201": { description: Review }, "409": { description: not_delivered | not_a_buyer | already_reviewed } } }
   /api/v1/requests/{id}/review-photos/tickets:
@@ -543,9 +544,9 @@ paths:
   /api/v1/media/tickets:
     post:
       tags: ["social", "stories", "reels"]
-      summary: "Reserve an upload: a composer batch (designers), a story (1 item), a Reel (1 video) or an ad creative; the gate runs on upload exactly as for posts"
+      summary: "Reserve an upload: a composer batch (designers), a story (1 item), a Reel (1 video), an ad creative or a profile photo (kind avatar, any account, one square image, safety check only); the gate runs on upload exactly as for posts"
       x-domain: "stories-reels"
-      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["count"], "properties": {"kind": {"enum": ["post", "story", "reel", "ad_creative"], "default": "post"}, "count": {"type": "integer", "minimum": 1, "maximum": 10}}}}}}
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["count"], "properties": {"kind": {"enum": ["post", "story", "reel", "ad_creative", "event_cover", "live_cover", "sketch", "avatar"], "default": "post"}, "count": {"type": "integer", "minimum": 1, "maximum": 10}}}}}}
       responses:
         "201": {"description": "Media batch with an upload ticket"}
         "403": {"description": "forbidden designer_required (reel, ad_creative)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
@@ -792,9 +793,16 @@ paths:
   /webhooks/shipping:
     post:
       tags: [webhooks]
-      summary: "Carrier tracking events (X-Shipping-Signature), signature-auth only; a delivered event moves a shipped order to delivered (actor system), which releases the payout. The shipping_poll job asks the carrier about open shipments as the backstop"
+      summary: "Carrier tracking events from the default carrier, signed in its own header or in X-Shipping-Signature; kept for the first sender. Prefer /webhooks/shipping/{carrier}"
       security: []
       responses: { "200": { description: Processed (idempotent by event key) }, "401": { description: Invalid signature } }
+  /webhooks/shipping/{carrier}:
+    post:
+      tags: [webhooks]
+      summary: "Carrier tracking events from one adapter, signature-auth only. The adapter signs in its own header: easypost x-hmac-signature (hmac-sha256-hex= and the hex HMAC-SHA256 of the body), terminal X-Terminal-Signature (hex HMAC-SHA512 of the body), fake X-Shipping-Signature (hex HMAC-SHA256). A delivered event starts the 14-day auto-release clock of a shipped order; the payment stays held until the shopper confirms or the clock runs out. The shipping_poll job asks the carrier that issued each open shipment as the backstop"
+      security: []
+      parameters: [{ name: carrier, in: path, required: true, schema: { type: string, enum: [easypost, terminal, dhl, fake] } }]
+      responses: { "200": { description: Processed (idempotent by event key) }, "401": { description: Invalid signature or an adapter that is not running } }
 
   # ── The social set (docs/social-contract.md): x-domain names the build domain ──
   /api/v1/stories:
@@ -3536,7 +3544,7 @@ components:
             insurance_cents: { type: integer, description: "the part of shipping_cents that insured the parcel" }
             refunded_cents: { type: integer }
             chargeback: { enum: [open, won, lost], description: "absent when none" }
-        shipping: { type: object, description: "Set once a shipping quote was asked for: ship_from, ship_to, parcel, customs, international, currency, rates, selected, duties_payer (none, buyer_at_delivery or included), duties_note, carrier, tracking_number, label_url, status, events." }
+        shipping: { type: object, description: "Set once a shipping quote was asked for: ship_from, ship_to, parcel, customs, international, currency, rates, selected, duties_payer (none, buyer_at_delivery or included), duties_note, carrier (the courier), tracking_number, tracking_url (the carrier's public tracking page, both sides), label_url, invoice_url and label_format (PDF, PNG or ZPL), designer only and signed links, contents_type, incoterm, status, events. A rate id starts with the adapter that quoted it and a tilde (easypost~easypost:shp_1:rate_a:fp)." }
         refund_cents: { type: integer, description: "the part of the payment a dispute settlement gave back to the shopper" }
         reviewed: { type: boolean }
         review: { type: object, description: "The shopper's review; on the one-order read only." }

@@ -360,12 +360,18 @@ jobs:
         run: .github/scripts/rollback-cloud-run.sh "$PREVIOUS_FILE" "$REGION"
 
       # Production promotes only the digests recorded here (release-production.yml); written once every revision runs them.
+      # An optional service this project does not declare is recorded as built at this commit (built:), so production, which
+      # declares it, still gets an image to deploy and is told that staging never ran it.
       - name: Record the digests staging runs
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
           optional=()
           while read -r service image; do optional+=("$service" "$image"); done < "$DEPLOYED_FILE"
+          for pair in "apparule-api-media $MEDIA" "apparule-api-realtime $REALTIME" "apparule-api-tryon $TRYON" "apparule-api-live-provider $LIVE_PROVIDER"; do
+            read -r service image <<<"$pair"
+            grep -q "^${service} " "$DEPLOYED_FILE" || optional+=("built:${service}" "$image")
+          done
           .github/scripts/record-staging-digests.sh "$GCP_PROJECT_ID" "$REGION" "$GITHUB_SHA" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE" "${optional[@]}" > staging-digests.txt
 
       - name: Upload the digests staging runs

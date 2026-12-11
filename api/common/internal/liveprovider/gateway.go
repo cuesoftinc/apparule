@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 )
@@ -21,6 +22,9 @@ type GatewayConfig struct {
 	// Poll is the pause between asks while waiting.
 	Poll time.Duration
 	Now  func() time.Time
+	// RecordingsOnly is set where a webhook reports the encoder: the poller then
+	// only fetches recordings that were not ready at the end.
+	RecordingsOnly bool
 }
 
 // Gateway answers live.requested for a managed backend: it opens and closes
@@ -246,17 +250,60 @@ func (g *Gateway) publishRecording(ctx context.Context, c *gatewayChannel) error
 	}
 }
 
+// StreamBlobs is object storage that takes a body of unknown length, so a long
+// recording goes to storage without being held in memory.
+type StreamBlobs interface {
+	PutStream(ctx context.Context, key string, r io.Reader, contentType string) (int64, error)
+}
+
+// ErrTooLarge is a recording that cannot be stored where storage cannot stream.
+var ErrTooLarge = errors.New("liveprovider: video too large to buffer")
+
+// maxBuffered is the most a store without streaming is asked to hold.
+const maxBuffered = 256 << 20
+
 func (g *Gateway) announce(ctx context.Context, streamID, name, state, highlightID string, m Video) error {
-	if len(m.MP4) == 0 {
+	key := fmt.Sprintf("%s/live/%s/%s", g.blobs.Prefix(), streamID, name)
+	var size int64
+	var digest string
+	switch {
+	case m.Body != nil:
+		defer m.Body.Close()
+		h := sha256.New()
+		if sb, ok := g.blobs.(StreamBlobs); ok {
+			n, err := sb.PutStream(ctx, key, io.TeeReader(m.Body, h), "video/mp4")
+			if err != nil {
+				return err
+			}
+			size = n
+		} else {
+			data, err := io.ReadAll(io.LimitReader(io.TeeReader(m.Body, h), maxBuffered+1))
+			if err != nil {
+				return err
+			}
+			if len(data) > maxBuffered {
+				return ErrTooLarge
+			}
+			if len(data) > 0 {
+				if err := g.blobs.Put(ctx, key, data, "video/mp4"); err != nil {
+					return err
+				}
+			}
+			size = int64(len(data))
+		}
+		digest = hex.EncodeToString(h.Sum(nil))
+	case len(m.MP4) > 0:
+		sum := sha256.Sum256(m.MP4)
+		if err := g.blobs.Put(ctx, key, m.MP4, "video/mp4"); err != nil {
+			return err
+		}
+		size, digest = int64(len(m.MP4)), hex.EncodeToString(sum[:])
+	}
+	if size == 0 {
 		return nil
 	}
-	sum := sha256.Sum256(m.MP4)
-	key := fmt.Sprintf("%s/live/%s/%s", g.blobs.Prefix(), streamID, name)
-	if err := g.blobs.Put(ctx, key, m.MP4, "video/mp4"); err != nil {
-		return err
-	}
 	return g.emit(ctx, "", StateMessage{StreamID: streamID, State: state, DurationS: m.DurationS, HighlightID: highlightID,
-		Recording: &ObjectRef{Bucket: g.blobs.Bucket(), Key: key, Size: len(m.MP4), ContentType: "video/mp4", SHA256: hex.EncodeToString(sum[:])}})
+		Recording: &ObjectRef{Bucket: g.blobs.Bucket(), Key: key, Size: int(size), ContentType: "video/mp4", SHA256: digest}})
 }
 
 func (g *Gateway) clip(ctx context.Context, req Request) error {
@@ -265,7 +312,7 @@ func (g *Gateway) clip(ctx context.Context, req Request) error {
 		return err
 	}
 	m, err := g.be.Clip(ctx, c.Channel, req.StartS, req.EndS)
-	if err != nil || len(m.MP4) == 0 {
+	if err != nil || (len(m.MP4) == 0 && m.Body == nil) {
 		return g.emit(ctx, "", StateMessage{StreamID: req.StreamID, State: "clip_failed", HighlightID: req.HighlightID})
 	}
 	return g.announce(ctx, req.StreamID, "clips/"+req.HighlightID+".mp4", "clip_ready", req.HighlightID, m)
@@ -300,6 +347,9 @@ func (g *Gateway) Poll(ctx context.Context) error {
 		c, err := g.load(ctx, id)
 		if err != nil || c == nil {
 			continue
+		}
+		if !c.Ended && g.cfg.RecordingsOnly {
+			continue // the webhook reports the encoder
 		}
 		if !c.Ended {
 			on, err := g.be.Connected(ctx, c.Channel)

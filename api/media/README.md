@@ -19,7 +19,7 @@ under
 `<prefix>/media/video/<post id>/`. The cloud edition (`TRANSCODER=gcp`) answers the same events
 with the Google Transcoder API: the clip is copied to `TRANSCODER_RAW_BUCKET`, a job from the template `TRANSCODER_TEMPLATE`
 writes to `TRANSCODER_HLS_BUCKET` and reports to Pub/Sub, whose push `POST /internal/transcoder/events` (a Google OIDC token
-of `TRANSCODER_PUSH_ACCOUNT` for `INTERNAL_AUDIENCE`) makes the worker copy the ladder to `media/video/` and answer. The poster (the chosen cover, else one ffmpeg still) and the duration come from one read of the clip when the job is submitted. A source outside this environment's prefix, or
+of `TRANSCODER_PUSH_ACCOUNT` for `INTERNAL_AUDIENCE`) makes the worker copy the ladder to `media/video/` and answer. The poster (the chosen cover, else one ffmpeg still) and the duration come from one read of the clip when the job is submitted; that read also adds a silent AAC track to a clip without sound (the template ladder carries audio, and a job on a silent clip fails as AudioMissing) and starts a portrait clip from `TRANSCODER_TEMPLATE_PORTRAIT` (rungs sized by width) when it is set, else from `TRANSCODER_TEMPLATE` (rungs sized by height). A source outside this environment's prefix, or
 an output outside `media/video/`, is refused unread. Stories are not
 transcoded: the re-encoded clip is the story.
 

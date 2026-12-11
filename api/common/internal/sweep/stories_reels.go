@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
 // storyPurgeBatch bounds one pass of the story purge.
@@ -34,13 +35,14 @@ func (s *Sweeper) Stories(ctx context.Context) error {
 }
 
 // Media is media_resend (data-model.md §7.2): a transcode job still open after
-// ten minutes is sent again with its request id, a job sent three times
-// fails, and a source video is deleted a day after its job is ready.
+// ten minutes is sent again with its request id, each wait doubling up to two
+// hours, a job sent eight times fails as provider_unavailable (a late result
+// still revives it), and a source video is deleted a day after its job is ready.
 func (s *Sweeper) Media(ctx context.Context) error {
 	var resent, spent int64
 	var sources map[string]string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		stuck, err := repository.StuckTranscodeJobs(ctx, tx, 10*time.Minute)
+		stuck, err := repository.StuckTranscodeJobs(ctx, tx, service.TranscodeResend, service.TranscodeResendLimit)
 		if err != nil {
 			return err
 		}

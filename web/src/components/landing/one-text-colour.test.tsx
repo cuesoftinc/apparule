@@ -378,6 +378,7 @@ const PARTS: Record<string, ReactElement> = {
   PrivacyPage: <PrivacyPage />,
   DeleteAccountPage: <DeleteAccountPage />,
   SupportPage: <SupportPage />,
+  PrivacyPage: <PrivacyPage />,
 };
 
 // Drawn inside Device or the events' stage, never on their own (RunwayScrub is

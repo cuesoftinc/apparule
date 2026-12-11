@@ -1,3 +1,4 @@
+// ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
@@ -382,7 +383,7 @@ export function LookCard({
           position={look.position}
         />
         {sponsored ? (
-          <Pill className="absolute start-2 bottom-1.5 px-2 py-[3px]">
+          <Pill className="absolute bottom-1.5 start-2 px-2 py-[3px]">
             Sponsored
           </Pill>
         ) : null}

@@ -19,7 +19,7 @@
 | Reel (`kind: reel`, **[Specified]**) | `video` | fashion and safety, 3 to 20 s |
 | Ad creative (`kind: ad_creative`, **[Specified]**) | `ad` | fashion and safety, then the text policy of [ads.md](ads.md) §4 |
 | A live frame (sampled every 10 s by `api/media`, not an upload, **[Specified]**) | `live_frame` | safety only; an unsafe frame cuts the stream (the gate unreachable for 60 s cuts it too) |
-| Avatar | `avatar` | safety only |
+| Profile photo (`kind: avatar`, any account, one square image) | `avatar` | safety only: a face or a logo is no fashion photo; an unsafe photo is `422 refused_unsafe` and nothing is stored |
 | Thread attachment | `attachment` | safety only |
 | The two measurement photos of a capture (`kind: capture`) | `capture` | safety only: C25 skips the fashion check for them, never safety. A refusal is `422 refused_unsafe` naming `details.pose`; it is never unsure, so never held and never appealed |
 

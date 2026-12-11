@@ -28,6 +28,7 @@ export async function PATCH(request: Request) {
       notification_prefs?: Partial<NotificationPrefs>;
       privacy_prefs?: Partial<PrivacyPrefs>;
       measurement_template?: "women" | "men";
+      avatar_media_id?: string | null;
     }>(request);
     return jsonResponse(getStore().updateMe(actorUsername(request), patch));
   });

@@ -2063,8 +2063,8 @@ describe("staff read and write a disputed order", () => {
       body: "Looking at it",
     });
     expect(store.notifications.length).toBe(before + 2);
-    expect(store.staffMessages(id, staff()).at(-1)?.id).toBe(sent.id);
     expect(store.staffReads.at(-1)?.action).toBe("post_thread");
+    expect(store.staffMessages(id, staff()).at(-1)?.id).toBe(sent.id);
   });
 
   it("a settled dispute can be read, not written into", () => {
@@ -2133,11 +2133,87 @@ describe("overdue refund and paused designers (#395)", () => {
   });
 
   it("the pause list and the clear are staff only, and clearing an unpaused designer is refused", () => {
-    expect(() => store.pausedDesigners("kiki.adeyemi")).toThrow(
+    const shopper = store.accounts.find((a) => !a.is_staff)!.username;
+    expect(() => store.pausedDesigners(shopper)).toThrow(
       expect.objectContaining({ status: 403 }),
     );
     expect(() => store.clearDesignerPause(staff(), "amara.designs")).toThrow(
       expect.objectContaining({ code: "not_paused" }),
+    );
+  });
+});
+
+describe("profile photo", () => {
+  const upload = (owner: string, kind = "avatar") =>
+    store.uploadMedia("eA==", "image/jpeg", { kind, owner });
+
+  it("sets the photo from the caller's own avatar upload and shows it on the account, designer and posts", () => {
+    const media = upload("amara.designs");
+    const saved = store.updateMe("amara.designs", {
+      avatar_media_id: media.id,
+    });
+    expect(saved.avatar_url).toBe(media.url);
+    expect(store.me("amara.designs").avatar_url).toBe(media.url);
+    const profile = store.profileFor("amara.designs", "kiki.adeyemi");
+    if (profile.kind !== "designer") throw new Error("not a designer profile");
+    expect(profile.designer.avatar_url).toBe(media.url);
+    const posts = store.postsBy("amara.designs", "kiki.adeyemi");
+    expect(posts.length).toBeGreaterThan(0);
+    expect(posts.every((p) => p.designer.avatar_url === media.url)).toBe(true);
+  });
+
+  it("removes the photo with null", () => {
+    const media = upload("kiki.adeyemi");
+    store.updateMe("kiki.adeyemi", { avatar_media_id: media.id });
+    expect(
+      store.updateMe("kiki.adeyemi", { avatar_media_id: null }).avatar_url,
+    ).toBeNull();
+    expect(store.me("kiki.adeyemi").avatar_url).toBeNull();
+  });
+
+  it.each([
+    ["an upload that does not exist", () => "med_missing", "your uploads"],
+    [
+      "an upload of another account",
+      () => upload("amara.designs").id,
+      "your uploads",
+    ],
+    [
+      "an upload of another kind",
+      () => upload("kiki.adeyemi", "post").id,
+      "not a profile photo",
+    ],
+  ])(
+    "refuses %s with a readable 422 and changes nothing",
+    (_n, mediaId, text) => {
+      expect(() =>
+        store.updateMe("kiki.adeyemi", {
+          display_name: "Changed",
+          avatar_media_id: mediaId(),
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: "validation_failed",
+          status: 422,
+          message: expect.stringContaining(text),
+        }),
+      );
+      expect(store.me("kiki.adeyemi").avatar_url).toBeNull();
+      expect(store.me("kiki.adeyemi").display_name).toBe("Kiki Adeyemi");
+    },
+  );
+
+  it("refuses a photo another account already wears", () => {
+    const media = upload("kiki.adeyemi");
+    store.updateMe("kiki.adeyemi", { avatar_media_id: media.id });
+    store.media.set(media.id, {
+      ...store.media.get(media.id)!,
+      owner: "amara.designs",
+    });
+    expect(() =>
+      store.updateMe("amara.designs", { avatar_media_id: media.id }),
+    ).toThrow(
+      expect.objectContaining({ message: "That photo is already in use" }),
     );
   });
 });

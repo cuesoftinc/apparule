@@ -55,9 +55,11 @@ type shipmentCols struct {
 func GetShipment(ctx context.Context, tx pgx.Tx, requestID string) (*model.Shipment, error) {
 	var c shipmentCols
 	var sh model.Shipment
-	err := tx.QueryRow(ctx, `SELECT ship_from, ship_to, parcel, customs, rates, selected, international, currency, carrier, tracking_number, label_url, status
+	err := tx.QueryRow(ctx, `SELECT ship_from, ship_to, parcel, customs, rates, selected, international, currency, carrier, tracking_number, label_url, status,
+			adapter, invoice_url, tracking_url, label_format, contents_type, incoterm
 		FROM shipment WHERE request_id = $1`, requestID).
-		Scan(&c.from, &c.to, &c.parcel, &c.customs, &c.rates, &c.selected, &sh.International, &sh.Currency, &sh.Carrier, &sh.TrackingNumber, &sh.LabelURL, &sh.Status)
+		Scan(&c.from, &c.to, &c.parcel, &c.customs, &c.rates, &c.selected, &sh.International, &sh.Currency, &sh.Carrier, &sh.TrackingNumber, &sh.LabelURL, &sh.Status,
+			&sh.Adapter, &sh.InvoiceURL, &sh.TrackingURL, &sh.LabelFormat, &sh.ContentsType, &sh.Incoterm)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -97,13 +99,14 @@ func GetShipment(ctx context.Context, tx pgx.Tx, requestID string) (*model.Shipm
 // it belongs to the rates it came from. Once a label exists the shipment is
 // no longer quotable.
 func QuoteShipment(ctx context.Context, tx pgx.Tx, requestID string, sh *model.Shipment) error {
-	tag, err := tx.Exec(ctx, `INSERT INTO shipment (request_id, ship_from, ship_to, parcel, customs, international, currency, rates)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	tag, err := tx.Exec(ctx, `INSERT INTO shipment (request_id, ship_from, ship_to, parcel, customs, international, currency, rates, contents_type, incoterm)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (request_id) DO UPDATE SET ship_from = EXCLUDED.ship_from, ship_to = EXCLUDED.ship_to, parcel = EXCLUDED.parcel,
 			customs = EXCLUDED.customs, international = EXCLUDED.international, currency = EXCLUDED.currency, rates = EXCLUDED.rates,
-			selected = NULL, status = 'quoted', updated_at = now()
+			contents_type = EXCLUDED.contents_type, incoterm = EXCLUDED.incoterm, selected = NULL, status = 'quoted', updated_at = now()
 		WHERE shipment.status IN ('quoted', 'selected')`,
-		requestID, mustJSON(sh.ShipFrom), mustJSON(sh.ShipTo), mustJSON(sh.Parcel), mustJSON(sh.Customs), sh.International, sh.Currency, mustJSON(sh.Rates))
+		requestID, mustJSON(sh.ShipFrom), mustJSON(sh.ShipTo), mustJSON(sh.Parcel), mustJSON(sh.Customs), sh.International, sh.Currency, mustJSON(sh.Rates),
+		sh.ContentsType, sh.Incoterm)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrConflict
 	}
@@ -122,16 +125,19 @@ func SetParcel(ctx context.Context, tx pgx.Tx, requestID string, p shipping.Parc
 	return err
 }
 
-func SetCustoms(ctx context.Context, tx pgx.Tx, requestID string, items []shipping.Item) error {
-	_, err := tx.Exec(ctx, `UPDATE shipment SET customs = $2, updated_at = now() WHERE request_id = $1 AND status IN ('quoted', 'selected', 'label_created')`, requestID, mustJSON(items))
+func SetCustoms(ctx context.Context, tx pgx.Tx, requestID string, items []shipping.Item, contentsType, incoterm string) error {
+	_, err := tx.Exec(ctx, `UPDATE shipment SET customs = $2, contents_type = coalesce($3, contents_type), incoterm = coalesce($4, incoterm), updated_at = now()
+		WHERE request_id = $1 AND status IN ('quoted', 'selected', 'label_created')`, requestID, mustJSON(items), nullIfEmpty(contentsType), nullIfEmpty(incoterm))
 	return err
 }
 
 // RecordLabel stores the bought label and moves the shipment to label_created.
 func RecordLabel(ctx context.Context, tx pgx.Tx, requestID string, l shipping.Label) error {
 	_, err := tx.Exec(ctx, `UPDATE shipment SET carrier = $2, carrier_ref = $3, tracking_number = $4, label_url = $5, label_cents = $6,
+		adapter = $7, invoice_url = $8, tracking_url = $9, label_format = $10,
 		status = 'label_created', labelled_at = now(), updated_at = now() WHERE request_id = $1 AND status = 'selected'`,
-		requestID, l.Carrier, l.CarrierRef, l.TrackingNumber, l.LabelURL, l.CostCents)
+		requestID, l.Carrier, l.CarrierRef, l.TrackingNumber, l.LabelURL, l.CostCents,
+		nullIfEmpty(l.Adapter), nullIfEmpty(l.InvoiceURL), nullIfEmpty(l.TrackingURL), nullIfEmpty(l.LabelFormat))
 	return err
 }
 
@@ -170,14 +176,16 @@ func RequestByTracking(ctx context.Context, tx pgx.Tx, tracking string) (string,
 
 // TrackedShipment is one open shipment the poller asks the carrier about.
 type TrackedShipment struct {
-	RequestID, Tracking, CarrierRef string
+	RequestID, Tracking, CarrierRef, Adapter string
 }
 
-// OpenShipments lists shipments still travelling, the least recently updated first.
+// OpenShipments lists shipments still travelling that nothing touched for
+// olderThan, the one polled longest ago first, so a batch never favours the
+// same shipments. A shipment issued before the adapter was kept has its carrier's name as the adapter.
 func OpenShipments(ctx context.Context, tx pgx.Tx, limit int, olderThan time.Duration) ([]TrackedShipment, error) {
-	rows, err := tx.Query(ctx, `SELECT request_id, tracking_number, coalesce(carrier_ref, '') FROM shipment
+	rows, err := tx.Query(ctx, `SELECT request_id, tracking_number, coalesce(carrier_ref, ''), coalesce(adapter, carrier, '') FROM shipment
 		WHERE status IN ('label_created', 'in_transit', 'out_for_delivery', 'exception') AND tracking_number IS NOT NULL
-			AND updated_at < now() - make_interval(secs => $2) ORDER BY updated_at LIMIT $1`, limit, olderThan.Seconds())
+			AND greatest(updated_at, polled_at) < now() - make_interval(secs => $2) ORDER BY coalesce(polled_at, updated_at), request_id LIMIT $1`, limit, olderThan.Seconds())
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +193,7 @@ func OpenShipments(ctx context.Context, tx pgx.Tx, limit int, olderThan time.Dur
 	var out []TrackedShipment
 	for rows.Next() {
 		var t TrackedShipment
-		if err := rows.Scan(&t.RequestID, &t.Tracking, &t.CarrierRef); err != nil {
+		if err := rows.Scan(&t.RequestID, &t.Tracking, &t.CarrierRef, &t.Adapter); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -195,7 +203,7 @@ func OpenShipments(ctx context.Context, tx pgx.Tx, limit int, olderThan time.Dur
 
 // TouchShipment marks a poll so the same shipment is not asked again at once.
 func TouchShipment(ctx context.Context, tx pgx.Tx, requestID string) error {
-	_, err := tx.Exec(ctx, `UPDATE shipment SET updated_at = now() WHERE request_id = $1`, requestID)
+	_, err := tx.Exec(ctx, `UPDATE shipment SET polled_at = now() WHERE request_id = $1`, requestID)
 	return err
 }
 

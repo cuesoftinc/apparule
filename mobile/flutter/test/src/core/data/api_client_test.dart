@@ -32,6 +32,34 @@ class _CapturingAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _FailsThenAnswers implements HttpClientAdapter {
+  _FailsThenAnswers(this.failures);
+
+  int failures;
+  final DioExceptionType type = DioExceptionType.connectionError;
+  int calls = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    calls++;
+    if (failures > 0) {
+      failures--;
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.connectionError,
+      );
+    }
+    return ResponseBody.fromString('{}', 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   late _MockPersistenceService persistence;
   late ProviderContainer container;
@@ -60,6 +88,41 @@ void main() {
     await dio.get<void>('https://api.example.com/api/v1/me');
 
     expect(adapter.requests.single.headers['Authorization'], 'Bearer tok-1');
+  });
+
+  test('a read that cannot connect is sent once more', () async {
+    when(() => persistence.readSessionToken()).thenAnswer((_) async => 'tok-1');
+    final adapter = _FailsThenAnswers(1);
+    final dio = container.read(apiClientProvider)..httpClientAdapter = adapter;
+
+    final response = await dio.get<Object>('https://api.example.com/api/v1/me');
+
+    expect(response.statusCode, 200);
+    expect(adapter.calls, 2);
+  });
+
+  test('a read that cannot connect twice fails after the one retry', () async {
+    when(() => persistence.readSessionToken()).thenAnswer((_) async => 'tok-1');
+    final adapter = _FailsThenAnswers(5);
+    final dio = container.read(apiClientProvider)..httpClientAdapter = adapter;
+
+    await expectLater(
+      dio.get<Object>('https://api.example.com/api/v1/me'),
+      throwsA(isA<DioException>()),
+    );
+    expect(adapter.calls, 2);
+  });
+
+  test('a write is never sent twice', () async {
+    when(() => persistence.readSessionToken()).thenAnswer((_) async => 'tok-1');
+    final adapter = _FailsThenAnswers(5);
+    final dio = container.read(apiClientProvider)..httpClientAdapter = adapter;
+
+    await expectLater(
+      dio.post<Object>('https://api.example.com/api/v1/me/devices'),
+      throwsA(isA<DioException>()),
+    );
+    expect(adapter.calls, 1);
   });
 
   test('sends no Authorization header without a token', () async {

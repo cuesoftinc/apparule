@@ -95,15 +95,20 @@ void main() {
           expect(centre.dx, closeTo(393 / 2, 0.5));
         });
 
-        testWidgets('iOS is a floating pill and Android a flat docked bar', (
-          tester,
-        ) async {
-          await pump(tester, AppTab.home);
-          final size = tester.getSize(find.byType(AppTabBar));
-          if (platform == TargetPlatform.iOS) {
-            // The 58 pill 19 above the bottom edge, no fade under it.
+        testWidgets(
+          'both platforms draw the 58 pill 19 above the bottom edge',
+          (tester) async {
+            await pump(tester, AppTab.home);
+            final size = tester.getSize(find.byType(AppTabBar));
             expect(size.height, 58 + 19);
-            expect(tester.getSize(find.byType(BackdropFilter)).width, 358);
+            final ios = platform == TargetPlatform.iOS;
+            if (ios) {
+              expect(tester.getSize(find.byType(BackdropFilter)).width, 358);
+            } else {
+              // Solid, no blur: the shadow is the only softness under it.
+              expect(find.byType(BackdropFilter), findsNothing);
+              expect(fillOf(colorsOf(brightness).bgSurface), findsWidgets);
+            }
             expect(
               find.byWidgetPredicate(
                 (w) =>
@@ -113,11 +118,8 @@ void main() {
               ),
               findsNothing,
             );
-          } else {
-            expect(size.height, 64);
-            expect(find.byType(BackdropFilter), findsNothing);
-          }
-        });
+          },
+        );
 
         testWidgets('the platform override wins over the theme', (
           tester,

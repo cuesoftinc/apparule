@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-11
+
+### Fixed
+
+- Store review sign-in takes more code requests and locks after wrong guesses.
+
+## [1.1.4] - 2026-12-11
+
+### Fixed
+
+- Portrait Reels keep their shape; silent clips transcode.
+
+## [1.1.3] - 2026-12-11
+
+### Fixed
+
+- Reels play in production; every playlist and segment loads signed.
+
+## [1.1.2] - 2026-12-11
+
+### Fixed
+
+- Reels finish processing in production; every release deploys the media service.
+
+## [1.1.1] - 2026-12-10
+
+### Fixed
+
+- Apple and Google sign-in on Android returns to the app signed in.
+- Uploads reach the event bus instead of timing out.
+- The try-on worker waits for the event bus instead of exiting.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

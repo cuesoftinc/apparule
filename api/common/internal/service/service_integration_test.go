@@ -1095,3 +1095,103 @@ func TestBlocksHideContent(t *testing.T) {
 		t.Fatalf("a blocked profile reads not_found: %v", err)
 	}
 }
+
+// TestIdempotencyConflict verifies that reusing an idempotency key with a
+// different payload returns 409 idempotency_conflict.
+func TestIdempotencyConflict(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	p := e.signIn(t, "uid-idem", "idem@example.com")
+
+	scope := "test/scope"
+	key := "idem-key-1"
+	payload1 := map[string]any{"notes": "first"}
+	payload2 := map[string]any{"notes": "second"}
+
+	_, err := service.Idempotent(ctx, e.s, p, scope, key, payload1,
+		func() (string, error) { return "result1", nil })
+	if err != nil {
+		t.Fatalf("first idempotent call: %v", err)
+	}
+
+	_, err = service.Idempotent(ctx, e.s, p, scope, key, payload2,
+		func() (string, error) { return "result2", nil })
+	var apiErr *service.Error
+	if !errors.As(err, &apiErr) || apiErr.Code != "idempotency_conflict" || apiErr.Status != http.StatusConflict {
+		t.Fatalf("second idempotent call = %v, want 409 idempotency_conflict", err)
+	}
+}
+
+// TestNameTaken verifies that renaming to an already-taken username returns
+// 409 name_taken.
+func TestNameTaken(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+
+	a := e.signIn(t, "uid-a-name", "a-name@example.com")
+	b := e.signIn(t, "uid-b-name", "b-name@example.com")
+
+	// Rename b to "bob" first.
+	bob := "bob"
+	if _, err := e.s.UpdateMe(ctx, b, service.MePatch{Username: &bob}); err != nil {
+		t.Fatalf("rename b: %v", err)
+	}
+
+	// Rename a to "bob" must fail with name_taken.
+	var apiErr *service.Error
+	if _, err := e.s.UpdateMe(ctx, a, service.MePatch{Username: &bob}); !errors.As(err, &apiErr) || apiErr.Code != "name_taken" || apiErr.Status != http.StatusConflict {
+		t.Fatalf("rename a to bob = %v, want 409 name_taken", err)
+	}
+}
+
+// TestRenameTooSoon verifies that renaming within the 30-day window returns
+// 409 rename_too_soon.
+func TestRenameTooSoon(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+
+	a := e.signIn(t, "uid-a-rename", "a-rename@example.com")
+
+	// First rename succeeds.
+	first := "firstname"
+	if _, err := e.s.UpdateMe(ctx, a, service.MePatch{Username: &first}); err != nil {
+		t.Fatalf("first rename: %v", err)
+	}
+
+	// Immediate second rename must fail with rename_too_soon.
+	var apiErr *service.Error
+	second := "secondname"
+	if _, err := e.s.UpdateMe(ctx, a, service.MePatch{Username: &second}); !errors.As(err, &apiErr) || apiErr.Code != "rename_too_soon" || apiErr.Status != http.StatusConflict {
+		t.Fatalf("second rename = %v, want 409 rename_too_soon", err)
+	}
+}
+
+// TestCreateSessionRejectsInvalidJSON verifies that a real handler endpoint
+// returns 422 validation_failed for a malformed JSON body.
+func TestCreateSessionRejectsInvalidJSON(t *testing.T) {
+	e := setup(t)
+
+	p := e.signIn(t, "uid-validation", "validation@example.com")
+	h := &handler.Handlers{S: e.s}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/me/sessions", strings.NewReader("not valid json{{"))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), p))
+	rec := httptest.NewRecorder()
+	h.CreateSession(rec, req)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("response body is not JSON: %v", err)
+	}
+	errObj, ok := body["error"].(map[string]any)
+	if !ok {
+		t.Fatalf("response body has no error object: %v", body)
+	}
+	if got := errObj["code"]; got != "validation_failed" {
+		t.Fatalf("code = %q, want validation_failed", got)
+	}
+}

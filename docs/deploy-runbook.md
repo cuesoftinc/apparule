@@ -481,8 +481,8 @@ last 2 days.
 
 ### 6.2 api/realtime (WebSocket gateway)
 
-Declared in the stack behind the `realtime` flag; the release workflows deploy it only once the stack has created the service
-(`deploy-if-exists.sh`). Port 8086, request timeout 3600 s (the app reconnects with a new ticket before 55 minutes), `maxInstances` 2,
+Declared in the stack behind the `realtime` flag; staging deploys it only once the stack has created the service
+(`deploy-if-exists.sh`), and production requires it (`REQUIRE_DECLARED`). Port 8086, request timeout 3600 s (the app reconnects with a new ticket before 55 minutes), `maxInstances` 2,
 512 Mi, session affinity on. It scales on connections, so a connection cap per instance (`MAX_CONNECTIONS`, default 1000) answers 503 and the app polls.
 
 | Variable | Where | Meaning |
@@ -601,7 +601,10 @@ registry or cloud sign-in comes before the gate:
    (`assert-production-target.sh`).
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
    requires `api/` unchanged between that commit and the tag, and downloads that run's `staging-digests`: the digests
-   its services ran, for that commit (`production-release-images.sh`). Nothing is rebuilt. It refuses when `api/` changed
+   its services ran, for that commit (`production-release-images.sh`), plus the image it built for any service staging does
+   not run (media today; the record's `unstaged=` line). Every service is required: a record without one refuses the
+   release, and the deploy fails a service that exists with no digest or that the stack does not declare
+   (`deploy-if-exists.sh`, `REQUIRE_DECLARED`), so nothing is skipped silently. Nothing is rebuilt. It refuses when `api/` changed
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
    it never falls back to an older run. Then, signed in to Docker Hub, it refuses when a tag staging deployed
    (`cuesoft/apparule-api-<svc>:<sha12>`) now resolves to another digest (`confirm-staging-digests.sh`).
@@ -611,7 +614,7 @@ registry or cloud sign-in comes before the gate:
    deployer may act as the account the backend runs as (`iam.serviceAccounts.actAs`, tested on that account through
    `serviceAccounts.testIamPermissions`) (`app-hosting-release.sh preflight`), so a release that could not roll the web
    out stops before the first service.
-4. **Copy.** Copies the five digests into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
+4. **Copy.** Copies every digest into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
    `vX.Y.Z-<digest12>` and proves the registry serves them. The registry keeps every `v` tag, so each release stays
    restorable.
 5. **Deploy.** `gcloud run services update --image <registry>@<digest>` with `DD_VERSION=vX.Y.Z`, retried only on CPU
@@ -730,6 +733,10 @@ Proof that commerce sends (ticket "Prove pushes and money emails on sandbox"; pa
 4. Money email: complete one test payout on the sandbox Stripe account, then read the `notification delivered` log (`kind=payout`) and the message in the Brevo log (Transactional, Logs) for the test inbox; Brevo shows delivered, not only accepted. The email goes only to an address the owner controls; reserved `.test` addresses are dropped on purpose (`email not sent: reserved address`).
 5. Record in this section: date, commit, the `push=true email=true` log line, the phone banner time, the Brevo message id. Remove the test requests and the test device token (sign out drops it) the same turn.
 
+Staging device builds (11 Dec 2026): the `stg` Doppler values name the store identity (`io.cuesoft.apparule`) in the staging Firebase project, so a prod-flavor build takes them as they are (`STORE_API_URL=https://apparule.cuesoft.io APPARULE_MOBILE_DOPPLER_CONFIG=stg make mobile-store-env`, then `flutter build ... --flavor prod --dart-define-from-file=env/prod.json`). The Android dev flavor installs as `io.cuesoft.apparule.dev` beside the Play app and needs the staging Firebase app `apparule-dev` (`FIREBASE_APP_ID_ANDROID` of that app in a `--dart-define-from-file` of its own). The iOS dev flavor signs under the personal team `SK94285H2A`, which cannot hold Push Notifications or an APNs key: iPhone push is proved with the prod flavor signed under `NRV8VYHXC8` (its development profile carries `aps-environment`). `device_token` is under row-level security: read it in a transaction that sets `app.bypass_rls` (an unset session sees 0 rows).
+
+Run of 11 Dec 2026 on staging (sandbox-e306a), Samsung SM-S928B, integration `9f4186723`: permission prompt after sign-in, `POST /me/devices` 204, one `device_token` row (android, 142 characters); a message from a second account arrived as a push with the app in the background and with the phone locked, and its tap opened the chat. Production `device_token` held 0 rows (read with the bypass). Commerce `notification delivered` log lines carried `kind=message`. The shipped TestFlight 3400 and Play 3323 builds carry no push code, no `aps-environment` and no `POST_NOTIFICATIONS` (checked in the source branch and with `dumpsys package`).
+
 ### 9.4 The live journeys on the sandbox
 
 §9 steps 6 and 7 are two journeys, run by a person (or an agent that holds a signed-in browser) on the live sandbox site
@@ -814,6 +821,21 @@ stay open (the line numbers the issue names have moved: these are the current on
 - On: set `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE` (six digits) in Doppler `apparule/stg` (later `prd`); the Doppler
   Sync run of cuesoft-iac rolls them onto `apparule-api-common`, which logs `auth.review_signin.enabled` at start; then run
   `make seed-sandbox CONFIRM=sandbox` (§9.1).
+- Production has no seed, so its review account comes from `make review-account-production` (the plan) and
+  `make review-account-production CONFIRM=production` (the write), run from a workstation with Doppler `apparule/prd`
+  (it needs no Google credentials and writes no object). It makes the one account App Review signs in with and nothing
+  else: `apparule.guest` ("Apparule Guest") at `REVIEW_SIGNIN_EMAIL`, marked `account.review_account`, an adult designer
+  with no payout details. It writes no seed designer, post, look, order, follow, chat, measurement or photograph and no
+  other account; the review content the sandbox load adds (§9.1) is left out, so the designer has no looks. The guard
+  accepts only the production database (the `apparule-db-apparule-website` Aiven host, role and database `apparule`, TLS)
+  from Doppler `apparule/prd`, refuses inside a service or CI, and a write needs `CONFIRM=production`. Without it the target
+  plans: it reads the database read-only and prints `create`, `present` or the blockers. It refuses, writing nothing, when
+  another account holds the address or the username `apparule.guest`, or the review account has another address; a rerun
+  changes nothing. It prints neither the address nor the code. Afterwards it reads the account back through the principal
+  loader the API uses; to prove the sign-in, request a code for the address and verify with the fixed code against
+  `https://api.apparule.com` (a plain request passes while the human-proof modes of §3.4 are not `enforce`; under `enforce`
+  use the store build), and read the `auth.review_signin.signed_in` line in Cloud Logging
+  (`jsonPayload.Attributes.event`, project `apparule-website`). A `refused` line with `reason` `no_account` means this has not run.
 - The settings stay set while an app is in review on either store. Play may check App access again at any time and Apple
   reviews every update, so delete both only when neither store will review the app again; change the code after each
   review round and give the new one to both stores.
@@ -829,7 +851,7 @@ stay open (the line numbers the issue names have moved: these are the current on
 
   A reviewer types a wrong code a few times at most; more than 10 in an hour is someone guessing. Read the lines'
   `reason` and, on `auth.review_signin.request_refused`, the `source`; then change the code. Logs reach Datadog on the
-  export schedule, so read the same lines in Cloud Logging (`jsonPayload.event`) when Datadog has not caught up.
+  export schedule, so read the same lines in Cloud Logging (`jsonPayload.Attributes.event`) when Datadog has not caught up.
 
 ### 10.2 Provisioning a cloud instance request
 
