@@ -4,7 +4,7 @@
 // biography, the approved pictures and the contacts. Its owner edits it and
 // decides whether it shows; a reader sees the contacts only as verified press.
 import { useRouter } from "next/navigation";
-import { Download, UserRound } from "lucide-react";
+import { Download, UserRound } from "@/components/icons";
 import { KitForm } from "@/components/dashboard/settings/PressKitPane";
 import {
   PaneError,
@@ -90,7 +90,7 @@ function KitReader({ kit }: { kit: PressKit }) {
   const contact = kit.contact;
   return (
     <div
-      className="flex flex-col gap-4 px-4 pb-6 pt-2"
+      className="flex flex-col gap-4 px-page pb-6 pt-2"
       data-testid="kit-reader"
     >
       <p className="whitespace-pre-line text-body text-text">{kit.bio}</p>
@@ -166,7 +166,9 @@ export function PressKitScreen({ target }: { target: PressKitTarget }) {
       {state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : state.status === "denied" ? (
-        <p className="px-4 pt-2 text-body text-text-2">{t("pressKitEmpty")}</p>
+        <p className="px-page pt-2 text-body text-text-2">
+          {t("pressKitEmpty")}
+        </p>
       ) : kit.kit === null ? (
         <PaneError title={t("pressLoadFailedTitle")} onRetry={kit.reload} />
       ) : kit.kit.can_edit ? (

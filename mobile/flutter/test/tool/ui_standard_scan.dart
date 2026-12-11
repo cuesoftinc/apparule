@@ -481,6 +481,29 @@ List<Finding> scanPairedRadius(String file, String raw) {
   return out;
 }
 
+/// The one file that may import an icon package.
+const iconVocabularyFile = 'core/ui/app_icons.dart';
+
+final _iconImportRe = RegExp(
+  r'''^\s*(?:import|export)\s+['"]package:(?:phosphor_flutter|'''
+  r'lucide_icons_flutter|lucide_icons|font_awesome_flutter|iconsax\w*|'
+  'heroicons|material_symbols_icons|flutter_lucide)/',
+  multiLine: true,
+);
+
+List<Finding> scanIconImports(String file, String raw) {
+  if (file == iconVocabularyFile) return const [];
+  return <Finding>[
+    for (final m in _iconImportRe.allMatches(raw))
+      Finding(
+        'I1-icon-package',
+        file,
+        lineOf(raw, m.start),
+        'icon package imported outside $iconVocabularyFile, use AppIcons',
+      ),
+  ];
+}
+
 List<Finding> scanAll(Map<String, String> sources) {
   final out = <Finding>[];
   sources.forEach((file, raw) {
@@ -490,7 +513,8 @@ List<Finding> scanAll(Map<String, String> sources) {
       ..addAll(scanFields(file, raw))
       ..addAll(scanRawControls(file, raw))
       ..addAll(scanTokens(file, raw))
-      ..addAll(scanPairedRadius(file, raw));
+      ..addAll(scanPairedRadius(file, raw))
+      ..addAll(scanIconImports(file, raw));
   });
   return out;
 }

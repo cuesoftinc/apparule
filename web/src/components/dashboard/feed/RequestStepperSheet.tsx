@@ -19,7 +19,7 @@ import {
   Ruler,
   Shirt,
   StickyNote,
-} from "lucide-react";
+} from "@/components/icons";
 import type { DeliveryAddress, OrderChoice, Post } from "@/models";
 import {
   currencySymbol,

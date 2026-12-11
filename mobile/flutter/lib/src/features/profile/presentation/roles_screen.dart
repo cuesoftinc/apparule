@@ -6,8 +6,8 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -31,7 +31,7 @@ class RolesScreen extends ConsumerWidget {
     final roles = ref.watch(myRolesProvider);
     final viewer = ref.watch(signedInViewerProvider).value;
     final adult = viewer?.isAdult ?? false;
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.rolesTitle,
       backLabel: l10n.settingsBack,

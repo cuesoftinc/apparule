@@ -33,6 +33,7 @@ void main() {
     'B7',
     'C1',
     'F2',
+    'I1',
   ]) {
     test('no $rule finding in the app', () {
       expect(run(sources, rule).map((f) => '$f'), isEmpty);
@@ -163,6 +164,17 @@ void main() {
     test('F1 and F2 fields', () {
       expect(run(one('TextField()'), 'F1'), isNotEmpty);
       expect(run(one('UnderlineSelect()'), 'F2'), isNotEmpty);
+    });
+    test('I1 icon package outside app_icons', () {
+      const imp = "import 'package:phosphor_flutter/phosphor_flutter.dart';";
+      expect(run(<String, String>{'features/x/x.dart': imp}, 'I1'), isNotEmpty);
+      expect(
+        run(<String, String>{
+          'core/ui/y.dart': "import 'package:lucide_icons_flutter/l.dart';",
+        }, 'I1'),
+        isNotEmpty,
+      );
+      expect(run(<String, String>{iconVocabularyFile: imp}, 'I1'), isEmpty);
     });
     test('T literals', () {
       expect(run(one('SizedBox(height: 8)'), 'T2'), isNotEmpty);

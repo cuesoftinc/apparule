@@ -12,7 +12,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import clsx from "clsx";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { currencySymbol } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -315,6 +315,24 @@ export function BareTextarea({
     <textarea
       className={clsx(
         "min-w-0 resize-none text-body text-text outline-none placeholder:text-text-2 disabled:cursor-not-allowed",
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+/** MediaTextarea — BareTextarea for text over a photograph. */
+export function MediaTextarea({
+  className,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  ref?: Ref<HTMLTextAreaElement>;
+}) {
+  return (
+    <textarea
+      className={clsx(
+        "min-w-0 resize-none text-body text-on-media outline-none placeholder:text-on-media-soft disabled:cursor-not-allowed",
         className,
       )}
       {...rest}

@@ -8,7 +8,7 @@
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Link from "next/link";
-import { Heart } from "lucide-react";
+import { Heart } from "@/components/icons";
 import type { Comment } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
@@ -120,7 +120,8 @@ export function CommentRow({
       >
         <Heart
           size={14}
-          className={comment.liked ? "fill-like text-like" : undefined}
+          filled={comment.liked}
+          className={comment.liked ? "text-like" : undefined}
         />
       </Pressable>
     </div>

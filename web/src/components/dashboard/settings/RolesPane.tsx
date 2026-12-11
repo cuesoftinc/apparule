@@ -4,7 +4,7 @@
 // minor) and Model, each a switch. Turning Model on points to the portfolio.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Camera, Newspaper, Store } from "lucide-react";
+import { CalendarDays, Camera, Newspaper, Store } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Switch } from "@/components/ui/Switch";
 import { useCapability } from "@/controllers/use-capabilities";
@@ -51,7 +51,7 @@ export function RolesPane() {
       ) : (
         <div className="flex flex-col">
           {roles.failure ? (
-            <div className="px-4 pb-2" data-testid="roles-failure">
+            <div className="px-page pb-2" data-testid="roles-failure">
               <Banner tone="warn">{roles.failure}</Banner>
             </div>
           ) : null}
@@ -105,7 +105,7 @@ export function RolesPane() {
             </>
           ) : null}
           {roles.isModel ? (
-            <p className="px-4 pt-3 text-caption text-text-2">
+            <p className="px-page pt-3 text-caption text-text-2">
               <Link
                 href="/dashboard/models/edit"
                 className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"

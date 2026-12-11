@@ -5,6 +5,7 @@ import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
@@ -24,7 +25,6 @@ import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum _CameraState { starting, ready, denied, failed }
@@ -239,7 +239,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 m,
                 StateMessage(
                   kind: StateMessageKind.error,
-                  icon: LucideIcons.circleAlert,
+                  icon: AppIcons.alertCircle,
                   title: l10n.deleteAccountLoadFailedTitle,
                   body: l10n.homeErrorBody,
                   actionLabel: l10n.homeTryAgain,
@@ -270,7 +270,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 m,
                 StateMessage(
                   kind: StateMessageKind.empty,
-                  icon: LucideIcons.lock,
+                  icon: AppIcons.lock,
                   title: l10n.reelDesignersOnlyTitle,
                   body: l10n.reelDesignersOnlyCamera,
                   actionLabel: l10n.settingsBecomeDesigner,
@@ -290,7 +290,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
               final denied = _camera == _CameraState.denied;
               final message = StateMessage(
                 kind: denied ? StateMessageKind.empty : StateMessageKind.error,
-                icon: denied ? LucideIcons.camera : LucideIcons.circleAlert,
+                icon: denied ? AppIcons.camera : AppIcons.alertCircle,
                 title: denied
                     ? l10n.storyCameraDeniedTitle
                     : l10n.storyCameraErrorTitle,

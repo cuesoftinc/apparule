@@ -98,56 +98,61 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                 ]
               : const <Widget>[],
         ),
-        body: c == null
-            ? (state.hasError
-                  ? YouLoadFailed(
-                      message: context.l10n.copy022,
-                      retryLabel: context.l10n.screenRetry,
-                      onRetry: () =>
-                          ref.invalidate(adsCampaignProvider(widget.id)),
-                    )
-                  : const _Loading())
-            : ListView(
-                padding: appScrollPadding(
-                  context,
-                  const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-                ),
-                children: <Widget>[
-                  CampaignHeaderRow(
-                    campaign: c,
-                    onPressed: campaignRowTap(
-                      context,
-                      c,
-                      fallback: () =>
-                          CampaignReviewRoute(id: c.id).push<void>(context),
-                    ),
-                    spendLine:
-                        '${formatMoney(c.budgetMinor, currency: c.currency)} · '
-                        '${campaignDates(context.l10n, c)}',
+        body: Builder(
+          builder: (context) => c == null
+              ? (state.hasError
+                    ? YouLoadFailed(
+                        message: context.l10n.copy022,
+                        retryLabel: context.l10n.screenRetry,
+                        onRetry: () =>
+                            ref.invalidate(adsCampaignProvider(widget.id)),
+                      )
+                    : const _Loading())
+              : ListView(
+                  padding: appScrollPadding(
+                    context,
+                    const EdgeInsets.only(bottom: AppSpaceTokens.s24),
                   ),
-                  // An iPad window: the summary beside the payment box, so
-                  // the box and its button keep their designed width.
-                  if (isYouWide(context))
-                    YouColumns(
-                      maxColumns: 2,
-                      gap: 0,
-                      children: <Widget>[
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: _summary(context, c),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: _payment(context, c, amount),
-                        ),
-                      ],
-                    )
-                  else ...<Widget>[
-                    ..._summary(context, c),
-                    ..._payment(context, c, amount),
+                  children: <Widget>[
+                    CampaignHeaderRow(
+                      campaign: c,
+                      onPressed: campaignRowTap(
+                        context,
+                        c,
+                        fallback: () =>
+                            CampaignReviewRoute(id: c.id).push<void>(context),
+                      ),
+                      spendLine:
+                          '${formatMoney(
+                            c.budgetMinor,
+                            currency: c.currency,
+                          )} · '
+                          '${campaignDates(context.l10n, c)}',
+                    ),
+                    // An iPad window: the summary beside the payment box, so
+                    // the box and its button keep their designed width.
+                    if (isYouWide(context))
+                      YouColumns(
+                        maxColumns: 2,
+                        gap: 0,
+                        children: <Widget>[
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: _summary(context, c),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: _payment(context, c, amount),
+                          ),
+                        ],
+                      )
+                    else ...<Widget>[
+                      ..._summary(context, c),
+                      ..._payment(context, c, amount),
+                    ],
                   ],
-                ],
-              ),
+                ),
+        ),
       ),
     );
   }

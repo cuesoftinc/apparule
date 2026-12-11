@@ -6,7 +6,7 @@
 // Radix dialog supplies the focus trap and ARIA.
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { useRef, type ReactNode } from "react";
 import { N_ } from "@/i18n/marker";
 

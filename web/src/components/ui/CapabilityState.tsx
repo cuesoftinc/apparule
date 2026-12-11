@@ -11,8 +11,8 @@ import {
   Newspaper,
   Radio,
   SquarePlay,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import type { ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { useCapability } from "@/controllers/use-capabilities";
@@ -24,7 +24,7 @@ import { N_ } from "@/i18n/marker";
 
 type Shown = keyof typeof CAPABILITY_COPY;
 
-const ICONS: Record<Shown, LucideIcon> = {
+const ICONS: Record<Shown, IconComponent> = {
   uploads_images: ImageIcon,
   uploads_video: Clapperboard,
   reels: SquarePlay,

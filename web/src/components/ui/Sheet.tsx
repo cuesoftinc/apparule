@@ -8,7 +8,7 @@
 import { IconButton } from "./IconButton";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, X } from "@/components/icons";
 import { useRef, type ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
 

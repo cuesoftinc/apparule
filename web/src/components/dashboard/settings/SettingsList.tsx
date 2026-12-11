@@ -4,7 +4,7 @@
 // pane each opens highlighted, the Height Unit switch and Log Out.
 import { Button } from "@/components/ui/Button";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useCapability } from "@/controllers/use-capabilities";
 import { payoutsAvailable } from "@/models";
@@ -124,7 +124,7 @@ export function SettingsList({
       ) : null}
       <div className="flex flex-col pb-6">
         {waitingForParent(parentConsent) ? (
-          <div className="px-4 pb-2">
+          <div className="px-page pb-2">
             <Banner tone="warn">
               {t(
                 "Your parent or guardian needs to approve your account first.",

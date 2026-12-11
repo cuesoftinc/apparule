@@ -8,7 +8,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { PICTURE_GRID } from "@/components/ui/GridTile";
 import { Skeleton } from "@/components/ui/Skeleton";

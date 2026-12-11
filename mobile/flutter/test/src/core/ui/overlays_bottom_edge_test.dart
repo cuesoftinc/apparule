@@ -62,10 +62,12 @@ void main() {
         reelId: 'r1',
         now: DateTime(2026, 12, 5),
       ),
-      find.descendant(
-        of: find.byType(ReelCommentsSheet),
-        matching: find.byType(ClipRRect),
-      ),
+      find
+          .descendant(
+            of: find.byType(ReelCommentsSheet),
+            matching: find.byType(ClipRRect),
+          )
+          .first,
     ),
     variant: TargetPlatformVariant.all(),
   );

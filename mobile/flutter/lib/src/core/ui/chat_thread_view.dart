@@ -2,9 +2,11 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/photo_viewer.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
@@ -75,7 +77,7 @@ class ChatThreadView extends StatefulWidget {
     this.onReply,
     this.onRetry,
     this.typing = false,
-    this.composerState = ChatComposerState.empty,
+    this.composerState = AppComposerState.empty,
     this.banner,
     this.aboveComposer,
     this.onLongPress,
@@ -89,12 +91,9 @@ class ChatThreadView extends StatefulWidget {
     this.todayLabel,
     this.yesterdayLabel,
     this.platform,
-    this.ground,
     super.key,
   });
 
-  /// The page ground behind the composer when it is not the Surface.
-  final Color? ground;
   final List<ChatThreadItem> items;
   final DateTime now;
   final TextEditingController controller;
@@ -112,7 +111,7 @@ class ChatThreadView extends StatefulWidget {
   final ValueChanged<String>? onReply;
   final ValueChanged<String>? onRetry;
   final bool typing;
-  final ChatComposerState composerState;
+  final AppComposerState composerState;
 
   /// A strip over the list, such as a Request Banner.
   final Widget? banner;
@@ -260,7 +259,8 @@ class _ChatThreadViewState extends State<ChatThreadView> {
         ),
       );
     }
-    return Column(
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final body = Column(
       children: <Widget>[
         ?widget.banner,
         Expanded(
@@ -269,10 +269,14 @@ class _ChatThreadViewState extends State<ChatThreadView> {
               : LayoutBuilder(
                   builder: (context, box) => SingleChildScrollView(
                     reverse: true,
-                    padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+                    padding: EdgeInsets.only(
+                      bottom: widget.showComposer ? bottom : AppSpaceTokens.s8,
+                    ),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        minHeight: box.maxHeight - AppSpaceTokens.s8,
+                        minHeight:
+                            box.maxHeight -
+                            (widget.showComposer ? bottom : AppSpaceTokens.s8),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -283,23 +287,56 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                   ),
                 ),
         ),
-        ?widget.aboveComposer,
-        if (widget.showComposer)
-          ChatComposer(
+      ],
+    );
+    if (!widget.showComposer) {
+      final strip = widget.aboveComposer;
+      return strip == null
+          ? body
+          : Column(
+              children: <Widget>[
+                Expanded(child: body),
+                strip,
+              ],
+            );
+    }
+    final l10n = context.l10n;
+    final off = widget.composerState == AppComposerState.disabled;
+    return FloatingBarHost(
+      body: body,
+      bar: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          ?widget.aboveComposer,
+          AppComposer(
             controller: widget.controller,
             onSend: widget.onSend,
-            onCamera: widget.onCamera,
-            showCamera: widget.showCamera,
-            onLibrary: widget.onLibrary,
-            hasAttachment: widget.hasAttachment,
+            hint: widget.composerHint ?? l10n.chatComposerHint,
+            disabledHint:
+                widget.composerDisabledHint ?? l10n.chatComposerBlocked,
             state: widget.composerState,
+            hasAttachment: widget.hasAttachment,
             focusNode: widget.composerFocus,
-            hint: widget.composerHint,
-            disabledHint: widget.composerDisabledHint,
             platform: widget.platform,
-            ground: widget.ground,
+            leading: <Widget>[
+              if (widget.onLibrary != null)
+                AppComposerAction(
+                  icon: AppIcons.image,
+                  label: l10n.chatAttachLibrary,
+                  onPressed: off ? null : widget.onLibrary,
+                ),
+              if (widget.showCamera)
+                AppComposerAction(
+                  icon: AppIcons.camera,
+                  label: l10n.chatAttachCamera,
+                  onPressed: off ? null : widget.onCamera,
+                ),
+            ],
           ),
-      ],
+        ],
+      ),
     );
   }
 }

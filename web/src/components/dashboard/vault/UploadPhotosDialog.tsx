@@ -2,7 +2,7 @@
 
 // Figma file A, Web pages 07 "Upload Two Photos": the two pose tiles, the
 // quality-check rows after a check, Cancel and Measure Me.
-import { Check, CircleAlert } from "lucide-react";
+import { Check, CircleAlert } from "@/components/icons";
 import clsx from "clsx";
 import type { CapturePose, QcFailure } from "@/controllers/use-capture";
 import { Button } from "@/components/ui/Button";

@@ -14,7 +14,7 @@ import {
   Ticket,
   Users,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";

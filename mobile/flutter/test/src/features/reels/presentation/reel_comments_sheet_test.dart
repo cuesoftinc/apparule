@@ -155,6 +155,7 @@ void main() {
     var commented = 0;
     final api = await _pump(tester, onCommented: () => commented++);
     await tester.enterText(_field(), 'Where can I order this?');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Send'));
     await tester.pumpAndSettle();
     final post = api.writes().single;
@@ -192,6 +193,7 @@ void main() {
       '@ngozi.wears ',
     );
     await tester.enterText(_field(), '@ngozi.wears same here');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Send'));
     await tester.pumpAndSettle();
     final post = api.writes().single;

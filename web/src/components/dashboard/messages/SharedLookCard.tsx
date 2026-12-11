@@ -4,7 +4,7 @@
 // with the designer on top and the look's name, price and Fits You at the
 // foot, over the look's picture. It opens the look.
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { formatMoney } from "@/lib/format";
@@ -45,7 +45,7 @@ export function SharedLookCard({
         data-testid="shared-look-gone"
         className={clsx(
           box,
-          "grid h-20 place-items-center border border-border px-4 text-center text-micro text-text-2",
+          "grid h-20 place-items-center border border-border px-page text-center text-micro text-text-2",
         )}
       >
         {t("This look is no longer available")}

@@ -5,7 +5,7 @@
 // Staff only.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Shield } from "lucide-react";
+import { Shield } from "@/components/icons";
 import { useVerificationQueue } from "@/controllers/use-verifications";
 import { ApiError } from "@/lib/api";
 import { formatAgoPhrase } from "@/lib/format";

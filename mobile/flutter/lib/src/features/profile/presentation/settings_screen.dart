@@ -7,10 +7,10 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -91,7 +91,7 @@ class SettingsScreen extends ConsumerWidget {
       );
     }
 
-    final page = AppHeaderPage(
+    final page = AppScreen(
       surface: true,
       heading: l10n.settingsTitle,
       backLabel: l10n.settingsBack,

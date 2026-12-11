@@ -4,7 +4,7 @@
 // show as removable chips. Done hands the picks to the create-look flow, which
 // saves them with the look.
 import { Pressable } from "@/components/ui/Pressable";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import clsx from "clsx";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";

@@ -5,19 +5,12 @@
 // Composer, with loading, empty and error states. A side panel on wide
 // windows, the body of a bottom sheet on a phone. Always on the dark scheme
 // like the stage it sits beside.
+import { Composer, QUICK_REACTIONS } from "@/components/ui/Composer";
 import { IconButton } from "@/components/ui/IconButton";
-import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
-import { CircleAlert, Heart, MessageCircle, Send, X } from "lucide-react";
+import { CircleAlert, Heart, MessageCircle, X } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
@@ -30,8 +23,6 @@ import {
 } from "@/controllers/use-reel-comments";
 import type { ReelComment } from "@/models/entities/reel";
 import { useT } from "@/i18n/I18nProvider";
-
-export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
 
 export interface ReelCommentsPanelProps {
   reelId: string;
@@ -92,7 +83,7 @@ function Row({
       data-testid="reel-comment"
       data-posting={posting || undefined}
       className={clsx(
-        "flex items-start gap-3 px-4 py-3",
+        "flex items-start gap-3 px-page py-3",
         reply && "ps-15",
         posting && "opacity-50",
       )}
@@ -168,7 +159,7 @@ function Skeleton() {
       role="status"
       aria-busy="true"
       aria-label={t("Loading comments")}
-      className="flex min-h-full flex-col justify-center gap-5 px-4"
+      className="flex min-h-full flex-col justify-center gap-5 px-page"
     >
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex items-start gap-3">
@@ -197,7 +188,7 @@ export function ReelCommentsPanel({
   const comments = useReelComments(reelId, me, onCountChange);
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<ReelComment | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const threadCount = comments.threads.length;
 
@@ -205,8 +196,7 @@ export function ReelCommentsPanel({
     endRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [threadCount, comments.posting.size]);
 
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
+  const submit = async () => {
     const text = draft.trim();
     if (!text || text.length > COMMENT_MAX) return;
     const parent = replyTo?.id ?? null;
@@ -232,18 +222,13 @@ export function ReelCommentsPanel({
   const reportFor = (c: ReelComment) =>
     me && c.author.username !== me.username ? () => setReporting(c) : undefined;
 
-  const react = (emoji: string) => {
-    setDraft((d) => (d + emoji).slice(0, COMMENT_MAX));
-    inputRef.current?.focus();
-  };
-
   return (
     <section
       data-theme="dark"
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
       className={clsx(
-        "flex min-h-0 flex-col overflow-hidden bg-bg text-text",
+        "relative flex min-h-0 flex-col overflow-hidden bg-bg text-text",
         variant === "panel" ? "rounded-2xl" : "rounded-t-3xl",
         className,
       )}
@@ -279,7 +264,7 @@ export function ReelCommentsPanel({
       </header>
 
       <div
-        className="relative min-h-0 flex-1 overflow-y-auto"
+        className="relative min-h-0 flex-1 overflow-y-auto pb-bar-inset"
         data-testid="reel-comment-list"
       >
         {comments.status === "loading" ? <Skeleton /> : null}
@@ -368,73 +353,33 @@ export function ReelCommentsPanel({
         <div ref={endRef} />
       </div>
 
-      {comments.status === "ready" && threadCount > 0 ? (
-        <div
-          role="group"
-          aria-label={t("Quick reactions")}
-          className="flex shrink-0 items-center justify-between px-4 py-1"
-        >
-          {QUICK_REACTIONS.map((emoji) => (
-            <IconButton
-              size="md"
-              key={emoji}
-              type="button"
-              aria-label={t("React {emoji}", { emoji: emoji })}
-              onClick={() => react(emoji)}
-              className="text-title active:scale-90 motion-reduce:active:scale-100"
-            >
-              {emoji}
-            </IconButton>
-          ))}
-        </div>
-      ) : null}
-
-      {replyTo ? (
-        <div className="flex shrink-0 items-center justify-between px-4 pb-1 text-caption text-text-2">
-          <span>
-            {t("Replying to @")}
-            {replyTo.author.username}
-          </span>
-          <Pressable
-            type="button"
-            aria-label={t("Cancel reply")}
-            onClick={() => setReplyTo(null)}
-            className="grid size-8 place-items-center rounded-pill hover:bg-hover active:bg-pressed"
-          >
-            <X size={16} />
-          </Pressable>
-        </div>
-      ) : null}
-      {comments.sendFailed ? (
-        <p role="alert" className="shrink-0 px-4 pb-1 text-caption text-error">
-          {t("Couldn’t post your comment. Try again.")}
-        </p>
-      ) : null}
-      <form
-        onSubmit={submit}
-        className="flex h-16 shrink-0 items-center gap-2 px-4"
-      >
-        <Avatar size={32} name={me?.username ?? "You"} src={me?.avatar_url} />
-        <BareInput
-          ref={inputRef}
-          type="text"
-          value={draft}
-          maxLength={COMMENT_MAX}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={t("Add a comment…")}
-          aria-label={t("Add a comment")}
-          className="h-11 min-w-0 flex-1 rounded-pill border border-line-strong bg-transparent px-4 text-body text-text placeholder:text-text-2"
-        />
-        <IconButton
-          size="md"
-          type="submit"
-          aria-label={t("Post comment")}
-          disabled={!draft.trim()}
-          tone="accent"
-        >
-          <Send size={20} />
-        </IconButton>
-      </form>
+      <Composer
+        variant="comment"
+        placement="absolute"
+        value={draft}
+        onValueChange={setDraft}
+        onSend={() => void submit()}
+        maxLength={COMMENT_MAX}
+        label={t("Add a comment")}
+        placeholder={t("Add a comment…")}
+        sendLabel={t("Post comment")}
+        replyingTo={replyTo ? { name: `@${replyTo.author.username}` } : null}
+        onCancelReply={() => setReplyTo(null)}
+        error={
+          comments.sendFailed
+            ? t("Couldn’t post your comment. Try again.")
+            : undefined
+        }
+        leading={
+          <Avatar size={32} name={me?.username ?? "You"} src={me?.avatar_url} />
+        }
+        reactions={
+          comments.status === "ready" && threadCount > 0
+            ? QUICK_REACTIONS
+            : undefined
+        }
+        inputRef={inputRef}
+      />
     </section>
   );
 }

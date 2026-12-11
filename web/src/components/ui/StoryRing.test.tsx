@@ -21,7 +21,7 @@ describe("StoryRing (Figma Story Ring)", () => {
   it("own-add has the plus badge and no ring", () => {
     const { container } = render(<StoryRing kind="own-add" name="Kiki" />);
     expect(container.querySelector(".border-accent")).toBeNull();
-    expect(container.querySelector("svg.lucide-plus")).not.toBeNull();
+    expect(container.querySelector('svg[data-app-icon="Plus"]')).not.toBeNull();
   });
 
   it("sizes follow the Figma set (L 72, M 56, S 32)", () => {

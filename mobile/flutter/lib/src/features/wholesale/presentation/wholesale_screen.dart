@@ -25,7 +25,6 @@ import 'package:apparule/src/features/wholesale/presentation/wholesale_providers
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -484,7 +483,7 @@ class _SizeStepper extends StatelessWidget {
       children: <Widget>[
         SizedBox(width: 32, child: Text(size, style: type.bodyStrong)),
         AppIconButton(
-          icon: LucideIcons.minus,
+          icon: AppIcons.minus,
           semanticLabel: removeLabel,
           size: AppIconButtonSize.s,
           plain: true,

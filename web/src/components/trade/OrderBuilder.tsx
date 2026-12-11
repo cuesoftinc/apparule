@@ -5,7 +5,7 @@
 // Sample for one look in one size, and the line sheet export. No payment.
 import { useState } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";

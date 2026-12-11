@@ -40,11 +40,11 @@ void main() {
 
       final typography = theme.extension<AppTypography>()!;
       expect(typography.display.fontFamily, 'Space Grotesk');
-      expect(typography.display.fontSize, 36);
+      expect(typography.display.fontSize, 34);
       expect(typography.title.fontWeight, FontWeight.w700);
       expect(typography.heading.fontWeight, FontWeight.w500);
       expect(typography.body.fontFamily, 'Plus Jakarta Sans');
-      expect(typography.body.height, 21 / 14);
+      expect(typography.body.height, 20 / 14);
       expect(typography.button.fontSize, 15);
       expect(typography.measureFigure.fontSize, 20);
       expect(typography.label.letterSpacing, 0);

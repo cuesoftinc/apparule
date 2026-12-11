@@ -52,7 +52,7 @@ export function BlockedAccountsSection() {
           onRetry={() => void reload()}
         />
       ) : accounts.length === 0 ? (
-        <p className="px-4 py-2 text-body text-text-2">
+        <p className="px-page py-2 text-body text-text-2">
           {t(
             "When you block someone from their profile, a post or a chat, they show here. They are not told.",
           )}
@@ -62,7 +62,7 @@ export function BlockedAccountsSection() {
           {accounts.map(({ account }) => (
             <li
               key={account.id}
-              className="flex min-h-[60px] items-center gap-3 px-4 py-2"
+              className="flex min-h-[60px] items-center gap-3 px-page py-2"
             >
               <Avatar
                 size={44}

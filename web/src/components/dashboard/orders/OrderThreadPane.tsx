@@ -10,13 +10,16 @@
 // over a message. The header is the pane's own: the arrow back to the order
 // (a drill-in, at every width, its glyph on the content edge), then the
 // counterparty, with no phone divider.
+import clsx from "clsx";
+import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { ButtonLink } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { format, isToday } from "date-fns";
-import { ChevronLeft, MessageSquare, MoreHorizontal } from "lucide-react";
+import { ChevronLeft, MessageSquare, Ellipsis } from "@/components/icons";
 import type { CommissionRequest, OrderEvent } from "@/models";
 import { formatMoney } from "@/lib/format";
 import { useOrder } from "@/controllers/use-orders";
@@ -29,7 +32,7 @@ import { MenuItem, Popover } from "@/components/ui/Popover";
 import { RequestCard } from "@/components/ui/RequestCard";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { ThreadBubble } from "@/components/ui/ThreadBubble";
-import { Composer } from "@/components/dashboard/messages/Composer";
+import { Composer } from "@/components/ui/Composer";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess } from "./OrderPane";
 import { Bone } from "@/components/ui/Skeleton";
@@ -75,7 +78,7 @@ function ThreadSkeleton() {
       role="status"
       aria-busy="true"
       aria-label={t("Loading")}
-      className="flex flex-col gap-4 px-4 pt-4"
+      className="flex flex-col gap-4 px-page pt-4"
     >
       <Bone className="h-3 w-16 self-center rounded-pill" />
       <Bone className="h-12 w-[55%] rounded-2xl" />
@@ -87,6 +90,7 @@ function ThreadSkeleton() {
 
 export function OrderThreadPane({ orderId }: { orderId: string }) {
   const t = useT();
+  const { barProps } = useHideOnScroll({ below: 744 });
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
@@ -162,11 +166,15 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
       })}
       data-testid="order-thread-pane"
       data-drill-in=""
-      className="flex min-w-0 flex-1 flex-col pb-28 md:h-[calc(100dvh-72px)] md:min-h-0 md:pb-0 min-[880px]:h-full"
+      className="flex min-w-0 flex-1 flex-col md:h-[calc(100dvh-72px)] md:min-h-0 min-[880px]:h-full"
     >
       <header
+        {...barProps}
         data-pane-header=""
-        className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2 md:h-auto md:min-h-10 md:items-center md:gap-3 md:border-b-0 md:px-4 md:pb-0"
+        className={clsx(
+          PHONE_TOP_BAR,
+          "flex h-top-bar shrink-0 items-center gap-2 px-3 md:h-auto md:min-h-10 md:gap-3 md:px-page",
+        )}
       >
         <IconButton
           size="md"
@@ -206,7 +214,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
               aria-label={t("Order options")}
               className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:-my-0.5 md:-me-2.5"
             >
-              <MoreHorizontal size={24} aria-hidden />
+              <Ellipsis size={24} aria-hidden />
             </IconButton>
           }
         >
@@ -225,7 +233,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
 
       <div
         ref={scroller}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-page py-4"
         data-testid="order-thread"
       >
         {order ? (
@@ -242,7 +250,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           <>
             <ThreadSkeleton />
             {order?.shipping?.tracking_number ? (
-              <div className="rounded-2xl bg-raised py-4 md:px-4">
+              <div className="rounded-2xl bg-raised py-4 md:px-page">
                 <TrackingTimelineSkeleton />
               </div>
             ) : null}
@@ -331,7 +339,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
               );
             })}
             {order?.shipping?.tracking_number ? (
-              <div className="flex flex-col gap-3 rounded-2xl bg-raised py-4 md:px-4">
+              <div className="flex flex-col gap-3 rounded-2xl bg-raised py-4 md:px-page">
                 <Pill>{tNow("Tracking")}</Pill>
                 <TrackingTimeline shipment={order.shipping} />
               </div>
@@ -345,30 +353,23 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         )}
       </div>
 
-      <div className="sticky bottom-[76px] z-10 shrink-0 bg-bg md:static">
-        {photoError ? (
-          <p role="alert" className="px-4 pt-2 text-caption text-error">
-            {photoError}
-          </p>
-        ) : null}
-        <Composer
-          label={`${t("Message")} ${counterparty}`}
-          onSend={send}
-          onPhotoRejected={setPhotoError}
-          lockedReason={
-            blocked ? t("You can’t message this account") : undefined
-          }
-          replyingTo={
-            replyTarget
-              ? {
-                  name: nameOf(replyTarget),
-                  preview: quoteFor(replyTarget).preview,
-                }
-              : null
-          }
-          onCancelReply={() => setReplyTarget(null)}
-        />
-      </div>
+      <Composer
+        placement="sticky"
+        label={`${t("Message")} ${counterparty}`}
+        onSend={send}
+        onPhotoRejected={setPhotoError}
+        error={photoError ?? undefined}
+        lockedReason={blocked ? t("You can’t message this account") : undefined}
+        replyingTo={
+          replyTarget
+            ? {
+                name: nameOf(replyTarget),
+                preview: quoteFor(replyTarget).preview,
+              }
+            : null
+        }
+        onCancelReply={() => setReplyTarget(null)}
+      />
     </section>
   );
 }

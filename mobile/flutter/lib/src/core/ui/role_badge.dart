@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma Avatar `designer verified` disc: an accent disc with a 2 px
@@ -25,7 +25,7 @@ class VerifiedDisc extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: colors.bgGround, width: 2),
       ),
-      child: Icon(LucideIcons.check, size: glyph, color: colors.textOnAccent),
+      child: Icon(AppIcons.check, size: glyph, color: colors.textOnAccent),
     );
   }
 }

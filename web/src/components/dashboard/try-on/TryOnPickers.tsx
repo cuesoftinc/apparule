@@ -4,7 +4,7 @@
 // either retints the garment live.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { Select } from "@/components/ui/Select";
 import type { ColourOption, FabricOption } from "@/lib/try-on-options";
 import { tNow } from "@/i18n/marker";

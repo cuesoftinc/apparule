@@ -3,7 +3,7 @@ import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
 import { ty } from "./landing-type";
-import { Parallax } from "./motion/Parallax";
+import { HeroArt } from "./HeroArt";
 import { Reveal } from "./motion/Reveal";
 import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
 
@@ -19,7 +19,7 @@ function RunwayTile() {
   return (
     <div
       data-span
-      className="relative aspect-[361/418] overflow-hidden rounded-2xl border border-ln-line bg-ln-surface min-[744px]:aspect-auto min-[744px]:row-span-2"
+      className="relative h-full min-h-0 overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)"
     >
       <RunwayVideo poster={RUNWAY_POSTER} alt={FILM_ALT} />
     </div>
@@ -37,11 +37,13 @@ export function Hero() {
       id="top"
       tone="ground"
       screen
+      fill
+      padding={false}
       labelledBy="hero-heading"
-      className="pt-[calc(var(--landing-nav-h)+2.5rem)] min-[744px]:pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] min-[744px]:pb-(--ap-space-24)"
+      className="pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] pb-(--ap-space-24)"
     >
-      <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[520px_minmax(0,1fr)]">
-        <div className="flex flex-col items-start gap-6">
+      <div className="grid flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 min-[744px]:gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1 lg:gap-12">
+        <div className="flex max-w-[560px] flex-col items-start gap-6 min-[744px]:gap-8 lg:self-center">
           <Reveal as="p" on="load" index={0} className={ty("eyebrow")}>
             {HERO.eyebrow}
           </Reveal>
@@ -59,41 +61,37 @@ export function Hero() {
           <Reveal as="p" on="load" index={3} className={ty("lead")}>
             {HERO.lead}
           </Reveal>
-          <Reveal on="load" index={4}>
-            <StoreBadges />
-          </Reveal>
-          <Reveal
-            on="load"
-            index={5}
-            className="max-lg:w-full min-[744px]:max-lg:w-auto"
-          >
-            <LandingButton
-              href={HERO.secondary.href}
-              variant="secondary"
-              className="max-lg:w-full min-[744px]:max-lg:w-auto"
-            >
-              {HERO.secondary.label}
-            </LandingButton>
-          </Reveal>
+          <div className="flex w-full flex-col items-start gap-4 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:items-center min-[744px]:gap-6">
+            <Reveal on="load" index={4}>
+              <StoreBadges />
+            </Reveal>
+            <Reveal on="load" index={5}>
+              <LandingButton href={HERO.secondary.href} variant="link">
+                {HERO.secondary.label}
+              </LandingButton>
+            </Reveal>
+          </div>
         </div>
-        <Parallax
-          amplitude={44}
-          origin="top"
-          data-testid="hero-art"
-          data-grid="hero"
-          className="grid grid-cols-1 gap-4 min-[744px]:grid-cols-2"
-        >
+        <HeroArt>
           <Reveal
             on="load"
             index={2}
             from="left"
             tilt
             fill
-            className="min-[744px]:row-span-2"
+            className="w-[64%] shrink-0 snap-start min-[744px]:row-span-2 min-[744px]:w-auto min-[744px]:shrink"
           >
             <RunwayTile />
           </Reveal>
-          <Reveal on="load" index={3} from="right" tilt radius={0} fill>
+          <Reveal
+            on="load"
+            index={3}
+            from="right"
+            tilt
+            radius={20}
+            fill
+            className="w-[78%] shrink-0 snap-start min-[744px]:w-auto min-[744px]:shrink"
+          >
             <FeedPost
               post={HERO_POST}
               peek
@@ -107,7 +105,7 @@ export function Hero() {
             from="right"
             tilt
             fill
-            className="min-[744px]:col-start-2"
+            className="w-[64%] shrink-0 snap-start min-[744px]:col-start-2 min-[744px]:w-auto min-[744px]:shrink"
           >
             <DesignerCard
               designer={HERO_DESIGNER}
@@ -115,7 +113,7 @@ export function Hero() {
               sizes="(min-width: 744px) 332px, 361px"
             />
           </Reveal>
-        </Parallax>
+        </HeroArt>
       </div>
     </Section>
   );

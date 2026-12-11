@@ -8,7 +8,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
-import { CircleAlert, Heart, MessageCircle } from "lucide-react";
+import { CircleAlert, Heart, MessageCircle } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { Button } from "@/components/ui/Button";
@@ -144,7 +144,8 @@ function Row({
       >
         <Heart
           size={24}
-          className={clsx(comment.liked && "fill-like text-like")}
+          filled={comment.liked}
+          className={clsx(comment.liked && "text-like")}
         />
         <span className="tnum font-display text-body font-medium">
           {formatCount(comment.like_count)}
@@ -163,7 +164,7 @@ export function CommentsSkeleton() {
       role="status"
       aria-busy="true"
       aria-label={t("Loading comments")}
-      className="flex flex-col gap-3 px-4 py-6"
+      className="flex flex-col gap-3 px-page py-6"
     >
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex items-center gap-3">
@@ -216,7 +217,7 @@ export function CommentList({
     <section aria-labelledby="post-comments-title" data-testid="comment-list">
       <h2
         id="post-comments-title"
-        className="px-4 py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text"
+        className="px-page py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text"
       >
         {t("Comments")}
       </h2>

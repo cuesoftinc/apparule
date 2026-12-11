@@ -1,6 +1,6 @@
 // P1 Nav (spec C85 §2 P1): in the edition the server was built for, Light
 // and Dark, the bar is 64 tall from 744 and 56 under, with the wordmark and
-// the last control on the page container's edges (16 px on phones, 32 from
+// the last control on the page container's edges (20 px on phones, 32 from
 // 744, 1200 wide at most); from 834 the text links show,
 // under 834 Menu does (in the open-source edition up to 1279, so its four
 // extra sections stay reachable: C84, C87). Menu is drawn 40 tall with the
@@ -14,8 +14,8 @@
 // control shows the pointer, changes colour on hover (mouse, also under 834)
 // and on press, draws its ring after a real Tab, and never moves, shadows or
 // filters (a pressed button may shrink to 0.98). Exactly one element on the
-// page has a backdrop filter (the bar scrolled over the hero; none past it,
-// D100). Every rule prints what it read and fails when it reads nothing.
+// page has a backdrop filter once it scrolls (the floating glass bar, over the
+// hero and past it, R127), none at the top. Every rule prints what it read and fails when it reads nothing.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   EDITION,
@@ -114,23 +114,27 @@ function bar() {
 
 /** In the page: every element whose computed backdrop filter is set. */
 function backdrops() {
-  return [...document.querySelectorAll<HTMLElement>("*")]
-    .filter((el) => {
-      const cs = getComputedStyle(el);
-      const f =
-        cs.backdropFilter ||
-        (cs as unknown as { webkitBackdropFilter?: string })
-          .webkitBackdropFilter ||
-        "none";
-      return f !== "none";
-    })
-    .map(
-      (el) =>
-        el.tagName.toLowerCase() +
-        (el.getAttribute("aria-label")
-          ? `[${el.getAttribute("aria-label")}]`
-          : ""),
-    );
+  return (
+    [...document.querySelectorAll<HTMLElement>("*")]
+      .filter((el) => {
+        const cs = getComputedStyle(el);
+        const f =
+          cs.backdropFilter ||
+          (cs as unknown as { webkitBackdropFilter?: string })
+            .webkitBackdropFilter ||
+          "none";
+        return f !== "none";
+      })
+      .map(
+        (el) =>
+          el.tagName.toLowerCase() +
+          (el.getAttribute("aria-label")
+            ? `[${el.getAttribute("aria-label")}]`
+            : ""),
+      )
+      // the film's control cue over the hero is glass too (R127); this rule counts the page's bars
+      .filter((name) => name !== "div[Runway Walk controls]")
+  );
 }
 
 async function openMenu(page: Page) {
@@ -202,8 +206,8 @@ for (const width of BAR_WIDTHS)
         expect(b.lastName).toBe("");
       }
 
-      // one backdrop filter, on the bar scrolled over the hero; past the
-      // hero the bar is the page's ground with none (D100)
+      // one backdrop filter, on the bar once it scrolls: over the hero and
+      // past it the bar is the floating glass (R127)
       const atTop = await page.evaluate(backdrops);
       await page.evaluate(() => window.scrollTo(0, 320));
       await expect(page.locator(NAV)).toHaveAttribute("data-state", "scrolled");
@@ -218,11 +222,11 @@ for (const width of BAR_WIDTHS)
       await page.waitForTimeout(300);
       const past = await page.evaluate(backdrops);
       console.info(
-        `P1 backdrop ${width} ${theme}: at the top ${atTop.length}, over the hero ${scrolled.join(", ")}, past it ${past.length}`,
+        `P1 backdrop ${width} ${theme}: at the top ${atTop.length}, over the hero ${scrolled.join(", ")}, past it ${past.join(", ")}`,
       );
       expect(atTop).toEqual([]);
       expect(scrolled).toEqual(["nav[Home]"]);
-      expect(past).toEqual([]);
+      expect(past).toEqual(["nav[Home]"]);
       await context.close();
     });
 
@@ -534,12 +538,8 @@ for (const width of SHEET_WIDTHS)
         ),
         "the page's scroller is locked",
       ).toBe("hidden");
-      // the sheet adds no backdrop filter: only the bar's, while it is over
-      // the hero (past it the bar is the page's ground, D100)
-      const over = await page.locator(NAV).getAttribute("data-over");
-      expect(await page.evaluate(backdrops)).toEqual(
-        over === "hero" ? ["nav[Home]"] : [],
-      );
+      // the sheet adds no backdrop filter: only the bar's
+      expect(await page.evaluate(backdrops)).toEqual(["nav[Home]"]);
 
       // Escape, pressed after a blank click, closes it and returns focus to Menu; the page scrolls again
       await page.mouse.click(blank.x, blank.y);

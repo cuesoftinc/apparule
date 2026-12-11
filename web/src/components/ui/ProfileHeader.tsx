@@ -14,7 +14,7 @@ import { Button } from "./Button";
 import { Pressable } from "./Pressable";
 import { translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
-import { MapPin, Ruler } from "lucide-react";
+import { MapPin, Ruler } from "@/components/icons";
 import { formatCount } from "@/lib/format";
 import { SkeletonBlock } from "./Skeleton";
 import { StoryRing, type StoryRingKind } from "./StoryRing";
@@ -101,7 +101,7 @@ export function ProfileHeader({
     <section
       aria-label={t("Profile")}
       className={clsx(
-        "flex flex-col gap-3 px-4 pb-3 pt-2",
+        "flex flex-col gap-3 px-page pb-3 pt-2",
         "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:content-start md:gap-x-10 md:gap-y-4 md:px-0 md:pb-6 md:pt-0",
         className,
       )}
@@ -186,7 +186,7 @@ export function ProfileHeaderSkeleton({ className }: { className?: string }) {
       aria-hidden
       data-testid="profile-header-skeleton"
       className={clsx(
-        "flex flex-col gap-3 px-4 pb-3 pt-2",
+        "flex flex-col gap-3 px-page pb-3 pt-2",
         "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:content-start md:gap-x-10 md:gap-y-4 md:px-0 md:pb-6 md:pt-0",
         className,
       )}

@@ -59,10 +59,6 @@ dependencies:
   # 0.20.2 exactly — ^0.20.2 is the widest range the SDK admits.
   intl: ^0.20.2
   json_annotation: ^4.9.0
-  # Pin-ledger addition (component wave): the design system's iconography
-  # is Lucide (design.md §2; c-series inventory `icon/*` set) — icon-font
-  # package, glyphs referenced as `LucideIcons.*`.
-  lucide_icons_flutter: ^4.0.5
   # 1.4.0+ needs Flutter 3.47; ^1.2.0 resolves to 1.2.0 on the 3.44.7 pin.
   material_ui: ^1.2.0
   # Pin-ledger addition (3D body viewer) — FLAGGED: not yet in the ratified
@@ -192,6 +188,12 @@ flutter:
   # (mobile-implementation.md §7). Weights follow Figma file A's text styles.
   # License: assets/fonts/OFL.txt.
   fonts:
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/PhosphorRegular.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/PhosphorFill.ttf
     - family: Space Grotesk
       fonts:
         - asset: assets/fonts/SpaceGrotesk-Medium.ttf

@@ -14,7 +14,7 @@ export function ModelChips({
   postId,
   viewerUsername,
   onRemoved,
-  className = "px-4",
+  className = "px-page",
 }: {
   models: Post["model_tags"];
   postId?: string;

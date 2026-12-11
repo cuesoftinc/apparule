@@ -3,8 +3,8 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
@@ -29,7 +29,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.settingsNotificationsRow,
       backLabel: l10n.settingsBack,

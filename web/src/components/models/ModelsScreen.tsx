@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Users } from "lucide-react";
+import { Users } from "@/components/icons";
 import {
   AppPage,
   PageBody,
@@ -24,7 +24,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
 const ACTION =
-  "inline-flex h-10 cursor-pointer items-center rounded-card px-4 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
+  "inline-flex h-10 cursor-pointer items-center rounded-card px-page text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
 
 export function ModelsScreen() {
   const t = useT();
@@ -62,7 +62,7 @@ export function ModelsScreen() {
           </>
         }
       />
-      <PageToolbar className="px-4 pt-2 md:px-0 md:pt-0">
+      <PageToolbar className="px-page pt-2 md:px-0 md:pt-0">
         <Input
           kind="search"
           aria-label={t("Search models")}

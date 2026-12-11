@@ -1,6 +1,6 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/golden_themes.dart';
@@ -19,7 +19,7 @@ void main() {
             width: 390,
             child: AppTopBar(
               title: 'Apparule',
-              trailing: Icon(LucideIcons.bell, size: 24),
+              trailing: Icon(AppIcons.bell, size: 24),
             ),
           ),
         ),
@@ -31,7 +31,7 @@ void main() {
               kind: AppTopBarKind.sub,
               title: 'Order #A2041',
               onBack: () {},
-              trailing: const Icon(LucideIcons.ellipsis, size: 24),
+              trailing: const Icon(AppIcons.more, size: 24),
             ),
           ),
         ),

@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/ui/app_composer.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/audience_selector.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/campaign_parts.dart';
@@ -57,10 +59,18 @@ void main() {
               text: 'Five days, cut to your measurements.',
               kind: LiveCommentKind.host,
             ),
-            LiveComposer(
+            AppComposer(
+              variant: AppComposerVariant.onMedia,
               controller: TextEditingController(),
               onSend: (_) {},
-              onHeart: () {},
+              hint: 'Add a comment',
+              trailing: <Widget>[
+                AppComposerAction(
+                  icon: AppIcons.heart,
+                  label: 'Send a heart',
+                  onPressed: () {},
+                ),
+              ],
             ),
           ],
         ),

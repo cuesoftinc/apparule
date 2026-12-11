@@ -6,7 +6,7 @@
 // replaced link says so and offers no buttons, except that the link that
 // approved can withdraw that approval at any time.
 import { useEffect, useState } from "react";
-import { CircleCheck, CircleX, Clock, ShieldCheck } from "lucide-react";
+import { CircleCheck, CircleX, Clock, ShieldCheck } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";

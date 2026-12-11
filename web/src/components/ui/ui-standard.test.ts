@@ -112,4 +112,42 @@ describe("check:ui-standard", () => {
     expect(result.code).toBe(3);
     expect(result.out).toContain("duplicate");
   });
+
+  it.each([
+    'import { Heart } from "lucide-react";',
+    'import { HeartIcon } from "@phosphor-icons/react";',
+    'import { HeartIcon } from "@phosphor-icons/react/dist/ssr/Heart";',
+    'export { Heart } from "lucide-react";',
+    'const load = () => import("lucide-react");',
+    'const icons = require("@phosphor-icons/react");',
+  ])("fails with icon-library on %s outside the icons folder", (line) => {
+    const body = `${line}\nexport const Screen = () => null;\n`;
+    for (const path of [
+      "src/components/Screen.tsx",
+      "src/lib/icons-use.ts",
+      "e2e/icons.spec.ts",
+    ]) {
+      const result = run({
+        "src/components/Ok.tsx": "export const Ok = () => null;\n",
+        [path]: body,
+      });
+      expect(result.code).toBe(3);
+      expect(result.out).toContain("icon-library");
+    }
+  });
+
+  it("allows the icon library inside src/components/icons only", () => {
+    const body =
+      'import { HeartIcon } from "@phosphor-icons/react/dist/ssr/Heart";\nexport const Heart = HeartIcon;\n';
+    expect(run({ "src/components/icons/glyphs.tsx": body }).code).toBe(0);
+    expect(run({ "src/components/ui/glyphs.tsx": body }).code).toBe(3);
+  });
+
+  it("does not flag the library name written as text", () => {
+    const result = run({
+      "src/components/Screen.tsx":
+        'export const Screen = () => <p>{"lucide-react and @phosphor-icons/react"}</p>;\n',
+    });
+    expect(result.code).toBe(0);
+  });
 });

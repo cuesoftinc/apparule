@@ -6,11 +6,11 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/follow_chip.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -29,7 +29,6 @@ import 'package:apparule/src/features/profile/presentation/unfollow_confirm_shee
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The notifications list (Figma `Notifications`, 563:33585): New over
@@ -79,7 +78,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       });
     }
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.notificationsTitle,
       backLabel: l10n.settingsBack,
@@ -103,7 +102,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             padding: EdgeInsets.only(bottom: tabBarClearance(context)),
             child: StateMessage(
               kind: StateMessageKind.error,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               title: l10n.notificationsLoadFailedTitle,
               body: l10n.notificationsLoadFailedBody,
               actionLabel: l10n.notificationsLoadFailedRetry,
@@ -181,7 +180,7 @@ class _NotificationsBody extends ConsumerWidget {
           AppBannerRow(
             title: l10n.notificationsOrdersFailedTitle,
             message: l10n.notificationsOrdersFailedBody,
-            icon: LucideIcons.circleAlert,
+            icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),
         if (fresh.isNotEmpty) ...<Widget>[
@@ -317,7 +316,7 @@ class _NotificationRow extends ConsumerWidget {
         color: colors.stateDanger.withValues(alpha: 0.12),
         alignment: AlignmentDirectional.centerEnd,
         padding: const EdgeInsetsDirectional.only(end: AppSpaceTokens.s24),
-        child: Icon(LucideIcons.trash2, color: colors.stateDanger),
+        child: Icon(AppIcons.trash, color: colors.stateDanger),
       ),
       child: row,
     );

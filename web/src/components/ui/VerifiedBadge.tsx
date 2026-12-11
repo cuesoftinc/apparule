@@ -6,7 +6,7 @@
 // (R122), each with its own label.
 import clsx from "clsx";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 
 export function VerifiedDisc({
@@ -29,7 +29,7 @@ export function VerifiedDisc({
         className,
       )}
     >
-      <Check size={iconSize} strokeWidth={3} aria-label={label} />
+      <Check size={iconSize} aria-label={label} />
     </span>
   );
 }

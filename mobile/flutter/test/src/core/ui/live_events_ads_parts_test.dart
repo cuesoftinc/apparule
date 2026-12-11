@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/audience_selector.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -80,10 +81,18 @@ void main() {
                       text: 'Five days, cut to your measurements.',
                       kind: LiveCommentKind.host,
                     ),
-                    LiveComposer(
+                    AppComposer(
+                      variant: AppComposerVariant.onMedia,
                       controller: controller,
                       onSend: sent.add,
-                      onHeart: () => sent.add('heart'),
+                      hint: 'Add a comment',
+                      trailing: <Widget>[
+                        AppComposerAction(
+                          icon: AppIcons.heart,
+                          label: 'Send a heart',
+                          onPressed: () => sent.add('heart'),
+                        ),
+                      ],
                     ),
                     for (final kind in LiveReactionKind.values)
                       LiveReaction(

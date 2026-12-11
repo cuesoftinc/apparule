@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { CircleAlert, Upload, X } from "lucide-react";
+import { CircleAlert, Upload, X } from "@/components/icons";
 import { useRef, useState } from "react";
 import type { CapturePose } from "@/controllers/use-capture";
 import { useT } from "@/i18n/I18nProvider";

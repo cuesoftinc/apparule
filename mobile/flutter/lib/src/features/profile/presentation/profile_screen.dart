@@ -6,6 +6,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
+import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -29,7 +30,6 @@ import 'package:apparule/src/features/stories/presentation/story_providers.dart'
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The You tab: the signed-in account's own profile (Figma `Profile · Own
@@ -116,7 +116,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             () => unawaited(const EventsRoute().push<void>(context)),
           ),
           ProfileMenuEntry(
-            LucideIcons.ticket,
+            AppIcons.ticket,
             l10n.ticketMineTitle,
             () => unawaited(const TicketsRoute().push<void>(context)),
           ),
@@ -134,7 +134,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   unawaited(const EventInviteInboxRoute().push<void>(context)),
             ),
           ProfileMenuEntry(
-            LucideIcons.users,
+            AppIcons.users,
             l10n.modelsTitle,
             () => unawaited(const ModelsRoute().push<void>(context)),
           ),
@@ -167,33 +167,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: SafeArea(
         bottom: false,
         child: YouInset(
-          child: Column(
-            children: <Widget>[
-              appHeader,
-              Expanded(
-                child: switch (state) {
-                  AsyncData(:final value?) => _OwnBody(
-                    state: value,
-                    tab: tab,
-                    onTab: (tab) => setState(() => _tab = tab),
-                  ),
-                  AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-                  AsyncError(:final error)
-                      when isNotFound(error) || isNoAccess(error) =>
-                    NotFoundState(
-                      kind: EmptyStateKind.profileUnavailable,
-                      onBack: () => leaveScreen(context),
-                    ),
-                  AsyncError() => YouLoadFailed(
-                    picture: YouStatePictures.looks,
-                    message: l10n.screenLoadFailed,
-                    retryLabel: l10n.screenRetry,
-                    onRetry: () => ref.invalidate(profileViewModelProvider),
-                  ),
-                  _ => const ProfileHeaderSkeleton(shortcuts: true),
-                },
+          child: TopBarHost(
+            ground: colors.bgSurface,
+            hides: context.windowClass.isCompact,
+            bar: appHeader,
+            body: switch (state) {
+              AsyncData(:final value?) => _OwnBody(
+                state: value,
+                tab: tab,
+                onTab: (tab) => setState(() => _tab = tab),
               ),
-            ],
+              AsyncData() => BelowTopBar(
+                child: Center(child: Text(l10n.profileSignedOut)),
+              ),
+              AsyncError(:final error)
+                  when isNotFound(error) || isNoAccess(error) =>
+                BelowTopBar(
+                  child: NotFoundState(
+                    kind: EmptyStateKind.profileUnavailable,
+                    onBack: () => leaveScreen(context),
+                  ),
+                ),
+              AsyncError() => BelowTopBar(
+                child: YouLoadFailed(
+                  picture: YouStatePictures.looks,
+                  message: l10n.screenLoadFailed,
+                  retryLabel: l10n.screenRetry,
+                  onRetry: () => ref.invalidate(profileViewModelProvider),
+                ),
+              ),
+              _ => const BelowTopBar(
+                child: ProfileHeaderSkeleton(shortcuts: true),
+              ),
+            },
           ),
         ),
       ),
@@ -221,6 +227,9 @@ class _OwnBody extends ConsumerWidget {
         ref.watch(designerStatusProvider).value?.pausedAt != null;
     return CustomScrollView(
       slivers: <Widget>[
+        SliverPadding(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+        ),
         if (paused)
           SliverToBoxAdapter(
             child: AppBannerRow(

@@ -4,7 +4,11 @@
 // the KYC-lapse banner and the Transactions list. Render-only over useEarnings.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, ChevronRight, CircleAlert } from "lucide-react";
+import {
+  ChartNoAxesColumn,
+  ChevronRight,
+  CircleAlert,
+} from "@/components/icons";
 import { payoutsAvailable, type EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
@@ -68,7 +72,7 @@ function TransactionLine({
   const body = (
     <>
       <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-text/5 text-text-2">
-        <BarChart3 size={20} aria-hidden />
+        <ChartNoAxesColumn size={20} aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body-lg font-medium text-text">{label}</span>
@@ -118,7 +122,7 @@ function EarningsSkeleton() {
   const t = useT();
   return (
     <div role="status" aria-busy="true" aria-label={t("Loading")}>
-      <div className="flex flex-col gap-4 px-4 pt-5 md:hidden">
+      <div className="flex flex-col gap-4 px-page pt-5 md:hidden">
         <div className="flex gap-3">
           <Bone className="h-[72px] flex-1 rounded-xl" />
           <Bone className="h-[72px] flex-1 rounded-xl" />
@@ -131,7 +135,7 @@ function EarningsSkeleton() {
       </div>
       <div
         data-testid="earnings-skeleton-wide"
-        className="hidden flex-col gap-4 px-4 pb-8 pt-6 md:flex"
+        className="hidden flex-col gap-4 px-page pb-8 pt-6 md:flex"
       >
         <div className="grid grid-cols-2 gap-4">
           {[0, 1].map((i) => (
@@ -236,7 +240,7 @@ export function EarningsPane() {
         <EarningsSkeleton />
       ) : errorCode === "designer_profile_required" ? (
         <DesignerOnlyState
-          icon={BarChart3}
+          icon={ChartNoAxesColumn}
           line={t(
             "Earnings are for designer profiles. Become a designer to start earning.",
           )}
@@ -248,7 +252,7 @@ export function EarningsPane() {
           onRetry={() => void reload()}
         />
       ) : (
-        <div className="flex flex-col gap-4 px-4 pb-8 pt-5 md:pt-6">
+        <div className="flex flex-col gap-4 px-page pb-8 pt-5 md:pt-6">
           {lapsed ? (
             <div
               role="alert"
@@ -351,7 +355,7 @@ export function EarningsPane() {
               className="flex flex-col items-center gap-2 px-6 py-10 text-center md:flex-1 md:justify-center"
             >
               <span className="mb-2 grid size-16 place-items-center rounded-pill bg-accent-start/12 text-accent-start">
-                <BarChart3 size={28} strokeWidth={1.5} aria-hidden />
+                <ChartNoAxesColumn size={28} aria-hidden />
               </span>
               <p className="font-display text-body-lg font-semibold text-text">
                 {t("No earnings yet")}

@@ -154,20 +154,11 @@ test.describe("API reference — /docs/api", () => {
     ).toBeVisible({ timeout: 20_000 });
 
     // Scalar mirrors the resolved theme on body (light-mode/dark-mode).
-    // Fresh boot is light, the design default (key absent).
+    // Fresh boot follows the OS (key absent = system; the OS is light here).
     const body = page.locator("body");
     await expect(body).toHaveClass(/light-mode/);
 
-    // Select system explicitly (light → dark → system) to exercise live
-    // OS-flip tracking.
-    await page
-      .getByRole("button", { name: "Theme: light — switch to dark" })
-      .click();
-    await page
-      .getByRole("button", { name: "Theme: dark — switch to system" })
-      .click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await expect(body).toHaveClass(/light-mode/, { timeout: 15_000 });
 
     // system mode follows an OS scheme flip live.
     await page.emulateMedia({ colorScheme: "dark" });

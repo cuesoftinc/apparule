@@ -3,7 +3,7 @@
 // Payment Box (Figma, AD12): "Pay for Ad", the total, where the card is
 // entered and one pay button. Card details are entered with the payment
 // provider, never here.
-import { CircleAlert, CreditCard } from "lucide-react";
+import { CircleAlert, CreditCard } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import type { AdPayState } from "@/controllers/use-ads";
 import { formatMoneyExact } from "./ads-format";

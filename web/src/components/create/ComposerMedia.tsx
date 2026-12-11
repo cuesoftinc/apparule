@@ -10,7 +10,7 @@
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Upload, X } from "lucide-react";
+import { Upload, X } from "@/components/icons";
 import {
   forwardRef,
   useImperativeHandle,
@@ -298,7 +298,7 @@ export const ComposerMedia = forwardRef<
                   className="absolute end-1 top-1 grid size-11 cursor-pointer place-items-center"
                 >
                   <span className="grid size-7 place-items-center rounded-pill bg-scrim/70 text-on-media transition-colors duration-120 ease-standard hover:bg-scrim motion-reduce:transition-none">
-                    <X size={16} strokeWidth={2} aria-hidden />
+                    <X size={16} aria-hidden />
                   </span>
                 </Pressable>
               </li>
