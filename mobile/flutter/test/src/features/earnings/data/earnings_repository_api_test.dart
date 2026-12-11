@@ -64,6 +64,8 @@ void main() {
           return stubJson(202, {});
         case '/api/v1/designer-profile':
           return stubJson(201, {});
+        case '/api/v1/designer/payout-account/connect/dashboard':
+          return stubJson(200, {'url': 'https://connect.stripe.com/express/x'});
         case '/api/v1/designer/banks':
           return stubJson(200, banks);
         case '/api/v1/designer/earnings':
@@ -158,6 +160,23 @@ void main() {
       expect((await build().status()).payoutsAvailable, isFalse);
     },
   );
+
+  test('status carries paused_at off /me for a paused designer only', () async {
+    expect((await build().status()).pausedAt, isNull);
+
+    payoutReads = [
+      {'kyc_state': 'none'},
+    ];
+    me = {
+      ...me,
+      'designer': {
+        'enabled': true,
+        'kyc_complete': false,
+        'paused_at': '2026-12-01T09:00:00Z',
+      },
+    };
+    expect((await build().status()).pausedAt, DateTime.utc(2026, 12, 1, 9));
+  });
 
   test('status maps an unattached account to none', () async {
     payoutReads = [
@@ -381,11 +400,7 @@ void main() {
     final earnings = await build().earnings();
     expect(earnings.currency, 'NGN');
     // Each entry keeps the currency the server names for it.
-    expect(earnings.transactions.map((t) => t.currency), [
-      'NGN',
-      'NGN',
-      'NGN',
-    ]);
+    expect(earnings.transactions.map((t) => t.currency), ['NGN', 'NGN', 'NGN']);
 
     dio.httpClientAdapter = StubAdapter(
       (options, body) => stubJson(200, {
@@ -412,6 +427,12 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('connectDashboardLink posts for the Express dashboard link', () async {
+    final uri = await build().connectDashboardLink();
+
+    expect(uri, Uri.parse('https://connect.stripe.com/express/x'));
   });
 
   test('requestPayout is unsupported: payouts settle server-side', () {

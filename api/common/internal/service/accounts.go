@@ -54,6 +54,7 @@ type newAccount struct {
 	GoogleSub string
 	AppleSub  string
 	Email     string
+	Phone     string
 	Name      string
 	Picture   string
 }
@@ -77,7 +78,7 @@ func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(
 				return err
 			}
 			accountID, err = repository.CreateAccount(ctx, tx, repository.NewAccount{
-				GoogleSub: n.GoogleSub, AppleSub: n.AppleSub, Email: n.Email, Username: username, DisplayName: display, AvatarURL: avatar,
+				GoogleSub: n.GoogleSub, AppleSub: n.AppleSub, Email: n.Email, Phone: n.Phone, Username: username, DisplayName: display, AvatarURL: avatar,
 			})
 			return err
 		})
@@ -103,6 +104,9 @@ func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(
 func usernameHint(n newAccount) string {
 	if n.Email != "" {
 		return n.Email
+	}
+	if n.Phone != "" {
+		return "user" + n.Phone[len(n.Phone)-4:]
 	}
 	return n.Name
 }
@@ -266,6 +270,15 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 				case "nearby_recommendations":
 					prefs.NearbyRecommendations = v
 				case "model_training":
+					// A change is a new consent record (a withdrawal too); the same answer adds none.
+					if v != current.PrivacyPrefs.ModelTraining {
+						if v && p.Minor() {
+							return minorTraining()
+						}
+						if _, err := repository.RecordConsent(ctx, tx, p.AccountID, repository.ModelTrainingDocument, modelTrainingVersion, v); err != nil {
+							return err
+						}
+					}
 					prefs.ModelTraining = v
 				case "share_links":
 					prefs.ShareLinks = v
@@ -307,14 +320,35 @@ func (s *Services) Consent(ctx context.Context, p *Principal) ([]model.Consent, 
 	return out, err
 }
 
+// minorTraining refuses the grant of anyone not 18 or over: a parent's
+// approval does not cover it (R31, R51), so a minor is never in the training set.
+func minorTraining() *Error {
+	return forbidden("minor_not_eligible", "Model training is for accounts aged 18 and over")
+}
+
+// modelTrainingVersion is the version of the model_training document.
+const modelTrainingVersion = "1"
+
 func (s *Services) RecordConsent(ctx context.Context, p *Principal, document, version string) (*model.Consent, error) {
-	if (document != "tos" && document != "privacy") || strings.TrimSpace(version) == "" {
-		return nil, invalid("document (tos|privacy) and version are required")
+	return s.RecordConsentDecision(ctx, p, document, version, true)
+}
+
+// RecordConsentDecision adds a consent record. Only model_training can be
+// withdrawn (granted false); terms and privacy are accepted or absent.
+func (s *Services) RecordConsentDecision(ctx context.Context, p *Principal, document, version string, granted bool) (*model.Consent, error) {
+	if (document != "tos" && document != "privacy" && document != repository.ModelTrainingDocument) || strings.TrimSpace(version) == "" {
+		return nil, invalid("document (tos|privacy|model_training) and version are required")
+	}
+	if !granted && document != repository.ModelTrainingDocument {
+		return nil, invalid("only model_training can be withdrawn")
+	}
+	if document == repository.ModelTrainingDocument && granted && p.Minor() {
+		return nil, minorTraining()
 	}
 	var c *model.Consent
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		c, err = repository.RecordConsent(ctx, tx, p.AccountID, document, strings.TrimSpace(version))
+		c, err = repository.RecordConsent(ctx, tx, p.AccountID, document, strings.TrimSpace(version), granted)
 		return err
 	})
 	return c, err
@@ -323,7 +357,7 @@ func (s *Services) RecordConsent(ctx context.Context, p *Principal, document, ve
 // ExportData is "Download my data" (pages.md B7; data-model.md §4).
 func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any, error) {
 	out := map[string]any{}
-	var rows []*repository.OrderRow
+	var rows, designerRows []*repository.OrderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		account, err := repository.GetAccount(ctx, tx, p.AccountID)
 		if err != nil {
@@ -349,6 +383,30 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 		for i, ss := range sessions {
 			sessionOut[i] = ss.Session
 		}
+		designerID := ""
+		if d, err := repository.DesignerByAccount(ctx, tx, p.AccountID); err == nil {
+			designerID = d.ID
+		} else if !errors.Is(err, repository.ErrNotFound) {
+			return err
+		}
+		side, err := repository.ExportDesignerSide(ctx, tx, p.AccountID, designerID)
+		if err != nil {
+			return err
+		}
+		asDesigner, err := repository.ListOrders(ctx, tx, p.AccountID, "designer", 0, 10_000)
+		if err != nil {
+			return err
+		}
+		designerRows = asDesigner
+		out["designer_profile"] = side.DesignerProfile
+		out["posts"] = side.Posts
+		out["earnings"] = side.Earnings
+		out["payouts"] = side.Payouts
+		out["comments"] = side.Comments
+		out["messages"] = side.Messages
+		out["follows"] = side.Follows
+		out["blocks"] = side.Blocks
+		out["reports_filed"] = side.ReportsFiled
 		out["account"] = account
 		out["sessions"] = sessionOut
 		rows = orders
@@ -365,6 +423,11 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 		orderOut[i] = *s.orderOut(ctx, o)
 	}
 	out["orders"] = orderOut
+	designerOut := make([]model.Order, len(designerRows))
+	for i, o := range designerRows {
+		designerOut[i] = *s.orderOut(ctx, o)
+	}
+	out["orders_as_designer"] = designerOut
 	return out, nil
 }
 

@@ -18,15 +18,18 @@ import {
   landingBody,
   landingDisplay,
 } from "@/components/landing/landing-fonts";
+import { GetTheAppBanner } from "@/components/ui/GetTheAppBanner";
 import { Spinner } from "@/components/ui/Spinner";
+import { useT } from "@/i18n/I18nProvider";
 
 function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
   return (
     <>
-      <h1 className="sr-only">Post</h1>
+      <h1 className="sr-only">{t("Post")}</h1>
       <PostDetailView
         postId={postId}
         variant="page"
@@ -51,12 +54,15 @@ function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
         }}
         // A blocked author's look reads as unavailable, so the page leaves.
         onBlocked={() => router.push("/dashboard")}
+        // A deleted look has no page to stay on.
+        onDeleted={() => router.push("/dashboard")}
       />
     </>
   );
 }
 
 export function PostPermalink({ postId }: { postId: string }) {
+  const t = useT();
   const { status } = useAuth();
 
   if (status === "loading") {
@@ -68,7 +74,7 @@ export function PostPermalink({ postId }: { postId: string }) {
         className="flex min-h-screen items-center justify-center"
       >
         <Spinner size={28} kind="gradient" />
-        <span className="sr-only">Loading…</span>
+        <span className="sr-only">{t("Loading…")}</span>
       </main>
     );
   }
@@ -85,6 +91,7 @@ export function PostPermalink({ postId }: { postId: string }) {
     <ToastProvider>
       <PermalinkNav />
       <main id="main" tabIndex={-1} className="pt-6">
+        <GetTheAppBanner />
         <PostBody postId={postId} signedIn={false} />
       </main>
     </ToastProvider>

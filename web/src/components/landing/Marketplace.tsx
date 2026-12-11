@@ -20,7 +20,12 @@ const LOOK_SIZES = "(min-width: 1024px) 224px, (min-width: 744px) 184px, 172px";
 export function Marketplace() {
   const copy = SECTION_COPY.marketplace;
   return (
-    <Section id="marketplace" tone="surface" labelledBy="marketplace-heading">
+    <Section
+      id="marketplace"
+      tone="surface"
+      screen
+      labelledBy="marketplace-heading"
+    >
       <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
         <SectionHeader {...copy} titleId="marketplace-heading" />
         <div

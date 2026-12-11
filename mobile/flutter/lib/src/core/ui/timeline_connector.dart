@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The MI-14 timeline dot ladder — done (success fill), current (accent fill
@@ -206,10 +207,10 @@ class TimelineStep extends StatelessWidget {
             width: 14,
             child: TimelineConnector(state: state, last: last),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: last ? 0 : 12),
+              padding: EdgeInsets.only(bottom: last ? 0 : AppSpaceTokens.s12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

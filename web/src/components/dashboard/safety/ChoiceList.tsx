@@ -2,9 +2,11 @@
 
 // Choice Rows (Figma Web 12): a radio list, a hairline between rows, the
 // whole row the target. Roving focus with the arrow keys; no native input.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useRef } from "react";
-import { Bone } from "../settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface Choice {
   key: string;
@@ -38,7 +40,7 @@ export function ChoiceList({
       {choices.map((choice, i) => {
         const selected = value === choice.key;
         return (
-          <button
+          <Pressable
             key={choice.key}
             ref={(node) => {
               refs.current[i] = node;
@@ -58,7 +60,7 @@ export function ChoiceList({
               }
             }}
             className={clsx(
-              "flex h-[53px] w-full cursor-pointer items-center gap-3 border-b border-border px-4 text-left",
+              "flex h-[53px] w-full cursor-pointer items-center gap-3 border-b border-border px-4 text-start",
               "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
             )}
           >
@@ -79,7 +81,7 @@ export function ChoiceList({
             <span className="text-body font-semibold text-text">
               {choice.label}
             </span>
-          </button>
+          </Pressable>
         );
       })}
     </div>
@@ -88,11 +90,12 @@ export function ChoiceList({
 
 /** Loading rows: a disc and a bar, as many as the list has. */
 export function ChoiceListSkeleton({ rows }: { rows: number }) {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Sending your report"
+      aria-label={t("Sending your report")}
       className="flex flex-col"
     >
       {Array.from({ length: rows }, (_, i) => (

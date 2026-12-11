@@ -4,6 +4,7 @@
 // side Action Rail, a comments panel beside it (a bottom sheet on a phone or
 // a narrow window), Previous and Next buttons, and keyboard, wheel and swipe
 // navigation. Controllers own state; this view only composes.
+import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
   useEffect,
@@ -28,6 +29,8 @@ import { ReelsEmpty, ReelsError, ReelsLoading } from "./ReelStateMessage";
 import { useMediaQuery } from "./use-media-query";
 import styles from "./reels.module.css";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const WHEEL_THRESHOLD = 30;
 const WHEEL_COOLDOWN_MS = 480;
@@ -48,6 +51,7 @@ function Notice({
   notice: ReelNotice;
   onDismiss: () => void;
 }) {
+  const t = useT();
   useEffect(() => {
     const timer = setTimeout(onDismiss, NOTICE_MS);
     return () => clearTimeout(timer);
@@ -59,7 +63,7 @@ function Notice({
       aria-live="polite"
       data-kind={notice.kind}
       className={clsx(
-        "pointer-events-auto flex h-12 w-full max-w-[340px] items-center max-[767px]:max-w-none gap-3 rounded-pill bg-raised/90 px-5 text-body text-text shadow-[0_4px_8px_rgba(0,0,0,0.25)]",
+        "pointer-events-auto flex h-12 w-full max-w-[340px] items-center max-md:max-w-none gap-3 rounded-pill bg-raised/90 px-5 text-body text-text shadow-[0_4px_8px_rgba(0,0,0,0.25)]",
         styles.notice,
       )}
     >
@@ -70,7 +74,7 @@ function Notice({
       )}
       <span className="flex-1 truncate">{notice.message}</span>
       {notice.undo ? (
-        <button
+        <Pressable
           type="button"
           onClick={() => {
             notice.undo?.();
@@ -78,11 +82,11 @@ function Notice({
           }}
           className="font-semibold text-accent-text hover:underline"
         >
-          Undo
-        </button>
+          {t("Undo")}
+        </Pressable>
       ) : null}
       {error && notice.retry ? (
-        <button
+        <Pressable
           type="button"
           onClick={() => {
             notice.retry?.();
@@ -90,14 +94,15 @@ function Notice({
           }}
           className="font-semibold text-accent-text hover:underline"
         >
-          Try Again
-        </button>
+          {t("Try Again")}
+        </Pressable>
       ) : null}
     </div>
   );
 }
 
 export function ReelsScreen() {
+  const t = useT();
   const { account } = useAuth();
   const [tab, setTab] = useState<ReelsTab>("reels");
   const [muted, setMuted] = useState(true);
@@ -107,8 +112,15 @@ export function ReelsScreen() {
   const [reportingReel, setReportingReel] = useState<string | null>(null);
   const commentButtonFocus = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  // The reel's own box: from 744 the comments sheet covers the reel it
+  // belongs to, never the window's centre (the room beside the rail).
+  const reelBoxRef = useRef<HTMLDivElement>(null);
+  const [sheetBox, setSheetBox] = useState<{
+    left: number;
+    width: number;
+  } | null>(null);
   const wheelLock = useRef(0);
-  const phone = useMediaQuery("(max-width: 767px)");
+  const phone = useMediaQuery("(max-width: 743px)");
   const sheetComments = useMediaQuery("(max-width: 959px)");
 
   const reels = useReels(tab, { onNotice: setNotice });
@@ -155,7 +167,7 @@ export function ReelsScreen() {
         else await copyText(url);
         reels.share(id);
         if (!navigator.share) {
-          setNotice({ kind: "success", message: "Link copied" });
+          setNotice({ kind: "success", message: N_("Link copied") });
         }
       } catch {
         // A dismissed share sheet is not an error.
@@ -186,6 +198,18 @@ export function ReelsScreen() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [move, sheetComments, commentsOpen, closeComments]);
+
+  const sheetOverReel = commentsOpen && sheetComments && !phone;
+  useLayoutEffect(() => {
+    if (!sheetOverReel) return;
+    const measure = () => {
+      const r = reelBoxRef.current?.getBoundingClientRect();
+      setSheetBox(r && r.width > 0 ? { left: r.left, width: r.width } : null);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [sheetOverReel]);
 
   // Wheel steps once per gesture; the comments list keeps its own scroll.
   useLayoutEffect(() => {
@@ -283,7 +307,9 @@ export function ReelsScreen() {
     if (!phone) {
       stage = (
         <>
-          <div className="h-full min-w-0 shrink aspect-[9/16]">{stage}</div>
+          <div ref={reelBoxRef} className="h-full min-w-0 shrink aspect-[9/16]">
+            {stage}
+          </div>
           <div className="flex h-full shrink-0 flex-col justify-end">
             {actions}
           </div>
@@ -299,7 +325,7 @@ export function ReelsScreen() {
     );
   } else if (!phone && (reels.loading || reels.error || !current)) {
     stage = (
-      <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-[16px] bg-immersive">
+      <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-2xl bg-immersive">
         {stage}
       </div>
     );
@@ -327,18 +353,18 @@ export function ReelsScreen() {
       data-testid="reels-screen"
       className={clsx(
         "relative flex h-dvh items-center justify-center overflow-hidden bg-bg",
-        // The shell leaves room for the floating tab bar below 768 px; the
+        // The shell leaves room for the floating tab bar below 744 px; the
         // stage runs under it, as in the phone frame.
         phone ? "-mb-24 p-0" : "px-6 py-6",
       )}
     >
-      <h1 className="sr-only">Reels</h1>
+      <h1 className="sr-only">{t("Reels")}</h1>
       <div
         className={clsx(
           "flex min-w-0 items-stretch",
           phone
             ? "size-full"
-            : "h-[min(852px,calc(100dvh-48px))] max-w-full gap-5",
+            : "h-[min(1000px,calc(100dvh-48px))] max-w-full gap-5",
         )}
       >
         {stage}
@@ -347,7 +373,7 @@ export function ReelsScreen() {
 
       {!phone && !(commentsOpen && !sheetComments) && current ? (
         <ReelNavigation
-          className="absolute right-6 top-1/2 -translate-y-1/2"
+          className="absolute end-6 top-1/2 -translate-y-1/2"
           canPrev={index > 0}
           canNext={index < count - 1}
           onPrev={() => move(-1)}
@@ -381,10 +407,19 @@ export function ReelsScreen() {
             <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/50" />
             <RadixDialog.Content
               aria-describedby={undefined}
-              className="fixed inset-x-0 bottom-0 z-40 h-[62dvh] min-[768px]:mx-auto min-[768px]:max-w-[560px]"
+              data-testid="reel-comments-sheet"
+              className={clsx(
+                "fixed bottom-0 z-40 h-[62dvh]",
+                phone || !sheetBox ? "inset-x-0" : null,
+              )}
+              style={
+                !phone && sheetBox
+                  ? { left: sheetBox.left, width: sheetBox.width }
+                  : undefined
+              }
             >
               <RadixDialog.Title className="sr-only">
-                Comments
+                {t("Comments")}
               </RadixDialog.Title>
               {panel}
             </RadixDialog.Content>

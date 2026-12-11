@@ -18,7 +18,11 @@ func PrincipalFrom(ctx context.Context) *repository.Principal {
 	return p
 }
 
+// WithPrincipal also records the account id for the request line.
 func WithPrincipal(ctx context.Context, p *repository.Principal) context.Context {
+	if rt, ok := ctx.Value(routeKey).(*route); ok && p != nil {
+		rt.account = p.AccountID
+	}
 	return context.WithValue(ctx, principalKey, p)
 }
 
@@ -114,8 +118,8 @@ func optionalPrincipal(cfg *config.Config, sessions Sessions, r *http.Request) c
 }
 
 // AnonymousRead is the set of reads open without signing in (openapi security
-// []): an event page and its calendar file, the fashion weeks, and a post with
-// its comments (the share permalink).
+// []): an event page and its calendar file, the fashion weeks, a post with its
+// comments (the share permalink), and a profile with its looks.
 func AnonymousRead(r *http.Request) bool {
 	if r.Method != http.MethodGet {
 		return false
@@ -130,10 +134,14 @@ func AnonymousRead(r *http.Request) bool {
 	case strings.HasPrefix(path, "fashion-weeks/"):
 		return singleSegment(strings.TrimPrefix(path, "fashion-weeks/"))
 	case strings.HasPrefix(path, "events/"):
-		return singleSegment(strings.TrimPrefix(path, "events/"))
+		id, rest, _ := strings.Cut(strings.TrimPrefix(path, "events/"), "/")
+		return singleSegment(id) && (rest == "" || rest == "ticket-tiers")
 	case strings.HasPrefix(path, "posts/"):
 		id, rest, _ := strings.Cut(strings.TrimPrefix(path, "posts/"), "/")
 		return singleSegment(id) && (rest == "" || rest == "comments")
+	case strings.HasPrefix(path, "profiles/"):
+		name, rest, _ := strings.Cut(strings.TrimPrefix(path, "profiles/"), "/")
+		return singleSegment(name) && (rest == "" || rest == "posts")
 	}
 	return false
 }

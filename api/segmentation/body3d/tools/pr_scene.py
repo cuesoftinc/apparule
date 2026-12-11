@@ -33,10 +33,20 @@ def configure_render(samples: int, width: int, height: int, exposure: float) -> 
         if os.environ.get("BODY3D_DEVICE", "").lower() == "cpu":
             raise RuntimeError("cpu requested")
         prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "METAL"
-        prefs.get_devices()
+        # Metal on the Mac, OptiX or CUDA on homebox's NVIDIA card (C90).
+        for kind in ("METAL", "OPTIX", "CUDA"):
+            try:
+                prefs.compute_device_type = kind
+            except TypeError:
+                continue
+            prefs.get_devices()
+            if any(d.type == kind for d in prefs.devices):
+                break
+        else:
+            raise RuntimeError("no gpu")
         for device in prefs.devices:
-            device.use = device.type == "METAL"
+            device.use = device.type == kind
+        print("BODY3D_DEVICE", kind, flush=True)
         cycles.device = "GPU"
     except Exception:  # noqa: BLE001 - CPU fallback
         cycles.device = "CPU"
@@ -73,7 +83,9 @@ def add_world(hdri: str, rotation_deg: float, strength: float) -> None:
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
 
-def add_backdrop(floor_z: float, back_y: float = 1.9, radius: float = 1.1, width: float = 7.0, height: float = 5.0) -> bpy.types.Object:
+def add_backdrop(
+    floor_z: float, back_y: float = 1.9, radius: float = 1.1, width: float = 16.0, height: float = 5.0, colour: tuple[float, float, float] = (0.42, 0.405, 0.39)
+) -> bpy.types.Object:
     """A seamless paper cove: floor running to the back, curving up into the wall."""
     import bmesh
 
@@ -100,7 +112,7 @@ def add_backdrop(floor_z: float, back_y: float = 1.9, radius: float = 1.1, width
     mat = bpy.data.materials.new("paper")
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.42, 0.405, 0.39, 1.0)
+    bsdf.inputs["Base Color"].default_value = (*colour, 1.0)
     bsdf.inputs["Roughness"].default_value = 0.78
     bsdf.inputs["Specular IOR Level"].default_value = 0.25
     # paper tooth: a faint fine bump so the sweep is a surface, not a flat fill

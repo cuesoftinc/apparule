@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -15,20 +16,39 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
-/// Discover on the iPad frames: the column and tile widths from Figma, the
-/// tile height from the picture grid standard, the error state with
+/// Discover on the iPad frames: the page it fills beside the rail, the one
+/// picture grid tile at the column count the page takes, the error state with
 /// the search field alone, and every tap, scroll, drag, fling and swipe.
 class _FailingPosts implements PostRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('offline');
 }
 
-const List<({Size window, double column, double tileW})> _frames =
-    <({Size window, double column, double tileW})>[
-      (window: Size(744, 1133), column: 468, tileW: 154.667),
-      (window: Size(834, 1194), column: 528, tileW: 174.667),
-      (window: Size(1133, 744), column: 909, tileW: 225.75),
-    ];
+/// The iPad windows and the page Discover fills beside the rail (C84): the
+/// content between the page margins, and the tile its columns make.
+const List<Size> _windows = <Size>[
+  Size(744, 1133),
+  Size(834, 1194),
+  Size(1133, 744),
+  Size(1366, 1024),
+];
+
+({double left, double content, double tileW, double tileH}) _pageOf(
+  Size window,
+  double railRight,
+) {
+  final margin = AdaptiveMetrics.pageMargin(window.width);
+  final content = window.width - railRight - 2 * margin;
+  final columns = AdaptiveMetrics.gridColumns(WindowClass.of(window));
+  // the one tile (C86): only the column count changes with the width
+  final tile = (content - (columns - 1) * photoGridGap) / columns;
+  return (
+    left: railRight + margin,
+    content: content,
+    tileW: tile,
+    tileH: tile / photoGridTileAspect,
+  );
+}
 
 Future<void> _open(
   WidgetTester tester,
@@ -49,24 +69,27 @@ Future<void> _open(
 }
 
 void main() {
-  for (final frame in _frames) {
+  for (final window in _windows) {
+    // The test platform draws the docked Android rail.
+    final frame = (
+      window: window,
+      page: _pageOf(window, AdaptiveMetrics.railClearAndroid),
+    );
     final name = '${frame.window.width.toInt()}x${frame.window.height.toInt()}';
     group('Discover at $name', () {
-      testWidgets('tiles, rail and search follow the Figma frame', (
+      testWidgets('tiles, rail and search fill the page', (
         tester,
       ) async {
         await _open(tester, frame.window);
         expect(find.byType(AppSideRail), findsOneWidget);
         expect(find.byType(AppTabBar), findsNothing);
         final field = tester.getRect(find.byType(SearchField));
-        expect(field.width, closeTo(frame.column - 32, 0.5));
-        expect(
-          field.left,
-          closeTo((frame.window.width - frame.column) / 2 + 16, 1),
-        );
+        expect(field.width, closeTo(frame.page.content, 0.5));
+        expect(field.left, closeTo(frame.page.left, 1));
         final tile = tester.getRect(find.byType(ReelGridTile).first);
-        expect(tile.width, closeTo(frame.tileW, 0.5));
-        expect(tile.height, closeTo(frame.tileW / photoGridTileAspect, 0.5));
+        expect(tile.left, closeTo(frame.page.left, 0.5));
+        expect(tile.width, closeTo(frame.page.tileW, 0.5));
+        expect(tile.height, closeTo(frame.page.tileH, 0.5));
         final photo = tester.getSize(
           find
               .descendant(
@@ -75,8 +98,8 @@ void main() {
               )
               .first,
         );
-        expect(photo.width, closeTo(frame.tileW, 0.5));
-        expect(photo.height, closeTo(frame.tileW / photoGridTileAspect, 0.5));
+        expect(photo.width, closeTo(frame.page.tileW, 0.5));
+        expect(photo.height, closeTo(frame.page.tileH, 0.5));
         expect(tester.takeException(), isNull);
       });
 
@@ -91,13 +114,12 @@ void main() {
             )
             .first;
         final position = tester.state<ScrollableState>(scrollable).position;
-        await tester.drag(
-          find.byType(ReelGridTile).first,
-          const Offset(0, -300),
-        );
+        // The rows above the grid fill the first screen: the page takes the
+        // drag, not a tile.
+        final scroller = find.byType(CustomScrollView);
+        await tester.drag(scroller, const Offset(0, -300));
         await tester.pump();
         expect(position.pixels, greaterThan(250));
-        final scroller = find.byType(CustomScrollView);
         await tester.fling(scroller, const Offset(0, -600), 3000);
         await tester.pumpAndSettle();
         expect(position.pixels, greaterThan(500));
@@ -160,6 +182,8 @@ void main() {
         tester,
       ) async {
         await _open(tester, frame.window);
+        await tester.ensureVisible(find.byType(ReelGridTile).first);
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(ReelGridTile).first);
         await tester.pumpAndSettle();
         expect(find.byType(PostDetailScreen), findsOneWidget);
@@ -234,9 +258,13 @@ void main() {
         final field = tester.getRect(find.byType(SearchField));
         final middle = (field.bottom + 4 + frame.window.height) / 2 - 48;
         expect(tester.getCenter(message).dy, closeTo(middle, 2));
+        // Centred in the page beside the rail (C84).
         expect(
           tester.getCenter(message).dx,
-          closeTo(frame.window.width / 2, 1),
+          closeTo(
+            (AdaptiveMetrics.railClearAndroid + frame.window.width) / 2,
+            1,
+          ),
         );
         await tester.tap(find.text('Try Again'));
         await tester.pumpAndSettle();

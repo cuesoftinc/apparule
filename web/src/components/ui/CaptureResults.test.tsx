@@ -46,6 +46,11 @@ describe("CaptureResults (§8.2b)", () => {
     );
   });
 
+  it("ends with the estimate disclaimer", () => {
+    renderResults();
+    expect(screen.getByTestId("accuracy-disclaimer")).toBeInTheDocument();
+  });
+
   it("omits the low flag when everything clears 0.7", () => {
     renderResults({ confidences: [0.92, 0.88] });
     const pill = screen.getByTestId("confidence-summary");
@@ -66,10 +71,10 @@ describe("CaptureResults (§8.2b)", () => {
     expect(wrappers[0].className).toContain("motion-reduce:animate-none");
   });
 
-  it("Save to vault (gradient) and Retake (quiet) fire", async () => {
+  it("Save to Vault (gradient) and Retake (quiet) fire", async () => {
     const { onSave, onRetake } = renderResults();
     await userEvent.click(
-      screen.getByRole("button", { name: "Save to vault" }),
+      screen.getByRole("button", { name: "Save to Vault" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Retake" }));
     expect(onSave).toHaveBeenCalledOnce();

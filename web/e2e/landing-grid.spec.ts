@@ -4,7 +4,10 @@
 // requires: nothing overlaps, nothing leaves the container, one gap
 // everywhere (the same between columns and rows), rows hold cards of equal height, a column's cards are
 // equally wide in every row, every card picture is equally tall, every column ends on the grid's bottom edge, and
-// no row is left ragged (it fills the width, or sits centred).
+// no row is left ragged (it fills the width, or sits centred). The How It Works
+// phone strip is five recordings in one wrapping row: its phones keep one
+// column gap and one row gap of their own (a phone floats and fans, so its rows
+// sit further apart than its columns).
 import { expect, test, type Page } from "@playwright/test";
 import { motionOff } from "./slideshow-helpers";
 
@@ -31,7 +34,10 @@ interface Measured {
 async function measureGrids(page: Page): Promise<Measured[]> {
   return page.evaluate(() => {
     const out: Measured[] = [];
-    for (const grid of document.querySelectorAll<HTMLElement>("[data-grid]")) {
+    // card sets only: the open-source chapter's `.ln-grid` layouts sit on the columns, which landing-open-source measures
+    for (const grid of document.querySelectorAll<HTMLElement>(
+      "[data-grid]:not(.ln-grid)",
+    )) {
       if (grid.getBoundingClientRect().height === 0) continue;
       const box = grid.getBoundingClientRect();
       out.push({
@@ -70,14 +76,18 @@ function findings(grid: Measured): string[] {
   const out: string[] = [];
   const { cells, parent, name } = grid;
   const GAP = grid.columnGap;
+  // the phone strip wraps three then two: its rows keep the grid's own row gap
+  const rowGap = name === "strip" ? grid.rowGap : GAP;
   // a card as wide as the grid beside narrower ones is a full row (the third promoted post on phones): it takes part in the row rules only
   const fullRow = (c: Cell) =>
     cells.length > 1 &&
     c.width >= parent.width - TOL &&
     cells.some((o) => o.width < parent.width - TOL);
-  if (grid.columnGap !== grid.rowGap)
+  if (name === "strip" ? grid.rowGap <= 0 : grid.columnGap !== grid.rowGap)
     out.push(
-      `${name}: column gap ${grid.columnGap} and row gap ${grid.rowGap} differ`,
+      name === "strip"
+        ? `${name}: the row gap ${grid.rowGap} is not set`
+        : `${name}: column gap ${grid.columnGap} and row gap ${grid.rowGap} differ`,
     );
   const label = (i: number) => `${name}[${i}]`;
   // inside the container
@@ -150,8 +160,8 @@ function findings(grid: Measured): string[] {
     if (above.length === 0 || rows[i].some((c) => c.span)) continue;
     const prev = Math.max(...above.map((c) => c.top + c.height));
     const gap = rows[i][0].top - prev;
-    if (Math.abs(gap - GAP) > TOL)
-      out.push(`${name}: row gap ${gap.toFixed(1)} is not ${GAP}`);
+    if (Math.abs(gap - rowGap) > TOL)
+      out.push(`${name}: row gap ${gap.toFixed(1)} is not ${rowGap}`);
   }
   // a column's cells are equally wide in every row
   const columns = new Map<number, Cell[]>();
@@ -197,7 +207,7 @@ for (const theme of THEMES) {
       await page.goto("/");
       await page.evaluate(() => document.fonts.ready);
       const grids = await measureGrids(page);
-      // eight card sets: the three scroll scenes are canvases, not card grids
+      // eight card sets: the two scroll scenes are canvases, not card grids
       expect(
         grids.length,
         "the page has card sets to measure",

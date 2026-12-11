@@ -26,6 +26,7 @@ RUN if [ "$WITH_MODEL" = "true" ]; then python fetch_weights.py /models; fi && r
 COPY api/moderation/ ./
 COPY api/common/contract/*.schema.json ./contract/
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
+COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
 
 ENV MODEL_CACHE_DIR=/models MODEL_OFFLINE=true
@@ -34,4 +35,5 @@ EXPOSE 8084
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8084')+'/ready').status==200 else 1)"
 # No access log: the route is called once per upload and logged per decision.
-CMD ["python", "serve.py"]
+ENTRYPOINT ["/app/datadog-init"]
+CMD ["ddtrace-run", "python", "serve.py"]

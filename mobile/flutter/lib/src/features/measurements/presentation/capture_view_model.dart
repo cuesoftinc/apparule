@@ -88,6 +88,10 @@ abstract class CaptureState with _$CaptureState {
     @Default(MeasureUnit.inch) MeasureUnit unit,
     @Default(false) bool heightInvalid,
 
+    /// R38: the optional weight beside the height, canonical kg; null when
+    /// left empty (the result then says it is less accurate).
+    double? weightKg,
+
     /// Set when a submit came back to the height step without a result.
     CaptureNotice? notice,
 
@@ -198,6 +202,7 @@ class CaptureViewModel extends _$CaptureViewModel {
             : CapturePhoto(bytes: draft.front!),
         sidePhoto: draft.side == null ? null : CapturePhoto(bytes: draft.side!),
         heightCm: draft.heightCm ?? state.heightCm,
+        weightKg: draft.weightKg ?? state.weightKg,
         pose: draft.front == null ? CapturePose.front : CapturePose.side,
       );
     }
@@ -241,6 +246,7 @@ class CaptureViewModel extends _$CaptureViewModel {
             front: state.frontPhoto?.bytes,
             side: state.sidePhoto?.bytes,
             heightCm: state.heightCm,
+            weightKg: state.weightKg,
             idempotencyKey: _attemptKey,
           ),
         );
@@ -262,6 +268,10 @@ class CaptureViewModel extends _$CaptureViewModel {
 
   void setHeight(double? heightCm) {
     state = state.copyWith(heightCm: heightCm, heightInvalid: false);
+  }
+
+  void setWeight(double? weightKg) {
+    state = state.copyWith(weightKg: weightKg);
   }
 
   void setUnit(MeasureUnit unit) {
@@ -513,6 +523,7 @@ class CaptureViewModel extends _$CaptureViewModel {
       front: front,
       side: side,
       userHeightCm: state.heightCm!,
+      userWeightKg: state.weightKg,
       template: template,
       onSafetyCheckStarting: () {
         if (ref.mounted) state = state.copyWith(safetyStarting: true);

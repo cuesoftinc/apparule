@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -63,6 +64,9 @@ type AuthService interface {
 	SignInApple(ctx context.Context, id *auth.AppleIdentity) (string, error)
 	RequestEmailCode(ctx context.Context, email, binding, sourceHash string) error
 	VerifyEmailCode(ctx context.Context, email, code, binding string) (string, error)
+	RequestPhoneCode(ctx context.Context, phone, binding, sourceHash string) error
+	VerifyPhoneCode(ctx context.Context, phone, code, binding string) (string, error)
+	PhoneEnabled() bool
 	DropAppleToken(ctx context.Context, token string)
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
@@ -101,8 +105,9 @@ func (h *AuthHandler) WithApple(a AppleClient) *AuthHandler {
 // GoogleLogin starts Google sign-in: GET /api/v1/auth/sso/google?cv=<challenge>.
 func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	h.beginSSO(w, r, ssoStart{
-		provider:   providerGoogle,
-		startError: descStartFailed,
+		provider:    providerGoogle,
+		startError:  descStartFailed,
+		callbackURI: h.cfg.Auth.GoogleRedirectURI,
 		redirect: func(state, _, challenge string) string {
 			return h.google.AuthorizeURL(h.cfg.Auth.GoogleRedirectURI, state, challenge)
 		},
@@ -123,13 +128,20 @@ type ssoStart struct {
 	// cookieSameSite overrides the state cookie's SameSite: a cross-site POST
 	// callback carries it only as SameSite=None.
 	cookieSameSite http.SameSite
-	redirect       func(state, nonce, pkceChallenge string) string
+	// callbackURI is where the provider sends the browser back; the state
+	// cookie must reach that host.
+	callbackURI string
+	redirect    func(state, nonce, pkceChallenge string) string
 }
 
 // beginSSO is the start of every provider's flow: allowlist the return, meter
 // the start, keep a single-use state and send the browser to the provider.
 func (h *AuthHandler) beginSSO(w http.ResponseWriter, r *http.Request, p ssoStart) {
 	w.Header().Set("Cache-Control", "no-store")
+	if target := callbackHop(r, p.callbackURI); target != "" {
+		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+		return
+	}
 
 	returnTo := strings.TrimSpace(r.URL.Query().Get("return_to"))
 	if returnTo != "" && !h.cfg.IsAllowedRedirectURL(returnTo) {
@@ -430,6 +442,37 @@ func (h *AuthHandler) release(ctx context.Context, sourceHash, reservationID str
 
 func (h *AuthHandler) stateCookie(value string, maxAge int) *http.Cookie {
 	return h.cookie(h.cfg.Auth.OAuthStateCookie, value, maxAge)
+}
+
+// viaCallbackParam marks a start already moved to the callback's host.
+const viaCallbackParam = "via"
+
+// browserHost is the host the browser addressed, without its port.
+func browserHost(r *http.Request) string {
+	host := r.Host
+	if fwd := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]); fwd != "" {
+		host = fwd
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.ToLower(host)
+}
+
+// callbackHop sends a start made on another host (the app on the API's
+// domain) to the same path on the callback's host, once, so the host-only
+// state cookie is set where the provider returns. Empty when no hop is due.
+func callbackHop(r *http.Request, callbackURI string) string {
+	cb, err := url.Parse(callbackURI)
+	if err != nil || cb.Scheme != "https" || cb.Host == "" {
+		return ""
+	}
+	q := r.URL.Query()
+	if q.Has(viaCallbackParam) || strings.EqualFold(browserHost(r), cb.Hostname()) {
+		return ""
+	}
+	q.Set(viaCallbackParam, "callback")
+	return (&url.URL{Scheme: cb.Scheme, Host: cb.Host, Path: r.URL.Path, RawQuery: q.Encode()}).String()
 }
 
 func (h *AuthHandler) cookie(name, value string, maxAge int) *http.Cookie {

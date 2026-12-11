@@ -65,6 +65,20 @@ func (h *Handlers) AwaitingParent(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// Refusing answers check's refusal before the route runs: the capability gate
+// of router.CapabilityOf.
+func (h *Handlers) Refusing(check func(*service.Principal) error, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if p := principal(r); p != nil {
+			if err := check(p); err != nil {
+				h.respond(w, r, http.StatusOK, nil, err)
+				return
+			}
+		}
+		next(w, r)
+	}
+}
+
 func (h *Handlers) Blocks(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.BlockedAccounts(r.Context(), principal(r), paging(r))
 	h.respond(w, r, http.StatusOK, out, err)

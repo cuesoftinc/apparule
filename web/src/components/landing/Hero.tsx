@@ -1,4 +1,4 @@
-import { LandingImage } from "./LandingImage";
+import { preload } from "react-dom";
 import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
@@ -7,38 +7,38 @@ import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
 
-// Runway Tile: the walk picture with a real Runway Walk clip over it and its
-// Motion Cue (RunwayVideo).
+/** The runway clip's own first frame (`make runway-poster`): the film's poster, fetched first. */
+const RUNWAY_POSTER = "/landing/runway/hero-walk-first.avif";
+/** The film's description: its accessible name. */
+const FILM_ALT =
+  "A model in a blue wax-print mermaid gown walking down a runway";
+
+// Runway Tile: the Runway Walk clip with its Motion Cue (RunwayVideo); its
+// poster is the clip's own first frame.
 function RunwayTile() {
   return (
     <div
       data-span
       className="relative aspect-[361/418] overflow-hidden rounded-2xl border border-ln-line bg-ln-surface min-[744px]:aspect-auto min-[744px]:row-span-2"
     >
-      <LandingImage
-        picture="look-red-carpet"
-        alt="A model in a long red gown walking down a red carpet"
-        eager
-        sizes="(min-width: 1024px) 312px, (min-width: 744px) 332px, 361px"
-        className="size-full object-cover"
-        position="50% 40%"
-      />
-      <RunwayVideo poster="/landing/look-red-carpet.w960.webp" />
+      <RunwayVideo poster={RUNWAY_POSTER} alt={FILM_ALT} />
     </div>
   );
 }
 
 // The whole first screen, sized by CSS alone: from y=0 under the floating nav,
-// at least one screen tall, content centred in the room under the nav with
-// --ap-space-24 above and below from 744 px; taller content grows it by
-// exactly that.
+// at least one screen tall (100svh, 100vh where svh is not supported), content
+// centred in the room under the nav; taller content grows it, never clips.
 export function Hero() {
+  // one preload of the poster, at high priority
+  preload(RUNWAY_POSTER, { as: "image", fetchPriority: "high" });
   return (
     <Section
       id="top"
       tone="ground"
+      screen
       labelledBy="hero-heading"
-      className="flex min-h-screen flex-col justify-center pt-[calc(var(--landing-nav-h)+2.5rem)] supports-[height:100svh]:min-h-svh min-[744px]:pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] min-[744px]:pb-(--ap-space-24)"
+      className="pt-[calc(var(--landing-nav-h)+2.5rem)] min-[744px]:pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] min-[744px]:pb-(--ap-space-24)"
     >
       <div className="grid items-center gap-8 min-[744px]:gap-10 lg:grid-cols-[520px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6">

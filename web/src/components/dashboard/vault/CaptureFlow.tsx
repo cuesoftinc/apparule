@@ -26,7 +26,10 @@ export function CaptureFlow({
   initialHeightCm,
   onHeightChosen,
   onEnterManually,
+  clientName: clientFullName,
 }: {
+  /** A designer capturing for a client: the cards name the client. */
+  clientName?: string;
   stage: CaptureStage;
   onStageChange: (stage: CaptureStage) => void;
   capture: ReturnType<typeof useCapture>;
@@ -42,7 +45,10 @@ export function CaptureFlow({
     front: false,
     side: false,
   });
-  const lastHeight = useRef<number | null>(null);
+  const lastHeight = useRef<{
+    heightCm: number;
+    weightKg: number | null;
+  } | null>(null);
 
   const clearPhotos = useCallback(() => {
     setPhotos((prev) => {
@@ -85,23 +91,26 @@ export function CaptureFlow({
     setRejected((prev) => ({ ...prev, [pose]: false }));
   };
 
-  const measure = (heightCm: number) => {
+  const measure = (heightCm: number, weightKg: number | null) => {
     const { front, side } = photos;
     if (!front || !side) return;
-    lastHeight.current = heightCm;
+    lastHeight.current = { heightCm, weightKg };
     onStageChange("checking");
-    void capture.upload(front.file, side.file, heightCm).then((outcome) => {
-      if (outcome === "results") {
-        clearPhotos();
-        onStageChange(null);
-      } else if (outcome === "qc") {
-        onStageChange("photos");
-      } else {
-        onStageChange("error");
-      }
-    });
+    void capture
+      .upload(front.file, side.file, heightCm, weightKg)
+      .then((outcome) => {
+        if (outcome === "results") {
+          clearPhotos();
+          onStageChange(null);
+        } else if (outcome === "qc") {
+          onStageChange("photos");
+        } else {
+          onStageChange("error");
+        }
+      });
   };
 
+  const clientName = clientFullName?.trim().split(/\s+/)[0] || undefined;
   const failedPoses = capture.qcFailure?.poses ?? [];
   const shown: Photos = {
     front: failedPoses.includes("front") ? null : photos.front,
@@ -111,6 +120,7 @@ export function CaptureFlow({
   return (
     <>
       <UploadPhotosDialog
+        clientName={clientName}
         open={stage === "photos"}
         onOpenChange={(open) => (open ? undefined : close())}
         photos={shown}
@@ -121,33 +131,37 @@ export function CaptureFlow({
         onMeasure={() => onStageChange("height")}
       />
       <HeightStepDialog
+        who={clientName}
         open={stage === "height"}
         onBack={() => onStageChange("photos")}
         onOpenChange={(open) => (open ? undefined : close())}
         system={system}
         onSystemChange={onSystemChange}
         initialCm={initialHeightCm}
-        onContinue={(cm) => {
+        onContinue={(cm, weightKg) => {
           onHeightChosen(cm);
-          measure(cm);
+          measure(cm, weightKg);
         }}
       />
       <CheckingDialog
         open={stage === "checking"}
         onOpenChange={(open) => (open ? undefined : close())}
+        who={clientName}
         previewUrl={capture.previewUrl}
         safetyStarting={capture.safetyStarting}
       />
       <UploadErrorDialog
         open={stage === "error"}
         onOpenChange={(open) => (open ? undefined : close())}
+        who={clientName}
         problem={capture.problem ?? { kind: "network" }}
         onEnterManually={() => {
           close();
           onEnterManually();
         }}
         onRetry={() => {
-          if (lastHeight.current !== null) measure(lastHeight.current);
+          if (lastHeight.current !== null)
+            measure(lastHeight.current.heightCm, lastHeight.current.weightKg);
           else onStageChange("photos");
         }}
       />

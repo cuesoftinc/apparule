@@ -9,9 +9,13 @@ import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { inputToMinor } from "@/lib/format";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
+import { modelTagsRepo } from "@/models/repositories/models-repo";
+import type { ModelSummary } from "@/models/entities/modelling";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
 import { composerDraftKey } from "@/lib/composer-draft";
+import { registerUnsavedWork } from "@/lib/unsaved-work";
+import { tNow } from "@/i18n/marker";
 
 /**
  * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
@@ -84,6 +88,7 @@ export function useComposer({
   designerName,
   currency,
   onPublished,
+  onModelTagsFailed,
 }: {
   username: string;
   designerName: string;
@@ -93,9 +98,11 @@ export function useComposer({
    */
   currency: string | null;
   onPublished?: (post: Post) => void;
+  /** The look is up but its model tags did not save. */
+  onModelTagsFailed?: () => void;
 }) {
   const router = useRouter();
-  const defaultAlt = `Outfit by ${designerName}`;
+  const defaultAlt = tNow("Outfit by {designer}", { designer: designerName });
   const [photos, setPhotos] = useState<ComposerPhoto[]>([]);
   const [details, setDetails] = useState<ComposerDetails>({
     caption: "",
@@ -106,6 +113,7 @@ export function useComposer({
     fabricNotes: "",
     altText: defaultAlt,
   });
+  const [modelTags, setModelTags] = useState<ModelSummary[]>([]);
   const [dropError, setDropError] = useState<string | null>(null);
   const [phase, setPhase] = useState<PublishPhase>("idle");
   const [fraction, setFraction] = useState(0);
@@ -212,6 +220,12 @@ export function useComposer({
     }
   }, [username, details]);
 
+  // Photos stay on this device only; a session that ends warns before they go.
+  useEffect(() => {
+    if (photos.length === 0) return;
+    return registerUnsavedWork("composer", saveDraft);
+  }, [photos.length, saveDraft]);
+
   const publish = useCallback(async () => {
     if (!canPublish) return null;
     const id = ++run.current;
@@ -306,6 +320,14 @@ export function useComposer({
         })),
       });
       if (!live()) return null;
+      if (modelTags.length > 0) {
+        await modelTagsRepo
+          .set(
+            post.id,
+            modelTags.map((m) => m.person.username),
+          )
+          .catch(() => onModelTagsFailed?.());
+      }
       setPhase("idle");
       try {
         window.localStorage.removeItem(draftKey(username));
@@ -333,7 +355,9 @@ export function useComposer({
     turnaroundDays,
     username,
     currency,
+    modelTags,
     onPublished,
+    onModelTagsFailed,
     router,
   ]);
 
@@ -380,6 +404,8 @@ export function useComposer({
     photos,
     details,
     update,
+    modelTags,
+    setModelTags,
     toggleTag,
     addFiles,
     removePhoto,

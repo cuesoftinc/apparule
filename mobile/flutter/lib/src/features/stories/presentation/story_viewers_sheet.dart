@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -50,13 +51,9 @@ Future<bool> showStoryViewersSheet(
     );
     return deleted ?? false;
   }
-  final deleted = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: kModalDim,
-    builder: (_) => StoryViewersSheet(item: item),
+  final deleted = await Sheet.showBuilt<bool>(
+    context,
+    (_) => StoryViewersSheet(item: item),
   );
   return deleted ?? false;
 }
@@ -101,13 +98,15 @@ class StoryViewersSheet extends ConsumerWidget {
       }
       if (list == null) {
         return Column(
-          spacing: card ? 12 : 0,
+          spacing: card ? AppSpaceTokens.s12 : 0,
           children: <Widget>[
             for (var i = 0; i < 5; i++)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: card ? 0 : 6),
+                padding: EdgeInsets.symmetric(
+                  vertical: card ? 0 : AppSpaceTokens.s6,
+                ),
                 child: const Row(
-                  spacing: 12,
+                  spacing: AppSpaceTokens.s12,
                   children: <Widget>[
                     Skeleton.block(width: 44, height: 44, round: true),
                     Expanded(child: Skeleton.block(width: 100, height: 12)),
@@ -132,7 +131,7 @@ class StoryViewersSheet extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
             child: Text(
               '${l10n.storySeenBy(item.viewCount ?? list.length)} · '
               '${l10n.storyReactions(reactions)}',
@@ -180,14 +179,16 @@ class StoryViewersSheet extends ConsumerWidget {
             child: Column(
               children: <Widget>[
                 SizedBox(
-                  height: ios ? 28 : 48,
+                  height: ios ? AppSpaceTokens.s28 : 48,
                   child: Align(
                     alignment: ios ? Alignment.center : Alignment.topCenter,
                     child: Padding(
-                      padding: EdgeInsets.only(top: ios ? 0 : 22),
+                      padding: EdgeInsets.only(
+                        top: ios ? 0 : AppSpaceTokens.s24,
+                      ),
                       child: Container(
-                        width: ios ? 36 : 32,
-                        height: ios ? 5 : 4,
+                        width: ios ? 36 : AppSpaceTokens.s32,
+                        height: ios ? 5 : AppSpaceTokens.s4,
                         decoration: BoxDecoration(
                           color: colors.lineStrong,
                           borderRadius: BorderRadius.circular(
@@ -200,8 +201,8 @@ class StoryViewersSheet extends ConsumerWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                    horizontal: AppSpaceTokens.s16,
+                    vertical: AppSpaceTokens.s8,
                   ),
                   child: SizedBox(
                     width: double.infinity,
@@ -216,15 +217,17 @@ class StoryViewersSheet extends ConsumerWidget {
                   child: LayoutBuilder(
                     builder: (context, box) => SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
+                        horizontal: AppSpaceTokens.s16,
+                        vertical: AppSpaceTokens.s4,
                       ),
-                      child: body(box.maxHeight - 8),
+                      child: body(box.maxHeight - AppSpaceTokens.s8),
                     ),
                   ),
                 ),
                 SizedBox(
-                  height: media.padding.bottom > 24 ? media.padding.bottom : 24,
+                  height: media.padding.bottom > AppSpaceTokens.s24
+                      ? media.padding.bottom
+                      : AppSpaceTokens.s24,
                 ),
               ],
             ),
@@ -273,17 +276,17 @@ class StoryViewersSheet extends ConsumerWidget {
                 color: context.appColors.textSecondary,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpaceTokens.s16),
             Button(
               label: l10n.storyDeleteConfirm,
               kind: ButtonKind.destructive,
               expand: true,
               onPressed: () => Navigator.of(context).pop(true),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Button(
               label: l10n.storyDeleteCancel,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.secondary,
               expand: true,
               onPressed: () => Navigator.of(context).pop(false),
             ),
@@ -354,8 +357,8 @@ class _ViewersCardState extends State<_ViewersCard> {
                       onVerticalDragEnd: _end,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                          horizontal: AppSpaceTokens.s16,
+                          vertical: AppSpaceTokens.s8,
                         ),
                         child: SizedBox(
                           width: double.infinity,
@@ -371,11 +374,16 @@ class _ViewersCardState extends State<_ViewersCard> {
                     ),
                     Flexible(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(16, 3, 16, 0),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpaceTokens.s16,
+                          AppSpaceTokens.s4,
+                          AppSpaceTokens.s16,
+                          0,
+                        ),
                         child: widget.child,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpaceTokens.s4),
                   ],
                 ),
               ),

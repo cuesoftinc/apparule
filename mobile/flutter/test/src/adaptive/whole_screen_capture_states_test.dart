@@ -285,6 +285,7 @@ class _Answering extends MeasurementRepositoryFake {
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) async {

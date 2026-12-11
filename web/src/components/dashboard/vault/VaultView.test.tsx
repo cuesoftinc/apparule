@@ -39,11 +39,24 @@ vi.mock("@/models/repositories/vault-repo", () => ({
     deleteSession: (...a: unknown[]) => deleteSession(...a),
   },
 }));
+vi.mock("@/models/repositories/portrait-repo", () => ({
+  portraitRepo: {
+    latest: vi.fn().mockResolvedValue(null),
+    render: vi.fn(async () => {
+      const { ApiError } = await import("@/lib/api");
+      throw new ApiError("capability_unavailable", "off", 503);
+    }),
+    remove: vi.fn(),
+  },
+}));
 vi.mock("@/models/repositories/account-repo", () => ({
   accountRepo: { updateMe: vi.fn().mockResolvedValue({}) },
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ back, push: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("@/components/body-viewer/Body3D", () => ({
+  Body3D: () => <div data-testid="body3d-stub" />,
 }));
 vi.mock("@/config/env", () => ({ env: { testMode: true } }));
 
@@ -102,6 +115,7 @@ function vaultState(over: Record<string, unknown> = {}) {
     reload: vi.fn(),
     refresh: vi.fn().mockResolvedValue(undefined),
     addManualSession: vi.fn().mockResolvedValue(old),
+    correctMeasurement: vi.fn().mockResolvedValue(scan),
     deleteSession: vi.fn().mockResolvedValue(undefined),
     exportSession: vi
       .fn()
@@ -155,18 +169,21 @@ describe("VaultView states", () => {
     expect(screen.queryByTestId("measurements-panel")).toBeNull();
   });
 
-  it("error offers a retry", () => {
+  it("error offers Try Again", () => {
     const reload = vi.fn();
     useVaultMock.mockReturnValue(vaultState({ error: "boom", reload }));
     renderView();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn’t load your vault",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(reload).toHaveBeenCalled();
   });
 
   it("empty: the first-measurement call to action opens the options", () => {
     useVaultMock.mockReturnValue(vaultState({ sessions: [] }));
     renderView();
-    fireEvent.click(screen.getByRole("button", { name: "Get measured" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get Measured" }));
     expect(
       screen.getByRole("dialog", { name: "Take Measurements" }),
     ).toBeInTheDocument();
@@ -181,6 +198,18 @@ describe("VaultView states", () => {
 });
 
 describe("VaultView page", () => {
+  it("titles the page Vault with Help and no back arrow on wide screens", () => {
+    renderView();
+    const header = document.querySelector("[data-page-header]")!;
+    expect(header).toHaveTextContent("Vault");
+    expect(
+      within(header as HTMLElement).getByRole("link", { name: "Help" }),
+    ).toHaveAttribute("href", "/support");
+    expect(
+      within(header as HTMLElement).queryByRole("button", { name: "Back" }),
+    ).toBeNull();
+  });
+
   it("shows both columns from the newest scan", () => {
     renderView();
     expect(screen.getByTestId("body-panel")).toBeInTheDocument();
@@ -223,6 +252,26 @@ describe("VaultView page", () => {
     fireEvent.click(screen.getByTestId("vault-share"));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Shoulder"));
     expect(await screen.findByText("Measurements copied")).toBeInTheDocument();
+  });
+
+  it("Copy Measurements copies the paste text with its unit and confirms", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    renderView();
+    fireEvent.pointerDown(screen.getByTestId("more-menu"), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(screen.getByTestId("more-menu"));
+    fireEvent.click(await screen.findByTestId("vault-copy-swaves"));
+    const text = writeText.mock.calls[0]![0] as string;
+    expect(text.split("\n")[0]).toBe("Template: Women");
+    expect(text).toMatch(/^Shoulder: \d+\.\d (cm|in)$/m);
+    expect(text).not.toContain("Hip");
+    expect(await screen.findByText("Measurements copied.")).toBeInTheDocument();
   });
 
   it("Back goes back", () => {
@@ -268,6 +317,84 @@ describe("VaultView history", () => {
       expect(state.deleteSession).toHaveBeenCalledWith("scan"),
     );
     expect(await screen.findByText("Session deleted")).toBeInTheDocument();
+  });
+});
+
+describe("VaultView corrections (F2-5)", () => {
+  const corrected: MeasurementSession = {
+    ...scan,
+    measurements: [
+      ...scan.measurements,
+      {
+        id: "scan-bust-fix",
+        session_id: "scan",
+        name: "bust",
+        value_cm: 95.3,
+        source: "manual_correction",
+        confidence: null,
+      },
+    ],
+  };
+
+  it("the card shows the corrected value with a Corrected chip, the original in history", () => {
+    useVaultMock.mockReturnValue(vaultState({ sessions: [corrected, old] }));
+    renderView();
+    const bust = screen.getByTestId("measure-row-bust");
+    expect(bust).toHaveTextContent("37.5 in");
+    expect(within(bust).getByTestId("corrected-chip")).toHaveTextContent(
+      "Corrected",
+    );
+    expect(
+      within(screen.getByTestId("measure-row-shoulder")).queryByTestId(
+        "corrected-chip",
+      ),
+    ).toBeNull();
+    fireEvent.click(bust);
+    expect(screen.getByTestId("original-bust")).toHaveTextContent(
+      "Original 36.5 in",
+    );
+  });
+
+  it("a corrected low-confidence field no longer asks to be verified", () => {
+    const lowWaist = {
+      ...scan,
+      measurements: [
+        ...scan.measurements,
+        {
+          id: "scan-waist-fix",
+          session_id: "scan",
+          name: "waist",
+          value_cm: 75,
+          source: "manual_correction" as const,
+          confidence: null,
+        },
+      ],
+    };
+    useVaultMock.mockReturnValue(vaultState({ sessions: [lowWaist, old] }));
+    renderView();
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "High Confidence",
+    );
+  });
+
+  it("History offers Correct, saves through the vault and tells the person", async () => {
+    const state = vaultState();
+    useVaultMock.mockReturnValue(state);
+    renderView();
+    fireEvent.click(screen.getByTestId("measure-row-shoulder"));
+    fireEvent.click(screen.getByRole("button", { name: "Correct Waist" }));
+    fireEvent.change(screen.getByTestId("correct-waist"), {
+      target: { value: "30" },
+    });
+    fireEvent.click(screen.getByTestId("correct-save-waist"));
+    await waitFor(() =>
+      expect(state.correctMeasurement).toHaveBeenCalledWith("scan", [
+        { name: "waist", value_cm: 76.2 },
+      ]),
+    );
+    expect(
+      await screen.findByText("Measurement corrected"),
+    ).toBeInTheDocument();
   });
 });
 

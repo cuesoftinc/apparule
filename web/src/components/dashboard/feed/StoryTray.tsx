@@ -3,11 +3,13 @@
 // StoryTray — Figma "Story Tray" (276:975): the ring row above the feed.
 // Default (rings), Loading (skeleton rings), Empty (only Your Story plus a
 // hint); an error hides the tray (D-0 FD1). Items open the story viewer.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import type { StoryTrayItem } from "@/models";
+import { adKey, type StoryTrayItem } from "@/models";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StoryRing, type StoryRingKind } from "@/components/ui/StoryRing";
+import { useT } from "@/i18n/I18nProvider";
 
 function kindOf(item: StoryTrayItem): StoryRingKind {
   if (item.own) return "own-add";
@@ -31,6 +33,7 @@ export function StoryTray({
   /** Own ring: opens the viewer when a story exists, else the creator. */
   onOpenOwn: (hasStory: boolean) => void;
 }) {
+  const t = useT();
   if (error) return null;
   if (loading) {
     return (
@@ -61,12 +64,18 @@ export function StoryTray({
   const itemButton = (item: StoryTrayItem) => {
     const kind = kindOf(item);
     const label = item.account.display_name;
+    const sponsored = item.sponsored !== undefined;
     return (
-      <button
+      <Pressable
         type="button"
         onClick={() => onOpen(item)}
         data-kind={kind}
-        aria-label={`${label}${item.has_live ? ", live" : ""}${item.unseen ? ", new story" : ""}`}
+        data-sponsored={sponsored ? "" : undefined}
+        aria-label={
+          sponsored
+            ? `${label}, ${t("Sponsored")}`
+            : `${label}${item.has_live ? ", live" : ""}${item.unseen ? ", new story" : ""}`
+        }
         className={BUTTON}
       >
         <StoryRing
@@ -81,22 +90,24 @@ export function StoryTray({
             item.unseen || item.has_live ? "text-text" : "text-text-2",
           )}
         >
-          {label}
+          {sponsored ? t("Sponsored") : label}
         </span>
-      </button>
+      </Pressable>
     );
   };
+  const keyOf = (i: StoryTrayItem) =>
+    i.sponsored ? adKey(i.sponsored.serve_id) : i.account.username;
   return (
-    <section aria-label="Stories" className="px-4 pb-0.5 pt-1">
+    <section aria-label={t("Stories")} className="px-4 pb-0.5 pt-1">
       <ul className="flex items-start gap-3 overflow-x-auto">
-        {lead.map((i) => cell(i.account.username, itemButton(i)))}
+        {lead.map((i) => cell(keyOf(i), itemButton(i)))}
         {cell(
           "own",
-          <button
+          <Pressable
             type="button"
             onClick={() => onOpenOwn(ownItem !== undefined)}
             data-kind={ownItem ? "own" : "own-add"}
-            aria-label={ownItem ? "Your story" : "Add to your story"}
+            aria-label={ownItem ? t("Your story") : t("Add to your story")}
             className={BUTTON}
           >
             <StoryRing
@@ -106,14 +117,14 @@ export function StoryTray({
               src={ownItem?.account.avatar_url ?? viewer.avatar_url}
             />
             <span className="w-full truncate text-center text-micro text-text">
-              Your Story
+              {t("Your Story")}
             </span>
-          </button>,
+          </Pressable>,
         )}
-        {rest.map((i) => cell(i.account.username, itemButton(i)))}
-        {others.length === 0 ? (
+        {rest.map((i) => cell(keyOf(i), itemButton(i)))}
+        {others.every((i) => i.sponsored) ? (
           <li className="self-start pt-5 text-micro text-text-2">
-            Follow designers to see their stories here
+            {t("Follow designers to see their stories here")}
           </li>
         ) : null}
       </ul>

@@ -5,6 +5,8 @@
 import type { Post } from "@/models";
 import type { FxTable } from "@/models/entities/fx";
 import { currencyExponent } from "./format";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export type ExploreCategory = "all" | "women" | "men" | "ankara" | "asoOke";
 export type PriceBand = "budget" | "mid" | "premium";
@@ -24,13 +26,13 @@ export const CHIP_ORDER = [
 export type ChipKey = (typeof CHIP_ORDER)[number];
 
 export const CHIP_LABELS: Record<ChipKey, string> = {
-  fitsYou: "Fits You",
-  all: "All",
-  women: "Women",
-  men: "Men",
-  ankara: "Ankara",
-  asoOke: "Aso Oke",
-  city: "Lagos",
+  fitsYou: N_("Fits You"),
+  all: N_("All"),
+  women: N_("Women"),
+  men: N_("Men"),
+  ankara: N_("Ankara"),
+  asoOke: N_("Aso Oke"),
+  city: N_("Lagos"),
 };
 
 /** The city chip names the viewer's city until tapped, then reads Near Me. */
@@ -40,7 +42,7 @@ export function chipLabel(
   city: string | null,
 ): string {
   if (key !== "city") return CHIP_LABELS[key];
-  return lit || !city ? "Near Me" : city;
+  return lit || !city ? tNow("Near Me") : city;
 }
 
 /** Style tags each category keeps; "all" keeps everything. */
@@ -130,11 +132,11 @@ export function priceCurrencies(
 }
 
 export const SORT_LABELS: Record<ExploreSort, string> = {
-  bestMatch: "Best Match",
-  newest: "Newest",
-  mostLiked: "Most Liked",
-  priceLow: "Price: Low to High",
-  priceHigh: "Price: High to Low",
+  bestMatch: N_("Best Match"),
+  newest: N_("Newest"),
+  mostLiked: N_("Most Liked"),
+  priceLow: N_("Price: Low to High"),
+  priceHigh: N_("Price: High to Low"),
 };
 
 export interface DiscoverFilters {
@@ -278,9 +280,13 @@ export function bandLabel(
 ): string | null {
   const edges = bandEdges(currency, rates);
   if (!edges) return null;
-  if (band === "budget") return `Under ${money(edges[0], currency)}`;
+  if (band === "budget")
+    return tNow("Under {price}", { price: money(edges[0], currency) });
   if (band === "mid") {
-    return `${money(edges[0], currency)} to ${money(edges[1], currency)}`;
+    return tNow("{from} to {to}", {
+      from: money(edges[0], currency),
+      to: money(edges[1], currency),
+    });
   }
-  return `Over ${money(edges[1], currency)}`;
+  return tNow("Over {price}", { price: money(edges[1], currency) });
 }

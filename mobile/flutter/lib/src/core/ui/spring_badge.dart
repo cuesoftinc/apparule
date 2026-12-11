@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -82,7 +83,7 @@ class _SpringBadgeState extends State<SpringBadge>
       child: Container(
         constraints: const BoxConstraints(minWidth: 16),
         height: 16,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s4),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: colors.like,

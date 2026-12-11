@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -23,6 +23,7 @@ import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
@@ -30,6 +31,7 @@ import 'package:apparule/src/features/messaging/presentation/group_info_screen.d
 import 'package:apparule/src/features/messaging/presentation/message_actions.dart';
 import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -88,6 +90,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   MessagingRestriction? _restriction;
   bool _reviewAsked = false;
 
+  /// The socket's tie to this thread: a ping reads it again, and while the
+  /// socket is down it is read every 5 seconds.
+  RealtimeLink? _link;
+  Timer? _typingClear;
+  bool _typing = false;
+  DateTime _typedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Photos chosen and not yet sent, as paths or bundled samples.
+  final List<String> _staged = <String>[];
+
+  /// The message a reply is being written to.
+  Message? _replyTo;
+
   ConversationRepository get _repo => ref.read(conversationRepositoryProvider);
 
   @override
@@ -96,6 +111,43 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
     unawaited(_loadRestriction());
+    _link = RealtimeLink(
+      client: ref.read(realtimeClientProvider),
+      onFrame: _onFrame,
+      onPoll: () {
+        if (_thread != null) unawaited(_load());
+      },
+      pollEvery: threadPollEvery,
+    )..start();
+    _controller.addListener(_onComposerChanged);
+  }
+
+  /// How often a thread is read while the socket is down.
+  static const Duration threadPollEvery = Duration(seconds: 5);
+
+  void _onFrame(RealtimeFrame frame) {
+    if (frame.conversationId != widget.id) return;
+    if (frame.type == 'inbox.updated') {
+      unawaited(_load());
+    } else if (frame.type == 'typing') {
+      _typingClear?.cancel();
+      if (!_typing && mounted) setState(() => _typing = true);
+      _typingClear = Timer(const Duration(seconds: 5), () {
+        if (mounted) setState(() => _typing = false);
+      });
+    }
+  }
+
+  /// One typing frame goes out every few seconds while the person types.
+  void _onComposerChanged() {
+    if (_controller.text.isEmpty) return;
+    final now = ref.read(clockProvider)();
+    if (now.difference(_typedAt) < const Duration(seconds: 3)) return;
+    final sent = ref.read(realtimeClientProvider).send(<String, Object?>{
+      't': 'typing',
+      'conversation_id': widget.id,
+    });
+    if (sent) _typedAt = now;
   }
 
   /// A staff restriction on the viewer's messaging (Messaging Restricted).
@@ -133,6 +185,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   @override
   void dispose() {
+    _link?.dispose();
+    _typingClear?.cancel();
+    _controller.removeListener(_onComposerChanged);
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     _focus.dispose();
@@ -176,20 +231,64 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   Future<void> _send(String text) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty && _staged.isEmpty) return;
     _controller.clear();
+    final photos = List<String>.of(_staged);
+    final replyTo = _replyTo;
     final pending = Message(
       id: 'pending-${_sequence++}',
       author: '',
-      kind: MessageKind.text,
+      kind: photos.isEmpty ? MessageKind.text : MessageKind.photo,
       at: ref.read(clockProvider)(),
-      text: trimmed,
+      text: trimmed.isEmpty ? null : trimmed,
       mine: true,
       state: MessageState.sending,
+      photos: photos,
+      quote: replyTo == null ? null : _quoteOf(replyTo),
     );
-    setState(() => _pending.add(pending));
+    _pendingReply[pending.id] = replyTo?.id;
+    setState(() {
+      _pending.add(pending);
+      _staged.clear();
+      _replyTo = null;
+    });
+    await _deliver(pending);
+  }
+
+  final Map<String, String?> _pendingReply = <String, String?>{};
+
+  MessageQuote _quoteOf(Message m) => MessageQuote(
+    id: m.id,
+    author: m.mine
+        ? context.l10n.chatQuoteYou
+        : _thread?.memberNames[m.author] ?? m.author,
+    preview: m.kind == MessageKind.photo && (m.text ?? '').isEmpty
+        ? context.l10n.chatQuotePhoto
+        : m.text ?? '',
+  );
+
+  Future<void> _deliver(Message pending) async {
+    final trimmed = pending.text ?? '';
+    final replyId = _pendingReply[pending.id];
     try {
-      await _repo.send(widget.id, trimmed);
+      if (pending.kind == MessageKind.photo) {
+        await _repo.sendPhotos(
+          widget.id,
+          pending.photos,
+          text: trimmed,
+          replyToId: replyId,
+        );
+        _pending.removeWhere((m) => m.id == pending.id);
+        await _load();
+        return;
+      }
+      // The look Message Designer attached goes out first, as a card.
+      final attached = ref.read(attachedLookProvider)[widget.id];
+      if (attached != null) {
+        await _repo.sendPost(widget.id, attached);
+        ref.read(attachedLookProvider.notifier).clear(widget.id);
+      }
+      await _repo.send(widget.id, trimmed, replyToId: replyId);
       _pending.removeWhere((m) => m.id == pending.id);
       await _load();
     } on Object {
@@ -204,12 +303,152 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   Future<void> _retry(String messageId) async {
     final i = _pending.indexWhere((m) => m.id == messageId);
     if (i >= 0) {
-      final text = _pending.removeAt(i).text ?? '';
-      await _send(text);
+      final failed = _pending[i];
+      setState(
+        () => _pending[i] = failed.copyWith(state: MessageState.sending),
+      );
+      await _deliver(failed);
       return;
     }
     await _repo.retry(widget.id, messageId);
     await _load();
+  }
+
+  static const int _maxPhotos = 10;
+
+  void _stage(List<String> paths) {
+    final room = _maxPhotos - _staged.length;
+    if (paths.length > room) {
+      showAppToast(
+        context,
+        context.l10n.chatPhotosLimit,
+        kind: ToastKind.error,
+      );
+    }
+    setState(() => _staged.addAll(paths.take(room)));
+    _focus.requestFocus();
+  }
+
+  Future<void> _fromLibrary() async {
+    final room = _maxPhotos - _staged.length;
+    if (room <= 0) {
+      showAppToast(
+        context,
+        context.l10n.chatPhotosLimit,
+        kind: ToastKind.error,
+      );
+      return;
+    }
+    final picked = await ref
+        .read(mediaPickerServiceProvider)
+        .pickImages(limit: room);
+    if (mounted && picked.isNotEmpty) {
+      _stage(<String>[for (final p in picked) p.url]);
+    }
+  }
+
+  Future<void> _fromCamera() async {
+    final photo = await ref.read(mediaPickerServiceProvider).takePhoto();
+    if (mounted && photo != null) _stage(<String>[photo.url]);
+  }
+
+  void _replyTo_(Message m) {
+    setState(() => _replyTo = m);
+    _focus.requestFocus();
+  }
+
+  /// The strips over the composer: photos waiting to go, and the message
+  /// being answered.
+  Widget? _strips(BuildContext context, Widget? other) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final replying = _replyTo;
+    final children = <Widget>[
+      ?other,
+      if (_staged.isNotEmpty)
+        SizedBox(
+          height: 84,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(AppSpaceTokens.s12),
+            itemCount: _staged.length,
+            separatorBuilder: (_, _) =>
+                const SizedBox(width: AppSpaceTokens.s8),
+            itemBuilder: (context, i) => Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                AppPhoto(
+                  image: seedMediaImage(_staged[i]),
+                  width: 60,
+                  height: 60,
+                  radius: context.appRadii.md,
+                ),
+                PositionedDirectional(
+                  top: -6,
+                  end: -6,
+                  child: AppIconButton(
+                    icon: AppIcons.close,
+                    size: AppIconButtonSize.s,
+                    semanticLabel: l10n.chatPhotoRemove,
+                    onPressed: () => setState(() => _staged.removeAt(i)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (replying != null)
+        Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s8,
+          ),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.lineHairline)),
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      replying.mine
+                          ? l10n.chatReplyingToSelf
+                          : l10n.chatReplyingTo(
+                              _thread?.memberNames[replying.author] ??
+                                  replying.author,
+                            ),
+                      style: type.caption.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      _quoteOf(replying).preview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.caption.copyWith(color: colors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              AppIconButton(
+                icon: AppIcons.close,
+                size: AppIconButtonSize.s,
+                style: AppIconButtonStyle.bare,
+                semanticLabel: l10n.chatReplyCancel,
+                onPressed: () => setState(() => _replyTo = null),
+              ),
+            ],
+          ),
+        ),
+    ];
+    if (children.isEmpty) return null;
+    return Column(mainAxisSize: MainAxisSize.min, children: children);
   }
 
   void _leave() {
@@ -499,6 +738,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
     final restricted =
         _restriction != null && !order && !request && thread.canSend;
+    final attachedLook = ref.watch(attachedLookProvider)[widget.id];
     final composerState = thread.canSend && !restricted
         ? ChatComposerState.empty
         : ChatComposerState.disabled;
@@ -512,6 +752,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               controller: _controller,
               onSend: _send,
               onCamera: null,
+              showCamera: false,
               todayLabel: l10n.chatToday,
               yesterdayLabel: l10n.chatYesterday,
               showComposer: false,
@@ -538,7 +779,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       controller: _controller,
       onSend: _send,
       composerFocus: _focus,
-      onCamera: () => showAppToast(context, l10n.chatPhotosLater),
+      onCamera: !thread.canSend ? null : () => unawaited(_fromCamera()),
+      showCamera: thread.canSend,
+      onLibrary: !thread.canSend ? null : () => unawaited(_fromLibrary()),
+      hasAttachment: _staged.isNotEmpty,
+      onReply: (id) {
+        final m = all.where((m) => m.id == id).firstOrNull;
+        if (m != null &&
+            m.state != MessageState.sending &&
+            m.kind != MessageKind.system &&
+            m.kind != MessageKind.deleted &&
+            m.kind != MessageKind.orderCard &&
+            !m.id.startsWith('pending-')) {
+          _replyTo_(m);
+        }
+      },
       onRetry: (id) => unawaited(_retry(id)),
       deliveryLabels: <ui.MessageDelivery, String>{
         ui.MessageDelivery.sending: l10n.chatSending,
@@ -549,13 +804,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       onLongPress: (id) => unawaited(_longPress(context, thread, all, id)),
       ground: widget.ground,
       composerState: composerState,
+      typing: _typing,
       composerHint: l10n.chatComposerHint,
       composerDisabledHint: restricted
           ? l10n.safetyRestrictedTitle
           : group
           ? l10n.chatComposerRemoved
           : l10n.chatComposerBlocked,
-      aboveComposer: restricted ? _restrictedStrip(context) : null,
+      aboveComposer: restricted
+          ? _restrictedStrip(context)
+          : _strips(
+              context,
+              attachedLook == null
+                  ? null
+                  : AttachedLookCard(
+                      postId: attachedLook,
+                      removeLabel: l10n.chatAttachedRemove,
+                      onRemove: () => ref
+                          .read(attachedLookProvider.notifier)
+                          .clear(widget.id),
+                    ),
+            ),
       todayLabel: l10n.chatToday,
       yesterdayLabel: l10n.chatYesterday,
       banner: _refreshFailed
@@ -611,9 +880,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               // On an iPad the button keeps a phone's width (C84).
               : Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: kChatButtonMax,
-                    ),
+                    constraints: const BoxConstraints(maxWidth: kChatButtonMax),
                     child: ask,
                   ),
                 ),
@@ -630,6 +897,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final l10n = context.l10n;
     final kind = switch (m.kind) {
       MessageKind.text => ui.MessageKind.text,
+      MessageKind.photo => ui.MessageKind.photo,
       MessageKind.sharedLook => ui.MessageKind.sharedLook,
       MessageKind.storyReply => ui.MessageKind.storyReply,
       MessageKind.orderCard => ui.MessageKind.orderCard,
@@ -674,6 +942,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       authorName: thread.memberNames[m.author] ?? m.author,
       authorImage: seedMediaImageOrNull(thread.memberAvatars[m.author]),
       reaction: m.reaction,
+      photos: <ImageProvider<Object>>[
+        for (final p in m.photos) seedMediaImage(p),
+      ],
+      quote: m.quote == null
+          ? null
+          : ui.BubbleQuote(
+              author: m.quote!.author,
+              text: m.quote!.preview,
+              deleted: m.quote!.deleted,
+            ),
+      quoteId: m.quote?.id,
     );
   }
 
@@ -696,6 +975,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       message: _item(context, thread, message),
       mine: message.mine,
       canCopy: message.text != null,
+      chatActions: thread.summary.kind != ConversationKind.order,
       following: <ChatThreadItem>[
         for (final m in all.skip(index + 1))
           if (m.kind != MessageKind.system) _item(context, thread, m),
@@ -707,7 +987,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         await _repo.react(widget.id, message.id, result.emoji ?? '');
         await _load();
       case MessageAction.reply:
-        _focus.requestFocus();
+        _replyTo_(message);
       case MessageAction.copy:
         await Clipboard.setData(ClipboardData(text: message.text ?? ''));
         if (!mounted) return;

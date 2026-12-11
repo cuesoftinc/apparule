@@ -55,7 +55,7 @@ async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, met
         monkeypatch.setattr(main, name, Started)
     monkeypatch.setattr(main, "BrokerGate", Gate)
     monkeypatch.setattr(main, "get_settings", lambda: settings)
-    monkeypatch.setattr(main, "configure_logging", lambda level: None)
+    monkeypatch.setattr(main, "configure_logging", lambda level, service=None: None)
     monkeypatch.setattr(main, "from_settings", lambda s: object())
     monkeypatch.setattr(main, "build_pipeline", build)
     async with main.lifespan(main.app):
@@ -111,7 +111,7 @@ async def test_every_result_sent_settles_common_after_it_is_sent(monkeypatch):
     monkeypatch.setattr(main, "CommonWaker", Waker)
     monkeypatch.setattr(main, "BrokerGate", Gate)
     monkeypatch.setattr(main, "get_settings", lambda: settings)
-    monkeypatch.setattr(main, "configure_logging", lambda level: None)
+    monkeypatch.setattr(main, "configure_logging", lambda level, service=None: None)
     monkeypatch.setattr(main, "from_settings", lambda s: object())
     monkeypatch.setattr(main, "build_pipeline", lambda name, store, analyzer, threads: pipeline)
     async with main.lifespan(main.app):

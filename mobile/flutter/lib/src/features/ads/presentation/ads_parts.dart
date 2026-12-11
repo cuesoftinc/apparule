@@ -1,10 +1,12 @@
 import 'dart:async' show unawaited;
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/campaign_row.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -15,29 +17,27 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// What the currency picker calls a currency; one it does not name reads
-/// as its symbol. A name table only: the choices are the rate card's.
-const List<({String currency, String name})> _currencyNames =
-    <({String currency, String name})>[
-      (currency: 'NGN', name: 'Naira'),
-      (currency: 'USD', name: 'Dollar'),
-      (currency: 'GBP', name: 'Pound'),
-      (currency: 'EUR', name: 'Euro'),
-      (currency: 'GHS', name: 'Cedi'),
-      (currency: 'KES', name: 'Shilling'),
-      (currency: 'ZAR', name: 'Rand'),
-    ];
-
 /// The currency's name as the picker shows it, or its symbol when unnamed.
-String adCurrencyName(String code) =>
-    _currencyNames.where((c) => c.currency == code).firstOrNull?.name ??
-    currencySymbol(code);
+/// A name table only: the choices are the rate card's.
+String adCurrencyName(AppLocalizations l10n, String code) => switch (code) {
+  'NGN' => l10n.adsCurrencyNaira,
+  'USD' => l10n.adsCurrencyDollar,
+  'GBP' => l10n.adsCurrencyPound,
+  'EUR' => l10n.adsCurrencyEuro,
+  'GHS' => l10n.adsCurrencyCedi,
+  'KES' => l10n.adsCurrencyShilling,
+  'ZAR' => l10n.adsCurrencyRand,
+  _ => currencySymbol(code),
+};
 
 /// The rate card's payable currencies as currency picker rows.
-List<CurrencyChoice> adCurrencyChoices(RateCard? card) => <CurrencyChoice>[
+List<CurrencyChoice> adCurrencyChoices(
+  AppLocalizations l10n,
+  RateCard? card,
+) => <CurrencyChoice>[
   for (final c
       in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
-    CurrencyChoice(currency: c.code, name: adCurrencyName(c.code)),
+    CurrencyChoice(currency: c.code, name: adCurrencyName(l10n, c.code)),
 ];
 
 /// The campaign's creative picture as an image provider, from the engine's
@@ -115,10 +115,11 @@ class CampaignHeaderRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => CampaignRow(
     name: campaign.name,
     status: campaignRowStatus(campaign.status),
-    statusLabel: campaignStatusLabel(campaign),
+    statusLabel: campaignStatusLabel(context.l10n, campaign),
     spendLine:
         spendLine ??
         campaignSpendLine(
+          context.l10n,
           campaign,
           buy: ref.capabilityAllows(Capability.buyPromotion),
         ),
@@ -179,7 +180,8 @@ class AdSummaryRow extends StatelessWidget {
 }
 
 /// "VAT 7.5%" and the reason, for an estimate, a payment or a receipt (C67).
-String vatLabel(AdVat vat) => vat.charged ? 'VAT ${vat.percent}%' : 'VAT';
+String vatLabel(AppLocalizations l10n, AdVat vat) =>
+    vat.charged ? l10n.adsVatPercent(vat.percent) : l10n.adsVat;
 
 /// The reason line under the VAT row, or null when there is none.
 String? vatReasonLine(AdVat vat) => vat.reason.isEmpty ? null : vat.reason;
@@ -205,9 +207,12 @@ class EstimatePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
+    final l10n = context.l10n;
     final e = estimate;
     final vat = e?.vat ?? AdVat.none;
-    String count(int n) => n >= 1000 && n % 1000 == 0
+    String count(int n) => l10n.localeName != 'en'
+        ? formatCount(n)
+        : n >= 1000 && n % 1000 == 0
         ? '${n ~/ 1000}k'
         : n >= 1000
         ? '${(n / 1000).toStringAsFixed(1)}k'
@@ -216,41 +221,54 @@ class EstimatePanel extends StatelessWidget {
     final reach = loading || e == null
         ? '–'
         : under != null
-        ? 'Under ${count(under)}'
+        ? l10n.adsReachUnder(count(under))
         : count(e.reachHigh);
     final impressions = loading || e == null ? '–' : count(e.impressionsHigh);
     final total = formatMoneyOf(budgetMinor + vat.amountMinor, currency);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Estimate', style: type.label.copyWith(color: colors.textPrimary)),
+        Text(
+          context.l10n.copy019,
+          style: type.label.copyWith(color: colors.textPrimary),
+        ),
         const SizedBox(height: AppSpaceTokens.s12),
         Row(
           children: <Widget>[
             Expanded(
-              child: AppStat(label: 'Reach', value: reach),
+              child: AppStat(label: context.l10n.copy020, value: reach),
             ),
             Expanded(
-              child: AppStat(label: 'Impressions', value: impressions),
+              child: AppStat(label: context.l10n.copy017, value: impressions),
             ),
             Expanded(
-              child: AppStat(label: 'Total', value: loading ? '–' : total),
+              child: AppStat(
+                label: context.l10n.ticketTotal,
+                value: loading ? '–' : total,
+              ),
             ),
           ],
         ),
         const SizedBox(height: AppSpaceTokens.s12),
         if (e != null && !loading && e.cpmMinor > 0)
           Text(
-            '${impressions == '–' ? '' : '$impressions impressions at '}'
-            '${formatMoneyOf(e.cpmMinor, currency)} per 1,000.',
+            impressions == '–'
+                ? l10n.adsCpmLine(formatMoneyOf(e.cpmMinor, currency))
+                : l10n.adsCpmLineImpressions(
+                    impressions,
+                    formatMoneyOf(e.cpmMinor, currency),
+                  ),
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
         if (vat.charged && !loading) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s8),
           Text(
-            '${formatMoneyOf(budgetMinor, currency)} budget + '
-            '${formatMoneyOf(vat.amountMinor, currency)} ${vatLabel(vat)} '
-            '= $total',
+            l10n.adsVatLine(
+              formatMoneyOf(budgetMinor, currency),
+              formatMoneyOf(vat.amountMinor, currency),
+              vatLabel(l10n, vat),
+              total,
+            ),
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
           if (vatReasonLine(vat) != null)

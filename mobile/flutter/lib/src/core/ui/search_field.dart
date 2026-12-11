@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -10,24 +11,24 @@ import 'package:material_ui/material_ui.dart';
 class SearchField extends StatefulWidget {
   const SearchField({
     required this.controller,
-    this.hint = 'Search',
+    this.hint,
     this.onChanged,
     this.onSubmitted,
     this.onFilter,
-    this.filterLabel = 'Filter',
-    this.clearLabel = 'Clear',
+    this.filterLabel,
+    this.clearLabel,
     this.enabled = true,
     this.focusNode,
     super.key,
   });
 
   final TextEditingController controller;
-  final String hint;
+  final String? hint;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onFilter;
-  final String filterLabel;
-  final String clearLabel;
+  final String? filterLabel;
+  final String? clearLabel;
   final bool enabled;
   final FocusNode? focusNode;
 
@@ -61,7 +62,9 @@ class _SearchFieldState extends State<SearchField> {
               opacity: widget.enabled ? 1 : 0.4,
               child: Container(
                 height: 44,
-                padding: const EdgeInsets.only(left: AppSpaceTokens.s12),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s12,
+                ),
                 decoration: BoxDecoration(
                   color: _hovered ? colors.bgSurface : colors.bgRaised,
                   borderRadius: radius,
@@ -91,7 +94,7 @@ class _SearchFieldState extends State<SearchField> {
                         decoration: InputDecoration(
                           isCollapsed: true,
                           border: InputBorder.none,
-                          hintText: widget.hint,
+                          hintText: widget.hint ?? context.l10n.uiASearchHint,
                           hintStyle: type.body.copyWith(
                             color: colors.textSecondary,
                           ),
@@ -107,7 +110,8 @@ class _SearchFieldState extends State<SearchField> {
                               }
                             : null,
                         radius: radius,
-                        semanticLabel: widget.clearLabel,
+                        semanticLabel:
+                            widget.clearLabel ?? context.l10n.uiASearchClear,
                         dim: false,
                         builder: (context, state) => SizedBox.square(
                           dimension: 44,
@@ -122,7 +126,8 @@ class _SearchFieldState extends State<SearchField> {
                       AppTapArea(
                         onPressed: widget.enabled ? widget.onFilter : null,
                         radius: radius,
-                        semanticLabel: widget.filterLabel,
+                        semanticLabel:
+                            widget.filterLabel ?? context.l10n.uiASearchFilter,
                         dim: false,
                         builder: (context, state) => SizedBox.square(
                           dimension: 44,

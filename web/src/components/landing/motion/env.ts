@@ -53,3 +53,21 @@ export function watchReducedMotion(onChange: () => void): () => void {
   query.addEventListener?.("change", onChange);
   return () => query.removeEventListener?.("change", onChange);
 }
+
+interface NetworkInformation {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+/** Save-Data, or a 2g or 3g connection: recordings wait for a press. */
+export function slowConnection(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const connection = (
+    navigator as Navigator & { connection?: NetworkInformation }
+  ).connection;
+  if (!connection) return false;
+  return (
+    connection.saveData === true ||
+    /^(slow-2g|2g|3g)$/.test(connection.effectiveType ?? "")
+  );
+}

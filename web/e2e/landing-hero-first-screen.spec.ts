@@ -165,7 +165,7 @@ async function measureFirstScreen(
       // the nav's own parts never overlap, wrap or spill out of it or the window
       const parts = [
         ...nav.querySelectorAll<HTMLElement>(
-          ":scope > div > a, :scope > div > ul > li",
+          ":scope > div > a, :scope > div > ul > li, :scope > div > div > *",
         ),
       ]
         .filter((el) => el.getClientRects().length > 0)

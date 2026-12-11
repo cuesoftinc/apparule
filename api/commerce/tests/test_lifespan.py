@@ -8,6 +8,7 @@ import pytest
 
 from app import main
 from tests.bounded import hard_timeout
+from tests.conftest import CONTRACT_DIR
 
 
 class FakeClient:
@@ -33,6 +34,7 @@ class Events(list):
 def events(monkeypatch):
     log = Events()
     monkeypatch.setenv("KAFKA_BROKERS", "b1:9093,b2:9093")
+    monkeypatch.setenv("CONTRACT_DIR", str(CONTRACT_DIR))  # the email layout is read from it at startup
     main.get_settings.cache_clear()
     monkeypatch.setattr(main, "Contract", lambda path: object())
     monkeypatch.setattr(main, "from_settings", lambda settings: object())
@@ -90,6 +92,7 @@ async def test_the_real_gate_sits_in_front_of_aiokafka_while_the_app_runs(events
     server = await asyncio.start_server(lambda r, w: w.close(), "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
     monkeypatch.setenv("KAFKA_BROKERS", f"127.0.0.1:{port}")
+    monkeypatch.setenv("CONTRACT_DIR", str(CONTRACT_DIR))
     main.get_settings.cache_clear()
     monkeypatch.setattr(main, "Contract", lambda path: object())
     monkeypatch.setattr(main, "from_settings", lambda settings: object())

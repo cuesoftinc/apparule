@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { Calendar, Clock, Eye, Play, X, type LucideIcon } from "lucide-react";
 import type { OrderStatus } from "@/models";
 import type { Freshness } from "@/models";
+import { tNow } from "@/i18n/marker";
 
 export type StatusPillValue = OrderStatus | Freshness;
 
@@ -62,7 +63,7 @@ export interface StatusPillProps {
 
 /** Order states read in Title Case; a fresh snapshot reads Active. */
 function label(status: StatusPillValue): string {
-  if (status === "fresh") return "Active";
+  if (status === "fresh") return tNow("Active");
   const words = status.split("_");
   if (!ORDER_STATUS_KEYS.has(status)) {
     const text = words.join(" ");

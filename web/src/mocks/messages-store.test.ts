@@ -16,6 +16,7 @@ import {
   redactLinks,
   removeMember,
   sendMessage,
+  setReaction,
   unreadCounts,
 } from "./messages-store";
 import { resetStore } from "./store";
@@ -157,6 +158,22 @@ describe("messages", () => {
     }).items.find((m) => m.sender?.username === "nnekaobi")!;
     expect(
       fail(() => deleteMessage(store, "conv-nneka", theirs.id, VIEWER)).code,
+    ).toBe("not_found");
+  });
+
+  it("a reaction is kept as my_reaction until it is taken back", () => {
+    const first = listMessages(store, "conv-nneka", VIEWER, { limit: 50 })
+      .items[0]!;
+    setReaction(store, "conv-nneka", first.id, VIEWER, "🔥");
+    const read = () =>
+      listMessages(store, "conv-nneka", VIEWER, { limit: 50 }).items.find(
+        (m) => m.id === first.id,
+      )!;
+    expect(read().my_reaction).toBe("🔥");
+    setReaction(store, "conv-nneka", first.id, VIEWER, null);
+    expect(read().my_reaction).toBeUndefined();
+    expect(
+      fail(() => setReaction(store, "conv-nneka", "nope", VIEWER, "🔥")).code,
     ).toBe("not_found");
   });
 
@@ -355,5 +372,96 @@ describe("recipients", () => {
     const hits = recipients(store, VIEWER, "tolu");
     expect(hits).toHaveLength(1);
     expect(hits[0]!.you_follow).toBe(false);
+  });
+});
+
+describe("photos and quoted replies", () => {
+  const upload = () => store.uploadMedia("aGk=", "image/jpeg").id;
+
+  it("an image message carries its photos in order and the first as image_url", () => {
+    const ids = [upload(), upload(), upload()];
+    const sent = sendMessage(store, "conv-nneka", VIEWER, {
+      kind: "image",
+      media_ids: ids,
+      body: "the fabric",
+    });
+    expect(sent.kind).toBe("image");
+    expect(sent.attachments?.map((a) => a.id)).toEqual(ids);
+    expect(sent.image_url).toBe(`/api/mock/v1/media/${ids[0]}`);
+    const read = listMessages(store, "conv-nneka", VIEWER, { limit: 50 });
+    expect(read.items.find((m) => m.id === sent.id)?.attachments).toHaveLength(
+      3,
+    );
+  });
+
+  it("refuses no photos, eleven photos, a repeated photo and a photo that was never uploaded", () => {
+    const one = upload();
+    for (const media_ids of [
+      [],
+      Array.from({ length: 11 }, upload),
+      [one, one],
+    ]) {
+      expect(
+        fail(() =>
+          sendMessage(store, "conv-nneka", VIEWER, {
+            kind: "image",
+            media_ids,
+          }),
+        ).status,
+      ).toBe(422);
+    }
+    expect(
+      fail(() =>
+        sendMessage(store, "conv-nneka", VIEWER, {
+          kind: "image",
+          media_ids: ["med-missing"],
+        }),
+      ).status,
+    ).toBe(404);
+  });
+
+  it("deleting an image message erases its photos", () => {
+    const sent = sendMessage(store, "conv-nneka", VIEWER, {
+      kind: "image",
+      media_ids: [upload()],
+    });
+    deleteMessage(store, "conv-nneka", sent.id, VIEWER);
+    const gone = listMessages(store, "conv-nneka", VIEWER, {
+      limit: 50,
+    }).items.find((m) => m.id === sent.id);
+    expect(gone?.attachments).toBeUndefined();
+    expect(gone?.image_url).toBeUndefined();
+  });
+
+  it("a reply carries a quote of the original, a photo reads as Photo, and a stranger's message is refused", () => {
+    const photo = sendMessage(store, "conv-nneka", VIEWER, {
+      kind: "image",
+      media_ids: [upload()],
+    });
+    const reply = sendMessage(store, "conv-nneka", VIEWER, {
+      kind: "text",
+      body: "what do you think",
+      reply_to_id: photo.id,
+    });
+    expect(reply.reply_to).toMatchObject({
+      id: photo.id,
+      kind: "image",
+      preview: "Photo",
+      deleted: false,
+    });
+    deleteMessage(store, "conv-nneka", photo.id, VIEWER);
+    const after = listMessages(store, "conv-nneka", VIEWER, {
+      limit: 50,
+    }).items.find((m) => m.id === reply.id);
+    expect(after?.reply_to).toMatchObject({ deleted: true, preview: "" });
+    expect(
+      fail(() =>
+        sendMessage(store, "conv-nneka", VIEWER, {
+          kind: "text",
+          body: "x",
+          reply_to_id: "msg-elsewhere",
+        }),
+      ).status,
+    ).toBe(422);
   });
 });

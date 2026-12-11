@@ -3,6 +3,7 @@
 // Tag a Look: the dialog behind the shirt tool of a story and the Tagged Look
 // field of a Reel. One radio row per priced look of the account, a row to
 // clear the tag, a skeleton while the looks load and a retry when they fail.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, Shirt } from "lucide-react";
 import Image from "next/image";
@@ -11,6 +12,7 @@ import { formatMoney } from "@/lib/format";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CreatorDialog } from "./CreatorDialog";
 import { CreatorState } from "./CreatorState";
+import { useT } from "@/i18n/I18nProvider";
 
 function Row({
   selected,
@@ -26,18 +28,18 @@ function Row({
   detail: string;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       role="radio"
       aria-checked={selected}
       onClick={onClick}
       className={clsx(
-        "flex h-16 w-full cursor-pointer items-center gap-3 rounded-card px-2 text-left transition-colors duration-120 ease-standard motion-reduce:transition-none",
+        "flex h-16 w-full cursor-pointer items-center gap-3 rounded-card px-2 text-start transition-colors duration-120 ease-standard motion-reduce:transition-none",
         "hover:bg-hover active:bg-pressed",
         selected && "bg-accent-tint",
       )}
     >
-      <span className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-raised text-text-2">
+      <span className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-raised text-text-2">
         {thumb ? (
           <Image
             src={thumb}
@@ -67,7 +69,7 @@ function Row({
       >
         {selected ? <Check size={14} strokeWidth={3} /> : null}
       </span>
-    </button>
+    </Pressable>
   );
 }
 
@@ -86,11 +88,12 @@ export function LookPickerDialog({
   onSelect: (look: OwnLook | null) => void;
   onRetry: () => void;
 }) {
+  const t = useT();
   return (
     <CreatorDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Tag a Look"
+      title={t("Tag a Look")}
       testId="look-picker"
       raised
     >
@@ -104,9 +107,9 @@ export function LookPickerDialog({
         <CreatorState
           kind="error"
           state="looks-error"
-          title="Couldn’t load your looks"
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          title={t("Couldn’t load your looks")}
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={onRetry}
           primary
           className="py-12"
@@ -115,15 +118,19 @@ export function LookPickerDialog({
         <CreatorState
           kind="camera"
           state="looks-empty"
-          title="No looks with a price yet"
-          body="Post an outfit with a base price to tag it here."
-          actionLabel="Post an Outfit"
+          title={t("No looks with a price yet")}
+          body={t("Post an outfit with a base price to tag it here.")}
+          actionLabel={t("Post an Outfit")}
           actionHref="/dashboard/create"
           onAction={() => onOpenChange(false)}
           className="py-12"
         />
       ) : (
-        <div role="radiogroup" aria-label="Looks" className="flex flex-col p-2">
+        <div
+          role="radiogroup"
+          aria-label={t("Looks")}
+          className="flex flex-col p-2"
+        >
           <Row
             selected={selectedId === null}
             onClick={() => {
@@ -131,8 +138,8 @@ export function LookPickerDialog({
               onOpenChange(false);
             }}
             thumb={null}
-            title="No look"
-            detail="Leave the tag off"
+            title={t("No look")}
+            detail={t("Leave the tag off")}
           />
           {looks.looks.map((look) => (
             <Row
@@ -146,7 +153,7 @@ export function LookPickerDialog({
               title={look.title}
               detail={
                 look.priceMinor === null
-                  ? "Quote on request"
+                  ? t("Quote on request")
                   : formatMoney(look.priceMinor, look.currency)
               }
             />

@@ -1,5 +1,6 @@
 // Trust & safety repository — api.md §5 (reports, blocks, moderation queue).
 import { apiFetch, type Page } from "@/lib/api";
+import type { CommissionRequest, ThreadMessage } from "../entities/order";
 import type {
   BlockedAccount,
   ModerationAction,
@@ -8,6 +9,10 @@ import type {
   ReportReason,
   ReportSubjectKind,
   ReviewStatus,
+  DisputeOutcome,
+  StaffDispute,
+  StaffMoneyOutcome,
+  UnderReviewItem,
 } from "../entities/moderation";
 
 export const moderationRepo = {
@@ -52,6 +57,60 @@ export const moderationRepo = {
       `/v1/moderation/queue${cursor ? `?cursor=${cursor}` : ""}`,
     ),
 
+  /** GET /api/v1/moderation/disputes — staff only; the longest waiting first. */
+  disputes: (cursor?: string) =>
+    apiFetch<Page<StaffDispute>>(
+      `/v1/moderation/disputes${cursor ? `?cursor=${cursor}` : ""}`,
+    ),
+
+  /** GET /api/v1/moderation/money — staff only; money outcomes nobody has resolved. */
+  moneyOutcomes: (cursor?: string) =>
+    apiFetch<Page<StaffMoneyOutcome>>(
+      `/v1/moderation/money${cursor ? `?cursor=${cursor}` : ""}`,
+    ),
+
+  /** POST /api/v1/moderation/money/{id}/resolve — closes it with a note (1 to 500 characters). */
+  resolveMoney: (id: string, note: string) =>
+    apiFetch<StaffMoneyOutcome>(`/v1/moderation/money/${id}/resolve`, {
+      method: "POST",
+      json: { note },
+    }),
+
+  /** GET /api/v1/moderation/requests/{id} — staff only; an order with a dispute, with its snapshot. */
+  disputeOrder: (orderId: string) =>
+    apiFetch<CommissionRequest>(`/v1/moderation/requests/${orderId}`),
+
+  /** GET /api/v1/moderation/requests/{id}/messages — staff only; the order's thread. */
+  disputeMessages: (orderId: string) =>
+    apiFetch<Page<ThreadMessage>>(
+      `/v1/moderation/requests/${orderId}/messages`,
+    ),
+
+  /** POST /api/v1/moderation/requests/{id}/messages — support writes into an open dispute's thread. */
+  postDisputeMessage: (orderId: string, body: string) =>
+    apiFetch<ThreadMessage>(`/v1/moderation/requests/${orderId}/messages`, {
+      method: "POST",
+      json: { body },
+    }),
+
+  /**
+   * POST /api/v1/moderation/requests/{id}/resolve — release the payout to the
+   * designer, refund the shopper in full, or refund [refundCents] and release
+   * the rest.
+   */
+  resolveDispute: (
+    orderId: string,
+    outcome: DisputeOutcome,
+    refundCents?: number,
+  ) =>
+    apiFetch<unknown>(`/v1/moderation/requests/${orderId}/resolve`, {
+      method: "POST",
+      json:
+        outcome === "partial_refund"
+          ? { outcome, refund_cents: refundCents }
+          : { outcome },
+    }),
+
   /** POST /api/v1/moderation/reports/{id}/action */
   act: (
     reportId: string,
@@ -63,7 +122,27 @@ export const moderationRepo = {
       json: { action, ...input },
     }),
 
-  /** GET /api/v1/posts/{id}/review — the owner of a held post only. */
-  reviewStatus: (postId: string) =>
-    apiFetch<ReviewStatus>(`/v1/posts/${postId}/review`),
+  /** POST /api/v1/me/restriction/review — Ask for Review of a messaging restriction. */
+  askRestrictionReview: () =>
+    apiFetch<void>("/v1/me/restriction/review", { method: "POST" }),
+
+  /** GET /api/v1/me/under-review: the caller's own items held for a check. */
+  underReview: () => apiFetch<Page<UnderReviewItem>>("/v1/me/under-review"),
+
+  /** GET /api/v1/me/under-review/{id}: one held item, or not_found for anyone else's. */
+  reviewStatus: async (id: string): Promise<ReviewStatus> => {
+    const item = await apiFetch<UnderReviewItem>(
+      `/v1/me/under-review/${encodeURIComponent(id)}`,
+    );
+    return {
+      post_id: item.id,
+      kind: item.kind,
+      caption: item.title,
+      thumb_url: item.thumb_url,
+      created_at: item.posted_at,
+      step: item.step,
+      steps: item.steps,
+      reason: "",
+    };
+  },
 };

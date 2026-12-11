@@ -1,12 +1,14 @@
 "use client";
 
 // CaptureResults — design.md §8.2b chrome: header (confidence summary) +
-// MeasurementCard stagger list slot + "Save to vault" gradient / "Retake"
+// MeasurementCard stagger list slot + "Save to Vault" gradient / "Retake"
 // quiet (pages.md C6). MI-12: results cards stagger-in 60ms apart;
 // reduced motion renders them static.
 import { Children, type ReactNode } from "react";
 import clsx from "clsx";
 import { Button } from "./Button";
+import { useT } from "@/i18n/I18nProvider";
+import { AccuracyDisclaimer } from "./AccuracyDisclaimer";
 
 export interface CaptureResultsProps {
   /** Per-measurement confidence values (capture-qc.md §4) for the summary. */
@@ -27,6 +29,7 @@ export function CaptureResults({
   saving = false,
   className,
 }: CaptureResultsProps) {
+  const t = useT();
   const count = confidences.length;
   const lowCount = confidences.filter((c) => c < 0.7).length;
   const mean =
@@ -38,11 +41,16 @@ export function CaptureResults({
           cards, Save (gradient, wide) beside Retake (quiet). */}
       <header className="flex items-center justify-between gap-3">
         <h2 className="text-body-lg font-semibold text-text">
-          Your measurements
+          {t("Your measurements")}
         </h2>
         <span
           data-testid="confidence-summary"
-          title={`${count} measurement${count === 1 ? "" : "s"} · ${Math.round(mean * 100)}% average confidence`}
+          title={t(
+            count === 1
+              ? "{count} measurement · {percent}% average confidence"
+              : "{count} measurements · {percent}% average confidence",
+            { count, percent: Math.round(mean * 100) },
+          )}
           className={clsx(
             "inline-flex h-6 items-center rounded-pill px-2 text-micro font-semibold",
             lowCount > 0
@@ -50,7 +58,9 @@ export function CaptureResults({
               : "bg-fits-tint text-success-text",
           )}
         >
-          {lowCount > 0 ? `${lowCount} low confidence` : "High confidence"}
+          {lowCount > 0
+            ? t("{lowCount} low confidence", { lowCount: lowCount })
+            : t("High confidence")}
         </span>
       </header>
 
@@ -67,17 +77,18 @@ export function CaptureResults({
 
       <div className="flex gap-2">
         <Button
-          kind="gradient-primary"
+          kind="primary"
           loading={saving}
           onClick={onSave}
           className="flex-1"
         >
-          Save to vault
+          {t("Save to Vault")}
         </Button>
-        <Button kind="quiet" disabled={saving} onClick={onRetake}>
-          Retake
+        <Button kind="secondary" disabled={saving} onClick={onRetake}>
+          {t("Retake")}
         </Button>
       </div>
+      <AccuracyDisclaimer />
     </div>
   );
 }

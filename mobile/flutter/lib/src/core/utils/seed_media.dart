@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 
 /// Resolves a seed media URL to an image provider. The §6 seed carries the
 /// URL form `/social/looks/<post key>.jpg` and `/social/avatars/<username>.jpg`
@@ -22,6 +23,14 @@ ImageProvider<Object> seedMediaImage(String url) {
   }
   return AssetImage(url);
 }
+
+/// Whether [path] is a seed media path (`/social/` or `/demo/`).
+bool isSeedMediaPath(String path) =>
+    path.startsWith('/demo/') || path.startsWith('/social/');
+
+/// The bytes of the seed media file at [path], from the dev bundle.
+Future<List<int>> seedMediaBytes(String path) async =>
+    (await rootBundle.load('assets/seed/dev$path')).buffer.asUint8List();
 
 /// Nullable convenience for avatar slots (`null` stays initials).
 ImageProvider<Object>? seedMediaImageOrNull(String? url) =>

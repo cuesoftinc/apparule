@@ -28,19 +28,22 @@ export function Switch({
       onCheckedChange={onCheckedChange}
       disabled={disabled}
       className={clsx(
-        "relative h-6 w-11 shrink-0 rounded-pill transition-colors duration-200 ease-standard",
+        "relative h-6 w-11 shrink-0 rounded-pill transition-[background-color,filter] duration-200 ease-standard",
         "motion-reduce:transition-none",
+        "outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         checked ? "bg-accent-gradient" : "bg-line-strong",
-        disabled && "opacity-50 cursor-not-allowed",
+        disabled
+          ? "opacity-50 cursor-not-allowed"
+          : "cursor-pointer hover:brightness-95 active:brightness-90",
         className,
       )}
       {...rest}
     >
       <RadixSwitch.Thumb
         className={clsx(
-          "block size-5 translate-x-0.5 rounded-pill bg-bg-elev shadow-sm",
+          "block size-5 translate-x-0.5 rtl:-translate-x-0.5 rounded-pill bg-bg-elev shadow-sm",
           "transition-transform duration-200 ease-standard motion-reduce:transition-none",
-          "data-[state=checked]:translate-x-[22px]",
+          "data-[state=checked]:translate-x-[22px] rtl:data-[state=checked]:-translate-x-[22px]",
         )}
       />
     </RadixSwitch.Root>

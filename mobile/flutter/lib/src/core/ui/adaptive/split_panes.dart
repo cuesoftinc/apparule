@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 /// Two panes on one surface beside the rail, the iPad frames' list-detail:
 /// they start [AdaptiveMetrics.splitStart] from the window's left edge, end
 /// [AdaptiveMetrics.splitEndGap] from the right, with a hairline between.
+/// The ground runs under the insets too, so the page fills the region with
+/// no strip of another ground at either side (C84).
 /// [primaryWidth] gets the width of the pair and returns the primary pane's.
 class SplitPanes extends StatelessWidget {
   const SplitPanes({
@@ -38,13 +41,13 @@ class SplitPanes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: leftInset(context, platform: platform),
-        right: AdaptiveMetrics.splitEndGap,
-      ),
-      child: ColoredBox(
-        color: ground ?? colors.bgSurface,
+    return ColoredBox(
+      color: ground ?? colors.bgSurface,
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: leftInset(context, platform: platform),
+          end: AdaptiveMetrics.splitEndGap,
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = primaryWidth(constraints.maxWidth);
@@ -60,11 +63,7 @@ class SplitPanes extends StatelessWidget {
                     child: ScaffoldMessenger(child: primary),
                   ),
                 ),
-                if (divider)
-                  ColoredBox(
-                    color: colors.lineHairline,
-                    child: const SizedBox(width: 1, height: double.infinity),
-                  ),
+                if (divider) const AppDivider(vertical: true),
                 Expanded(
                   child: MediaQuery(
                     data: inner.copyWith(

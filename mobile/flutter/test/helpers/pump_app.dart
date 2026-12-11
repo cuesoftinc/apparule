@@ -7,6 +7,8 @@ import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/body/data/portrait_repository.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -15,12 +17,17 @@ import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reviews/data/review_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/sketch/data/sketch_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,10 +61,13 @@ extension PumpApp on WidgetTester {
     MeasurementRepository? measurementRepository,
     PostRepository? postRepository,
     OrderRepository? orderRepository,
+    ReviewRepository? reviewRepository,
     NotificationRepository? notificationRepository,
     ProfileRepository? profileRepository,
+    RolesRepository? rolesRepository,
     EarningsRepository? earningsRepository,
     ConversationRepository? conversationRepository,
+    RealtimeClient? realtimeClient,
     ReelRepository? reelRepository,
     StoryRepository? storyRepository,
     SafetyRepository? safetyRepository,
@@ -65,12 +75,17 @@ extension PumpApp on WidgetTester {
     LiveRepository? liveRepository,
     EventRepository? eventRepository,
     TryOnRepository? tryOnRepository,
+    PortraitRepository? portraitRepository,
+    SketchRepository? sketchRepository,
+    ModelsRepository? modelsRepository,
+    ClientBookRepository? clientBookRepository,
     BroadcastService? broadcastService,
     ViewerPersona? viewerPersona,
     SignedInViewer? signedInViewer,
     PersistenceService? persistenceService,
     ThemeMode themeMode = ThemeMode.light,
     bool reducedMotion = false,
+    Locale? locale,
   }) {
     if (reducedMotion) disableTestAnimations(this);
     return pumpWidget(
@@ -89,10 +104,13 @@ extension PumpApp on WidgetTester {
             measurementRepository: measurementRepository,
             postRepository: postRepository,
             orderRepository: orderRepository,
+            reviewRepository: reviewRepository,
             notificationRepository: notificationRepository,
             profileRepository: profileRepository,
+            rolesRepository: rolesRepository,
             earningsRepository: earningsRepository,
             conversationRepository: conversationRepository,
+            realtimeClient: realtimeClient,
             reelRepository: reelRepository,
             storyRepository: storyRepository,
             safetyRepository: safetyRepository,
@@ -100,6 +118,10 @@ extension PumpApp on WidgetTester {
             liveRepository: liveRepository,
             eventRepository: eventRepository,
             tryOnRepository: tryOnRepository,
+            portraitRepository: portraitRepository,
+            sketchRepository: sketchRepository,
+            modelsRepository: modelsRepository,
+            clientBookRepository: clientBookRepository,
             broadcastService: broadcastService,
             viewerPersona: viewerPersona,
             signedInViewer: signedInViewer,
@@ -110,6 +132,7 @@ extension PumpApp on WidgetTester {
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: themeMode,
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           // Bare core/ui modules use ink responses; the transparent

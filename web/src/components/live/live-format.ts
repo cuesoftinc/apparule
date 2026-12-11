@@ -6,12 +6,14 @@ import type {
   FashionWeek,
   LiveStream,
 } from "@/models/entities/live";
+import { pickLocale } from "@/i18n/active";
+import { tNow } from "@/i18n/marker";
 
 const DEFAULT_ZONE = "Africa/Lagos";
 
 function parts(iso: string | number, timeZone = DEFAULT_ZONE) {
   const out: Record<string, string> = {};
-  for (const p of new Intl.DateTimeFormat("en-GB", {
+  for (const p of new Intl.DateTimeFormat(pickLocale("en-GB"), {
     timeZone,
     weekday: "short",
     day: "numeric",
@@ -76,7 +78,7 @@ export function formatStamp(iso: string): string {
 
 /** "Landmark Centre · Sat 5 Dec, 7 PM" (the event card's line). */
 export function eventCardLine(event: EventItem): string {
-  const place = event.venue?.name ?? (event.online ? "Online" : "");
+  const place = event.venue?.name ?? (event.online ? tNow("Online") : "");
   const when = `${formatDay(event.starts_at, event.timezone)}, ${formatClock(event.starts_at, event.timezone)}`;
   return place ? `${place} · ${when}` : when;
 }
@@ -96,7 +98,7 @@ export function eventPlace(event: EventItem): string {
   if (event.venue) {
     return [event.venue.name, event.venue.city].filter(Boolean).join(", ");
   }
-  return "Online";
+  return tNow("Online");
 }
 
 /** "12 to 13 Dec 2026", "30 Dec to 2 Jan 2027" or one day. */
@@ -104,7 +106,7 @@ export function weekRange(week: Pick<FashionWeek, "starts_on" | "ends_on">) {
   const a = new Date(`${week.starts_on}T12:00:00Z`);
   const b = new Date(`${week.ends_on}T12:00:00Z`);
   const f = (d: Date, withMonth: boolean, withYear: boolean) =>
-    new Intl.DateTimeFormat("en-GB", {
+    new Intl.DateTimeFormat(pickLocale("en-GB"), {
       timeZone: "UTC",
       day: "numeric",
       ...(withMonth ? { month: "short" } : {}),
@@ -115,7 +117,10 @@ export function weekRange(week: Pick<FashionWeek, "starts_on" | "ends_on">) {
     a.getUTCMonth() === b.getUTCMonth() &&
     a.getUTCFullYear() === b.getUTCFullYear();
   const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
-  return `${f(a, !sameMonth, !sameYear)} to ${f(b, true, true)}`;
+  return tNow("{from} to {to}", {
+    from: f(a, !sameMonth, !sameYear),
+    to: f(b, true, true),
+  });
 }
 
 /** "Lagos · 12 to 13 Dec 2026" */
@@ -128,6 +133,13 @@ export function weekCounts(week: FashionWeek): string {
   const r = week.runway_count ?? week.runways?.length ?? 0;
   const e = week.event_count ?? week.events?.length ?? 0;
   return `${r} ${r === 1 ? "runway" : "runways"} · ${e} ${e === 1 ? "event" : "events"}`;
+}
+
+/** The week has a runway or an event to show: the counts the card prints. */
+export function weekHasShows(week: FashionWeek): boolean {
+  const r = week.runway_count ?? week.runways?.length ?? 0;
+  const e = week.event_count ?? week.events?.length ?? 0;
+  return r + e > 0;
 }
 
 /** "42:18", or "1:02:18" past an hour. */

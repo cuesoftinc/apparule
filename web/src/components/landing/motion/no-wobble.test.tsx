@@ -1,14 +1,10 @@
 // Owner: "Buttons never wobble". A card holding a control fades in plainly and never tilts or shakes; picture and phone cards keep their motion.
+// A phone holds the recording control of its device (Play, Pause, Replay): the phone keeps its fan, float, tilt and shake, and the control itself is never moved.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 
-vi.mock("@/components/home/FashionCalendar", () => ({
-  FashionCalendar: () => (
-    <section id="fashion-weeks" aria-label="Fashion weeks" />
-  ),
-}));
 vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@/models/repositories/github-repo")>();
@@ -24,9 +20,9 @@ import { Reveal } from "./Reveal";
 const CSS = readFileSync(join(__dirname, "motion.css"), "utf8");
 
 const editions = {
-  "the app landing": () => <LandingPage today="2026-12-06" />,
+  "the app landing": () => <LandingPage />,
   "the open-source landing": () => (
-    <LandingPage today="2026-12-06">
+    <LandingPage>
       <OpenSourceSections />
     </LandingPage>
   ),
@@ -101,11 +97,15 @@ describe("Reveal around a control", () => {
 describe.each(Object.entries(editions))("%s", (_name, page) => {
   it("no tilting, shaking or sliding card holds a control, and every card around a control is a plain fade", () => {
     const { container } = render(page());
-    const controls = container.querySelectorAll(CONTROL_SELECTOR);
+    // a recording's own control belongs to its phone, which keeps its motion
+    const controls = [...container.querySelectorAll(CONTROL_SELECTOR)].filter(
+      (c) => !c.hasAttribute("data-device-control"),
+    );
     expect(controls.length).toBeGreaterThan(10);
 
     for (const el of container.querySelectorAll("[data-tilt], [data-leave]"))
-      expect(holdsControl(el), el.outerHTML.slice(0, 120)).toBe(false);
+      if (!el.querySelector("[data-device-control]"))
+        expect(holdsControl(el), el.outerHTML.slice(0, 120)).toBe(false);
 
     for (const control of controls)
       for (
@@ -131,21 +131,34 @@ describe.each(Object.entries(editions))("%s", (_name, page) => {
   it("picture and phone cards keep their motion", () => {
     const { container } = render(page());
     expect(container.querySelectorAll("[data-tilt]").length).toBeGreaterThan(4);
-    expect(
-      container.querySelectorAll('[data-from="fan"][data-leave]').length,
-    ).toBeGreaterThan(0);
+    const fans = container.querySelectorAll('[data-from="fan"][data-leave]');
+    expect(fans.length).toBeGreaterThan(0);
+    // every phone's reveal fans in, though its device holds the recording's control
+    const phones = container.querySelectorAll(".ln-live");
+    expect(phones.length).toBeGreaterThanOrEqual(10);
+    for (const phone of phones) {
+      const fan = phone.closest("[data-reveal]")!;
+      expect(fan.getAttribute("data-from")).toBe("fan");
+      expect(fan.hasAttribute("data-plain")).toBe(false);
+      expect(fan.hasAttribute("data-leave")).toBe(true);
+    }
+    // and the control inside is a plain button: no tilt, shake or pop around it
+    for (const control of container.querySelectorAll("[data-device-control]")) {
+      expect(control.closest("[data-pop]")).toBeNull();
+      expect(control.hasAttribute("data-from")).toBe(false);
+    }
   });
 });
 
 describe("a store badge", () => {
-  it("is a plain link with a press and no lift, and a plain picture before its listing exists", () => {
+  it("is a plain link with a press stroke and no lift, and a plain picture before its listing exists", () => {
     const original = { ...STORE_URLS };
     STORE_URLS.appStore = "https://example.com/app";
     const { container, unmount } = render(<StoreBadge store="appStore" />);
     const link = container.firstElementChild as HTMLElement;
     expect(link.tagName).toBe("A");
     expect(link.dataset.magnetic).toBeUndefined();
-    expect(link.className).toContain("active:scale-[0.98]");
+    expect(link.className).toContain("active:outline-2");
     expect(link.className).toContain("cursor-pointer");
     expect(link.className).not.toMatch(/translate/);
     unmount();

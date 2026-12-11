@@ -68,8 +68,9 @@ class CampaignRow extends StatelessWidget {
   Widget _content(BuildContext context, {required bool chevron}) {
     final colors = context.appColors;
     final type = context.appType;
-    return SizedBox(
-      height: 72,
+    // 72 high, taller where a larger text size needs it.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpaceTokens.s16,
@@ -86,6 +87,7 @@ class CampaignRow extends StatelessWidget {
             const SizedBox(width: AppSpaceTokens.s12),
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

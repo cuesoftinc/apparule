@@ -74,8 +74,10 @@ class AuthRepositoryApi implements AuthRepository {
     this._webAuthenticate = _defaultWebAuthenticate,
     this._integrity = const NoAppIntegrity(),
     this._nativeApple = const NoNativeAppleSignIn(),
+    Future<void> Function()? beforeSignOut,
     Random? random,
-  }) : _random = random ?? Random.secure();
+  }) : _beforeSignOut = beforeSignOut,
+       _random = random ?? Random.secure();
 
   static const String callbackScheme = 'apparule';
   static const String returnTo = 'apparule://app';
@@ -87,6 +89,8 @@ class AuthRepositoryApi implements AuthRepository {
   static const String _appleNativePath = '/api/v1/auth/sso/apple/native';
   static const String _emailCodePath = '/api/v1/auth/email/code';
   static const String _emailVerifyPath = '/api/v1/auth/email/verify';
+  static const String _phoneCodePath = '/api/v1/auth/phone/code';
+  static const String _phoneVerifyPath = '/api/v1/auth/phone/verify';
   static const String _exchangePath = '/api/v1/auth/sso/exchange';
   static const String _mePath = '/api/v1/me';
   static const String _logoutPath = '/api/v1/auth/logout';
@@ -105,6 +109,7 @@ class AuthRepositoryApi implements AuthRepository {
   final WebAuthenticate _webAuthenticate;
   final AppIntegrity _integrity;
   final NativeAppleSignIn _nativeApple;
+  final Future<void> Function()? _beforeSignOut;
   final Random _random;
   final Map<String, String> _emailBindings = {};
   final StreamController<AuthSession?> _changes =
@@ -222,6 +227,56 @@ class AuthRepositoryApi implements AuthRepository {
     }
   }
 
+  @override
+  Future<EmailCodeSent> requestPhoneCode(String phone) async {
+    // A resend keeps the number's binding, so an earlier text still works.
+    final binding = _emailBindings[_bindingKey(phone)] ??= _newBinding();
+    try {
+      final proof = await _integrity.proveCodeRequest(binding);
+      final response = await _dio.post<Map<String, dynamic>>(
+        _phoneCodePath,
+        data: {
+          'phone': phone,
+          'binding': binding,
+          if (proof != null) 'proof': proof.toJson(_integrity.platform),
+        },
+        options: Options(contentType: Headers.jsonContentType),
+      );
+      final data = response.data;
+      return EmailCodeSent(
+        expiresIn: Duration(seconds: _seconds(data?['expires_in'], 600)),
+        resendAfter: Duration(seconds: _seconds(data?['resend_after'], 30)),
+      );
+    } on DioException catch (error) {
+      throw _mapEmailDio(error);
+    }
+  }
+
+  @override
+  Future<AuthSession> verifyPhoneCode(String phone, String code) async {
+    final binding = _emailBindings[_bindingKey(phone)] ?? '';
+    final String token;
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        _phoneVerifyPath,
+        data: {'phone': phone, 'code': code, 'binding': binding},
+        options: Options(contentType: Headers.jsonContentType),
+      );
+      final value = response.data?['access_token'];
+      if (value is! String || value.isEmpty) {
+        throw const AuthException(
+          AuthErrorCode.unknown,
+          'Verify returned no access token',
+        );
+      }
+      token = value;
+      _emailBindings.remove(_bindingKey(phone));
+    } on DioException catch (error) {
+      throw _mapEmailDio(error);
+    }
+    return _adoptToken(token);
+  }
+
   Future<Response<Map<String, dynamic>>> _postEmailCode(
     String email,
     String binding,
@@ -312,6 +367,13 @@ class AuthRepositoryApi implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    try {
+      // While the session still speaks for the account (this phone's push
+      // token goes first).
+      await _beforeSignOut?.call();
+    } on Object {
+      // Sign-out never waits on it.
+    }
     try {
       await _dio.post<void>(_logoutPath);
     } on DioException {

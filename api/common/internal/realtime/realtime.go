@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9/maintnotifications"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 )
@@ -31,12 +32,19 @@ func New(cfg config.Redis) *Redis {
 	if cfg.Host == "" {
 		return nil
 	}
-	opts := &redis.Options{Addr: cfg.Host + ":" + cfg.Port, Username: cfg.Username, Password: cfg.Password, DB: cfg.DB}
+	opts := &redis.Options{Addr: cfg.Host + ":" + cfg.Port, Username: cfg.Username, Password: cfg.Password, DB: cfg.DB,
+		// Aiven Valkey refuses CLIENT MAINT_NOTIFICATIONS.
+		MaintNotificationsConfig: &maintnotifications.Config{Mode: maintnotifications.ModeDisabled}}
 	if cfg.TLS {
 		opts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	}
 	return &Redis{client: redis.NewClient(opts), prefix: cfg.KeyPrefix}
 }
+
+// RecheckFrame asks api/realtime to ask common again whether the account's
+// sockets may stay in their live rooms. It closes nothing and no client sees
+// it; a room that is no longer allowed is dropped quietly.
+func RecheckFrame() []byte { return []byte(`{"t":"rooms.recheck"}`) }
 
 // Channel is where api/realtime listens for one account.
 func Channel(prefix, account string) string {
@@ -65,6 +73,30 @@ func (r *Redis) Ping(ctx context.Context, accounts []string, conversationID, mes
 			return
 		}
 	}
+}
+
+// Recheck publishes the recheck frame to every account without holding the
+// caller: it runs in the background under one 2 second deadline, tries each
+// account once and never stops at a failure. A lost frame only delays a
+// block, because api/realtime also rechecks its rooms on a timer.
+func (r *Redis) Recheck(ctx context.Context, accounts []string) {
+	if r == nil || len(accounts) == 0 {
+		return
+	}
+	accounts = append([]string(nil), accounts...)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		failed := 0
+		for _, a := range accounts {
+			if err := r.client.Publish(ctx, Channel(r.prefix, a), RecheckFrame()).Err(); err != nil {
+				failed++
+			}
+		}
+		if failed > 0 {
+			slog.WarnContext(ctx, "realtime recheck dropped", "accounts", failed)
+		}
+	}()
 }
 
 func (r *Redis) Close() error {

@@ -62,6 +62,7 @@ func (h *AuthHandler) AppleLogin(w http.ResponseWriter, r *http.Request) {
 		startError:     descAppleStartFailed,
 		needNonce:      true,
 		cookieSameSite: sameSite,
+		callbackURI:    h.cfg.Auth.AppleRedirectURI,
 		redirect: func(state, nonce, _ string) string {
 			return h.apple.AuthorizeURL(state, nonce)
 		},

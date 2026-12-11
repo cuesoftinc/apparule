@@ -107,6 +107,8 @@ type Reel struct {
 	Reposted     bool        `json:"reposted"`
 	RepostedBy   *RepostedBy `json:"reposted_by,omitempty"`
 	CreatedAt    time.Time   `json:"created_at"`
+	// TryOnReady is true when the look has a garment to try on (the Try On pill).
+	TryOnReady bool `json:"try_on_ready"`
 
 	// Object keys, signed once the transaction has closed.
 	PosterKey   string `json:"-"`

@@ -5,6 +5,7 @@ package model
 
 import (
 	"encoding/json"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"time"
 )
 
@@ -17,8 +18,10 @@ type Location struct {
 }
 
 type Consent struct {
-	Document   string    `json:"document"`
-	Version    string    `json:"version"`
+	Document string `json:"document"`
+	Version  string `json:"version"`
+	// Granted is false for a withdrawal; only model_training is ever withdrawn.
+	Granted    bool      `json:"granted"`
 	AcceptedAt time.Time `json:"accepted_at"`
 }
 
@@ -61,7 +64,8 @@ func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
 }
 
 // PrivacyPrefs are the Privacy switches of both clients. Model training and
-// share links are opt-in: off until the person turns them on.
+// share links are opt-in: off until the person turns them on. Model training
+// is read from the consent records (the latest decision wins), never stored here.
 type PrivacyPrefs struct {
 	AIProcessing          bool `json:"ai_processing"`
 	NearbyRecommendations bool `json:"nearby_recommendations"`
@@ -84,6 +88,8 @@ type DesignerFlags struct {
 	KYCComplete bool `json:"kyc_complete"`
 	// PayoutsAvailable is false for an account the API never pays (the store review account).
 	PayoutsAvailable bool `json:"payouts_available"`
+	// PausedAt is set while three escrow-timeout strikes in 90 days hold the designer's posts from new requests, until staff clear it.
+	PausedAt *time.Time `json:"paused_at"`
 }
 
 // Sign-in methods an account is keyed on.
@@ -107,17 +113,19 @@ func SignInMethodFor(googleSub string, hasAppleSub bool) string {
 }
 
 type Account struct {
-	ID                  string            `json:"id"`
-	GoogleSub           string            `json:"google_sub"`
-	Email               string            `json:"email"`
-	Username            string            `json:"username"`
-	DisplayName         string            `json:"display_name"`
-	SignInMethod        string            `json:"sign_in_method"`
-	AvatarURL           *string           `json:"avatar_url"`
-	ProfileLocation     *Location         `json:"profile_location"`
-	Bio                 string            `json:"bio"`
-	DeletionState       string            `json:"deletion_state"`
-	Designer            DesignerFlags     `json:"designer"`
+	ID              string        `json:"id"`
+	GoogleSub       string        `json:"google_sub"`
+	Email           string        `json:"email"`
+	Username        string        `json:"username"`
+	DisplayName     string        `json:"display_name"`
+	SignInMethod    string        `json:"sign_in_method"`
+	AvatarURL       *string       `json:"avatar_url"`
+	ProfileLocation *Location     `json:"profile_location"`
+	Bio             string        `json:"bio"`
+	DeletionState   string        `json:"deletion_state"`
+	Designer        DesignerFlags `json:"designer"`
+	// Roles lists the extra roles the account holds: organiser and model.
+	Roles               []string          `json:"roles"`
 	IsStaff             bool              `json:"is_staff"`
 	MeasurementTemplate *string           `json:"measurement_template"`
 	NotificationPrefs   NotificationPrefs `json:"notification_prefs"`
@@ -149,6 +157,9 @@ type ParentConsent struct {
 	// DeclinedBy is the address of the parent or guardian who declined; once
 	// set, a new link goes only to that address.
 	DeclinedBy *string `json:"declined_by"`
+	// AgreedVersions are the terms and privacy versions the parent's approval
+	// covers; null until a parent approves.
+	AgreedVersions map[string]string `json:"agreed_versions"`
 }
 
 // ── The vault ───────────────────────────────────────────────────────────
@@ -172,10 +183,14 @@ type QCFailure struct {
 }
 
 type Session struct {
-	ID            string          `json:"id"`
-	CustomerID    string          `json:"customer_id"`
-	Method        string          `json:"method"`
-	InputHeightCM *float64        `json:"input_height_cm"`
+	ID            string   `json:"id"`
+	CustomerID    string   `json:"customer_id"`
+	Method        string   `json:"method"`
+	InputHeightCM *float64 `json:"input_height_cm"`
+	// R38: the optional weight typed beside the height; null without one.
+	InputWeightKG *float64 `json:"input_weight_kg"`
+	// WeightMissing is true for a scan measured without a weight: its girths are less accurate.
+	WeightMissing bool            `json:"weight_missing"`
 	Status        string          `json:"status"`
 	Measurements  []Measurement   `json:"measurements"`
 	PipelineMeta  json.RawMessage `json:"pipeline_meta"`
@@ -201,6 +216,37 @@ type UploadTicket struct {
 	MaxFiles  int       `json:"max_files"`
 	MaxBytes  int64     `json:"max_bytes"`
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// BodyModel is the caller's 3D body: status is ready (model_url is a signed
+// .glb, key names the build) or no_measurements. sex is the template the body
+// is built for (women, men, or neutral when none is set) and look is the hair
+// and skin it wears.
+type BodyModel struct {
+	Status     string     `json:"status"`
+	ModelURL   string     `json:"model_url,omitempty"`
+	Key        string     `json:"key,omitempty"`
+	SessionID  string     `json:"session_id,omitempty"`
+	MeasuredAt *time.Time `json:"measured_at,omitempty"`
+	Sex        string     `json:"sex"`
+	Look       BodyLook   `json:"look"`
+}
+
+// BodyLook is what the 3D body wears: hair is a style id, hair_colour a hair
+// colour (a fabric colour for a hijab or head wrap) and skin_tone one of
+// eight tones; skin_tone_chosen is false until the customer picks a tone.
+type BodyLook struct {
+	Hair           string `json:"hair"`
+	HairColour     string `json:"hair_colour"`
+	SkinTone       string `json:"skin_tone"`
+	SkinToneChosen bool   `json:"skin_tone_chosen"`
+}
+
+// BodyLookInput is PUT /me/body/look: the fields sent replace the stored choices.
+type BodyLookInput struct {
+	Hair       *string `json:"hair"`
+	HairColour *string `json:"hair_colour"`
+	SkinTone   *string `json:"skin_tone"`
 }
 
 type Export struct {
@@ -279,7 +325,11 @@ type Post struct {
 	ShareCount     int          `json:"share_count"`
 	Liked          bool         `json:"liked"`
 	Saved          bool         `json:"saved"`
-	CreatedAt      time.Time    `json:"created_at"`
+	// TryOnReady is true once the post's 3D garment is ready: Try On is on.
+	TryOnReady bool      `json:"try_on_ready"`
+	CreatedAt  time.Time `json:"created_at"`
+	// ModelTags are the models the designer tagged as wearing the look.
+	ModelTags []PersonRef `json:"model_tags"`
 }
 
 type CommentAuthor struct {
@@ -312,6 +362,33 @@ type PayoutAccount struct {
 	// Set while pending or after a failed attempt (B8 resolution states).
 	AccountName *string `json:"account_name,omitempty"`
 	Reason      *string `json:"reason,omitempty"`
+	// Route is how this designer is paid, by the country of the profile:
+	// paystack (a bank account), stripe (a Connect account) or none.
+	Route string `json:"route,omitempty"`
+	// Country is the profile's country (ISO 3166 alpha-2), null when it names none.
+	Country *string `json:"country,omitempty"`
+	// Connect is the Stripe Connect status; null unless the route is stripe.
+	Connect *ConnectStatus `json:"connect,omitempty"`
+}
+
+// ConnectStatus is a designer's Stripe Connect Express account as Stripe last
+// reported it: none (not started), pending (onboarding not finished or
+// Stripe still checking), needs_info (Stripe asks for more) or active.
+type ConnectStatus struct {
+	State string `json:"state"`
+	// Due names what Stripe still needs, as Stripe names it; empty unless needs_info.
+	Due []string `json:"due"`
+}
+
+// ConnectLink is a one-time Stripe-hosted onboarding page.
+type ConnectLink struct {
+	URL       string    `json:"url"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// DashboardLink is a one-time sign-in to the designer's Stripe Express dashboard.
+type DashboardLink struct {
+	URL string `json:"url"`
 }
 
 type DesignerProfile struct {
@@ -327,6 +404,8 @@ type DesignerProfile struct {
 	FollowersCount int           `json:"followers_count"`
 	FollowingCount int           `json:"following_count"`
 	PostsCount     int           `json:"posts_count"`
+	// Rating is the designer's average and count of reviews, on their profile.
+	Rating *RatingSummary `json:"rating,omitempty"`
 }
 
 type UserSummary struct {
@@ -374,6 +453,7 @@ type Delivery struct {
 	Line2         *string `json:"line2,omitempty"`
 	City          string  `json:"city"`
 	State         string  `json:"state"`
+	PostalCode    string  `json:"postal_code,omitempty"`
 	Country       string  `json:"country"`
 }
 
@@ -412,6 +492,14 @@ type Payment struct {
 	Currency         string `json:"currency"`
 	AmountCents      int64  `json:"amount_cents"`
 	PlatformFeeCents int64  `json:"platform_fee_cents"`
+	// ShippingCents is the part of AmountCents that paid shipping; the designer's fee and payout never touch it.
+	ShippingCents int64 `json:"shipping_cents"`
+	// InsuranceCents is the part of ShippingCents that insured the parcel (R58).
+	InsuranceCents int64 `json:"insurance_cents"`
+	// RefundedCents is what has gone back to the shopper from a dispute settled in part.
+	RefundedCents int64 `json:"refunded_cents"`
+	// Chargeback is a card dispute with the provider: open (frozen), won or lost; empty when none.
+	Chargeback string `json:"chargeback,omitempty"`
 }
 
 type Party struct {
@@ -431,6 +519,14 @@ type Dispute struct {
 	Detail *string `json:"detail"`
 }
 
+// PausedDesigner is a designer whose posts take no new requests until staff clear the pause.
+type PausedDesigner struct {
+	Username    string    `json:"username"`
+	DisplayName string    `json:"display_name"`
+	PausedAt    time.Time `json:"paused_at"`
+	Strikes     int       `json:"strikes"`
+}
+
 type Order struct {
 	ID            string       `json:"id"`
 	OrderNumber   string       `json:"order_number"`
@@ -439,6 +535,8 @@ type Order struct {
 	Designer      Party        `json:"designer"`
 	Status        string       `json:"status"`
 	Notes         string       `json:"notes"`
+	Fabric        string       `json:"fabric"`
+	Colour        string       `json:"colour"`
 	BudgetCents   *int64       `json:"budget_cents"`
 	QuoteCents    *int64       `json:"quote_cents"`
 	Currency      string       `json:"currency"`
@@ -451,7 +549,19 @@ type Order struct {
 	Snapshot      Snapshot     `json:"snapshot"`
 	Events        []OrderEvent `json:"events"`
 	Payment       *Payment     `json:"payment"`
-	CreatedAt     time.Time    `json:"created_at"`
+	// Shipping is set once a shipping quote was asked for (R48); the carrier is off when absent.
+	Shipping *Shipment `json:"shipping,omitempty"`
+	// RefundCents is the part of the payment a dispute settlement gave back to the shopper.
+	RefundCents int64 `json:"refund_cents"`
+	// Reviewed is true once the shopper has reviewed the order; Review is the review itself, on the one-order read.
+	Reviewed bool    `json:"reviewed"`
+	Review   *Review `json:"review,omitempty"`
+	// AutoReleaseAt is when a shipped order confirms itself and the payment is released.
+	AutoReleaseAt *time.Time `json:"auto_release_at"`
+	// RefundOpen is true once a paid or in-progress order is 14 days past its due_at: the shopper may
+	// ask for a refund with one tap (a dispute of reason overdue).
+	RefundOpen bool      `json:"refund_open"`
+	CreatedAt  time.Time `json:"created_at"`
 	// Set by POST /requests/{id}/pay while the charge is pending.
 	Checkout *Checkout `json:"checkout,omitempty"`
 }
@@ -465,17 +575,28 @@ type Checkout struct {
 	Reference   string `json:"reference"`
 	AmountCents int64  `json:"amount_cents"`
 	Currency    string `json:"currency"`
-	Email       string `json:"email"`
-	PublicKey   string `json:"public_key"`
-	URL         string `json:"url,omitempty"`
+	// ShippingCents is the part of AmountCents that pays shipping.
+	ShippingCents int64 `json:"shipping_cents"`
+	// InsuranceCents is the part of ShippingCents that insures the parcel at its declared value (R58).
+	InsuranceCents int64  `json:"insurance_cents"`
+	Email          string `json:"email"`
+	PublicKey      string `json:"public_key"`
+	URL            string `json:"url,omitempty"`
 }
 
 type ThreadMessage struct {
-	ID        string    `json:"id"`
-	RequestID string    `json:"request_id"`
-	AuthorID  string    `json:"author_id"`
-	Body      string    `json:"body"`
-	ImageURL  *string   `json:"image_url"`
+	ID        string  `json:"id"`
+	RequestID string  `json:"request_id"`
+	AuthorID  string  `json:"author_id"`
+	Body      string  `json:"body"`
+	ImageURL  *string `json:"image_url"`
+	// Attachments are the message's photos in order (at most ten), each with a signed URL; ImageURL is the first.
+	Attachments []MessageAttachment `json:"attachments"`
+	ReplyToID   *string             `json:"reply_to_id"`
+	// ReplyTo is the quoted message of the same thread.
+	ReplyTo *ReplyQuote `json:"reply_to,omitempty"`
+	// Staff marks a message support wrote into a disputed order's thread; its author_id is "support".
+	Staff     bool      `json:"staff,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -502,18 +623,24 @@ type Notification struct {
 }
 
 type EarningsEntry struct {
-	ID          string    `json:"id"`
-	Kind        string    `json:"kind"`
-	AmountCents int64     `json:"amount_cents"`
-	Currency    string    `json:"currency"`
-	OrderNumber string    `json:"order_number"`
-	ProviderRef *string   `json:"provider_ref"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string  `json:"id"`
+	Kind        string  `json:"kind"`
+	AmountCents int64   `json:"amount_cents"`
+	Currency    string  `json:"currency"`
+	OrderNumber string  `json:"order_number"`
+	ProviderRef *string `json:"provider_ref"`
+	// ReleaseAt is when a held payment on a shipped order releases itself if the shopper does nothing.
+	ReleaseAt *time.Time `json:"release_at"`
+	CreatedAt time.Time  `json:"created_at"`
 }
 
+// Earnings is what a designer can take out and what is on its way: balance is
+// released and paid out, pending is held until the shopper receives the order,
+// and frozen is held on an order under dispute until staff decide.
 type Earnings struct {
 	BalanceCents int64           `json:"balance_cents"`
 	PendingCents int64           `json:"pending_cents"`
+	FrozenCents  int64           `json:"frozen_cents"`
 	Currency     string          `json:"currency"`
 	Transactions []EarningsEntry `json:"transactions"`
 }
@@ -557,9 +684,123 @@ type Report struct {
 }
 
 type InstanceRequest struct {
-	ID        string    `json:"id"`
-	Status    string    `json:"status"`
-	Notes     string    `json:"notes"`
+	ID     string `json:"id"`
+	Status string `json:"status"`
+	Notes  string `json:"notes"`
+	// InstanceURL is the provisioned instance's address, set when staff make the
+	// request active; StaffNote is what staff told the requester about the status.
+	InstanceURL string    `json:"instance_url"`
+	StaffNote   string    `json:"staff_note"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// StaffInstanceRequest is a request in the staff queue, with who asked.
+type StaffInstanceRequest struct {
+	InstanceRequest
+	Requester InstanceRequester `json:"requester"`
+}
+
+// InstanceRequester names the account behind a request, for staff only.
+type InstanceRequester struct {
+	AccountID   string `json:"account_id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email"`
+}
+
+// Shipment is an order's cross-border shipping view (R48): the quote the
+// shopper chose, the customs declaration, the label and the tracking timeline.
+type Shipment struct {
+	ShipFrom      shipping.Address `json:"ship_from"`
+	ShipTo        shipping.Address `json:"ship_to"`
+	Parcel        shipping.Parcel  `json:"parcel"`
+	Customs       []shipping.Item  `json:"customs"`
+	International bool             `json:"international"`
+	Currency      string           `json:"currency"`
+	Rates         []shipping.Rate  `json:"rates"`
+	Selected      *shipping.Rate   `json:"selected"`
+	// DutiesPayer is none, buyer_at_delivery or included; DutiesNote is the sentence the shopper reads before paying.
+	DutiesPayer    string           `json:"duties_payer"`
+	DutiesNote     string           `json:"duties_note"`
+	Carrier        *string          `json:"carrier"`
+	TrackingNumber *string          `json:"tracking_number"`
+	LabelURL       *string          `json:"label_url,omitempty"`
+	Status         string           `json:"status"`
+	Events         []shipping.Event `json:"events"`
+}
+
+// ── Reviews (R48) ───────────────────────────────────────────────────────
+
+// RatingSummary is a designer's, or a look's, rating from the reviews that show.
+type RatingSummary struct {
+	Average float64 `json:"average"`
+	Count   int     `json:"count"`
+	// Stars counts the reviews with 1 to 5 stars, in that order.
+	Stars [5]int `json:"stars"`
+}
+
+type ReviewAuthor struct {
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatar_url"`
+}
+
+type ReviewPhoto struct {
+	ID     string `json:"id"`
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+type ReviewReply struct {
+	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Review is a verified shopper's rating of one delivered order.
+type Review struct {
+	ID        string        `json:"id"`
+	OrderID   *string       `json:"order_id"`
+	Rating    int           `json:"rating"`
+	Body      string        `json:"body"`
+	Photos    []ReviewPhoto `json:"photos"`
+	Reviewer  ReviewAuthor  `json:"reviewer"`
+	Reply     *ReviewReply  `json:"reply"`
+	PostID    *string       `json:"post_id"`
+	CreatedAt time.Time     `json:"created_at"`
+	// Mine is the viewer's own review; CanReply is the designer's one reply still to write.
+	Mine     bool `json:"mine"`
+	CanReply bool `json:"can_reply"`
+	// ReviewerAccountID is the shopper's account, kept to tell the viewer which review is theirs.
+	ReviewerAccountID string `json:"-"`
+	DesignerAccountID string `json:"-"`
+}
+
+type ReviewPage struct {
+	Summary    RatingSummary `json:"summary"`
+	Items      []Review      `json:"items"`
+	NextCursor *string       `json:"next_cursor"`
+}
+
+// StaffDispute is an order under dispute as support reads it: who disputed,
+// why, and the held payment the settlement moves.
+type StaffDispute struct {
+	OrderID      string    `json:"order_id"`
+	OrderNumber  string    `json:"order_number"`
+	Customer     string    `json:"customer"`
+	Designer     string    `json:"designer"`
+	DisputedBy   string    `json:"disputed_by"`
+	Reason       string    `json:"reason"`
+	Detail       *string   `json:"detail"`
+	Currency     string    `json:"currency"`
+	AmountCents  int64     `json:"amount_cents"`
+	FeeCents     int64     `json:"fee_cents"`
+	PaymentState string    `json:"payment_state"`
+	Chargeback   string    `json:"chargeback,omitempty"`
+	OpenedAt     time.Time `json:"opened_at"`
+	PostCaption  string    `json:"post_caption"`
+	// OrderStatus tells a dispute support can settle (disputed) from a card dispute alone.
+	OrderStatus  string  `json:"order_status"`
+	PostThumbURL *string `json:"post_thumb_url"`
+	PostThumbKey *string `json:"-"`
 }

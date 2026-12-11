@@ -6,7 +6,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
-import { Kafka, Partitioners, type Producer } from "kafkajs";
+import { Kafka, type KafkaConfig, Partitioners, type Producer } from "kafkajs";
 import { CONFIG, type Config } from "../config/config";
 import { ContractService } from "../contract/contract.service";
 import { StorageService } from "../storage/storage.service";
@@ -16,6 +16,29 @@ import { UPLOADS_TOPIC } from "./topics";
 export const ENVELOPE_VERSION = "1.0";
 
 const KAFKA_RETRY_MS = 5_000;
+
+// kafkajs's 1 s default for DNS, TCP and TLS ends the socket before a lost SYN's first retransmit can connect it.
+export const KAFKA_CONNECTION_TIMEOUT_MS = 10_000;
+
+/** The kafkajs client options for the service's `kafka` config. */
+export function kafkaClientConfig(kafka: Config["kafka"]): KafkaConfig {
+  return {
+    clientId: "apparule-api-uploads",
+    brokers: kafka.brokers,
+    connectionTimeout: KAFKA_CONNECTION_TIMEOUT_MS,
+    ...(kafka.username
+      ? {
+          // SASL/SCRAM over TLS, the product's own Kafka user (X-11).
+          ssl: kafka.sslCa ? { ca: [kafka.sslCa] } : true,
+          sasl: {
+            mechanism: "scram-sha-256" as const,
+            username: kafka.username,
+            password: kafka.password,
+          },
+        }
+      : {}),
+  };
+}
 
 /**
  * Publishes validated envelopes (api/common/contract/envelope.schema.json) on
@@ -36,22 +59,7 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
     private readonly contract: ContractService,
     private readonly storage: StorageService,
   ) {
-    const { kafka } = config;
-    const kafkaClient = new Kafka({
-      clientId: "apparule-api-uploads",
-      brokers: kafka.brokers,
-      ...(kafka.username
-        ? {
-            // SASL/SCRAM over TLS, the product's own Kafka user (X-11).
-            ssl: kafka.sslCa ? { ca: [kafka.sslCa] } : true,
-            sasl: {
-              mechanism: "scram-sha-256" as const,
-              username: kafka.username,
-              password: kafka.password,
-            },
-          }
-        : {}),
-    });
+    const kafkaClient = new Kafka(kafkaClientConfig(config.kafka));
     this.producer = kafkaClient.producer({
       idempotent: true,
       maxInFlightRequests: 1,
@@ -131,7 +139,12 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
 
   private async connect(): Promise<void> {
     if (this.connected) return;
+    const started = Date.now();
     await this.producer.connect();
     this.connected = true;
+    this.logger.log({
+      message: "kafka connected",
+      elapsed_ms: Date.now() - started,
+    });
   }
 }

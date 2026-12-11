@@ -12,6 +12,10 @@ const comments = vi.fn();
 const send = vi.fn();
 const react = vi.fn();
 const follow = vi.fn();
+const looksRead = vi.fn();
+vi.mock("@/models/repositories/live-scale-repo", () => ({
+  liveScaleRepo: { looks: (...a: unknown[]) => looksRead(...a) },
+}));
 vi.mock("@/models/repositories/live-repo", () => ({
   liveRepo: {
     stream: (...a: unknown[]) => get(...a),
@@ -56,6 +60,7 @@ const chat = () => [
 ];
 
 beforeEach(() => {
+  looksRead.mockReset().mockResolvedValue([]);
   get.mockReset().mockResolvedValue(stream());
   join.mockReset().mockResolvedValue({ playback: { manifest_url: "/m.m3u8" } });
   comments.mockReset().mockResolvedValue({ items: chat(), next_cursor: null });
@@ -402,5 +407,79 @@ describe("LiveViewerScreen", () => {
     );
     expect(back).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("sends a viewer with no ticket to the gate, with the event to buy from", async () => {
+    join.mockRejectedValue(
+      new ApiError("forbidden", "x", 403, {
+        reason: "ticket_required",
+        event_id: "event-9",
+      }),
+    );
+    renderScreen();
+    expect(await screen.findByTestId("live-ticket")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Get Ticket" })).toHaveAttribute(
+      "href",
+      "/dashboard/events/event-9",
+    );
+    expect(screen.queryByTestId("live-connecting")).toBeNull();
+  });
+
+  it("shows the running order over the room and opens a look from it", async () => {
+    looksRead.mockResolvedValue([
+      {
+        id: "look-1",
+        post_id: "post-1",
+        position: 0,
+        shown_at: null,
+        current: true,
+        caption: "Ankara Suit",
+        cover_url: null,
+        designer: ade,
+        price_minor: 8500,
+        currency: "GBP",
+        orderable: true,
+      },
+    ]);
+    renderScreen();
+    await userEvent.click(await screen.findByTestId("live-look"));
+    expect(screen.getByTestId("live-look-card")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Order This" })).toHaveAttribute(
+      "href",
+      "/p/post-1",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Close look" }));
+    expect(screen.queryByTestId("live-look-card")).toBeNull();
+  });
+
+  it("closes the chat input when a very full room closes chat", async () => {
+    get.mockResolvedValue(
+      stream({
+        load: {
+          level: "overflow",
+          chat: "closed",
+          poll_comments_ms: 15000,
+          slow_mode_s: 30,
+        },
+      }),
+    );
+    join.mockResolvedValue({
+      playback: { manifest_url: "/m.m3u8" },
+      load: {
+        level: "overflow",
+        chat: "closed",
+        poll_comments_ms: 15000,
+        slow_mode_s: 30,
+      },
+    });
+    renderScreen();
+    expect(await screen.findByTestId("live-load-notice")).toHaveTextContent(
+      "chat is closed",
+    );
+    expect(screen.queryByLabelText("Add a comment")).toBeNull();
+    expect(
+      screen.getByText("Chat is closed in this full room"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send comment" })).toBeDisabled();
   });
 });

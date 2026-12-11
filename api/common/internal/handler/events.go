@@ -70,7 +70,7 @@ func decodeEvent(w http.ResponseWriter, r *http.Request) (service.EventInput, bo
 
 func (h *Handlers) Events(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	query := service.EventQuery{FashionWeek: q.Get("fashion_week"), City: q.Get("city"), Q: q.Get("q")}
+	query := service.EventQuery{FashionWeek: q.Get("fashion_week"), City: q.Get("city"), Q: q.Get("q"), Mine: q.Get("mine") == "1" || q.Get("mine") == "true"}
 	for key, dst := range map[string]**time.Time{"from": &query.From, "to": &query.To} {
 		if v := q.Get(key); v != "" {
 			t, err := time.Parse(time.RFC3339, v)
@@ -187,5 +187,21 @@ func (h *Handlers) UpdateFashionWeek(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.UpdateFashionWeek(r.Context(), principal(r), r.PathValue("id"), in)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) SetFashionWeekPicture(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		MediaID string `json:"media_id"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.SetFashionWeekPicture(r.Context(), principal(r), r.PathValue("id"), r.PathValue("kind"), in.MediaID)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) ClearFashionWeekPicture(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.ClearFashionWeekPicture(r.Context(), principal(r), r.PathValue("id"), r.PathValue("kind"))
 	h.respond(w, r, http.StatusOK, out, err)
 }

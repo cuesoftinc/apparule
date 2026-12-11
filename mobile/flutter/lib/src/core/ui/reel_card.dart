@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/duration_chip.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
@@ -20,7 +21,7 @@ class ReelCard extends StatelessWidget {
     this.state = ReelCardState.defaultState,
     this.sponsored = false,
     this.error = false,
-    this.retryLabel = 'Tap to retry',
+    this.retryLabel,
     this.onToggleSound,
     this.onRetry,
     this.onTap,
@@ -33,7 +34,7 @@ class ReelCard extends StatelessWidget {
   final ReelCardState state;
   final bool sponsored;
   final bool error;
-  final String retryLabel;
+  final String? retryLabel;
   final VoidCallback? onToggleSound;
   final VoidCallback? onRetry;
   final VoidCallback? onTap;
@@ -55,7 +56,7 @@ class ReelCard extends StatelessWidget {
             child: AppTapArea(
               onPressed: onRetry,
               radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: retryLabel,
+              semanticLabel: retryLabel ?? context.l10n.reelsVideoRetry,
               builder: (context, state) => Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
@@ -67,7 +68,7 @@ class ReelCard extends StatelessWidget {
                   border: Border.all(color: colors.glassRim),
                 ),
                 child: Text(
-                  retryLabel,
+                  retryLabel ?? context.l10n.reelsVideoRetry,
                   style: context.appType.label.copyWith(
                     color: colors.textOnMedia,
                   ),
@@ -76,13 +77,13 @@ class ReelCard extends StatelessWidget {
             ),
           )
         else ...<Widget>[
-          Positioned(
+          PositionedDirectional(
             top: AppSpaceTokens.s12,
-            right: AppSpaceTokens.s12,
+            end: AppSpaceTokens.s12,
             child: DurationChip(duration: duration),
           ),
-          Positioned(
-            right: AppSpaceTokens.s4,
+          PositionedDirectional(
+            end: AppSpaceTokens.s4,
             bottom: AppSpaceTokens.s4,
             child: SoundToggle(
               muted: state != ReelCardState.playing,
@@ -91,8 +92,8 @@ class ReelCard extends StatelessWidget {
           ),
         ],
         if (sponsored)
-          Positioned(
-            left: AppSpaceTokens.s12,
+          PositionedDirectional(
+            start: AppSpaceTokens.s12,
             bottom: 0,
             child: SponsoredChip(onPressed: onSponsored),
           ),

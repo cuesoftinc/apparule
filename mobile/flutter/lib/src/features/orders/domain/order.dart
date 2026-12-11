@@ -1,3 +1,5 @@
+import 'package:apparule/src/features/orders/domain/shipping.dart';
+import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'order.freezed.dart';
@@ -85,11 +87,21 @@ enum DisputeReason {
   notReceived('not_received'),
   notAsDescribed('not_as_described'),
   sizeWrong('size_wrong'),
-  other('other');
+  other('other'),
+
+  /// The shopper's refund once the order is 14 days past its due date; the
+  /// dispute form never lists it.
+  overdue('overdue');
 
   const DisputeReason(this.wireName);
 
   final String wireName;
+
+  /// The reasons the dispute form offers.
+  static List<DisputeReason> get formValues => <DisputeReason>[
+    for (final reason in values)
+      if (reason != overdue) reason,
+  ];
 
   static DisputeReason fromWireName(String name) =>
       values.firstWhere((reason) => reason.wireName == name);
@@ -129,6 +141,9 @@ abstract class DeliveryAddress with _$DeliveryAddress {
     required String city,
     required String state,
     required String country,
+
+    /// Checked per country before shipping can be quoted (R48).
+    @Default('') String postalCode,
   }) = _DeliveryAddress;
 }
 
@@ -191,6 +206,16 @@ abstract class OrderPayment with _$OrderPayment {
     required PaymentState state,
     required int amountCents,
     required int platformFeeCents,
+
+    /// The part of [amountCents] that paid shipping; the fee and the
+    /// payout leave it out.
+    @Default(0) int shippingCents,
+
+    /// The insurance inside [shippingCents] (R58).
+    @Default(0) int insuranceCents,
+
+    /// What a dispute settled in part gave back to the shopper.
+    @Default(0) int refundedCents,
   }) = _OrderPayment;
 }
 
@@ -213,6 +238,11 @@ abstract class Order with _$Order {
     required OrderRole viewerRole,
     required String currency,
     @Default('') String notes,
+
+    /// What the shopper picked (the look's own options) and the date needed.
+    @Default('') String fabric,
+    @Default('') String colour,
+    DateTime? targetDate,
     int? budgetCents,
     int? quoteCents,
     DateTime? dueAt,
@@ -225,9 +255,28 @@ abstract class Order with _$Order {
     OrderDispute? dispute,
     DeliveryAddress? delivery,
     OrderPayment? payment,
+
+    /// Set once shipping was quoted for the order (R48).
+    OrderShipping? shipping,
+
+    /// When a shipped order confirms itself and the held payment releases.
+    DateTime? autoReleaseAt,
+
+    /// The shopper has reviewed this order (R48).
+    @Default(false) bool reviewed,
+
+    /// The review itself, on the one-order read.
+    Review? review,
   }) = _Order;
 
   const Order._();
+
+  /// A paid or in-progress order 14 days past its due date: the sweep has
+  /// recorded `refund_open` and the shopper may ask for a refund (API
+  /// `refund_open`).
+  bool get refundOpen =>
+      (status == OrderStatus.paid || status == OrderStatus.inProgress) &&
+      events.any((event) => event.kind == 'refund_open');
 
   /// The headline amount a C8 row shows — quote once one exists, the
   /// customer's budget before that.

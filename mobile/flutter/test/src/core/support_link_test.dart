@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// kSupportUrl, the web's support page (web/src/lib/support.test.ts).
 void main() {
   test('kSupportUrl is the support page on the live host', () {
-    expect(kSupportUrl, 'https://apparule.cuesoft.io/support');
+    expect(kSupportUrl, 'https://apparule.com/support');
   });
 
   test('lib/ names no other support or contact address', () {

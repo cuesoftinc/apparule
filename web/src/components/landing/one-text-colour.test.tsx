@@ -13,7 +13,13 @@ import { LandingImage } from "./LandingImage";
 import { LandingNav } from "./LandingNav";
 import { LandingPage } from "./LandingPage";
 import { Marketplace } from "./Marketplace";
-import { PhoneScreen } from "./PhoneScreen";
+import { NavMenu } from "./NavMenu";
+import { EventPictures } from "./EventPictures";
+import { RunwayEvents } from "./RunwayEvents";
+import { RUNWAY_EVENTS } from "./runway-events";
+import { DeviceFrame } from "./device/DeviceFrame";
+import { Device } from "./device/Recording";
+import { CLIPS } from "./landing-clips";
 import { RunwayVideo } from "./RunwayVideo";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
@@ -37,16 +43,20 @@ import {
   LOOKS,
   MARKET_DESIGNER,
   MARKET_POST,
+  NAV_LINKS,
   SPONSORED,
 } from "./landing-content";
-import { CheckMark, Glyph, PlayMark } from "./landing-glyphs";
-import { PHONE_SCREENS } from "./landing-pictures";
+import {
+  CheckMark,
+  Glyph,
+  PauseMark,
+  PlayMark,
+  ReplayMark,
+} from "./landing-glyphs";
 import { INK, TYPE, ty, type TypeRole } from "./landing-type";
 import { LandingMotion } from "./motion/LandingMotion";
 import { Counter } from "./motion/Counter";
 import { LivePhone } from "./motion/LivePhone";
-import { LiveContext } from "./motion/live-parts";
-import { LiveScreen } from "./motion/live-screens";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { SplitWords } from "./motion/SplitWords";
@@ -74,11 +84,6 @@ import {
   SectionHeader,
 } from "./parts";
 
-vi.mock("@/components/home/FashionCalendar", () => ({
-  FashionCalendar: () => (
-    <section id="fashion-weeks" aria-label="Fashion weeks" />
-  ),
-}));
 vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@/models/repositories/github-repo")>();
@@ -165,21 +170,8 @@ describe("Code Snippet chips", () => {
 const LOOK = Object.values(LOOKS)[0];
 const SPONSORED_LOOK = Object.values(SPONSORED)[0];
 
-function LiveStories() {
-  return (
-    <>
-      {PHONE_SCREENS.map((name) => (
-        <LiveContext.Provider key={name} value={{ screen: name, sizes: SIZES }}>
-          <LiveScreen screen={name} />
-        </LiveContext.Provider>
-      ))}
-    </>
-  );
-}
-
-// Every exported landing part, drawn in each of its variants. The Live story
-// parts (Patch, Count, Tick, Tap, Ripple, Ring, Burst, Crop, Cover, Shine)
-// are drawn by the stories.
+// Every exported landing part, drawn in each of its variants. Recording and
+// RecordingControl are drawn by Device.
 const PARTS: Record<string, ReactElement> = {
   LandingIcon: <LandingIcon name="bag" />,
   IconWrap: (
@@ -204,12 +196,20 @@ const PARTS: Record<string, ReactElement> = {
       <LandingButton href="#x" variant="ghost">
         Ghost
       </LandingButton>
+      <LandingButton href="#x" size="nav">
+        Nav
+      </LandingButton>
+      <LandingButton href="#x" variant="ghost" edge>
+        Edge
+      </LandingButton>
     </>
   ),
   SectionHeader: (
     <>
       <SectionHeader eyebrow="Eyebrow" title="A Title" subtitle="A subtitle" />
       <SectionHeader eyebrow="Eyebrow" title="Centred" center />
+      <SectionHeader eyebrow="Eyebrow" title="Pattern" pattern="centred" />
+      <SectionHeader title="No eyebrow" />
     </>
   ),
   FeedPost: (
@@ -246,6 +246,9 @@ const PARTS: Record<string, ReactElement> = {
       <Section tone="ground">a</Section>
       <Section tone="surface">b</Section>
       <Section tone="tint">c</Section>
+      <Section tint>d</Section>
+      <Section screen>e</Section>
+      <Section padding={false}>f</Section>
     </>
   ),
   CheckMark: (
@@ -255,9 +258,36 @@ const PARTS: Record<string, ReactElement> = {
   ),
   Glyph: <Glyph name="chevron-down" />,
   PlayMark: <PlayMark />,
+  PauseMark: <PauseMark />,
+  ReplayMark: <ReplayMark />,
   LandingImage: <LandingImage picture={LOOK.picture} sizes={SIZES} />,
-  PhoneScreen: <PhoneScreen screen="feed" alt="Feed" sizes={SIZES} />,
-  LivePhone: <LivePhone screen="feed" alt="Feed" sizes={SIZES} />,
+  DeviceFrame: (
+    <>
+      <DeviceFrame kind="iphone" size="single">
+        <span />
+      </DeviceFrame>
+      <DeviceFrame kind="android" size="pair">
+        <span />
+      </DeviceFrame>
+      <DeviceFrame kind="iphone" size="fluid">
+        <span />
+      </DeviceFrame>
+    </>
+  ),
+  Device: (
+    <>
+      <Device clip={CLIPS.vault} size="single" />
+      <Device clip={{ ...CLIPS.vault, stage: "still" }} size="pair" />
+      <Device clip={{ ...CLIPS.orders, stage: "recording" }} size="pair" />
+      <Device clip={CLIPS["feed-android"]} size="fluid" />
+    </>
+  ),
+  LivePhone: (
+    <>
+      <LivePhone clip={CLIPS.capture} sizes={SIZES} />
+      <LivePhone clip={CLIPS["feed-android"]} sizes={SIZES} index={1} />
+    </>
+  ),
   StoreBadge: (
     <>
       <StoreBadge store="appStore" />
@@ -267,22 +297,46 @@ const PARTS: Record<string, ReactElement> = {
   StoreBadges: <StoreBadges />,
   RunwayVideo: (
     <div style={{ width: 361 }}>
-      <RunwayVideo poster="/landing/look-red-carpet.w960.webp" />
+      <RunwayVideo
+        poster="/landing/runway/runway-first.avif"
+        alt="A model walking"
+      />
     </div>
   ),
-  Counter: <Counter text="12.4k" />,
-  Parallax: <Parallax amplitude={10}>x</Parallax>,
-  Reveal: <Reveal tilt>x</Reveal>,
+  Counter: <Counter text="$1,200" />,
+  Parallax: <Parallax amplitude={24}>x</Parallax>,
+  Reveal: (
+    <>
+      <Reveal tilt>x</Reveal>
+      <Reveal media step={2}>
+        y
+      </Reveal>
+    </>
+  ),
   SplitWords: <SplitWords text="Two words" />,
-  LiveScreen: <LiveStories />,
-  LandingMotion: <LandingMotion />,
+  LandingMotion: (
+    <div className="landing">
+      <LandingMotion />
+    </div>
+  ),
   LandingNav: (
     <>
       <LandingNav />
       <LandingNav solid homeHref="/" />
     </>
   ),
+  NavMenu: (
+    <NavMenu
+      open
+      links={NAV_LINKS}
+      homeHref=""
+      onClose={() => {}}
+      menuButton={{ current: null }}
+    />
+  ),
   LandingFooter: <LandingFooter />,
+  EventPictures: <EventPictures event={RUNWAY_EVENTS[0]} />,
+  RunwayEvents: <RunwayEvents />,
   Hero: <Hero />,
   Marketplace: <Marketplace />,
   HowItWorks: <HowItWorks />,
@@ -298,7 +352,7 @@ const PARTS: Record<string, ReactElement> = {
   CommunitySection: <CommunitySection />,
   FinalCallSection: <FinalCallSection />,
   OpenSourceSections: <OpenSourceSections />,
-  LandingPage: <LandingPage today="2026-12-06" />,
+  LandingPage: <LandingPage />,
   PublicPage: <PublicPage>content</PublicPage>,
   InfoCard: (
     <InfoCard icon="user" title="Title" body="Body">
@@ -324,19 +378,10 @@ const PARTS: Record<string, ReactElement> = {
   SupportPage: <SupportPage />,
 };
 
-// Drawn inside the stories, never on their own.
-const DRAWN_BY_STORIES = [
-  "Patch",
-  "Count",
-  "Tick",
-  "Tap",
-  "Ripple",
-  "Ring",
-  "Burst",
-  "Crop",
-  "Cover",
-  "Shine",
-];
+// Drawn inside Device or the events' stage, never on their own (RunwayScrub is
+// one text-free video the stage of Fashion Weeks and Runways holds, covered by
+// both editions below).
+const DRAWN_BY_STORIES = ["Recording", "RecordingControl", "RunwayScrub"];
 
 function landingSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -374,7 +419,7 @@ describe("every landing part holds one text colour and one background", () => {
 describe("both editions of the landing page", () => {
   it("the commercial edition", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "");
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(count(container)).toBeGreaterThan(500);
     expect(doubled(container)).toEqual([]);
   });
@@ -382,7 +427,7 @@ describe("both editions of the landing page", () => {
   it("the open-source edition, with its five extra sections", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     const { container } = render(
-      <LandingPage today="2026-12-06">
+      <LandingPage>
         <OpenSourceSections />
       </LandingPage>,
     );

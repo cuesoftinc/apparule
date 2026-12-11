@@ -3,6 +3,8 @@
 
 import { CURRENCIES, type CurrencyInfo } from "@/lib/currencies.generated";
 import type { FxTable } from "@/models/entities/fx";
+import { activeLocale, isEnglish, pickLocale } from "@/i18n/active";
+import { tNow } from "@/i18n/marker";
 
 export interface MoneyOptions {
   /** Two currencies sharing a symbol on one screen: US$, CA$, A$ instead of a bare $. */
@@ -75,6 +77,16 @@ export function formatMoney(
   const divisor = 10 ** currencyExponent(currency);
   const abs = Math.abs(minor);
   const fraction = abs % divisor;
+  if (!isEnglish()) {
+    let sym = currencySymbol(currency, { disambiguate });
+    if (/\p{L}$/u.test(sym)) sym += NBSP;
+    const digits = fraction === 0 ? 0 : String(divisor).length - 1;
+    const text = new Intl.NumberFormat(activeLocale(), {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(abs / divisor);
+    return `${minor < 0 ? MINUS : ""}${sym}${text}`;
+  }
   let units = String(Math.floor(abs / divisor));
   for (let i = units.length - 3; i > 0; i -= 3) {
     units = `${units.slice(0, i)},${units.slice(i)}`;
@@ -118,6 +130,30 @@ export function approxIn(
   return `about ${symbol}${Math.round(amount)}`;
 }
 
+/**
+ * The amount in `to`, written by `locale` ("₦45,000", "£28"), as an estimate
+ * at `rates`; null where [approxIn] is. The caller labels it as an estimate.
+ */
+export function approxByLocale(
+  minor: number,
+  from: string,
+  to: string | null,
+  rates: FxTable | null,
+  locale?: string,
+): string | null {
+  if (!to || !rates) return null;
+  const source = normalize(from);
+  const target = normalize(to);
+  if (source === target) return null;
+  const fromRate = rates.perUnit[source];
+  const toRate = rates.perUnit[target];
+  if (!fromRate || !toRate) return null;
+  const amount = ((minor / 10 ** currencyExponent(source)) * fromRate) / toRate;
+  let symbol = currencySymbol(target);
+  if (/\p{L}$/u.test(symbol)) symbol += NBSP;
+  return `${symbol}${Math.round(amount).toLocaleString(locale)}`;
+}
+
 /** Minor units → the text of an amount field ("45000", "42.5"); "" for null. */
 export function minorToInput(minor: number | null, currency: string): string {
   return minor === null ? "" : String(minor / 10 ** currencyExponent(currency));
@@ -141,15 +177,28 @@ export const CM_PER_IN = 2.54;
  * broke the tnum grid (audit 2026-07-20).
  */
 export function formatCm(valueCm: number, unit: "cm" | "in" = "in"): string {
+  if (!isEnglish()) {
+    const number = new Intl.NumberFormat(activeLocale(), {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(unit === "in" ? valueCm / CM_PER_IN : valueCm);
+    return `${number} ${unit}`;
+  }
   if (unit === "in") {
     const inches = valueCm / CM_PER_IN;
     return `${inches.toFixed(1)} in`;
   }
-  return `${valueCm.toFixed(1)} cm`;
+  return tNow("{cm} cm", { cm: valueCm.toFixed(1) });
 }
 
 /** Compact social counts ("12.4k followers", IG-style — Figma 182:969). */
 export function formatCount(value: number): string {
+  if (!isEnglish()) {
+    return new Intl.NumberFormat(activeLocale(), {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value);
+  }
   if (value < 1000) return String(value);
   if (value < 1_000_000) {
     const k = value / 1000;
@@ -176,6 +225,21 @@ export function formatAgoPhrase(iso: string, now: Date = new Date()): string {
 /** Relative day label for meta lines ("today", "3d", "2w"). */
 export function formatAgo(iso: string, now: Date = new Date()): string {
   const ms = now.getTime() - new Date(iso).getTime();
+  if (!isEnglish()) {
+    const rtf = new Intl.RelativeTimeFormat(activeLocale(), {
+      numeric: "auto",
+      style: "narrow",
+    });
+    const mins = Math.floor(ms / 60_000);
+    if (mins < 1) return rtf.format(0, "second");
+    if (mins < 60) return rtf.format(-mins, "minute");
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return rtf.format(-hrs, "hour");
+    const dys = Math.floor(hrs / 24);
+    if (dys < 7) return rtf.format(-dys, "day");
+    if (dys < 30) return rtf.format(-Math.floor(dys / 7), "week");
+    return formatDateUtc(iso);
+  }
   const days = Math.floor(ms / (24 * 60 * 60 * 1000));
   if (days <= 0) {
     const hours = Math.floor(ms / (60 * 60 * 1000));
@@ -213,6 +277,14 @@ const UTC_MONTHS = [
 /** "13:58" — UTC wall-clock time (per-bubble thread stamps). */
 export function formatTimeUtc(iso: string): string {
   const d = new Date(iso);
+  if (!isEnglish()) {
+    return new Intl.DateTimeFormat(activeLocale(), {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "UTC",
+    }).format(d);
+  }
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
@@ -220,18 +292,34 @@ export function formatTimeUtc(iso: string): string {
 /** "22 May" — UTC calendar date (the ≥30d relative-label fallback). */
 export function formatDateUtc(iso: string): string {
   const d = new Date(iso);
+  if (!isEnglish()) {
+    return new Intl.DateTimeFormat(activeLocale(), {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(d);
+  }
   return `${d.getUTCDate()} ${UTC_MONTHS[d.getUTCMonth()]}`;
 }
 
 /** "Mar 4, 13:58" — UTC date + time (older-than-today thread bubbles). */
 export function formatDateTimeUtc(iso: string): string {
   const d = new Date(iso);
+  if (!isEnglish()) return `${formatDateUtc(iso)}, ${formatTimeUtc(iso)}`;
   return `${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${formatTimeUtc(iso)}`;
 }
 
 /** "4 Dec 2026, 14:02" — UTC date with year + time (audit trail stamps). */
 export function formatStampUtc(iso: string): string {
   const d = new Date(iso);
+  if (!isEnglish()) {
+    return `${new Intl.DateTimeFormat(activeLocale(), {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(d)}, ${formatTimeUtc(iso)}`;
+  }
   return `${d.getUTCDate()} ${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${formatTimeUtc(iso)}`;
 }
 
@@ -246,12 +334,22 @@ export function isSameUtcDay(a: string | Date, b: string | Date): boolean {
 /** An event start in the viewer's time zone: "Sat 5 Dec · 7 PM" (7:30 PM when off the hour). */
 export function formatEventStart(iso: string): string {
   const d = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-GB", {
+  if (!isEnglish()) {
+    return `${new Intl.DateTimeFormat(activeLocale(), {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    }).format(d)} · ${new Intl.DateTimeFormat(activeLocale(), {
+      hour: "numeric",
+      minute: d.getMinutes() === 0 ? undefined : "2-digit",
+    }).format(d)}`;
+  }
+  const day = new Intl.DateTimeFormat(pickLocale("en-GB"), {
     weekday: "short",
     day: "numeric",
     month: "short",
   }).format(d);
-  const time = new Intl.DateTimeFormat("en-US", {
+  const time = new Intl.DateTimeFormat(pickLocale("en-US"), {
     hour: "numeric",
     minute: d.getMinutes() === 0 ? undefined : "2-digit",
   }).format(d);

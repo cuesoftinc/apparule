@@ -67,4 +67,52 @@ void main() {
       ],
     ),
   );
+
+  themedGoldenTest(
+    'OrderDetailScreen refund open',
+    fileName: 'order_detail_screen_refund_open',
+    pumpBeforeTest: settleThenPrecache,
+    builder: () => GoldenTestGroup(
+      columns: 1,
+      children: <GoldenTestScenario>[
+        GoldenTestScenario(
+          name: 'in_progress, 15 days past due — shopper (#APR-1042)',
+          child: reducedMotion(
+            screenFrame(
+              const OrderDetailScreen(orderId: 'req-apr-1042'),
+              orderRepository: OrderRepositoryFake(
+                now: () => pinned,
+                overdueOrderIds: const <String>{'req-apr-1042'},
+              ),
+              overrides: <Override>[
+                clockProvider.overrideWith(
+                  (ref) =>
+                      () => pinned,
+                ),
+              ],
+            ),
+          ),
+        ),
+        GoldenTestScenario(
+          name: 'in_progress, 15 days past due — designer (#APR-1042)',
+          child: reducedMotion(
+            screenFrame(
+              const OrderDetailScreen(orderId: 'req-apr-1042'),
+              orderRepository: OrderRepositoryFake(
+                now: () => pinned,
+                viewer: 'maisonadaora',
+                overdueOrderIds: const <String>{'req-apr-1042'},
+              ),
+              overrides: <Override>[
+                clockProvider.overrideWith(
+                  (ref) =>
+                      () => pinned,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

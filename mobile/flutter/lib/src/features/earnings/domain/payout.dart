@@ -37,6 +37,10 @@ abstract class DesignerStatus with _$DesignerStatus {
     String? bio,
     PayoutAccount? payoutAccount,
     @Default(true) bool payoutsAvailable,
+
+    /// Set while three escrow-timeout strikes in 90 days hold the designer's
+    /// posts from new requests (GET /me designer.paused_at).
+    DateTime? pausedAt,
   }) = _DesignerStatus;
 }
 
@@ -67,10 +71,34 @@ class PayoutBanks {
     required this.country,
     required this.available,
     required this.banks,
+    this.route = PayoutRoute.paystack,
   });
+
+  /// How a designer in [country] is paid: a Paystack bank account, a Stripe
+  /// Connect account, or not at all yet.
+  final PayoutRoute route;
 
   /// The profile's country (ISO 3166); null when the profile names none.
   final String? country;
   final bool available;
   final List<BankOption> banks;
+}
+
+/// How a designer is paid, by the profile's country (`route` of
+/// `GET /designer/banks`).
+enum PayoutRoute { paystack, stripe, none }
+
+/// A Stripe Connect Express account as Stripe last reported it: not started,
+/// pending (unfinished or under review), needing more information, or active.
+enum ConnectState { none, pending, needsInfo, active }
+
+/// The Stripe Connect payout status (`connect` of `GET /designer/payout-account`).
+@immutable
+class ConnectStatus {
+  const ConnectStatus({required this.state, this.due = const <String>[]});
+
+  final ConnectState state;
+
+  /// What Stripe still asks for, as Stripe names it.
+  final List<String> due;
 }

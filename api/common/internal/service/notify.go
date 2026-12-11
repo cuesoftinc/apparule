@@ -27,7 +27,7 @@ func prefFor(kind string, p model.NotificationPrefs) bool {
 		return p.Social && p.Comments
 	case "follow":
 		return p.Social && p.NewFollowers
-	case "payout":
+	case "payout", kindPayoutsActive:
 		return p.Payouts
 	case "live_started":
 		return p.LiveStarted
@@ -138,6 +138,11 @@ func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging, s
 
 func (s *Services) MarkNotificationsRead(ctx context.Context, p *Principal, ids []string) error {
 	return s.as(ctx, p, func(tx pgx.Tx) error { return repository.MarkRead(ctx, tx, p.AccountID, ids) })
+}
+
+// DismissNotification deletes the caller's own notification; idempotent.
+func (s *Services) DismissNotification(ctx context.Context, p *Principal, id string) error {
+	return s.as(ctx, p, func(tx pgx.Tx) error { return repository.DeleteNotification(ctx, tx, p.AccountID, id) })
 }
 
 func (s *Services) SetDevice(ctx context.Context, p *Principal, token, platform string) error {

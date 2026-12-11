@@ -1,53 +1,42 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_time_sheet.dart';
+import 'package:apparule/src/core/utils/format_locale.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 
-const List<String> _months = <String>[
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-const List<String> _weekdays = <String>[
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun',
-];
+String _formatted(DateTime at, String pattern) => FormatLocale.dated(
+  (tag) => DateFormat(pattern, tag).format(at),
+  () => DateFormat(pattern, 'en').format(at),
+);
 
 /// `Dec`, the short month of a date block.
-String liveMonth(DateTime at) => _months[at.month - 1];
+String liveMonth(DateTime at) => _formatted(at, 'MMM');
 
 /// `12 to 13 Dec 2026`, or `30 Nov to 2 Dec 2026` across months.
-String liveDateRange(DateTime first, DateTime last) {
+String liveDateRange(AppLocalizations l10n, DateTime first, DateTime last) {
   if (first.year == last.year &&
       first.month == last.month &&
       first.day == last.day) {
     return '${first.day} ${liveMonth(first)} ${first.year}';
   }
   if (first.year == last.year && first.month == last.month) {
-    return '${first.day} to ${last.day} ${liveMonth(last)} ${last.year}';
+    return l10n.miscDateRangeTo(
+      '${first.day}',
+      '${last.day} ${liveMonth(last)} ${last.year}',
+    );
   }
   final start = first.year == last.year
       ? '${first.day} ${liveMonth(first)}'
       : '${first.day} ${liveMonth(first)} ${first.year}';
-  return '$start to ${last.day} ${liveMonth(last)} ${last.year}';
+  return l10n.miscDateRangeTo(
+    start,
+    '${last.day} ${liveMonth(last)} ${last.year}',
+  );
 }
 
 /// `Sat 5 Dec`.
 String liveDay(DateTime at) =>
-    '${_weekdays[at.weekday - 1]} ${at.day} ${liveMonth(at)}';
+    '${_formatted(at, 'EEE')} ${at.day} ${liveMonth(at)}';
 
 /// `Sat 5 Dec 2026`.
 String liveDayYear(DateTime at) => '${liveDay(at)} ${at.year}';

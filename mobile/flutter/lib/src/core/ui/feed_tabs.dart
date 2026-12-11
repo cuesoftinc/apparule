@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,7 +56,7 @@ class _FeedTab extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(AppRadiusTokens.md);
 
     return AppPressable(
       onPressed: onPressed,
@@ -68,7 +69,9 @@ class _FeedTab extends StatelessWidget {
           clipBehavior: Clip.none,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s10,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[

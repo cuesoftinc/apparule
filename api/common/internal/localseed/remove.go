@@ -224,7 +224,8 @@ func (r *run) seedObjectKeys(withReview bool) []string {
 	var keys []string
 	for _, p := range spec.Posts {
 		if p.Seedable() {
-			keys = append(keys, fmt.Sprintf("%s/media/%s/0.jpg", r.prefix, seedID("post", p.Key)))
+			keys = append(keys, fmt.Sprintf("%s/media/%s/0.jpg", r.prefix, seedID("post", p.Key)),
+				fmt.Sprintf("%s/media/garment3d/%s/%s.glb", r.prefix, seedID("post", p.Key), p.Key))
 		}
 	}
 	if withReview {

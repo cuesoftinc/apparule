@@ -1,10 +1,11 @@
 // The one kind-to-destination map of the Notifications page (the mobile
 // app's notificationRoute): likes and comments open the post, quotes and
-// status changes the order, payouts the earnings, follows the follower, a
+// status changes the order, payouts the earnings, payouts turning on the payout settings, follows the follower, a
 // parent or guardian's answer (or an expired link) Parent Approval, and a
 // report decision the support page (the rules it was read against and where
-// to follow up).
+// to follow up), and a cloud instance request the Cloud page.
 import type { Notification } from "@/models";
+import { CLOUD_PATH } from "@/lib/cloud";
 import { PARENT_APPROVAL_HREF, SUPPORT_HREF } from "../settings/settings-nav";
 
 /** The post a row opens, or null for order, payout and follow rows. */
@@ -16,11 +17,15 @@ export function postOf(n: Notification): string | null {
     case "quote":
     case "status_change":
     case "payout":
+    case "payout_ready":
     case "follow":
     case "parent_consent_approved":
     case "parent_consent_declined":
     case "parent_consent_expired":
+    case "measurement_share_request":
+    case "measurement_share_revoked":
     case "report_update":
+    case "instance_request":
       return null;
   }
 }
@@ -33,6 +38,8 @@ export function routeOf(n: Notification): string {
       return `/dashboard/orders/${n.payload_ref}`;
     case "payout":
       return "/dashboard/earnings";
+    case "payout_ready":
+      return "/dashboard/settings/payout";
     case "follow":
       return n.actor ? `/dashboard/${n.actor.username}` : "/dashboard";
     case "like":
@@ -42,7 +49,12 @@ export function routeOf(n: Notification): string {
     case "parent_consent_declined":
     case "parent_consent_expired":
       return PARENT_APPROVAL_HREF;
+    case "measurement_share_request":
+    case "measurement_share_revoked":
+      return "/dashboard/settings/measurement-sharing";
     case "report_update":
       return SUPPORT_HREF;
+    case "instance_request":
+      return CLOUD_PATH;
   }
 }

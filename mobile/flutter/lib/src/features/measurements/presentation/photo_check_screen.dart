@@ -18,34 +18,76 @@ import 'package:material_ui/material_ui.dart';
 typedef _FixRow = ({int row, String title});
 
 /// The title of the Fix row for [code]; only the side arms case is drawn in
-/// Figma, the others follow its wording.
-_FixRow _fixRow(QcFailCode code, CapturePose pose) => switch (code) {
-  QcFailCode.noBody => (row: 0, title: 'We can’t see you in the photo'),
-  QcFailCode.partialBody => (row: 0, title: 'Your whole body isn’t in frame'),
-  QcFailCode.tooFar => (row: 0, title: 'You are too far from the camera'),
-  QcFailCode.poorLighting => (row: 1, title: 'The light is too harsh or dim'),
-  QcFailCode.multipleBodies => (row: 2, title: 'More than one person in frame'),
-  QcFailCode.notMeasurable => (
-    row: 2,
-    title: 'We couldn’t read your measurements',
-  ),
-  QcFailCode.undecodableImage => (row: 3, title: 'The photo couldn’t be read'),
-  QcFailCode.lowResolution => (row: 3, title: 'The photo is too low quality'),
-  QcFailCode.blurry => (row: 3, title: 'The photo is blurry'),
-  QcFailCode.notFrontal => (row: 3, title: 'You aren’t facing the camera'),
-  QcFailCode.cameraTilt => (row: 3, title: 'The phone is tilted'),
-  QcFailCode.armsPosition => (
-    row: 3,
-    title: pose == CapturePose.side
-        ? 'Arms are hiding your waist line'
-        : 'Arms are too close to your body',
-  ),
-  QcFailCode.notSideProfile => (row: 3, title: 'You aren’t turned side-on'),
-  QcFailCode.refusedUnsafe => (
-    row: 3,
-    title: 'It didn’t pass the safety check',
-  ),
-};
+/// Figma, the others follow its wording. A designer capturing for a client
+/// reads it naming [client].
+_FixRow _fixRow(
+  AppLocalizations l10n,
+  QcFailCode code,
+  CapturePose pose,
+  String? client,
+) {
+  final who = client;
+  if (who != null) {
+    final named = switch (code) {
+      QcFailCode.noBody => (row: 0, title: l10n.measureFixNamedNoBody(who)),
+      QcFailCode.partialBody => (
+        row: 0,
+        title: l10n.measureFixNamedPartialBody(who),
+      ),
+      QcFailCode.tooFar => (row: 0, title: l10n.measureFixNamedTooFar(who)),
+      QcFailCode.notMeasurable => (
+        row: 2,
+        title: l10n.measureFixNamedNotMeasurable(who),
+      ),
+      QcFailCode.notFrontal => (
+        row: 3,
+        title: l10n.measureFixNamedNotFrontal(who),
+      ),
+      QcFailCode.armsPosition => (
+        row: 3,
+        title: pose == CapturePose.side
+            ? l10n.measureFixNamedArmsSide(who)
+            : l10n.measureFixNamedArmsFront(who),
+      ),
+      QcFailCode.notSideProfile => (
+        row: 3,
+        title: l10n.measureFixNamedNotSide(who),
+      ),
+      _ => null,
+    };
+    if (named != null) return named;
+  }
+  return _fixRowOwn(l10n, code, pose);
+}
+
+_FixRow _fixRowOwn(AppLocalizations l10n, QcFailCode code, CapturePose pose) =>
+    switch (code) {
+      QcFailCode.noBody => (row: 0, title: l10n.measureFixNoBody),
+      QcFailCode.partialBody => (row: 0, title: l10n.measureFixPartialBody),
+      QcFailCode.tooFar => (row: 0, title: l10n.measureFixTooFar),
+      QcFailCode.poorLighting => (row: 1, title: l10n.measureFixPoorLighting),
+      QcFailCode.multipleBodies => (
+        row: 2,
+        title: l10n.measureFixMultipleBodies,
+      ),
+      QcFailCode.notMeasurable => (row: 2, title: l10n.measureFixNotMeasurable),
+      QcFailCode.undecodableImage => (
+        row: 3,
+        title: l10n.measureFixUndecodable,
+      ),
+      QcFailCode.lowResolution => (row: 3, title: l10n.measureFixLowResolution),
+      QcFailCode.blurry => (row: 3, title: l10n.measureFixBlurry),
+      QcFailCode.notFrontal => (row: 3, title: l10n.measureFixNotFrontal),
+      QcFailCode.cameraTilt => (row: 3, title: l10n.measureFixCameraTilt),
+      QcFailCode.armsPosition => (
+        row: 3,
+        title: pose == CapturePose.side
+            ? l10n.measureFixArmsSide
+            : l10n.measureFixArmsFront,
+      ),
+      QcFailCode.notSideProfile => (row: 3, title: l10n.measureFixNotSide),
+      QcFailCode.refusedUnsafe => (row: 3, title: l10n.measureFixRefusedUnsafe),
+    };
 
 /// Codes the upload gateway answers before the quality check runs: nothing
 /// was checked for quality, so no row or photo is shown as passed.
@@ -54,12 +96,28 @@ bool _beforeQc(QcFailCode code) =>
 
 /// The guidance line under the Fix row; a gateway refusal shows the gateway's
 /// own sentence as given (flows/upload-gate.md).
-String _fixDetail(QcFailCode code, CapturePose pose, String? message) {
+String _fixDetail(
+  AppLocalizations l10n,
+  QcFailCode code,
+  CapturePose pose,
+  String? message,
+  String? client,
+) {
   if (message != null && message.isNotEmpty && _beforeQc(code)) return message;
+  final who = client != null;
   if (code == QcFailCode.armsPosition && pose == CapturePose.side) {
-    return 'Keep arms straight down at your sides, then retake the side photo.';
+    return who
+        ? l10n.measureDetailArmsSideClient
+        : l10n.measureDetailArmsSideOwn;
   }
-  final guidance = code.guidanceFor(pose);
+  final guidance = who
+      ? switch (code) {
+          QcFailCode.armsPosition => l10n.measureDetailClientArmsFront,
+          QcFailCode.notSideProfile => l10n.measureDetailClientNotSide,
+          QcFailCode.notMeasurable => l10n.measureDetailClientNotMeasurable,
+          _ => code.guidanceFor(l10n, pose),
+        }
+      : code.guidanceFor(l10n, pose);
   return guidance.endsWith('.') ? guidance : '$guidance.';
 }
 
@@ -77,6 +135,7 @@ class PhotoCheckView extends StatelessWidget {
     this.frontBytes,
     this.sideBytes,
     this.message,
+    this.clientName,
     super.key,
   });
 
@@ -92,6 +151,9 @@ class PhotoCheckView extends StatelessWidget {
   final VoidCallback onRetake;
   final VoidCallback onEnterManually;
 
+  /// The client a designer is capturing for; the copy names them.
+  final String? clientName;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -102,7 +164,7 @@ class PhotoCheckView extends StatelessWidget {
     final both = code.failsBothPoses;
     final sideFails = both || pose == CapturePose.side;
     final frontFails = both || pose == CapturePose.front;
-    final fix = _fixRow(code, pose);
+    final fix = _fixRow(l10n, code, pose, clientName);
     final beforeQc = _beforeQc(code);
     final showPassed = !both && !beforeQc && pose == CapturePose.side;
     // The front table runs first: a side failure means the front passed; a
@@ -110,16 +172,23 @@ class PhotoCheckView extends StatelessWidget {
     // neither.
     final frontChecked = frontFails || (!beforeQc && pose == CapturePose.side);
 
+    final name = clientName;
     final subtitle = both
-        ? l10n.photoCheckSubtitleBoth
+        ? (name == null
+              ? l10n.photoCheckSubtitleBoth
+              : l10n.clientPhotoCheckSubtitleBoth(name))
         : beforeQc
         ? (pose == CapturePose.side
               ? l10n.photoCheckSubtitleGatewaySide
               : l10n.photoCheckSubtitleGatewayFront)
         : pose == CapturePose.side
         ? (code == QcFailCode.armsPosition
-              ? l10n.photoCheckSubtitleSideArms
-              : l10n.photoCheckSubtitleSide)
+              ? (name == null
+                    ? l10n.photoCheckSubtitleSideArms
+                    : l10n.clientPhotoCheckSubtitleSideArms(name))
+              : (name == null
+                    ? l10n.photoCheckSubtitleSide
+                    : l10n.clientPhotoCheckSubtitleSide(name)))
         : l10n.photoCheckSubtitleFront;
     final retakeLabel = both
         ? l10n.photoCheckRetakeBoth
@@ -140,7 +209,7 @@ class PhotoCheckView extends StatelessWidget {
     final fixRow = AppCheckRow(
       status: AppCheckStatus.fix,
       title: fix.title,
-      detail: _fixDetail(code, pose, message),
+      detail: _fixDetail(l10n, code, pose, message, clientName),
       trailing: trailing,
     );
 
@@ -302,7 +371,12 @@ class PhotoCheckView extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) => Padding(
-                padding: EdgeInsets.fromLTRB(margin, margin, 0, margin),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  margin,
+                  margin,
+                  0,
+                  margin,
+                ),
                 child: photos(
                   (box.maxHeight - 2 * margin - badge).clamp(186.0, 900.0),
                 ),
@@ -447,8 +521,8 @@ class PhotoCheckView extends StatelessWidget {
             height: height,
             image: image,
             semanticLabel: label,
-            child: Positioned(
-              left: AppSpaceTokens.s10,
+            child: PositionedDirectional(
+              start: AppSpaceTokens.s10,
               bottom: AppSpaceTokens.s10,
               child: AppBadge(label: label),
             ),

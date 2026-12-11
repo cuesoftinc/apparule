@@ -52,6 +52,12 @@ func (j *Jobs) Guard(next http.Handler) http.Handler {
 	return guardInvokers(j.Verifier, j.Audience, []string{j.Invoker}, next)
 }
 
+// InternalGuard passes only a Google ID token for audience from one of
+// invokers; it is the guard of a route that has its own caller list.
+func InternalGuard(verifier Verifier, audience string, invokers []string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler { return guardInvokers(verifier, audience, invokers, next) }
+}
+
 // guardInvokers passes only a verified Google ID token for audience whose
 // email is one of invokers; with no audience or no invoker it fails closed.
 func guardInvokers(verifier Verifier, audience string, invokers []string, next http.Handler) http.Handler {

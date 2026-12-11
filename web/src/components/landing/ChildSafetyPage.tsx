@@ -12,6 +12,7 @@ import {
   LinkList,
   Options,
   PROSE,
+  unorphan,
   Steps,
   TextLink,
 } from "./PublicParts";
@@ -36,6 +37,7 @@ export function ChildSafetyPage() {
           <SectionHeader
             prose
             {...page.header}
+            subtitle={unorphan(page.header.subtitle)}
             titleId="child-safety-heading"
             headingLevel="h1"
           />
@@ -59,7 +61,7 @@ export function ChildSafetyPage() {
             prose
             eyebrow={page.standards.eyebrow}
             title={page.standards.title}
-            subtitle={page.standards.subtitle}
+            subtitle={unorphan(page.standards.subtitle)}
             titleId="standards-heading"
           />
           <LinkList
@@ -74,7 +76,7 @@ export function ChildSafetyPage() {
             prose
             eyebrow={page.who.eyebrow}
             title={page.who.title}
-            subtitle={page.who.subtitle}
+            subtitle={unorphan(page.who.subtitle)}
             titleId="who-heading"
           />
           <div data-grid="who-lists" className={WHO}>
@@ -103,7 +105,7 @@ export function ChildSafetyPage() {
             prose
             eyebrow={page.report.eyebrow}
             title={page.report.title}
-            subtitle={page.report.subtitle}
+            subtitle={unorphan(page.report.subtitle)}
             titleId="report-heading"
           />
           <div data-grid="report-ways" className={PAIR}>
@@ -118,7 +120,7 @@ export function ChildSafetyPage() {
                 {way.options ? <Options options={way.options} /> : null}
                 {way.then ? (
                   <p className={clsx(ty("body"), "w-full", PROSE)}>
-                    {way.then}
+                    {unorphan(way.then)}
                   </p>
                 ) : null}
                 {way.steps.length > 0 ? <Steps steps={way.steps} /> : null}

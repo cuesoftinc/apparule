@@ -1,9 +1,12 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_component.dart';
+
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -15,7 +18,6 @@ void main() {
         Future<void> pump(
           WidgetTester tester,
           AppTab active, {
-          bool unread = false,
           ValueChanged<AppTab>? onSelect,
         }) => pumpComponent(
           tester,
@@ -24,7 +26,6 @@ void main() {
             children: <Widget>[
               AppTabBar(
                 active: active,
-                messagesUnread: unread,
                 onSelect: onSelect ?? (_) {},
               ),
             ],
@@ -50,22 +51,22 @@ void main() {
               size: size,
             );
             for (final tab in AppTab.values) {
-              expect(find.bySemanticsLabel(tab.label), findsNothing);
+              expect(find.bySemanticsLabel(tab.label(_en)), findsNothing);
             }
           }
         });
 
         testWidgets('has the five tabs in the Figma order', (tester) async {
-          expect(AppTab.values.map((t) => t.label), <String>[
+          expect(AppTab.values.map((t) => t.label(_en)), <String>[
             'Home',
-            'Reels',
-            'Messages',
             'Discover',
+            'Measure',
+            'Reels',
             'You',
           ]);
           await pump(tester, AppTab.home);
           for (final tab in AppTab.values) {
-            expect(find.bySemanticsLabel(tab.label), findsOneWidget);
+            expect(find.bySemanticsLabel(tab.label(_en)), findsOneWidget);
           }
         });
 
@@ -73,7 +74,7 @@ void main() {
           final selected = <AppTab>[];
           await pump(tester, AppTab.home, onSelect: selected.add);
           for (final tab in AppTab.values) {
-            await tester.tap(find.bySemanticsLabel(tab.label));
+            await tester.tap(find.bySemanticsLabel(tab.label(_en)));
           }
           expect(selected, AppTab.values);
         });
@@ -88,18 +89,10 @@ void main() {
           expect(fillOf(tint), findsOneWidget);
         });
 
-        testWidgets('the unread dot rides the Messages tab only', (
-          tester,
-        ) async {
-          await pump(tester, AppTab.home, unread: true);
-          expect(
-            tester.getSemantics(find.bySemanticsLabel('Messages')).value,
-            'unread',
-          );
-          expect(
-            tester.getSemantics(find.bySemanticsLabel('Home')).value,
-            isEmpty,
-          );
+        testWidgets('Measure sits in the centre of the bar', (tester) async {
+          await pump(tester, AppTab.home);
+          final centre = tester.getCenter(find.bySemanticsLabel('Measure'));
+          expect(centre.dx, closeTo(393 / 2, 0.5));
         });
 
         testWidgets('iOS is a floating pill and Android a flat docked bar', (

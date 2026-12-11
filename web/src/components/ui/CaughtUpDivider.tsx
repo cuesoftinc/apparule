@@ -1,9 +1,11 @@
 import clsx from "clsx";
 import { Check } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
 
 // Figma "Caught Up Divider": hairline · violet check in a tint circle ·
 // hairline, then "You're all caught up" and the window that was seen.
 export function CaughtUpDivider({ className }: { className?: string }) {
+  const t = useT();
   return (
     <div
       data-testid="caught-up"
@@ -17,10 +19,10 @@ export function CaughtUpDivider({ className }: { className?: string }) {
         <span className="h-px flex-1 bg-border" />
       </div>
       <p className="font-display text-body font-semibold text-text">
-        You&apos;re all caught up
+        {t("You're all caught up")}
       </p>
       <p className="text-micro text-text-2">
-        You&apos;ve seen every new look from the past 2 days.
+        {t("You've seen every new look from the past 2 days.")}
       </p>
     </div>
   );

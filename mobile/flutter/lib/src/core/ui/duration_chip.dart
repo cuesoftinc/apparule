@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +21,7 @@ class DurationChip extends StatelessWidget {
     final colors = context.appColors;
     return Container(
       height: 26,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: colors.glassPill,

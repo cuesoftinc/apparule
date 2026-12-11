@@ -1,28 +1,51 @@
 "use client";
 
-// Left column of the vault (Figma file A, Web pages 07 "Your 3D Body"): the
-// summary card with Retake, the 3D preview with its measurement callouts and
+// Left column of the vault (Figma file A, Web pages 07 "Your 3D Body"): from
+// 744 a left-aligned section title (the page header carries the title and
+// no back arrow, the rail opens the vault), the summary card with Retake, the 3D preview with its measurement callouts and
 // Front, Side and Back views, and the Height, Shoulder and Trouser Length
 // figures. Height opens Edit Height.
+import { Pressable } from "@/components/ui/Pressable";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
-import { ChevronLeft, User } from "lucide-react";
-import { useState } from "react";
-import { env } from "@/config/env";
+import { SectionTitle } from "@/components/dashboard/page-scaffold";
+import { useState, type ReactNode } from "react";
+import { Body3D } from "@/components/body-viewer/Body3D";
+import { PORTRAIT_CONSENT_COPY } from "@/components/dashboard/try-on/TryOnPhotoDialogs";
+import {
+  TryOnPhoto,
+  type PhotoCopy,
+} from "@/components/dashboard/try-on/TryOnPhoto";
+import { Tabs } from "@/components/ui/Tabs";
+import { useMeasurePortrait } from "@/controllers/use-measure-portrait";
 import type { UnitSystem } from "@/lib/height";
 import { formatHeight } from "@/lib/height";
 import type { Freshness } from "@/models";
 import { Avatar, freshnessRing } from "@/components/ui/Avatar";
 import { valueText } from "./vault-data";
+import { useT } from "@/i18n/I18nProvider";
+import { N_, tNow } from "@/i18n/marker";
 
 type View = "front" | "side" | "back";
 const VIEWS: View[] = ["front", "side", "back"];
 const VIEW_LABEL: Record<View, string> = {
-  front: "Front",
-  side: "Side",
-  back: "Back",
+  front: N_("Front"),
+  side: N_("Side"),
+  back: N_("Back"),
 };
 
-const src = (view: View) => `/demo/body-render-${view}.jpg`;
+/** The Measure tab's portrait (R60): the Try On picture's words, said for a portrait. */
+export const PORTRAIT_COPY: PhotoCopy = {
+  alt: "You, from your front photo",
+  note: "This picture is generated. Your measurements come from your photos, not from it.",
+  deletedBody: "Your portrait is gone.",
+  consentTitle: "Use Your Photo for Your Portrait",
+  consentBody: PORTRAIT_CONSENT_COPY,
+  deleteBody:
+    "Your portrait is removed from our servers. You can make a new one any time.",
+};
 
 export interface BodyFigures {
   /** name to cm, from the session the preview was built from. */
@@ -38,13 +61,27 @@ export interface BodyPanelProps {
   measuredLabel: string;
   built: BodyFigures | null;
   system: UnitSystem;
-  onBack: () => void;
   onRetake: () => void;
   onEditHeight: () => void;
+  /** Change it to read the 3D body again (after a retake or a correction). */
+  refreshKey?: string | number;
+  /** The summary card's action; Measure Again on the Measure tab. */
+  retakeLabel?: string;
+  /** The Measure tab's own 3D body, on every width; replaces the preview card. */
+  previewSlot?: ReactNode;
+  /** Secondary actions beside the primary, in one row (outline Buttons, then MoreMenu). */
+  actions?: ReactNode;
+  /** R60: a photo-realistic portrait first, the 3D body one tap away. */
+  portrait?: boolean;
 }
 
-const BUTTON_TEXT =
-  "cursor-pointer text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none";
+// From 900 the preview card spans its column with the figures under it; at
+// 744 to 899, where the columns stack, the card keeps its drawing's width
+// and the figures stand beside it, so no narrow card floats in a wide row.
+export const PREVIEW_ROW =
+  "hidden flex-col gap-4 md:flex md:max-[899px]:grid md:max-[899px]:grid-cols-[353px_minmax(0,1fr)] md:max-[899px]:items-start md:max-[899px]:gap-x-8";
+export const FIGURES =
+  "grid grid-cols-3 gap-2 md:max-[899px]:mt-6 md:max-[899px]:grid-cols-1 md:max-[899px]:gap-5";
 
 export function BodyPanel({
   accountName,
@@ -53,193 +90,223 @@ export function BodyPanel({
   measuredLabel,
   built,
   system,
-  onBack,
   onRetake,
   onEditHeight,
+  refreshKey,
+  retakeLabel = N_("Retake"),
+  previewSlot,
+  portrait = false,
+  actions,
 }: BodyPanelProps) {
+  const t = useT();
   const [view, setView] = useState<View>("front");
+  const [tab, setTab] = useState<"first" | "second">("first");
+  const picture = useMeasurePortrait(portrait, tab === "first");
+  // No front photo, or no pictures made here: the panel is the 3D body alone.
+  const tabbed =
+    portrait &&
+    picture.state.kind !== "off" &&
+    picture.state.kind !== "no_person";
+  const photoShown = tabbed && tab === "first";
+  const tabs = (
+    <div data-slot="tabs">
+      <Tabs labels={["Photo", "3D"]} active={tab} onChange={setTab} />
+    </div>
+  );
+  const photo = (box: string, image: string, foot: string) => (
+    <TryOnPhoto
+      state={picture.state}
+      copy={PORTRAIT_COPY}
+      boxClassName={box}
+      imageClassName={image}
+      footClassName={foot}
+      onRetry={picture.retry}
+      onAllow={picture.allow}
+      onNotNow={picture.decline}
+      onDelete={picture.remove}
+    />
+  );
   const values = built?.valuesCm ?? {};
   const bustName = values.bust !== undefined ? "bust" : "chest";
   const callouts = [
     {
-      label: bustName === "bust" ? "Bust" : "Chest",
+      label: bustName === "bust" ? tNow("Bust") : tNow("Chest"),
       cm: values[bustName],
       top: 54,
     },
-    { label: "Waist", cm: values.waist, top: 151 },
-    { label: "Hips", cm: values.hip, top: 195 },
+    { label: N_("Waist"), cm: values.waist, top: 151 },
+    { label: N_("Hips"), cm: values.hip, top: 195 },
   ];
-  const others = VIEWS.filter((v) => v !== view);
 
   return (
     <section
-      aria-label="Your 3D body"
-      className="flex min-w-0 flex-col gap-2"
+      aria-label={t("Your 3D body")}
+      className="flex min-w-0 flex-col gap-3"
       data-testid="body-panel"
     >
-      <header className="-mb-1 hidden h-[54px] items-center min-[900px]:flex">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back"
-          className="-ml-1 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
-        >
-          <ChevronLeft size={24} aria-hidden />
-        </button>
-        <h2 className="flex-1 pr-8 text-center text-body-lg font-semibold text-text">
-          Your 3D Body
-        </h2>
-      </header>
+      {/* 16 to the card, as the Measurements column's title to its banner,
+          so both columns start on one line. */}
+      <SectionTitle className="hidden md:mb-1 md:flex">
+        {t("Your 3D Body")}
+      </SectionTitle>
 
-      <div className="flex items-center gap-4 rounded-card border border-border bg-bg-elev p-4">
+      <div data-summary-card="" className="flex items-center gap-3">
         <Avatar
-          size={44}
+          size={32}
           name={accountName}
           src={avatarSrc}
           ring={freshnessRing(freshness)}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body font-semibold text-text">
-            Your Measurements
+          <span className="truncate text-caption text-text-2">
+            <span>{measuredLabel}</span> ·{" "}
+            <span className="md:hidden">
+              {t("From Your")} {built?.photoCount ?? 2} {t("Photos")}
+            </span>
+            <span className="hidden md:inline">
+              {t("Built from Your")} {built?.photoCount ?? 2} {t("Photos")}
+            </span>
           </span>
-          <span className="text-caption text-text-2">{measuredLabel}</span>
         </div>
-        <button
-          type="button"
-          onClick={onRetake}
-          data-testid="vault-retake"
-          className={BUTTON_TEXT}
-        >
-          Retake
-        </button>
       </div>
-      <p className="text-caption text-text-2 max-[899px]:mb-8">
-        <span className="min-[900px]:hidden">
-          From Your {built?.photoCount ?? 2} Photos
-        </span>
-        <span className="hidden min-[900px]:inline">
-          Built from Your {built?.photoCount ?? 2} Photos
-        </span>
-      </p>
+      <ButtonGroup>
+        <Button size="sm" onClick={onRetake} data-testid="vault-retake">
+          {retakeLabel}
+        </Button>
+        {actions}
+      </ButtonGroup>
 
-      <div className="hidden flex-col gap-4 min-[900px]:flex">
-        <div className="relative mt-6 w-[353px] max-w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
-          <span className="absolute right-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
-            3D Preview
-          </span>
-          <div className="relative mt-8 grid grid-cols-[200px_minmax(0,1fr)] gap-3">
-            <div className="relative aspect-[200/327]">
-              <div className="size-full overflow-hidden rounded-[16px] bg-border/40">
-                {env.testMode ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- static render fixture
-                  <img
-                    src={src(view)}
-                    alt={`${VIEW_LABEL[view]} view of your 3D body`}
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <div className="grid size-full place-items-center text-text-2">
-                    <User size={48} aria-hidden />
-                  </div>
-                )}
-              </div>
-              <svg
-                aria-hidden
-                viewBox="0 0 200 327"
-                className="pointer-events-none absolute inset-0 size-full overflow-visible text-accent-start"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1"
+      {previewSlot ? (
+        <div data-testid="body-slot">
+          {tabbed ? (
+            <div className="flex flex-col gap-4">
+              {tabs}
+              <div
+                data-slot="panel"
+                role="tabpanel"
+                aria-label={photoShown ? tNow("Photo") : "3D"}
               >
-                <polyline points="110,69 214,69" />
-                <polyline points="77,138 139,138 139,167 214,167" />
-                <polyline points="70,174 142,174 142,212 214,212" />
-              </svg>
+                {photoShown
+                  ? photo(
+                      "h-[min(62svh,480px)] w-full",
+                      "bg-bg-elev object-contain",
+                      "min-h-[84px]",
+                    )
+                  : previewSlot}
+              </div>
             </div>
-            <div className="relative">
-              {callouts.map((c) => (
+          ) : (
+            previewSlot
+          )}
+        </div>
+      ) : null}
+
+      <div data-preview-row="" className={PREVIEW_ROW}>
+        {previewSlot ? null : (
+          <div className="relative mt-6 w-full rounded-3xl border border-border bg-bg-elev p-3.5 pb-2">
+            {photoShown ? null : (
+              <span className="absolute end-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
+                {tNow("3D Preview")}
+              </span>
+            )}
+            {tabbed ? <div className="mt-8">{tabs}</div> : null}
+            <div
+              className={clsx(
+                "relative grid grid-cols-[200px_minmax(0,1fr)] gap-3",
+                tabbed ? "mt-4" : "mt-8",
+              )}
+            >
+              {photoShown ? (
                 <div
-                  key={c.label}
-                  className="absolute left-1 flex flex-col"
-                  style={{ top: c.top }}
+                  data-slot="panel"
+                  role="tabpanel"
+                  aria-label={tNow("Photo")}
                 >
-                  <span className="text-micro text-text-2">{c.label}</span>
-                  <span className="text-title font-bold leading-6 text-text">
-                    {valueText(c.cm, system)}
-                  </span>
+                  {photo(
+                    "relative aspect-[200/327] w-full",
+                    "bg-bg-elev object-contain",
+                    "mt-3",
+                  )}
                 </div>
-              ))}
-              <div className="absolute bottom-0 left-1 flex gap-2">
-                {others.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-label={`${VIEW_LABEL[v]} view`}
-                    onClick={() => setView(v)}
-                    className="flex cursor-pointer flex-col items-center gap-1 text-micro text-text-2 transition-opacity duration-120 ease-standard hover:opacity-80 active:opacity-60 motion-reduce:transition-none"
+              ) : (
+                <div
+                  className="relative aspect-[200/327]"
+                  data-testid="body-3d"
+                >
+                  <Body3D
+                    view={view}
+                    controls={false}
+                    stageClassName="h-full"
+                    className="size-full [&>div]:h-full"
+                    refreshKey={refreshKey}
+                    onMeasure={onRetake}
+                  />
+                </div>
+              )}
+              <div className="relative">
+                {callouts.map((c) => (
+                  <div
+                    key={c.label}
+                    className="absolute start-1 flex flex-col"
+                    style={{ top: c.top }}
                   >
-                    <span className="grid h-[68px] w-12 place-items-center overflow-hidden rounded-card bg-border/40">
-                      {env.testMode ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- static render fixture
-                        <img
-                          src={src(v)}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      ) : null}
+                    <span className="text-micro text-text-2">{c.label}</span>
+                    <span className="text-title font-bold leading-6 text-text">
+                      {valueText(c.cm, system)}
                     </span>
-                    {VIEW_LABEL[v]}
-                  </button>
+                  </div>
                 ))}
               </div>
             </div>
-          </div>
-          <div
-            role="group"
-            aria-label="Body view"
-            className="mt-4 flex justify-center gap-1"
-          >
-            {VIEWS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-                className={clsx(
-                  "h-9 min-w-14 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                  view === v
-                    ? "bg-accent-start/14 text-text"
-                    : "text-text-2 hover:bg-border/40 active:bg-border/70",
-                )}
+            {photoShown ? null : (
+              <div
+                role="group"
+                aria-label={tNow("Body view")}
+                className="mt-4 flex justify-center gap-1"
               >
-                {VIEW_LABEL[v]}
-              </button>
-            ))}
+                {VIEWS.map((v) => (
+                  <Chip
+                    key={v}
+                    label={VIEW_LABEL[v]}
+                    kind={view === v ? "selected" : "default"}
+                    onClick={() => setView(v)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
-        <div className="grid grid-cols-3 gap-2 px-1">
-          <button
+        <div className={FIGURES}>
+          <Pressable
             type="button"
             onClick={onEditHeight}
             data-testid="height-stat"
-            aria-label={`Height ${built?.heightCm ? formatHeight(built.heightCm, system) : "not set"}, edit`}
-            className="-mx-1 cursor-pointer rounded-card px-1 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+            aria-label={t("Height {value}, edit", {
+              value: built?.heightCm
+                ? formatHeight(built.heightCm, system)
+                : t("not set"),
+            })}
+            className="-mx-1 cursor-pointer rounded-card px-1 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
           >
-            <span className="block text-caption text-text-2">Height</span>
+            <span className="block text-caption text-text-2">
+              {t("Height")}
+            </span>
             <span className="block text-body-lg font-bold text-text">
               {built?.heightCm ? formatHeight(built.heightCm, system) : "—"}
             </span>
-          </button>
+          </Pressable>
           <div>
-            <span className="block text-caption text-text-2">Shoulder</span>
+            <span className="block text-caption text-text-2">
+              {t("Shoulder")}
+            </span>
             <span className="block text-body-lg font-bold text-text">
               {valueText(values.shoulder, system)}
             </span>
           </div>
           <div>
             <span className="block text-caption text-text-2">
-              Trouser length
+              {t("Trouser length")}
             </span>
             <span className="block text-body-lg font-bold text-text">
               {valueText(values.trouser_length, system)}

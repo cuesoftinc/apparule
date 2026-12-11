@@ -55,7 +55,7 @@ class _UnfollowConfirm extends StatelessWidget {
         const SizedBox(height: AppSpaceTokens.s8),
         Button(
           label: l10n.unfollowCancel,
-          kind: ButtonKind.quiet,
+          kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(false),
         ),

@@ -4,6 +4,7 @@
 // calendar popover (standalone DatePickerPopover, as built 2026-07-17) ·
 // min-date rules (due_at ≥ today+1; target date ≥ today+turnaround
 // soft-warn). date-fns for the math (allowed utility reuse).
+import { Pressable } from "./Pressable";
 import { useState } from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import clsx from "clsx";
@@ -23,6 +24,8 @@ import {
   startOfWeek,
 } from "date-fns";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface DateInputProps {
   value: Date | null;
@@ -44,10 +47,10 @@ export function DateInput({
   onChange,
   minDate,
   softMinDate,
-  softWarning = "That's earlier than the designer's stated turnaround",
+  softWarning = N_("That's earlier than the designer's stated turnaround"),
   error,
   disabled,
-  placeholder = "Pick a date",
+  placeholder = N_("Pick a date"),
   className,
   ...rest
 }: DateInputProps) {
@@ -134,6 +137,7 @@ export function DatePickerPopover({
   minDate?: Date;
   onSelect: (date: Date) => void;
 }) {
+  const t = useT();
   const [month, setMonth] = useState(() => startOfMonth(value ?? new Date()));
   const days = eachDayOfInterval({
     start: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }),
@@ -144,25 +148,25 @@ export function DatePickerPopover({
   return (
     <div data-testid="date-picker" className="w-[252px] select-none">
       <div className="mb-2 flex items-center justify-between">
-        <button
+        <Pressable
           type="button"
-          aria-label="Previous month"
+          aria-label={t("Previous month")}
           onClick={() => setMonth((m) => addMonths(m, -1))}
           className="grid size-6 place-items-center rounded-pill text-text-2 hover:bg-border/40"
         >
           <ChevronLeft size={18} />
-        </button>
+        </Pressable>
         <span className="text-body font-semibold">
           {format(month, "MMMM yyyy")}
         </span>
-        <button
+        <Pressable
           type="button"
-          aria-label="Next month"
+          aria-label={t("Next month")}
           onClick={() => setMonth((m) => addMonths(m, 1))}
           className="grid size-6 place-items-center rounded-pill text-text-2 hover:bg-border/40"
         >
           <ChevronRight size={18} />
-        </button>
+        </Pressable>
       </div>
       <div className="grid grid-cols-7 gap-y-2 text-center">
         {["S", "M", "T", "W", "T2", "F", "S2"].map((d) => (
@@ -182,7 +186,7 @@ export function DatePickerPopover({
           const selected = value !== null && isSameDay(day, value);
           const today = isToday(day);
           return (
-            <button
+            <Pressable
               key={day.toISOString()}
               type="button"
               disabled={disabled}
@@ -208,7 +212,7 @@ export function DatePickerPopover({
               )}
             >
               {format(day, "d")}
-            </button>
+            </Pressable>
           );
         })}
       </div>

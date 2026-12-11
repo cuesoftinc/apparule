@@ -3,6 +3,7 @@ import { absoluteUrl } from "@/lib/site";
 import {
   CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
+  PRIVACY_PATH,
   SUPPORT_PATH,
 } from "@/lib/support";
 
@@ -22,6 +23,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: absoluteUrl(DELETE_ACCOUNT_PATH),
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
+    {
+      url: absoluteUrl(PRIVACY_PATH),
       changeFrequency: "monthly",
       priority: 0.3,
     },

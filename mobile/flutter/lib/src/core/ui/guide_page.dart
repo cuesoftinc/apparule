@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `GuidePage` set's `step` axis (526:33) — the C6 guide's five
@@ -41,7 +43,6 @@ class GuidePage extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,24 +54,64 @@ class GuidePage extends StatelessWidget {
             borderRadius: BorderRadius.circular(radii.card),
           ),
           clipBehavior: Clip.antiAlias,
-          child: AspectRatio(
-            aspectRatio: _designSize.width / _designSize.height,
-            child: FittedBox(
-              child: SizedBox.fromSize(
-                size: _designSize,
-                child: _Illustration(step: step),
-              ),
-            ),
-          ),
+          child: GuideIllustration(step: step),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpaceTokens.s24),
+        GuideCopy(title: title, bullets: bullets),
+      ],
+    );
+  }
+}
+
+/// A guide step's illustration at its design shape, scaled to the width.
+class GuideIllustration extends StatelessWidget {
+  const GuideIllustration({required this.step, super.key});
+
+  final GuideStep step;
+
+  /// The design space's width over its height.
+  static double get aspectRatio =>
+      GuidePage._designSize.width / GuidePage._designSize.height;
+
+  /// The widest the illustration is drawn, so its labels keep a label's
+  /// size on a wide window.
+  static double get maxWidth => GuidePage._designSize.width * 1.25;
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: aspectRatio,
+    child: FittedBox(
+      child: SizedBox.fromSize(
+        size: GuidePage._designSize,
+        child: _Illustration(step: step),
+      ),
+    ),
+  );
+}
+
+/// A guide step's title and bullets.
+class GuideCopy extends StatelessWidget {
+  const GuideCopy({required this.title, required this.bullets, super.key});
+
+  final String title;
+  final List<String> bullets;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
         Text(
           title,
           style: typography.title20SemiBold.copyWith(color: colors.text),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpaceTokens.s12),
         for (final (index, bullet) in bullets.indexed) ...<Widget>[
-          if (index > 0) const SizedBox(height: 8),
+          if (index > 0) const SizedBox(height: AppSpaceTokens.s8),
           Text(bullet, style: typography.body14.copyWith(color: colors.text2)),
         ],
       ],
@@ -105,18 +146,34 @@ class _Illustration extends StatelessWidget {
         ),
         ...switch (step) {
           GuideStep.intro => <Widget>[
-            const _DiagramChip(left: 241, top: 119, label: 'Your Height'),
+            _DiagramChip(
+              left: 241,
+              top: 119,
+              label: context.l10n.measureGuideYourHeight,
+            ),
           ],
           GuideStep.ready => <Widget>[
-            const _DiagramChip(left: 233, top: 39, label: 'Tie hair back'),
-            const _DiagramChip(left: 23, top: 95, label: 'Fitted clothes'),
-            const _DiagramChip(left: 255, top: 195, label: 'Bare feet'),
+            _DiagramChip(
+              left: 233,
+              top: 39,
+              label: context.l10n.measureGuideTieHair,
+            ),
+            _DiagramChip(
+              left: 23,
+              top: 95,
+              label: context.l10n.measureGuideFittedClothes,
+            ),
+            _DiagramChip(
+              left: 255,
+              top: 195,
+              label: context.l10n.measureGuideBareFeet,
+            ),
           ],
           GuideStep.setup => <Widget>[
             _DiagramLabel(
               left: 159,
               top: 241,
-              label: '5–6 ft',
+              label: context.l10n.measureGuideHeightRange,
               color: colors.text2,
             ),
           ],
@@ -155,11 +212,14 @@ class _DiagramChip extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    return Positioned(
-      left: left,
+    return PositionedDirectional(
+      start: left,
       top: top,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s12,
+          vertical: AppSpaceTokens.s6,
+        ),
         decoration: BoxDecoration(
           color: colors.bg,
           border: Border.all(color: colors.border),
@@ -194,8 +254,8 @@ class _DiagramLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typography = Theme.of(context).extension<AppTypography>()!;
-    return Positioned(
-      left: left,
+    return PositionedDirectional(
+      start: left,
       top: top,
       child: Text(
         label,

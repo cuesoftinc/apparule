@@ -8,7 +8,9 @@ import type { Notification } from "@/models";
 import { baseAccount } from "./settings-test-utils";
 
 const list = vi.fn();
-const markRead = vi.fn((_ids?: string[]) => Promise.resolve());
+const markRead = vi.fn<(ids?: string[]) => Promise<void>>(() =>
+  Promise.resolve(),
+);
 vi.mock("@/models/repositories/notifications-repo", () => ({
   notificationsRepo: {
     list: () => list(),

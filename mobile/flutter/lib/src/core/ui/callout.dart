@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -141,7 +142,10 @@ class AppTurntable extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: OvalBorder(
-            side: BorderSide(color: colors.lineStrong, width: 2),
+            side: BorderSide(
+              color: colors.lineStrong,
+              width: AppSpaceTokens.s2,
+            ),
           ),
         ),
       ),

@@ -17,6 +17,7 @@ const ACTIONS: ModerationAction[] = [
   "hide_post",
   "hide_story",
   "hide_event",
+  "hide_review",
   "cut_live",
   "pause_ad",
   "restrict_messaging",

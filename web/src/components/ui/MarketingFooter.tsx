@@ -5,9 +5,12 @@
 // pages.md A10's privacy/terms/clause links live in the Legal column now.
 import clsx from "clsx";
 import { ShieldCheck } from "lucide-react";
+import { TRY_CLOUD_HREF } from "@/lib/cloud";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import { BrandWordmark } from "./BrandWordmark";
 import { LanguageSelect } from "./LanguageSelect";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface FooterColumn {
   heading: string;
@@ -17,48 +20,48 @@ export interface FooterColumn {
 // Canonical link set — URLs are the ratified, verified-200 targets.
 const DEFAULT_COLUMNS: FooterColumn[] = [
   {
-    heading: "Product",
+    heading: N_("Product"),
     links: [
-      { label: "Features", href: "/#product" },
-      { label: "Try Cloud", href: "/signin" },
-      { label: "Self Host", href: "/#self-host" },
-      { label: "For designers", href: "/#designers" },
+      { label: N_("Features"), href: "/#product" },
+      { label: N_("Try Cloud"), href: TRY_CLOUD_HREF },
+      { label: N_("Self Host"), href: "/#self-host" },
+      { label: N_("For designers"), href: "/#designers" },
     ],
   },
   {
-    heading: "Docs",
+    heading: N_("Docs"),
     links: [
-      { label: "Docs", href: "https://cuesoft.gitbook.io/apparule" },
+      { label: N_("Docs"), href: "https://cuesoft.gitbook.io/apparule" },
       {
-        label: "Quickstart",
+        label: N_("Quickstart"),
         href: "https://cuesoft.gitbook.io/apparule/setup",
       },
       // In-product Scalar reference (F0-8) — renders docs/api/openapi.yaml.
-      { label: "API reference", href: "/docs/api" },
+      { label: N_("API reference"), href: "/docs/api" },
       {
-        label: "Self-host guide",
+        label: N_("Self-host guide"),
         href: "https://cuesoft.gitbook.io/apparule/system/deployment",
       },
     ],
   },
   {
-    heading: "Community",
+    heading: N_("Community"),
     links: [
       { label: "GitHub", href: "https://github.com/cuesoftinc/apparule" },
       { label: "Discord", href: "https://discord.gg/CDfZxxrxbb" },
       {
-        label: "Roadmap",
+        label: N_("Roadmap"),
         href: "https://cuesoft.gitbook.io/apparule/product/roadmap",
       },
       { label: "CueLABS™", href: "https://cuelabs.cuesoft.io" },
     ],
   },
   {
-    heading: "Legal",
+    heading: N_("Legal"),
     links: [
-      { label: "Privacy", href: PRIVACY_NOTICE_URL },
-      { label: "Terms", href: TERMS_URL },
-      { label: "Status", href: "https://status.cuesoft.io" },
+      { label: N_("Privacy"), href: PRIVACY_NOTICE_URL },
+      { label: N_("Terms"), href: TERMS_URL },
+      { label: N_("Status"), href: "https://status.cuesoft.io" },
     ],
   },
 ];
@@ -72,6 +75,7 @@ export function MarketingFooter({
   columns = DEFAULT_COLUMNS,
   className,
 }: MarketingFooterProps) {
+  const t = useT();
   return (
     <footer className={clsx("border-t border-border px-6 py-12", className)}>
       {/* Canonical 1080 content column (design.md container canon) —
@@ -80,7 +84,9 @@ export function MarketingFooter({
         <div className="col-span-2 md:col-span-1">
           <BrandWordmark className="block h-7 w-auto" />
           <p className="mt-2 text-caption text-text-2">
-            AI body measurement and made-to-measure fashion — open-source.
+            {t(
+              "AI body measurement and made-to-measure fashion — open-source.",
+            )}
           </p>
         </div>
         {columns.map((column) => (
@@ -118,18 +124,18 @@ export function MarketingFooter({
             rel="noreferrer"
             className="hover:text-text"
           >
-            Cuesoft Inc.
+            {t("Cuesoft Inc.")}
           </a>{" "}
-          2026. Apparule™ is a Product of{" "}
+          {t("2026. Apparule™ is a Product of")}{" "}
           <a
             href="https://cuesoft.io"
             target="_blank"
             rel="noreferrer"
             className="hover:text-text"
           >
-            Cuesoft Inc.
+            {t("Cuesoft Inc.")}
           </a>{" "}
-          All Rights Reserved.
+          {t("All Rights Reserved.")}
         </span>
         <div
           data-testid="legal-bar-utilities"
@@ -142,7 +148,8 @@ export function MarketingFooter({
             className="flex items-center gap-1 hover:text-text"
           >
             <ShieldCheck size={14} aria-hidden />
-            Security policy
+
+            {t("Security policy")}
           </a>
           <LanguageSelect />
         </div>

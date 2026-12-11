@@ -41,6 +41,7 @@ node and `/llms.txt` link names, and apparule.com refuses every crawler in
 | `apparule-api-segmentation`                               | Cloud Run service                                         | `cuesoft/apparule-api-segmentation` | Python, MediaPipe. Kafka only; reached only by settle calls                                                                                               |
 | `apparule-api-commerce`                                   | Cloud Run service                                         | `cuesoft/apparule-api-commerce`     | Python. Paystack, FCM, Brevo. Kafka only                                                                                                                  |
 | `apparule-api-moderation`                                 | Cloud Run service                                         | `cuesoft/apparule-api-moderation`   | Python. The upload gate (docs/flows/upload-gate.md). No Kafka, no database; called only by uploads. Refuses to start without a classifier                 |
+| `apparule-api-realtime` | Cloud Run service (flag `realtime`) | `cuesoft/apparule-api-realtime` | Node WebSocket gateway on 8086 (`/v1/socket`, `/health`, `/ready`). No database; reads Redis pub/sub. See §6.2 |
 | `apparule-{captures,orders,payments,reconcile,retention}` | Cloud Scheduler jobs                                      | n/a                                 | `POST /internal/jobs/<name>` on `apparule-api-common` with an OIDC token; created paused until the handlers are deployed                                  |
 | Postgres, Valkey                                          | a managed Postgres instance and a managed Valkey instance | n/a                                 | database `apparule`; keys `apparule:*`                                                                                                                    |
 | Kafka                                                     | a shared managed Kafka service                            | n/a                                 | shared with the sibling products (X-11); SASL user `apparule` with topic ACLs                                                                             |
@@ -94,8 +95,8 @@ Google sign-in only (X-1). `common` runs the OAuth flow itself (flows/auth.md
 4. For the Flutter app: sign-in uses the same API flow, so no Firebase
    config is needed for it; set the flavor's `API_URL` to the same host
    as the redirect URI in step 1 (the sign-in state cookie must reach the
-   callback). `flutterfire configure` per flavor (needs `firebase login`)
-   is only for push.
+   callback). Push needs the flavor's Firebase project values, not
+   `flutterfire configure` output (§9.3 steps 1 to 3).
 
 `common` needs no service-account JSON for sign-in.
 
@@ -294,7 +295,10 @@ make ticketkey KEY_ID=2026-10
 | `MODERATION_TIMEOUT_MS`, `MODERATION_VIDEO_TIMEOUT_MS`, `REVIEW_RETENTION_HOURS`                                                                                                                                      |                        | ✓       |              |               |
 | `VIDEO_UPLOADS_ENABLED` (`false` turns clips off; unset is on; the same value on both)                                                                                                                                | ✓                      | ✓       |              |               |
 | `TRANSCODER` (`ffmpeg` or `gcp`; empty means api/media is not deployed), `LIVE_PROVIDER` (`mediamtx` or `gcp`; empty means no live provider)                                                                          | ✓                      |         |              |               |
+| `WAKE_TRYON_URL` (the api/tryon service URL, which sleeps between requests and is woken by `POST /internal/settle` after common publishes a try on request) | ✓ | | | |
 | `REALTIME_URL` (the api/realtime wss URL; empty means no sockets)                                                                                                                                                     | ✓                      |         |              |               |
+| `TRYON_URL` (the api/tryon service URL, which answers `POST /v1/fit` by starting the body job; empty means 3D Try On fitting is off)                                                                                                                                            | ✓                      |         |              |               |
+| `TRYON_RENDER` (`on` turns the photo-realistic Try On and the Measure portrait on; the api/tryon worker needs `TRYON_RENDER_PROVIDER` `fashn` and `FASHN_API_KEY`, per-day, per-post and per-portrait limits in `TRYON_RENDERS_PER_DAY`, `TRYON_RENDERS_PER_POST_HOUR`, `TRYON_RENDERS_PER_PORTRAIT_HOUR`) | ✓ | | | |
 | `PROMOTION_PURCHASE_STORES` (comma list of `app_store`, `play`: the store builds that may buy promotion; empty means only the web sells it)                                                                           | ✓                      |         |              |               |
 | `INTERNAL_INVOKERS` (`apparule-common@<project-id>.iam.gserviceaccount.com`)                                                                                                                                          |                        |         | ✓            | ✓             |
 | `KAFKA_BROKERS`, `KAFKA_SSL_CA`                                                                                                                                                                                       | ✓                      | ✓       | ✓            | ✓             |
@@ -313,13 +317,13 @@ make ticketkey KEY_ID=2026-10
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (a web build setting, public, inlined at build time)                                                                                                                                 | web app                |         |              |               |
 | `CORS_ORIGINS` (the website origin)                                                                                                                                                                                   | ✓                      | ✓       |              |               |
 | `WAKE_COMMON_URL` (the common URL; segmentation settles common after each capture result)                                                                                                                             |                        | ✓       | ✓            |               |
-| `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`                                                                                                                                                                          | ✓                      |         |              |               |
+| `WAKE_SEGMENTATION_URL`, `WAKE_COMMERCE_URL`, `WAKE_MEDIA_URL`                                                                                                                                                                          | ✓                      |         |              |               |
 | `MEASURE_METHOD` (`mediapipe_2d_v2` by default, or `anny_fit_v1`, which needs the image built with `WITH_ANNY=true`)                                                                                                  |                        |         | ✓            |               |
 | `MODEL_THREADS` (torch threads for the Anny fit: the service's vCPUs; unset leaves torch one per core it sees)                                                                                                        |                        |         | ✓            |               |
 
 #### Capabilities: which switch turns which part on
 
-`GET /api/v1/capabilities` (public, `Cache-Control: public, max-age=60`) answers `{uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion}` as booleans, derived from the settings below when common starts and never from a client, except that a store build's `X-Apparule-Store` header can turn `buy_promotion` off. A part that is off answers `503 capability_unavailable` with `details.capability` naming it, so a client hides its entry point (the capture entry included: the app's capture route and the web's Upload Two Photos option are gated on `uploads_images`, and tape entry stays) and a stale one fails with a typed error instead of a hang or a 500. A deployment that leaves api/moderation, api/media and a live provider out (the staging ship's step 1) sets none of them and everything else works: sign-in, manual measurements, the vault, orders, the feed, messaging, events and fashion weeks. Captures need the gate, since their two photos pass its safety check.
+`GET /api/v1/capabilities` (public, `Cache-Control: public, max-age=60`) answers `{uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views, try_on_3d}` as booleans, derived from the settings below when common starts and never from a client, except that a store build's `X-Apparule-Store` header can turn `buy_promotion` off. A part that is off answers `503 capability_unavailable` with `details.capability` naming it, so a client hides its entry point (the capture entry included: the app's capture route and the web's Upload Two Photos option are gated on `uploads_images`, and tape entry stays) and a stale one fails with a typed error instead of a hang or a 500. A deployment that leaves api/moderation, api/media and a live provider out (the staging ship's step 1) sets none of them and everything else works: sign-in, manual measurements, the vault, orders, the feed, messaging, events and fashion weeks. Captures need the gate, since their two photos pass its safety check.
 
 | Capability       | On when                                                                                                                          | Set on                              | Off means                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -329,6 +333,8 @@ make ticketkey KEY_ID=2026-10
 | `live`           | `LIVE_PROVIDER` is set                                                                                                           | common                              | `POST /live`, `/live/{id}/ingest` and `/live/{id}/start` answer `503 capability_unavailable` (`live`); reads and events are unaffected                                                                                                                                                                                                                                                                                            |
 | `ads_media`      | `MODERATION_URL` is set                                                                                                          | common and uploads                  | an ad creative ticket or upload answers `503 capability_unavailable` (`ads_media`); an ad submit already answered `503 moderation_unavailable` without the policy                                                                                                                                                                                                                                                                 |
 | `realtime`       | `REALTIME_URL` is set                                                                                                            | common                              | `POST /realtime/ticket` answers `503 realtime_unavailable` (unchanged); apps poll                                                                                                                                                                                                                                                                                                                                                 |
+| `try_on_render`  | `TRYON_RENDER` is `on`                                                                                                           | common                              | `POST /posts/{id}/try-on/render` and `POST /me/measure/portrait` answer `503 capability_unavailable` (`try_on_render`); the apps keep the 3D views |
+| `try_on_3d`      | `TRYON_URL` is set                                                                                                               | common                              | `POST /posts/{id}/try-on/fit` answers `503 capability_unavailable` (`try_on_3d`); posts are still converted to 3D, so a look's `garment_3d` and `try_on_ready` read as usual |
 | `buy_promotion`  | `ads_media`, and for a store build (`X-Apparule-Store: app_store` or `play`) that store is listed in `PROMOTION_PURCHASE_STORES` | common                              | the app hides Boost Post, Boost Reel, New Campaign, Edit Ad, Pay, Add Budget, Pause, Resume, End and Receipts, shows the Ads row only to a designer with a campaign and then status and results only, and reads notifications without "Pay to start it"; the web is a browser and keeps buying. Empty (the default) sells promotion only on the web: both stores require their own billing for a digital feature bought in an app |
 
 Compose sets `TRANSCODER=ffmpeg`, `LIVE_PROVIDER=mediamtx` and `VIDEO_UPLOADS_ENABLED=true` for its own stack, and the chart leaves `TRANSCODER` and `LIVE_PROVIDER` unset (it deploys neither) with clips on only under `values-video-sandbox.yaml`. Turning a part on later is a settings change on the services in the table, then a restart; common and uploads must carry the same `MODERATION_URL` and `VIDEO_UPLOADS_ENABLED`.
@@ -446,18 +452,18 @@ Never set in cloud: `STORAGE_ENDPOINT` and the `STORAGE_*_KEY`s (those are
 for self-host).
 
 **Paystack:** in the dashboard, set the webhook URL to
-`https://apparule-api-common-<project-number>.us-central1.run.app/webhooks/payments`, and use test keys until
+`https://staging-api.apparule.com/webhooks/payments` (production: `https://api.apparule.com/webhooks/payments`), and use test keys until
 the money flow has run end to end on the sandbox.
 
 **Website (App Hosting, `web/`):**
 
-| Variable                | Available at | Value                                                                |
-| ----------------------- | ------------ | -------------------------------------------------------------------- |
-| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                         |
-| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com    |
-| `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own |
-| `API_URL`               | runtime      | the common URL (`https://…run.app`)                                  |
-| `UPLOADS_URL`           | runtime      | the uploads URL                                                      |
+| Variable                | Available at | Value                                                                          |
+| ----------------------- | ------------ | ------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                                   |
+| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com              |
+| `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own           |
+| `API_URL`               | runtime      | the API host: `https://staging-api.apparule.com` or `https://api.apparule.com` |
+| `UPLOADS_URL`           | runtime      | the uploads URL                                                                |
 
 `web/apphosting.yaml` caps `runConfig.maxInstances` at 20 and keeps `minInstances` at 0: without it App Hosting asks Cloud Run
 for 100 instances, which Cloud Run refuses (it admits at most 20 vCPU per service in the region), and a rollout
@@ -472,6 +478,26 @@ three refusals in one day send three alerts. A second error for a revision alrea
 sees logs only while the export job runs, so a refusal from Friday 20:00Z to about Saturday 08:00Z is missed,
 and a failed build is not covered. Applied before the capped rollout, it alerts at once for each refusal of the
 last 2 days.
+
+### 6.2 api/realtime (WebSocket gateway)
+
+Declared in the stack behind the `realtime` flag; staging deploys it only once the stack has created the service
+(`deploy-if-exists.sh`), and production requires it (`REQUIRE_DECLARED`). Port 8086, request timeout 3600 s (the app reconnects with a new ticket before 55 minutes), `maxInstances` 2,
+512 Mi, session affinity on. It scales on connections, so a connection cap per instance (`MAX_CONNECTIONS`, default 1000) answers 503 and the app polls.
+
+| Variable | Where | Meaning |
+| --- | --- | --- |
+| `WS_TICKET_PUBLIC_KEYS` | realtime | the same `kid:<base64url key>` list as `UPLOAD_TICKET_PUBLIC_KEYS` (the `ws1` ticket is signed with the upload key) |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_TLS`, `REDIS_KEY_PREFIX` | realtime | the same Redis and prefix (`apparule`) as common; also holds each ticket's single-use mark for its life |
+| `ALLOWED_ORIGINS` | realtime | the web origins that may open a socket (a request with no Origin, the app, passes on its ticket alone) |
+| `COMMON_URL` | realtime | common's `run.app` URL; empty turns typing off |
+| `REALTIME_URL` | common | the public `wss://<realtime run.app>/v1/socket`; empty means no sockets |
+| `REALTIME_INVOKER` | common | `apparule-realtime@<project-id>.iam.gserviceaccount.com`, the only caller of `POST /internal/realtime/audience` and `/live-access` (never in `SETTLE_INVOKERS`) |
+
+Checks: `GET /health` is liveness, `GET /ready` is 200 only while Redis answers. A socket is refused with 401 (ticket missing, forged, expired or already used),
+403 (origin), 503 (Redis cannot mark the ticket used, the instance is full or stopping). Limits: frames of at most 1024 bytes, 4 frames a second, 5 sockets
+per account (the oldest gets `goodbye: replaced`), 5 live rooms per socket. If Redis or realtime is down messages and live comments still save and the apps poll.
+A socket joins a live room only after common's `live-access` check (the room's own gate, answered for the account: allowed and whether hearts are allowed), trusts a yes for 5 seconds, and asks again every `ROOM_RECHECK_SECONDS` (45) and whenever common publishes a `rooms.recheck` ping (a block); a room no longer allowed is dropped without closing the socket; without `COMMON_URL` no room opens and typing is off, so the apps poll. Local: `docker compose up realtime` runs in that mode.
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
@@ -488,6 +514,7 @@ repository `cuesoft` that the deploy account may write to: each release copies i
 | `apparule-api-moderation`   | service | `apparule-moderation`   | 8084 | **1**–2   | 2 / 2 GiB, startup probe ≥ 60 s                | request-based  | all · **authenticated only** (invoker: `apparule-uploads`)                                                          |
 
 Every service has the URL `https://<service>-<project-number>.us-central1.run.app`.
+`apparule-api-common` also answers on `https://staging-api.apparule.com` (staging) and `https://api.apparule.com` (production), the hosts the Stripe webhooks and the mobile app call; they are Cloud Run domain mappings and Cloudflare records in `cuesoft-iac`, DNS only so `TRUSTED_PROXY_HOPS=1` still reads the caller. Internal audiences and `WAKE_*` stay on the `run.app` URLs.
 Cloud Scheduler POSTs `/internal/jobs/<name>` on `apparule-api-common` for
 `captures`, `orders`, `reconcile` and `retention` (`17 3 * * *`), with an OIDC
 token from `scheduler-invoker` whose audience is the common URL; the jobs are
@@ -538,6 +565,10 @@ On `cuesoftinc/apparule`:
    `admin/ci`.
 3. The WIF provider trusts this repository, and `apparule-deploy` grants it
    `roles/iam.workloadIdentityUser`.
+   **Environment secret `SMOKE_SESSION_TOKEN`** (Sandbox): a session token for a seeded
+   sandbox account, for the post-deploy smoke journey (one capture, one feed read). Until it
+   exists the journey is reported as not run, never as passed; the token is minted by the
+   test-only session command of #430, which does not exist yet.
 4. **Environment `Production`** (made by the cuesoft-iac apparule stack, project `apparule-website`) with the same four
    variables plus `FIREBASE_APPHOSTING_BACKEND_ID` (`apparule-website`) and `FIREBASE_PROJECT_ID` (`apparule-website`);
    its deployment policies allow only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`. The deployer
@@ -569,7 +600,10 @@ registry or cloud sign-in comes before the gate:
    (`assert-production-target.sh`).
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
    requires `api/` unchanged between that commit and the tag, and downloads that run's `staging-digests`: the digests
-   its services ran, for that commit (`production-release-images.sh`). Nothing is rebuilt. It refuses when `api/` changed
+   its services ran, for that commit (`production-release-images.sh`), plus the image it built for any service staging does
+   not run (media today; the record's `unstaged=` line). Every service is required: a record without one refuses the
+   release, and the deploy fails a service that exists with no digest or that the stack does not declare
+   (`deploy-if-exists.sh`, `REQUIRE_DECLARED`), so nothing is skipped silently. Nothing is rebuilt. It refuses when `api/` changed
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
    it never falls back to an older run. Then, signed in to Docker Hub, it refuses when a tag staging deployed
    (`cuesoft/apparule-api-<svc>:<sha12>`) now resolves to another digest (`confirm-staging-digests.sh`).
@@ -579,7 +613,7 @@ registry or cloud sign-in comes before the gate:
    deployer may act as the account the backend runs as (`iam.serviceAccounts.actAs`, tested on that account through
    `serviceAccounts.testIamPermissions`) (`app-hosting-release.sh preflight`), so a release that could not roll the web
    out stops before the first service.
-4. **Copy.** Copies the five digests into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
+4. **Copy.** Copies every digest into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
    `vX.Y.Z-<digest12>` and proves the registry serves them. The registry keeps every `v` tag, so each release stays
    restorable.
 5. **Deploy.** `gcloud run services update --image <registry>@<digest>` with `DD_VERSION=vX.Y.Z`, retried only on CPU
@@ -678,6 +712,85 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
    switch stays as it is.
 4. Resuming the sweeps (`paused: false`) is an IaC change in the stack, applied after step 2.
 
+### 9.3 Mobile push and proving pushes and money emails (sandbox)
+
+Prepared only: nothing below has been run, and nothing sends a real push or email until the owner runs it.
+
+Owner steps before the app can receive a push (the code reads only public values):
+
+1. **Firebase console, project that owns the apps**: register an iOS app and an Android app with bundle id and package `io.cuesoft.apparule` (one project per flavor). Copy the web API key, project id, sender id and the two app ids.
+2. **Doppler `apparule-mobile` (configs `stg` and `prd`)**: set `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID` (cuesoft-iac writes the project; `make mobile-store-env` reads each key by name, docs/mobile-release.md). A build with any of them missing has push off.
+3. **iOS**: Apple Developer, Keys, create an APNs authentication key (`.p8`), upload it with its key id and team id `NRV8VYHXC8` in the Firebase console, Project settings, Cloud Messaging. Push Notifications must also be on the App ID in the Apple Developer account; `Runner.entitlements` carries `aps-environment` and the archive step fails without it (the Background Modes entry `remote-notification` is already in `Info.plist`). Test on a real iPhone: the simulator has no APNs token.
+4. **Android**: nothing else; `POST_NOTIFICATIONS` is declared and the app asks on first sign-in (Android 13 and later).
+5. Commerce already holds `roles/firebasecloudmessaging.admin` (§5) and `GOOGLE_CLOUD_PROJECT` (§6); it must name the Firebase project of step 1.
+
+Proof that commerce sends (ticket "Prove pushes and money emails on sandbox"; paste the evidence under each step when run):
+
+1. Settings: `GOOGLE_CLOUD_PROJECT` and `BREVO_API_KEY`, `BREVO_FROM_EMAIL`, `BREVO_FROM_NAME` set on `apparule-api-commerce` in Doppler `apparule/stg`, then the service redeployed.
+2. Read the start log in Cloud Logging, service `apparule-api-commerce`: the `starting` line must show `push=true` and `email=true` (it shows `false` while a setting is blank).
+3. Push: sign in on a phone with a build carrying the Firebase values (a `stg` build installed from the integration commit) as a test account; confirm the token reached the account (`POST /me/devices` returned 204 in the API logs). Place one request, quote it from a second test account, and read the `notification delivered` log (`kind=quote`) plus the banner on the phone; tap it and confirm C8 opens. Send nothing to a seed account: the seed's addresses are reserved and skipped.
+4. Money email: complete one test payout on the sandbox Stripe account, then read the `notification delivered` log (`kind=payout`) and the message in the Brevo log (Transactional, Logs) for the test inbox; Brevo shows delivered, not only accepted. The email goes only to an address the owner controls; reserved `.test` addresses are dropped on purpose (`email not sent: reserved address`).
+5. Record in this section: date, commit, the `push=true email=true` log line, the phone banner time, the Brevo message id. Remove the test requests and the test device token (sign out drops it) the same turn.
+
+### 9.4 The live journeys on the sandbox
+
+§9 steps 6 and 7 are two journeys, run by a person (or an agent that holds a signed-in browser) on the live sandbox site
+(apparule.cuesoft.io) with real accounts of the owner's, one customer and one designer. Nothing in this section has been
+run yet; each row of the results table stays "not run" until its step is, and a step that fails is written as the failure
+with the request id, never skipped. Test data is deleted at the end (Live systems: delete smoke-test records the same turn).
+
+Journey A, the customer (step 6, first half), on the site:
+
+1. Sign in with Google (a second run: the emailed code). Read `auth` lines for the account in Cloud Logging.
+2. Accept the terms and consent to photo processing; choose a measurement template.
+3. Capture with a retake: upload a front and a side photograph, one too small for its pose (`low_resolution`), read the
+   guidance, retake only that pose, then continue to results. Follow the trail by session id (`jsonPayload.step`):
+   `capture.uploaded`, `settle`, `outbox`, `capture.ready`, `capture.measured`.
+4. Save the result; it is in the vault.
+
+Journey B, the commission, with a designer account (a Paystack bank set up first) and a second customer account:
+
+5. The designer posts a look priced low in a currency the Paystack account takes. The customer finds it in the feed.
+6. The customer requests it with the saved measurements; the designer quotes.
+7. The customer pays the quote with a real card for the smallest amount the quote allows. Read `charge_settled` in
+   common's logs and the transaction in the Paystack dashboard (status success, one transaction).
+8. The designer ships; the customer confirms delivery; read `payout_released` and the payout in Paystack.
+9. Refund the payment afterwards, the way order-lifecycle.md §3 refunds (or from the Paystack dashboard; write down
+   which), and read it back as a refund in Paystack and on the order. The payout of step 8 is a real transfer: use a
+   designer account whose bank account is the owner's, so the money comes back.
+
+The scale-to-zero check (§9 step 7): leave the site and the apps alone for 20 minutes, then read every service's
+instance count in the Cloud Run console (0 of each, `apparule-api-moderation` excepted: its minimum is 1, §7), then
+capture again and note that it worked, and the time it took.
+
+Results (date, who ran it, the commit or revision, and the evidence: a log line, a Paystack reference, a screenshot
+path):
+
+| Step                                           | Result  | Evidence |
+| ---------------------------------------------- | ------- | -------- |
+| 1 Google sign-in, then the emailed code        | not run |          |
+| 2 Consent and template                         | not run |          |
+| 3 Capture, one retake, results                 | not run |          |
+| 4 Save                                         | not run |          |
+| 5 Post and feed                                | not run |          |
+| 6 Request and quote                            | not run |          |
+| 7 Live payment (small)                         | not run |          |
+| 8 Ship, confirm, payout                        | not run |          |
+| 9 Refund read back                             | not run |          |
+| Scale to zero after 20 minutes, capture again  | not run |          |
+
+Which acceptance boxes this run can prove. A box is ticked in its flow file only with the evidence above, and the rest
+stay open (the line numbers the issue names have moved: these are the current ones):
+
+| Box                                                                                                  | One live run proves it when                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flows/request.md:114` exactly one request under retry, one charge under double-tap                  | step 6 is sent twice with one `Idempotency-Key` (one request) and step 7's pay button is pressed twice (one Paystack transaction)             |
+| `flows/vault.md:160` a duplicate session is impossible under retry                                   | step 3's session create is sent twice with one `Idempotency-Key` and answers the same session                                                |
+| `flows/vault.md:156` full two-pose capture to save, Flutter and the two-file web path                | step 3 and 4 on the site prove the web half only; the box stays open until the same is read on a phone                                       |
+| `flows/vault.md:158` each QC code has its guidance; a pose-2 failure keeps pose 1                    | one code (`low_resolution`) and a pose-1 retake are read here; the box stays open until every code has been seen                              |
+| `flows/vault.md:161` unsaved sessions purge at 24 h                                                  | a capture left unsaved in step 3 is gone the next day (read `GET /me/sessions`), a separate check                                            |
+| `flows/request.md:113, 115, 116, 117` and `flows/vault.md:162, 163`                                  | not provable by this journey (app kill, an invalid webhook signature, purge after a terminal state, schedules over days, corrections, height) |
+
 ## 10. Day-2
 
 | Task                                | How                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -687,18 +800,37 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
 | Rotate the ticket key               | Generate a new pair with a new kid; **add** its public key to `UPLOAD_TICKET_PUBLIC_KEYS` (comma-separated) and deploy uploads; switch `UPLOAD_TICKET_PRIVATE_KEY` and deploy common; after 5 minutes, drop the old public key                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Check migrations before the sandbox | `make sandbox-migrate-preflight` (read-only) prints applied against pending and exits 3 when an applied migration's file differs from `DEPLOYED_REF` (default `origin/main`; pass the commit the sandbox last ran). Migrations are forward-only and the runner records the file name only, never a checksum. Before applying, confirm the Aiven Backups tab shows a recent daily backup. While the database holds no real accounts, roll back with `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` and let the previous image re-run its migrations; once real accounts exist, restore from backup or ship a forward fix                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Run migrations alone                | `make jobs JOB=migrate` by hand (common also runs them on start); the HTTP sweeps exclude it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Grant or revoke staff                | `cd api/common && go run ./cmd/jobs staff grant <email>` (or `revoke`) against the environment's database (`doppler run -c <config> --`); it sets `account.is_staff` for the account with that email, any case, and takes effect on its next request. The account must have signed in once; an unknown email and a review account are refused. Prints whether the flag changed |
 | A capture stuck in "processing"     | The `captures` sweep re-sends it after 60 s and fails it with `pipeline_busy` after 180 s (it runs at `*/15` on staging, so allow up to 15 minutes); a result that lands after that still reaches the session, and the phone reads it when the person presses Continue. A cold `segmentation` measures what is waiting before it opens its port and logs `drained at start` (with `caught_up` and `ms`). Read the `settle` lines on `apparule-api-common`: `settle dispatched` (information) means the request was sent and the target is still working on it (a cold start); `settle failed` (warning) means it was not sent or was refused, so read its `error`; `settling again what no settle has confirmed` is a pass repeating one; `published rows still unhandled` (warning, with `target`, `rows`, `oldest_s`, `events`) means rows published over 10 minutes ago are still not confirmed by a settle, so read that target's logs (`kafka network still unreachable` at its startup means Direct VPC egress never reached Kafka) |
 | Kafka powered off (idle)            | a sibling product's reaper powers it back on; uploads answer 503 meanwhile and overdue captures are re-sent from Postgres. Nothing is lost from Postgres                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| A money outcome needs a human       | `payments.outcome` rows of kind `mismatch`, `charge_rejected`, `payout_failed` or `refund_failed` are logged at error level (`money needs attention`) and kept in `payment_outcome` with `resolved_at` empty; resolve in Paystack, then set `resolved_at`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| A money outcome needs a human       | `payments.outcome` rows of kind `mismatch`, `charge_rejected`, `payout_failed` or `refund_failed` are logged at error level (`money needs attention`) and kept in `payment_outcome` with `resolved_at` empty; staff read them at `GET /api/v1/moderation/money` (the Money tab of the admin area), settle the money in Paystack, then close each with `POST /api/v1/moderation/money/{id}/resolve` and a note                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | First deploy of the outbox lease    | The previous revision's publisher ignores `lease_until`, so while both revisions run it can send a batch the new one is sending: users may see one repeated message, never a lost one. Consumers dedupe by key and the notifier by `notification_id`. Keep `maxScale` 1 and let the old revision drain (traffic moves at once; its instance ends within minutes)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| A designer's payouts are not on | Read `GET /designer/payout-account` for `connect {state, due[]}`; `needs_info` lists what Stripe still asks, which the designer finishes from the studio payouts screen (Set up payouts, or Open Stripe dashboard once onboarding is done). The state follows `account.updated` webhooks on `<common URL>/webhooks/payments`; confirm the endpoint receives `account.updated` and that `STRIPE_CONNECT_RECIPIENT_AGREEMENT=true` is set in production. A country outside the list in `internal/payroute/payroute.go` has no payout route |
+| A deleted designer's Stripe account | The retention sweep closes it before purging (deleted, rejected, or let go when it holds funds). A sweep that ends `accounts wait on their Stripe account closing` could not reach Stripe: read the `stripe account close before purge failed` error, fix it, and the next run retries. Nothing is closed by hand in the Stripe dashboard (the Stripe account is shared with Cueprise) |
 | Resolve a dispute                   | A staff account calls `POST /api/v1/moderation/requests/{id}/resolve` with `delivered` or `refunded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Store review sign-in                | See §10.1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Provision a cloud instance          | See §10.2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ### 10.1 Store review sign-in
 
 - On: set `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE` (six digits) in Doppler `apparule/stg` (later `prd`); the Doppler
   Sync run of cuesoft-iac rolls them onto `apparule-api-common`, which logs `auth.review_signin.enabled` at start; then run
   `make seed-sandbox CONFIRM=sandbox` (§9.1).
+- Production has no seed, so its review account comes from `make review-account-production` (the plan) and
+  `make review-account-production CONFIRM=production` (the write), run from a workstation with Doppler `apparule/prd`
+  (it needs no Google credentials and writes no object). It makes the one account App Review signs in with and nothing
+  else: `apparule.guest` ("Apparule Guest") at `REVIEW_SIGNIN_EMAIL`, marked `account.review_account`, an adult designer
+  with no payout details. It writes no seed designer, post, look, order, follow, chat, measurement or photograph and no
+  other account; the review content the sandbox load adds (§9.1) is left out, so the designer has no looks. The guard
+  accepts only the production database (the `apparule-db-apparule-website` Aiven host, role and database `apparule`, TLS)
+  from Doppler `apparule/prd`, refuses inside a service or CI, and a write needs `CONFIRM=production`. Without it the target
+  plans: it reads the database read-only and prints `create`, `present` or the blockers. It refuses, writing nothing, when
+  another account holds the address or the username `apparule.guest`, or the review account has another address; a rerun
+  changes nothing. It prints neither the address nor the code. Afterwards it reads the account back through the principal
+  loader the API uses; to prove the sign-in, request a code for the address and verify with the fixed code against
+  `https://api.apparule.com` (a plain request passes while the human-proof modes of §3.4 are not `enforce`; under `enforce`
+  use the store build), and read the `auth.review_signin.signed_in` line in Cloud Logging
+  (`jsonPayload.Attributes.event`, project `apparule-website`). A `refused` line with `reason` `no_account` means this has not run.
 - The settings stay set while an app is in review on either store. Play may check App access again at any time and Apple
   reviews every update, so delete both only when neither store will review the app again; change the code after each
   review round and give the new one to both stores.
@@ -714,12 +846,129 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
 
   A reviewer types a wrong code a few times at most; more than 10 in an hour is someone guessing. Read the lines'
   `reason` and, on `auth.review_signin.request_refused`, the `source`; then change the code. Logs reach Datadog on the
-  export schedule, so read the same lines in Cloud Logging (`jsonPayload.event`) when Datadog has not caught up.
+  export schedule, so read the same lines in Cloud Logging (`jsonPayload.Attributes.event`) when Datadog has not caught up.
+
+### 10.2 Provisioning a cloud instance request
+
+A person asks for a hosted instance on the Apparule Cloud page (`/dashboard/cloud`, reached from Try Cloud after sign-in).
+The request waits in a queue until staff provision the instance by hand (A-5, `docs/prd.md` §8.2); nothing is created
+automatically.
+
+- **Who reviews:** any staff account (`account.is_staff`), in the queue at `/dashboard/admin/instance-requests` (linked from
+  Moderation). The API is `GET /api/v1/moderation/instance-requests` (`?status=` filters; open requests come first, oldest
+  first) and `POST /api/v1/moderation/instance-requests/{id}/status`. A non-staff caller gets `403 forbidden`. Review the
+  queue at least once a working day; the page shows how long each request has waited.
+- **Statuses and moves:** `queued` moves to `provisioning`, `rejected` or `cancelled`; `provisioning` moves to `active`,
+  `rejected` or `cancelled`; `active` moves to `deprovisioned`. The rest are final, and any other move answers
+  `409 invalid_transition`.
+- **Accept and provision:**
+  1. Move the request to `provisioning` (the requester is told).
+  2. Create the instance from the chart: `helm install <release> deploy/helm -n <namespace> -f <values file>`, with the
+     secrets per service named at the top of `deploy/helm/values.yaml` and the instance's own hostnames in `CORS_ORIGINS`
+     and `UPLOADS_URL`. Run `make check-helm` first when the chart changed. Postgres, Kafka, Redis and object storage are
+     not part of the chart: point the release at the instance's own, with a non-superuser database role (superusers bypass
+     row-level security).
+  3. Open the instance's address, check `/ready` answers, and sign in once before telling the requester.
+- **Record the address and status:** move the request to `active` with `instance_url` (a web address starting with `http://`
+  or `https://`) and an optional note; the address is shown to the requester and stays on the request. Turning a request
+  down needs a reason (`rejected` with `note`, at most 500 characters); `cancelled` is for a request withdrawn or
+  duplicated; `deprovisioned` is for an instance taken down after it was active (remove the release with
+  `helm uninstall <release> -n <namespace>` first, and its data stores last).
+- **How the requester is told:** every status change writes a notification of kind `instance_request` (it shows in the
+  activity list and opens `/dashboard/cloud`) and mirrors it by email, with the address when the instance is active and
+  the reason when it was turned down. The requester also reads status, address and note on their Cloud page. If the email
+  does not arrive, the in-app notification is the record; read the notifications outbox rather than re-sending by hand.
+
+### 10.3 Measure cold and warm capture time on the sandbox
+
+The SLO is capture time-to-result, the upload's `202` to `pending_save` or `failed_qc`, p95 at most 15 s
+(`system-design.md` §9.1). §1.1 says only that the first capture after a quiet period takes longer; no figure has been
+measured, so none is recorded here. `scripts/capture-timing.mjs` takes the figure from the client (no server clock is
+read, since Cloud Run log timestamps are batched at flush), and it runs against the sandbox only:
+
+```bash
+# Cold: after 20 minutes with no traffic, with the console showing 0 instances of every service. One capture per quiet period.
+node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" --count 1 --label cold
+# Warm: straight after, 20 captures. The two photographs default to the synthetic golden set; pass --front and --side for a real pair.
+node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" --count 20 --label warm
+```
+
+A cold p95 needs at least 20 cold samples, which is 20 quiet periods of 20 minutes; with fewer, the script's p95 is the
+maximum and says so, and the table records the sample count so nobody reads a maximum as a p95. Read the next three lines
+for each cold run from `apparule-api-segmentation` and `apparule-api-common` in Cloud Logging, to split the time:
+`drained at start` (its `ms` is the consumer joining and catching up), `settle dispatched` against the next `settle` line
+on common, and the container start in the Cloud Run revision's startup log (image pull and model load).
+
+| Date | Run | n | p50 (ms) | p95 (ms) | Max (ms) | Failed | Share of the cold time: start, model load, consumer join | Revision |
+| ---- | --- | - | -------- | -------- | -------- | ------ | -------------------------------------------------------- | -------- |
+|      |     |   |          |          |          |        |                                                          | not run  |
+
+If the cold p95 is over 15 s, the levers in the order they cost least are: the consumer join (`START_DRAIN_SECONDS` in
+`api/segmentation/app/main.py` bounds it; a join that takes seconds shows in `drained at start`), the image size and the
+model load (a smaller image or weights already in the layer), then a warm `segmentation` instance, which
+removes the cold start at a standing cost and so is the owner's call (it breaks "every service scales to zero",
+§1.1). Change one lever, run the cold measurement again, and keep the change only when the number moves. When the gap
+cannot be closed, write it in `system-design.md` §9.1 beside the SLO, with the measured figure.
+
+### 10.4 Load test on the sandbox
+
+`scripts/loadtest-sandbox.js` (k6) drives N signed-in customers through the feed, a capture and a stubbed payment, and
+sizes what `system-design.md` §9.4 only estimates (the infrastructure stack's `maxInstances: 1` is a guess until this
+has run). It is run by hand, from a machine you control, against the sandbox only (it refuses a production host), and
+never from CI. Nothing here has been run yet: the table below stays empty until it has, and no figure goes in without
+its run.
+
+Before a run: the sandbox is deployed (§9), the seed is loaded (§9.1) so the feed has content, and you hold:
+
+- `tokens.json`, a JSON array of bearer tokens of at least N test accounts you made on the sandbox (sign in through the
+  site; the seed's `.test` accounts have no sign-in), each with consent given and a measurement template chosen. The
+  run leaves the sessions and requests it made on them; remove those afterwards (see the end of this section);
+- `DESIGNER_TOKEN` and `POST_ID`: the token of a test designer account (payout details set, so a request is not refused
+  with `post_unavailable`) and the id of one of its posts. The designer quotes every request the customers send;
+- `k6` (https://k6.io/docs/get-started/installation/), and the sandbox's `common` and `uploads` URLs.
+
+```bash
+k6 run -e API=https://<sandbox common> -e UPLOADS=https://<sandbox uploads> -e TOKENS_FILE=tokens.json \
+  -e DESIGNER_TOKEN=... -e POST_ID=... -e VUS=10 -e DURATION=5m scripts/loadtest-sandbox.js
+```
+
+`JOURNEYS=feed,capture,pay` picks the legs (run each alone first, then together); `FRONT` and `SIDE` replace the
+synthetic golden photographs, which exercise the upload and the consumers but can end `failed_qc` on the real model (a
+photograph of a consenting test subject measures a full `pending_save`); `THINK_SECONDS` and `FEED_PAGES` shape the
+user. The pay leg stops at `POST /requests/{id}/pay`: it asks for the hosted checkout and never opens it, so no provider
+is charged and no refund is needed.
+
+Run it at 1, 5, 10, 25 and 50 users for 5 minutes each, after 20 minutes of no traffic (every service at 0 instances),
+and read these while it runs, not afterwards (Cloud Run keeps the metrics, the sandbox database does not keep its
+connection count):
+
+| Figure                         | Where it is read                                                                                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Latency by route               | k6's summary: `http_req_duration` p95 per `name` tag (`GET /feed`, `POST /uploads`, `POST /requests/{id}/pay` …) and `capture_to_result_ms` p95 (the 15 s SLO)                       |
+| 429s                           | k6's `rate_limited_429` by `journey`; a 429 is a rate limit working (`Retry-After` names the wait), so read it with `http_req_failed` and say which limit (capture rate, upload pause, daily quota, requests open) |
+| How each capture ended         | k6's `capture_ended` by `status` (`pending_save`, `failed_qc`, `no_result_in_90s`)                                                                                                |
+| Instance counts                | Cloud Monitoring, `run.googleapis.com/container/instance_count` per service (`apparule-api-common`, `-uploads`, `-segmentation`, `-commerce`), maximum over the run, and `container/max_request_concurrencies`; the console's Metrics tab shows the same |
+| Postgres connections           | Aiven for the sandbox database: the Connections metric, and `SELECT usename, count(*) FROM pg_stat_activity WHERE datname = 'apparule' GROUP BY 1` at the peak. common's pool is pgx's default, the larger of 4 and the CPU count, per instance (`pool_max_conns` in `DATABASE_URL` sets it), so connections are about instances times that |
+| What the 429s and slow routes were | `apparule-api-common` logs by `jsonPayload.step` and request id (Cloud Logging, not Datadog: export runs on a schedule); the capture trail is in §9 step 6                    |
+
+Results (one row per run; fill from the run, never from an estimate):
+
+| Date | Users | Journeys | Route p95 (ms): feed / pay | capture_to_result p95 (ms) | 429s | Peak instances: common / uploads / segmentation / commerce | Peak Postgres connections | Verdict |
+| ---- | ----- | -------- | -------------------------- | -------------------------- | ---- | ----------------------------------------------------------- | ------------------------- | ------- |
+|      |       |          |                            |                            |      |                                                             |                           | not run |
+
+The result sizes `maxInstances` and the database plan in the infrastructure stack (cuesoft-iac 17): record the lowest
+user count at which a p95 or the 15 s SLO failed, and the instance count and connections at that count. Afterwards
+delete the test data the run made (the capture sessions, requests and the quoted orders) from the test accounts, so
+the sandbox's counts stay true.
+
+## 10a. Datadog traces on request-based CPU
+
+common, commerce and media keep request-based CPU (owner ruling R95, no warm instance), so CPU is throttled once a response ends. Each flushes finished spans before the last byte of the response: common after the handler returns (`flushTracesBeforeResponse`), commerce and media at the final response message (`FlushBeforeResponseEnd`); probes are skipped. Remaining loss risk: the span of the request being answered closes after that point and ships with the next request's flush or the tracer's own tick, so the last request before an instance scales to zero can lose its root span unless SIGTERM reaches the process (`obs.Stop` and ddtrace's exit hook flush then). serverless-init has its own buffer with the same limit. Logs are not affected: they go to stdout and Cloud Logging.
 
 ## 11. Not built yet
 
 The Flutter app's remote repositories (waiting on the API wave and the flavors' `API_URL`),
 the two-view measurement benchmark that calibrates `mediapipe_2d_v2`
 (capture-qc.md §3), SMPL (Phase 5), workspace customers for tailor shops
-(and their consent, open question 7), the monitoring service events (D2), and OpenTelemetry
-export.
+(and their consent, open question 7) and the monitoring service events (D2).

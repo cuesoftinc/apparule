@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -19,10 +21,10 @@ class ProcessingCard extends StatelessWidget {
     required this.image,
     this.progress,
     this.detail,
-    this.retryLabel = 'Retry',
+    this.retryLabel,
     this.onRetry,
     this.onCancel,
-    this.cancelLabel = 'Cancel',
+    this.cancelLabel,
     super.key,
   });
 
@@ -31,12 +33,12 @@ class ProcessingCard extends StatelessWidget {
   final String? detail;
   final ImageProvider<Object>? image;
   final double? progress;
-  final String retryLabel;
+  final String? retryLabel;
   final VoidCallback? onRetry;
 
   /// A close control at the right while a stage is busy.
   final VoidCallback? onCancel;
-  final String cancelLabel;
+  final String? cancelLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +90,7 @@ class ProcessingCard extends StatelessWidget {
                   Icon(AppIcons.circleCheck, size: 20, color: colors.stateFits)
                 else
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(AppRadiusTokens.full),
                     child: SizedBox(
                       height: 4,
                       child: LinearProgressIndicator(
@@ -105,7 +107,7 @@ class ProcessingCard extends StatelessWidget {
           ),
           if (failed)
             Button(
-              label: retryLabel,
+              label: retryLabel ?? context.l10n.screenRetry,
               onPressed: onRetry,
               kind: ButtonKind.secondary,
               size: ButtonSize.sm,
@@ -114,7 +116,7 @@ class ProcessingCard extends StatelessWidget {
             AppTapArea(
               onPressed: onCancel,
               radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: cancelLabel,
+              semanticLabel: cancelLabel ?? context.l10n.sheetCancel,
               builder: (context, state) => SizedBox.square(
                 dimension: 44,
                 child: Icon(

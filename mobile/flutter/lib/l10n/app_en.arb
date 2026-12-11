@@ -219,26 +219,13 @@
   "@parentConsentContactSupport": {
     "description": "Held Parent Approval screen: opens the support site."
   },
-  "firstActionTitle": "Welcome, {name} 👋",
-  "@firstActionTitle": {
-    "description": "C1b interstitial title (canvas 266:2) — first name from the Google profile.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "firstActionSubtitle": "Two ways to start — you can always do the other later.",
-  "firstActionMeasure": "Take Your First Measurement",
-  "firstActionMeasureMeta": "Two photos — about a minute",
-  "firstActionExplore": "Explore Outfits",
-  "firstActionExploreMeta": "Browse Lagos designers first",
-  "firstActionSkip": "Skip for Now",
   "createChooserTitle": "Create",
   "createChooserMeasureTitle": "Take Measurements",
   "createChooserMeasureMeta": "Two photos — about a minute",
   "createChooserPostTitle": "Post an Outfit",
   "createChooserPostMetaNonDesigner": "Become a designer to post",
+  "createChooserMoreTitle": "Story, Reel or Go Live",
+  "createChooserMoreMeta": "Share a moment, a clip or a live show",
   "createChooserPostMetaDesigner": "Share a look with its fit data",
   "@createChooserPostMetaDesigner": {
     "description": "M-11 create chooser (canvas 548:2725): the ➕ tab's two-option sheet. Non-designers route Post-an-outfit to C13 become-a-designer; designers see the fit-data subtitle and route to the C15 composer."
@@ -335,6 +322,22 @@
   "vaultFreshnessAging": "Aging",
   "vaultFreshnessStale": "Stale",
   "vaultRetake": "Retake",
+  "homeSideMeasure": "Measure",
+  "@homeSideMeasure": {
+    "description": "Home side column (iPad, from 1024): the freshness card's action when the vault holds no measurements."
+  },
+  "homeSideNoMeasurements": "No measurements yet",
+  "@homeSideNoMeasurements": {
+    "description": "Home side column freshness card line when the vault is empty."
+  },
+  "homeSideSuggestedTitle": "Suggested Designers",
+  "@homeSideSuggestedTitle": {
+    "description": "Home side column heading over the designers the viewer does not follow yet."
+  },
+  "homeSideSuggestedEmpty": "You follow everyone we know — explore for more.",
+  "@homeSideSuggestedEmpty": {
+    "description": "Home side column line when no designer is left to suggest."
+  },
   "vaultRetakeSheetTitle": "Retake Your Measurements",
   "@vaultRetakeSheetTitle": {
     "description": "The B4/C7 capture-options sheet the header Retake opens (canvas 173:698)."
@@ -596,6 +599,43 @@
   "resultsSave": "Save to Vault",
   "resultsRetakePhotos": "Retake Photos",
   "measureEditSave": "Save",
+  "weightFieldLabel": "Weight (Optional)",
+  "@weightFieldLabel": {
+    "description": "R38: the optional weight field beside height in the capture flow."
+  },
+  "weightHelper": "Optional. Adds accuracy to your girth measures.",
+  "weightHelperRange": "Enter a weight from {range}.",
+  "@weightHelperRange": {
+    "description": "Weight field out-of-range copy; range is `25 to 300 kg` or `55 to 661 lb`.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "weightFieldA11y": "Weight, optional",
+  "weightUnitKg": "kg",
+  "weightUnitLb": "lb",
+  "measureLessAccurate": "Less accurate without weight",
+  "@measureLessAccurate": {
+    "description": "R38: shown on a scan result that was measured without a weight."
+  },
+  "measureHeightSuspect": "Double-check your height. These results don’t look right for the height you entered.",
+  "@measureHeightSuspect": {
+    "description": "F2-4: the hint on a result whose size does not fit the typed height (capture-qc.md section 3)."
+  },
+  "measureAccuracyDisclaimer": "Measurements are estimates, and decisions about making a garment are yours.",
+  "@measureAccuracyDisclaimer": {
+    "description": "PRD-6: the one accuracy line wherever measurements render (vault, capture results, order snapshot)."
+  },
+  "measureTabTitle": "Measure",
+  "@measureTabTitle": {
+    "description": "R13: the Measure tab's header title and its bar label."
+  },
+  "measureTabMeasureAgain": "Measure Again",
+  "measureTabHistoryTitle": "History",
+  "measureNudgeMessage": "Measure once and every look can be made to fit you.",
+  "measureNudgeAction": "Measure Now",
   "vaultHeading": "Your Measurements",
   "vaultHistory": "History",
   "vaultEyebrowToday": "Measured Today",
@@ -618,7 +658,7 @@
       }
     }
   },
-  "vaultReadoutDetailToday": "Measured today · {count} measurements",
+  "vaultReadoutDetailToday": "Measured today · {count, plural, one{{count} measurement} other{{count} measurements}}",
   "@vaultReadoutDetailToday": {
     "placeholders": {
       "count": {
@@ -627,7 +667,7 @@
     }
   },
   "vaultSessionsTitle": "Session History",
-  "vaultSessionCount": "{count} measurements",
+  "vaultSessionCount": "{count, plural, one{{count} measurement} other{{count} measurements}}",
   "@vaultSessionCount": {
     "placeholders": {
       "count": {
@@ -659,13 +699,43 @@
   "vaultShareSheetTitle": "Share Measurements",
   "vaultShareText": "Text message (WhatsApp, SMS)",
   "vaultShareCopied": "Measurements copied",
+  "vaultCopyForSwaves": "Copy Measurements",
+  "vaultCopiedForSwaves": "Measurements copied.",
   "shareSheetTitle": "Share This Outfit",
-  "shareLookTitle": "Share Look",
-  "shareSendInMessage": "Send in Message",
-  "shareReport": "Report",
+  "sendToTitle": "Send To",
+  "sendToSearchHint": "Search people",
+  "sendToDesigner": "Designer",
+  "sendToFollowing": "People You Follow",
+  "sendToNote": "Note",
+  "sendToNoteHint": "Add a note",
+  "sendToSend": "Send",
+  "sendToEmpty": "No accounts match",
+  "sendToLoadFailed": "Couldn’t load people. Try again.",
+  "sendToFailed": "Couldn’t send. Try again.",
+  "sendToRemove": "Remove",
+  "sendToSentOne": "Sent to {name}",
+  "@sendToSentOne": {
+    "description": "Toast after a look is sent to one person (C80).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendToSentMany": "Sent to {name} and {count, plural, =1{1 other} other{{count} others}}",
+  "@sendToSentMany": {
+    "description": "Toast after a look is sent to several people (C80).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shareLinkOnly": "Share Link",
   "shareLinkWithMeasurements": "Share Link + My Measurements",
-  "shareWithMeasurementsHint": "Adding measurements shares your latest tape values as text — handy when asking a tailor to make you this style.",
   "feedShareCopiedWithMeasurements": "Link + measurements copied",
   "manualTemplateTitle": "Choose Your Measurement Set",
   "manualTemplateBody": "Which measurement set fits this profile? Tailors keep different fields for women and men — you can change this later in Settings.",
@@ -710,6 +780,11 @@
   },
   "postOptionsTitle": "Post Options",
   "postOptionsCopyLink": "Copy Link",
+  "postDeleteAction": "Delete Post",
+  "postDeleteTitle": "Delete Post?",
+  "postDeleteBody": "It leaves your profile and every feed, and it cannot be recovered.",
+  "postDeleteDone": "Post deleted",
+  "postDeleteFailed": "Post not deleted. Try again.",
   "postOptionsReport": "Report Post",
   "reportReasonMisleadingAd": "Misleading ad",
   "discoverSearchHint": "Search designers, looks and events",
@@ -737,6 +812,11 @@
   "discoverLooksForYou": "Looks for You",
   "discoverLooksTitle": "Looks",
   "discoverDesignersTitle": "Designers",
+  "discoverNearYouTitle": "Designers Near You",
+  "discoverEventsRow": "Events",
+  "discoverEventsMeta": "Shows, launches and pop-ups, or host your own",
+  "discoverFashionWeeksRow": "Fashion Weeks",
+  "discoverFashionWeeksMeta": "Weeks, shows and events by city",
   "discoverReelsTitle": "Reels",
   "discoverLiveTitle": "Runways and Events",
   "discoverEmptyTitle": "No results found",
@@ -796,7 +876,7 @@
     "description": "C3 proximity re-rank chip (pages.md B2: ranking, not a hard filter)."
   },
   "exploreDesignersSection": "Designers",
-  "exploreOutfitsSection": "Outfits · {count} results",
+  "exploreOutfitsSection": "Outfits · {count, plural, one{{count} result} other{{count} results}}",
   "@exploreOutfitsSection": {
     "placeholders": {
       "count": {
@@ -920,7 +1000,7 @@
     }
   },
   "requestStep1Heading": "Pick a Measurement Snapshot",
-  "requestSnapshotMeta": "{count} measurements · {preview}",
+  "requestSnapshotMeta": "{count, plural, one{{count} measurement} other{{count} measurements}} · {preview}",
   "@requestSnapshotMeta": {
     "description": "C5 snapshot-row meta line, e.g. '2 measurements · shoulder 42.5 · hip 36.8'.",
     "placeholders": {
@@ -983,7 +1063,7 @@
       }
     }
   },
-  "requestSnapshotSummary": "{date} {method} · {count} measurements",
+  "requestSnapshotSummary": "{date} {method} · {count, plural, one{{count} measurement} other{{count} measurements}}",
   "@requestSnapshotSummary": {
     "description": "C5 review 'Snapshot' row value, e.g. 'Jul 12 scan · 2 measurements'.",
     "placeholders": {
@@ -1124,15 +1204,46 @@
       }
     }
   },
-  "disputeEvidenceLabel": "Evidence (Photos)",
-  "disputeEvidenceDrop": "Drag photos here or browse",
-  "disputeEvidenceMeta": "Up to 10 photos · JPEG/PNG/WebP · 10 MB each",
   "disputeSubmit": "Open Dispute",
   "disputeFooter": "Payout is frozen while we review. For size disputes, the measurement snapshot from this order is attached automatically.",
   "disputeReasonNotReceived": "Never arrived",
   "disputeReasonNotAsDescribed": "Not as described",
   "disputeReasonSizeWrong": "Size doesn’t fit",
   "disputeReasonOther": "Something else",
+  "disputeReasonOverdue": "Refund requested, order overdue",
+  "refundAvailableTitle": "Refund available",
+  "refundAvailableLine": "This order is more than 14 days past its due date. You can ask for your payment back, or keep waiting for {name}.",
+  "@refundAvailableLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refundOpenTitle": "Refund open",
+  "refundOpenLine": "This order is more than 14 days past its due date, so {customer} can ask for a refund. Ship it, or message them.",
+  "@refundOpenLine": {
+    "placeholders": {
+      "customer": {
+        "type": "String"
+      }
+    }
+  },
+  "requestRefundButton": "Request Refund",
+  "requestRefundTitle": "Request Refund?",
+  "requestRefundBody": "Support will review it and your payment stays held until they decide. {designer} is told.",
+  "@requestRefundBody": {
+    "placeholders": {
+      "designer": {
+        "type": "String"
+      }
+    }
+  },
+  "pausedBannerTitle": "Your posts are paused",
+  "pausedBannerLine": "Three orders were refunded for not starting within 90 days, so new requests are on hold. Support will review your profile.",
+  "timelineDueDateReached": "Due Date Reached",
+  "timelineOneWeekOverdue": "One Week Overdue",
+  "timelineRefundOpened": "Refund Opened",
   "declineTitle": "Decline This Request",
   "declineReasonLabel": "Reason",
   "declineNoteLabel": "Add a Note (Optional)",
@@ -1164,6 +1275,86 @@
   "@disputeReasonPlaceholder": {
     "description": "D11 unpicked-reason placeholder — the dispute sheet is born disarmed (web DisputeSheet parity)."
   },
+  "shippingHeading": "Shipping",
+  "shippingLoading": "Loading shipping options",
+  "shippingPickupMissingTitle": "Shipping isn’t ready yet",
+  "shippingPickupMissingLine": "The designer hasn’t added a pickup address. Message them to finish setting up.",
+  "shippingAddressProblem": "Check your delivery address",
+  "shippingEditAddress": "Edit Address",
+  "shippingTryAgain": "Try Again",
+  "shippingNoRates": "No carrier ships this order to your address.",
+  "shippingLoadFailed": "Shipping prices couldn’t be loaded.",
+  "shippingRateDetail": "{min}–{max} days · {carrier}",
+  "@shippingRateDetail": {"placeholders": {"min": {"type": "int"}, "max": {"type": "int"}, "carrier": {"type": "String"}}},
+  "shippingInsuredPlus": "Insured · +{cost}",
+  "@shippingInsuredPlus": {"placeholders": {"cost": {"type": "String"}}},
+  "shippingInsuredAt": "Insured at {value}",
+  "@shippingInsuredAt": {"placeholders": {"value": {"type": "String"}}},
+  "shippingChoose": "Choose a shipping option to pay.",
+  "shippingTotalDesign": "Design",
+  "shippingTotalShipping": "Shipping",
+  "shippingTotal": "Total",
+  "shippingDeliverySheetTitle": "Delivery Address",
+  "shippingSaveAddress": "Save Address",
+  "shippingPostalCode": "Postal code",
+  "shippingDetailsHeading": "Shipping details",
+  "shippingParcelLine": "{garment} · {kg} kg · {l} × {w} × {h} cm (estimate)",
+  "@shippingParcelLine": {"placeholders": {"garment": {"type": "String"}, "kg": {"type": "String"}, "l": {"type": "int"}, "w": {"type": "int"}, "h": {"type": "int"}}},
+  "shippingCustomsLine": "{description} · HS {hs}",
+  "@shippingCustomsLine": {"placeholders": {"description": {"type": "String"}, "hs": {"type": "String"}}},
+  "shippingCustomsDeclared": "Declared {amount} · made in {country}",
+  "@shippingCustomsDeclared": {"placeholders": {"amount": {"type": "String"}, "country": {"type": "String"}}},
+  "shippingDutiesBuyer": "Duties and taxes paid on delivery",
+  "shippingDutiesIncluded": "Duties and taxes included",
+  "trackingHeading": "Tracking",
+  "trackingLine": "{carrier} · {number}",
+  "@trackingLine": {"placeholders": {"carrier": {"type": "String"}, "number": {"type": "String"}}},
+  "trackingLabelCreated": "Label created",
+  "trackingInTransit": "In transit",
+  "trackingOutForDelivery": "Out for delivery",
+  "trackingDelivered": "Delivered",
+  "trackingException": "Delivery problem",
+  "trackingReturned": "Returning to the designer",
+  "trackingEvent": "{status} · {location}",
+  "@trackingEvent": {"placeholders": {"status": {"type": "String"}, "location": {"type": "String"}}},
+  "pickupHeading": "Pickup address",
+  "pickupAdd": "Add a pickup address",
+  "pickupAddLine": "Shoppers can’t be quoted shipping until you do",
+  "pickupSheetTitle": "Pickup Address",
+  "pickupContactName": "Contact name",
+  "pickupFooter": "The carrier collects parcels here and prints it on the label",
+  "shipLabelAutoNote": "A shipping label is bought with the carrier rate your shopper paid for, and its tracking number is sent to them. Hand the parcel to the carrier at your pickup address.",
+  "shippingEditParcel": "Edit Parcel",
+  "shippingEditCustoms": "Edit Customs",
+  "parcelSheetTitle": "Parcel",
+  "parcelIntro": "The carrier prices the label from this. Weigh the piece packed, then measure the box or bag.",
+  "parcelGarment": "Garment",
+  "parcelGarmentHelp": "Sets the estimate and the default customs code.",
+  "parcelWeight": "Weight (g)",
+  "parcelWeightHelp": "Packed, between 50 and 30 000 grams.",
+  "parcelLength": "Length (cm)",
+  "parcelLengthHelp": "Longest side, 1 to 120 centimetres.",
+  "parcelWidth": "Width (cm)",
+  "parcelWidthHelp": "Second side, 1 to 120 centimetres.",
+  "parcelHeight": "Height (cm)",
+  "parcelHeightHelp": "Thickness when packed, 1 to 120 centimetres.",
+  "parcelSave": "Save Parcel",
+  "customsSheetTitle": "Customs",
+  "customsIntro": "This is printed on the customs invoice. Customs can hold a parcel whose code, contents or value do not match what is inside.",
+  "customsContents": "Contents",
+  "customsContentsHelp": "What is inside, in plain words, for example “Ankara cotton dress”.",
+  "customsHsPicker": "Pick an HS code",
+  "customsHsPickerHint": "Choose by garment and fibre",
+  "customsHsCode": "HS code",
+  "customsHsHelp": "Six, eight or ten digits. The picker fills it; type another if the carrier asks for one.",
+  "customsQuantity": "Quantity",
+  "customsQuantityHelp": "Pieces of this kind, 1 to 99.",
+  "customsDeclared": "Declared value ({symbol})",
+  "@customsDeclared": {"placeholders": {"symbol": {"type": "String"}}},
+  "customsDeclaredHelp": "What the pieces are worth in total. It starts at the price you quoted and can’t be more than the price of the order; the parcel is insured at this value.",
+  "customsMadeIn": "Made in",
+  "customsMadeInHelp": "Two letter country code, for example NG.",
+  "customsSave": "Save Customs",
   "shipSheetTitle": "Mark Shipped",
   "shipTrackingLabel": "Tracking Number (Optional)",
   "shipSubmit": "Mark Shipped",
@@ -1219,7 +1410,7 @@
     "description": "D15 — part of the six-field REQUIRED_DELIVERY set (web AddressFieldset parity)."
   },
   "requestBudgetWarning": "Your budget is below the designer’s base price — they may decline or quote higher.",
-  "requestTurnaroundWarning": "Designer’s typical turnaround is {days} days — that date may be tight.",
+  "requestTurnaroundWarning": "Designer’s typical turnaround is {days, plural, one{{days} day} other{{days} days}} — that date may be tight.",
   "@requestTurnaroundWarning": {
     "description": "D44 soft warning (web turnaroundWarning parity) — warn, never block.",
     "placeholders": {
@@ -1259,7 +1450,7 @@
   "@profileVaultRing": {
     "description": "Semantic label on the MI-11 ringed header avatar — the C7 entry (pages.md C7)."
   },
-  "profileVaultTooltip": "Measured {days} days ago — retake?",
+  "profileVaultTooltip": "Measured {days, plural, one{{days} day} other{{days} days}} ago — retake?",
   "@profileVaultTooltip": {
     "description": "MI-11 freshness-ring tooltip (design.md §4 exact copy) — long-press the ringed avatar.",
     "placeholders": {
@@ -1431,6 +1622,8 @@
   "privacyAiSection": "AI Processing",
   "privacyAiToggle": "Process My Photos to Estimate Measurements",
   "privacyAiHelper": "Required for camera capture. Manual entry stays available if you turn this off.",
+  "privacyTrainingToggle": "Help Improve Measurements",
+  "privacyTrainingHelper": "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
   "privacyRetentionSection": "Photo Retention",
   "privacyRetentionBody": "Capture photos are deleted automatically 30 days after a session is saved. Your measurements are kept until you delete them.",
   "@privacyRetentionBody": {
@@ -1452,6 +1645,22 @@
   },
   "privacyConsentTos": "Terms of service",
   "privacyConsentPrivacy": "Privacy policy",
+  "privacyConsentTrainingGranted": "Help Improve Measurements — granted {date}",
+  "@privacyConsentTrainingGranted": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "privacyConsentTrainingWithdrawn": "Help Improve Measurements — withdrawn {date}",
+  "@privacyConsentTrainingWithdrawn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "accountDataYourData": "Your Data",
   "accountDataDownload": "Download My Data",
   "accountDataExportQueued": "Export requested — we’ll email a link within 24 hours.",
@@ -1539,6 +1748,70 @@
   "payoutContactSupport": "Still stuck after a few tries? Contact support",
   "payoutFooter": "Verification is handled by Paystack. Apparule never stores your BVN.",
   "payoutSavedToast": "Payout account saved",
+  "connectIntro": "Payouts in your country go through Stripe. You finish a short form on Stripe, then come back here.",
+  "@connectIntro": {
+    "description": "Payout Account, the intro where the designer is paid through Stripe Connect."
+  },
+  "connectLineNone": "You haven’t set up payouts yet.",
+  "@connectLineNone": {
+    "description": "Stripe Connect payouts, the line when no account exists."
+  },
+  "connectLinePending": "Stripe hasn’t finished setting up your payouts. Finish the form, or check back once Stripe has reviewed it.",
+  "@connectLinePending": {
+    "description": "Stripe Connect payouts, the line while onboarding is unfinished or under review."
+  },
+  "connectLineNeedsInfo": "Stripe needs more information before it can pay you.",
+  "@connectLineNeedsInfo": {
+    "description": "Stripe Connect payouts, the line when Stripe asks for more."
+  },
+  "connectLineActive": "Payouts are on. Settled earnings go to your Stripe account.",
+  "@connectLineActive": {
+    "description": "Stripe Connect payouts, the line when the account is active."
+  },
+  "connectStateNone": "Not set up",
+  "@connectStateNone": {
+    "description": "Stripe Connect status badge."
+  },
+  "connectStatePending": "Pending",
+  "@connectStatePending": {
+    "description": "Stripe Connect status badge."
+  },
+  "connectStateNeedsInfo": "Needs info",
+  "@connectStateNeedsInfo": {
+    "description": "Stripe Connect status badge."
+  },
+  "connectStateActive": "Active",
+  "@connectStateActive": {
+    "description": "Stripe Connect status badge."
+  },
+  "connectActionSetUp": "Set Up Payouts",
+  "@connectActionSetUp": {
+    "description": "Stripe Connect button that opens Stripe's onboarding."
+  },
+  "connectActionContinue": "Continue Setup",
+  "@connectActionContinue": {
+    "description": "Stripe Connect button that reopens Stripe's onboarding."
+  },
+  "connectActionUpdate": "Update Details",
+  "@connectActionUpdate": {
+    "description": "Stripe Connect button when Stripe needs more information."
+  },
+  "connectActionDashboard": "Open Stripe Dashboard",
+  "@connectActionDashboard": {
+    "description": "Stripe Connect button that opens the designer's Stripe Express dashboard."
+  },
+  "connectDone": "Done",
+  "@connectDone": {
+    "description": "Stripe Connect payouts, the button once the account is active."
+  },
+  "connectOpenError": "Stripe couldn’t be opened. Try again.",
+  "@connectOpenError": {
+    "description": "Stripe Connect, the toast when the onboarding link could not be made."
+  },
+  "connectStatusErrorTitle": "Your payout status couldn’t be loaded",
+  "@connectStatusErrorTitle": {
+    "description": "Stripe Connect, the error title when the status could not be read."
+  },
   "payoutStateVerified": "Verified",
   "payoutStateLapsed": "Lapsed",
   "payoutStatePending": "Pending",
@@ -1547,7 +1820,16 @@
     "description": "The C13 KYC-lapse banner (canvas 205:6614 verbatim): posts stop accepting requests, payouts queue until re-verification."
   },
   "kycLapsedReverify": "Re-Verify",
-  "earningsExplainer": "Balance is released payouts. Pending is escrow held on open orders — it releases when delivery is confirmed.",
+  "earningsExplainer": "Available is released payouts. Pending is held until the shopper receives the order — it releases when they confirm, or 14 days after shipping.",
+  "earningsFrozenNote": "{amount} is frozen while support settles a dispute.",
+  "@earningsFrozenNote": {
+    "description": "Under the earnings cards while money is held on a disputed order.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "@earningsExplainer": {
     "description": "Web EarningsView explainer, verbatim."
   },
@@ -1633,6 +1915,7 @@
   "yourBodyAngleFront": "Front",
   "yourBodyAngleSide": "Side",
   "yourBodyAngleBack": "Back",
+  "yourBodyResetView": "Reset View",
   "yourBodyAngleSemantic": "{angle} view of your 3D body",
   "@yourBodyAngleSemantic": {
     "placeholders": {
@@ -1690,6 +1973,10 @@
   },
   "tryOnPreviewTag": "Fit Preview",
   "tryOnFitsYou": "Fits You",
+  "tryOnYourFit": "Your Fit",
+  "@tryOnYourFit": {
+    "description": "Try On on an iPad in landscape: the heading over the fit read-outs listed beside the stage."
+  },
   "tryOnTightAt": "Tight at {region}",
   "@tryOnTightAt": {
     "placeholders": {
@@ -1711,7 +1998,7 @@
   },
   "tryOnFabric": "Fabric",
   "tryOnColour": "Colour",
-  "tryOnReadyIn": "Ready in {days} days",
+  "tryOnReadyIn": "Ready in {days, plural, one{{days} day} other{{days} days}}",
   "@tryOnReadyIn": {
     "placeholders": {
       "days": {
@@ -1719,7 +2006,7 @@
       }
     }
   },
-  "tryOnOrder": "Order Made to Measure",
+  "tryOnOrder": "Order This",
   "tryOnNoFitTitle": "No fit read for this look yet",
   "@tryOnNoFitTitle": {
     "description": "Try On, where the look has no draped render and no fit point read against the person's body."
@@ -1733,6 +2020,108 @@
     "description": "Design-silent: Figma file A draws no error state for Try On."
   },
   "tryOnErrorCta": "Try Again",
+  "tryOnFitting": "Fitting to your body",
+  "@tryOnFitting": {
+    "description": "Shown under the stage while the garment is fitted to the shopper's 3D body."
+  },
+  "tryOnFitTimeoutLine": "Fitting is taking longer than usual.",
+  "tryOnNotReadyTitle": "3D try on isn’t ready yet",
+  "tryOnNotReadyBody": "This look is still being made into 3D. You can order it now, made to your measurements.",
+  "tryOnStageFailed": "The 3D view could not be shown on this device.",
+  "tryOnStageAlt": "A 3D model of you wearing the look",
+  "tryOnPill": "Try On",
+  "@tryOnPill": {
+    "description": "The Try On pill on a Reel, shown only when the post's 3D garment is ready."
+  },
+  "tryOnTabPhoto": "Photo",
+  "@tryOnTabPhoto": {
+    "description": "Try On's segmented control: the photo-realistic picture of the shopper in the look."
+  },
+  "tryOnTab3d": "3D",
+  "@tryOnTab3d": {
+    "description": "Try On's segmented control: the 3D body in the garment."
+  },
+  "tryOnViewLabel": "Try On view",
+  "@tryOnViewLabel": {
+    "description": "Screen-reader label of Try On's Photo and 3D control."
+  },
+  "tryOnRendering": "Rendering…",
+  "@tryOnRendering": {
+    "description": "On the skeleton that holds the place of the picture while it is made."
+  },
+  "tryOnRenderingLine": "Making your picture, about 20 seconds",
+  "tryOnPhotoAlt": "A picture of you wearing the look",
+  "tryOnRealisticNote": "Realistic preview. The picture is generated, so judge the fit in 3D.",
+  "@tryOnRealisticNote": {
+    "description": "Under the picture: it is generated and the fit is read in the 3D view."
+  },
+  "tryOnPhotoFailedLine": "Your picture could not be shown.",
+  "tryOnPhotoRateLimitedLine": "Try again in a few minutes",
+  "@tryOnPhotoRateLimitedLine": {
+    "description": "Shown in place of the picture when the server asks the app to slow down."
+  },
+  "tryOnConsentTitle": "Use Your Photo",
+  "tryOnConsentBody": "Your photo is sent to our try-on provider to make this picture. Only you can see it, and you can delete it any time.",
+  "tryOnConsentAllow": "Allow",
+  "tryOnConsentNotNow": "Not Now",
+  "tryOnDeletePicture": "Delete This Picture",
+  "tryOnDeleteBody": "Your pictures of this look are removed. You can make a new one any time.",
+  "tryOnDeleteConfirm": "Delete",
+  "tryOnDeleteCancel": "Cancel",
+  "tryOnPictureDeleted": "Picture deleted",
+  "measurePortraitConsentBody": "Your photo is sent to our try-on provider to make this portrait and your Try On pictures. Only you can see them, and you can delete them any time.",
+  "@measurePortraitConsentBody": {
+    "description": "The one-time photo consent as the Measure tab asks it: also says the photo makes the portrait."
+  },
+  "measurePortraitDeleteBody": "Your portrait is removed. You can make a new one any time.",
+  "measurePortraitAlt": "A picture of you in fitted base clothing",
+  "measurePortraitViewLabel": "Body view",
+  "@measurePortraitViewLabel": {
+    "description": "Screen-reader label of the Measure tab's Photo and 3D control."
+  },
+  "sketchTitle": "Sketch to 3D",
+  "sketchDrawHeading": "Draw Your Sketch",
+  "sketchUploadHeading": "Or Upload a Sketch",
+  "sketchUpload": "Upload Sketch",
+  "sketchUploaded": "Sketch uploaded",
+  "sketchRemoveUpload": "Remove",
+  "sketchUndo": "Undo",
+  "sketchClear": "Clear",
+  "sketchCanvasLabel": "Sketch canvas",
+  "sketchPenColour": "Pen colour {name}",
+  "@sketchPenColour": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "sketchWidthFine": "Fine",
+  "sketchWidthMedium": "Medium",
+  "sketchWidthBold": "Bold",
+  "sketchNameLabel": "Name",
+  "sketchNameHint": "Ankara Mermaid Dress",
+  "sketchWearerLabel": "Made for",
+  "sketchWearerAny": "Any",
+  "sketchWearerFemale": "Women",
+  "sketchWearerMale": "Men",
+  "sketchSubmit": "Make 3D Garment",
+  "sketchSubmitted": "Sketch sent. Your 3D garment is being made.",
+  "sketchNeedsDrawing": "Draw or upload a sketch first.",
+  "sketchNeedsName": "Give the sketch a name.",
+  "sketchListHeading": "Your Sketches",
+  "sketchListEmpty": "Your sketches will show here.",
+  "sketchStatusQueued": "Queued",
+  "sketchStatusProcessing": "Making 3D",
+  "sketchStatusReady": "Ready",
+  "sketchStatusFailed": "Failed",
+  "sketchPreview": "Preview",
+  "sketchAttach": "Attach to a Post",
+  "sketchAttachHeading": "Choose a Post",
+  "sketchAttachEmpty": "You have no posts to attach it to yet.",
+  "sketchAttached": "Attached. Try On is on for that post.",
+  "sketchLoadError": "Your sketches could not be loaded.",
+  "sketchSubmitError": "The sketch could not be sent.",
+  "sketchSettingsRow": "Sketch to 3D",
+  "sketchSettingsMeta": "Draw or upload a dress for shoppers to try on",
   "feedTabFollowing": "Following",
   "@feedTabFollowing": {
     "description": "Feed tab: designers the viewer follows (Figma Feed Tabs)."
@@ -1749,7 +2138,9 @@
   "@feedPriceAbout": {
     "description": "The price in the viewer’s own currency, after the listed price.",
     "placeholders": {
-      "amount": {"type": "String"}
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "feedMadeToMeasure": "Made to Measure",
@@ -1786,11 +2177,53 @@
   "@homeCreateLabel": {
     "description": "Home header: opens the create sheet (Figma Header Home, leading plus)."
   },
+  "homeMessagesLabel": "Messages",
+  "@homeMessagesLabel": {
+    "description": "Home header: opens Messages (the messages icon beside the notifications heart)."
+  },
+  "homeMessagesUnreadLabel": "Messages, unread",
+  "@homeMessagesUnreadLabel": {
+    "description": "Home header messages icon while a chat or order update is unread."
+  },
+  "youShortcutOrders": "Orders",
+  "@youShortcutOrders": {
+    "description": "You tab shortcut row: opens Orders."
+  },
+  "youShortcutSaved": "Saved",
+  "@youShortcutSaved": {
+    "description": "You tab shortcut row: shows the saved looks."
+  },
+  "youShortcutVault": "Try-On Vault",
+  "@youShortcutVault": {
+    "description": "You tab shortcut row: opens the measurement and try-on vault."
+  },
+  "youShortcutStudio": "Studio",
+  "@youShortcutStudio": {
+    "description": "You tab shortcut row: opens the Designer Studio (designers only)."
+  },
+  "studioTitle": "Designer Studio",
+  "@studioTitle": {
+    "description": "Designer Studio page title."
+  },
+  "studioToolsSection": "Create",
+  "studioBusinessSection": "Business",
+  "studioPostLook": "Post a Look",
+  "studioPostLookMeta": "Upload photos of a new look",
+  "studioPostReel": "Post a Reel",
+  "studioPostReelMeta": "Record or upload a short video",
+  "studioGoLive": "Go Live",
+  "studioGoLiveMeta": "Show a look on a live runway",
+  "studioShows": "Shows and Events",
+  "studioShowsMeta": "Runways, fashion weeks and events",
+  "studioEarningsMeta": "Payouts and what is in escrow",
+  "studioNotDesignerBody": "Become a designer to post looks, take orders and go live.",
   "homeViewAllComments": "View all {count} comments",
   "@homeViewAllComments": {
     "description": "Feed post: link to the comments sheet; count is already formatted.",
     "placeholders": {
-      "count": {"type": "String"}
+      "count": {
+        "type": "String"
+      }
     }
   },
   "homeCaptionMore": "more",
@@ -1801,12 +2234,18 @@
   "@homeAuthorSubtitle": {
     "description": "Feed post header, second line: the designer's city and what they do.",
     "placeholders": {
-      "city": {"type": "String"}
+      "city": {
+        "type": "String"
+      }
     }
   },
   "homeStoryYours": "Your Story",
   "@homeStoryYours": {
     "description": "Story tray: the viewer's own ring."
+  },
+  "homeStorySponsored": "Sponsored",
+  "@homeStorySponsored": {
+    "description": "Story tray: the caption under a sponsored group's ring."
   },
   "homeStoriesEmptyHint": "Follow designers to see their stories here",
   "@homeStoriesEmptyHint": {
@@ -1832,7 +2271,9 @@
   "@homeRepostedBy": {
     "description": "Feed post: the repost row above the header.",
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "homeAgoNow": "Just now",
@@ -1843,31 +2284,56 @@
   "@homeAgoMinutes": {
     "description": "Feed post age in minutes.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "homeAgoHours": "{count, plural, =1{1 hour ago} other{{count} hours ago}}",
   "@homeAgoHours": {
     "description": "Feed post age in hours.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "homeAgoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
   "@homeAgoDays": {
     "description": "Feed post age in days.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "homeAgoWeeks": "{count, plural, =1{1 week ago} other{{count} weeks ago}}",
   "@homeAgoWeeks": {
     "description": "Feed post age in weeks.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "emailRequestSending": "Sending…",
+  "signInContinueWithPhone": "Continue with Phone",
+  "phoneRequestHeading": "What’s Your Number?",
+  "phoneRequestSubtitle": "We will text you a 6-digit code. No password needed.",
+  "phoneRequestLabel": "Phone Number",
+  "phoneRequestHint": "+234 801 234 5678",
+  "phoneRequestHelper": "Start with your country code, like +234.",
+  "signInErrorPhoneFormat": "Enter your number with its country code, like +2348012345678.",
+  "phoneCodeSubtitle": "We texted a 6-digit code to {phone}.",
+  "@phoneCodeSubtitle": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneCodeHelper": "It can take a minute to arrive.",
+  "phoneCodeError": "That code is not right. Check your messages and try again.",
   "@emailRequestSending": {
     "description": "Send Code button while the request is in flight (Figma Email Code Request Loading)."
   },
@@ -1882,10 +2348,6 @@
   "reelsFindDesigners": "Find Designers",
   "@reelsFindDesigners": {
     "description": "Reels empty state button."
-  },
-  "reelsFilterLabel": "Filter Reels",
-  "@reelsFilterLabel": {
-    "description": "Reels header filter button label."
   },
   "reelsEmptyTitle": "Follow designers to see their Reels",
   "@reelsEmptyTitle": {
@@ -2188,6 +2650,71 @@
   "@chatActionReply": {
     "description": "Message action."
   },
+  "chatReplyingTo": "Replying to {name}",
+  "@chatReplyingTo": {
+    "description": "The strip over the composer while a reply is being written.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReplyingToSelf": "Replying to yourself",
+  "@chatReplyingToSelf": {
+    "description": "The reply strip when the quoted message is the viewer's own."
+  },
+  "chatReplyCancel": "Cancel Reply",
+  "@chatReplyCancel": {
+    "description": "Semantic label of the reply strip's close button."
+  },
+  "chatQuoteDeleted": "Message deleted",
+  "@chatQuoteDeleted": {
+    "description": "A quote whose original message was deleted."
+  },
+  "chatQuotePhoto": "Photo",
+  "@chatQuotePhoto": {
+    "description": "The quote line of a photo message with no caption."
+  },
+  "chatQuoteYou": "You",
+  "@chatQuoteYou": {
+    "description": "Author line of a quote of the viewer's own message."
+  },
+  "chatAttachCamera": "Camera",
+  "@chatAttachCamera": {
+    "description": "Composer button: take a photo."
+  },
+  "chatAttachLibrary": "Photos",
+  "@chatAttachLibrary": {
+    "description": "Composer button: choose photos from the library."
+  },
+  "chatPhotoRemove": "Remove Photo",
+  "@chatPhotoRemove": {
+    "description": "Semantic label of the close button on a photo waiting to be sent."
+  },
+  "chatPhotosLimit": "You can send up to 10 photos in one message.",
+  "@chatPhotosLimit": {
+    "description": "Shown when more than ten photos are chosen."
+  },
+  "chatPhotoOpen": "Open Photo",
+  "@chatPhotoOpen": {
+    "description": "Semantic label of a photo in a bubble."
+  },
+  "chatPhotoViewerClose": "Close",
+  "@chatPhotoViewerClose": {
+    "description": "Semantic label of the full-screen photo viewer's close button."
+  },
+  "chatPhotoIndex": "{index} of {total}",
+  "@chatPhotoIndex": {
+    "description": "Position of a photo in the full-screen viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "chatActionCopy": "Copy",
   "@chatActionCopy": {
     "description": "Message action."
@@ -2326,10 +2853,6 @@
   "@chatMuteAction": {
     "description": "Chat more menu: delete the conversation."
   },
-  "chatPhotosLater": "Photos in chats are coming in a later update.",
-  "@chatPhotosLater": {
-    "description": "Shown when the composer camera is tapped; image messages are not built yet."
-  },
   "reelsCommentsTitle": "Comments",
   "@reelsCommentsTitle": {
     "description": "Reels comments sheet title."
@@ -2345,6 +2868,10 @@
   "reelsCommentsSend": "Send",
   "@reelsCommentsSend": {
     "description": "Reels comments composer send button."
+  },
+  "chatAttachedRemove": "Remove attached look",
+  "@chatAttachedRemove": {
+    "description": "Chat: removes the look Message Designer attached above the composer (C80)."
   },
   "chatLookUnavailable": "This look is no longer available",
   "@chatLookUnavailable": {
@@ -2386,21 +2913,27 @@
   "@storySeenBy": {
     "description": "Own story strip and viewers sheet head.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "storyReactions": "{count, plural, =1{1 reaction} other{{count} reactions}}",
   "@storyReactions": {
     "description": "Own story strip and viewers sheet head.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "storyViewedAgo": "Viewed {ago} ago",
   "@storyViewedAgo": {
     "description": "Viewer row time.",
     "placeholders": {
-      "ago": {"type": "String"}
+      "ago": {
+        "type": "String"
+      }
     }
   },
   "storyViewersEmptyTitle": "No viewers yet",
@@ -2543,7 +3076,9 @@
   "@storyUploading": {
     "description": "Processing card uploading line.",
     "placeholders": {
-      "percent": {"type": "int"}
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "uploadSafetyStarting": "Starting the safety check, up to two minutes",
@@ -2624,11 +3159,11 @@
   "padNoticePaidTitle": "Payment received",
   "padNoticeInProgressTitle": "In progress",
   "padNoticeShippedTitle": "On its way",
-  "padNoticeShippedBody": "Confirm delivery once it arrives.",
+  "padNoticeShippedBody": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself 14 days after shipping.",
   "padNoticeDeliveredTitle": "Delivered",
   "padNoticeDeliveredBody": "Your outfit has arrived. Thank you for confirming.",
   "padNoticeDisputedTitle": "Dispute open",
-  "padNoticeDisputedBody": "Our team is reviewing it and will message you.",
+  "padNoticeDisputedBody": "Our team is reviewing it and will message you. The payment stays held until they decide.",
   "padNoticeRefundedTitle": "Refund issued",
   "padNoticeRefundedBody": "Your payment was returned to you.",
   "padNoticeCancelledTitle": "Request cancelled",
@@ -2639,10 +3174,10 @@
   "padNoticeDQuotedTitle": "Quote sent",
   "padNoticeDQuotedBody": "Waiting for the customer to pay.",
   "padNoticeDPaidTitle": "Payment held",
-  "padNoticeDPaidBody": "Start work when you are ready.",
+  "padNoticeDPaidBody": "The payment is held until delivery. Start work when you are ready.",
   "padNoticeDInProgressTitle": "In progress",
   "padNoticeDInProgressBody": "Mark it shipped when it is on its way.",
-  "padNoticeDShippedBody": "The customer will confirm delivery.",
+  "padNoticeDShippedBody": "The customer will confirm delivery. The held payment releases then, or 14 days after shipping.",
   "padNoticeDDeliveredBody": "Your payout has been released.",
   "padNoticeDDeclinedBody": "You declined this request.",
   "padMessageDesigner": "Message Designer",
@@ -2691,7 +3226,7 @@
       }
     }
   },
-  "padNoticePaidBody": "{name} will start your outfit soon.",
+  "padNoticePaidBody": "Your payment is held until you receive your order. {name} will start your outfit soon.",
   "@padNoticePaidBody": {
     "placeholders": {
       "name": {
@@ -2699,7 +3234,7 @@
       }
     }
   },
-  "padNoticeInProgressBody": "{name} is making your outfit.",
+  "padNoticeInProgressBody": "Your payment is held until you receive your order. {name} is making your outfit.",
   "@padNoticeInProgressBody": {
     "placeholders": {
       "name": {
@@ -2736,16 +3271,46 @@
   "padRequestOptional": "Optional",
   "padRequestBudgetBelow": "This is below the designer’s usual price. You can still continue.",
   "padRequestSubmitting": "Submitting…",
+  "orderNeededBy": "Needed by {date}",
+  "@orderNeededBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "orderConvertedLine": "About {amount} at today’s rates",
+  "@orderConvertedLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderChargeLine": "You’ll be charged {amount}",
+  "@orderChargeLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "requestFabricLabel": "Fabric",
+  "requestColourLabel": "Colour",
   "padRequestSendFailedTitle": "Couldn’t send your request",
   "padRequestSendFailedBody": "Your request is saved. Nothing was sent.",
   "requestStaleTitle": "This snapshot is over 90 days old",
   "requestStaleBody": "Your fit may have changed. A new scan gives the best result.",
   "padRequestLoadFailedTitle": "Couldn’t load your snapshots",
+  "lookSheetMessageDesigner": "Message Designer",
+  "@lookSheetMessageDesigner": {
+    "description": "Look Sheet link under the two buttons: opens a chat with the look's designer (C80)."
+  },
   "lookSheetRequest": "Request This Look",
   "@lookSheetRequest": {
     "description": "iPad Look Sheet: the request button."
   },
-  "lookSheetReady": "Made to Measure, ready in {days} days",
+  "lookSheetReady": "Made to Measure, ready in {days, plural, one{{days} day} other{{days} days}}",
   "@lookSheetReady": {
     "description": "iPad Look Sheet: the made to measure terms.",
     "placeholders": {
@@ -2802,21 +3367,27 @@
   "@reelTrimStart": {
     "description": "Trim bar start time.",
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "reelTrimEnd": "End {time}",
   "@reelTrimEnd": {
     "description": "Trim bar end time.",
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "reelTrimSelected": "{seconds} s selected",
   "@reelTrimSelected": {
     "description": "Trim bar kept length.",
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "reelTrimStartLabel": "Trim start",
@@ -2839,7 +3410,9 @@
   "@reelCoverFrame": {
     "description": "Cover picker frame.",
     "placeholders": {
-      "number": {"type": "int"}
+      "number": {
+        "type": "int"
+      }
     }
   },
   "reelCoverUpload": "Upload a cover",
@@ -2854,8 +3427,12 @@
   "@reelCaptionCount": {
     "description": "Reel caption helper.",
     "placeholders": {
-      "count": {"type": "int"},
-      "max": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "reelLookLabel": "Tagged Look",
@@ -3078,8 +3655,88 @@
   "reportNounConversation": "conversation",
   "reportSheetTitleAd": "Report Ad",
   "reportNounAd": "ad",
+  "reportSheetTitleReview": "Report Review",
+  "reportNounReview": "review",
+  "reviewsTitle": "Reviews",
+  "reviewsCount": "{count, plural, =0{No Reviews Yet} =1{1 Review} other{{count} Reviews}}",
+  "@reviewsCount": {
+    "description": "The reviews row on a profile or a look, and the summary under the average.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewsEmpty": "No reviews yet. They appear after an order is delivered.",
+  "reviewsLoadFailed": "Couldn’t load reviews",
+  "reviewsRetry": "Try Again",
+  "reviewByYou": "You",
+  "reviewReplyFrom": "Reply from {name}",
+  "@reviewReplyFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewReply": "Reply",
+  "reviewReport": "Report",
+  "reviewPhotoLabel": "Photo from the review",
+  "reviewStarsLabel": "{rating} out of 5 stars",
+  "@reviewStarsLabel": {
+    "placeholders": {
+      "rating": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewRateOrder": "Rate This Order",
+  "reviewYourReview": "Your Review",
+  "reviewFormIntro": "How was your order from {name}? You can review it once.",
+  "@reviewFormIntro": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewStarPrompt": "Tap a star to rate",
+  "reviewStarWord1": "Poor",
+  "reviewStarWord2": "Fair",
+  "reviewStarWord3": "Good",
+  "reviewStarWord4": "Very Good",
+  "reviewStarWord5": "Excellent",
+  "reviewTextLabel": "Your review",
+  "reviewTextHint": "Tell others about the fit, the fabric and the finish",
+  "reviewPhotos": "Photos (optional, up to {count})",
+  "@reviewPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewAddPhoto": "Add a photo",
+  "reviewRemovePhoto": "Remove photo",
+  "reviewSend": "Send Review",
+  "reviewSendFailed": "Couldn’t send your review — try again.",
+  "reviewThanks": "Thanks for your review.",
+  "reviewReplyTitle": "Reply to Review",
+  "reviewReplyIntro": "You can reply once, and it shows under the review.",
+  "reviewReplyLabel": "Your reply",
+  "reviewReplyHint": "Thank them or answer what they said",
+  "reviewReplySend": "Send Reply",
+  "reviewReplyFailed": "Couldn’t send the reply — try again.",
+  "reviewRating": "Rating",
   "reportSheetIntro": "Why are you reporting this {noun}? Your report is private.",
-  "@reportSheetIntro": {"description": "Report Sheet lead line (Figma 530:16120).", "placeholders": {"noun": {"type": "String"}}},
+  "@reportSheetIntro": {
+    "description": "Report Sheet lead line (Figma 530:16120).",
+    "placeholders": {
+      "noun": {
+        "type": "String"
+      }
+    }
+  },
   "reportReasonNotFashion": "Not fashion",
   "reportReasonSpamScam": "Spam or scam",
   "reportReasonNudity": "Nudity or sexual content",
@@ -3090,23 +3747,57 @@
   "reportSheetSubmit": "Submit Report",
   "reportSheetSentTitle": "Report sent",
   "reportSheetSentBody": "Thanks for helping keep Apparule safe. We will review this {noun} and let you know what we decide.",
-  "@reportSheetSentBody": {"description": "Report Sheet · Sent body.", "placeholders": {"noun": {"type": "String"}}},
+  "@reportSheetSentBody": {
+    "description": "Report Sheet · Sent body.",
+    "placeholders": {
+      "noun": {
+        "type": "String"
+      }
+    }
+  },
   "reportSheetDone": "Done",
   "reportSheetBlock": "Block {name}",
-  "@reportSheetBlock": {"description": "Report Sheet · Sent secondary action.", "placeholders": {"name": {"type": "String"}}},
+  "@reportSheetBlock": {
+    "description": "Report Sheet · Sent secondary action.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "reportSheetErrorTitle": "Couldn’t send your report",
   "reportSheetErrorBody": "Check your connection and try again.",
   "reportSheetTryAgain": "Try Again",
   "blockSheetTitle": "Block {name}?",
-  "@blockSheetTitle": {"description": "Block Confirm title (Figma 532:15371).", "placeholders": {"name": {"type": "String"}}},
+  "@blockSheetTitle": {
+    "description": "Block Confirm title (Figma 532:15371).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "blockSheetBody": "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
   "blockSheetAction": "Block {name}",
-  "@blockSheetAction": {"placeholders": {"name": {"type": "String"}}},
+  "@blockSheetAction": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "blockSheetBlocking": "Blocking…",
   "blockSheetCancel": "Cancel",
   "blockSheetErrorTitle": "Couldn’t block this account",
   "blockedToast": "You blocked {name}",
-  "@blockedToast": {"description": "Toast after Block Confirm on a profile.", "placeholders": {"name": {"type": "String"}}},
+  "@blockedToast": {
+    "description": "Toast after Block Confirm on a profile.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "privacySafetySection": "Safety",
   "blockedAccountsTitle": "Blocked Accounts",
   "blockedAccountsRowMeta": "See and unblock people you blocked",
@@ -3115,9 +3806,21 @@
   "blockedAccountsErrorTitle": "Couldn’t load blocked accounts",
   "unblockAction": "Unblock",
   "unblockedToast": "You unblocked {name}",
-  "@unblockedToast": {"placeholders": {"name": {"type": "String"}}},
+  "@unblockedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "unblockFailedToast": "Couldn’t unblock {name}. Try again.",
-  "@unblockFailedToast": {"placeholders": {"name": {"type": "String"}}},
+  "@unblockFailedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "chatReportAction": "Report",
   "chatBlockAction": "Block",
   "liveBack": "Back",
@@ -3143,9 +3846,21 @@
   "fashionWeeksViewShows": "View Shows",
   "fashionWeeksCounts": "{runways, plural, =1{1 runway} other{{runways} runways}} · {events, plural, =1{1 event} other{{events} events}}",
   "@fashionWeeksCounts": {
-    "placeholders": {"runways": {"type": "int"}, "events": {"type": "int"}}
+    "placeholders": {
+      "runways": {
+        "type": "int"
+      },
+      "events": {
+        "type": "int"
+      }
+    }
   },
   "fashionWeeksNote": "Dates come from each organiser’s public calendar.",
+  "fashionWeekPicturesLabel": "Show Pictures",
+  "fashionWeekPictureRunway": "The Runway",
+  "fashionWeekPictureFrontRow": "Front Row",
+  "fashionWeekPicturePit": "Photographers’ Pit",
+  "fashionWeekPictureBackstage": "Backstage",
   "fashionWeeksEmptyTitle": "No fashion weeks listed yet",
   "fashionWeeksEmptyBody": "We are adding Nigerian and African fashion weeks. Check back soon.",
   "fashionWeeksEmptyAction": "Browse Events",
@@ -3164,7 +3879,11 @@
   "eventsFilterWeek": "This Week",
   "eventsGoing": "{count} going",
   "@eventsGoing": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "eventsEmptyTitle": "No events yet",
   "eventsEmptyBody": "Events from designers you follow show up here.",
@@ -3176,27 +3895,57 @@
   "eventTitle": "Event",
   "eventHostedBy": "Hosted by {name}",
   "@eventHostedBy": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "eventGoingInterested": "{going} going · {interested} interested",
   "@eventGoingInterested": {
-    "placeholders": {"going": {"type": "String"}, "interested": {"type": "String"}}
+    "placeholders": {
+      "going": {
+        "type": "String"
+      },
+      "interested": {
+        "type": "String"
+      }
+    }
   },
   "eventLiveWhen": "Live now · Started {time}",
   "@eventLiveWhen": {
-    "placeholders": {"time": {"type": "String"}}
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   },
   "eventEndedWhen": "{date} · Ended {time}",
   "@eventEndedWhen": {
-    "placeholders": {"date": {"type": "String"}, "time": {"type": "String"}}
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
   },
   "eventWent": "{count} went",
   "@eventWent": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "eventHadSaidGoing": "{count} had said going",
   "@eventHadSaidGoing": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "eventLiveBannerTitle": "Live now",
   "eventLiveBannerBody": "The runway show is on. Watch it live.",
@@ -3205,14 +3954,22 @@
   "eventCancelledBannerTitle": "This event was cancelled",
   "eventCancelledBannerBody": "{host} cancelled it. Everyone who said Going was told.",
   "@eventCancelledBannerBody": {
-    "placeholders": {"host": {"type": "String"}}
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
   },
   "eventAbout": "About",
   "eventFollow": "Follow",
   "eventFollowing": "Following",
   "eventHostRole": "Host · {city}",
   "@eventHostRole": {
-    "placeholders": {"city": {"type": "String"}}
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
   },
   "eventAddToCalendar": "Add to Calendar",
   "eventWatchLive": "Watch Live",
@@ -3232,7 +3989,7 @@
   "eventCreateTime": "Time",
   "eventCreateLocation": "Location",
   "eventCreateLocationHint": "Venue, City",
-  "eventCreateLocationMissing": "Add the venue and city, as Venue, City.",
+  "eventCreateLocationMissing": "Add the venue and city, separated by a comma.",
   "eventCreateOnlineOnly": "Events by accounts under 18 are held online, with no venue.",
   "eventCreateWeek": "Fashion Week (Optional)",
   "eventCreateWeekHint": "Choose",
@@ -3241,21 +3998,33 @@
   "eventCreatePublishing": "Publishing…",
   "eventCreateFixTitle": "{count, plural, =1{Fix 1 thing to publish} other{Fix {count} things to publish}}",
   "@eventCreateFixTitle": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "eventCreateFixBody": "Add an event name and pick a date that is in the future.",
   "eventCreateFixTime": "Pick a time in the future.",
-  "eventCreateNoAccessTitle": "Events are for designers",
-  "eventCreateNoAccessBody": "Designer accounts and staff can host events. You can still go to them.",
+  "eventCreateNoAccessTitle": "Events are for organisers and designers",
+  "eventCreateNoAccessBody": "Organiser and designer accounts can host events. You can still go to them.",
   "eventCreateNoAccessAction": "Browse Events",
   "attendeesTitle": "Attendees",
   "attendeesGoing": "Going {count}",
   "@attendeesGoing": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "attendeesInterested": "Interested {count}",
   "@attendeesInterested": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "attendeesSearch": "Search attendees",
   "attendeesEmptyTitle": "No one has said Going yet",
@@ -3266,13 +4035,60 @@
   "attendeesDesigner": "Designer",
   "attendeesShopper": "Shopper",
   "liveViewerReplay": "Replay",
+  "goLiveAccess": "Who Can Watch",
+  "goLiveAccessFree": "Free",
+  "goLiveAccessTicketed": "Ticketed · {event}",
+  "@goLiveAccessTicketed": {
+    "placeholders": {"event": {"type": "String"}}
+  },
+  "goLiveNoTiers": "Add a ticket tier to the event before going live ticketed.",
+  "goLiveNoTiersYet": "Add ticket tiers first",
+  "goLiveAddTiers": "Add Ticket Tiers",
+  "goLiveEditTiers": "Edit Ticket Tiers",
+  "goLiveTierLine": "{name} · {price} · {left} left",
+  "@goLiveTierLine": {
+    "placeholders": {"name": {"type": "String"}, "price": {"type": "String"}, "left": {"type": "int"}}
+  },
+  "liveLooksLabel": "Looks on this runway",
+  "liveLookNow": "On now · {look}",
+  "@liveLookNow": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveTicketTitle": "This show needs a ticket",
+  "liveTicketBody": "{title} is a ticketed show. Get a ticket and come back to watch it live and in replay.",
+  "@liveTicketBody": {
+    "placeholders": {"title": {"type": "String"}}
+  },
+  "liveTicketGet": "Get Ticket",
+  "liveLoadBusy": "A busy room: chat is slower",
+  "liveLoadFollowers": "A full room: only followers and ticket holders can chat",
+  "liveLoadClosed": "A very full room: chat is closed, the show keeps playing",
+  "liveLoadChatClosedHint": "Chat is closed in this full room",
+  "liveLoadChatFollowersHint": "Chat is for followers in this full room",
+  "liveHostNextLook": "Show next look",
+  "liveHostClip": "Clip the last 30 seconds",
+  "liveHostLookShown": "Look shown to viewers",
+  "liveHostClipped": "Clipping the last 30 seconds",
+  "liveHostFailed": "That didn’t work. Try again",
+  "liveHostOnRunway": "On the runway: {look}",
+  "@liveHostOnRunway": {
+    "placeholders": {"look": {"type": "String"}}
+  },
   "liveViewerNotLiveTitle": "{host} is not live yet",
   "@liveViewerNotLiveTitle": {
-    "placeholders": {"host": {"type": "String"}}
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
   },
   "liveViewerNotLiveBody": "The runway show starts {when}. We will remind you when it begins.",
   "@liveViewerNotLiveBody": {
-    "placeholders": {"when": {"type": "String"}}
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
   },
   "liveViewerNotLiveBodyNoTime": "We will remind you when it begins.",
   "liveViewerRemind": "Remind Me",
@@ -3312,7 +4128,11 @@
   "goLivePausedBody": "Your account can go live again after a staff review. You can still watch and comment.",
   "goLivePausedUntil": "Live hosting is paused until {date}",
   "@goLivePausedUntil": {
-    "placeholders": {"date": {"type": "String"}}
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "goLiveSetupErrorTitle": "Couldn’t open your channel",
   "broadcastEnd": "End",
@@ -3331,7 +4151,14 @@
   "summaryTitle": "Live Ended",
   "summaryMeta": "{title} · {viewers} viewers",
   "@summaryMeta": {
-    "placeholders": {"title": {"type": "String"}, "viewers": {"type": "String"}}
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "viewers": {
+        "type": "String"
+      }
+    }
   },
   "summaryViewers": "Viewers",
   "summaryPeak": "Peak Watching",
@@ -3361,7 +4188,9 @@
   "safetyRestrictedBody": "You cannot send messages until {date} after reports from other members. You can still read your chats.",
   "@safetyRestrictedBody": {
     "placeholders": {
-      "date": { "type": "String" }
+      "date": {
+        "type": "String"
+      }
     }
   },
   "safetyRestrictedAsk": "Ask for Review",
@@ -3378,14 +4207,20 @@
   "safetyReviewWhenEarlier": "Posted {date} · Hidden until reviewed",
   "@safetyReviewWhenEarlier": {
     "placeholders": {
-      "date": { "type": "String" }
+      "date": {
+        "type": "String"
+      }
     }
   },
   "safetyReviewStep": "Step {step} of {steps} · In Review",
   "@safetyReviewStep": {
     "placeholders": {
-      "step": { "type": "int" },
-      "steps": { "type": "int" }
+      "step": {
+        "type": "int"
+      },
+      "steps": {
+        "type": "int"
+      }
     }
   },
   "safetyReviewNext": "What Happens Next",
@@ -3404,5 +4239,2064 @@
   "chatGoneBody": "It may have been removed, or it is not open to you.",
   "chatGoneAction": "Back to Messages",
   "reportMoreLabel": "More",
-  "safetyReviewSeeDetails": "See Details"
+  "safetyReviewSeeDetails": "See Details",
+  "organiserEventsTitle": "Events",
+  "organiserMyEventsTitle": "My Events",
+  "organiserMyEventsDrafts": "Drafts",
+  "organiserMyEventsPublished": "Published",
+  "organiserMyEventsPast": "Past",
+  "organiserMyEventsNew": "New Event",
+  "organiserDraftsEmptyTitle": "No drafts",
+  "organiserDraftsEmptyBody": "Events you save without publishing wait here.",
+  "organiserPublishedEmptyTitle": "Nothing published",
+  "organiserPublishedEmptyBody": "Publish an event and it shows here and in Events.",
+  "organiserPastEmptyTitle": "No past events",
+  "organiserPastEmptyBody": "Events that ended or were cancelled show here.",
+  "organiserStatusDraft": "Draft",
+  "organiserStatusCancelled": "Cancelled",
+  "organiserStatusEnded": "Ended",
+  "organiserEditEvent": "Edit Event",
+  "organiserEditTitle": "Edit Event",
+  "organiserPublishEvent": "Publish Event",
+  "organiserSaveDraft": "Save Draft",
+  "organiserSaveChanges": "Save Changes",
+  "organiserCancelEvent": "Cancel Event",
+  "organiserCancelTitle": "Cancel this event?",
+  "organiserCancelBody": "Everyone who said they are going is told. This cannot be undone.",
+  "organiserDeleteDraft": "Delete Draft",
+  "organiserDeleteTitle": "Delete this draft?",
+  "organiserDeleteBody": "It is removed for good.",
+  "organiserDraftBannerTitle": "This event is a draft",
+  "organiserDraftBannerBody": "Only you can see it until you publish.",
+  "organiserHostEventTitle": "Host an Event",
+  "organiserHostEventMeta": "Set a date, sell tickets, invite designers",
+  "organiserGoLiveTitle": "Go Live",
+  "organiserGoLiveMeta": "Stream to your followers now",
+  "organiserGoLiveMinor": "Live is for accounts aged 18 and over",
+  "organiserGoLiveNeedsRole": "Live is for designers and organisers",
+  "organiserEventsEntryMeta": "Shows, pop-ups and fashion weeks",
+  "ticketTitle": "Tickets",
+  "ticketFrom": "From {price}",
+  "@ticketFrom": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketFree": "Free",
+  "ticketSoldOutLabel": "Sold out",
+  "ticketGet": "Get Tickets",
+  "ticketSoldOutButton": "Sold Out",
+  "ticketChoose": "Choose a Ticket",
+  "ticketLeft": "{count} left",
+  "@ticketLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketQuantity": "Quantity",
+  "ticketFewer": "Fewer tickets",
+  "ticketMore": "More tickets",
+  "ticketTotal": "Total",
+  "ticketPay": "Pay {total}",
+  "@ticketPay": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketConfirmFree": "Get Free Tickets",
+  "ticketWaiting": "Waiting for your payment",
+  "ticketWaitingBody": "Finish paying on the checkout page. This closes when it is done.",
+  "ticketPaidTitle": "Tickets confirmed",
+  "ticketPaidBody": "Your codes are in My Tickets.",
+  "ticketViewMine": "View My Tickets",
+  "ticketFailedTitle": "Payment not received",
+  "ticketFailedBody": "We have not received your payment yet. Try again.",
+  "ticketSoldOutBody": "Not enough tickets are left. Pick fewer.",
+  "ticketMineTitle": "My Tickets",
+  "ticketMineEmptyTitle": "No tickets yet",
+  "ticketMineEmptyBody": "Tickets you buy show here with their codes.",
+  "ticketMineEmptyAction": "Browse Events",
+  "ticketCode": "Code {code}",
+  "@ticketCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketTiersTitle": "Ticket Tiers",
+  "ticketTiersEmptyTitle": "No tiers yet",
+  "ticketTiersEmptyBody": "Add a tier to start selling tickets.",
+  "ticketTierAdd": "Add Tier",
+  "ticketTierNew": "New Tier",
+  "ticketTierEdit": "Edit Tier",
+  "ticketTierName": "Name",
+  "ticketTierNameHint": "General",
+  "ticketTierPrice": "Price",
+  "ticketTierQuantity": "Tickets available",
+  "ticketTierSave": "Save Tier",
+  "ticketTierDelete": "Delete Tier",
+  "ticketTierLocked": "This tier has sold, so it cannot be changed or deleted.",
+  "ticketTierInvalid": "Add a name and how many tickets. A price of zero makes the tier free.",
+  "ticketTierNoCurrency": "Your region’s currency is not known yet. Try again in a moment.",
+  "ticketTierMeta": "{price} · {sold} of {quantity} sold",
+  "@ticketTierMeta": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "sold": {
+        "type": "int"
+      },
+      "quantity": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketSalesTitle": "Sales",
+  "ticketSalesSold": "{count} sold",
+  "@ticketSalesSold": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketSalesGross": "{amount} taken",
+  "@ticketSalesGross": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteTitle": "Invite Designers",
+  "inviteSearchHint": "Search by username",
+  "inviteMessage": "Message",
+  "inviteMessageHint": "Say why you want them in the line-up",
+  "inviteSend": "Send Invite",
+  "inviteSent": "Invite sent",
+  "inviteListTitle": "Invites",
+  "invitePending": "Pending",
+  "inviteAccepted": "Accepted",
+  "inviteDeclined": "Declined",
+  "inviteWithdrawn": "Withdrawn",
+  "inviteWithdraw": "Withdraw",
+  "inviteEmptyTitle": "No invites yet",
+  "inviteEmptyBody": "Designers you invite show here with their answer.",
+  "inviteNoResults": "No designers match.",
+  "inviteDuplicate": "That designer already has a pending invite.",
+  "inviteInboxTitle": "Event Invites",
+  "inviteInboxEmptyTitle": "No invites",
+  "inviteInboxEmptyBody": "When an organiser invites you to a line-up it shows here.",
+  "inviteInboxEmptyAction": "Browse Events",
+  "inviteAccept": "Accept",
+  "inviteDecline": "Decline",
+  "inviteFrom": "From {name}",
+  "@inviteFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteJoined": "You are in the line-up",
+  "inviteBannerTitle": "You are invited to this line-up",
+  "inviteBannerBody": "{host} invited you to show here.",
+  "@inviteBannerBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteLineupTitle": "Line-up",
+  "inviteLineupMeta": "Designer",
+  "rolesTitle": "Account Roles",
+  "rolesSettingsRowMeta": "Organiser and model",
+  "rolesIntro": "Switch on what you do besides shopping and designing.",
+  "rolesOrganiserTitle": "Event Organiser",
+  "rolesOrganiserMeta": "Host events, sell tickets and invite designers",
+  "rolesOrganiserMinor": "Organiser accounts are for people aged 18 and over.",
+  "rolesModelTitle": "Model",
+  "rolesModelMeta": "A portfolio designers and organisers can book",
+  "rolesEditModel": "Edit Model Profile",
+  "rolesLoadFailedTitle": "Couldn’t load your roles",
+  "rolesToggleFailed": "Couldn’t change that role. Try again.",
+  "modelsTitle": "Models",
+  "modelsSearchHint": "Search by name or city",
+  "modelsEmptyTitle": "No models yet",
+  "modelsEmptyBody": "Models who open their profile for bookings show up here.",
+  "modelsNoMatchTitle": "No models match",
+  "modelsNoMatchBody": "Try a different name or city.",
+  "modelsErrorTitle": "Couldn’t load models",
+  "modelsNotBooking": "Not booking",
+  "modelsMyProfile": "My Profile",
+  "modelProfileTitle": "Model",
+  "modelNotFoundTitle": "Model not found",
+  "modelNotFoundBody": "This profile is private or has been removed.",
+  "modelLoadFailedTitle": "Couldn’t load this model",
+  "modelHeight": "Height",
+  "modelHeightValue": "{cm} cm",
+  "@modelHeightValue": {
+    "placeholders": {
+      "cm": {
+        "type": "String"
+      }
+    }
+  },
+  "modelWalks": "Walks",
+  "modelShoots": "Shoots",
+  "modelSizesTitle": "Sizes",
+  "modelBust": "Bust",
+  "modelWaist": "Waist",
+  "modelHip": "Hip",
+  "modelShoe": "Shoe",
+  "modelDress": "Dress",
+  "modelPortfolio": "Portfolio",
+  "modelPortfolioEmpty": "No walks or shoots yet.",
+  "modelTaggedLooks": "Tagged Looks",
+  "modelTaggedEmpty": "Looks that tag this model show up here.",
+  "modelBook": "Book",
+  "modelNotBookable": "Not taking bookings right now.",
+  "modelEdit": "Edit",
+  "modelEditorTitle": "Model Profile",
+  "modelHeadline": "Headline",
+  "modelHeadlineHint": "Runway and editorial",
+  "modelBio": "Bio",
+  "modelHeightField": "Height in cm",
+  "modelBustField": "Bust in cm",
+  "modelWaistField": "Waist in cm",
+  "modelHipField": "Hip in cm",
+  "modelShoeField": "Shoe size (EU)",
+  "modelDressField": "Dress size",
+  "modelCity": "City",
+  "modelRateNote": "Rate note",
+  "modelRateNoteHint": "Day rate, travel and usage",
+  "modelBookable": "Open to Bookings",
+  "modelBookableMeta": "Designers and organisers can send requests",
+  "modelSave": "Save",
+  "modelSavedToast": "Profile saved",
+  "modelHeightInvalid": "Height is between 120 and 230 cm.",
+  "modelAddPortfolio": "Add to Portfolio",
+  "modelPortfolioKindWalk": "Walk",
+  "modelPortfolioKindShoot": "Shoot",
+  "modelPortfolioTitleField": "Title",
+  "modelPortfolioDateField": "Date",
+  "modelPortfolioPickDate": "Pick a date",
+  "modelPortfolioAdd": "Add",
+  "modelPortfolioRemove": "Remove",
+  "modelPortfolioRemoveLabel": "Remove {title}",
+  "@modelPortfolioRemoveLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "modelPortfolioKind": "Kind",
+  "modelMinorNote": "Profiles of accounts under 18 are never listed or bookable.",
+  "bookingRequestTitle": "Book {name}",
+  "@bookingRequestTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingFrom": "From",
+  "bookingTo": "To (optional)",
+  "bookingPickDate": "Pick a date",
+  "bookingConfirmDate": "Confirm",
+  "bookingPreviousMonth": "Previous month",
+  "bookingNextMonth": "Next month",
+  "bookingEventLabel": "Event (optional)",
+  "bookingEventNone": "None",
+  "bookingNote": "Note",
+  "bookingNoteHint": "What the job is, where and when",
+  "bookingRate": "Rate offer (optional)",
+  "bookingSend": "Send Request",
+  "bookingSentToast": "Request sent",
+  "bookingDateTaken": "That model is booked on those days. Pick other dates.",
+  "bookingFailed": "Couldn’t send the request. Try again.",
+  "bookingDatesRequired": "Pick a start date.",
+  "bookingInboxTitle": "Bookings",
+  "bookingTabModel": "Received",
+  "bookingTabRequester": "Sent",
+  "bookingAccept": "Accept",
+  "bookingDecline": "Decline",
+  "bookingCancel": "Cancel Booking",
+  "bookingStatePending": "Pending",
+  "bookingStateAccepted": "Accepted",
+  "bookingStateDeclined": "Declined",
+  "bookingStateCancelled": "Cancelled",
+  "bookingEmptyTitle": "No bookings yet",
+  "bookingEmptyModel": "Requests from designers and organisers show up here.",
+  "bookingEmptyRequester": "Requests you send to models show up here.",
+  "bookingErrorTitle": "Couldn’t load bookings",
+  "bookingOneDay": "{day}",
+  "@bookingOneDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingDays": "{from} to {to}",
+  "@bookingDays": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingOffer": "Offer {amount}",
+  "@bookingOffer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingFromPerson": "From {name}",
+  "@bookingFromPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingForPerson": "For {name}",
+  "@bookingForPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingActionFailed": "Couldn’t update that booking. Try again.",
+  "modelTagsTitle": "Tag Models",
+  "modelTagsMeta": "Add the models who wear this look.",
+  "modelTagsAdd": "Add Models",
+  "modelTagsSearchHint": "Search by username",
+  "modelTagsLimit": "Up to 5 models per look.",
+  "modelTagsNoMatch": "No models match.",
+  "modelTagsDone": "Done",
+  "modelTagsRemove": "Remove {name}",
+  "@modelTagsRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "modelTagsFailed": "The look is posted, but the model tags did not save.",
+  "modelTagsLabel": "Models",
+  "modelTagRemoveMine": "Remove My Tag",
+  "modelTagRemovedToast": "Tag removed",
+  "modelPortfolioPicture": "Add a Picture",
+  "modelPortfolioPictureChange": "Change Picture",
+  "modelTagsAdded": "Tagged",
+  "modelViewerClose": "Close",
+  "modelTagsEdit": "Edit Tags",
+  "modelTagsSavedToast": "Tags saved",
+  "modelTagsEditFailed": "Couldn’t save the tags. Try again.",
+  "clientBookTitle": "Client Book",
+  "clientBookMeta": "Your clients, their measurements and orders",
+  "clientSearchHint": "Search by name or contact",
+  "clientSortName": "Name",
+  "clientSortMeasured": "Last Measured",
+  "clientSortOrders": "Most Orders",
+  "clientSortAdded": "Recently Added",
+  "clientAdd": "Add Client",
+  "clientEditTitle": "Edit Client",
+  "clientSaveAction": "Save Client",
+  "clientNameLabel": "Name",
+  "clientNameRequired": "Add the client’s name",
+  "clientContactLabel": "Phone or Email",
+  "clientNotesLabel": "Notes",
+  "clientSetLabel": "Measurement Set",
+  "clientNoContact": "No contact saved",
+  "clientNotMeasured": "Not measured yet",
+  "clientMeasuredAgo": "{days, plural, =0{Measured today} =1{Measured 1 day ago} other{Measured {days} days ago}}",
+  "@clientMeasuredAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "clientOrdersCount": "{count, plural, =0{No orders} =1{1 order} other{{count} orders}}",
+  "@clientOrdersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clientSharedBadge": "Shared",
+  "clientAskedBadge": "Asked",
+  "clientEmptyTitle": "No Clients Yet",
+  "clientEmptyBody": "Add the people you sew for, with their phone and measurements.",
+  "clientSearchEmptyTitle": "No Clients Found",
+  "clientSearchEmptyBody": "No client matches that search.",
+  "clientClearSearch": "Clear Search",
+  "clientLoadError": "Couldn’t load your clients",
+  "clientNotDesignerTitle": "Designers Only",
+  "clientNotDesignerBody": "Become a designer to keep a client book.",
+  "clientDetailError": "Couldn’t load this client",
+  "clientMeasurementsSection": "Measurements",
+  "clientHistorySection": "History",
+  "clientOrdersSection": "Orders",
+  "clientAccountSection": "Apparule Account",
+  "clientTakeMeasurements": "Take Measurements",
+  "clientMeasureAgain": "Measure Again",
+  "clientHistoryEmpty": "Nothing measured yet. Take measurements or ask the client to share theirs.",
+  "clientSourceShared": "Shared by the client",
+  "clientSourceTyped": "Typed by you",
+  "clientSourcePhotos": "Photos you took",
+  "clientMeasuresCount": "{count, plural, =1{1 measure} other{{count} measures}}",
+  "@clientMeasuresCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clientNotSaved": "not saved",
+  "clientLessAccurate": "Taken without weight, so a little less accurate.",
+  "clientOrdersEmptyLinked": "No orders with this client yet.",
+  "clientOrdersEmptyUnlinked": "Orders show here once the client links their Apparule account.",
+  "clientDelete": "Delete Client",
+  "clientDeleteTitle": "Delete This Client?",
+  "clientDeleteBody": "{name} and every measurement you took for them are deleted. Their own Apparule account is not touched.",
+  "@clientDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientKeep": "Keep",
+  "clientShareNone": "Link their Apparule account to see their measurements, with their consent. They can stop at any time.",
+  "clientShareActive": "{username} shares their measurements with you. They update when {username} measures again.",
+  "@clientShareActive": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "clientSharePendingOut": "You asked {username} to share. Their measurements show once they agree.",
+  "@clientSharePendingOut": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "clientShareStopped": "{username} stopped sharing. Ask again to see their measurements.",
+  "@clientShareStopped": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "clientShareAsk": "Ask to Share Measurements",
+  "clientShareStop": "Stop Reading Their Measurements",
+  "clientShareCancel": "Cancel Request",
+  "clientShareDialogBody": "{name} sees your request in their Apparule settings and chooses whether to share. Once they agree, their newest measurements show here and update when they measure again. They can stop at any time.",
+  "@clientShareDialogBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientShareUsername": "Their Apparule Username",
+  "clientShareSend": "Send Request",
+  "clientShareSent": "Request sent",
+  "clientShareNoAccount": "No Apparule account has that username.",
+  "clientActionFailed": "Couldn’t save that. Try again.",
+  "clientTapeTitle": "Enter Measurements",
+  "clientSavedToast": "Saved to the client’s book",
+  "clientMeasureHow": "How do you want to measure?",
+  "clientMeasureTape": "Type With a Tape",
+  "clientMeasureTapeMeta": "Type the values you took with a tape measure",
+  "clientMeasurePhotos": "Take Two Photos",
+  "clientMeasurePhotosMeta": "A front and a side photo, with their height and weight",
+  "sharingTitle": "Measurement Sharing",
+  "sharingBody": "A designer you share with sees your newest saved measurements and keeps up with them when you measure again. They never see your photos. Stop sharing and they lose them at once.",
+  "sharingRequestsSection": "Requests",
+  "sharingWithSection": "Sharing With",
+  "sharingNone": "No designer can see your measurements.",
+  "sharingShareSection": "Share With a Designer",
+  "sharingDesignerHint": "@designer",
+  "sharingShare": "Share",
+  "sharingDecline": "Decline",
+  "sharingStop": "Stop Sharing",
+  "sharingStoppedSection": "Stopped",
+  "sharingLineAsked": "Asked to see your measurements",
+  "sharingLineActive": "Can see your newest measurements",
+  "sharingLineStopped": "Stopped",
+  "sharingLineDeclined": "Declined",
+  "sharingMinor": "Answer the age question before sharing measurements with a designer.",
+  "sharingNoDesigner": "No designer has that username.",
+  "sharingLoadError": "Couldn’t load your sharing",
+  "settingsMeasurementSharing": "Measurement Sharing",
+  "settingsMeasurementSharingMeta": "Designers who can see your measurements",
+  "clientCaptureHeightTitle": "{name}’s Height",
+  "@clientCaptureHeightTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureHeightBody": "Height turns their photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
+  "clientResultsEyebrow": "From Their 2 Photos",
+  "clientResultsHeading": "{name}’s Measurements",
+  "@clientResultsHeading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep1Body1": "How to take {name}’s body measurement accurately — two photos (front and side) plus their height is all it takes.",
+  "@clientGuideStep1Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep2Body1": "Have {name} wear fitted clothes — loose fabric hides their shape. Tie long hair back.",
+  "@clientGuideStep2Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep2Body3": "Keep {name}’s clothes on — a photo that shows nudity can’t be used.",
+  "@clientGuideStep2Body3": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep3Body1": "Stand the phone upright on a flat surface, camera facing {name}, and step 5–6 feet back.",
+  "@clientGuideStep3Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep3Body3": "Have {name} face the light — even, bright lighting keeps the photo sharp.",
+  "@clientGuideStep3Body3": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep4Body1": "{name} stands tall facing the camera, head high.",
+  "@clientGuideStep4Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep4Body2": "Raise both arms to about 45 degrees and keep their feet about a foot apart.",
+  "clientGuideStep5Body1": "{name} turns right 90 degrees — their side to the camera.",
+  "@clientGuideStep5Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep5Body2": "{name} stands straight with their arms relaxed at their sides.",
+  "@clientGuideStep5Body2": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureStillMeasuring": "{name}’s photos are still being measured. Continue to check again.",
+  "@clientCaptureStillMeasuring": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureNotMeasured": "We couldn’t measure {name}’s photos. Continue to send them again.",
+  "@clientCaptureNotMeasured": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureProcessingBody": "Mapping 33 landmarks from {name}’s two photos — about 15 seconds.",
+  "@clientCaptureProcessingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send {name}’s photos again as soon as it answers.",
+  "@clientCaptureSafetyStartingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureNetworkTitle": "Couldn’t upload {name}’s photos",
+  "@clientCaptureNetworkTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureNetworkBody": "Check your connection and try again. {name}’s photos stay on this device, so you can send them again later.",
+  "@clientCaptureNetworkBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureMeasuringFailedTitle": "Couldn’t measure {name}’s photos",
+  "@clientCaptureMeasuringFailedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureMeasuringFailedBody": "{name}’s photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+  "@clientCaptureMeasuringFailedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureResultsUnreachableTitle": "Couldn’t get {name}’s results",
+  "@clientCaptureResultsUnreachableTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureResultsUnreachableBody": "{name}’s photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+  "@clientCaptureResultsUnreachableBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureServerErrorBody": "{name}’s photos weren’t measured. Try again in a moment, or enter their measurements by hand.",
+  "@clientCaptureServerErrorBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureSafetyUnavailableBody": "We waited for it, and nothing was stored. Try again in a few minutes, or enter {name}’s measurements by hand.",
+  "@clientCaptureSafetyUnavailableBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCapturePausedBody": "Several of {name}’s uploads were turned away, so uploads are paused for now. Try again later.",
+  "@clientCapturePausedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCaptureTip2Side": "Arms at their sides",
+  "clientCaptureHeightLabel": "{name}’s Height",
+  "@clientCaptureHeightLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCapturePoseSideA11y": "Front photo captured — now have {name} turn their right side to the camera",
+  "@clientCapturePoseSideA11y": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientPhotoCheckSubtitleSideArms": "{name}’s front photo is perfect. Retake the side photo so we can read their waist line.",
+  "@clientPhotoCheckSubtitleSideArms": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientPhotoCheckSubtitleSide": "{name}’s front photo is perfect. Retake the side photo to fix the check below.",
+  "@clientPhotoCheckSubtitleSide": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientPhotoCheckSubtitleBoth": "We couldn’t read either photo. Retake both so we can measure {name}.",
+  "@clientPhotoCheckSubtitleBoth": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep3Title": "Set the Phone Up",
+  "bodyLookHairstyle": "Hairstyle",
+  "bodyLookHairColour": "Hair Colour",
+  "bodyLookFabric": "Fabric",
+  "bodyLookSkinTone": "Skin Tone",
+  "bodyLookAskTone": "Pick the tone closest to yours, so your body looks like you.",
+  "bodyLookBuilding": "Building your body…",
+  "bodyLookSaveFailed": "Your look could not be saved. Try again.",
+  "bodyHairAfro": "Afro",
+  "bodyHairTwists": "Twists",
+  "bodyHairLocs": "Locs",
+  "bodyHairBraids": "Braids",
+  "bodyHairLowCut": "Low Cut",
+  "bodyHairFade": "Fade",
+  "bodyHairBald": "Bald",
+  "bodyHairStraight": "Straight",
+  "bodyHairWavy": "Wavy",
+  "bodyHairBob": "Bob",
+  "bodyHairSidePart": "Side Part",
+  "bodyHairCrop": "Crop",
+  "bodyHairHijab": "Hijab",
+  "bodyHairHeadWrap": "Head Wrap",
+  "bodyColourBlack": "Black",
+  "bodyColourDarkBrown": "Dark Brown",
+  "bodyColourBrown": "Brown",
+  "bodyColourAuburn": "Auburn",
+  "bodyColourBurgundy": "Burgundy",
+  "bodyColourBlonde": "Blonde",
+  "bodyColourGrey": "Grey",
+  "bodyColourWhite": "White",
+  "bodyColourIvory": "Ivory",
+  "bodyColourNavy": "Navy",
+  "bodyColourSage": "Sage",
+  "bodyColourTerracotta": "Terracotta",
+  "bodyColourDustyRose": "Dusty Rose",
+  "bodyToneVeryLight": "Very Light",
+  "bodyToneLight": "Light",
+  "bodyToneLightMedium": "Light Medium",
+  "bodyToneMedium": "Medium",
+  "bodyToneMediumDeep": "Medium Deep",
+  "bodyToneDeep": "Deep",
+  "bodyToneVeryDeep": "Very Deep",
+  "bodyToneEbony": "Ebony",
+  "bodyLookRowTitle": "Hair and Skin",
+  "bodyLookRowDetail": "{hair}, {tone}",
+  "@bodyLookRowDetail": {
+    "placeholders": {
+      "hair": {
+        "type": "String"
+      },
+      "tone": {
+        "type": "String"
+      }
+    }
+  },
+  "bodyLookRowAsk": "Choose your skin tone",
+  "bodyLookSheetTitle": "Your Look",
+  "settingsLanguageDevice": "Device Language",
+  "rolesPressTitle": "Press",
+  "rolesPressMeta": "Accreditation, press kits and early replays",
+  "rolesPressOn": "Press account on",
+  "rolesBuyerTitle": "Buyer",
+  "rolesBuyerMeta": "Wholesale inquiries and line sheets",
+  "rolesBuyerOn": "Buyer account on",
+  "rolesAdultOnly": "For accounts aged 18 and over",
+  "verificationSection": "Verification",
+  "verificationUnverified": "Not verified",
+  "verificationPending": "Waiting for staff",
+  "verificationVerified": "Verified",
+  "verificationRejected": "Not approved",
+  "verificationEvidenceUrl": "Link to Your Work",
+  "verificationNote": "Note for Staff",
+  "verificationRequest": "Request Verification",
+  "verificationSentToast": "Verification requested",
+  "verificationRequestFailed": "Couldn’t send the request — try again.",
+  "pressTitle": "Press Account",
+  "pressIntro": "Tell us about your outlet. Staff check it, and a badge shows once you are verified.",
+  "pressOutlet": "Outlet",
+  "pressOutletUrl": "Outlet Website",
+  "pressJobTitle": "Your Role",
+  "pressCountry": "Country",
+  "pressBio": "About You",
+  "pressSave": "Save",
+  "pressSavedToast": "Press details saved",
+  "pressSaveFailed": "Couldn’t save your press details — try again.",
+  "pressOutletRequired": "Enter your outlet",
+  "pressPassesSection": "Press Passes",
+  "pressPassesEmpty": "You have not asked for a pass yet",
+  "pressPassCode": "Pass {code}",
+  "@pressPassCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pressLoadFailedTitle": "Couldn’t load this page",
+  "pressEarlyAccess": "Early Access Replays",
+  "pressEarlyAccessMeta": "Watch replays before they open to everyone",
+  "pressLeave": "Turn Off Press Account",
+  "accreditationRequested": "Requested",
+  "accreditationApproved": "Approved",
+  "accreditationDeclined": "Declined",
+  "accreditationWithdrawn": "Withdrawn",
+  "pressReplaysTitle": "Early Access Replays",
+  "pressReplaysEmpty": "No replays are held for press right now",
+  "pressReplaysLocked": "Early access opens once staff verify your press account",
+  "pressKitTitle": "Press Kit",
+  "pressKitSettingsMeta": "Biography, images and contacts for journalists",
+  "pressKitEmpty": "There is no press kit yet",
+  "pressKitBio": "Biography",
+  "pressKitContactName": "Contact Name",
+  "pressKitContactEmail": "Contact Email",
+  "pressKitContactPhone": "Contact Phone",
+  "pressKitPublished": "Show Press Kit",
+  "pressKitPublishedMeta": "Visitors see the biography and images; contacts show to verified press only",
+  "pressKitContactHeld": "Contacts show to verified press",
+  "pressKitImages": "Approved Images",
+  "pressKitImagesEmpty": "No approved images",
+  "pressKitImage": "Image",
+  "pressKitRemoveImage": "Tap to remove",
+  "pressKitSavedToast": "Press kit saved",
+  "pressKitSaveFailed": "Couldn’t save the press kit — try again.",
+  "pressEventTools": "Press",
+  "pressRequestPass": "Request Press Pass",
+  "pressRequestNote": "Note for the Organiser",
+  "pressRequestSend": "Send Request",
+  "pressRequestSent": "Request sent",
+  "pressRequestFailed": "Couldn’t send the request — try again.",
+  "pressAccreditationsTitle": "Press Accreditation",
+  "pressAccreditationsEmpty": "No requests yet",
+  "pressApprove": "Approve",
+  "pressDecline": "Decline",
+  "buyerTitle": "Buyer Account",
+  "buyerIntro": "Tell designers about your store. Staff check it, and prices show once you are verified.",
+  "buyerStoreName": "Store Name",
+  "buyerStoreNameRequired": "Enter your store name",
+  "buyerStoreType": "Store Type",
+  "buyerTypeRetail": "Retail Buyer",
+  "buyerTypeBoutique": "Boutique",
+  "buyerCity": "City",
+  "buyerCountry": "Country",
+  "buyerWebsite": "Website",
+  "buyerAbout": "About the Store",
+  "buyerSavedToast": "Store details saved",
+  "buyerSaveFailed": "Couldn’t save your store details — try again.",
+  "buyerLoadFailedTitle": "Couldn’t load this page",
+  "buyerInquiriesMeta": "Your line sheet requests",
+  "buyerLeave": "Turn Off Buyer Account",
+  "wholesaleTitle": "Wholesale",
+  "wholesaleNeedsBuyer": "Turn on a buyer account to see wholesale collections",
+  "wholesaleClosed": "This designer does not offer wholesale",
+  "wholesaleMinOrder": "Minimum order: {units, plural, one{{units} piece} other{{units} pieces}}",
+  "@wholesaleMinOrder": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleLead": "Lead time: {days, plural, one{{days} day} other{{days} days}}",
+  "@wholesaleLead": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleMinValue": "Minimum order value: {amount}",
+  "@wholesaleMinValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleAsk": "Ask for Line Sheet",
+  "wholesaleLooks": "Collection",
+  "wholesaleLooksEmpty": "No looks are offered wholesale yet",
+  "wholesalePricesLocked": "Prices show once your buyer account is verified",
+  "wholesaleFromUnits": "From {units, plural, one{{units} piece} other{{units} pieces}}",
+  "@wholesaleFromUnits": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "inquirySubject": "Subject",
+  "inquiryMessage": "Your Message",
+  "inquiryMessageHint": "Ask for minimums, pricing and lead time",
+  "inquirySend": "Send",
+  "inquirySentToast": "Inquiry sent",
+  "inquirySendFailed": "Couldn’t send this — try again.",
+  "inquiriesTitle": "Wholesale Inquiries",
+  "inquiriesEmpty": "No inquiries yet",
+  "inquiriesLoadFailedTitle": "Couldn’t load your inquiries",
+  "inquiryClosed": "Closed",
+  "inquiryClose": "Close",
+  "inquiryReplyHint": "Write a reply",
+  "inquiryQuote": "Add Quote",
+  "inquiryQuoteOff": "Remove Quote",
+  "inquiryQuoteUnits": "Minimum Pieces",
+  "inquiryQuotePrice": "Price per Piece",
+  "inquiryQuoteLead": "Lead Time (Days)",
+  "inquiryQuoteLine": "{units} pieces from {price} each, ready in {days} days",
+  "@inquiryQuoteLine": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "inquiryUnverifiedBuyer": "{store} is not verified yet",
+  "@inquiryUnverifiedBuyer": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleSettingsTitle": "Wholesale Settings",
+  "wholesaleSettingsMeta": "What buyers see of your collection",
+  "wholesaleSettingsIntro": "Choose what buyers see. Prices show only to verified buyers.",
+  "wholesaleSettingsLoadFailed": "Couldn’t load your wholesale settings",
+  "wholesaleSettingsInvalid": "Enter a whole number above zero",
+  "wholesaleSettingsSaveFailed": "Couldn’t save your wholesale settings — try again.",
+  "wholesaleEnabled": "Offer Wholesale",
+  "wholesaleEnabledMeta": "Buyers can see your terms and ask for a line sheet",
+  "wholesaleMinOrderField": "Minimum Pieces",
+  "wholesaleLeadField": "Lead Time (Days)",
+  "wholesaleTermsField": "Terms",
+  "wholesaleSavedToast": "Wholesale settings saved",
+  "copy001": "Try on",
+  "copy005": "Measurement Rings",
+  "copy007": "Responding",
+  "copy008": "Verified designer",
+  "copy009": "Dismiss",
+  "copy010": "Payment",
+  "copy011": "Reach per Day",
+  "copy012": "Placement",
+  "copy013": "Dates",
+  "copy014": "Your ad is paused",
+  "copy015": "Reached",
+  "copy016": "Clicks",
+  "copy017": "Impressions",
+  "copy018": "Saves",
+  "copy019": "Estimate",
+  "copy020": "Reach",
+  "copy021": "Keep Running",
+  "copy022": "Could not load this campaign",
+  "copy025": "Currency",
+  "copy026": "Start Time",
+  "copy027": "Button",
+  "copy028": "Feed Post",
+  "copy029": "Could not load your posts",
+  "copy032": "Total Budget",
+  "copy033": "Start Date",
+  "copy034": "End Date",
+  "copy035": "Audience",
+  "copy037": "Extra Budget",
+  "copy038": "Pay for Ad",
+  "copy039": "View Campaign",
+  "copy040": "Ad Budget",
+  "copy041": "Ad",
+  "copy042": "Why Am I Seeing This",
+  "copy043": "Hide This Ad",
+  "copy044": "Why You See This Ad",
+  "copy045": "Use Who I Follow",
+  "copy046": "Lets designers reach people like you.",
+  "copy047": "Use My Location",
+  "copy048": "Shows ads from designers near you.",
+  "copy049": "Sent for another look. A person checks it within a day.",
+  "copy050": "Edit Ad",
+  "copy051": "Ask for Another Look",
+  "copy052": "Back to Campaigns",
+  "copy053": "Boost Post",
+  "copy054": "Total budget",
+  "copy055": "Ad Receipts",
+  "copy056": "Could not load your receipts",
+  "copy057": "Receipt",
+  "copy058": "Open PDF",
+  "copy059": "Couldn’t reach Apparule",
+  "copy060": "Cueprise Store",
+  "copy061": "Store API address",
+  "copy062": "Storefront address (optional)",
+  "copy063": "Disconnect Store",
+  "copy064": "Connect Store",
+  "copy065": "Reel Options",
+  "copy066": "Boost Reel",
+  "copy067": "Show your ready-made items on your profile",
+  "copy068": "Broadcast to your followers",
+  "copy069": "Ads",
+  "copy070": "Your Profile",
+  "copy071": "Couldn’t load the Shop",
+  "copy072": "Look",
+  "copy073": "We could not load the comments",
+  "pressKitAddImage": "Add Image",
+  "pressKitImageFailed": "Couldn’t add the image — try again.",
+  "wholesaleMyLooks": "Your Looks",
+  "wholesaleLookPrice": "Price per Piece",
+  "wholesaleLookCurrency": "Currency Code",
+  "wholesaleLookMinUnits": "Minimum Pieces",
+  "wholesaleLookRemove": "Remove Price",
+  "wholesaleLookInvalid": "Enter a price, a three-letter currency code and at least one piece",
+  "wholesaleLookSaveFailed": "Couldn’t update the price — try again.",
+  "profileTilesErrorTitle": "Couldn’t load {name}",
+  "@profileTilesErrorTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileTilesNameLooks": "Looks",
+  "profileTilesNameReels": "Reels",
+  "profileTilesNameReposts": "Reposts",
+  "profileTilesNameTagged": "Tagged Looks",
+  "profileTilesNameShop": "the Shop",
+  "profileRepostsEmptyOther": "Looks and Reels they repost show up here.",
+  "profileTaggedEmptyOther": "Looks that tag them show up here.",
+  "capabilityOffUploadsImagesTitle": "Photo uploads aren’t available yet",
+  "capabilityOffUploadsImagesBody": "You can still browse, message and keep your measurements.",
+  "capabilityOffUploadsVideoTitle": "Video uploads aren’t available yet",
+  "capabilityOffUploadsVideoBody": "Photos work as usual.",
+  "capabilityOffReelsTitle": "Reels aren’t available yet",
+  "capabilityOffReelsBody": "Looks, stories and messages work as usual.",
+  "capabilityOffLiveTitle": "Live isn’t available yet",
+  "capabilityOffLiveBody": "Events and fashion weeks work as usual.",
+  "capabilityOffAdsMediaTitle": "Ads aren’t available yet",
+  "capabilityOffAdsMediaBody": "Your existing campaigns and receipts stay as they are.",
+  "capabilityOffRealtimeTitle": "Live updates aren’t available yet",
+  "capabilityOffRealtimeBody": "New messages show up when you open them.",
+  "capabilityOffBuyPromotionTitle": "Boosting posts isn’t available",
+  "capabilityOffBuyPromotionBody": "Your existing campaigns stay as they are.",
+  "capabilityOffTryOnRenderTitle": "Try-on previews aren’t available yet",
+  "capabilityOffTryOnRenderBody": "The fit read on your measurements works as usual.",
+  "capabilityOffBodyViewsTitle": "3D body views aren’t available yet",
+  "capabilityOffBodyViewsBody": "Your measurements work as usual.",
+  "payBoxQuoteHeadline": "Quote · {price}",
+  "@payBoxQuoteHeadline": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxQuotedFeeBody": "Includes 10% platform fee · {fee}",
+  "@payBoxQuotedFeeBody": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxPay": "Pay {price}",
+  "@payBoxPay": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxQuoteSentHeadline": "Quote sent · {price}",
+  "@payBoxQuoteSentHeadline": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxQuoteSentBody": "You receive {net} after the 10% platform fee",
+  "@payBoxQuoteSentBody": {
+    "placeholders": {
+      "net": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxEditQuote": "Edit quote",
+  "payBoxConfirmingBody": "Confirming payment with your bank…",
+  "payBoxPaying": "Paying",
+  "payBoxInProgressHeadline": "Payment in progress",
+  "payBoxInProgressBody": "The customer is completing payment",
+  "payBoxEscrowHeadlineCustomer": "Your payment is held until you receive your order",
+  "payBoxEscrowHeadlineDesigner": "{net} is pending until delivery",
+  "@payBoxEscrowHeadlineDesigner": {
+    "placeholders": {
+      "net": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxEscrowBodyCustomer": "{price} is with Apparule. It goes to the designer when you confirm delivery, or 14 days after shipping",
+  "@payBoxEscrowBodyCustomer": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxEscrowBodyDesigner": "It releases to you when the customer confirms delivery, or 14 days after shipping",
+  "payBoxReleasedHeadline": "Payment released",
+  "payBoxReleasedBody": "You confirmed delivery — order complete",
+  "payBoxReleasedDesignerHeadline": "{net} released to you",
+  "@payBoxReleasedDesignerHeadline": {
+    "placeholders": {
+      "net": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxReleasedDesignerBody": "Payout arrives within 2 business days",
+  "payBoxViewPayout": "View payout",
+  "payBoxRefundedHeadline": "{price} refunded",
+  "@payBoxRefundedHeadline": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxRefundedBody": "Refund to your original payment method in 5–7 days",
+  "payBoxRefundedDesignerHeadline": "Order refunded",
+  "payBoxRefundedDesignerBody": "Escrow returned to the customer",
+  "payBoxFrozenHeadline": "Funds frozen",
+  "payBoxFrozenBodyCustomer": "Your payment stays held while support reviews the dispute",
+  "payBoxFrozenBodyDesigner": "The payment stays frozen while support reviews the dispute",
+  "payBoxViewDispute": "View dispute",
+  "payBoxRespondDispute": "Respond to dispute",
+  "payBoxExplainer": "Your money stays with Apparule — not the designer — until you confirm delivery. If anything goes wrong, you can open a dispute and get refunded.",
+  "miscShopReadFailed": "Couldn’t read your store.",
+  "miscSomethingWrongTryAgain": "Something went wrong. Try again.",
+  "miscShopConnectEyebrow": "Connect a Cueprise Store",
+  "miscShopConnectedLead": "Your ready-made items show on your profile in the Shop tab.",
+  "miscShopConnectLead": "Add the https address of your store’s API. Your ready-made items then show on your profile.",
+  "miscShareProfile": "Share Profile",
+  "miscShareStoryDetail": "Shared for 24 hours",
+  "miscSharePostDetail": "Post a look for sale",
+  "miscShareReelDetail": "Up to 20 seconds",
+  "miscShoeEu": "EU {size}",
+  "@miscShoeEu": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "miscLiveDayAt": "{day} at {time}",
+  "@miscLiveDayAt": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "miscDateRangeTo": "{from} to {to}",
+  "@miscDateRangeTo": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBFollowName": "Follow {name}",
+  "@uiBFollowName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBUnsave": "Unsave",
+  "uiBLikeCount": "{count} likes",
+  "@uiBLikeCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBLikedCount": "Liked. {count} likes",
+  "@uiBLikedCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBRepliedToStory": "Replied to a story",
+  "uiBStoryProgress": "Story {current} of {count}",
+  "@uiBStoryProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "uiBPercentValue": "{percent} percent",
+  "@uiBPercentValue": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "uiBWatching": "{count} watching",
+  "@uiBWatching": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBMuteMic": "Mute microphone",
+  "uiBUnmuteMic": "Unmute microphone",
+  "uiBCameraOff": "Turn camera off",
+  "uiBCameraOn": "Turn camera on",
+  "uiBReactHeart": "React heart",
+  "uiBReactApplause": "React applause",
+  "uiBReactFire": "React fire",
+  "uiBReactEmoji": "React {emoji}",
+  "@uiBReactEmoji": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBConversation": "{name}, {preview}, {time}",
+  "@uiBConversation": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "preview": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBConversationUnread": "{name}, {preview}, {time}, unread",
+  "@uiBConversationUnread": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "preview": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "uiBLiveBadge": "LIVE",
+  "uiBReplied": "Replied",
+  "measureFixNamedNoBody": "We can’t see {who} in the photo",
+  "@measureFixNamedNoBody": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedPartialBody": "{who}’s whole body isn’t in frame",
+  "@measureFixNamedPartialBody": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedTooFar": "{who} is too far from the camera",
+  "@measureFixNamedTooFar": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedNotMeasurable": "We couldn’t read {who}’s measurements",
+  "@measureFixNamedNotMeasurable": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedNotFrontal": "{who} isn’t facing the camera",
+  "@measureFixNamedNotFrontal": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedArmsSide": "Arms are hiding {who}’s waist line",
+  "@measureFixNamedArmsSide": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedArmsFront": "Arms are too close to {who}’s body",
+  "@measureFixNamedArmsFront": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedNotSide": "{who} isn’t turned side-on",
+  "@measureFixNamedNotSide": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNoBody": "We can’t see you in the photo",
+  "measureFixPartialBody": "Your whole body isn’t in frame",
+  "measureFixTooFar": "You are too far from the camera",
+  "measureFixPoorLighting": "The light is too harsh or dim",
+  "measureFixMultipleBodies": "More than one person in frame",
+  "measureFixNotMeasurable": "We couldn’t read your measurements",
+  "measureFixUndecodable": "The photo couldn’t be read",
+  "measureFixLowResolution": "The photo is too low quality",
+  "measureFixBlurry": "The photo is blurry",
+  "measureFixNotFrontal": "You aren’t facing the camera",
+  "measureFixCameraTilt": "The phone is tilted",
+  "measureFixArmsSide": "Arms are hiding your waist line",
+  "measureFixArmsFront": "Arms are too close to your body",
+  "measureFixNotSide": "You aren’t turned side-on",
+  "measureFixRefusedUnsafe": "It didn’t pass the safety check",
+  "measureDetailArmsSideClient": "Keep their arms straight down at their sides, then retake the side photo.",
+  "measureDetailArmsSideOwn": "Keep arms straight down at your sides, then retake the side photo.",
+  "measureDetailClientArmsFront": "Keep arms slightly away from their body",
+  "measureDetailClientNotSide": "Turn their right side to the camera",
+  "measureDetailClientNotMeasurable": "We couldn’t read their measurements — retake in fitted clothes, arms slightly away, plain background",
+  "measureHintNoBody": "Make sure your whole body is visible",
+  "measureHintMultipleBodies": "Make sure you’re alone in frame",
+  "measureHintPartialBody": "Include head to ankles",
+  "measureHintUndecodable": "That image couldn’t be read — try another photo",
+  "measureHintLowResolution": "Move closer or use a higher-quality camera",
+  "measureHintPoorLighting": "Find better lighting — avoid strong backlight",
+  "measureHintBlurry": "Hold steady and retake",
+  "measureHintNotFrontal": "Face the camera straight on",
+  "measureHintCameraTilt": "Hold the phone upright",
+  "measureHintArmsPosition": "Keep arms slightly away from your body",
+  "measureHintTooFar": "Move closer — fill more of the frame",
+  "measureHintNotSideProfile": "Turn your right side to the camera",
+  "measureHintNotMeasurable": "We couldn’t read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  "measureHintRefusedUnsafe": "This photo can’t be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+  "measureHintArmsRelaxed": "Let your arms hang relaxed at your sides",
+  "measureOptionCameraTitle": "Use your camera",
+  "measureOptionCameraBody": "Two photos — we measure automatically",
+  "measureOptionManualTitle": "Enter manually",
+  "measureOptionManualBody": "Tape-measure your key metrics",
+  "measureOverlayFitBody": "Fit Your Whole Body in the Outline",
+  "measureOverlayReady": "Ready to Capture",
+  "measureCountdownLabel": "Capturing in {count}",
+  "@measureCountdownLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "measureResultsTitle": "Your measurements",
+  "measureResultsLowCount": "{count} low confidence",
+  "@measureResultsLowCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "measureResultsHighConfidence": "High confidence",
+  "measureCardLowConfidence": "Low confidence · {confidence}",
+  "@measureCardLowConfidence": {
+    "placeholders": {
+      "confidence": {
+        "type": "String"
+      }
+    }
+  },
+  "measureSourceManual": "Manual",
+  "measureGuideYourHeight": "Your Height",
+  "measureGuideTieHair": "Tie hair back",
+  "measureGuideFittedClothes": "Fitted clothes",
+  "measureGuideBareFeet": "Bare feet",
+  "measureGuideHeightRange": "5–6 ft",
+  "measureRowValueLabel": "{name} value",
+  "@measureRowValueLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "measureRowSliderLabel": "{name} slider",
+  "@measureRowSliderLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "measureRowSwitchUnit": "Switch to {unit}",
+  "@measureRowSwitchUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "measureStatusDone": "Done",
+  "measureStatusFailed": "Couldn’t measure — retake",
+  "measureSketchInk": "Ink",
+  "measureSketchViolet": "Violet",
+  "measureSketchIndigoMist": "Indigo Mist",
+  "measureSketchRoseDust": "Rose Dust",
+  "measureSketchSageMist": "Sage Mist",
+  "measureSketchOrange": "Orange",
+  "adsManagerTitle": "Your Campaigns",
+  "adsReceipts": "Receipts",
+  "adsNewCampaign": "New Campaign",
+  "adsCampaignDetail": "Campaign Detail",
+  "adsCampaignReview": "Campaign Review",
+  "adsCampaignPayment": "Campaign Payment",
+  "adsEndCampaign": "End Campaign",
+  "adsAddBudget": "Add Budget",
+  "adsPauseCampaign": "Pause Campaign",
+  "adsResumeCampaign": "Resume Campaign",
+  "adsLoadFailed": "Could not load your campaigns",
+  "adsCountriesFailed": "Could not load countries. Try again.",
+  "adsChooseCurrency": "Choose the currency to pay in",
+  "adsLast30Days": "Last 30 Days",
+  "adsFilterAll": "All",
+  "adsStatusDraft": "Draft",
+  "adsStatusInReview": "In Review",
+  "adsStatusRejected": "Rejected",
+  "adsStatusApproved": "Approved",
+  "adsStatusScheduled": "Scheduled",
+  "adsStatusActive": "Active",
+  "adsStatusPaused": "Paused",
+  "adsStatusBudgetUsed": "Budget Used",
+  "adsStatusEnded": "Ended",
+  "adsStatusCancelled": "Cancelled",
+  "adsStartsOn": "Starts {date}",
+  "@adsStartsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "adsDatesRange": "{start} to {end} {year}",
+  "@adsDatesRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "adsPlacementFeedAndStories": "Feed and Stories",
+  "adsPlacementStories": "Stories",
+  "adsPlacementFeed": "Feed",
+  "adsPaymentFailed": "Payment did not go through. Try again.",
+  "adsPaymentNotReceived": "We have not received your payment yet. Try again.",
+  "adsReceiptSent": "Receipt sent to your email.",
+  "adsCardDetailsNote": "Card details are entered with our payment provider.",
+  "adsTryAgain": "Try Again",
+  "adsPayAmount": "Pay {amount}",
+  "@adsPayAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsSpentOfBudget": "{spent} of {budget} spent",
+  "@adsSpentOfBudget": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "adsBudgetSpent": "Budget spent",
+  "adsChartDay": "{weekday} {date} · {count} people",
+  "@adsChartDay": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsChartWaiting": "Data appears once the ad runs",
+  "adsChartNoReach": "No reach in the last seven days",
+  "adsNoReachYet": "No reach yet. Numbers appear once your ad starts running.",
+  "adsDetails": "Details",
+  "adsPausedInReview": "We paused it while we look into it. People cannot see it.",
+  "adsPausedStore": "People cannot see it while it is paused.",
+  "adsPausedUntilResume": "People cannot see it until you resume.",
+  "adsInterestAnkara": "Ankara",
+  "adsInterestAsoOke": "Aso Oke",
+  "adsInterestBridal": "Bridal",
+  "adsInterestMenswear": "Menswear",
+  "adsInterestLace": "Lace",
+  "adsInterestStreetwear": "Streetwear",
+  "adsCtaShopLook": "Shop the Look",
+  "adsCtaRequestLook": "Request This Look",
+  "adsCtaViewProfile": "View Profile",
+  "adsStepCreative": "Creative",
+  "adsStepAudience": "Audience",
+  "adsStepBudget": "Budget and Dates",
+  "adsStepReview": "Review and Pay",
+  "adsEverywhere": "Everywhere",
+  "adsDone": "Done",
+  "adsErrBudgetLow": "The budget is below the minimum.",
+  "adsErrDates": "Check your dates: an ad starts at least an hour from now.",
+  "adsErrRateLimited": "You can create 10 campaigns a day.",
+  "adsErrSendFailed": "We could not send this ad. Try again.",
+  "adsSubmitForReview": "Submit for Review",
+  "adsContinue": "Continue",
+  "adsStepIndicator": "Step {step} of {total} · {title}",
+  "@adsStepIndicator": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "adsChoosePromote": "Choose What to Promote",
+  "adsSponsoredLabelled": "People see it labelled Sponsored.",
+  "adsHeadlineHint": "Ankara wrap dress, made to measure",
+  "adsHeadlineCount": "{count} of 40 characters",
+  "@adsHeadlineCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsAddPhoto": "Add Photo",
+  "adsStartingSafetyCheck": "Starting Safety Check",
+  "adsUploading": "Uploading",
+  "adsWhoShouldSee": "Who Should See It",
+  "adsWhoSubtitle": "Choose the people most likely to love your work.",
+  "adsAudienceInterests": "Interests",
+  "adsAudienceEveryoneDesc": "Anyone who uses Apparule in your area.",
+  "adsAudienceFollowersDesc": "People who already follow you.",
+  "adsAudienceInterestsDesc": "People who like what you make, like Ankara or Aso Oke.",
+  "adsAgeRange": "Age Range",
+  "adsAgeOver18": "18 and over",
+  "adsAudienceRuleTitle": "Your audience is a rule, never a list",
+  "adsAudienceRuleBody": "We never see who is in it. Narrow it to reach the people most likely to order.",
+  "adsPickInterest": "Pick at least one interest.",
+  "adsAudienceSizeUnavailable": "The audience size is not available right now.",
+  "adsAudienceUnder": "Under 1,000 people can see this",
+  "adsAudienceAbout": "About {count} people can see this",
+  "@adsAudienceAbout": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsSetBudgetDates": "Set Budget and Dates",
+  "adsMinimumHelper": "Minimum {amount}",
+  "@adsMinimumHelper": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsMinimumError": "The minimum is {amount}",
+  "@adsMinimumError": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsReviewKindStory": "Story · Sponsored",
+  "adsReviewKindFeed": "Feed Post · Sponsored",
+  "adsReviewDates": "{start} to {end}, {time}",
+  "@adsReviewDates": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adsReviewTakesDay": "Ad review takes up to a day",
+  "adsReviewTakesDayBody": "We check every ad before it runs. You pay once it is approved.",
+  "adsUploadUnusable": "That photo could not be used. Pick another.",
+  "adsUploadSafetyDown": "The safety check isn’t answering, so nothing was stored. Try again in a few minutes.",
+  "adsUploadOffline": "The photo didn’t upload. Check your connection and try again.",
+  "adsUploadFailed": "The photo didn’t upload. Try again.",
+  "adsIfYouEndIt": "If You End It",
+  "adsEndStopsNow": "Your ad stops showing right away",
+  "adsEndNoRefund": "You have no unspent budget to refund.",
+  "adsEndRefund": "Unspent {amount} is refunded to your original payment method within 1 business day.",
+  "@adsEndRefund": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsEndResultsStay": "Results stay in your ads manager",
+  "adsEndNoRestartTitle": "You cannot restart an ended campaign",
+  "adsEndNoRestartBody": "You can copy it into a new campaign any time.",
+  "adsHidden": "Ad hidden. You will not see it again.",
+  "adsHideFailed": "Could not hide this ad. Try again.",
+  "adsReportMisleading": "It is misleading",
+  "adsReportScam": "It looks like a scam",
+  "adsReportInappropriate": "It is inappropriate",
+  "adsReportSpam": "It is spam",
+  "adsReportThanks": "Thanks. We will take a look.",
+  "adsReportFailed": "Could not send your report. Try again.",
+  "adsWhyHeading": "We Picked This Ad for You Because",
+  "adsWhyLoadFailed": "Could not load the reasons.",
+  "adsControlsHeading": "Ad Controls",
+  "adsFollowersCount": "{count} followers",
+  "@adsFollowersCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsAppealFailed": "We could not send this ad for another look. Try again.",
+  "adsAppealEditFirst": "A person already looked at this ad. Edit it and send it again.",
+  "adsAppealStands": "A person already looked at this ad, so its answer stands.",
+  "adsReviewNotApproved": "Not Approved",
+  "adsReviewNeedsChanges": "Needs Changes",
+  "adsReviewDraftEdit": "This ad has not been sent for review. Edit it to send it.",
+  "adsReviewDraftStore": "This ad has not been sent for review.",
+  "adsReviewChecking": "We are checking your ad. This takes up to a day.",
+  "adsReviewRejectedStore": "Something in this ad breaks our rules. If you think we got it wrong, ask for another look.",
+  "adsReviewRejectedFix": "Something in this ad breaks our rules. Fix it and send it again.",
+  "adsReviewApprovedPay": "Your ad passed our check. Pay to schedule it.",
+  "adsReviewApprovedStore": "Your ad passed our check.",
+  "adsReviewApprovedScheduled": "Your ad passed our check and is scheduled to run.",
+  "adsFixPicture": "Use a picture of your own work",
+  "adsFixLogos": "Remove logos you do not own",
+  "adsFixResend": "Send the ad again for review",
+  "adsNextStartDate": "Your ad goes live on its start date",
+  "adsNextGoesLive": "Your ad goes live on {date} at {time}",
+  "@adsNextGoesLive": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adsNextSponsored": "People see it labelled Sponsored",
+  "adsNextResults": "Results appear here every day",
+  "adsHowToFix": "How to Fix It",
+  "adsWhatNext": "What Happens Next",
+  "adsNoCampaignsTitle": "No campaigns",
+  "adsBoostSoon": "Boosting posts isn’t available yet.",
+  "adsBoostOff": "Boosting posts isn’t available.",
+  "adsNoCampaignsHere": "No campaigns here.",
+  "adsBoostedPost": "Boosted post",
+  "adsCurrencyLoadFailed": "Could not load that currency. Try again.",
+  "adsBoostLoadFailed": "Could not load this boost",
+  "adsPostStats": "{likes} likes · {comments} comments",
+  "@adsPostStats": {
+    "placeholders": {
+      "likes": {
+        "type": "String"
+      },
+      "comments": {
+        "type": "String"
+      }
+    }
+  },
+  "adsMinAmount": "Min {amount}",
+  "@adsMinAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsMaxAmount": "Max {amount}",
+  "@adsMaxAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsDaysChoice": "{days} Days",
+  "@adsDaysChoice": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "adsBoostFailed": "Could not boost this post. Try again.",
+  "adsBoostFor": "Boost for {amount}",
+  "@adsBoostFor": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsNoAccessTitle": "Ads are for designer accounts",
+  "adsNoAccessBody": "Become a designer to promote your looks to more people.",
+  "adsBecomeDesigner": "Become a Designer",
+  "adsReachUnder": "Under {count}",
+  "@adsReachUnder": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCpmLine": "{price} per 1,000.",
+  "@adsCpmLine": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCpmLineImpressions": "{impressions} impressions at {price} per 1,000.",
+  "@adsCpmLineImpressions": {
+    "placeholders": {
+      "impressions": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "adsVatLine": "{budget} budget + {vat} {label} = {total}",
+  "@adsVatLine": {
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "vat": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "adsVat": "VAT",
+  "adsVatPercent": "VAT {percent}%",
+  "@adsVatPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCurrencyNaira": "Naira",
+  "adsCurrencyDollar": "Dollar",
+  "adsCurrencyPound": "Pound",
+  "adsCurrencyEuro": "Euro",
+  "adsCurrencyCedi": "Cedi",
+  "adsCurrencyShilling": "Shilling",
+  "adsCurrencyRand": "Rand",
+  "adsStoryLoadFailed": "Could not load this ad",
+  "adsNoDataYet": "No data yet",
+  "adsSettingsRowBuy": "Campaigns, budgets and receipts",
+  "adsSettingsRowStore": "Your campaigns and their results",
+  "adsSpentOf": "{spent} of {budget}",
+  "@adsSpentOf": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "uiAEmptyFollowingFeedTitle": "Follow designers to fill your feed",
+  "uiAEmptyFollowingFeedBody": "Posts, Reels and looks from designers you follow show up here.",
+  "uiAEmptyFindDesignersCta": "Find Designers",
+  "uiAEmptyForYouFeedTitle": "Your feed is warming up",
+  "uiAEmptyForYouFeedBody": "Explore looks and follow designers to shape what you see.",
+  "uiAEmptyExploreLooksCta": "Explore Looks",
+  "uiAEmptyDiscoverTitle": "No results found",
+  "uiAEmptyDiscoverBody": "Try a different word, or clear a filter.",
+  "uiAEmptyClearFiltersCta": "Clear Filters",
+  "uiAEmptyNotificationsTitle": "No notifications yet",
+  "uiAEmptyNotificationsBody": "Likes, comments and order updates will show up here.",
+  "uiAEmptyOrdersTitle": "No orders yet",
+  "uiAEmptyOrdersBody": "Request an outfit from a designer to start your first order.",
+  "uiAEmptyBrowseDesignersCta": "Browse Designers",
+  "uiAEmptyNoMeasurementsTitle": "No measurements yet",
+  "uiAEmptyMeasurementsBody": "You need a measurement session before you can request an outfit.",
+  "uiAEmptyTakeMeasurementsCta": "Take Measurements",
+  "uiAEmptyVaultBody": "Take your first scan and your measurements will show up here.",
+  "uiAEmptyCommentsTitle": "No comments yet",
+  "uiAEmptyCommentsBody": "Start the conversation.",
+  "uiAEmptyLooksTitle": "No looks yet",
+  "uiAEmptyLooksBody": "Looks will appear here.",
+  "uiAEmptyProfileReelsTitle": "No Reels yet",
+  "uiAEmptyProfileReelsBody": "Reels this designer posts show up here.",
+  "uiAEmptyTaggedTitle": "No tagged looks yet",
+  "uiAEmptyTaggedBody": "Looks designers tag you in show up here.",
+  "uiAEmptyRepostsTitle": "No reposts yet",
+  "uiAEmptyRepostsBody": "Looks and Reels you repost show up here.",
+  "uiAEmptyPrivateAccountTitle": "This account is private",
+  "uiAEmptyPrivateAccountBody": "Follow this designer to see their looks.",
+  "uiAEmptyOrderThreadTitle": "No messages yet",
+  "uiAEmptyOrderThreadBody": "Send the first message about this order.",
+  "uiAEmptyLikedTitle": "No liked looks yet",
+  "uiAEmptyLikedBody": "Outfits you like will collect here.",
+  "uiAEmptySavedTitle": "No saved looks yet",
+  "uiAEmptySavedBody": "Save outfits you love and they’ll collect here.",
+  "uiAEmptyFollowersTitle": "No followers yet",
+  "uiAEmptyFollowersBody": "People who follow this account will show up here.",
+  "uiAEmptyFollowingTitle": "Not following anyone yet",
+  "uiAEmptyFollowingBody": "Accounts this person follows will show up here.",
+  "uiAEmptyEarningsDesignerTitle": "Earnings are for designers",
+  "uiAEmptyEarningsDesignerBody": "Become a designer to start earning from your outfits.",
+  "uiAEmptyBecomeDesignerCta": "Become a Designer",
+  "uiAEmptyNoActivityTitle": "No activity yet",
+  "uiAEmptyEarningsLedgerBody": "Payouts and escrow holds will show up here once you are commissioned.",
+  "uiAEmptyEarningsLedgerUnpaidBody": "This account doesn’t take requests, so no payouts or escrow holds will show up here.",
+  "uiAEmptyNo3dBodyTitle": "No 3D body yet",
+  "uiAEmptyYourBodyBody": "Take your measurements to build one.",
+  "uiAEmptyTryOnBodyBody": "Build your 3D body first, then try looks on it.",
+  "uiAEmptyCameraPermissionTitle": "Camera access is off",
+  "uiAEmptyCameraPermissionBody": "Enable it in Settings to measure automatically.",
+  "uiAEmptyOpenSettingsCta": "Open Settings",
+  "uiAEmptyEnterManuallyCta": "Enter manually instead",
+  "uiAEmptyPostUnavailableTitle": "This post is not available",
+  "uiAEmptyUnavailableBody": "It may have been removed or made private.",
+  "uiAEmptyBackToHomeCta": "Back to Home",
+  "uiAEmptyProfileUnavailableTitle": "This profile is not available",
+  "uiAEmptyBackCta": "Back",
+  "uiAEmptyAdsNoCampaignsTitle": "No campaigns yet",
+  "uiAEmptyAdsNoCampaignsBody": "Boost a look to put it in front of more people.",
+  "uiAEmptyBoostALookCta": "Boost a Look",
+  "uiAEmptyAdsDesignerOnlyTitle": "Ads are for designer accounts",
+  "uiAEmptyAdsDesignerOnlyBody": "Become a designer to promote your looks to more people.",
+  "uiAEmptyAdsMinorTitle": "Ads aren’t available for your account",
+  "uiAEmptyAdsMinorBody": "Ads are for accounts aged 18 and over.",
+  "uiAEmptyAdsNoPostsTitle": "No posts to promote yet",
+  "uiAEmptyAdsNoPostsBody": "Post a look first, then promote it to reach more people.",
+  "uiAEmptyCreateAPostCta": "Create a Post",
+  "uiAEmptyAdReceiptsTitle": "No receipts yet",
+  "uiAEmptyAdReceiptsBody": "A receipt shows here each time you pay for an ad.",
+  "uiAEmptyCampaignNoResultsTitle": "No results yet",
+  "uiAEmptyCampaignNoResultsBody": "Results appear here once your ad starts running.",
+  "uiAEmptyOrderUnavailableTitle": "You can’t view this order",
+  "uiAEmptyOrderUnavailableBody": "Only the buyer and the designer can see an order.",
+  "uiAEmptyBackToOrdersCta": "Back to Orders",
+  "uiAStatusRequested": "Requested",
+  "uiAStatusQuoted": "Quoted",
+  "uiAStatusPaid": "Paid",
+  "uiAStatusInProgress": "In Progress",
+  "uiAStatusShipped": "Shipped",
+  "uiAStatusDelivered": "Delivered",
+  "uiAStatusRefunded": "Refunded",
+  "uiAStatusDeclined": "Declined",
+  "uiAStatusDisputed": "Disputed",
+  "uiAStatusCancelled": "Cancelled",
+  "uiAStatusFresh": "Fresh",
+  "uiAStatusAging": "Aging",
+  "uiAStatusStale": "Stale",
+  "uiANavHome": "Home",
+  "uiANavDiscover": "Discover",
+  "uiANavMeasure": "Measure",
+  "uiANavReels": "Reels",
+  "uiANavYou": "You",
+  "uiANavMessages": "Messages",
+  "uiANavNotifications": "Notifications",
+  "uiANavCreate": "Create",
+  "uiANavUnread": "unread",
+  "uiAProfileTabLooks": "Looks",
+  "uiAProfileTabReposts": "Reposts",
+  "uiAProfileTabTagged": "Tagged",
+  "uiAProfileTabShop": "Shop",
+  "uiASearchHint": "Search",
+  "uiASearchFilter": "Filter",
+  "uiASearchClear": "Clear",
+  "uiALoading": "Loading",
+  "uiASheetStep": "Step {current} of {total} · {name}",
+  "@uiASheetStep": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uiARemove": "Remove",
+  "uiARsvpInterested": "Interested",
+  "uiARsvpGoing": "Going",
+  "uiASponsored": "Sponsored",
+  "uiAMore": "More",
+  "uiAEarningsAvailable": "Available",
+  "uiAEarningsPending": "Pending",
+  "uiATransactionPayout": "Payout",
+  "uiATransactionEscrowHeld": "Escrow Held",
+  "uiATransactionEscrowFrozen": "Frozen During a Dispute",
+  "uiATransactionRefund": "Refund to the Shopper",
+  "uiATransactionFeeLine": "Platform Fee (10%)",
+  "uiANotificationRowUnread": "{name} {detail}, unread",
+  "@uiANotificationRowUnread": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "measureBodyModelAlt": "A 3D model of the body",
+  "measureNameShoulder": "Shoulder",
+  "measureNameBust": "Bust",
+  "measureNameUnderBust": "Under bust",
+  "measureNameBustSpan": "Bust span",
+  "measureNameWaist": "Waist",
+  "measureNameHip": "Hip",
+  "measureNameShoulderToBustPoint": "Shoulder to bust point",
+  "measureNameShoulderToUnderBust": "Shoulder to under bust",
+  "measureNameShoulderToWaist": "Shoulder to waist",
+  "measureNameHalfLength": "Half length",
+  "measureNameWaistToKnee": "Waist to knee",
+  "measureNameGownLength": "Gown length",
+  "measureNameSkirtLength": "Skirt length",
+  "measureNameTrouserLength": "Trouser length",
+  "measureNameThigh": "Thigh",
+  "measureNameKnee": "Knee",
+  "measureNameSleeveLength": "Sleeve length",
+  "measureNameSleeveWidth": "Sleeve width",
+  "measureNameChest": "Chest",
+  "measureNameTopLength": "Top length",
+  "measureNameShin": "Shin",
+  "measureNameTrouserInseam": "Trouser inseam",
+  "measureNameBiceps": "Biceps",
+  "measureNameNeck": "Neck",
+  "adsRejectNotFashion": "The ad is not about fashion",
+  "adsRejectUnsafe": "The ad is not safe to show",
+  "adsRejectMisleading": "The ad makes a claim it cannot keep",
+  "adsRejectProhibitedProduct": "The ad is for a product we do not allow",
+  "adsRejectTextPolicy": "The words in the ad break our text policy",
+  "adsRejectLowQuality": "The picture is too low quality",
+  "adsRejectReviewFailed": "The ad did not pass review"
 }

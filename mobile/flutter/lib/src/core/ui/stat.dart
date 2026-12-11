@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Stat` Style axis (26:341).
@@ -41,7 +42,7 @@ class AppStat extends StatelessWidget {
 
     if (style == AppStatStyle.plain) return column;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpaceTokens.s12),
       decoration: BoxDecoration(
         color: colors.bgRaised,
         borderRadius: BorderRadius.circular(theme.extension<AppRadii>()!.md),

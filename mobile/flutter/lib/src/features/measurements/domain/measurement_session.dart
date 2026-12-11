@@ -60,10 +60,47 @@ abstract class MeasurementSession with _$MeasurementSession {
     /// `POST /measure`); changing your height never retro-scales old
     /// sessions (flows/vault.md §1). Manual sessions may omit it.
     double? inputHeightCm,
+
+    /// The optional weight typed beside the height (R38); null when the scan
+    /// was measured without one.
+    double? inputWeightKg,
+
+    /// The result's own flag (`meta.weight_missing`) when the API sends one;
+    /// it wins over the echoed weight.
+    bool? weightMissingFlag,
+
+    /// The result's own height flag (`pipeline_meta.qc.height_suspect`,
+    /// capture-qc.md §3) when the API sends one: the scan does not fit the
+    /// typed height.
+    bool? heightSuspectFlag,
   }) = _MeasurementSession;
 
   const MeasurementSession._();
 
   /// The manual-entry method (MI-13) — drives the scan/manual card axis.
-  bool get isManual => method == 'manual';
+  bool get isManual => isManualMethod(method);
+
+  /// R38: a scan measured without a weight reads its girths less accurately.
+  /// A manual entry is tape truth and never asks.
+  bool get weightMissing =>
+      !isManual && (weightMissingFlag ?? inputWeightKg == null);
+
+  /// F2-4: the results look inconsistent with the typed height, so the
+  /// result asks to double-check it. A manual entry has no height.
+  bool get heightSuspect => !isManual && heightSuspectFlag == true;
+}
+
+/// Whether a wire method identifier is a manual entry; any other method is
+/// a scan. Screens show "Scan" or "Manual Entry", never the wire string.
+bool isManualMethod(String method) => method == 'manual';
+
+/// Under this a scan's per-measurement confidence asks for the value to be
+/// checked with a tape (capture-qc.md §4; web `LOW_CONFIDENCE`).
+const double kLowConfidence = 0.7;
+
+/// Whether [measurement] is a scan read to verify with a tape; manual values
+/// carry no confidence and never are.
+bool needsVerify(Measurement measurement) {
+  final confidence = measurement.confidence;
+  return confidence != null && confidence < kLowConfidence;
 }

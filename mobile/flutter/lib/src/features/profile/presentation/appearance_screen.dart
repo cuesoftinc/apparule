@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/l10n/locale_controller.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -10,6 +11,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -75,15 +77,19 @@ class _AppearanceBody extends ConsumerWidget {
     void setTheme(ThemeMode mode) =>
         ref.read(themeModeControllerProvider.notifier).set(mode);
 
+    final language = ref.watch(localeControllerProvider);
+
+    void setLanguage(String? code) =>
+        unawaited(ref.read(localeControllerProvider.notifier).set(code));
+
     void setTemplate(MeasurementTemplate value) => unawaited(
       ref
           .read(settingsViewModelProvider.notifier)
           .setMeasurementTemplate(value),
     );
 
-    return ListView(
-      padding: appScrollPadding(context, EdgeInsets.zero),
-      children: <Widget>[
+    final groups = <List<Widget>>[
+      <Widget>[
         AppSectionHead(l10n.appearanceThemeSection),
         for (final (mode, label) in <(ThemeMode, String)>[
           (ThemeMode.system, l10n.settingsThemeSystem),
@@ -95,12 +101,22 @@ class _AppearanceBody extends ConsumerWidget {
             selected: themeMode == mode,
             onSelect: () => setTheme(mode),
           ),
+      ],
+      <Widget>[
         AppSectionHead(l10n.appearanceLanguageSection),
         AppFlatRow.choice(
-          title: l10n.settingsLanguageEnglish,
-          selected: true,
-          onSelect: () {},
+          title: l10n.settingsLanguageDevice,
+          selected: language == null,
+          onSelect: () => setLanguage(null),
         ),
+        for (final code in appLanguageCodes)
+          AppFlatRow.choice(
+            title: languageEndonyms[code] ?? code,
+            selected: language?.languageCode == code,
+            onSelect: () => setLanguage(code),
+          ),
+      ],
+      <Widget>[
         AppSectionHead(l10n.settingsMeasurementSet),
         for (final (value, label) in <(MeasurementTemplate, String)>[
           (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
@@ -115,6 +131,26 @@ class _AppearanceBody extends ConsumerWidget {
             onSelect: () => setTemplate(value),
           ),
       ],
+    ];
+    return ListView(
+      padding: appScrollPadding(context, EdgeInsets.zero),
+      children: isYouWide(context)
+          // An iPad window (C84): the three choices side by side as far as
+          // they fit, each tick beside its label.
+          ? <Widget>[
+              YouColumns(
+                minColumn: 260,
+                gap: 0,
+                children: <Widget>[
+                  for (final group in groups)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: group,
+                    ),
+                ],
+              ),
+            ]
+          : <Widget>[for (final group in groups) ...group],
     );
   }
 }

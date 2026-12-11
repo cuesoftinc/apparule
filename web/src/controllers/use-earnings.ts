@@ -3,7 +3,12 @@
 // Earnings controller — designer earnings + payout-account card (pages.md B9)
 // via designerRepo/profilesRepo; non-designers boot into the upsell state.
 import { useCallback, useEffect, useState } from "react";
-import type { DesignerProfile, Earnings } from "@/models";
+import type {
+  ConnectStatus,
+  DesignerProfile,
+  Earnings,
+  PayoutRoute,
+} from "@/models";
 import { ApiError } from "@/lib/api";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
@@ -43,6 +48,28 @@ export function useEarnings(ownUsername: string | null = null) {
     };
   }, [ownUsername]);
 
+  /** How the designer is paid, and the Stripe Connect status on that route. */
+  const [payout, setPayout] = useState<{
+    route: PayoutRoute | null;
+    connect: ConnectStatus | null;
+  }>({ route: null, connect: null });
+  useEffect(() => {
+    if (!ownUsername) return;
+    let cancelled = false;
+    designerRepo.payoutAccount().then(
+      (a) => {
+        if (!cancelled)
+          setPayout({ route: a.route ?? null, connect: a.connect ?? null });
+      },
+      () => {
+        // the Paystack chip covers it
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [ownUsername]);
+
   const load = useCallback(
     () =>
       designerRepo.earnings().then(
@@ -73,5 +100,14 @@ export function useEarnings(ownUsername: string | null = null) {
     return load();
   }, [load]);
 
-  return { earnings, loading, error, errorCode, payoutAccount, reload };
+  return {
+    earnings,
+    loading,
+    error,
+    errorCode,
+    payoutAccount,
+    payoutRoute: payout.route,
+    connect: payout.connect,
+    reload,
+  };
 }

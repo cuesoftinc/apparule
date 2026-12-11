@@ -29,6 +29,12 @@ export const profilesRepo = {
       `/v1/profiles/${username}/reposts${cursor ? `?cursor=${cursor}` : ""}`,
     ),
 
+  /** GET /api/v1/profiles/{username}/tagged — the looks this account is tagged in. */
+  tagged: (username: string, cursor?: string) =>
+    apiFetch<Page<Reel | Post>>(
+      `/v1/profiles/${username}/tagged${cursor ? `?cursor=${cursor}` : ""}`,
+    ),
+
   /** GET /api/v1/profiles/{username}/followers — UserRow sheet (MI-7). */
   followers: (username: string) =>
     apiFetch<Page<UserSummary>>(`/v1/profiles/${username}/followers`),

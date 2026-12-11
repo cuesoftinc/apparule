@@ -18,7 +18,12 @@ import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/native_apple_sign_in.dart';
+import 'package:apparule/src/features/body/data/portrait_repository.dart';
+import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository_api.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -31,9 +36,12 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service_fake.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_api.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
@@ -42,9 +50,16 @@ import 'package:apparule/src/features/measurements/data/measurement_repository_f
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_api.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
+import 'package:apparule/src/features/models/data/models_repository.dart';
+import 'package:apparule/src/features/models/data/models_repository_api.dart';
+import 'package:apparule/src/features/models/data/models_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository_api.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
+import 'package:apparule/src/features/press/data/press_repository.dart';
+import 'package:apparule/src/features/press/data/press_repository_api.dart';
+import 'package:apparule/src/features/press/data/press_repository_fake.dart';
+import 'package:apparule/src/features/press/domain/press_models.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
@@ -53,13 +68,29 @@ import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_states.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart';
+import 'package:apparule/src/features/profile/data/roles_repository_api.dart';
+import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/push/data/device_repository.dart';
+import 'package:apparule/src/features/push/data/push_registrar.dart';
+import 'package:apparule/src/features/push/data/push_service.dart';
+import 'package:apparule/src/features/push/data/push_service_fake.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/reviews/data/review_repository.dart';
+import 'package:apparule/src/features/reviews/data/review_repository_api.dart';
+import 'package:apparule/src/features/reviews/data/review_repository_fake.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_api.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/shop/data/shop_repository.dart';
+import 'package:apparule/src/features/shop/data/shop_repository_fake.dart';
+import 'package:apparule/src/features/sketch/data/sketch_repository.dart';
+import 'package:apparule/src/features/sketch/data/sketch_repository_api.dart';
+import 'package:apparule/src/features/sketch/data/sketch_repository_fake.dart';
 import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
@@ -67,6 +98,10 @@ import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_api.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
+import 'package:apparule/src/features/wholesale/data/wholesale_repository.dart';
+import 'package:apparule/src/features/wholesale/data/wholesale_repository_api.dart';
+import 'package:apparule/src/features/wholesale/data/wholesale_repository_fake.dart';
+import 'package:apparule/src/features/wholesale/domain/wholesale_models.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -187,22 +222,42 @@ List<Override> fakeRepositoryOverrides({
   MeasurementRepository? measurementRepository,
   PostRepository? postRepository,
   OrderRepository? orderRepository,
+  ReviewRepository? reviewRepository,
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
+  RolesRepository? rolesRepository,
+  ModelsRepository? modelsRepository,
+  PressRepository? pressRepository,
+  WholesaleRepository? wholesaleRepository,
   EarningsRepository? earningsRepository,
   StoryRepository? storyRepository,
   ReelRepository? reelRepository,
   FeedRepository? feedRepository,
   ConversationRepository? conversationRepository,
+  RealtimeClient? realtimeClient,
   LiveRepository? liveRepository,
+  LiveScaleRepository? liveScaleRepository,
   EventRepository? eventRepository,
   AdsRepository? adsRepository,
   SafetyRepository? safetyRepository,
   TryOnRepository? tryOnRepository,
+  PortraitRepository? portraitRepository,
+  SketchRepository? sketchRepository,
+  ClientBookRepository? clientBookRepository,
   ReferenceRepository? referenceRepository,
   ViewerPersona? viewerPersona,
   SignedInViewer? signedInViewer,
+  PushService? pushService,
+  DeviceRepository? deviceRepository,
 }) => <Override>[
+  pushServiceProvider.overrideWith((ref) => pushService ?? PushServiceFake()),
+  deviceRepositoryProvider.overrideWith(
+    (ref) =>
+        deviceRepository ??
+        (apiAuth
+            ? DeviceRepositoryApi(dio: ref.watch(apiClientProvider))
+            : DeviceRepositoryFake()),
+  ),
   persistenceServiceProvider.overrideWith(
     (ref) => persistenceService ?? PersistenceService(),
   ),
@@ -215,6 +270,7 @@ List<Override> fakeRepositoryOverrides({
                 persistenceService: ref.watch(persistenceServiceProvider),
                 integrity: platformAppIntegrity(ref.watch(apiClientProvider)),
                 nativeApple: platformNativeAppleSignIn(),
+                beforeSignOut: () => ref.read(pushRegistrarProvider).forget(),
               )
             : AuthRepositoryFake(
                 persistenceService: ref.watch(persistenceServiceProvider),
@@ -267,8 +323,25 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         measurementRepository ??
         (apiMeasurements
-            ? MeasurementRepositoryApi(dio: ref.watch(apiClientProvider))
+            ? MeasurementRepositoryApi(
+                dio: ref.watch(apiClientProvider),
+                captureTarget: () => ref.read(clientTargetProvider)?.clientId,
+              )
             : MeasurementRepositoryFake()),
+  ),
+  clientBookRepositoryProvider.overrideWith(
+    (ref) =>
+        clientBookRepository ??
+        (apiMeasurements
+            ? ClientBookRepositoryApi(ref.watch(apiClientProvider))
+            : ClientBookRepositoryFake()),
+  ),
+  reviewRepositoryProvider.overrideWith(
+    (ref) =>
+        reviewRepository ??
+        (apiOrders
+            ? ReviewRepositoryApi(dio: ref.watch(apiClientProvider))
+            : ReviewRepositoryFake()),
   ),
   orderRepositoryProvider.overrideWith(
     (ref) =>
@@ -296,9 +369,71 @@ List<Override> fakeRepositoryOverrides({
         profileRepository ??
         (apiAuth
             ? ProfileRepositoryApi(dio: ref.watch(apiClientProvider))
-            : ProfileRepositoryFake());
+            : ProfileRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              ));
     return _settingsStates ? ProfileRepositoryStates(inner) : inner;
   }),
+  rolesRepositoryProvider.overrideWith(
+    (ref) =>
+        rolesRepository ??
+        (apiAuth
+            ? RolesRepositoryApi(dio: ref.watch(apiClientProvider))
+            : RolesRepositoryFake(
+                roles: ref.watch(viewerPersonaProvider).roles,
+              )),
+  ),
+  modelsRepositoryProvider.overrideWith(
+    (ref) =>
+        modelsRepository ??
+        (apiSocial
+            ? ModelsRepositoryApi(dio: _socialDio(ref))
+            : ModelsRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+                viewerName: ref.watch(viewerPersonaProvider).person.displayName,
+                canBook: () => ref.read(viewerPersonaProvider).isDesigner,
+              )),
+  ),
+  pressRepositoryProvider.overrideWith(
+    (ref) =>
+        pressRepository ??
+        (apiSocial
+            ? PressRepositoryApi(dio: _socialDio(ref))
+            : PressRepositoryFake(
+                profile: ref.watch(viewerPersonaProvider) == ViewerPersona.press
+                    ? const PressProfile(
+                        outlet: 'Lagos Style Weekly',
+                        outletUrl: 'https://lagosstyleweekly.example',
+                        jobTitle: 'Fashion editor',
+                        verification: Verification(
+                          status: VerificationStatus.verified,
+                        ),
+                      )
+                    : null,
+              )),
+  ),
+  wholesaleRepositoryProvider.overrideWith(
+    (ref) =>
+        wholesaleRepository ??
+        (apiSocial
+            ? WholesaleRepositoryApi(dio: _socialDio(ref))
+            : WholesaleRepositoryFake(
+                profile: ref.watch(viewerPersonaProvider) == ViewerPersona.buyer
+                    ? const BuyerProfile(
+                        storeName: 'Maison Nova Boutique',
+                        city: 'Accra',
+                        verification: Verification(
+                          status: VerificationStatus.verified,
+                        ),
+                      )
+                    : null,
+              )),
+  ),
+  shopRepositoryProvider.overrideWith(
+    (ref) => apiPosts
+        ? ShopRepositoryApi(dio: ref.watch(apiClientProvider))
+        : ShopRepositoryFake(),
+  ),
   earningsRepositoryProvider.overrideWith(
     (ref) =>
         earningsRepository ??
@@ -334,6 +469,7 @@ List<Override> fakeRepositoryOverrides({
         displayName: persona.person.displayName,
         avatarUrl: persona.person.avatarAsset,
         isDesigner: persona.isDesigner || status.enabled,
+        isStaff: persona.isStaff,
         isAdult: true,
       );
     }),
@@ -383,6 +519,13 @@ List<Override> fakeRepositoryOverrides({
                 ads: ref.watch(adsRepositoryProvider),
               )),
   ),
+  realtimeClientProvider.overrideWith(
+    (ref) =>
+        realtimeClient ??
+        (apiSocial
+            ? RealtimeClientSocket(ticket: dioTicket(_socialDio(ref)))
+            : RealtimeClientIdle()),
+  ),
   conversationRepositoryProvider.overrideWith(
     (ref) =>
         conversationRepository ??
@@ -410,6 +553,13 @@ List<Override> fakeRepositoryOverrides({
                 states: _discoverStates,
               )),
   ),
+  liveScaleRepositoryProvider.overrideWith(
+    (ref) =>
+        liveScaleRepository ??
+        (apiSocial && !_discoverStates
+            ? LiveScaleRepositoryApi(dio: _socialDio(ref))
+            : LiveScaleRepositoryFake(looks: sampleRunwayLooks)),
+  ),
   eventRepositoryProvider.overrideWith(
     (ref) =>
         eventRepository ??
@@ -432,6 +582,20 @@ List<Override> fakeRepositoryOverrides({
         (apiSocial
             ? TryOnRepositoryApi(_socialDio(ref))
             : TryOnRepositoryFake()),
+  ),
+  portraitRepositoryProvider.overrideWith(
+    (ref) =>
+        portraitRepository ??
+        (apiSocial
+            ? PortraitRepositoryApi(_socialDio(ref))
+            : PortraitRepositoryFake()),
+  ),
+  sketchRepositoryProvider.overrideWith(
+    (ref) =>
+        sketchRepository ??
+        (apiSocial
+            ? SketchRepositoryApi(_socialDio(ref))
+            : SketchRepositoryFake()),
   ),
   referenceRepositoryProvider.overrideWith(
     (ref) =>
@@ -457,5 +621,6 @@ Override apiAuthRepositoryOverride() =>
         persistenceService: ref.watch(persistenceServiceProvider),
         integrity: platformAppIntegrity(dio),
         nativeApple: platformNativeAppleSignIn(),
+        beforeSignOut: () => ref.read(pushRegistrarProvider).forget(),
       );
     });

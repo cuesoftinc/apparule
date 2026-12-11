@@ -10,19 +10,23 @@ import 'package:apparule/src/features/measurements/data/measurement_repository.d
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import 'adaptive_golden.dart';
 import 'in_memory_persistence.dart';
 
 /// Frames a SCREEN for a golden scenario: phone-sized box (or [size], for a
 /// part that is not a whole screen), the fake provider set, and the l10n
 /// delegates (alchemist's harness supplies the MaterialApp + theme around
-/// this).
+/// this). A medium or expanded [size] is framed in the real AdaptiveFrame
+/// with the rail [path] gets (adaptive_golden.dart).
 Widget screenFrame(
   Widget screen, {
   Size size = const Size(390, 844),
+  String path = '/',
   List<Override> overrides = const <Override>[],
   AuthRepository? authRepository,
   CameraService? cameraService,
@@ -33,6 +37,7 @@ Widget screenFrame(
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   EarningsRepository? earningsRepository,
+  SafetyRepository? safetyRepository,
 }) {
   return ProviderScope(
     overrides: <Override>[
@@ -49,6 +54,7 @@ Widget screenFrame(
         notificationRepository: notificationRepository,
         profileRepository: profileRepository,
         earningsRepository: earningsRepository,
+        safetyRepository: safetyRepository,
       ),
       ...overrides,
     ],
@@ -65,7 +71,7 @@ Widget screenFrame(
             child: SizedBox(
               width: size.width,
               height: size.height,
-              child: screen,
+              child: adaptiveFrame(screen, size, path: path),
             ),
           ),
         ),

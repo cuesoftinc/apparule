@@ -2,25 +2,39 @@
 
 // Create menu (Figma "Create Menu · Designer" and "· Buyer"): a popover beside
 // the rail's Create item, or under the plus of a phone header. Story for
-// everyone; Look and Reel for designers (a buyer sees one row).
+// everyone; Look, Reel and Go Live for designers, as in the app's Create
+// sheet (a buyer sees one row).
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixPopover from "@radix-ui/react-popover";
-import { Camera, Shirt, Video, type LucideIcon } from "lucide-react";
+import {
+  Camera,
+  PenTool,
+  Radio,
+  Shirt,
+  Video,
+  type LucideIcon,
+} from "lucide-react";
 import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
-export type CreateChoice = "story" | "look" | "reel";
+export type CreateChoice = "story" | "look" | "reel" | "sketch" | "live";
 
 const ROWS: { key: CreateChoice; label: string; icon: LucideIcon }[] = [
-  { key: "story", label: "Story", icon: Camera },
-  { key: "look", label: "Look", icon: Shirt },
-  { key: "reel", label: "Reel", icon: Video },
+  { key: "story", label: N_("Story"), icon: Camera },
+  { key: "look", label: N_("Look"), icon: Shirt },
+  { key: "reel", label: N_("Reel"), icon: Video },
+  { key: "sketch", label: N_("Sketch to 3D"), icon: PenTool },
+  { key: "live", label: N_("Go Live"), icon: Radio },
 ];
 
 export function CreateMenu({
   anchor,
   open,
   designer,
+  organiser = false,
   onChoose,
   onClose,
 }: {
@@ -28,21 +42,30 @@ export function CreateMenu({
   anchor: HTMLElement | null;
   open: boolean;
   designer: boolean;
+  /** An organiser aged 18 and over: Story and Go Live. */
+  organiser?: boolean;
   onChoose: (choice: CreateChoice) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const list = useRef<HTMLDivElement>(null);
   const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
   const header = anchor?.closest("header") != null;
   const capabilities = useCapabilities();
   // Every row stores something: a Story or a Look needs the upload gate, a Reel
-  // the transcoder behind it. A row the deployment cannot take is not drawn.
+  // the transcoder behind it, Go Live the live channel. A row the deployment cannot take is not drawn.
   const offered = ROWS.filter(({ key }) =>
-    key === "reel" ? capabilities.reels : capabilities.uploads_images,
+    key === "reel"
+      ? capabilities.reels
+      : key === "live"
+        ? capabilities.live
+        : capabilities.uploads_images,
   );
   const rows = designer
     ? offered
-    : offered.filter(({ key }) => key === "story");
+    : offered.filter(
+        ({ key }) => key === "story" || (organiser && key === "live"),
+      );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -75,12 +98,12 @@ export function CreateMenu({
             event.preventDefault();
             if (anchor?.isConnected) anchor.focus();
           }}
-          className="z-40 w-[min(320px,calc(100vw-24px))] rounded-[16px] border border-border bg-bg-elev p-1 shadow-lg outline-none"
+          className="z-40 w-[min(320px,calc(100vw-24px))] rounded-2xl border border-border bg-bg-elev p-1 shadow-lg outline-none"
         >
           <div
             ref={list}
             role="menu"
-            aria-label="Create"
+            aria-label={t("Create")}
             onKeyDown={onKeyDown}
             data-testid="create-menu"
           >
@@ -94,17 +117,17 @@ export function CreateMenu({
               </p>
             ) : null}
             {rows.map(({ key, label, icon: Icon }) => (
-              <button
+              <Pressable
                 key={key}
                 type="button"
                 role="menuitem"
                 data-testid={`create-${key}`}
                 onClick={() => onChoose(key)}
-                className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-[12px] px-4 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
+                className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-card px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
                 <Icon size={20} strokeWidth={1.8} aria-hidden />
                 {label}
-              </button>
+              </Pressable>
             ))}
           </div>
         </RadixPopover.Content>

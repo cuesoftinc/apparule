@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
+import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -118,6 +119,23 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
   Future<void> sendQuote(int quoteCents, {required DateTime dueAt}) =>
       _apply(() => _repository.quote(orderId, quoteCents, dueAt: dueAt));
 
+  /// R48: ask the carrier for rates; refusals (an OrderException) go to the
+  /// shipping section, which words them.
+  Future<void> quoteShipping() =>
+      _apply(() => _repository.quoteShipping(orderId));
+
+  Future<void> selectShipping(String rateId) =>
+      _apply(() => _repository.selectShipping(orderId, rateId));
+
+  Future<void> setShippingParcel(ShippingParcel parcel) =>
+      _apply(() => _repository.setShippingParcel(orderId, parcel));
+
+  Future<void> setShippingCustoms(List<CustomsItem> items) =>
+      _apply(() => _repository.setShippingCustoms(orderId, items));
+
+  Future<void> updateDelivery(DeliveryAddress delivery) =>
+      _apply(() => _repository.updateDelivery(orderId, delivery));
+
   Future<void> startProgress() =>
       _apply(() => _repository.startProgress(orderId));
 
@@ -130,10 +148,13 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
   /// never discards the message (web `use-thread.ts` parity). The
   /// scripted counterparty reply is held back behind the MI-17 typing
   /// pulse (D13) instead of popping in the send's own frame.
-  Future<void> sendMessage(String body) async {
+  ///
+  /// [photoPath] sends one photo with [body] as its caption; a photo may
+  /// go with no text.
+  Future<void> sendMessage(String body, {String? photoPath}) async {
     final trimmed = body.trim();
     final current = state.value;
-    if (trimmed.isEmpty || current == null) return;
+    if ((trimmed.isEmpty && photoPath == null) || current == null) return;
     final order = current.order;
     final ownParty = order.viewerRole == OrderRole.designer
         ? order.designer
@@ -145,13 +166,16 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
       body: trimmed,
       own: true,
       createdAt: DateTime.now(),
+      imageUrl: photoPath,
     );
     _emitMessages(<ThreadEntry>[
       ...current.messages,
       ThreadEntry(message: optimistic, sendState: ThreadSendState.sending),
     ]);
     try {
-      final saved = await _repository.sendMessage(orderId, trimmed);
+      final saved = photoPath == null
+          ? await _repository.sendMessage(orderId, trimmed)
+          : await _repository.sendPhoto(orderId, photoPath, body: trimmed);
       _knownIds.add(saved.id);
       _swapEntry(optimistic.id, ThreadEntry(message: saved));
       final all = await _repository.messages(orderId);
@@ -192,7 +216,7 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
       for (final entry in current.messages)
         if (entry.message.id != failedMessageId) entry,
     ]);
-    await sendMessage(failed.message.body);
+    await sendMessage(failed.message.body, photoPath: failed.message.imageUrl);
   }
 
   void _reveal(List<ThreadMessage> incoming) {

@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import { Plus } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
 
 export type StoryRingKind = "unseen" | "seen" | "live" | "own-add";
 export type StoryRingSize = 32 | 56 | 72;
@@ -13,6 +14,8 @@ export type StoryRingSize = 32 | 56 | 72;
 export interface StoryRingProps {
   kind: StoryRingKind;
   size?: StoryRingSize;
+  /** The web profile header: from 744 the ring draws 120 px (photo 104). */
+  wide?: boolean;
   name: string;
   src?: string | null;
   className?: string;
@@ -28,6 +31,7 @@ function initials(name: string): string {
 }
 
 export function LiveBadge({ className }: { className?: string }) {
+  const t = useT();
   return (
     <span
       className={clsx(
@@ -36,7 +40,8 @@ export function LiveBadge({ className }: { className?: string }) {
       )}
     >
       <span className="size-1.5 rounded-pill bg-on-media" aria-hidden />
-      LIVE
+
+      {t("LIVE")}
     </span>
   );
 }
@@ -44,6 +49,7 @@ export function LiveBadge({ className }: { className?: string }) {
 export function StoryRing({
   kind,
   size = 72,
+  wide = false,
   name,
   src,
   className,
@@ -52,13 +58,17 @@ export function StoryRing({
   const stroke = size === 72 ? 3 : size === 56 ? 2.5 : 1.5;
   const inset = size === 72 ? 6 : size === 56 ? 5 : 4;
   const photo = ringed ? size - inset * 2 : size;
+  // !important beats the inline phone size from 744 only.
+  const widePhoto = ringed ? "md:!size-[104px]" : "md:!size-[120px]";
   return (
     <span
       data-kind={kind}
       data-size={size}
+      data-wide={wide || undefined}
       style={{ width: size, height: size }}
       className={clsx(
         "relative inline-grid shrink-0 place-items-center",
+        wide && "md:!size-[120px]",
         className,
       )}
     >
@@ -68,13 +78,17 @@ export function StoryRing({
           style={{ borderWidth: stroke }}
           className={clsx(
             "absolute inset-0 rounded-pill border-solid",
+            wide && "md:!border-4",
             kind === "seen" ? "border-border" : "border-accent",
           )}
         />
       ) : null}
       <span
         style={{ width: photo, height: photo }}
-        className="relative grid place-items-center overflow-hidden rounded-pill border border-border bg-raised"
+        className={clsx(
+          "relative grid place-items-center overflow-hidden rounded-pill border border-border bg-raised",
+          wide && widePhoto,
+        )}
       >
         {src ? (
           <Image
@@ -82,22 +96,33 @@ export function StoryRing({
             alt=""
             width={photo}
             height={photo}
+            // the phone picks the same file as before; from 744 the 120 px one
+            sizes={
+              wide
+                ? `(min-width: 744px) ${ringed ? 104 : 120}px, ${photo}px`
+                : undefined
+            }
             style={{ width: photo, height: photo }}
-            className="object-cover"
+            className={clsx("object-cover", wide && widePhoto)}
           />
         ) : (
-          <span className="select-none text-micro font-semibold text-text-2">
+          <span
+            className={clsx(
+              "select-none text-micro font-semibold text-text-2",
+              wide && "md:text-title",
+            )}
+          >
             {initials(name)}
           </span>
         )}
       </span>
       {kind === "live" ? (
-        <LiveBadge className="absolute -bottom-1 left-1/2 -translate-x-1/2" />
+        <LiveBadge className="absolute -bottom-1 start-1/2 -translate-x-1/2" />
       ) : null}
       {kind === "own-add" ? (
         <span
           aria-hidden
-          className="absolute bottom-0 right-0 grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-text text-bg"
+          className="absolute bottom-0 end-0 grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-text text-bg"
         >
           <Plus size={12} strokeWidth={2.5} />
         </span>

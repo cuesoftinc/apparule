@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:apparule/src/features/orders/data/order_repository_api.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../helpers/recording_dio.dart';
 import '../../../../helpers/stub_dio.dart';
 
 const _me = {'id': 'u-customer'};
@@ -179,6 +182,51 @@ void main() {
     expect(order.currency, isEmpty);
   });
 
+  test(
+    'the refund opens on a paid or in-progress order with the sweep event',
+    () {
+      Map<String, dynamic> overdueJson(String status) => {
+        ..._order(status: status),
+        'events': [
+          {
+            'kind': 'requested',
+            'actor': 'temi',
+            'created_at': '2026-12-01T10:00:00Z',
+          },
+          {
+            'kind': 'refund_open',
+            'actor': 'system',
+            'created_at': '2026-12-20T08:00:00Z',
+          },
+        ],
+      };
+
+      expect(
+        orderFromJson(
+          overdueJson('in_progress'),
+          OrderRole.customer,
+        ).refundOpen,
+        isTrue,
+      );
+      expect(
+        orderFromJson(overdueJson('paid'), OrderRole.customer).refundOpen,
+        isTrue,
+      );
+      // Shipped orders no longer take the refund, and a plain order never did.
+      expect(
+        orderFromJson(overdueJson('shipped'), OrderRole.customer).refundOpen,
+        isFalse,
+      );
+      expect(
+        orderFromJson(
+          _order(status: 'in_progress'),
+          OrderRole.customer,
+        ).refundOpen,
+        isFalse,
+      );
+    },
+  );
+
   test('an erased measurement copy reads with no method, date or values', () {
     final order = orderFromJson({
       ..._order(),
@@ -204,6 +252,132 @@ void main() {
 
     expect(sent.own, isTrue);
     expect(posted('/messages'), {'body': 'Thanks'});
+  });
+
+  test(
+    'sendPhoto goes up through the order ticket and names the media id',
+    () async {
+      final uploads = RecordingDio(
+        (o, b) => jsonReply(202, <String, Object?>{}),
+      );
+      final file = File('${Directory.systemTemp.path}/order_thread_photo.jpg')
+        ..writeAsBytesSync(<int>[0, 1, 2]);
+      addTearDown(file.deleteSync);
+      useReply((options, body) {
+        final path = options.path;
+        if (path == '/api/v1/me') return stubJson(200, _me);
+        if (path == '/api/v1/requests/r-1/attachments/tickets') {
+          return stubJson(201, {
+            'id': 'b1',
+            'status': 'awaiting_upload',
+            'items': <Object?>[],
+            'upload': {
+              'ticket': 'v1.t',
+              'url': 'https://uploads.example.com/api/v1/uploads',
+              'fields': ['images'],
+            },
+          });
+        }
+        if (path == '/api/v1/media/batches/b1') {
+          return stubJson(200, {
+            'status': 'ready',
+            'items': [
+              {'id': 'media-7'},
+            ],
+          });
+        }
+        if (path == '/api/v1/requests/r-1/messages') {
+          return stubJson(201, {
+            'id': 'm-4',
+            'request_id': 'r-1',
+            'author_id': 'u-customer',
+            'body': 'Ivory, like this',
+            'image_url': null,
+            'attachments': [
+              {'id': 'media-7', 'url': 'https://cdn.example.com/media-7.jpg'},
+            ],
+            'created_at': '2026-12-02T11:00:00Z',
+          });
+        }
+        return stubJson(404, {});
+      });
+      final repository = OrderRepositoryApi(
+        dio: dio,
+        uploader: MediaUploader(
+          dio,
+          pollEvery: Duration.zero,
+          uploadDio: uploads.dio,
+        ),
+      );
+
+      final sent = await repository.sendPhoto(
+        'r-1',
+        file.path,
+        body: ' Ivory, like this ',
+      );
+
+      expect(posted('/attachments/tickets'), {'count': 1});
+      expect(uploads.requests.single.options.headers['Upload-Ticket'], 'v1.t');
+      expect(posted('/messages'), {
+        'media_ids': ['media-7'],
+        'body': 'Ivory, like this',
+      });
+      expect(sent.own, isTrue);
+      expect(sent.imageUrl, 'https://cdn.example.com/media-7.jpg');
+    },
+  );
+
+  test('a photo-only message sends no body key', () async {
+    final uploads = RecordingDio((o, b) => jsonReply(202, <String, Object?>{}));
+    final file = File('${Directory.systemTemp.path}/order_thread_only.jpg')
+      ..writeAsBytesSync(<int>[0, 1, 2]);
+    addTearDown(file.deleteSync);
+    useReply((options, body) {
+      final path = options.path;
+      if (path == '/api/v1/me') return stubJson(200, _me);
+      if (path.endsWith('/attachments/tickets')) {
+        return stubJson(201, {
+          'id': 'b1',
+          'upload': {
+            'ticket': 'v1.t',
+            'url': 'https://uploads.example.com/api/v1/uploads',
+            'fields': ['images'],
+          },
+        });
+      }
+      if (path == '/api/v1/media/batches/b1') {
+        return stubJson(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-8'},
+          ],
+        });
+      }
+      return stubJson(201, {
+        'id': 'm-5',
+        'request_id': 'r-1',
+        'author_id': 'u-customer',
+        'body': '',
+        'image_url': 'https://cdn.example.com/media-8.jpg',
+        'created_at': '2026-12-02T11:00:00Z',
+      });
+    });
+    final repository = OrderRepositoryApi(
+      dio: dio,
+      uploader: MediaUploader(
+        dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+
+    final sent = await repository.sendPhoto('r-1', file.path);
+
+    expect(posted('/messages'), {
+      'media_ids': ['media-8'],
+    });
+    expect(sent.body, isEmpty);
+    expect(sent.imageUrl, 'https://cdn.example.com/media-8.jpg');
   });
 
   group('actions', () {
@@ -236,6 +410,9 @@ void main() {
           'reason': 'not_received',
           'detail': 'Never came',
         });
+
+        await repository.openDispute('r-1', DisputeReason.overdue);
+        expect(posted('/dispute'), {'reason': 'overdue'});
 
         await repository.confirmDelivery('r-1');
         await repository.cancel('r-1');
@@ -424,31 +601,37 @@ void main() {
   });
 
   group('submitRequest', () {
-    Future<Order> submit({String? sessionId = 'vault-1'}) =>
-        build().submitRequest(
-          post: const OrderPostSummary(id: 'p-1', caption: 'c', thumbUrl: ''),
-          designer: const OrderParty(
-            id: 'u-designer',
-            username: 'iyabo.asooke',
-          ),
-          snapshot: OrderSnapshot(
-            method: 'scan',
-            measuredAt: DateTime(2026, 11, 20),
-            measurements: const [],
-          ),
-          delivery: const DeliveryAddress(
-            recipientName: 'Temitope Adeyemi',
-            phone: '+2348000000000',
-            line1: '1 Marina',
-            city: 'Lagos',
-            state: 'Lagos',
-            country: 'NG',
-          ),
-          sessionId: sessionId,
-          notes: 'Hem',
-          budgetCents: 4000000,
-          targetDate: DateTime(2026, 12, 20),
-        );
+    Future<Order> submit({
+      String? sessionId = 'vault-1',
+      String? fabricId,
+      String? colourId,
+      String? idempotencyKey,
+    }) => build().submitRequest(
+      post: const OrderPostSummary(id: 'p-1', caption: 'c', thumbUrl: ''),
+      designer: const OrderParty(id: 'u-designer', username: 'iyabo.asooke'),
+      snapshot: OrderSnapshot(
+        method: 'scan',
+        measuredAt: DateTime(2026, 11, 20),
+        measurements: const [],
+      ),
+      delivery: const DeliveryAddress(
+        recipientName: 'Temitope Adeyemi',
+        phone: '+2348000000000',
+        line1: '1 Marina',
+        city: 'Lagos',
+        state: 'Lagos',
+        country: 'NG',
+      ),
+      sessionId: sessionId,
+      fabric: 'Aso Oke',
+      colour: 'Indigo',
+      notes: 'Hem',
+      budgetCents: 4000000,
+      targetDate: DateTime(2026, 12, 20),
+      fabricId: fabricId,
+      colourId: colourId,
+      idempotencyKey: idempotencyKey,
+    );
 
     test(
       'posts the vault session, the address and an idempotency key',
@@ -463,9 +646,44 @@ void main() {
         expect(body['session_id'], 'vault-1');
         expect(body['target_date'], '2026-12-20');
         expect(body['budget_cents'], 4000000);
+        expect(body['fabric'], 'Aso Oke');
+        expect(body['colour'], 'Indigo');
         expect((body['delivery'] as Map)['recipient_name'], 'Temitope Adeyemi');
       },
     );
+
+    test('repeats the key of the draft, so a resent request is one', () async {
+      await submit(idempotencyKey: 'draft-key-1');
+      await submit(idempotencyKey: 'draft-key-1');
+
+      final keys = adapter.requests
+          .where((r) => r.options.path == '/api/v1/posts/p-1/requests')
+          .map((r) => r.options.headers['Idempotency-Key'])
+          .toList();
+      expect(keys, ['req-p-1-draft-key-1', 'req-p-1-draft-key-1']);
+    });
+
+    test('carries the fabric and colour chosen in Try On', () async {
+      await submit(fabricId: 'satin', colourId: 'rose-dust');
+
+      final request = adapter.requests.lastWhere(
+        (r) => r.options.path == '/api/v1/posts/p-1/requests',
+      );
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['fabric_id'], 'satin');
+      expect(body['colour_id'], 'rose-dust');
+    });
+
+    test('sends no fabric or colour when none was chosen', () async {
+      await submit();
+
+      final request = adapter.requests.lastWhere(
+        (r) => r.options.path == '/api/v1/posts/p-1/requests',
+      );
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body.containsKey('fabric_id'), isFalse);
+      expect(body.containsKey('colour_id'), isFalse);
+    });
 
     test(
       'no vault session id is a snapshot error, with no call made',

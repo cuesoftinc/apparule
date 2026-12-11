@@ -17,7 +17,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 import settle
+from anny_fit.mesh import BodyMesher
 from app.config import QC, get_settings
+from body_route import router as body_mesh_router
 from contract import Contract
 from estimators import build_pipeline
 from health import router as health_router
@@ -39,7 +41,7 @@ START_DRAIN_SECONDS = 60.0
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, "apparule-api-segmentation")
     log.info(
         "starting",
         extra={"method": settings.measure_method, "thresholds_version": QC.version, "pose_model": settings.pose_model_path, "segmentation_model": settings.segmentation_model_path},
@@ -87,6 +89,7 @@ async def lifespan(app: FastAPI):
         return {"caught_up": await consumer.drain(budget)}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
+    app.include_router(body_mesh_router(BodyMesher(), settings.internal_audience, settings.internal_invoker_list))
 
     gate = BrokerGate()
     restore_connects = gate.install()

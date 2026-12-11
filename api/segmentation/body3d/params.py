@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from .skin_model import MELANIN, tone_srgb
@@ -17,8 +17,10 @@ HAIR_COLOURS: dict[str, tuple[int, int, int]] = {
     "dark_brown": (46, 30, 22),
     "brown": (78, 52, 34),
     "auburn": (104, 48, 28),
+    "burgundy": (74, 22, 34),
     "blonde": (176, 136, 82),
     "grey": (150, 148, 146),
+    "white": (222, 220, 214),
 }
 
 # Plain cotton jersey dyes (sRGB), chosen on BodyParams.clothing.
@@ -33,7 +35,25 @@ CLOTHING_COLOURS: dict[str, tuple[int, int, int]] = {
     "dusty_rose": (196, 146, 144),
 }
 
+# Head wrap and hijab fabrics: the clothing dyes that suit cloth worn on the head.
+WRAP_COLOURS: tuple[str, ...] = ("ivory", "black", "navy", "sage", "terracotta", "dusty_rose")
+
+# Headwear is cloth, not hair: BodyParams.hair names one of these and hair_colour then names a fabric from WRAP_COLOURS.
+WRAPS: tuple[str, ...] = ("hijab", "head_wrap")
+
 EYE_COLOURS = ("brown", "brownlight", "green", "bluegreen", "blue", "grey")
+
+
+def hair_styles() -> tuple[str, ...]:
+    """Every hair style id, the wraps included."""
+    from .hair import ids
+
+    return (*ids(), *WRAPS)
+
+
+def hair_rgb(hair_colour: str) -> tuple[int, int, int]:
+    """The strand colour: a wrap's fabric names no hair, so the brows and any hair under it stay black."""
+    return HAIR_COLOURS.get(hair_colour, HAIR_COLOURS["black"])
 
 
 @dataclass
@@ -51,6 +71,7 @@ class BodyParams:
     age: float = 0.67
     height: float = 0.5
     weight: float = 0.5
+    cupsize: float = 0.5
     muscle: float = 0.5
     proportions: float = 0.5
     african: float = 1 / 3
@@ -76,6 +97,7 @@ class BodyParams:
             "age": self.age,
             "muscle": self.muscle,
             "weight": self.weight,
+            "cupsize": self.cupsize,
             "height": self.height,
             "proportions": self.proportions,
             "african": self.african / total,
@@ -84,10 +106,11 @@ class BodyParams:
         }
 
     def validate(self) -> None:
-        for key in ("gender", "age", "height", "weight", "muscle", "proportions"):
+        for key in ("gender", "age", "height", "weight", "cupsize", "muscle", "proportions"):
             value = getattr(self, key)
-            if not 0.0 <= value <= 1.0:
-                raise ValueError(f"{key} must be within [0, 1], got {value}")
+            high = 3.0 if key == "weight" else 1.0  # Anny's weight axis runs past 1 for heavier builds
+            if not 0.0 <= value <= high:
+                raise ValueError(f"{key} must be within [0, {high:g}], got {value}")
         for key in ("african", "asian", "caucasian"):
             if getattr(self, key) < 0:
                 raise ValueError(f"{key} must not be negative")
@@ -101,8 +124,11 @@ class BodyParams:
             raise ValueError(f"unknown clothing colour {self.clothing!r}; choose from {sorted(CLOTHING_COLOURS)}")
         if self.eye_colour not in EYE_COLOURS:
             raise ValueError(f"unknown eye colour {self.eye_colour!r}; choose from {sorted(EYE_COLOURS)}")
-        if self.hair_colour not in HAIR_COLOURS:
-            raise ValueError(f"unknown hair colour {self.hair_colour!r}; choose from {sorted(HAIR_COLOURS)}")
+        if self.hair is not None and self.hair not in hair_styles():
+            raise ValueError(f"unknown hair style {self.hair!r}; choose from {sorted(hair_styles())}")
+        colours = WRAP_COLOURS if self.hair in WRAPS else tuple(HAIR_COLOURS)
+        if self.hair_colour not in colours:
+            raise ValueError(f"unknown {'wrap fabric' if self.hair in WRAPS else 'hair colour'} {self.hair_colour!r}; choose from {sorted(colours)}")
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -283,3 +309,6 @@ PRESETS: dict[str, BodyParams] = {
         freckles=0.5,
     ),
 }
+
+# The one chosen model (R108): the Live tile woman, short cropped black hair and deep brown skin, shown by every sample, demo and landing scene.
+PRESETS["chosen"] = replace(PRESETS["amara"], name="chosen", hair="low_cut", hair_colour="black", skin_tone="deep")

@@ -21,12 +21,15 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   /// the default §6 test user (`temi.adeyemi`) is a non-designer — dev
   /// walks C13 to open the surface; tests/goldens pass `maisonadaora`
   /// to render the populated C14 story. [resolveDelay] paces the C13
-  /// "Checking with your bank…" state (zero in tests).
+  /// "Checking with your bank…" state (zero in tests). [pausedAt] marks the
+  /// designer viewer as paused after three escrow-timeout strikes (the
+  /// paused banner fixture).
   EarningsRepositoryFake({
     AssetBundle? bundle,
     DateTime Function()? now,
     this.viewer = 'temi.adeyemi',
     this.resolveDelay = const Duration(milliseconds: 1200),
+    this.pausedAt,
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
@@ -47,6 +50,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   final DateTime Function() _now;
   final String viewer;
   final Duration resolveDelay;
+  final DateTime? pausedAt;
 
   /// The one in-flight load — concurrent first callers (two providers
   /// watching one keepAlive fake) must all await the SAME parse instead
@@ -96,6 +100,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
             username: viewer,
             displayName: json['display_name'] as String,
             bio: json['bio'] as String?,
+            pausedAt: pausedAt,
           );
         }
       }
@@ -126,6 +131,8 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
                 'payout' => EarningsEntryKind.payout,
                 'escrow_held' => EarningsEntryKind.escrowHeld,
                 'fee_line' => EarningsEntryKind.feeLine,
+                'escrow_frozen' => EarningsEntryKind.escrowFrozen,
+                'refund' => EarningsEntryKind.refund,
                 final kind => throw StateError('Unknown entry kind: $kind'),
               },
               amountCents: (json['amount_cents'] as num).toInt(),
@@ -186,6 +193,32 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   @override
   Future<PayoutBanks> banks() async =>
       const PayoutBanks(country: null, available: true, banks: bankOptions);
+
+  /// The Stripe Connect state the fake walks: each onboarding opened moves it
+  /// one step (not set up, pending, active), so a walk can reach every state.
+  ConnectState connectState = ConnectState.none;
+
+  @override
+  Future<ConnectStatus> connectStatus() async =>
+      ConnectStatus(state: connectState);
+
+  @override
+  Future<Uri> startConnectOnboarding() async {
+    maybeFailNext();
+    connectState = switch (connectState) {
+      ConnectState.none => ConnectState.pending,
+      ConnectState.pending ||
+      ConnectState.needsInfo ||
+      ConnectState.active => ConnectState.active,
+    };
+    return Uri.parse('https://connect.stripe.test/setup');
+  }
+
+  @override
+  Future<Uri> connectDashboardLink() async {
+    maybeFailNext();
+    return Uri.parse('https://connect.stripe.test/express');
+  }
 
   @override
   Future<BankResolution> resolveBank(

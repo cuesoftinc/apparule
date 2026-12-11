@@ -1,3 +1,5 @@
+import 'package:apparule/l10n/generated/app_localizations.dart';
+import 'package:apparule/l10n/generated/app_localizations_en.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +35,8 @@ Future<void> _pump(
           ),
         ],
 );
+
+final AppLocalizations _en = AppLocalizationsEn();
 
 void main() {
   group('CapabilityGate', () {
@@ -251,7 +255,8 @@ void main() {
     test('says it plainly and never promises a date', () {
       for (final capability in Capability.values) {
         final text =
-            '${capability.unavailableTitle} ${capability.unavailableBody}'
+            '${capability.unavailableTitle(_en)} '
+                    '${capability.unavailableBody(_en)}'
                 .toLowerCase();
         expect(text, isNot(contains('soon')), reason: '$capability');
         expect(text, isNot(contains('coming')), reason: '$capability');
@@ -260,7 +265,7 @@ void main() {
         if (capability == Capability.buyPromotion) {
           expect(text, isNot(contains('yet')));
         } else {
-          expect(capability.unavailableTitle, endsWith('yet'));
+          expect(capability.unavailableTitle(_en), endsWith('yet'));
         }
       }
     });

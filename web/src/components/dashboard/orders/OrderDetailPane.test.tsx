@@ -89,6 +89,69 @@ describe("OrderDetailPane", () => {
     expect(new Set(rows)).toEqual(new Set(["done"]));
   });
 
+  it("a shipped order the carrier delivered shows its tracking and says when the held payment releases", () => {
+    const shipping = {
+      ship_from: {},
+      ship_to: {},
+      parcel: {
+        garment_type: "dress",
+        weight_g: 600,
+        length_cm: 40,
+        width_cm: 30,
+        height_cm: 8,
+      },
+      customs: [],
+      international: true,
+      currency: "NGN",
+      rates: [],
+      selected: null,
+      duties_payer: "buyer_at_delivery",
+      duties_note: "",
+      carrier: "mock",
+      tracking_number: "MK1042",
+      status: "delivered",
+      events: [
+        {
+          key: "a",
+          status: "in_transit",
+          description: "x",
+          location: "Lagos",
+          occurred_at: "2026-12-10T08:00:00Z",
+        },
+        {
+          key: "b",
+          status: "delivered",
+          description: "y",
+          location: "San Francisco",
+          occurred_at: "2026-12-12T15:00:00Z",
+        },
+      ],
+    };
+    show(
+      orderApi(
+        orderAt("shipped", {
+          shipping,
+          auto_release_at: "2026-12-26T15:00:00Z",
+        } as never),
+      ),
+    );
+    expect(screen.getByTestId("tracking-timeline")).toHaveTextContent("MK1042");
+    const banner = screen.getByTestId("order-banner");
+    expect(banner).toHaveTextContent(
+      "Your payment is held until you receive your order",
+    );
+    expect(banner).toHaveTextContent(
+      "on Dec 26, 14 days after the carrier delivered it",
+    );
+  });
+
+  it("a shipped order with no carrier delivery counts the 14 days from shipping", () => {
+    show(orderApi(orderAt("shipped")));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent(
+      "14 days after shipping",
+    );
+  });
+
   it("customer on a quoted order pays with the amount on the button", async () => {
     const api = show(orderApi(orderAt("quoted")));
     await userEvent.click(screen.getByRole("button", { name: "Pay ₦45,000" }));
@@ -118,12 +181,42 @@ describe("OrderDetailPane", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1/thread");
   });
 
-  it("Open a Dispute opens the dispute pane", async () => {
+  it("a delivered order offers a review, not a dispute", async () => {
     show(orderApi(orderAt("delivered")));
+    expect(
+      screen.queryByRole("button", { name: "Open a Dispute" }),
+    ).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Open a Dispute" }),
+      screen.getByRole("button", { name: "Rate This Order" }),
     );
-    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1/dispute");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Rate This Order");
+  });
+
+  it("a reviewed order shows the review and no second review button", () => {
+    show(
+      orderApi(
+        orderAt("delivered", {
+          reviewed: true,
+          review: {
+            id: "rev-1",
+            order_id: "req-1",
+            rating: 5,
+            body: "Perfect fit",
+            photos: [],
+            reviewer: { username: "kiki.adeyemi", avatar_url: null },
+            reply: null,
+            post_id: null,
+            created_at: new Date().toISOString(),
+            mine: true,
+            can_reply: false,
+          },
+        }),
+      ),
+    );
+    expect(screen.getByTestId("order-review")).toHaveTextContent("Perfect fit");
+    expect(
+      screen.queryByRole("button", { name: "Rate This Order" }),
+    ).not.toBeInTheDocument();
   });
 
   it("confirm delivery asks first, then releases the payout", async () => {
@@ -238,5 +331,44 @@ describe("OrderDetailPane", () => {
       screen.getByRole("button", { name: "Back to orders" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/orders");
+  });
+
+  it("past due_at+14 the shopper sees the refund banner and Request Refund, and sends it as an overdue dispute after asking", async () => {
+    const api = show(orderApi(orderAt("in_progress", { refund_open: true })));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent(
+      "Refund available",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Request Refund" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/payment stays held/);
+    expect(api.dispute).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Request Refund" }),
+    );
+    expect(api.dispute).toHaveBeenCalledWith("overdue");
+  });
+
+  it.each(["paid", "in_progress"] as const)(
+    "a %s order that is not yet 14 days late offers no refund",
+    (status) => {
+      show(orderApi(orderAt(status)));
+      expect(
+        screen.queryByRole("button", { name: "Request Refund" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("order-banner")).not.toHaveTextContent(
+        "Refund available",
+      );
+    },
+  );
+
+  it("the designer is told the refund is open and is offered no refund button", () => {
+    viewer = "amara.designs";
+    show(orderApi(orderAt("paid", { refund_open: true })));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent("Refund open");
+    expect(
+      screen.queryByRole("button", { name: "Request Refund" }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -339,13 +339,7 @@ class _BodyState extends ConsumerState<_Body> {
         if (box.maxWidth < kGroupInfoColumnsMin) {
           return ListView(
             padding: padding,
-            children: <Widget>[
-              ...head,
-              addPeople,
-              mute,
-              ...members,
-              ...exits,
-            ],
+            children: <Widget>[...head, addPeople, mute, ...members, ...exits],
           );
         }
         return ListView(
@@ -395,8 +389,8 @@ class _AvatarStack extends StatelessWidget {
       height: 97,
       child: Stack(
         children: <Widget>[
-          Positioned(
-            left: 0,
+          PositionedDirectional(
+            start: 0,
             top: 0,
             child: Avatar(
               name: info.title,
@@ -404,8 +398,8 @@ class _AvatarStack extends StatelessWidget {
               image: seedMediaImageOrNull(first),
             ),
           ),
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             bottom: 0,
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -490,9 +484,9 @@ class _MemberLine extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 60),
       child: Padding(
-        padding: const EdgeInsets.only(
-          left: AppSpaceTokens.s16,
-          right: AppSpaceTokens.s8,
+        padding: const EdgeInsetsDirectional.only(
+          start: AppSpaceTokens.s16,
+          end: AppSpaceTokens.s8,
           top: AppSpaceTokens.s8,
           bottom: AppSpaceTokens.s8,
         ),
@@ -524,7 +518,9 @@ class _MemberLine extends StatelessWidget {
             ),
             if (member.role == GroupRole.owner)
               Padding(
-                padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
+                padding: const EdgeInsetsDirectional.only(
+                  end: AppSpaceTokens.s8,
+                ),
                 child: Text(
                   ownerLabel,
                   style: type.label.copyWith(color: colors.textPrimary),

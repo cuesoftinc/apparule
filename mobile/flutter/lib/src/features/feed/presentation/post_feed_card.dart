@@ -28,6 +28,7 @@ import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart'
 import 'package:apparule/src/features/feed/presentation/post_share_actions.dart'
     show sharePostLink, toggleSaveWithFirstSaveToast;
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/models/presentation/model_tag_chips.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -67,10 +68,15 @@ class PostFeedCard extends ConsumerStatefulWidget {
     this.repostedBy,
     this.onRequest,
     this.onAuthorBlocked,
+    this.onDeleted,
     this.part = FeedPostPart.full,
     this.ad,
+    this.opensDetail = true,
     super.key,
   });
+
+  /// A tap on the picture opens Post Detail (off on Post Detail itself).
+  final bool opensDetail;
 
   /// Set on a sponsored card: what the engine served with it. The card draws
   /// the Sponsored chip and the call to action, its menu is the Ad Menu, and
@@ -87,6 +93,10 @@ class PostFeedCard extends ConsumerStatefulWidget {
   /// that is only this post leaves; a list drops it through the post-block
   /// step).
   final VoidCallback? onAuthorBlocked;
+
+  /// Runs once the author deleted this post from the ⋯ sheet (a screen that
+  /// is only this post leaves; a list drops it through the delete fan-out).
+  final VoidCallback? onDeleted;
 
   final Post post;
   final String? repostedBy;
@@ -137,6 +147,23 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     }
   }
 
+  /// Delete Post, once the author confirmed: the post leaves every list, or
+  /// the failure is toasted and the post stays. The messenger and the screen's
+  /// own callback are held first, because the card unmounts with its list row.
+  Future<void> _deletePost(Post post) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final onDeleted = widget.onDeleted;
+    final deleted = await runAction(
+      context,
+      () => ref.read(engagementActionsProvider.notifier).deletePost(post.id),
+      failureText: l10n.postDeleteFailed,
+    );
+    if (!deleted) return;
+    showAppToastOn(messenger, l10n.postDeleteDone, kind: ToastKind.success);
+    onDeleted?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
@@ -168,7 +195,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           );
     final card = FeedPost(
       kind: ad == null ? FeedPostKind.organic : FeedPostKind.sponsored,
-      ctaLabel: ad == null ? null : adCtaLabel(ad.cta),
+      ctaLabel: ad == null ? null : adCtaLabel(ad.cta, context.l10n),
       onCta: ad == null
           ? null
           : () {
@@ -227,9 +254,20 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                 postId: post.id,
                 authorUsername: post.designer.username,
                 authorName: post.designer.displayName,
-                onRequest: widget.onRequest,
+                onRequest:
+                    widget.onRequest ??
+                    () => unawaited(
+                      RequestRoute(postId: post.id).push<void>(context),
+                    ),
+                onEditTags:
+                    viewer != null && viewer.owns(post.designer.username)
+                    ? () => unawaited(editPostModelTags(context, ref, post))
+                    : null,
                 onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
+                    : null,
+                onDelete: viewer != null && viewer.owns(post.designer.username)
+                    ? () => unawaited(_deletePost(post))
                     : null,
               ).then((blocked) {
                 if (blocked) widget.onAuthorBlocked?.call();
@@ -256,9 +294,15 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           wasSaved: post.saved,
         ),
       ),
+      onTryOn: post.tryOnReady
+          ? () => unawaited(TryOnRoute(postId: post.id).push<void>(context))
+          : null,
       onRepost: () => unawaited(_repost(post)),
       onComment: () => showPostComments(context, post.id),
       onOpenComments: () => showPostComments(context, post.id),
+      onOpen: widget.opensDetail
+          ? () => unawaited(PostDetailRoute(id: post.id).push<void>(context))
+          : null,
       onShare: () => unawaited(
         sharePostLink(
           context,
@@ -266,14 +310,25 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           post.id,
           authorUsername: post.designer.username,
           authorName: post.designer.displayName,
+          authorAvatar: post.designer.avatarUrl,
+          authorCity: post.designer.locality,
         ).then((blocked) {
           if (blocked) widget.onAuthorBlocked?.call();
         }),
       ),
     );
-    return ad == null
+    if (ad != null) {
+      return AdImpressionTracker(serveId: ad.serveId, child: card);
+    }
+    return widget.part == FeedPostPart.media || modelTagsOf(ref, post).isEmpty
         ? card
-        : AdImpressionTracker(serveId: ad.serveId, child: card);
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              card,
+              ModelTagChips(post: post),
+            ],
+          );
   }
 
   /// The call to action of a sponsored card: the look, the advertiser's

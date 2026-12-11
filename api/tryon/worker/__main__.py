@@ -1,0 +1,145 @@
+"""`python -m worker`: consumes apparule.tryon.render_requested (always) and garment_requested (with a drape job or a GPU host) and answers their results.
+
+The heavy steps run in Cloud Run jobs (TRYON_DRAPE_JOB, TRYON_BODY_JOB, worker/remote.py); the picture is rendered here and only here. Config: worker/config.py."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import signal
+import time
+from collections.abc import Callable
+
+from . import health, logs, processor
+from .blobs import open_blobs
+from .caller import oidc_authorizer
+from .cloudrun import RunJobs
+from .config import Config, ConfigError
+from .contract import Contract
+from .dispatcher import Dispatcher
+from .envelope import EnvelopeProducer
+from .handler import GarmentHandler
+from .idle import Activity, leave_when_idle
+from .kafka_io import Consumer, KafkaSender
+from .remote import FitFront, RemoteBody
+from .render_handler import RenderHandler, make_provider
+from .startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
+from .store import from_config
+from .topics import GARMENT_REQUESTED, RENDER_REQUESTED
+
+log = logging.getLogger("tryon.worker")
+
+
+def _base(config: Config) -> dict:
+    return {"base_clothing_dir": config.base_clothing_dir} if config.base_clothing_dir else {}
+
+
+def handlers_for(config: Config, store, producer, renders) -> tuple[dict, object | None]:
+    """Renders always; garments only with a drape (TRYON_DRAPE_JOB, or DRAPE_HOST for the GPU host); without one garment_requested is skipped."""
+    handlers = {RENDER_REQUESTED: renders}
+    if not (config.drape.garmentcode_dir or config.jobs.drape):
+        return handlers, None
+    garments = processor.build(config)
+    if garments is None:
+        return handlers, None
+    handlers[GARMENT_REQUESTED] = GarmentHandler(
+        store,
+        producer,
+        garments,
+        config.store,
+        config.storage_prefix,
+        job_timeout=config.job_timeout,
+        transient_wait=config.transient_wait,
+        cancel_grace=config.cancel_grace,
+    )
+    return handlers, garments
+
+
+def settle_with(consumer, loop, activity: Activity, budget: float, poll: float = 0.5):
+    """POST /internal/settle: waits up to `budget` seconds for the consumer to join and commit everything waiting, and says whether it did."""
+
+    def settle() -> dict:
+        deadline = time.monotonic() + budget
+        with activity.holding():
+            while True:
+                try:
+                    if asyncio.run_coroutine_threadsafe(consumer.caught_up(), loop).result(timeout=5):
+                        return {"caught_up": True}
+                except Exception:  # noqa: BLE001  a bad read is not caught up; the budget still applies
+                    pass
+                if time.monotonic() >= deadline:
+                    return {"caught_up": False}
+                time.sleep(poll)
+
+    return settle
+
+
+async def start_bus(config: Config, sender, consumer, gate: BrokerGate | None = None) -> Callable[[], None]:
+    """Starts the producer and the consumer, waiting for the network instead of exiting while a new instance's first packets are dropped; returns the undo of the connect gate."""
+    gate = gate or BrokerGate()
+    restore = gate.install()
+
+    async def brokers_ready(until: float) -> bool:
+        return await gate.wait_for_brokers(config.kafka_broker_list, until)
+
+    try:
+        deadline = time.monotonic() + BUDGET_SECONDS
+        await connect_with_retry("producer", sender.start, deadline, ready=brokers_ready)
+        await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
+    except BaseException:
+        restore()
+        raise
+    return restore
+
+
+async def run(config: Config) -> None:
+    contract = Contract(config.contract_dir)
+    store = from_config(config)
+    sender = KafkaSender(config)
+    producer = EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic)
+    blobs, jobs = (None, None)
+    if config.jobs.drape or config.jobs.body:
+        blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
+        jobs = RunJobs(config.jobs.project, config.jobs.region)
+    person = {"person_body": RemoteBody(blobs, jobs, config.storage_prefix, config.jobs.body, config.jobs.body_timeout)} if config.jobs.body else {}
+    renders = RenderHandler(
+        store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace, **person, **_base(config)
+    )
+    handlers, garments = handlers_for(config, store, producer, renders)
+    dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
+    activity = Activity()
+    consumer = Consumer(config, dispatcher, activity)
+    loop = asyncio.get_running_loop()
+    settle = settle_with(consumer, loop, activity, config.settle_budget)
+    fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
+    authorize = oidc_authorizer(config.jobs.fit_audience, config.jobs.fit_callers.split(","))
+    server = health.serve(config.port, lambda: consumer.running, fit, authorize, settle)
+    stop = asyncio.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop.set)
+    restore_connects = await start_bus(config, sender, consumer)
+    log.info("tryon worker started", extra={"group": config.kafka_group, "port": config.port})
+    leaver = asyncio.create_task(leave_when_idle(activity, config.idle_exit, stop))
+    try:
+        await stop.wait()
+    finally:
+        leaver.cancel()
+        if garments is not None:
+            garments.cancel()
+        await consumer.stop()
+        await sender.stop()
+        restore_connects()
+        server.shutdown()
+
+
+def main() -> None:
+    try:
+        config = Config.from_env()
+    except ConfigError as exc:
+        raise SystemExit(f"tryon worker: {exc}") from None
+    logs.configure(config.log_level, "apparule-api-tryon")
+    asyncio.run(run(config))
+
+
+if __name__ == "__main__":
+    main()

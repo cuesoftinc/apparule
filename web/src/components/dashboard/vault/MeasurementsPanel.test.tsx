@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { Check, CircleAlert } from "lucide-react";
 import type { Measurement } from "@/models";
 import {
   MeasurementsPanel,
@@ -34,14 +36,30 @@ function setup(over: Partial<MeasurementsPanelProps> = {}) {
     canSave: false,
     saving: false,
     onSave: vi.fn(),
-    onBack: vi.fn(),
     ...over,
   };
   render(<MeasurementsPanel {...props} />);
   return props;
 }
 
+const markup = (icon: ReactElement) => {
+  const { container, unmount } = render(icon);
+  const html = container.innerHTML.replace(/ class="[^"]*"/, "");
+  unmount();
+  return html;
+};
+
+const glyphSvg = () =>
+  screen
+    .getByTestId("confidence-glyph")
+    .innerHTML.replace(/ class="[^"]*"/, "");
+
 describe("MeasurementsPanel", () => {
+  it("says the measurements are estimates", () => {
+    setup();
+    expect(screen.getByTestId("accuracy-disclaimer")).toBeInTheDocument();
+  });
+
   it("lists the women's fields with values, dashes for what is missing", () => {
     setup();
     const grid = screen.getByTestId("vault-grid");
@@ -85,6 +103,25 @@ describe("MeasurementsPanel", () => {
     expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
       "3 Fields to Verify",
     );
+  });
+
+  it.each([1, 3])(
+    "%i fields to verify show the alert glyph on the tight tint",
+    (lowCount) => {
+      setup({ confidence: { lowCount } });
+      const glyph = screen.getByTestId("confidence-glyph");
+      expect(glyph).toHaveAttribute("data-glyph", "alert");
+      expect(glyphSvg()).toBe(markup(<CircleAlert size={18} />));
+      expect(glyph).toHaveClass("bg-tight-tint", "text-tight");
+    },
+  );
+
+  it("high confidence shows the check on the green tint", () => {
+    setup();
+    const glyph = screen.getByTestId("confidence-glyph");
+    expect(glyph).toHaveAttribute("data-glyph", "check");
+    expect(glyphSvg()).toBe(markup(<Check size={18} />));
+    expect(glyph).toHaveClass("bg-fits-tint", "text-success");
   });
 
   it("tape values carry no confidence banner", () => {
@@ -138,15 +175,17 @@ describe("MeasurementsPanel", () => {
     expect(props.onSave).toHaveBeenCalled();
   });
 
-  it("a row opens the history; Back goes back", () => {
+  it("a row opens the history; the column title has no back arrow", () => {
     const props = setup();
     fireEvent.click(screen.getByTestId("measure-row-shoulder"));
     expect(props.onRowClick).toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
-    expect(props.onBack).toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Your Measurements" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 
-  it("carries the privacy line, the rights links and Help", () => {
+  it("carries the privacy line and the rights links", () => {
     setup();
     expect(
       screen.getByText(
@@ -160,9 +199,8 @@ describe("MeasurementsPanel", () => {
       "href",
       "/dashboard/settings/account",
     );
-    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
-      "href",
-      "/support",
-    );
+    // Help is the page's (its header from 744, the phone header under it),
+    // not the panel's: VaultView.test reads it there
+    expect(screen.queryByRole("link", { name: "Help" })).toBeNull();
   });
 });

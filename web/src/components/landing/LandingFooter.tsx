@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
-import { FOCUS, MOTION, ty } from "./landing-type";
+import { CONTROL, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { Container } from "./parts";
@@ -27,7 +27,7 @@ export function LandingFooter({
             <a
               href={`${homeHref}#top`}
               aria-label="Apparule, back to the top"
-              className={clsx("rounded-lg", FOCUS)}
+              className={clsx("rounded-lg", CONTROL)}
             >
               <BrandWordmark className="block h-7 w-auto" />
             </a>
@@ -58,8 +58,7 @@ export function LandingFooter({
                         className={clsx(
                           ty("body"),
                           "block rounded-lg px-2 py-[11.5px] text-balance",
-                          MOTION,
-                          FOCUS,
+                          CONTROL,
                           "hover:bg-ln-accent-tint hover:text-ln-accent-pressed",
                         )}
                       >
@@ -88,7 +87,7 @@ export function LandingFooter({
               rel="noreferrer"
               className={clsx(
                 "rounded-sm whitespace-nowrap hover:text-ln-text",
-                FOCUS,
+                CONTROL,
               )}
             >
               {legal.company}
@@ -100,7 +99,7 @@ export function LandingFooter({
               rel="noreferrer"
               className={clsx(
                 "rounded-sm whitespace-nowrap hover:text-ln-text",
-                FOCUS,
+                CONTROL,
               )}
             >
               {legal.company}

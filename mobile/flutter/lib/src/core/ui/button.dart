@@ -2,16 +2,17 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Button` set's `Style` axis (14:88), plus [quietDanger], the
 /// row-level destructive rung that Figma leaves silent (Secondary chrome with
 /// the danger label).
 enum ButtonKind {
-  /// Accent fill, on-accent label.
+  /// Accent fill, on-accent label. One per group.
   primary,
 
-  /// Raised fill, no border, primary-text label.
+  /// Outline: transparent face, strong hairline, primary-text label.
   secondary,
 
   /// No chrome, accent-pressed label.
@@ -23,23 +24,14 @@ enum ButtonKind {
   /// Secondary chrome, danger label (design-silent in Figma).
   quietDanger,
 
-  /// Accent tint fill, accent-pressed label (Figma Tonal).
-  tonal,
-
   /// Glass pill with the on-media label and a rim, over media (Figma On
   /// Media).
-  onMedia;
-
-  // Names of the previous design, kept so existing screens compile.
-  static const ButtonKind gradientPrimary = primary;
-  static const ButtonKind quiet = secondary;
-  static const ButtonKind link = ghost;
+  onMedia,
 }
 
-/// The size axis: [md] is the Figma size (iOS 52, Android 44); [sm] is a
-/// compact 36 px design-silent size for dense rows; [profile] is the 44 px
-/// Profile Header action on both platforms.
-enum ButtonSize { md, sm, profile }
+/// The size axis: [md] is the one standard control height, 44 px on every
+/// platform; [sm] is a compact 36 px size for dense rows.
+enum ButtonSize { md, sm }
 
 /// Button — the Figma `Button` set (14:88): Platform (iOS 12 px radius and
 /// Button type, Android pill and Body Strong) x Style x State. Hover,
@@ -55,6 +47,7 @@ class Button extends StatelessWidget {
     this.loading = false,
     this.loadingLabel,
     this.expand = false,
+    this.matchField = false,
     this.icon,
     this.platform,
     this.focusNode,
@@ -75,6 +68,10 @@ class Button extends StatelessWidget {
   /// Stretch to the parent's width.
   final bool expand;
 
+  /// Sits beside or inside a text field: takes the field's height and
+  /// radius, on every platform.
+  final bool matchField;
+
   /// Leading 20 px glyph (Figma `showIcon`, Primary, Secondary, Ghost and
   /// Destructive).
   final IconData? icon;
@@ -93,12 +90,11 @@ class Button extends StatelessWidget {
     final ios = resolved.isIos;
 
     final compact = size == ButtonSize.sm;
-    final profile = size == ButtonSize.profile;
-    final height = compact
+    final height = matchField
+        ? kFieldMinHeight
+        : compact
         ? 36.0
-        : profile
-        ? 44.0
-        : (ios ? 52.0 : 44.0);
+        : 44.0;
     final ghost = kind == ButtonKind.ghost;
     final horizontal = compact
         ? AppSpaceTokens.s12
@@ -107,7 +103,9 @@ class Button extends StatelessWidget {
         : ghost
         ? AppSpaceTokens.s12
         : AppSpaceTokens.s24;
-    final radius = BorderRadius.circular(ios ? radii.md : radii.full);
+    final radius = BorderRadius.circular(
+      ios || matchField ? radii.md : radii.full,
+    );
 
     final Color? fill;
     final Color foreground;
@@ -117,8 +115,9 @@ class Button extends StatelessWidget {
         fill = colors.accentDefault;
         foreground = colors.textOnAccent;
       case ButtonKind.secondary:
-        fill = colors.bgRaised;
+        fill = null;
         foreground = colors.textPrimary;
+        bordered = true;
       case ButtonKind.ghost:
         fill = null;
         foreground = colors.accentPressed;
@@ -129,9 +128,6 @@ class Button extends StatelessWidget {
         fill = null;
         foreground = colors.stateDanger;
         bordered = true;
-      case ButtonKind.tonal:
-        fill = colors.accentTint;
-        foreground = colors.accentPressed;
       case ButtonKind.onMedia:
         fill = colors.glassPill;
         foreground = colors.textOnMedia;

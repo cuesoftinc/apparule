@@ -5,7 +5,10 @@ import 'package:apparule/src/features/live_events/data/broadcast_service_haishin
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_files.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
-import 'package:apparule/src/features/stories/data/story_proof.dart';
+import 'package:apparule/src/features/push/data/push_config.dart';
+import 'package:apparule/src/features/push/data/push_service.dart';
+import 'package:apparule/src/features/push/data/push_service_firebase.dart';
+import 'package:apparule/src/features/stories/data/camera_service_proof_fake.dart';
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -24,9 +27,11 @@ List<Override> prodOverrides({
   String socialFake = '',
   String capturePhotos = '',
   TargetPlatform? platform,
+  PushConfig push = const PushConfig(),
 }) {
   final api = apiUrl.isNotEmpty;
   final social = api && socialFake != 'true';
+  final firebase = PushServiceFirebase(push);
   return fakeRepositoryOverrides(
     apiAuth: api,
     store: storeFor(platform ?? defaultTargetPlatform),
@@ -43,5 +48,9 @@ List<Override> prodOverrides({
     },
     broadcastService: BroadcastServiceHaishin(),
     mediaPickerService: MediaPickerServiceLive(),
+    // Push needs the flavor's Firebase project values; without them it is off.
+    pushService: api && firebase.isAvailable
+        ? firebase
+        : const PushServiceOff(),
   );
 }

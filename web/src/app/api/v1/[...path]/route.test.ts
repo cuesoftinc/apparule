@@ -332,4 +332,32 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     expect(response.status).toBe(502);
     expect((await response.json()).error.code).toBe("backend_unavailable");
   });
+  it("echoes the caller's request id on its own 502, and forwards it to the API", async () => {
+    await GET(
+      new Request("http://web.local/api/v1/feed", {
+        headers: { "X-Request-Id": "rid-1" },
+      }),
+      params(["feed"]),
+    );
+    expect((calls[0].init.headers as Headers).get("x-request-id")).toBe(
+      "rid-1",
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("ECONNREFUSED"))),
+    );
+    const down = await GET(
+      new Request("http://web.local/api/v1/feed", {
+        headers: { "X-Request-Id": "rid-2" },
+      }),
+      params(["feed"]),
+    );
+    expect(down.status).toBe(502);
+    expect(down.headers.get("x-request-id")).toBe("rid-2");
+    const noId = await GET(
+      new Request("http://web.local/api/v1/feed"),
+      params(["feed"]),
+    );
+    expect(noId.headers.get("x-request-id")).toBeNull();
+  });
 });

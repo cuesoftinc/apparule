@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/features/ads/presentation/ad_checkout.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -47,7 +49,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
       if (!paid) {
         setState(() {
           _state = CheckoutState.error;
-          _message = 'We have not received your payment yet. Try again.';
+          _message = context.l10n.adsPaymentNotReceived;
         });
         return;
       }
@@ -57,13 +59,13 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
         ..invalidate(adsReceiptsProvider);
       setState(() {
         _state = CheckoutState.paid;
-        _message = 'Receipt sent to your email.';
+        _message = context.l10n.adsReceiptSent;
       });
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _state = CheckoutState.error;
-        _message = paymentErrorText(error);
+        _message = paymentErrorText(context.l10n, error);
       });
     }
   }
@@ -72,104 +74,164 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(adsCampaignProvider(widget.id));
     final c = state.value;
-    final colors = context.appColors;
-    final type = context.appType;
     final vat = c?.vat ?? AdVat.none;
     final total = c == null ? 0 : c.budgetMinor + vat.amountMinor;
     final amount = c == null ? '' : formatMoney(total, currency: c.currency);
-    return AppScreen(
-      title: AdsText.campaignPayment,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : CampaignReviewRoute(id: widget.id).go(context),
-      backLabel: AdsText.back,
-      actions: c != null && _state == CheckoutState.paid
-          ? <Widget>[
-              Button(
-                label: 'View Campaign',
-                expand: true,
-                onPressed: () =>
-                    CampaignReviewRoute(id: c.id).pushReplacement(context),
-              ),
-            ]
-          : const <Widget>[],
-      body: c == null
-          ? (state.hasError
-                ? AppLoadFailed(
-                    message: 'Could not load this campaign',
-                    retryLabel: AdsText.retry,
-                    onRetry: () =>
-                        ref.invalidate(adsCampaignProvider(widget.id)),
-                  )
-                : const _Loading())
-          : ListView(
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.only(bottom: 24),
-              ),
-              children: <Widget>[
-                CampaignHeaderRow(
-                  campaign: c,
-                  onPressed: campaignRowTap(
-                    context,
-                    c,
-                    fallback: () =>
-                        CampaignReviewRoute(id: c.id).push<void>(context),
+    return YouMediaScaffold(
+      media: YouCoverImage(image: c == null ? null : campaignImage(c)),
+      child: AppScreen(
+        title: context.l10n.adsCampaignPayment,
+        onBack: () => context.canPop()
+            ? context.pop()
+            : CampaignReviewRoute(id: widget.id).go(context),
+        backLabel: context.l10n.screenBackLabel,
+        actions: youActions(
+          context,
+          c != null && _state == CheckoutState.paid
+              ? <Widget>[
+                  Button(
+                    label: context.l10n.copy039,
+                    expand: true,
+                    onPressed: () =>
+                        CampaignReviewRoute(id: c.id).pushReplacement(context),
                   ),
-                  spendLine:
-                      '${formatMoney(c.budgetMinor, currency: c.currency)} · '
-                      '${campaignDates(c)}',
+                ]
+              : const <Widget>[],
+        ),
+        body: c == null
+            ? (state.hasError
+                  ? YouLoadFailed(
+                      message: context.l10n.copy022,
+                      retryLabel: context.l10n.screenRetry,
+                      onRetry: () =>
+                          ref.invalidate(adsCampaignProvider(widget.id)),
+                    )
+                  : const _Loading())
+            : ListView(
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.only(bottom: AppSpaceTokens.s24),
                 ),
-                const SizedBox(height: AppSpaceTokens.s8),
-                AdSummaryRow(
-                  label: 'Ad Budget',
-                  value: formatMoney(c.budgetMinor, currency: c.currency),
-                ),
-                AdSummaryRow(
-                  label: vatLabel(vat),
-                  value: formatMoney(vat.amountMinor, currency: c.currency),
-                ),
-                if (vatReasonLine(vat) != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                    child: Text(
-                      vatReasonLine(vat)!,
-                      style: type.caption.copyWith(color: colors.textSecondary),
+                children: <Widget>[
+                  CampaignHeaderRow(
+                    campaign: c,
+                    onPressed: campaignRowTap(
+                      context,
+                      c,
+                      fallback: () =>
+                          CampaignReviewRoute(id: c.id).push<void>(context),
                     ),
+                    spendLine:
+                        '${formatMoney(c.budgetMinor, currency: c.currency)} · '
+                        '${campaignDates(context.l10n, c)}',
                   ),
-                AdSummaryRow(label: 'Total', emphasis: true, value: amount),
-                const SizedBox(height: AppSpaceTokens.s16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: CheckoutPaymentBox(
-                    state: _state,
-                    amount: amount,
-                    title: 'Pay for Ad',
-                    actionLabel: switch (_state) {
-                      CheckoutState.paid => 'View Campaign',
-                      CheckoutState.error => 'Try Again',
-                      _ => 'Pay $amount',
-                    },
-                    message: _message,
-                    onAction: _state == CheckoutState.paying
-                        ? null
-                        : _state == CheckoutState.paid
-                        ? () => CampaignReviewRoute(
-                            id: c.id,
-                          ).pushReplacement(context)
-                        : () => _pay(c),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Text(
-                    'Card details are entered with our payment provider.',
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ),
-              ],
-            ),
+                  // An iPad window: the summary beside the payment box, so
+                  // the box and its button keep their designed width.
+                  if (isYouWide(context))
+                    YouColumns(
+                      maxColumns: 2,
+                      gap: 0,
+                      children: <Widget>[
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _summary(context, c),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _payment(context, c, amount),
+                        ),
+                      ],
+                    )
+                  else ...<Widget>[
+                    ..._summary(context, c),
+                    ..._payment(context, c, amount),
+                  ],
+                ],
+              ),
+      ),
     );
+  }
+
+  List<Widget> _summary(BuildContext context, Campaign c) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final vat = c.vat;
+    final amount = formatMoney(
+      c.budgetMinor + vat.amountMinor,
+      currency: c.currency,
+    );
+    return <Widget>[
+      const SizedBox(height: AppSpaceTokens.s8),
+      AdSummaryRow(
+        label: context.l10n.copy040,
+        value: formatMoney(c.budgetMinor, currency: c.currency),
+      ),
+      AdSummaryRow(
+        label: vatLabel(context.l10n, vat),
+        value: formatMoney(vat.amountMinor, currency: c.currency),
+      ),
+      if (vatReasonLine(vat) != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s4,
+            AppSpaceTokens.s16,
+            0,
+          ),
+          child: Text(
+            vatReasonLine(vat)!,
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
+        ),
+      AdSummaryRow(
+        label: context.l10n.ticketTotal,
+        emphasis: true,
+        value: amount,
+      ),
+    ];
+  }
+
+  List<Widget> _payment(BuildContext context, Campaign c, String amount) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return <Widget>[
+      const SizedBox(height: AppSpaceTokens.s16),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        // An iPad window: the box at its designed width, from the start.
+        child: youDesignedWidth(
+          context,
+          CheckoutPaymentBox(
+            state: _state,
+            amount: amount,
+            title: context.l10n.copy038,
+            actionLabel: switch (_state) {
+              CheckoutState.paid => context.l10n.copy039,
+              CheckoutState.error => context.l10n.adsTryAgain,
+              _ => context.l10n.adsPayAmount(amount),
+            },
+            message: _message,
+            onAction: _state == CheckoutState.paying
+                ? null
+                : _state == CheckoutState.paid
+                ? () => CampaignReviewRoute(id: c.id).pushReplacement(context)
+                : () => _pay(c),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s20,
+          0,
+        ),
+        child: Text(
+          context.l10n.adsCardDetailsNote,
+          style: type.caption.copyWith(color: colors.textSecondary),
+        ),
+      ),
+    ];
   }
 }
 
@@ -181,7 +243,12 @@ class _Loading extends StatelessWidget {
     physics: const NeverScrollableScrollPhysics(),
     padding: appScrollPadding(
       context,
-      const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
+      ),
     ),
     children: const <Widget>[
       AppBone(height: 56),

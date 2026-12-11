@@ -1,5 +1,7 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -182,6 +184,7 @@ class CameraChrome extends StatelessWidget {
     this.hint,
     this.topInset = 0,
     this.bottomInset = 68,
+    this.window,
     super.key,
   });
 
@@ -209,61 +212,137 @@ class CameraChrome extends StatelessWidget {
   final double topInset;
   final double bottomInset;
 
-  @override
-  Widget build(BuildContext context) {
+  /// The window layout on a medium or expanded window: the controls stand
+  /// around the [CameraWindowLayout.card] instead of over it.
+  final CameraWindowLayout? window;
+
+  Widget _close(BuildContext context) => MediaAction(
+    kind: MediaActionKind.close,
+    layout: MediaActionLayout.rail,
+    onPressed: onClose,
+    semanticLabel: context.l10n.storyCloseLabel,
+  );
+
+  Widget _elapsed(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
+    return Container(
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
+      decoration: BoxDecoration(
+        color: colors.glassPill,
+        border: Border.all(color: colors.glassRim),
+        borderRadius: BorderRadius.circular(context.appRadii.full),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpaceTokens.s6,
+        children: <Widget>[
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: colors.accentDefault,
+              shape: BoxShape.circle,
+            ),
+          ),
+          Text(
+            limitLabel == null ? elapsedLabel! : '$elapsedLabel / $limitLabel',
+            style: type.label.copyWith(color: colors.textOnMedia),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _hint(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s14,
+        vertical: AppSpaceTokens.s6,
+      ),
+      decoration: BoxDecoration(
+        color: colors.mediaPill,
+        borderRadius: BorderRadius.circular(context.appRadii.full),
+      ),
+      child: Text(
+        hint!,
+        textAlign: TextAlign.center,
+        style: type.body.copyWith(
+          color: colors.textOnMedia,
+          shadows: <Shadow>[
+            Shadow(
+              color: colors.overlayShadow,
+              offset: const Offset(0, 1),
+              blurRadius: 3,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _modes() =>
+      CameraMode(modes: modes, selected: selectedMode, onSelect: onMode);
+
+  Widget _gallery(BuildContext context) {
+    final colors = context.appColors;
+    return SizedBox.square(
+      dimension: 48,
+      child: AppTapArea(
+        onPressed: onGallery,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: context.l10n.storyGalleryLabel,
+        builder: (context, state) => SizedBox.square(
+          dimension: 48,
+          child: galleryImage == null
+              ? Icon(AppIcons.image, size: 22, color: colors.textOnMedia)
+              : ClipOval(
+                  child: Image(image: galleryImage!, fit: BoxFit.cover),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _flip(BuildContext context) {
+    final colors = context.appColors;
+    return SizedBox.square(
+      dimension: 48,
+      child: AppTapArea(
+        onPressed: onFlip,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: context.l10n.goLiveFlip,
+        builder: (context, state) => SizedBox.square(
+          dimension: 48,
+          child: Icon(AppIcons.flip, size: 22, color: colors.textOnMedia),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = window;
+    if (layout != null) return _windowChrome(context, layout);
     return Stack(
       children: <Widget>[
-        Positioned(
-          left: 8,
+        PositionedDirectional(
+          start: 8,
           top: topInset + 2,
-          child: MediaAction(
-            kind: MediaActionKind.close,
-            layout: MediaActionLayout.rail,
-            onPressed: onClose,
-            semanticLabel: 'Close',
-          ),
+          child: _close(context),
         ),
         if (elapsedLabel != null)
           Positioned(
             left: 0,
             right: 0,
             top: topInset + 12,
-            child: Center(
-              child: Container(
-                height: 26,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: colors.glassPill,
-                  border: Border.all(color: colors.glassRim),
-                  borderRadius: BorderRadius.circular(context.appRadii.full),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: AppSpaceTokens.s6,
-                  children: <Widget>[
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: colors.accentDefault,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    Text(
-                      limitLabel == null
-                          ? elapsedLabel!
-                          : '$elapsedLabel / $limitLabel',
-                      style: type.label.copyWith(color: colors.textOnMedia),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: Center(child: _elapsed(context)),
           ),
-        Positioned(
-          left: 8,
+        PositionedDirectional(
+          start: 8,
           top: topInset + 58,
           child: Column(
             spacing: AppSpaceTokens.s8,
@@ -282,37 +361,10 @@ class CameraChrome extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               if (hint != null) ...<Widget>[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: AppSpaceTokens.s6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.mediaPill,
-                    borderRadius: BorderRadius.circular(context.appRadii.full),
-                  ),
-                  child: Text(
-                    hint!,
-                    textAlign: TextAlign.center,
-                    style: type.body.copyWith(
-                      color: colors.textOnMedia,
-                      shadows: <Shadow>[
-                        Shadow(
-                          color: colors.overlayShadow,
-                          offset: const Offset(0, 1),
-                          blurRadius: 3,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                _hint(context),
                 const SizedBox(height: 19),
               ],
-              CameraMode(
-                modes: modes,
-                selected: selectedMode,
-                onSelect: onMode,
-              ),
+              _modes(),
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
@@ -321,60 +373,95 @@ class CameraChrome extends StatelessWidget {
                   alignment: Alignment.center,
                   children: <Widget>[
                     shutter,
-                    Positioned(
-                      left: 22,
-                      child: SizedBox.square(
-                        dimension: 48,
-                        child: AppTapArea(
-                          onPressed: onGallery,
-                          radius: BorderRadius.circular(context.appRadii.full),
-                          semanticLabel: 'Gallery',
-                          builder: (context, state) => SizedBox.square(
-                            dimension: 48,
-                            child: galleryImage == null
-                                ? Icon(
-                                    AppIcons.image,
-                                    size: 22,
-                                    color: colors.textOnMedia,
-                                  )
-                                : ClipOval(
-                                    child: Image(
-                                      image: galleryImage!,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
+                    Positioned(left: 22, child: _gallery(context)),
                     if (onFlip != null)
-                      Positioned(
-                        right: 18,
-                        child: SizedBox.square(
-                          dimension: 48,
-                          child: AppTapArea(
-                            onPressed: onFlip,
-                            radius: BorderRadius.circular(
-                              context.appRadii.full,
-                            ),
-                            semanticLabel: 'Flip camera',
-                            builder: (context, state) => SizedBox.square(
-                              dimension: 48,
-                              child: Icon(
-                                AppIcons.flip,
-                                size: 22,
-                                color: colors.textOnMedia,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      Positioned(right: 18, child: _flip(context)),
                   ],
                 ),
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  /// The controls around the window's viewfinder card.
+  Widget _windowChrome(BuildContext context, CameraWindowLayout layout) {
+    final card = layout.card;
+    final margin = layout.margin;
+    final size = layout.window;
+    // The glyphs, not their 44 and 48 targets, meet the page margin.
+    final edge = margin - CameraWindowLayout.glyphInset;
+    final end = margin - CameraWindowLayout.endInset;
+    return Stack(
+      children: <Widget>[
+        PositionedDirectional(
+          start: edge,
+          top: layout.top,
+          child: Column(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              _close(context),
+              const SizedBox(height: AppSpaceTokens.s8),
+              // A tool that does nothing is not drawn.
+              for (final tool in tools)
+                if (tool.onPressed != null) CreatorTool(spec: tool),
+            ],
+          ),
+        ),
+        if (elapsedLabel != null)
+          PositionedDirectional(
+            start: card.left,
+            width: card.width,
+            top: card.top + 12,
+            child: Center(child: _elapsed(context)),
+          ),
+        if (hint != null)
+          PositionedDirectional(
+            start: card.left + AppSpaceTokens.s16,
+            width: card.width - 2 * AppSpaceTokens.s16,
+            bottom: size.height - card.bottom + AppSpaceTokens.s20,
+            child: Center(child: _hint(context)),
+          ),
+        if (layout.landscape)
+          PositionedDirectional(
+            end: end,
+            top: layout.top,
+            bottom: layout.bottom,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: AppSpaceTokens.s20,
+              children: <Widget>[
+                _modes(),
+                _gallery(context),
+                shutter,
+                if (onFlip != null) _flip(context),
+              ],
+            ),
+          )
+        else ...<Widget>[
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: layout.bottom + CameraWindowLayout.shutterRow + 12,
+            child: Center(child: _modes()),
+          ),
+          PositionedDirectional(
+            start: edge,
+            end: end,
+            bottom: layout.bottom,
+            height: CameraWindowLayout.shutterRow,
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                shutter,
+                Positioned(left: 0, child: _gallery(context)),
+                if (onFlip != null) Positioned(right: 0, child: _flip(context)),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -209,3 +209,61 @@ describe("UploadErrorDialog for photos that are in but were not measured", () =>
     ).toBeInTheDocument();
   });
 });
+
+describe("the cards of a capture for a client", () => {
+  it("name the client in the progress card", () => {
+    render(
+      <CheckingDialog
+        open
+        onOpenChange={vi.fn()}
+        previewUrl={null}
+        who="Zainab"
+      />,
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Checking Zainab’s Photos" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Checking Zainab’s photos",
+    );
+    expect(screen.getByRole("status")).not.toHaveTextContent(/your/i);
+  });
+
+  it("name the client when the safety check starts", () => {
+    render(
+      <CheckingDialog
+        open
+        onOpenChange={vi.fn()}
+        previewUrl={null}
+        safetyStarting
+        who="Zainab"
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "We send Zainab’s photos again",
+    );
+  });
+
+  it.each([
+    ["network", "Couldn’t upload Zainab’s photos"],
+    ["measuring", "Couldn’t measure Zainab’s photos"],
+    ["results_unreachable", "Couldn’t get Zainab’s results"],
+    ["server", "Zainab’s photos weren’t measured"],
+    ["safety_unavailable", "enter their measurements by hand"],
+  ] as const)("name the client in the %s error card", (kind, text) => {
+    render(
+      <UploadErrorDialog
+        open
+        onOpenChange={vi.fn()}
+        problem={{ kind }}
+        onRetry={vi.fn()}
+        onEnterManually={vi.fn()}
+        who="Zainab"
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(screen.getByRole("alert").textContent).not.toMatch(
+      /your (photos|results|measurements)/i,
+    );
+  });
+});

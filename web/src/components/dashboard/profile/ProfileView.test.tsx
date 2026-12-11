@@ -13,11 +13,16 @@ const usePublicProfileMock = vi.fn();
 const useProfileTilesMock = vi.fn();
 const push = vi.fn();
 const back = vi.fn();
+let pausedAt: string | null = null;
 
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     status: "signed_in",
-    account: { username: "kiki.adeyemi", display_name: "Kiki Adeyemi" },
+    account: {
+      username: "kiki.adeyemi",
+      display_name: "Kiki Adeyemi",
+      designer: { enabled: true, paused_at: pausedAt },
+    },
   }),
 }));
 vi.mock("@/controllers/use-public-profile", async (importOriginal) => ({
@@ -39,8 +44,10 @@ vi.mock("next/navigation", () => ({
 }));
 const fileReport = vi.fn();
 const blockAccount = vi.fn();
+const underReview = vi.fn();
 vi.mock("@/models/repositories/moderation-repo", () => ({
   moderationRepo: {
+    underReview: (...a: unknown[]) => underReview(...a),
     fileReport: (...a: unknown[]) => fileReport(...a),
     block: (...a: unknown[]) => blockAccount(...a),
   },
@@ -168,9 +175,52 @@ beforeEach(() => {
   useProfileTilesMock.mockReset();
   push.mockReset();
   back.mockReset();
+  pausedAt = null;
 });
 
+beforeEach(() => underReview.mockResolvedValue({ items: [] }));
+
 describe("your own profile", () => {
+  it("a held story shows a banner that opens its review", async () => {
+    underReview.mockResolvedValue({
+      items: [
+        {
+          id: "story-9",
+          kind: "story",
+          title: "",
+          posted_at: "2026-12-09T10:00:00Z",
+          thumb_url: null,
+          step: 2,
+          steps: 4,
+        },
+      ],
+    });
+    setup(designer("kiki.adeyemi", { self: true }));
+    renderView("kiki.adeyemi");
+    const banner = await screen.findByTestId("profile-review-banner");
+    expect(banner).toHaveTextContent("Your story is under review");
+    expect(banner).toHaveAttribute("href", "/dashboard/review/story-9");
+  });
+
+  it("a paused designer sees the paused banner on their own profile only", () => {
+    pausedAt = "2026-12-01T09:00:00Z";
+    setup(designer("kiki.adeyemi", { self: true }));
+    const own = renderView("kiki.adeyemi");
+    expect(screen.getByTestId("paused-banner")).toHaveTextContent(
+      "Your posts are paused",
+    );
+    own.unmount();
+    setup(designer("amara.designs"));
+    renderView("amara.designs");
+    expect(screen.queryByTestId("paused-banner")).toBeNull();
+  });
+
+  it("no banner when nothing is held, or on another profile", async () => {
+    setup(designer("kiki.adeyemi", { self: true }));
+    renderView("kiki.adeyemi");
+    expect(screen.queryByTestId("profile-review-banner")).toBeNull();
+  });
+
   it("shows the handle with Create, Edit Profile and Share Profile, plain avatar", () => {
     setup(designer("kiki.adeyemi", { self: true }));
     const { container } = renderView("kiki.adeyemi");
@@ -303,7 +353,7 @@ describe("another account's profile", () => {
     expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument();
   });
 
-  it("More offers Share Profile, Request an Outfit, Report and Block", async () => {
+  it("More offers Share Profile, Request an Outfit, Press Kit, Report and Block", async () => {
     setup(designer("atelier.zainab"));
     renderView("atelier.zainab");
     await userEvent.click(screen.getByRole("button", { name: "More" }));
@@ -315,6 +365,7 @@ describe("another account's profile", () => {
     ).toEqual([
       "Share Profile",
       "Request an Outfit",
+      "Press Kit",
       "Report Profile",
       "Block @atelier.zainab",
     ]);

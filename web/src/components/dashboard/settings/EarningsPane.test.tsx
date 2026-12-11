@@ -86,17 +86,60 @@ beforeEach(() => {
 });
 
 describe("EarningsPane", () => {
-  it("shows Released and Held in Escrow with naira symbols", () => {
+  it("shows Available and Pending with naira symbols", () => {
     render(<EarningsPane />);
     expect(screen.getByTestId("balance-card")).toHaveTextContent(
-      "Released₦245,000",
+      "Available₦245,000",
     );
     expect(screen.getByTestId("pending-card")).toHaveTextContent(
-      "Held in Escrow₦98,000",
+      "Pending₦98,000Held until the shopper receives the order",
     );
+    expect(screen.queryByTestId("frozen-note")).not.toBeInTheDocument();
     expect(screen.getByTestId("payout-status-chip")).toHaveTextContent(
       "GTBank ••6789 Verified",
     );
+  });
+
+  it("names the money frozen by a dispute and the date a shipped order releases", () => {
+    useEarningsMock.mockReturnValue(
+      result({
+        earnings: {
+          ...earnings,
+          frozen_cents: 4_500_000,
+          transactions: [
+            {
+              id: "h2",
+              kind: "escrow_held",
+              amount_cents: 1_000_000,
+              currency: "NGN",
+              order_number: "#APR-1040",
+              provider_ref: null,
+              created_at: "2026-12-01T10:00:00Z",
+              release_at: "2026-12-20T10:00:00Z",
+            },
+            {
+              id: "z1",
+              kind: "escrow_frozen",
+              amount_cents: 4_500_000,
+              currency: "NGN",
+              order_number: "#APR-1041",
+              provider_ref: null,
+              created_at: "2026-12-02T10:00:00Z",
+            },
+          ],
+        },
+      }),
+    );
+    render(<EarningsPane />);
+    expect(screen.getByTestId("frozen-note")).toHaveTextContent(
+      "₦45,000 is frozen while support settles a dispute.",
+    );
+    const rows = screen.getAllByRole("listitem");
+    const text = rows.map((row) => row.textContent);
+    expect(text.some((t) => t?.includes("Frozen during a dispute"))).toBe(true);
+    const held = rows.find((row) => row.dataset.kind === "escrow_held");
+    expect(held).toHaveTextContent("Held until delivery");
+    expect(held).toHaveTextContent("Releases 20 Dec 2026");
   });
 
   it("lists transactions with dates, refs and signed amounts", () => {
@@ -235,5 +278,44 @@ describe("EarningsPane", () => {
     );
     expect(push).toHaveBeenCalledWith("/dashboard/settings/designer");
     expect(useEarningsMock).toHaveBeenCalledWith(null);
+  });
+
+  it("shows the Stripe route's status and its action instead of a bank", () => {
+    for (const [state, chip, link] of [
+      ["none", "Stripe Payouts Not Set Up", "Set Up Payouts"],
+      ["pending", "Stripe Payouts Pending", "Continue Setup"],
+      ["needs_info", "Stripe Needs More Information", "Update Details"],
+    ] as const) {
+      useEarningsMock.mockReturnValue(
+        result({
+          payoutAccount: {
+            ...verified,
+            provider_ref: null,
+            kyc_state: "pending",
+          },
+          payoutRoute: "stripe",
+          connect: { state, due: [] },
+        }),
+      );
+      const { unmount } = render(<EarningsPane />);
+      expect(screen.getByTestId("payout-status-chip")).toHaveTextContent(chip);
+      expect(screen.getByRole("link", { name: link })).toHaveAttribute(
+        "href",
+        "/dashboard/settings/payout",
+      );
+      expect(screen.queryByText("Add Payout Account")).not.toBeInTheDocument();
+      unmount();
+    }
+    useEarningsMock.mockReturnValue(
+      result({
+        payoutRoute: "stripe",
+        connect: { state: "active", due: [] },
+      }),
+    );
+    render(<EarningsPane />);
+    expect(screen.getByTestId("payout-status-chip")).toHaveTextContent(
+      "Stripe Payouts Active",
+    );
+    expect(screen.queryByRole("link", { name: /Setup|Details/ })).toBeNull();
   });
 });

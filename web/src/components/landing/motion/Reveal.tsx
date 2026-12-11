@@ -40,7 +40,9 @@ type Tag =
   | "h2"
   | "h3"
   | "nav"
-  | "span";
+  | "span"
+  | "header"
+  | "figure";
 
 export interface RevealProps extends Omit<
   HTMLAttributes<HTMLElement>,
@@ -53,6 +55,10 @@ export interface RevealProps extends Omit<
   on?: "view" | "load";
   /** Fixed slot in the stagger (load: the delay step; view: instead of the arrival order). */
   index?: number;
+  /** A section's main media: it follows the header block by one slot. */
+  media?: boolean;
+  /** Place among siblings in a row: each step follows the one before by one slot. */
+  step?: number;
   /** Children arrive one after another after the element itself. */
   stagger?: boolean;
   /** Pointer tilt, lift, shadow and highlight (fine pointers only). */
@@ -61,6 +67,8 @@ export interface RevealProps extends Omit<
   wiggle?: boolean;
   /** Slides out through the top and back in (defaults to on with `tilt` and `fan`). */
   exit?: boolean;
+  /** `false` keeps the arrival of a reveal that holds a control (a phone's Play control); by default a reveal holding one fades plainly. */
+  plain?: boolean;
   /** Corner radius in px of the tilt highlight and shadow. */
   radius?: number;
   /** The single child fills this element (cards in a grid keep their height). */
@@ -80,11 +88,14 @@ export function Reveal({
   as: Component = "div",
   from = "rise",
   on = "view",
-  index,
+  index: slot,
+  media = false,
+  step = 0,
   stagger = false,
   tilt = false,
   wiggle,
   exit,
+  plain: forcePlain,
   radius = 16,
   fill = false,
   words = false,
@@ -94,11 +105,13 @@ export function Reveal({
   ...rest
 }: RevealProps) {
   const ref = useRef<HTMLElement | null>(null);
+  const index =
+    slot ?? (media || step > 0 ? (media ? 1 : 0) + step : undefined);
   const [holdsControls, setHoldsControls] = useState(false);
   useLayoutEffect(() => {
     setHoldsControls(holdsControl(ref.current));
   }, []);
-  const plain = holdsControls && from !== "ground";
+  const plain = (forcePlain ?? holdsControls) && from !== "ground";
   const arrival: RevealFrom = plain ? "fade" : from;
   const tilts = tilt && !plain;
   const shakes = !plain && (wiggle ?? tilt);

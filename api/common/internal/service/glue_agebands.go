@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/contract/email"
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -90,7 +90,10 @@ func (s *Services) SetAgeBand(ctx context.Context, p *Principal, in AgeBandInput
 				return repository.CloseOpenConsentRequests(ctx, tx, p.AccountID, s.Now())
 			}
 			send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, true)
-			return err
+			if err != nil {
+				return err
+			}
+			return repository.EndSharesOfHeldClient(ctx, tx, p.AccountID)
 		})
 	})
 	if err != nil {
@@ -335,42 +338,42 @@ func (s *Services) dropConsentRequest(ctx context.Context, id string) {
 	}
 }
 
-// parentConsentMessage is the email to the parent or guardian: what Apparule
+// parentConsentSlots is the email to the parent or guardian: what Apparule
 // is, what approving allows, and the one link that decides it. Nothing the
 // child typed (their name or username) is in it, so the email cannot carry
 // someone else's words; the page behind the link says who asked.
-func parentConsentMessage(m *consentMail) mail.Message {
-	subject := "Approve an Apparule account for someone in your care"
-	if m.declinedOn != nil {
-		subject = "Asked again: approve an Apparule account for someone in your care"
-	}
-	if m.reminder {
-		subject = "Reminder: " + subject
-	}
-	lines := []string{
-		"Someone aged 13 to 17 gave this address as their parent or guardian when they joined Apparule, the fashion social app by Cuesoft. The page behind the link below shows who asked.",
+func parentConsentSlots(m *consentMail) email.Slots {
+	title := "Approve an Apparule account for someone in your care"
+	paragraphs := []string{
+		"Someone aged 13 to 17 gave this address as their parent or guardian when they joined Apparule, the fashion social app by Cuesoft. The page behind the button shows who asked.",
 		"Apparule lets people follow designers, post looks, message each other, measure their body with the phone camera and order clothes made to their measurements.",
 		"Until you approve, they cannot use Apparule, and nothing of theirs is shown to anyone.",
-		"Approve or decline here: " + m.link,
-		fmt.Sprintf("You can answer once, and the link expires on %s. If you approve, you can withdraw your approval at any time from the same link. If you do not know who asked, decline or ignore this email.", consentDate(m.expires)),
 	}
+	eyebrow := "Parent Approval"
 	if m.declinedOn != nil {
-		lines = append(lines[:1], append([]string{fmt.Sprintf("You declined this account on %s. They asked you again; you can approve now, decline again or ignore this email.", consentDate(*m.declinedOn))}, lines[1:]...)...)
+		title = "Asked again: " + title
+		paragraphs = append(paragraphs[:1], append([]string{fmt.Sprintf("You declined this account on %s. They asked you again; you can approve now, decline again or ignore this email.", consentDate(*m.declinedOn))}, paragraphs[1:]...)...)
 	}
-	text := ""
-	htmlBody := ""
-	for i, l := range lines {
-		if i > 0 {
-			text += "\n\n"
-		}
-		text += l
-		if l == "Approve or decline here: "+m.link {
-			htmlBody += `<p><a href="` + html.EscapeString(m.link) + `">Approve or decline</a></p>`
-			continue
-		}
-		htmlBody += "<p>" + html.EscapeString(l) + "</p>"
+	if m.reminder {
+		title = "Reminder: " + title
+		eyebrow = "Parent Approval Reminder"
 	}
-	return mail.Message{To: m.to, Subject: subject, Text: text, HTML: htmlBody}
+	return email.Slots{
+		Title:      title,
+		Preheader:  "Someone in your care asked to use Apparule. Approve or decline with one link.",
+		Eyebrow:    eyebrow,
+		Headline:   "Approve an account for someone in your care",
+		Paragraphs: paragraphs,
+		Button:     &email.Button{Label: "Approve or Decline", Href: m.link},
+		Notes:      []string{fmt.Sprintf("You can answer once, and the link expires on %s. If you approve, you can withdraw your approval at any time from the same link. If you do not know who asked, decline or ignore this email.", consentDate(m.expires))},
+		Reason:     "You get this email because someone gave this address as their parent or guardian on Apparule.",
+	}
+}
+
+// parentConsentMessage draws parentConsentSlots; its subject is the slots' title.
+func parentConsentMessage(m *consentMail) mail.Message {
+	s := parentConsentSlots(m)
+	return mail.Designed(m.to, s.Title, s)
 }
 
 // consentDate is how the email and the parent's page write a day: 13
@@ -504,6 +507,23 @@ func (s *Services) DecideParentConsent(ctx context.Context, viewer *Principal, t
 		if err := repository.SetParentConsentState(ctx, tx, req.AccountID, decision); err != nil {
 			return err
 		}
+		if decision == repository.ParentConsentDeclined {
+			if err := repository.EndSharesOfClient(ctx, tx, req.AccountID); err != nil {
+				return err
+			}
+		}
+		if decision == repository.ParentConsentApproved {
+			held, err := repository.PendingDesignerRequests(ctx, tx, req.AccountID)
+			if err != nil {
+				return err
+			}
+			for _, h := range held {
+				if err := notify(ctx, tx, note{To: req.AccountID, Kind: kindShareRequest, PayloadRef: h.DesignerUsername, RefKind: "account",
+					Text: h.DesignerUsername + " asked to see your measurements"}); err != nil {
+					return err
+				}
+			}
+		}
 		text := "Your parent or guardian approved your account. You can now post, message, measure and order."
 		if decision == repository.ParentConsentDeclined {
 			text = "Your parent or guardian declined your account. You can ask them again from Parent Approval."
@@ -538,6 +558,9 @@ func (s *Services) withdrawParentConsent(ctx context.Context, viewer *Principal,
 			return err
 		}
 		if err := repository.SetParentConsentState(ctx, tx, req.AccountID, repository.ParentConsentDeclined); err != nil {
+			return err
+		}
+		if err := repository.EndSharesOfClient(ctx, tx, req.AccountID); err != nil {
 			return err
 		}
 		if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_declined", PayloadRef: req.Username, RefKind: "account",
@@ -609,6 +632,9 @@ func (s *Services) ParentConsentSweep(ctx context.Context) error {
 		}
 		for _, req := range gone {
 			if err := repository.DecideConsentRequest(ctx, tx, req.ID, "expired", now); err != nil {
+				return err
+			}
+			if err := repository.EndSharesOfHeldClient(ctx, tx, req.AccountID); err != nil {
 				return err
 			}
 			if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_expired", PayloadRef: req.Username, RefKind: "account",

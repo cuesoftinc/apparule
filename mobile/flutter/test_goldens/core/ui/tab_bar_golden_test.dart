@@ -14,7 +14,6 @@ void main() {
       for (final tab in AppTab.values)
         'active ${tab.name}': () => AppTabBar(
           active: tab,
-          messagesUnread: tab != AppTab.messages,
           onSelect: (_) {},
         ),
     },

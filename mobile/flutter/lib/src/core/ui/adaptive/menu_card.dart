@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +13,7 @@ Future<T?> showMenuCard<T>(
   double width = 320,
 }) => Sheet.showCard<T>(
   context,
-  barrierColor: const Color(0x00000000),
+  barrierColor: AppFixedColors.clear,
   (context) => MenuCard(width: width, child: child),
 );
 
@@ -38,15 +40,15 @@ class MenuCard extends StatelessWidget {
             boxShadow: <BoxShadow>[
               BoxShadow(
                 color: colors.overlayShadow,
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+                blurRadius: AppSpaceTokens.s24,
+                offset: const Offset(0, AppSpaceTokens.s8),
               ),
             ],
           ),
           child: ClipRRect(
             borderRadius: radius,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
               child: child,
             ),
           ),

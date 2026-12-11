@@ -1,0 +1,40 @@
+{
+  "header": {
+    "light": "https://apparule.com/email/header.png",
+    "dark": "https://apparule.com/email/header-dark.png",
+    "alt": "Apparule",
+    "width": "600",
+    "height": "99"
+  },
+  "fonts": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap",
+  "line": "APPARULE BY CUESOFT",
+  "addresses": [
+    "Cuesoft Inc., 8 The Green, Suite 300, Dover, DE 19901, United States",
+    "Cuesoft Nigeria Limited, 39 Alfred Rewane Road, 3rd Floor Mulliner Towers, Ikoyi, Lagos, Nigeria"
+  ],
+  "privacy": "https://privacy.cuesoft.io/apparule/",
+  "terms": "https://terms.cuesoft.io/apparule/",
+  "mailbox": "hello@cuesoft.io",
+  "light": {
+    "ground": "#EEF1F6",
+    "surface": "#FFFFFF",
+    "hairline": "#DDE2EB",
+    "text": "#1E2433",
+    "muted": "#5A6478",
+    "accent": "#6D5BE8",
+    "onAccent": "#FFFFFF",
+    "link": "#5B49D6",
+    "tint": "#ECE9FD"
+  },
+  "dark": {
+    "ground": "#1B2130",
+    "surface": "#242B3B",
+    "hairline": "#3A4358",
+    "text": "#EEF1F6",
+    "muted": "#AEB8CB",
+    "accent": "#A296F4",
+    "onAccent": "#141824",
+    "link": "#B4AAF8",
+    "tint": "#342F66"
+  }
+}

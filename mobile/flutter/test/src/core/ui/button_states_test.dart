@@ -21,7 +21,7 @@ void main() {
   }
 
   group('Button variants', () {
-    testWidgets('iOS is 52 px with 12 px corners, Android 44 px pill', (
+    testWidgets('both platforms are 44 px, iOS 12 px corners, Android pill', (
       tester,
     ) async {
       await pumpComponent(
@@ -32,7 +32,7 @@ void main() {
           platform: AppPlatform.ios,
         ),
       );
-      expect(tester.getSize(find.byType(Button)).height, 52);
+      expect(tester.getSize(find.byType(Button)).height, 44);
       await pumpComponent(
         tester,
         const Button(
@@ -52,7 +52,7 @@ void main() {
         const Button(label: 'Continue', onPressed: _noop),
         platform: TargetPlatform.iOS,
       );
-      expect(tester.getSize(find.byType(Button)).height, 52);
+      expect(tester.getSize(find.byType(Button)).height, 44);
     });
 
     testWidgets('sm is 36 px on both platforms', (tester) async {

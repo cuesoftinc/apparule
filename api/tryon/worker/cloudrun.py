@@ -1,0 +1,117 @@
+"""Starts and watches Cloud Run job executions over the Admin API (v2), with the runtime account's own credentials.
+
+The run request carries only environment overrides; every request body travels through the bucket (see worker/remote.py), so no payload is limited by the API.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass
+from typing import Protocol
+
+from .runner import StageError
+
+API = "https://run.googleapis.com/v2"
+SCOPE = "https://www.googleapis.com/auth/cloud-platform"
+POLL_SECONDS = 5.0
+
+
+class Session(Protocol):
+    def request(self, method: str, url: str, **kwargs): ...
+
+
+@dataclass(frozen=True)
+class Execution:
+    name: str  # projects/<p>/locations/<r>/jobs/<job>/executions/<id>
+
+    @property
+    def short(self) -> str:
+        return self.name.rsplit("/", 1)[-1]
+
+
+def default_session() -> Session:
+    import google.auth
+    from google.auth.transport.requests import AuthorizedSession
+
+    credentials, _ = google.auth.default(scopes=[SCOPE])
+    return AuthorizedSession(credentials)
+
+
+class RunJobs:
+    def __init__(self, project: str, region: str, session: Session | None = None, poll: float = POLL_SECONDS, sleep=time.sleep):
+        if not project or not region:
+            raise StageError("The job project and region are not set")
+        self._parent = f"projects/{project}/locations/{region}"
+        self._session = session
+        self._poll = poll
+        self._sleep = sleep
+
+    @property
+    def session(self) -> Session:
+        if self._session is None:
+            self._session = default_session()
+        return self._session
+
+    # -- request construction (pure)
+
+    def run_url(self, job: str) -> str:
+        return f"{API}/{self._parent}/jobs/{job}:run"
+
+    @staticmethod
+    def run_body(env: dict[str, str], timeout: float) -> dict:
+        return {
+            "overrides": {
+                "containerOverrides": [{"env": [{"name": k, "value": v} for k, v in sorted(env.items())]}],
+                "taskCount": 1,
+                "timeout": f"{int(timeout)}s",
+            }
+        }
+
+    # -- calls
+
+    def start(self, job: str, env: dict[str, str], timeout: float) -> Execution:
+        resp = self.session.request("POST", self.run_url(job), json=self.run_body(env, timeout), timeout=30)
+        if resp.status_code >= 300:
+            raise StageError(f"Starting the {job} job failed (HTTP {resp.status_code})", resp.text[-300:])
+        meta = resp.json().get("metadata") or {}
+        name = meta.get("name", "")
+        if "/executions/" not in name:
+            raise StageError(f"The {job} job answered without an execution", resp.text[-300:])
+        return Execution(name)
+
+    def state(self, execution: Execution) -> str:
+        """running, succeeded or failed."""
+        resp = self.session.request("GET", f"{API}/{execution.name}", timeout=30)
+        if resp.status_code >= 300:
+            raise StageError(f"Reading the job execution failed (HTTP {resp.status_code})", resp.text[-300:])
+        body = resp.json()
+        if not body.get("completionTime"):
+            return "running"
+        return "succeeded" if int(body.get("succeededCount") or 0) >= 1 else "failed"
+
+    def cancel(self, execution: Execution) -> None:
+        try:
+            self.session.request("POST", f"{API}/{execution.name}:cancel", json={}, timeout=30)
+        except Exception:  # noqa: BLE001  a stop that fails costs a few minutes of billing, never the answer
+            pass
+
+    def wait(self, execution: Execution, limit: float, cancelled: threading.Event | None = None) -> None:
+        """Blocks until the execution ends; raises StageError when it failed, ran past `limit` seconds or `cancelled` was set."""
+        deadline = time.monotonic() + limit
+        while True:
+            if cancelled is not None and cancelled.is_set():
+                self.cancel(execution)
+                raise StageError("The job was cancelled")
+            try:
+                state = self.state(execution)
+            except StageError:
+                state = "running"  # one bad read of the status is not the end of the job; the limit still applies
+            if state == "succeeded":
+                return
+            if state == "failed":
+                raise StageError("The job execution failed", execution.short)
+            if time.monotonic() >= deadline:
+                self.cancel(execution)
+                raise StageError("The job timed out")
+            self._sleep(self._poll)

@@ -180,6 +180,38 @@ func TestSecuritySuggestedDesignersExcludeUnbanded(t *testing.T) {
 	}
 }
 
+// Suggested designers rank the viewer's own city first only while the
+// nearby-recommendations switch is on.
+func TestSuggestedDesignersNearbySwitch(t *testing.T) {
+	g := glueSetup(t)
+	viewer := g.person(t, "viewer")
+	far := g.maker(t, "afar")
+	near := g.maker(t, "bnear")
+	g.exec(t, `UPDATE account SET profile_location = '{"city":"Abuja","country":"NG"}'::jsonb WHERE id = ANY($1)`, []string{viewer.AccountID, near.AccountID})
+	g.exec(t, `UPDATE account SET profile_location = '{"city":"Lagos","country":"NG"}'::jsonb WHERE id = $1`, far.AccountID)
+	g.exec(t, `UPDATE designer_profile SET created_at = now() - interval '2 days' WHERE account_id = $1`, near.AccountID)
+	first := func() string {
+		st, out := g.call(t, viewer, "GET", "/designers/suggested", nil)
+		if st != 200 {
+			t.Fatalf("suggested: %d %v", st, out)
+		}
+		for _, it := range glueItems(t, out) {
+			if u := it["username"].(string); u == far.Username || u == near.Username {
+				return u
+			}
+		}
+		t.Fatal("neither designer listed")
+		return ""
+	}
+	if got := first(); got != near.Username {
+		t.Fatalf("switch on: %s first, want the same-city designer", got)
+	}
+	g.exec(t, `UPDATE account SET privacy_prefs = jsonb_set(coalesce(privacy_prefs, '{}'::jsonb), '{nearby_recommendations}', 'false') WHERE id = $1`, viewer.AccountID)
+	if got := first(); got != far.Username {
+		t.Fatalf("switch off: %s first, want the city ignored", got)
+	}
+}
+
 // Finding 17: a public profile shows a city for an adult designer, nothing for
 // anyone else, and the full location only to its owner.
 func TestSecurityProfileLocation(t *testing.T) {

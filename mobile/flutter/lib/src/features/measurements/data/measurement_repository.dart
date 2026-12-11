@@ -39,6 +39,9 @@ abstract class MeasurementRepository {
     /// speaks the recalibrated-pipeline contract ahead of the backend.
     required MeasurementTemplate template,
 
+    /// R38: the optional weight beside the height, sent only when given.
+    double? userWeightKg,
+
     /// Called each time the safety check is found starting (it scales to
     /// zero) and the photos are about to be sent again.
     void Function()? onSafetyCheckStarting,

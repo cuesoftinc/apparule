@@ -76,17 +76,26 @@ Future<bool?> _chooseTemplate(BuildContext context, WidgetRef ref) {
                 l10n.manualTemplateBody,
                 style: typography.caption.copyWith(color: colors.textSecondary),
               ),
-              Button(
-                label: l10n.manualTemplateWomen,
-                kind: ButtonKind.secondary,
-                expand: true,
-                onPressed: () => pick(MeasurementTemplate.women),
-              ),
-              Button(
-                label: l10n.manualTemplateMen,
-                kind: ButtonKind.secondary,
-                expand: true,
-                onPressed: () => pick(MeasurementTemplate.men),
+              Row(
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  Expanded(
+                    child: Button(
+                      label: l10n.manualTemplateWomen,
+                      kind: ButtonKind.secondary,
+                      expand: true,
+                      onPressed: () => pick(MeasurementTemplate.women),
+                    ),
+                  ),
+                  Expanded(
+                    child: Button(
+                      label: l10n.manualTemplateMen,
+                      kind: ButtonKind.secondary,
+                      expand: true,
+                      onPressed: () => pick(MeasurementTemplate.men),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

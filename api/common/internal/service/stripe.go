@@ -49,6 +49,33 @@ type stripeSession struct {
 }
 
 func (s *Services) stripeDo(ctx context.Context, method, path string, form url.Values, out any) error {
+	return s.stripeDoKey(ctx, method, path, form, "", out)
+}
+
+// StripeStatusError is a Stripe answer outside 2xx.
+type StripeStatusError struct{ Status int }
+
+func (e *StripeStatusError) Error() string { return fmt.Sprintf("Stripe answered HTTP %d", e.Status) }
+
+// stripeRefused reports whether err is Stripe's definite answer with a 4xx
+// status (the request was understood and refused), as against an outage.
+func stripeRefused(err error) (status int, ok bool) {
+	var se *StripeStatusError
+	if errors.As(err, &se) && se.Status >= 400 && se.Status < 500 {
+		return se.Status, true
+	}
+	return 0, false
+}
+
+// stripeDoKey is stripeDo with an idempotency key, so a repeated create
+// answers with the first one's result.
+func (s *Services) stripeDoKey(ctx context.Context, method, path string, form url.Values, idempotencyKey string, out any) error {
+	return s.stripeDoFor(ctx, method, path, form, idempotencyKey, "", out)
+}
+
+// stripeDoFor is stripeDoKey acting on a connected account (the Stripe-Account
+// header), "" for the platform itself.
+func (s *Services) stripeDoFor(ctx context.Context, method, path string, form url.Values, idempotencyKey, account string, out any) error {
 	var body io.Reader
 	if form != nil {
 		body = strings.NewReader(form.Encode())
@@ -58,6 +85,12 @@ func (s *Services) stripeDo(ctx context.Context, method, path string, form url.V
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+s.Config.Ads.Stripe.SecretKey)
+	if idempotencyKey != "" {
+		req.Header.Set("Idempotency-Key", idempotencyKey)
+	}
+	if account != "" {
+		req.Header.Set("Stripe-Account", account)
+	}
 	if form != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
@@ -67,7 +100,7 @@ func (s *Services) stripeDo(ctx context.Context, method, path string, form url.V
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("Stripe answered HTTP %d", resp.StatusCode)
+		return &StripeStatusError{Status: resp.StatusCode}
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }

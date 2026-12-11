@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
@@ -56,7 +57,7 @@ const hasKeptRecords = `(EXISTS (SELECT 1 FROM request r WHERE r.customer_accoun
 const aboutAccount = `r.reporter_id IS DISTINCT FROM a.id AND (r.subject_account_id = a.id
 	OR (r.subject_kind = 'account' AND r.subject_id = a.id::text)
 	OR (r.subject_kind = 'event' AND r.subject_id IN (SELECT e.id::text FROM event e LEFT JOIN designer_profile d ON d.id = e.host_id
-		WHERE e.created_by = a.id OR d.account_id = a.id))
+		WHERE e.created_by = a.id OR d.account_id = a.id OR e.organiser_id = a.id))
 	OR (r.subject_account_id IS NULL AND lower(r.subject_preview->>'author_username') = lower(a.username)))`
 
 // soleWorkspaces are the workspaces whose only member is the account ($1).
@@ -65,23 +66,32 @@ const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm
 
 // ownedObjects lists every stored file the account ($1) or its designer
 // profile ($2) owns, read before the rows that point at them go: capture
-// photos and exports of its vault, its posts' images, posters and Reel
+// photos and exports of its vault and of the client book entries its share made, its posts' images, posters and Reel
 // sources, its stories, every upload it made (message photos, event, live and
 // ad covers, unposted composer files), its live recordings, the copies the
-// upload gate held for its appeal, and an avatar kept in the store.
+// upload gate held for its appeal, an avatar kept in the store, its own Try On
+// pictures and every shopper's pictures of its posts.
 const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
+		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
+	UNION SELECT t.object_key FROM training_item t WHERE t.account_id = $1::uuid
 	UNION SELECT se.object_key FROM session_export se
 		LEFT JOIN measurement_session ms ON ms.id = se.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
+		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT k FROM post_media m JOIN post p ON p.id = m.post_id, unnest(ARRAY[m.object_key, m.poster_object_key]) k
 		WHERE p.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT k FROM post_garment3d g JOIN post p ON p.id = g.post_id, unnest(ARRAY[g.glb_key, g.preview_key]) k
+		WHERE p.designer_id = $2::uuid AND g.source = 'post' AND k IS NOT NULL
+	UNION SELECT k FROM designer_garment_sketch s, unnest(ARRAY[s.image_key, s.glb_key, s.preview_key]) k WHERE s.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT f.glb_key FROM garment_fit f WHERE f.account_id = $1::uuid
+	UNION SELECT r.image_key FROM try_on_render r WHERE r.account_id = $1::uuid AND r.image_key IS NOT NULL
+	UNION SELECT r.image_key FROM try_on_render r JOIN post p ON p.id = r.post_id
+		WHERE p.designer_id = $2::uuid AND r.image_key IS NOT NULL
 	UNION SELECT j.source_object_key FROM media_job j
 		WHERE (j.owner_id = $1::uuid OR j.post_id IN (SELECT id FROM post WHERE designer_id = $2::uuid)) AND j.source_deleted_at IS NULL
 	UNION SELECT k FROM story_item s, unnest(ARRAY[s.object_key, s.poster_object_key]) k WHERE s.author_id = $1::uuid AND k IS NOT NULL
 	UNION SELECT k FROM media m, unnest(ARRAY[m.object_key, m.poster_object_key]) k WHERE m.account_id = $1::uuid AND k IS NOT NULL
-	UNION SELECT l.recording_object_key FROM live_stream l WHERE l.host_id = $2::uuid AND l.recording_object_key IS NOT NULL
+	UNION SELECT l.recording_object_key FROM live_stream l WHERE (l.host_id = $2::uuid OR l.organiser_id = $1::uuid) AND l.recording_object_key IS NOT NULL
 	UNION SELECT i->>'key' FROM upload_moderation u, jsonb_array_elements(CASE jsonb_typeof(u.appeal_images) WHEN 'array' THEN u.appeal_images ELSE '[]' END) i
 		WHERE u.account_id = $1::uuid AND i->>'key' IS NOT NULL
 	UNION SELECT a.avatar_url FROM account a WHERE a.id = $1::uuid AND a.avatar_url NOT LIKE '%://%'`
@@ -99,6 +109,7 @@ var AnonymousAccount = map[string]string{
 	"email":                      `'deleted+' || a.id || '@invalid'`,
 	"google_sub":                 `'deleted:' || a.id`,
 	"apple_sub":                  `NULL`,
+	"phone":                      `NULL`,
 	"apple_refresh_ciphertext":   `NULL`,
 	"username":                   `'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12)`,
 	"username_changed_at":        `NULL`,
@@ -120,6 +131,8 @@ var AnonymousAccount = map[string]string{
 	"seed_set":                   `NULL`,
 	"review_account":             `false`,
 	"parent_consent_state":       `NULL`,
+	"try_on_photo_consent":       `DEFAULT`,
+	"try_on_photo_consent_at":    `NULL`,
 	"session_epoch":              `a.session_epoch + 1`,
 }
 
@@ -144,12 +157,17 @@ var AnonymousDesigner = map[string]string{
 	"account_last4":     `NULL`,
 	"account_name":      `NULL`,
 	"payout_attempt_id": `NULL`,
+	"stripe_account_id": `NULL`,
+	"stripe_state":      `'none'`,
+	"stripe_due":        `'{}'`,
+	"ship_from":         `NULL`,
 }
 
 // KeptDesignerColumns stay on a kept designer profile, with why.
 var KeptDesignerColumns = map[string]string{
 	"id":         "the key the kept orders and payouts point at",
 	"account_id": "the kept account it belongs to",
+	"kind":       "designer or organiser: what the profile is, not who it is",
 }
 
 // AnonymousOrder is what each column of an order the deleted account placed
@@ -167,27 +185,31 @@ var AnonymousOrder = map[string]string{
 
 // KeptOrderColumns stay on an order the deleted account placed, with why.
 var KeptOrderColumns = map[string]string{
-	"id":                  "the key the payment, payout and ledger point at",
-	"order_number":        "the number on the transaction record",
-	"post_id":             "the look bought, cleared when its post goes",
-	"post_caption":        "the designer's description of what was bought",
-	"post_thumb_key":      "the designer's picture of what was bought",
-	"customer_account_id": "the kept, anonymous account",
-	"designer_id":         "the designer who sold it",
-	"designer_account_id": "the designer who sold it",
-	"status":              "how the order ended",
-	"budget_cents":        "an amount on the record",
-	"quote_cents":         "an amount on the record",
-	"currency":            "an amount on the record",
-	"due_at":              "a date on the record",
-	"target_date":         "a date on the record",
-	"decline_reason":      "the designer's words, not the customer's",
-	"dispute_reason":      "a reason from a fixed list",
-	"snapshot_id":         "an id with no values",
-	"quoted_at":           "a date on the record",
-	"shipped_at":          "a date on the record",
-	"terminal_at":         "a date on the record",
-	"created_at":          "a date on the record",
+	"id":                   "the key the payment, payout and ledger point at",
+	"order_number":         "the number on the transaction record",
+	"post_id":              "the look bought, cleared when its post goes",
+	"fabric":               "the fabric picked from the designer's list, part of what was bought",
+	"colour":               "the colour picked from the designer's list, part of what was bought",
+	"post_caption":         "the designer's description of what was bought",
+	"post_thumb_key":       "the designer's picture of what was bought",
+	"customer_account_id":  "the kept, anonymous account",
+	"designer_id":          "the designer who sold it",
+	"designer_account_id":  "the designer who sold it",
+	"status":               "how the order ended",
+	"budget_cents":         "an amount on the record",
+	"quote_cents":          "an amount on the record",
+	"refund_cents":         "an amount on the record",
+	"currency":             "an amount on the record",
+	"due_at":               "a date on the record",
+	"target_date":          "a date on the record",
+	"decline_reason":       "the designer's words, not the customer's",
+	"dispute_reason":       "a reason from a fixed list",
+	"snapshot_id":          "an id with no values",
+	"quoted_at":            "a date on the record",
+	"shipped_at":           "a date on the record",
+	"carrier_delivered_at": "a date on the record",
+	"terminal_at":          "a date on the record",
+	"created_at":           "a date on the record",
 }
 
 // setList is the SET clause of columns, in name order.
@@ -208,7 +230,8 @@ func setList(columns map[string]string) string {
 // own transaction, so an account that cannot go holds back only itself. It
 // returns the object keys of the files that went with them.
 func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64) ([]string, error) {
-	settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
+	settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL
+		AND NOT EXISTS (SELECT 1 FROM designer_profile d WHERE d.account_id = a.id AND d.stripe_account_id IS NOT NULL)`
 	var due []string
 	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
@@ -295,10 +318,18 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 	for _, post := range reels {
 		ladders = append(ladders, reelLadder(s.Store, post))
 	}
+	customers, err := idList(ctx, tx, `SELECT id::text FROM customer WHERE account_id = $1::uuid`, id)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("customers: %w", err)
+	}
+	for _, c := range customers {
+		ladders = append(ladders, service.BodyPrefix(s.Store, c))
+	}
 	steps := []struct {
 		name, sql string
 		args      []any
 	}{
+		{"message photos", `DELETE FROM message_attachment WHERE message_id IN (SELECT id FROM message WHERE sender_id = $1::uuid)`, []any{id}},
 		{"messages", `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 			WHERE sender_id = $1::uuid AND deleted_at IS NULL`, []any{id}},
 		// Reports others made about it are marked before what they name goes; ScrubErasedReports
@@ -397,6 +428,19 @@ func anonymise(ctx context.Context, tx pgx.Tx, accountID, designerID string) err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE request SET `+setList(AnonymousOrder)+` WHERE customer_account_id = $1::uuid`, accountID); err != nil {
 		return fmt.Errorf("orders placed: %w", err)
+	}
+	// A kept order's shipment held the same address, the carrier's tracking and the designer's pickup address.
+	const goneAddress = `jsonb_build_object('name', 'Deleted user', 'phone', '', 'line1', '', 'city', '', 'state', '', 'postal_code', '', 'country', coalesce(%s->>'country', ''))`
+	if _, err := tx.Exec(ctx, `UPDATE shipment SET ship_to = `+fmt.Sprintf(goneAddress, "ship_to")+`, tracking_number = NULL, carrier_ref = NULL, label_url = NULL
+		WHERE request_id IN (SELECT id FROM request WHERE customer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipments to the account: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM shipment_event WHERE request_id IN (SELECT id FROM request WHERE customer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipment events: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE shipment SET ship_from = `+fmt.Sprintf(goneAddress, "ship_from")+`
+		WHERE request_id IN (SELECT id FROM request WHERE designer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipments from the account: %w", err)
 	}
 	_, err = tx.Exec(ctx, `UPDATE account a SET `+setList(AnonymousAccount)+` WHERE a.id = $1::uuid`, accountID)
 	return err

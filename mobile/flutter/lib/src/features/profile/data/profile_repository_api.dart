@@ -11,7 +11,7 @@ import 'package:dio/dio.dart';
 /// Every switch of Settings is saved on the account: `notification_prefs`
 /// carries the seven notification switches (quotes and order_status follow
 /// quotesOrderStatus, social follows likesComments, payouts is kept as read)
-/// and `privacy_prefs` the two privacy switches.
+/// and `privacy_prefs` the three privacy switches.
 class ProfileRepositoryApi implements ProfileRepository {
   ProfileRepositoryApi({required this._dio});
 
@@ -79,6 +79,7 @@ class ProfileRepositoryApi implements ProfileRepository {
         'privacy_prefs': <String, bool>{
           'ai_processing': prefs.aiProcessing,
           'nearby_recommendations': prefs.nearbyRecommendations,
+          'model_training': prefs.modelTraining,
         },
       });
 
@@ -152,6 +153,7 @@ class ProfileRepositoryApi implements ProfileRepository {
               aiProcessing: privacy['ai_processing'] as bool? ?? true,
               nearbyRecommendations:
                   privacy['nearby_recommendations'] as bool? ?? true,
+              modelTraining: privacy['model_training'] as bool? ?? false,
             ),
       consent: <ConsentRecord>[
         for (final record in json['consent'] as List<dynamic>? ?? <dynamic>[])

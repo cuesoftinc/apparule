@@ -63,7 +63,7 @@ void main() {
           tester
               .getSize(find.widgetWithText(Button, 'Delete My Account'))
               .height,
-          ios ? 52 : 44,
+          44,
         );
       });
     }

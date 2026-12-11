@@ -6,7 +6,6 @@ import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
@@ -17,6 +16,7 @@ import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -186,8 +186,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         !_hydrated ||
         (_displayName.text.trim().isNotEmpty &&
             (!_locationNamed || country != null));
-
-    return AppHeaderPage(
+    final wide = isYouWide(context);
+    final inline = wide && !PaneBack.inPane(context);
+    final save = profile == null
+        ? null
+        : Button(
+            label: l10n.editProfileSave,
+            loading: _saving,
+            expand: true,
+            onPressed: canSave ? _save : null,
+          );
+    final page = AppHeaderPage(
       heading: l10n.profileEditProfile,
       backLabel: l10n.settingsBack,
       onBack: () {
@@ -215,9 +224,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           onCountry: () => unawaited(_pickCountry()),
           showBio: isDesigner,
           onHydrate: _hydrate,
+          wide: wide,
+          save: inline && save != null
+              ? youInlineActions(<Widget>[save])
+              : null,
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError() => AppLoadFailed(
+        AsyncError() => YouLoadFailed(
           message: l10n.screenLoadFailed,
           retryLabel: l10n.screenRetry,
           onRetry: () => ref.invalidate(editProfileViewModelProvider),
@@ -236,18 +249,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           children: const <Widget>[SkeletonForm()],
         ),
       },
-      actions: <Widget>[
+      // An iPad window: Save directly under the fields at its designed size
+      // (pinned only while the form loads); a phone pins it at the foot.
+      actions: youActions(context, <Widget>[
         if (profile == null && state.isLoading)
           const SkeletonButton()
-        else if (profile != null)
-          Button(
-            label: l10n.editProfileSave,
-            loading: _saving,
-            expand: true,
-            onPressed: canSave ? _save : null,
-          ),
-      ],
+        else if (save != null && !(inline && state is AsyncData))
+          save,
+      ]),
     );
+    // An iPad window (C84): the phone page itself, its fields in columns
+    // across the page, on the region's margins (the Settings pane already
+    // places it).
+    return wide && !PaneBack.inPane(context)
+        // The form's own sides are 20.
+        ? YouInset(partSide: AppSpaceTokens.s20, child: page)
+        : page;
   }
 }
 
@@ -262,7 +279,16 @@ class _EditForm extends StatelessWidget {
     required this.onCountry,
     required this.showBio,
     required this.onHydrate,
+    this.wide = false,
+    this.save,
   });
+
+  /// An iPad window: the fields in columns.
+  final bool wide;
+
+  /// Save directly under the fields (an iPad window outside the Settings
+  /// pane), instead of pinned at the window's foot.
+  final Widget? save;
 
   final Profile profile;
   final TextEditingController displayName;
@@ -286,53 +312,107 @@ class _EditForm extends StatelessWidget {
     final l10n = context.l10n;
 
     const gap = SizedBox(height: AppSpaceTokens.s16);
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s8,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
-        ),
+    final name = AppTextField(
+      label: l10n.editProfileDisplayName,
+      controller: displayName,
+      helperText: l10n.editProfileDisplayNameHelper,
+      textInputAction: TextInputAction.next,
+    );
+    final bioField = AppTextField(
+      label: l10n.editProfileBio,
+      controller: bio,
+      hintText: l10n.editProfileBioHint,
+      helperText: l10n.editProfileBioHelper,
+      textInputAction: TextInputAction.next,
+    );
+    final cityField = AppTextField(
+      label: l10n.editProfileCity,
+      controller: city,
+      textInputAction: TextInputAction.next,
+    );
+    final stateField = AppTextField(
+      label: l10n.editProfileState,
+      controller: state,
+      textInputAction: TextInputAction.done,
+    );
+    final countryField = AppSelectField(
+      label: l10n.editProfileCountry,
+      value: countryName,
+      hintText: l10n.editProfileCountryHint,
+      helperText: l10n.editProfileLocationHelper,
+      onPressed: onCountry,
+    );
+    final padding = appScrollPadding(
+      context,
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s24,
       ),
-      children: <Widget>[
-        AppTextField(
-          label: l10n.editProfileDisplayName,
-          controller: displayName,
-          helperText: l10n.editProfileDisplayNameHelper,
-          textInputAction: TextInputAction.next,
-        ),
-        gap,
-        if (showBio) ...<Widget>[
-          AppTextField(
-            label: l10n.editProfileBio,
-            controller: bio,
-            hintText: l10n.editProfileBioHint,
-            helperText: l10n.editProfileBioHelper,
-            textInputAction: TextInputAction.next,
-          ),
+    );
+    if (!wide) {
+      return ListView(
+        padding: padding,
+        children: <Widget>[
+          name,
           gap,
+          if (showBio) ...<Widget>[bioField, gap],
+          cityField,
+          gap,
+          stateField,
+          gap,
+          countryField,
         ],
-        AppTextField(
-          label: l10n.editProfileCity,
-          controller: city,
-          textInputAction: TextInputAction.next,
+      );
+    }
+    // An iPad window: the profile's own fields and its location as two
+    // groups, side by side where both keep 300 (tops aligned, each group's
+    // rows its own), else one over the other; City and State share a row.
+    final about = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[name, if (showBio) bioField],
+    );
+    final location = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s16,
+          children: <Widget>[
+            Expanded(child: cityField),
+            Expanded(child: stateField),
+          ],
         ),
-        gap,
-        AppTextField(
-          label: l10n.editProfileState,
-          controller: state,
-          textInputAction: TextInputAction.done,
+        countryField,
+      ],
+    );
+    return ListView(
+      padding: padding,
+      children: <Widget>[
+        LayoutBuilder(
+          builder: (context, box) {
+            final min = YouMetrics.scaledMin(context, 300);
+            if (box.maxWidth < 2 * min + AppSpaceTokens.s24) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s16,
+                children: <Widget>[about, location],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s24,
+              children: <Widget>[
+                Expanded(child: about),
+                Expanded(child: location),
+              ],
+            );
+          },
         ),
-        gap,
-        AppSelectField(
-          label: l10n.editProfileCountry,
-          value: countryName,
-          hintText: l10n.editProfileCountryHint,
-          helperText: l10n.editProfileLocationHelper,
-          onPressed: onCountry,
-        ),
+        ?save,
       ],
     );
   }

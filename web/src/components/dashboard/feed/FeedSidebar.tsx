@@ -14,6 +14,8 @@ import { Avatar, freshnessRing } from "@/components/ui/Avatar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
 import { useToasts } from "../toast-context";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function FeedSidebar({
   onUnfollow,
@@ -24,6 +26,7 @@ export function FeedSidebar({
   /** The feed failed to load: the card steps aside (Figma error frame). */
   hideFreshness?: boolean;
 }) {
+  const t = useT();
   const { account } = useAuth();
   const router = useRouter();
   const vault = useVault();
@@ -36,7 +39,7 @@ export function FeedSidebar({
   if (suggestions.loading) {
     return (
       <aside
-        aria-label="Your measurements and suggestions"
+        aria-label={t("Your measurements and suggestions")}
         aria-busy="true"
         className="flex w-80 flex-col gap-4 pt-3"
       >
@@ -55,12 +58,12 @@ export function FeedSidebar({
 
   return (
     <aside
-      aria-label="Your measurements and suggestions"
+      aria-label={t("Your measurements and suggestions")}
       className="flex w-80 flex-col gap-4 pt-3"
     >
       {hideFreshness ? null : (
         <section
-          aria-label="Measurement freshness"
+          aria-label={t("Measurement freshness")}
           className="flex min-h-[74px] items-center gap-3 rounded-card border border-border px-4 py-3"
         >
           {vault.loading ? (
@@ -68,8 +71,8 @@ export function FeedSidebar({
           ) : (
             <>
               <Link
-                href="/dashboard/vault"
-                aria-label="Open your measurement vault"
+                href="/dashboard/measure"
+                aria-label={t("Open your measurement vault")}
                 className="shrink-0"
               >
                 <Avatar
@@ -81,41 +84,46 @@ export function FeedSidebar({
               </Link>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-display text-body font-semibold text-text">
-                  Your Measurements
+                  {t("Your Measurements")}
                 </p>
                 <p className="truncate text-micro text-text-2">
                   {latestComplete
-                    ? `Measured ${formatAgoPhrase(latestComplete.created_at)}`
-                    : "No measurements yet"}
+                    ? t("Measured {ago}", {
+                        ago: formatAgoPhrase(latestComplete.created_at),
+                      })
+                    : t("No measurements yet")}
                 </p>
               </div>
               <Link
-                href="/dashboard/vault"
+                href="/dashboard/measure"
                 className="rounded-card px-2 py-1 font-display text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
-                {latestComplete ? "Retake" : "Measure"}
+                {latestComplete ? t("Retake") : t("Measure")}
               </Link>
             </>
           )}
         </section>
       )}
 
-      <section aria-label="Suggested designers" className="flex flex-col gap-4">
-        <header className="flex h-12 items-center justify-between pl-1 pr-2">
+      <section
+        aria-label={t("Suggested designers")}
+        className="flex flex-col gap-4"
+      >
+        <header className="flex h-12 items-center justify-between ps-1 pe-2">
           <h2 className="font-display text-body font-semibold text-text">
-            Suggested Designers
+            {t("Suggested Designers")}
           </h2>
           <Link
             href="/dashboard/explore"
             className="flex items-center gap-0.5 rounded-card px-1 text-micro text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none"
           >
-            See All
+            {t("See All")}
             <ChevronRight size={16} aria-hidden />
           </Link>
         </header>
         {suggestions.rows.length === 0 ? (
           <p className="text-caption text-text-2">
-            You follow everyone we know — explore for more.
+            {t("You follow everyone we know — explore for more.")}
           </p>
         ) : (
           <ul className="flex flex-col gap-4">
@@ -133,7 +141,9 @@ export function FeedSidebar({
                     suggestions.toggleFollow(row).catch(() =>
                       showToast({
                         kind: "error",
-                        message: `Couldn't follow ${row.username}`,
+                        message: tNow("Couldn't follow {username}", {
+                          username: row.username,
+                        }),
                         onRetry: () => void suggestions.toggleFollow(row),
                       }),
                     )

@@ -63,6 +63,7 @@ Future<MessageActionResult?> showMessageActionsOverlay(
   required ChatThreadItem message,
   required bool mine,
   required bool canCopy,
+  bool chatActions = true,
   List<ChatThreadItem> following = const <ChatThreadItem>[],
 }) {
   final l10n = context.l10n;
@@ -89,6 +90,7 @@ Future<MessageActionResult?> showMessageActionsOverlay(
           message: message,
           mine: mine,
           canCopy: canCopy,
+          chatActions: chatActions,
           following: following,
         ),
       ).whenComplete(CNTabBarRouteObserver.markAnyModalInactive);
@@ -114,6 +116,7 @@ Future<MessageActionResult?> showMessageActionsOverlay(
               message: message,
               mine: mine,
               canCopy: canCopy,
+              chatActions: chatActions,
               following: following,
             ),
           ),
@@ -122,18 +125,23 @@ Future<MessageActionResult?> showMessageActionsOverlay(
       .whenComplete(CNTabBarRouteObserver.markAnyModalInactive);
 }
 
-Widget _overlayBubble(ChatThreadItem item, bool sent) => MessageBubble(
-  side: sent ? MessageSide.sent : MessageSide.received,
-  kind: item.kind,
-  text: item.text,
-  card: item.card,
-  storyImage: item.storyImage,
-  showAvatar: !sent,
-  avatarName: item.authorName,
-  avatarImage: item.authorImage,
-  reaction: item.reaction,
-  deliveryLabels: const <MessageDelivery, String>{MessageDelivery.sent: 'Sent'},
-);
+Widget _overlayBubble(BuildContext context, ChatThreadItem item, bool sent) =>
+    MessageBubble(
+      side: sent ? MessageSide.sent : MessageSide.received,
+      kind: item.kind,
+      text: item.text,
+      card: item.card,
+      storyImage: item.storyImage,
+      showAvatar: !sent,
+      avatarName: item.authorName,
+      avatarImage: item.authorImage,
+      reaction: item.reaction,
+      photos: item.photos,
+      quote: item.quote,
+      deliveryLabels: <MessageDelivery, String>{
+        MessageDelivery.sent: context.l10n.chatDelivered,
+      },
+    );
 
 /// The Reply, Copy and Report (or Delete for Everyone) rows of the Message
 /// menu.
@@ -141,6 +149,7 @@ List<Widget> _messageMenuItems(
   BuildContext context, {
   required bool mine,
   required bool canCopy,
+  required bool chatActions,
   required void Function(MessageActionResult) pop,
 }) {
   final l10n = context.l10n;
@@ -158,7 +167,9 @@ List<Widget> _messageMenuItems(
         label: l10n.chatActionCopy,
         onPressed: () => pop(const MessageActionResult(MessageAction.copy)),
       ),
-    if (mine)
+    if (!chatActions)
+      ...<Widget>[]
+    else if (mine)
       MenuItem(
         dense: true,
         icon: AppIcons.close,
@@ -182,15 +193,18 @@ class _Overlay extends StatelessWidget {
     required this.message,
     required this.mine,
     required this.canCopy,
+    required this.chatActions,
     required this.following,
   });
 
   final ChatThreadItem message;
   final bool mine;
   final bool canCopy;
+  final bool chatActions;
   final List<ChatThreadItem> following;
 
-  Widget _bubble(ChatThreadItem item, bool sent) => _overlayBubble(item, sent);
+  Widget _bubble(BuildContext context, ChatThreadItem item, bool sent) =>
+      _overlayBubble(context, item, sent);
 
   @override
   Widget build(BuildContext context) {
@@ -221,10 +235,10 @@ class _Overlay extends StatelessWidget {
                   maintainSize: true,
                   maintainAnimation: true,
                   maintainState: true,
-                  child: _bubble(message, mine),
+                  child: _bubble(context, message, mine),
                 ),
                 for (final item in following.take(1))
-                  _bubble(item, item.side == MessageSide.sent),
+                  _bubble(context, item, item.side == MessageSide.sent),
               ],
             ),
           ),
@@ -237,21 +251,22 @@ class _Overlay extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            left: AppSpaceTokens.s16,
-            right: AppSpaceTokens.s16,
-            top: top + 114,
-            child: QuickReactions(
-              reactions: messageReactions,
-              onReact: (emoji) =>
-                  pop(MessageActionResult(MessageAction.react, emoji)),
+          if (chatActions)
+            Positioned(
+              left: AppSpaceTokens.s16,
+              right: AppSpaceTokens.s16,
+              top: top + 114,
+              child: QuickReactions(
+                reactions: messageReactions,
+                onReact: (emoji) =>
+                    pop(MessageActionResult(MessageAction.react, emoji)),
+              ),
             ),
-          ),
           Positioned(
             left: 0,
             right: 0,
             top: top + 166,
-            child: _bubble(message, mine),
+            child: _bubble(context, message, mine),
           ),
           Align(
             alignment: Alignment.bottomCenter,
@@ -261,6 +276,7 @@ class _Overlay extends StatelessWidget {
                 context,
                 mine: mine,
                 canCopy: canCopy,
+                chatActions: chatActions,
                 pop: pop,
               ),
             ),
@@ -282,6 +298,7 @@ class _AreaOverlay extends StatefulWidget {
     required this.message,
     required this.mine,
     required this.canCopy,
+    required this.chatActions,
     required this.following,
   });
 
@@ -289,6 +306,7 @@ class _AreaOverlay extends StatefulWidget {
   final ChatThreadItem message;
   final bool mine;
   final bool canCopy;
+  final bool chatActions;
   final List<ChatThreadItem> following;
 
   @override
@@ -339,15 +357,15 @@ class _AreaOverlayState extends State<_AreaOverlay> {
       type: MaterialType.transparency,
       child: Stack(
         children: <Widget>[
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + 56,
             bottom: 0,
             child: ColoredBox(color: colors.bgSurface),
           ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + _bubblesFromTop,
             child: Column(
@@ -360,15 +378,15 @@ class _AreaOverlayState extends State<_AreaOverlay> {
                   maintainSize: true,
                   maintainAnimation: true,
                   maintainState: true,
-                  child: _overlayBubble(widget.message, widget.mine),
+                  child: _overlayBubble(context, widget.message, widget.mine),
                 ),
                 for (final item in widget.following.take(1))
-                  _overlayBubble(item, item.side == MessageSide.sent),
+                  _overlayBubble(context, item, item.side == MessageSide.sent),
               ],
             ),
           ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: area.top,
             height: area.height,
@@ -378,24 +396,25 @@ class _AreaOverlayState extends State<_AreaOverlay> {
               child: const ColoredBox(color: kModalDim),
             ),
           ),
-          Positioned(
-            left: area.left + AppSpaceTokens.s16,
-            width: reactionsWidth,
-            top: top + _reactionsFromTop,
-            child: QuickReactions(
-              reactions: messageReactions,
-              onReact: (emoji) =>
-                  pop(MessageActionResult(MessageAction.react, emoji)),
+          if (widget.chatActions)
+            PositionedDirectional(
+              start: area.left + AppSpaceTokens.s16,
+              width: reactionsWidth,
+              top: top + _reactionsFromTop,
+              child: QuickReactions(
+                reactions: messageReactions,
+                onReact: (emoji) =>
+                    pop(MessageActionResult(MessageAction.react, emoji)),
+              ),
             ),
-          ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + _bubblesFromTop,
-            child: _overlayBubble(widget.message, widget.mine),
+            child: _overlayBubble(context, widget.message, widget.mine),
           ),
-          Positioned(
-            left: area.center.dx - _cardWidth / 2,
+          PositionedDirectional(
+            start: area.center.dx - _cardWidth / 2,
             width: _cardWidth,
             top: _cardTop ?? 0,
             child: Opacity(
@@ -407,6 +426,7 @@ class _AreaOverlayState extends State<_AreaOverlay> {
                   context,
                   mine: widget.mine,
                   canCopy: widget.canCopy,
+                  chatActions: widget.chatActions,
                   pop: pop,
                 ),
               ),
@@ -515,12 +535,9 @@ Future<T?> showMessageActions<T>(
       ),
     );
   }
-  return showModalBottomSheet<T>(
-    context: context,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: kModalDim,
-    builder: (sheet) => _ActionsSheet(
+  return Sheet.showBuilt<T>(
+    context,
+    (sheet) => _ActionsSheet(
       title: title,
       children: <Widget>[
         for (final action in actions)

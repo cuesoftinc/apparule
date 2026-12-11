@@ -69,6 +69,17 @@ func GetMedia(ctx context.Context, tx pgx.Tx, ids []string) ([]MediaRow, error) 
 	return collect(rows, scanMedia)
 }
 
+// GetMediaByKey reads accountID's media rows stored at key.
+func GetMediaByKey(ctx context.Context, tx pgx.Tx, accountID, key string) ([]MediaRow, error) {
+	rows, err := tx.Query(ctx, `SELECT m.id, m.batch_id, m.account_id, m.kind, m.position, m.object_key, m.width, m.height,
+			m.size_bytes, m.stage, b.request_id
+		FROM media m JOIN media_batch b ON b.id = m.batch_id WHERE m.account_id = $1 AND m.object_key = $2`, accountID, key)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, scanMedia)
+}
+
 // FillMediaBatch stores a batch's uploaded images (media.uploaded) and
 // marks it ready. A batch already filled is left alone.
 func FillMediaBatch(ctx context.Context, tx pgx.Tx, batchID string, images []MediaRow) (bool, error) {

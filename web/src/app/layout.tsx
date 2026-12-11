@@ -1,8 +1,11 @@
+import { DatadogAppRouter } from "@datadog/browser-rum-nextjs";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider, themeInitScript } from "@/design/ThemeProvider";
 import { AuthProvider } from "@/auth/AuthContext";
+import { I18nProvider } from "@/i18n/I18nProvider";
+import { localeInitScript } from "@/i18n/config";
 import SkipLink from "@/components/ui/SkipLink";
 import { ToastProvider } from "@/components/dashboard/toast-context";
 import {
@@ -85,8 +88,11 @@ export default function RootLayout({
       <head>
         {/* Apply the persisted manual theme override before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {/* Apply the language and its direction before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: localeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col bg-bg text-text">
+        <DatadogAppRouter />
         {structuredData().map((node) => (
           <script
             key={String(node["@type"])}
@@ -96,13 +102,15 @@ export default function RootLayout({
         ))}
         {/* first focusable on every route; targets the
             route's single <main id="main">. */}
-        <SkipLink />
-        <ThemeProvider>
-          <AuthProvider>
-            {/* One toast host for every route: a toast survives a route change. */}
-            <ToastProvider>{children}</ToastProvider>
-          </AuthProvider>
-        </ThemeProvider>
+        <I18nProvider>
+          <SkipLink />
+          <ThemeProvider>
+            <AuthProvider>
+              {/* One toast host for every route: a toast survives a route change. */}
+              <ToastProvider>{children}</ToastProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </I18nProvider>
       </body>
     </html>
   );

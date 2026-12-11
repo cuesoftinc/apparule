@@ -11,7 +11,8 @@ export type ReportSubjectKind =
   | "event"
   | "message"
   | "conversation"
-  | "ad";
+  | "ad"
+  | "review";
 export type ReportReason =
   | "spam"
   | "inappropriate"
@@ -30,6 +31,7 @@ export type ModerationAction =
   | "hide_post"
   | "hide_story"
   | "hide_event"
+  | "hide_review"
   | "cut_live"
   | "pause_ad"
   | "restrict_messaging"
@@ -110,14 +112,27 @@ export interface Report {
  */
 export interface ReviewStatus {
   post_id: string;
+  /** What is held; absent reads as a post. */
+  kind?: "post" | "story";
   caption: string;
   thumb_url: string | null;
   created_at: string;
   /** 1 to `steps`: Submitted, In Review, Decision, Done. */
   step: number;
   steps: number;
-  /** Why it is held, in plain words. */
+  /** Why it is held, in plain words; empty when the API gives none. */
   reason: string;
+}
+
+/** One row of GET /api/v1/me/under-review: the caller's own item held for a check. */
+export interface UnderReviewItem {
+  id: string;
+  kind: "post" | "story";
+  title: string;
+  posted_at: string;
+  thumb_url: string | null;
+  step: number;
+  steps: number;
 }
 
 /** One row of GET /api/v1/blocks: an account the caller blocked, newest first. */
@@ -131,4 +146,57 @@ export interface BlockedAccount {
     verified?: boolean;
   };
   blocked_at: string;
+}
+
+/** A designer whose posts are paused after three escrow-timeout strikes (GET /moderation/paused-designers). */
+export interface PausedDesigner {
+  username: string;
+  display_name: string;
+  paused_at: string;
+  strikes: number;
+}
+
+/** An order under dispute as support reads it (GET /moderation/disputes). */
+export interface StaffDispute {
+  order_id: string;
+  order_number: string;
+  customer: string;
+  designer: string;
+  /** Who opened it: customer, designer or system. */
+  disputed_by: string;
+  reason: string;
+  detail: string | null;
+  currency: string;
+  /** The held payment, in minor units. */
+  amount_cents: number;
+  fee_cents: number;
+  payment_state: string;
+  /** A card dispute with the provider: open, won or lost. */
+  chargeback?: "open" | "won" | "lost";
+  opened_at: string;
+  post_caption: string;
+  post_thumb_url: string | null;
+  /** disputed: support can settle it; any other status is a card dispute alone. */
+  order_status?: string;
+}
+
+/** How support settles a dispute: pay the designer, refund in full, or split. */
+export type DisputeOutcome = "delivered" | "refunded" | "partial_refund";
+
+/** A money decision that needs a human (GET /moderation/money). */
+export interface StaffMoneyOutcome {
+  id: string;
+  kind: string;
+  /** refund_needed or not_applied when the outcome says what is owed. */
+  attention: string | null;
+  reason: string | null;
+  order_id: string | null;
+  order_number: string | null;
+  campaign_id: string | null;
+  /** The amount it names, else the order's held payment, in minor units. */
+  amount_cents: number | null;
+  currency: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  resolved_note: string | null;
 }

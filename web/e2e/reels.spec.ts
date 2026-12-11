@@ -4,6 +4,9 @@
 // is a module singleton, reseeded before every test (`?only=reels`).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 test.describe.configure({ mode: "serial" });
 

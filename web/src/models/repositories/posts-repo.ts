@@ -32,8 +32,8 @@ export const GATE_REFUSALS = [
   "refused_unsafe",
 ] as const;
 
-/** What an upload is for: a post's photos, a story, or a Reel's video. */
-export type MediaKind = "post" | "story" | "reel";
+/** What an upload is for: a post's photos, a story, a Reel's video, a garment sketch or an event cover. */
+export type MediaKind = "post" | "story" | "reel" | "sketch" | "event_cover";
 
 export interface PostCreate {
   caption: string;

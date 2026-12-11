@@ -6,6 +6,8 @@ import "testing"
 func TestWebSettingsSwitchesAreSavedOnTheAccount(t *testing.T) {
 	e := srSetup(t)
 	kiki := e.user(t, "kiki")
+	// Only an account aged 18 and over can grant model training.
+	adult(t, e.env, kiki)
 
 	me := e.call(t, kiki, "GET", "/api/v1/me", nil).json(t)
 	prefs := me["notification_prefs"].(map[string]any)

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/services.dart';
@@ -126,7 +127,7 @@ class _AppSliderState extends State<AppSlider> {
                   child: SizedBox(
                     height: 44,
                     child: Stack(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       children: <Widget>[
                         Positioned(
                           left: 12,
@@ -135,23 +136,27 @@ class _AppSliderState extends State<AppSlider> {
                             height: 4,
                             decoration: BoxDecoration(
                               color: colors.lineHairline,
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(
+                                AppRadiusTokens.full,
+                              ),
                             ),
                           ),
                         ),
-                        Positioned(
-                          left: 12,
+                        PositionedDirectional(
+                          start: 12,
                           width: width * fraction,
                           child: Container(
                             height: 4,
                             decoration: BoxDecoration(
                               color: colors.accentDefault,
-                              borderRadius: BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(
+                                AppRadiusTokens.full,
+                              ),
                             ),
                           ),
                         ),
-                        Positioned(
-                          left: width * fraction,
+                        PositionedDirectional(
+                          start: width * fraction,
                           child: Container(
                             width: 24,
                             height: 24,

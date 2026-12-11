@@ -5,20 +5,12 @@ import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
+import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
-
-/// The Figma Player Card and Comments Sheet State frames, as (left, top,
-/// width, height) in each window.
-const Map<String, Rect> _card = <String, Rect>{
-  '744': Rect.fromLTWH(123, 38, 594, 1056),
-  '834': Rect.fromLTWH(151, 40, 626, 1113),
-  '1133': Rect.fromLTWH(162, 24, 392, 696),
-};
-const Rect _panel = Rect.fromLTWH(578, 24, 393, 696);
 
 Future<void> _open(WidgetTester tester, Size size) async {
   useWindow(tester, size);
@@ -55,32 +47,40 @@ void main() {
       ) async {
         await _open(tester, size.size);
         final player = tester.getRect(find.byType(ReelPlayer).first);
-        final want = _card[name];
-        expect(player.width / player.height, closeTo(9 / 16, 0.003));
-        expect(player.top, closeTo(want?.top ?? 27, 2));
-        if (want != null) {
-          expect(player.left, closeTo(want.left, 2));
-          expect(player.width, closeTo(want.width, 2));
-          expect(player.height, closeTo(want.height, 2));
-        }
+        // C84: the player and the panel fill the region beside the rail to
+        // the page margin; in portrait a 9:16 clip covers a player up to
+        // 12% wider than 9:16.
+        const clear = 95.0;
+        final margin = size.size.width >= 840 ? 40.0 : 32.0;
+        final aspect = player.width / player.height;
+        expect(player.top, closeTo(playerInset(size.size.height), 2));
         if (expanded) {
+          if (size.size.width > size.size.height) {
+            expect(aspect, closeTo(9 / 16, 0.003));
+          } else {
+            // A tall window: the player runs the full height beside a 380
+            // panel and the clip covers it.
+            expect(
+              player.height,
+              closeTo(size.size.height - 2 * playerInset(size.size.height), 2),
+            );
+          }
+          expect(player.left, closeTo(clear + 16, 2));
           final panel = tester.getRect(find.byType(ReelCommentsSheet));
           expect(panel.height, closeTo(player.height, 1));
           expect(panel.top, closeTo(player.top, 1));
           expect(panel.left - player.right, closeTo(24, 1));
-          if (want != null) {
-            expect(panel.left, closeTo(_panel.left, 2));
-            expect(panel.width, closeTo(_panel.width, 2));
-          }
+          expect(panel.right, closeTo(size.size.width - margin + 16, 2));
         } else {
+          expect(aspect, inInclusiveRange(9 / 16 - 0.003, 9 / 16 * 1.12));
           expect(find.byType(ReelCommentsSheet), findsNothing);
-          // Centred in the room right of the rail.
-          const clear = 95.0;
+          // Centred in the room right of the rail, to the page margin.
           expect(player.center.dx, closeTo((clear + size.size.width) / 2, 1.5));
+          expect(size.size.width - player.right, lessThanOrEqualTo(margin));
         }
       });
 
-      testWidgets('the header has the tabs and the filter, no plus', (
+      testWidgets('the header has the tabs and no plus or dead filter', (
         tester,
       ) async {
         await _open(tester, size.size);
@@ -89,7 +89,7 @@ void main() {
           of: find.byType(AppHeader),
           matching: find.byType(AppIconButton),
         );
-        expect(buttons, findsOneWidget);
+        expect(buttons, findsNothing);
         expect(find.text('Following'), findsOneWidget);
         final header = tester.getRect(find.byType(AppHeader));
         final card = tester.getRect(find.byType(ReelPlayer).first);

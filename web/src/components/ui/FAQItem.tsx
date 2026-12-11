@@ -4,6 +4,7 @@
 // state collapsed / expanded · one-open-at-a-time group · rows
 // deep-linkable (#faq-n, pages.md A9b) · chevron rotates 180° on
 // expand/collapse (base 200ms).
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
@@ -68,12 +69,12 @@ export function FAQItem({
       data-state={open ? "expanded" : "collapsed"}
       className={clsx("border-b border-border", className)}
     >
-      <button
+      <Pressable
         type="button"
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={toggle}
-        className="flex w-full items-center justify-between gap-4 py-4 text-left"
+        className="flex w-full items-center justify-between gap-4 py-4 text-start"
       >
         <span className="text-body-lg font-semibold text-text">{question}</span>
         <ChevronDown
@@ -85,7 +86,7 @@ export function FAQItem({
             "motion-reduce:transition-none",
           )}
         />
-      </button>
+      </Pressable>
       {open ? (
         <div id={`${id}-panel`} className="pb-4 text-body text-text-2">
           {children}

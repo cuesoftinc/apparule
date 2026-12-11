@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -26,6 +27,8 @@ import pr_materials as pm  # noqa: E402
 import pr_scene as ps  # noqa: E402
 
 from body3d.params import SKIN_TONES  # noqa: E402
+
+BACKDROPS = {"light": (0.42, 0.405, 0.39), "dark": (0.012, 0.012, 0.016), "white": (0.80, 0.79, 0.77)}
 
 
 def luminance(rgb: tuple[int, int, int]) -> float:
@@ -66,6 +69,7 @@ def main() -> None:
     parser.add_argument("--hdri-rotation", type=float, default=200.0)
     parser.add_argument("--hdri-strength", type=float, default=0.9)
     parser.add_argument("--exposure", type=float, default=0.0)
+    parser.add_argument("--backdrop", choices=sorted(BACKDROPS), default="light", help="paper colour: light (studio grey), dark (the Dark theme ground), white")
     parser.add_argument("--preview", action="store_true", help="fewer samples, no denoise detail")
     parser.add_argument("--keep-card-hair", action="store_true")
     parser.add_argument("--no-vellus", action="store_true")
@@ -79,6 +83,14 @@ def main() -> None:
     ps.add_world(args.hdri, args.hdri_rotation, args.hdri_strength)
     bpy.ops.import_scene.gltf(filepath=args.glb)
     root = bpy.data.objects["apparule_body"]
+    # RINGS_KEEP=bust,waist keeps only those measurement rings (the rest of
+    # the export's rings are removed before the render).
+    keep = os.environ.get("RINGS_KEEP")
+    if keep:
+        wanted = {f"ring_{k}" for k in keep.split(",")}
+        for obj in list(bpy.data.objects):
+            if obj.name.startswith("ring_") and obj.name.split(".")[0] not in wanted:
+                bpy.data.objects.remove(obj, do_unlink=True)
     root.rotation_mode = "XYZ"  # the glTF importer leaves the empty on quaternions, which would ignore rotation_euler
     params = read_params(root)
     tone = params.get("skin_tone", "medium")
@@ -107,9 +119,10 @@ def main() -> None:
         bpy.data.objects.remove(card_hair, do_unlink=True)
     if args.hair:
         data = np.load(args.hair)
-        pts = pm.gltf_to_blender(data["points"].astype(np.float32))
-        mat = pm.build_hair_material("hair_strands", params.get("hair_colour", "black"))
-        pm.make_curves("hair_curves", pts, data["radius"], mat, parent=root)
+        if "points" in data:
+            pts = pm.gltf_to_blender(data["points"].astype(np.float32))
+            mat = pm.build_hair_material("hair_strands", params.get("hair_colour", "black"))
+            pm.make_curves("hair_curves", pts, data["radius"], mat, parent=root)
         if "fuzz_points" in data and not args.no_vellus:
             pm.make_vellus("vellus", data, pm.build_vellus_materials(tone, params.get("hair_colour", "black")), parent=root)
 
@@ -134,12 +147,17 @@ def main() -> None:
             thick.use_rim = True
 
     # studio
-    ps.add_backdrop(floor_z, back_y=1.5)
+    # BACKDROP_Y moves the paper wall back (the wide 2400x1280 frames).
+    ps.add_backdrop(floor_z, back_y=float(os.environ.get("BACKDROP_Y", "1.5")), colour=BACKDROPS[args.backdrop])
     cam = ps.add_camera(85.0)
     lights = ps.add_studio_lights(Vector((0, 0, body_h * 0.5)))
     portrait_lights = ps.add_studio_lights(Vector((0, 0, floor_z + body_h * 0.93)), portrait=True)
     for light in portrait_lights:
         light.hide_render = True
+    # The studio lights light the body but never show in the frame.
+    for obj in bpy.data.objects:
+        if obj.type == "LIGHT":
+            obj.visible_camera = False
 
     eyes = [o for o in bpy.data.objects if o.name.startswith("eye_") and o.name.endswith("_ball")]
     eye_mid = Vector((0, 0, 0))

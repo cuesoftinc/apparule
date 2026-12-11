@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+# api/tryon, one image for three jobs (build context = the repository root, for the Kafka JSON Schemas in api/common/contract):
+#   docker build -f api/tryon/Dockerfile .
+#   python -m worker                        the Kafka worker (Cloud Run service): photo renders through FASHN, and the three jobs below
+#   python -m worker.gpu_job drape          Cloud Run job on an L4: GarmentCode pattern and box mesh, then the cloth drape (upstream NVIDIA Warp, Apache-2.0)
+#   python -m worker.gpu_job (kind in env)  Cloud Run job, CPU only: Anny body portraits (body) and the re-fit of a drape to a shopper (fit)
+# Warp needs only the NVIDIA driver, which Cloud Run mounts into a GPU instance, so the base is plain Ubuntu.
+ARG GARMENTCODE_REF=d449629979028123a5c4dc9e732a2ec19b7fce31
+
+FROM ubuntu:24.04 AS sources
+ARG GARMENTCODE_REF
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN git init -q /src/GarmentCode && cd /src/GarmentCode \
+ && git remote add origin https://github.com/maria-korosteleva/GarmentCode.git \
+ && git fetch -q --depth 1 origin "$GARMENTCODE_REF" && git checkout -q FETCH_HEAD && rm -rf .git
+
+FROM ubuntu:24.04
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=5 DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libcairo2 libgl1 libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+
+# GarmentCode's environment (numpy below 2): the pattern and the box mesh.
+COPY api/tryon/requirements-garmentcode.txt ./
+RUN python3 -m venv /opt/venv-gc && /opt/venv-gc/bin/pip install -r requirements-garmentcode.txt
+
+# The worker's environment: Kafka, storage, the vision model, Warp for the drape and the Anny body model on CPU torch.
+COPY api/tryon/requirements.txt api/tryon/requirements-worker.txt api/tryon/requirements-anny.txt api/tryon/requirements-drape.txt ./
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install -r requirements-worker.txt -r requirements-drape.txt \
+ && /opt/venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-anny.txt
+
+COPY --from=sources /src/GarmentCode /opt/garment-drape/src/GarmentCode
+COPY api/tryon/tryon ./tryon
+COPY api/tryon/worker ./worker
+COPY api/tryon/tools/garment_box.py api/tryon/tools/drape_open.py ./tools/
+COPY api/tryon/assets/base-clothing ./assets/base-clothing
+COPY api/tryon/assets/g3d ./assets/g3d
+COPY api/common/contract/*.schema.json ./contract/
+RUN useradd -m -u 10001 appuser && chown -R appuser /app
+COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
+USER appuser
+
+ENV PATH=/opt/venv/bin:$PATH CONTRACT_DIR=/app/contract \
+    GARMENTCODE_DIR=/opt/garment-drape/src/GarmentCode TRYON_BOX_PYTHON=/opt/venv-gc/bin/python
+ENV PORT=8087
+EXPOSE 8087
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8087')+'/health').status==200 else 1)"
+# The wrapper is the ENTRYPOINT: a Cloud Run job or service sets `args`, never `command`, so it keeps running ("ddtrace-run" "python" "-m" "worker.gpu_job" "drape").
+ENTRYPOINT ["/app/datadog-init"]
+CMD ["ddtrace-run", "python", "-m", "worker"]

@@ -1,8 +1,8 @@
 "use client";
 
 // Dashboard shell (pages.md Part B chrome): left NavRail (the 72px icon rail
-// from 768px that opens to 244 over the content while hovered or focused),
-// the floating phone tab bar below 768px,
+// from 744px, md, that opens to 244 over the content while hovered or
+// focused), the floating phone tab bar below 744px,
 // auth guard, the age step for an account that has not answered it, the
 // Parent Approval screen alone for a held account (13 to 17, no parent's
 // approval yet: nothing else is mounted, so it calls only what the API
@@ -11,7 +11,8 @@
 // clears on tab visit), the creators (the rail's Create pillar opens the
 // Create menu: Story, Look, Reel), and the single <main> landmark every
 // screen renders into.
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ComponentType, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useNotifications } from "@/controllers/use-notifications";
@@ -22,6 +23,8 @@ import { ParentHold } from "@/components/parent-consent/ParentHold";
 import { waitingForParent } from "@/components/parent-consent/parent-consent-copy";
 import { CreatorsProvider } from "@/components/create/CreatorsProvider";
 import { PhoneTabBar } from "./PhoneChrome";
+import { SessionExpiryGuard } from "./SessionExpiryGuard";
+import { takeSignInLocation } from "@/lib/session-expiry";
 import { ToastProvider } from "./toast-context";
 import { PARENT_CONSENT_PENDING } from "@/lib/api";
 import { ShellChromeProvider } from "./shell-chrome";
@@ -31,6 +34,7 @@ import {
   useCapability,
 } from "@/controllers/use-capabilities";
 import { FxRatesProvider } from "@/controllers/use-fx-rates";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The pressed control: an element, or the click event a plain onClick passes. */
 function anchorOf(pressed: unknown): HTMLElement | null {
@@ -52,6 +56,9 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
     pathname.startsWith("/dashboard/explore") ||
     pathname.startsWith("/dashboard/live") ||
     pathname.startsWith("/dashboard/events") ||
+    pathname.startsWith("/dashboard/tickets") ||
+    pathname.startsWith("/dashboard/models") ||
+    pathname.startsWith("/dashboard/bookings") ||
     pathname.startsWith("/dashboard/fashion-weeks")
   ) {
     return "explore";
@@ -60,15 +67,20 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
   if (pathname.startsWith("/dashboard/messages")) return "messages";
   if (pathname.startsWith("/dashboard/notifications")) return "notifications";
   if (pathname.startsWith("/dashboard/create")) return "create";
-  if (pathname.startsWith("/dashboard/orders")) return "orders";
-  if (pathname.startsWith("/dashboard/vault")) return "vault";
   if (
+    pathname.startsWith("/dashboard/vault") ||
+    pathname.startsWith("/dashboard/measure")
+  )
+    return "measure";
+  if (
+    pathname.startsWith("/dashboard/orders") ||
     pathname.startsWith("/dashboard/settings") ||
     pathname.startsWith("/dashboard/earnings") ||
     pathname.startsWith("/dashboard/designer") ||
+    pathname.startsWith("/dashboard/studio") ||
     pathname.startsWith("/dashboard/admin")
   ) {
-    return "settings";
+    return "profile";
   }
   // The ads console and Under Review belong to your profile (pages.md D-7).
   if (
@@ -94,6 +106,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     <CapabilitiesProvider>
       <ToastProvider>
         <CreatorsProvider>
+          <SessionExpiryGuard />
           <ShellGate>{children}</ShellGate>
         </CreatorsProvider>
       </ToastProvider>
@@ -116,6 +129,7 @@ function useParentConsentRefusals() {
 
 /** The auth guard, the age step and the hold, before any of the app mounts. */
 function ShellGate({ children }: { children: ReactNode }) {
+  const t = useT();
   const { status, account } = useAuth();
   const router = useRouter();
   useParentConsentRefusals();
@@ -124,18 +138,21 @@ function ShellGate({ children }: { children: ReactNode }) {
   // §4) — signed-out visitors land on /signin.
   useEffect(() => {
     if (status === "signed_out") {
-      router.replace("/signin");
+      router.replace(takeSignInLocation());
     }
   }, [status, router]);
 
-  if (status === "loading" || status === "signed_out") {
+  // While the signed-in account is read, the shell keeps its rail on wide
+  // screens and the page draws its own loading frame where it has one.
+  if (status === "loading") return <ShellLoading />;
+  if (status === "signed_out") {
     return (
       <main
         aria-busy="true"
         className="flex min-h-screen items-center justify-center"
       >
         <Spinner size={28} kind="gradient" />
-        <span className="sr-only">Loading…</span>
+        <span className="sr-only">{t("Loading…")}</span>
       </main>
     );
   }
@@ -157,6 +174,65 @@ function ShellGate({ children }: { children: ReactNode }) {
     <FxRatesProvider>
       <ShellFrame>{children}</ShellFrame>
     </FxRatesProvider>
+  );
+}
+
+/**
+ * The pages that draw their own loading frame while the account is read
+ * (their views answer an auth status of loading themselves); every other
+ * page shows the spinner, centred in the content area.
+ */
+const LOADING_FRAMES: Record<string, ComponentType> = {
+  "/dashboard/create": dynamic(
+    () =>
+      import("./create/ComposerView").then((m) => ({
+        default: m.ComposerLoading,
+      })),
+    { loading: () => <ContentSpinner /> },
+  ),
+};
+
+function ContentSpinner() {
+  const t = useT();
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <Spinner size={28} kind="gradient" />
+      <span className="sr-only">{t("Loading…")}</span>
+    </div>
+  );
+}
+
+/**
+ * The shell while the signed-in account loads: from 744 the rail stays in
+ * its slot (no account yet, so no badges and the profile item's default
+ * address), and the content area holds the page's loading frame or the
+ * spinner; under 744 the screen is the spinner, as before.
+ */
+function ShellLoading() {
+  const pathname = usePathname();
+  const reelsOn = useCapability("reels");
+  const Frame = LOADING_FRAMES[pathname.replace(/\/$/, "")];
+  const items = DEFAULT_NAV_ITEMS.filter(
+    (item) => reelsOn || item.key !== "reels",
+  );
+  return (
+    <div className="flex min-h-screen bg-bg">
+      <div className="sticky top-0 z-40 hidden h-screen shrink-0 md:block">
+        <NavRail
+          activeKey={activeKeyFor(pathname, null)}
+          items={items}
+          hoverExpand
+        />
+      </div>
+      <main
+        id="main"
+        tabIndex={-1}
+        aria-busy="true"
+        className="min-w-0 flex-1 pb-24 md:pb-0"
+      >
+        {Frame ? <Frame /> : <ContentSpinner />}
+      </main>
+    </div>
   );
 }
 
@@ -229,6 +305,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
         value={{
           openCreate: (anchor) => creators.openMenu(anchorOf(anchor)),
           unread: unreadCount > 0,
+          messagesUnread: ordersBadge > 0,
         }}
       >
         <main
@@ -246,7 +323,6 @@ function ShellFrame({ children }: { children: ReactNode }) {
           activeKey={
             pathname.startsWith("/dashboard/admin") ? "profile" : activeKey
           }
-          messagesDot={ordersBadge > 0}
           hiddenKeys={reelsOn ? [] : ["reels"]}
           profileHref={
             account ? `/dashboard/${account.username}` : "/dashboard/profile"

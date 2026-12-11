@@ -68,7 +68,7 @@ class AppCheckRow extends StatelessWidget {
                     ),
                   ),
                   if (fix && detail != null) ...<Widget>[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpaceTokens.s2),
                     Text(
                       detail!,
                       style: typography.caption.copyWith(

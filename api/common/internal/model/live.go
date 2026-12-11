@@ -25,6 +25,9 @@ type LivePlayback struct {
 // LiveJoin is the answer to POST /live/{id}/join: the playback a viewer may watch.
 type LiveJoin struct {
 	Playback *LivePlayback `json:"playback,omitempty"`
+	// PlaybackKind is hls or ll_hls; Load is the room's degrade state when the viewer joined.
+	PlaybackKind string   `json:"playback_kind,omitempty"`
+	Load         LiveLoad `json:"load"`
 }
 
 // LiveStream is GET /live/{id} and the rows of GET /live.
@@ -46,6 +49,7 @@ type LiveStream struct {
 	LookPostID      *string `json:"look_post_id"`
 	// Reactions are the running totals by kind (heart, applause, fire) while the stream is live.
 	Reactions map[string]int `json:"reactions,omitempty"`
+	LiveScale
 
 	CoverKey *string `json:"-"`
 }
@@ -53,6 +57,9 @@ type LiveStream struct {
 type LiveIngest struct {
 	URL       string `json:"url"`
 	StreamKey string `json:"stream_key"`
+	// SRTURL and WebRTCURL are the crew's SRT address and the phone's WHIP address, when the provider has them.
+	SRTURL    string `json:"srt_url,omitempty"`
+	WebRTCURL string `json:"webrtc_url,omitempty"`
 }
 
 type LiveComment struct {
@@ -159,6 +166,11 @@ type Event struct {
 	IsHost       bool `json:"is_host,omitempty"`
 	HostFollowed bool `json:"host_followed,omitempty"`
 
+	// Ticketing is null when the event sells no tickets; Lineup is the accepted invitees; MyInvite is the reading designer's invite.
+	Ticketing *EventTicketing `json:"ticketing"`
+	Lineup    []PersonRef     `json:"lineup"`
+	MyInvite  *EventMyInvite  `json:"my_invite"`
+
 	CoverKey *string `json:"-"`
 	// HostAccountID and CreatedBy decide who may read a draft and edit.
 	HostAccountID *string `json:"-"`
@@ -188,7 +200,21 @@ type FashionWeek struct {
 	SourceURL string `json:"source_url"`
 	// CoverURL is a signed picture of the week, null until staff add one.
 	CoverURL *string `json:"cover_url"`
-	Events   []Event `json:"events,omitempty"`
+	// Pictures are the week's show pictures in strip order (runway, front row,
+	// photographers' pit, backstage); only the week's own page carries them.
+	Pictures []FashionWeekPicture `json:"pictures,omitempty"`
+	Events   []Event              `json:"events,omitempty"`
 
 	CoverKey *string `json:"-"`
 }
+
+// FashionWeekPicture is one picture of a week's strip, signed for the response.
+type FashionWeekPicture struct {
+	Kind string `json:"kind"`
+	URL  string `json:"url"`
+
+	Key string `json:"-"`
+}
+
+// FashionWeekPictureKinds are the strip's slots in order.
+var FashionWeekPictureKinds = []string{"runway", "front_row", "pit", "backstage"}

@@ -1,4 +1,6 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,7 +83,10 @@ class _AppBannerState extends State<AppBanner> {
     return Semantics(
       liveRegion: widget.tone == BannerTone.error,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s16,
+          vertical: AppSpaceTokens.s12,
+        ),
         decoration: BoxDecoration(
           color: hue.withValues(alpha: 0.10),
           border: Border.all(color: hue.withValues(alpha: 0.40)),
@@ -91,7 +96,10 @@ class _AppBannerState extends State<AppBanner> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.only(top: 2, right: 12),
+              padding: const EdgeInsetsDirectional.only(
+                top: AppSpaceTokens.s2,
+                end: AppSpaceTokens.s12,
+              ),
               child: Icon(icon, size: 20, color: hue),
             ),
             Expanded(
@@ -102,7 +110,9 @@ class _AppBannerState extends State<AppBanner> {
             ),
             if (widget.actionLabel != null)
               Padding(
-                padding: const EdgeInsets.only(left: 12),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s12,
+                ),
                 child: GestureDetector(
                   onTap: widget.onAction,
                   child: Text(
@@ -116,12 +126,14 @@ class _AppBannerState extends State<AppBanner> {
               ),
             if (widget.dismissable)
               Padding(
-                padding: const EdgeInsets.only(left: 12),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s12,
+                ),
                 child: Semantics(
                   // Own node — assistive tech activates it separately
                   // from the banner copy (named-control canon).
                   container: true,
-                  label: 'Dismiss',
+                  label: context.l10n.copy009,
                   button: true,
                   child: InkResponse(
                     onTap: () {
@@ -196,17 +208,23 @@ class AppBannerRow extends StatelessWidget {
     };
     if (title != null) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s16,
+          vertical: AppSpaceTokens.s4,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: colors.lineHairline)),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s16,
+              vertical: AppSpaceTokens.s10,
+            ),
             child: Row(
               children: <Widget>[
                 Icon(icon ?? glyph, size: 24, color: ink),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpaceTokens.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,7 +235,7 @@ class AppBannerRow extends StatelessWidget {
                           color: colors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpaceTokens.s2),
                       Text(
                         message,
                         style: typography.caption.copyWith(
@@ -256,12 +274,15 @@ class AppBannerRow extends StatelessWidget {
     }
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
       color: tint,
       child: Row(
         children: <Widget>[
           Icon(glyph, size: 18, color: ink),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
             child: Text(
               message,

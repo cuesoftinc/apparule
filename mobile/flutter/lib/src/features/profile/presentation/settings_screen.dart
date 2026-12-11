@@ -4,14 +4,17 @@ import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
@@ -22,6 +25,7 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -45,11 +49,49 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
-    if (!inPanes && context.windowClass.isExpanded) {
+    final failed = state.hasError && !state.hasValue;
+    final wide = !inPanes && !context.windowClass.isCompact;
+    // A failed load is one state across the region, not an error per pane.
+    if (wide && !failed && context.windowClass.isExpanded) {
       return const SettingsSplit();
     }
+    // Narrowed from the panes with a page open: that page stays, its state
+    // kept, with Back to the list.
+    final open = wide ? ref.watch(selectedSettingsPageProvider) : null;
+    if (open != null) {
+      void close() =>
+          ref.read(selectedSettingsPageProvider.notifier).select(null);
+      return ColoredBox(
+        color: context.appColors.bgSurface,
+        child: Column(
+          children: <Widget>[
+            SafeArea(
+              bottom: false,
+              child: AppHeader(
+                title: l10n.settingsTitle,
+                backLabel: l10n.settingsBack,
+                onBack: close,
+              ),
+            ),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: PaneBack(
+                  onBack: close,
+                  child: KeyedSubtree(
+                    key: ref.watch(settingsPageKeysProvider)[open],
+                    child: open.screen,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
-    return AppHeaderPage(
+    final page = AppHeaderPage(
       surface: true,
       heading: l10n.settingsTitle,
       backLabel: l10n.settingsBack,
@@ -85,6 +127,14 @@ class SettingsScreen extends ConsumerWidget {
         ),
       },
     );
+    // An iPad window: the page's Surface runs edge to edge behind the
+    // margins, one ground across the region as its sibling pages.
+    return wide
+        ? ColoredBox(
+            color: context.appColors.bgSurface,
+            child: YouInset(child: page),
+          )
+        : page;
   }
 }
 
@@ -237,21 +287,50 @@ class _SettingsBody extends ConsumerWidget {
               chevron: false,
             ),
           AppFlatRow(
+            icon: AppIcons.sparkles,
+            title: l10n.sketchSettingsRow,
+            detail: l10n.sketchSettingsMeta,
+            onPressed: () => const SketchStudioRoute().push<void>(context),
+          ),
+          AppFlatRow(
             icon: AppIcons.wallet,
             title: l10n.earningsTitle,
             detail: l10n.settingsEarningsMeta,
             onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
+        if (designer)
+          AppFlatRow(
+            icon: AppIcons.bag,
+            title: context.l10n.copy060,
+            detail: context.l10n.copy067,
+            onPressed: () => unawaited(context.push<void>('/designer/shop')),
+          ),
+        if (designer &&
+            ref.capabilityAllows(Capability.live) &&
+            (ref.watch(signedInViewerProvider).value?.canHostLive ?? false))
+          AppFlatRow(
+            icon: AppIcons.radio,
+            title: context.l10n.studioGoLive,
+            detail: context.l10n.copy068,
+            onPressed: () => const GoLiveRoute().push<void>(context),
+          ),
         if (_showsAds(ref))
           AppFlatRow(
             icon: AppIcons.megaphone,
-            title: 'Ads',
+            title: context.l10n.copy069,
             detail: ref.capabilityAllows(Capability.buyPromotion)
-                ? 'Campaigns, budgets and receipts'
-                : 'Your campaigns and their results',
+                ? context.l10n.adsSettingsRowBuy
+                : context.l10n.adsSettingsRowStore,
             onPressed: () => const AdsManagerRoute().push<void>(context),
           ),
+        AppFlatRow(
+          icon: AppIcons.users,
+          title: l10n.rolesTitle,
+          detail: l10n.rolesSettingsRowMeta,
+          onPressed: () =>
+              unawaited(const RolesSettingsRoute().push<void>(context)),
+        ),
         AppFlatRow(
           icon: AppIcons.arrowBack,
           title: l10n.accountDataLogOut,

@@ -1,0 +1,54 @@
+{
+  "name": "apparule-api-realtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Thin WebSocket gateway: verifies the ws_ticket api/common signed, subscribes to Redis pub/sub for the connected account and forwards pointer-only pings.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && observability-stamp-git dist",
+    "start": "node dist/main.js",
+    "dev": "tsc -p tsconfig.build.json && node --env-file=.env dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "npm run prettier:check && eslint . && npm run check:observability",
+    "prettier:cli": "prettier \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
+    "prettier:check": "npm run prettier:cli -- -l",
+    "prettier:fix": "npm run prettier:cli -- --write",
+    "test": "jest",
+    "check:observability": "bash ../../scripts/check-observability-node.sh ."
+  },
+  "dependencies": {
+    "@cuesoftinc/observability-core": "2.25.0",
+    "@cuesoftinc/observability-node": "2.25.0",
+    "dd-trace": "^5.133.0",
+    "ioredis": "^6.1.1",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24",
+    "@types/ws": "^8.18.1",
+    "eslint": "^10",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.1",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.73.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/src"
+    ],
+    "transform": {
+      "^.+\\.ts$": "ts-jest"
+    },
+    "moduleFileExtensions": [
+      "ts",
+      "js",
+      "json"
+    ]
+  }
+}

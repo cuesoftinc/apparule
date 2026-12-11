@@ -3,7 +3,8 @@ import type { CSSProperties } from "react";
 import { CheckMark } from "./landing-glyphs";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
-import { SECTION_COPY, TRUST_CHECKS, TRUST_PHONES } from "./landing-content";
+import { TRUST_PHONES } from "./landing-clips";
+import { SECTION_COPY, TRUST_CHECKS } from "./landing-content";
 import { ty } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
 
@@ -12,28 +13,31 @@ import { Section, SectionHeader } from "./parts";
 // tablets.
 export function Trust() {
   return (
-    <Section id="trust" tone="ground" labelledBy="trust-heading">
+    <Section id="trust" tone="ground" screen labelledBy="trust-heading">
       <div className="grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-10 xl:grid-cols-[400px_342px_minmax(0,1fr)]">
         <div className="min-[744px]:col-span-2 xl:col-span-1">
           <SectionHeader {...SECTION_COPY.trust} titleId="trust-heading" />
         </div>
         <ul
           data-grid="trust-screens"
-          className="m-0 mx-auto flex w-full max-w-[342px] list-none justify-center gap-4 p-0 max-[743px]:max-w-[287px] max-[743px]:gap-[13px]"
+          className="m-0 mx-auto flex w-full max-w-[163px] list-none justify-center p-0 min-[744px]:max-w-[200px] xl:max-w-[163px]"
         >
-          {TRUST_PHONES.map((phone, index) => (
+          {TRUST_PHONES.map((clip, index) => (
             <Reveal
               as="li"
-              key={phone.screen}
+              key={clip.alt}
               from="fan"
+              plain={false}
               style={
                 { "--ln-fr": `${(index * 2 - 1) * 5}deg` } as CSSProperties
               }
               className="min-w-0 flex-1"
             >
               <LivePhone
-                {...phone}
+                clip={clip}
                 index={index}
+                group="trust"
+                order={index}
                 sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
               />
             </Reveal>

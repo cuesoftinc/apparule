@@ -14,6 +14,13 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import '../../../helpers/boot_app.dart';
 import '../../adaptive/adaptive_helpers.dart' show useWindow;
 
+/// Settings builds its rows lazily: scrolls to the last row so every row is
+/// built.
+Future<void> scrollSettingsToEnd(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
+  await tester.pumpAndSettle();
+}
+
 /// Boots the app signed in as the designer, over one shared ads fake, at the
 /// phone width, and opens [path]. [viewer] stands in for `/me`.
 Future<AdsRepositoryFake> open(

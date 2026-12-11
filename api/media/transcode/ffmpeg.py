@@ -177,3 +177,26 @@ async def make_ladder(settings: Settings, clip: bytes, purpose: str) -> Ladder:
         raise TranscodeError(FAILED, "ffmpeg wrote no playlist")
     log.info("ladder made", extra={"step": "ffmpeg", "run_id": run_id, "rungs": heights, "files": len(files), "seconds": round(info.duration, 2)})
     return Ladder(files, heights, max(1, round(info.duration * 1000)), run_id)
+
+
+async def make_poster(settings: Settings, clip: bytes, purpose: str) -> tuple[bytes, int]:
+    """One still of the clip and its duration in milliseconds, for the Google Transcoder path (its template makes the ladder
+    only). Raises TranscodeError for a clip that cannot be read or is too long for a Reel."""
+    with tempfile.TemporaryDirectory(prefix="apparule-media-") as work:
+        root = Path(work)
+        source, out = root / "in.bin", root / "out"
+        out.mkdir()
+        source.write_bytes(clip)
+        info = await probe(settings, source)
+        if purpose == "reel" and info.duration > settings.reel_max_seconds + 0.5:
+            raise TranscodeError(FAILED, f"longer than {settings.reel_max_seconds:g} s")
+        try:
+            code, _, err = await _run(
+                settings.ffmpeg, poster_args(source, out, info, rungs(min(info.width, info.height), settings.top_rung)[0]), settings.transcode_timeout_seconds
+            )
+        except FileNotFoundError as exc:
+            raise TranscodeError(FAILED, "ffmpeg is missing") from exc
+        poster = out / "poster.jpg"
+        if code != 0 or not poster.is_file():
+            raise TranscodeError(FAILED, err.strip() or f"ffmpeg exited {code}")
+        return poster.read_bytes(), max(1, round(info.duration * 1000))

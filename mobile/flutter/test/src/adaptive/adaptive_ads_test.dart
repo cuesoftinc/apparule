@@ -42,8 +42,6 @@ void main() {
         for (final path in <String>['/ads/new', '/ads/cmp-1/edit']) {
           final spec = adaptiveSpecFor(path, window);
           expect(spec.rail, isFalse, reason: '$path at $size');
-          // C84: the form draws its own media and pane on the whole window.
-          expect(spec.kind, AdaptiveFrameKind.region, reason: '$path at $size');
           expect(spec.grey, isTrue, reason: '$path at $size');
         }
       }

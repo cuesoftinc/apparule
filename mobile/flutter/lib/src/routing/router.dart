@@ -1,13 +1,14 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/telemetry/telemetry_service.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
-import 'package:apparule/src/features/auth/data/first_action_flag.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter/foundation.dart';
@@ -29,6 +30,10 @@ part 'router.g.dart';
 /// A held account (13 to 17, no parent's approval yet) is kept on its Parent
 /// Approval screen from every route, and leaves it once a parent approves.
 ///
+/// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+/// opened while signed out is remembered through sign-in and the age step,
+/// then opened in place of the feed.
+///
 /// A signed-out launch that has not yet left the first-run onboarding
 /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
 /// and the redirect then lands on `/signin`. A signed-in user is never
@@ -41,10 +46,6 @@ GoRouter router(Ref ref) {
     ..listen(authSessionProvider, (previous, next) {
       sessionRefresh.value++;
     })
-    // Prime the C1b flag at boot (SharedPreferences read) so the
-    // synchronous redirect below has a resolved value by the time a
-    // sign-in lands — the redirect itself must not await.
-    ..listen(firstActionFlagProvider, (previous, next) {})
     // The age answer is read for each account that signs in; the sign-in
     // redirect waits for it, so its landing re-evaluates the redirect.
     ..listen(ageGateProvider, (previous, next) {
@@ -88,14 +89,16 @@ GoRouter router(Ref ref) {
   };
   final ageLocation = const AgeConsentRoute().location;
   final homeLocation = const HomeRoute().location;
-  final firstActionLocation = const FirstActionRoute().location;
   final onboardingLocation = const OnboardingRoute().location;
   final holdLocation = const ParentHoldRoute().location;
+  // A shared link opened while signed out, kept until the visitor is in.
+  String? pendingLink;
   return GoRouter(
-    routes: $appRoutes,
+    routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
       ModalDepthObserver(ref.read(modalDepthProvider)),
+      ?ref.read(telemetryServiceProvider).navigatorObserver,
     ],
     initialLocation: storyProofRoute() ?? homeLocation,
     refreshListenable: sessionRefresh,
@@ -107,6 +110,9 @@ GoRouter router(Ref ref) {
       final signedIn = ref.read(authSessionProvider).value != null;
       final signingIn = signInLocations.contains(state.matchedLocation);
       if (!signedIn) {
+        if (isShareLinkPath(state.matchedLocation)) {
+          pendingLink = state.uri.toString();
+        }
         // An unresolved flag reads as seen — the boot gate normally holds
         // the router until it lands, and a stranded onboarding is worse
         // than a skipped one.
@@ -136,11 +142,15 @@ GoRouter router(Ref ref) {
         // A sign-in waits while this account's answer loads (a previous
         // account's answer may still be held).
         if (age.isLoading) return null;
-        // First sign-in hands off to the C1b interstitial (pages.md
-        // C1b); an unresolved flag reads as seen — never strand a
-        // sign-in on an extra screen it may already have dismissed.
-        final firstActionSeen = ref.read(firstActionFlagProvider).value ?? true;
-        return firstActionSeen ? homeLocation : firstActionLocation;
+        // A shopper lands on the feed after sign-up (R3).
+        return homeLocation;
+      }
+      // Past sign-in and the age step, a link opened while signed out is
+      // the first place the visitor lands.
+      if (state.matchedLocation == homeLocation && pendingLink != null) {
+        final link = pendingLink!;
+        pendingLink = null;
+        return link;
       }
       return null;
     },

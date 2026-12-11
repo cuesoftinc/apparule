@@ -488,6 +488,7 @@ feed at the base itself.
 | B2                                    | `/dashboard/explore`                                                                                                                    | Discover (masonry, filters, search-results state)                                                                                                                                                                        |
 | B3                                    | `/dashboard/orders` · `/dashboard/orders/{id}`                                                                                          | Requests & orders — tabs, detail (snapshot, thread, timeline, payment box, decline sheet, dispute flow)                                                                                                                  |
 | B4                                    | `/dashboard/vault`                                                                                                                      | Measurement vault                                                                                                                                                                                                        |
+| Notifications (mobile C10)            | `/dashboard/notifications`                                                                                                              | Activity: New over Earlier, read on open, the post open beside the list from 880                                                                                                                                         |
 | B5                                    | `/dashboard/create`                                                                                                                     | Post an outfit (designer) / creator upsell                                                                                                                                                                               |
 | B6                                    | `/dashboard/{username}`                                                                                                                 | Profiles (designer / regular; followers/following sheets)                                                                                                                                                                |
 | B7                                    | `/dashboard/settings` + sub-screens `/dashboard/settings/notifications` · `/dashboard/settings/privacy` · `/dashboard/settings/account` | Settings + the three 2026-07-18 sub-screens                                                                                                                                                                              |
@@ -497,7 +498,7 @@ feed at the base itself.
 | C10 activity                          | `/dashboard/notifications`                                                                                                              | Notifications (New over Earlier; posts open beside the list from 880, orders the order, the parent approval notices Parent Approval, report decisions the support page)                                                  |
 
 `/dashboard/{username}` is a dynamic segment; static siblings (explore,
-orders, …) win route precedence by App Router rules, and those segment
+orders, notifications, …) win route precedence by App Router rules, and those segment
 names are reserved usernames at claim time (api.md `/me` — `409
 name_taken`). `/{username}` is the profile's public address, the one the
 Settings helper shows on this deployment's host (`siteHost()`); it forwards
@@ -505,8 +506,24 @@ to `/dashboard/{username}`, whose canonical and card url name `/{username}`.
 The site root's own routes and files (`api`, `auth`, `dashboard`, `dev`,
 `docs`, `signin`, `_next`, `robots.txt`, `sitemap.xml`,
 `manifest.webmanifest`, `llms.txt`, `favicon.ico`, `icon.svg`) are reserved
-too, and `src/lib/reserved-usernames.test.ts` fails on a new one that is not. Part C (mobile) has no web routes — it is the Flutter phase
-(§8).
+too, and `src/lib/reserved-usernames.test.ts` fails on a new one that is not.
+`src/app/dashboard/routes.test.ts` fails any in-app link that has no page
+or whose worded first segment would fall through to the profile (the rail's
+Notifications did, 7 Dec 2026). Part C (mobile) has no web routes — it is
+the Flutter phase (§8).
+
+Every dashboard page from 744 (md) up sits on the desktop page scaffold,
+`src/components/dashboard/page-scaffold.tsx` (its header comment is the
+recipe: content column, margins, header, toolbar, body, state area);
+`e2e/desktop-scaffold.spec.ts` lists the pages on it and fails a page that
+is a narrow column between empty bands or a state that is not centred.
+The signed-out pages (`/signin`, `/auth/callback`) share
+`src/components/auth/AuthFrame.tsx` instead: from 1024 the Welcome Hero
+photograph fills the left half and the 400 px form column is centred in the
+right half; from 744 the photograph runs across the top with the column
+under it; under 744 the phone column with 16 px edges; the photograph is
+framed on the model's head at every box shape. `e2e/auth-frame.spec.ts`
+locks it.
 
 ## 5. TEST_MODE contract
 
@@ -695,9 +712,6 @@ Discoverability layer (per-product values only):
   products still render Inter via `INTER_WOFF2` or the official distribution,
   and their cards there); `src/app/brand-assets.test.ts` fails when an icon
   is not the last run's or a copy of the mark (web and mobile) drifts.
-- **Live phone patches** — `scripts/generate-live-phone-bg.mjs` samples the
-  colour behind each patch of `live-rects.json` from the phone pictures into
-  `live-bg.json`; `live-bg.test.ts` samples again and fails when they differ.
 - **Logo in the UI** — `src/components/ui/BrandWordmark.tsx` draws the
   wordmark and the ring-a mark as inline outlined SVG (paths in
   `brandArt.ts`, checked against `public/brand/` by its test), filled from

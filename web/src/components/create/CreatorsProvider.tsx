@@ -13,7 +13,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import { useCreatorFlow } from "@/controllers/use-creator-flow";
+import { hostingAccess } from "@/controllers/use-events";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
@@ -25,6 +27,8 @@ import { LookPickerDialog } from "./LookPickerDialog";
 import { PostingDialog } from "./PostingDialog";
 import { ReelDetailsDialog } from "./ReelDetailsDialog";
 import { StoryEditScreen } from "./StoryEditScreen";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 interface Creators {
   /** Opens the Create menu beside the control that was pressed. */
@@ -47,8 +51,10 @@ export function useCreators(): Creators {
 }
 
 export function CreatorsProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const router = useRouter();
   const { showToast } = useToasts();
+  const { account } = useAuth();
   const flow = useCreatorFlow({ showToast });
   const capabilities = useCapabilities();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -66,6 +72,8 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
     setMenuOpen(false);
     if (choice === "story") openStory();
     else if (choice === "reel") openReel();
+    else if (choice === "sketch") router.push("/dashboard/designer/studio");
+    else if (choice === "live") router.push("/dashboard/live/go");
     else router.push("/dashboard/create");
   };
 
@@ -75,7 +83,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
   );
 
   const { position, camera, media, kind } = flow;
-  const title = kind === "story" ? "Story Creator" : "Reel Creator";
+  const title = kind === "story" ? tNow("Story Creator") : tNow("Reel Creator");
 
   const detailsDialog = (designer: boolean) =>
     media ? (
@@ -130,7 +138,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
             className="py-12"
             title={unavailable.title}
             body={unavailable.body}
-            actionLabel="Close"
+            actionLabel={t("Close")}
             onAction={flow.close}
           />
         </CreatorDialog>
@@ -142,16 +150,16 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           onOpenChange={(next) => {
             if (!next) flow.close();
           }}
-          title="New Reel"
+          title={t("New Reel")}
           testId="creator-dialog"
         >
           <CreatorState
             kind="locked"
             state="reel-no-access"
             className="py-12"
-            title="Reels are for designers"
-            body="Become a designer to post Reels and tag your looks."
-            actionLabel="Become a Designer"
+            title={t("Reels are for designers")}
+            body={t("Become a designer to post Reels and tag your looks.")}
+            actionLabel={t("Become a Designer")}
             actionHref="/dashboard/designer/onboarding"
             onAction={flow.goBecomeDesigner}
           />
@@ -170,9 +178,9 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           <CreatorState
             kind="camera"
             state="camera-denied"
-            title="Allow camera access"
-            body="Turn on camera and microphone access in Settings."
-            actionLabel="Open Settings"
+            title={t("Allow camera access")}
+            body={t("Turn on camera and microphone access in Settings.")}
+            actionLabel={t("Open Settings")}
             onAction={camera.retry}
           />
         </CreatorDialog>
@@ -190,9 +198,9 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           <CreatorState
             kind="error"
             state="camera-error"
-            title="Couldn’t open the camera"
-            body="Close other apps that use the camera and try again."
-            actionLabel="Try Again"
+            title={t("Couldn’t open the camera")}
+            body={t("Close other apps that use the camera and try again.")}
+            actionLabel={t("Try Again")}
             onAction={camera.retry}
             primary
           />
@@ -274,6 +282,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
         anchor={menuAnchor}
         open={menuOpen}
         designer={flow.designer}
+        organiser={hostingAccess(account) === "allowed"}
         onChoose={choose}
         onClose={() => setMenuOpen(false)}
       />

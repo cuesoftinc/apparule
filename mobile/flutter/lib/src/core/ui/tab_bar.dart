@@ -1,5 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -10,37 +12,42 @@ import 'package:cupertino_native_better/cupertino_native_better.dart'
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Tab Bar` Active axis (17:269): Home, Reels, Messages,
-/// Discover, You (C43). Orders is no longer a tab.
+/// The bar's tabs (R6): Home, Discover, Measure in the centre, Reels, You.
+/// Messages, Orders and Notifications are not tabs: Messages and
+/// Notifications open from the top of Home, Orders from You.
 enum AppTab {
-  home(AppIcons.home, 'Home'),
-  reels(AppIcons.reels, 'Reels'),
-  messages(AppIcons.messages, 'Messages'),
-  discover(AppIcons.discover, 'Discover'),
-  you(AppIcons.user, 'You');
+  home(AppIcons.home),
+  discover(AppIcons.discover),
+  measure(AppIcons.ruler),
+  reels(AppIcons.reels),
+  you(AppIcons.user);
 
-  const AppTab(this.icon, this.label);
+  const AppTab(this.icon);
 
   final IconData icon;
 
   /// The accessible name; the bar draws icons only.
-  final String label;
+  String label(AppLocalizations l10n) => switch (this) {
+    AppTab.home => l10n.uiANavHome,
+    AppTab.discover => l10n.uiANavDiscover,
+    AppTab.measure => l10n.uiANavMeasure,
+    reels => l10n.uiANavReels,
+    AppTab.you => l10n.uiANavYou,
+  };
 }
 
 /// AppTabBar — the Figma `Tab Bar` set (17:269). iOS: a floating glass pill
 /// over the content, which shows through and around it (C61), the active tab
 /// in a 64 x 42 accent-tint capsule; native Liquid Glass on iOS 26 and
 /// later (C62). Android: a flat docked bar with a 56 x 32 accent-tint
-/// indicator. The Messages icon carries a violet
-/// dot when [messagesUnread]; the You tab shows the viewer's avatar.
+/// indicator. The You tab shows the viewer's avatar.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     required this.active,
     required this.onSelect,
     this.tabs = AppTab.values,
-    this.messagesUnread = false,
     this.youImage,
-    this.youName = 'You',
+    this.youName,
     this.onMedia = false,
     this.platform,
     super.key,
@@ -55,9 +62,8 @@ class AppTabBar extends StatelessWidget {
   /// Tab tap handler (re-tapping the active tab is the consumer's
   /// pop-to-root concern).
   final ValueChanged<AppTab> onSelect;
-  final bool messagesUnread;
   final ImageProvider<Object>? youImage;
-  final String youName;
+  final String? youName;
 
   /// Over full-bleed media (the Reels tab): the media pill on iOS and the
   /// immersive surface on Android.
@@ -94,7 +100,10 @@ class _IosBar extends StatelessWidget {
         PlatformVersion.isIOS26OrLater;
     final pillWidth = 2 * _inset + _tabWidth * bar.tabs.length;
     final items = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _inset, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _inset,
+        vertical: AppSpaceTokens.s4,
+      ),
       child: Row(
         children: <Widget>[
           for (final tab in bar.tabs)
@@ -172,7 +181,7 @@ class _AndroidBar extends StatelessWidget {
         child: SizedBox(
           height: 64,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s4),
             child: Row(
               children: <Widget>[
                 for (final tab in bar.tabs)
@@ -211,15 +220,14 @@ class _TabItem extends StatelessWidget {
               ),
             ),
             child: Avatar(
-              name: bar.youName,
+              name: bar.youName ?? context.l10n.uiANavYou,
               size: AvatarSize.xs,
               image: bar.youImage,
             ),
           )
         : Icon(tab.icon, size: 24, color: ink);
     return Semantics(
-      label: tab.label,
-      value: tab == AppTab.messages && bar.messagesUnread ? 'unread' : null,
+      label: tab.label(context.l10n),
       selected: active,
       button: true,
       excludeSemantics: true,
@@ -246,24 +254,6 @@ class _TabItem extends StatelessWidget {
                   ),
                   child: glyph,
                 ),
-                if (tab == AppTab.messages && bar.messagesUnread)
-                  Transform.translate(
-                    offset: const Offset(8, -9),
-                    child: ExcludeSemantics(
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: colors.accentDefault,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: ios ? colors.glassBar : colors.bgSurface,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

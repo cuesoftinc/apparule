@@ -63,7 +63,12 @@ function defaultPrefs() {
 }
 
 function defaultPrivacy() {
-  return { model_training: false, share_links: false };
+  return {
+    ai_processing: true,
+    nearby_recommendations: true,
+    model_training: false,
+    share_links: false,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -402,6 +407,13 @@ const FITS_POSTS = new Set([
   "post-agbada",
 ]);
 
+/** Posts whose 3D garment is ready: Try On shows on them (R10, R16). */
+export const TRY_ON_POSTS = new Set([
+  "post-ankara-gown",
+  "post-asooke-set",
+  "post-evening-gown",
+]);
+
 const designerById = new Map(seedDesigners.map((d) => [d.id, d]));
 
 function makePost(input: SeedPostInput): Post {
@@ -436,6 +448,7 @@ function makePost(input: SeedPostInput): Post {
     save_count: Math.round(input.likes / 8),
     share_count: Math.round(input.likes / 3),
     fits_you: FITS_POSTS.has(input.id),
+    try_on_ready: TRY_ON_POSTS.has(input.id),
     liked: false,
     saved: false,
     created_at: daysAgo(input.createdDaysAgo),
@@ -1057,6 +1070,14 @@ export const seedSessions: MeasurementSession[] = [
         confidence: 0.68,
       },
       {
+        id: "m-43",
+        session_id: "sess-recent-scan",
+        name: "hip",
+        value_cm: 101.5,
+        source: "pipeline",
+        confidence: 0.86,
+      },
+      {
         id: "m-6",
         session_id: "sess-recent-scan",
         name: "shoulder_to_bust_point",
@@ -1198,6 +1219,14 @@ export const seedSessions: MeasurementSession[] = [
         confidence: null,
       },
       {
+        id: "m-44",
+        session_id: "sess-manual-tape",
+        name: "hip",
+        value_cm: 101.0,
+        source: "pipeline",
+        confidence: null,
+      },
+      {
         id: "m-22",
         session_id: "sess-manual-tape",
         name: "thigh",
@@ -1281,6 +1310,14 @@ export const seedSessions: MeasurementSession[] = [
         // Low confidence (<0.7): keeps the MeasurementCard low-confidence
         // chip reachable from boot (B4 canvas exemplar).
         confidence: 0.64,
+      },
+      {
+        id: "m-45",
+        session_id: "sess-old-scan",
+        name: "hip",
+        value_cm: 100.8,
+        source: "pipeline",
+        confidence: 0.8,
       },
       {
         id: "m-31",
@@ -1420,6 +1457,8 @@ interface SeedOrderInput {
   quote?: number | null;
   budget?: number | null;
   dueInDays?: number | null;
+  /** An unshipped order 14 days past its due date: the shopper may ask for a refund. */
+  refundOpen?: boolean;
   payment?: "held" | "released" | "refunded" | null;
   tracking?: string | null;
   decline?: DeclineReason | null;
@@ -1467,6 +1506,7 @@ function makeOrder(input: SeedOrderInput): CommissionRequest {
     quote_cents: quote,
     currency: "NGN",
     due_at: input.dueInDays != null ? daysAgo(-input.dueInDays) : null,
+    ...(input.refundOpen ? { refund_open: true } : {}),
     target_date: null,
     tracking: input.tracking ?? null,
     decline_reason: input.decline ?? null,
@@ -1793,6 +1833,26 @@ export const seedOrders: CommissionRequest[] = [
       { kind: "paid", actor: "customer", at: 22, time: "20:15" },
       { kind: "in_progress", actor: "designer", at: 20, time: "09:47" },
       { kind: "disputed", actor: "customer", at: 2, time: "18:03" },
+    ],
+  }),
+  makeOrder({
+    num: 1027,
+    postId: "post-print-brothers",
+    status: "in_progress",
+    createdDaysAgo: 40,
+    quote: 2_200_000,
+    // Due 15 days ago and still not shipped: past due_at+14, so the refund is open.
+    dueInDays: -15,
+    refundOpen: true,
+    payment: "held",
+    events: [
+      { kind: "requested", actor: "customer", at: 40, time: "09:21" },
+      { kind: "quoted", actor: "designer", at: 39, time: "14:10" },
+      { kind: "paid", actor: "customer", at: 37, time: "11:02" },
+      { kind: "in_progress", actor: "designer", at: 34, time: "16:45" },
+      { kind: "due_reminder", actor: "system", at: 15, time: "08:00" },
+      { kind: "due_reminder_7", actor: "system", at: 8, time: "08:00" },
+      { kind: "refund_open", actor: "system", at: 1, time: "08:00" },
     ],
   }),
   makeOrder({

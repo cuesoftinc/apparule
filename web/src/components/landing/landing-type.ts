@@ -36,6 +36,8 @@ export const INK = {
   accent: "text-ln-accent-pressed",
   fits: "text-ln-fits",
   onAccent: "text-ln-on-accent",
+  onMedia: "text-ln-on-media",
+  onMedia88: "text-ln-on-media/88",
 } as const;
 
 export type TypeRole = keyof typeof TYPE;
@@ -76,3 +78,42 @@ export const FOCUS =
 // switched off for Reduce Motion.
 export const MOTION =
   "transition-[background-color,color,transform,box-shadow] duration-200 ease-standard motion-reduce:transition-none";
+
+/** Reading widths: leads 640 (centred headers 760, the hero 560), body 62ch. */
+export const MEASURE = {
+  lead: "max-w-[640px]",
+  centred: "max-w-[760px]",
+  hero: "max-w-[560px]",
+  body: "max-w-[62ch]",
+} as const;
+
+// The interaction states of every control, one per kind. Each pairs with
+// MOTION, FOCUS and the pointer cursor (CONTROL).
+export const STATE = {
+  /** Accent fill: accent-pressed on hover; accent-pressed under the pressed overlay on press. */
+  primary:
+    "bg-ln-accent text-ln-on-accent hover:bg-ln-accent-pressed active:bg-ln-accent-pressed ln-press-overlay",
+  /** Raised fill: the hairline colour on hover; the hairline under the pressed overlay on press. */
+  secondary:
+    "bg-ln-raised text-ln-text hover:bg-ln-line active:bg-ln-line ln-press-overlay",
+  /** Ghost button and text link: the hover fill, then the pressed fill. */
+  ghost: "hover:bg-ln-hover active:bg-ln-pressed",
+  /** Nav and footer links: the accent tint and accent-pressed ink, then the hairline fill. */
+  link: "hover:bg-ln-accent-tint hover:text-ln-accent-pressed active:bg-ln-line",
+  /** Device and video controls, Menu and Close: the raised fill under the hover, then the pressed overlay. */
+  control: "bg-ln-raised ln-hover-overlay ln-press-overlay",
+} as const;
+
+/**
+ * Link text on its column edge: a negative start margin of the control's own
+ * padding, so the text sits on the column line and the hover fill reaches out
+ * past it.
+ */
+export const EDGE = {
+  button: "-ms-4 min-[744px]:-ms-5",
+  buttonStacked: "max-[744px]:-ms-4 min-[744px]:max-[1180px]:-ms-5",
+  link: "-mx-2",
+} as const;
+
+/** Every control: the pointer, the transition and the focus ring. */
+export const CONTROL = clsx("cursor-pointer", MOTION, FOCUS);

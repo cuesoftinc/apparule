@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
@@ -26,10 +27,14 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart'
+    show newIdempotencyKey;
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
-import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
+import 'package:apparule/src/features/orders/data/request_draft_store.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/presentation/look_choice_row.dart';
+import 'package:apparule/src/features/orders/presentation/measure_handoff.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_layout.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_pad.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
@@ -58,9 +63,18 @@ bool turnaroundTight(Post post, DateTime? needBy, DateTime now) {
 /// flows/request.md §1) · success (confetti + "View order"). Snapshot
 /// values freeze at submit (order-lifecycle.md §1).
 class RequestStepperScreen extends ConsumerStatefulWidget {
-  const RequestStepperScreen({required this.postId, super.key});
+  const RequestStepperScreen({
+    required this.postId,
+    this.fabricId,
+    this.colourId,
+    super.key,
+  });
 
   final String postId;
+
+  /// The fabric and colour chosen in Try On, carried into the request.
+  final String? fabricId;
+  final String? colourId;
 
   @override
   ConsumerState<RequestStepperScreen> createState() =>
@@ -78,6 +92,8 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   String? _sessionId;
   bool _sessionPreselected = false;
   DateTime? _needBy;
+  String? _fabric;
+  String? _colour;
   Order? _submitted;
   bool _submitting = false;
 
@@ -92,11 +108,24 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   final TextEditingController _city = TextEditingController();
   final TextEditingController _state = TextEditingController();
   final TextEditingController _country = TextEditingController();
+  final TextEditingController _postal = TextEditingController();
   final TextEditingController _phone = TextEditingController();
   bool _deliveryPrefilled = false;
 
+  /// The draft kept on the phone: one key per attempt, written a moment
+  /// after each change and read back when the stepper opens again.
+  late final RequestDraftStore _draftStore;
+  String? _idempotencyKey;
+  Timer? _saveTimer;
+  bool _draftApplied = false;
+
+  /// True while the draft or the pre-fill fills the fields, which is no edit.
+  bool _applying = false;
+
   @override
-  void dispose() {
+  void initState() {
+    super.initState();
+    _draftStore = ref.read(requestDraftStoreProvider);
     for (final controller in <TextEditingController>[
       _notes,
       _budget,
@@ -105,6 +134,28 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       _city,
       _state,
       _country,
+      _postal,
+      _phone,
+    ]) {
+      controller.addListener(_scheduleSave);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_saveTimer?.isActive ?? false) {
+      _saveTimer!.cancel();
+      _saveNow();
+    }
+    for (final controller in <TextEditingController>[
+      _notes,
+      _budget,
+      _recipient,
+      _line1,
+      _city,
+      _state,
+      _country,
+      _postal,
       _phone,
     ]) {
       controller.dispose();
@@ -115,12 +166,105 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   void _prefillDelivery(DeliveryAddress? delivery) {
     if (_deliveryPrefilled || delivery == null) return;
     _deliveryPrefilled = true;
+    _applying = true;
     _recipient.text = delivery.recipientName;
     _line1.text = delivery.line1;
     _city.text = delivery.city;
     _state.text = delivery.state;
     _country.text = delivery.country;
+    _postal.text = delivery.postalCode;
     _phone.text = delivery.phone;
+    _applying = false;
+  }
+
+  /// Puts back what an earlier visit to this post left: the session, the
+  /// step, the notes, budget, choices, date and address, under the same key.
+  void _applyDraft(RequestContext requestContext) {
+    if (_draftApplied) return;
+    _draftApplied = true;
+    final draft = requestContext.draft;
+    _idempotencyKey = draft?.idempotencyKey ?? newIdempotencyKey();
+    if (draft == null) return;
+    _applying = true;
+    _sessionId = draft.sessionId;
+    _step = draft.step;
+    _notes.text = draft.notes;
+    _budget.text = draft.budget;
+    _fabric = draft.fabric;
+    _colour = draft.colour;
+    _needBy = draft.needBy;
+    if (draft.delivery case final delivery?
+        when delivery.line1.isNotEmpty || delivery.recipientName.isNotEmpty) {
+      _deliveryPrefilled = true;
+      _recipient.text = delivery.recipientName;
+      _line1.text = delivery.line1;
+      _city.text = delivery.city;
+      _state.text = delivery.state;
+      _country.text = delivery.country;
+      _postal.text = delivery.postalCode;
+      _phone.text = delivery.phone;
+    }
+    _applying = false;
+  }
+
+  void _scheduleSave() {
+    if (_applying || !_draftApplied || _submitting || _submitted != null) {
+      return;
+    }
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), _saveNow);
+  }
+
+  void _saveNow() {
+    final key = _idempotencyKey;
+    if (key == null || _submitted != null) return;
+    // A draft that cannot be kept is no reason to stop the request.
+    unawaited(
+      _draftStore
+          .write(
+            RequestDraft(
+              postId: widget.postId,
+              idempotencyKey: key,
+              sessionId: _sessionId,
+              step: _step,
+              notes: _notes.text,
+              budget: _budget.text,
+              fabric: _fabric,
+              colour: _colour,
+              needBy: _needBy,
+              delivery: DeliveryAddress(
+                recipientName: _recipient.text,
+                phone: _phone.text,
+                line1: _line1.text,
+                city: _city.text,
+                state: _state.text,
+                country: _country.text,
+                postalCode: _postal.text,
+              ),
+            ),
+          )
+          .onError((_, _) {}),
+    );
+  }
+
+  void _pickSession(String id) {
+    setState(() => _sessionId = id);
+    _scheduleSave();
+  }
+
+  void _pickFabric(String value) {
+    setState(() => _fabric = value);
+    _scheduleSave();
+  }
+
+  void _pickColour(String value) {
+    setState(() => _colour = value);
+    _scheduleSave();
+  }
+
+  void _setNeedBy(DateTime? date) {
+    setState(() => _needBy = date);
+    _scheduleSave();
   }
 
   /// D63 (web parity: `setSelectedSessionId(prev ?? complete[0]?.id)`) —
@@ -153,6 +297,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   Future<void> _submit(RequestContext requestContext) async {
     final session = _selectedSession(requestContext);
     if (session == null || _submitting) return;
+    _saveTimer?.cancel();
     setState(() {
       _submitting = true;
       _failure = null;
@@ -171,7 +316,10 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
               city: _city.text.trim(),
               state: _state.text.trim(),
               country: _country.text.trim(),
+              postalCode: _postal.text.trim(),
             ),
+            fabric: _fabric,
+            colour: _colour,
             notes: _notes.text.trim(),
             // CLASS 8: the one shared money parser (with the C8 quote
             // sheet) — grouping/symbols never invalidate a budget.
@@ -180,7 +328,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
               currency: requestContext.post.currency,
             ),
             targetDate: _needBy,
+            fabricId: widget.fabricId,
+            colourId: widget.colourId,
+            idempotencyKey: _idempotencyKey,
           );
+      _saveTimer?.cancel();
       // MI-20 medium: request submitted.
       AppHaptics.medium();
       setState(() => _submitted = order);
@@ -192,6 +344,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       setState(() => _failure = OrderErrorCode.networkFailed);
     } finally {
       if (mounted) setState(() => _submitting = false);
+      if (_submitted == null) _saveNow();
     }
   }
 
@@ -279,11 +432,12 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     );
   }
 
-  Future<void> _pickNeedBy(BuildContext context) async {
+  Future<void> _pickNeedBy(BuildContext context, {BuildContext? anchor}) async {
     final l10n = context.l10n;
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.requestNeedByLabel,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -292,19 +446,23 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       first: now,
       last: now.add(const Duration(days: 365)),
     );
-    if (picked != null) setState(() => _needBy = picked);
+    if (picked != null) _setNeedBy(picked);
   }
 
-  void _goToStep(int step) => setState(() {
-    _steppedBack = step < _step;
-    _step = step;
-  });
+  void _goToStep(int step) {
+    setState(() {
+      _steppedBack = step < _step;
+      _step = step;
+    });
+    _scheduleSave();
+  }
 
   ({Widget body, Widget? cta}) _buildStep(
     BuildContext context,
     RequestContext requestContext, {
     bool pad = false,
   }) {
+    _applyDraft(requestContext);
     _prefillDelivery(requestContext.lastDelivery);
     _preselectSession(requestContext.sessions);
     final session = _selectedSession(requestContext);
@@ -327,14 +485,14 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
             ? PadSnapshotStep(
                 sessions: requestContext.sessions,
                 selectedId: _sessionId,
-                onSelect: (id) => setState(() => _sessionId = id),
+                onSelect: _pickSession,
                 now: now,
                 cta: cta,
               )
             : _SnapshotStep(
                 sessions: requestContext.sessions,
                 selectedId: _sessionId,
-                onSelect: (id) => setState(() => _sessionId = id),
+                onSelect: _pickSession,
               );
       case 1:
         final budgetKobo = parseAmountMinor(
@@ -355,6 +513,20 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
             basePrice != null && budgetKobo != null && budgetKobo < basePrice;
         body = pad
             ? PadDetailsStep(
+                choices: <Widget>[
+                  LookChoiceRow(
+                    label: l10n.requestFabricLabel,
+                    options: requestContext.fabrics,
+                    value: _fabric ?? requestContext.fabric,
+                    onPick: _pickFabric,
+                  ),
+                  LookChoiceRow(
+                    label: l10n.requestColourLabel,
+                    options: requestContext.colours,
+                    value: _colour ?? requestContext.colour,
+                    onPick: _pickColour,
+                  ),
+                ],
                 notes: _notes,
                 budget: _budget,
                 recipient: _recipient,
@@ -362,9 +534,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 city: _city,
                 state: _state,
                 country: _country,
+                postal: _postal,
                 phone: _phone,
                 needBy: _needBy,
-                onPickNeedBy: () => unawaited(_pickNeedBy(context)),
+                onPickNeedBy: (field) =>
+                    unawaited(_pickNeedBy(context, anchor: field)),
                 onFieldChanged: () => setState(() {}),
                 budgetBelowBase: below,
                 turnaroundDays: turnaround,
@@ -372,6 +546,20 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 cta: cta,
               )
             : _DetailsStep(
+                choices: <Widget>[
+                  LookChoiceRow(
+                    label: l10n.requestFabricLabel,
+                    options: requestContext.fabrics,
+                    value: _fabric ?? requestContext.fabric,
+                    onPick: _pickFabric,
+                  ),
+                  LookChoiceRow(
+                    label: l10n.requestColourLabel,
+                    options: requestContext.colours,
+                    value: _colour ?? requestContext.colour,
+                    onPick: _pickColour,
+                  ),
+                ],
                 notes: _notes,
                 budget: _budget,
                 recipient: _recipient,
@@ -379,9 +567,10 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 city: _city,
                 state: _state,
                 country: _country,
+                postal: _postal,
                 phone: _phone,
                 needBy: _needBy,
-                onNeedBy: (date) => setState(() => _needBy = date),
+                onNeedBy: _setNeedBy,
                 // D14/D44: gating and warnings re-derive as the user types.
                 onFieldChanged: () => setState(() {}),
                 // D44 (web budgetWarning/turnaroundWarning parity): soft
@@ -566,7 +755,7 @@ class _SnapshotStep extends ConsumerWidget {
     if (sessions.isEmpty) {
       return EmptyStateBody(
         kind: EmptyStateKind.measurements,
-        onCta: () => launchCaptureFlow(context, ref),
+        onCta: () => openMeasure(context),
         padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
       );
     }
@@ -628,6 +817,7 @@ class _SnapshotStep extends ConsumerWidget {
 /// D44 soft-warning banners and the D14 gating callback.
 class _DetailsStep extends StatelessWidget {
   const _DetailsStep({
+    required this.choices,
     required this.notes,
     required this.budget,
     required this.recipient,
@@ -635,6 +825,7 @@ class _DetailsStep extends StatelessWidget {
     required this.city,
     required this.state,
     required this.country,
+    required this.postal,
     required this.phone,
     required this.needBy,
     required this.onNeedBy,
@@ -644,6 +835,7 @@ class _DetailsStep extends StatelessWidget {
     required this.currency,
   });
 
+  final List<Widget> choices;
   final TextEditingController notes;
   final TextEditingController budget;
   final TextEditingController recipient;
@@ -651,6 +843,7 @@ class _DetailsStep extends StatelessWidget {
   final TextEditingController city;
   final TextEditingController state;
   final TextEditingController country;
+  final TextEditingController postal;
   final TextEditingController phone;
   final DateTime? needBy;
   final ValueChanged<DateTime> onNeedBy;
@@ -669,11 +862,12 @@ class _DetailsStep extends StatelessWidget {
   /// ISO 4217 code of the post's price; the budget field shows its symbol.
   final String currency;
 
-  Future<void> _pickNeedBy(BuildContext context) async {
+  Future<void> _pickNeedBy(BuildContext context, {BuildContext? anchor}) async {
     final l10n = context.l10n;
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.requestNeedByLabel,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -692,6 +886,7 @@ class _DetailsStep extends StatelessWidget {
     return ListView(
       padding: appScrollPadding(context, _stepPadding),
       children: <Widget>[
+        ...choices,
         AppTextField(
           label: l10n.requestNotesLabel,
           controller: notes,
@@ -715,12 +910,14 @@ class _DetailsStep extends StatelessWidget {
           AppBanner(message: l10n.requestBudgetWarning, tone: BannerTone.warn),
         ],
         const SizedBox(height: AppSpaceTokens.s16),
-        AppSelectField(
-          label: l10n.requestNeedByLabel,
-          icon: LucideIcons.calendar,
-          value: needBy == null ? null : formatMonthDayYear(needBy!),
-          hintText: l10n.requestNeedByHint,
-          onPressed: () => _pickNeedBy(context),
+        Builder(
+          builder: (field) => AppSelectField(
+            label: l10n.requestNeedByLabel,
+            icon: LucideIcons.calendar,
+            value: needBy == null ? null : formatMonthDayYear(needBy!),
+            hintText: l10n.requestNeedByHint,
+            onPressed: () => _pickNeedBy(context, anchor: field),
+          ),
         ),
         if (turnaroundDays case final days?) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s8),
@@ -747,6 +944,7 @@ class _DetailsStep extends StatelessWidget {
                     (l10n.requestCity, city),
                     (l10n.requestState, state),
                     (l10n.requestCountry, country),
+                    (l10n.shippingPostalCode, postal),
                     (l10n.requestPhone, phone),
                   ])
                 AppTextField(
@@ -855,6 +1053,11 @@ class _ReviewStepState extends State<_ReviewStep> {
               OrderErrorCode.duplicateRequest => l10n.requestDuplicateFailed,
               OrderErrorCode.snapshotInvalid ||
               OrderErrorCode.paymentFailed ||
+              OrderErrorCode.shippingUnavailable ||
+              OrderErrorCode.shipFromMissing ||
+              OrderErrorCode.addressInvalid ||
+              OrderErrorCode.shippingInvalid ||
+              OrderErrorCode.shippingFailed ||
               OrderErrorCode.networkFailed => l10n.requestSubmitFailed,
             },
             tone: BannerTone.error,
@@ -967,7 +1170,10 @@ class _ReviewStepState extends State<_ReviewStep> {
                             children: <Widget>[
                               Expanded(
                                 child: Text(
-                                  humanizeMeasureName(measurement.name),
+                                  humanizeMeasureName(
+                                    measurement.name,
+                                    context.l10n,
+                                  ),
                                   style: typography.body.copyWith(
                                     color: colors.textSecondary,
                                   ),

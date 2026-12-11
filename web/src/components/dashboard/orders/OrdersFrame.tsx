@@ -1,9 +1,14 @@
 "use client";
 
-// Orders frame (Figma Web 06): the list pane (role tabs, filter chips, order
-// cards) beside the open pane at 880 px and wider; below that one column,
-// the list at the index and the pane alone on its own route. While the list
-// loads, fails or is empty, the list pane stands alone and centred.
+// Orders frame (Figma Web 06) on the desktop page scaffold: from 744 the
+// page title "Orders" sits left with no back arrow (the rail opens it), the
+// role tabs and filter chips run along the content edge under it, and the
+// list fills the content column; from 880 the open order sits beside the
+// list in a pane (its card marked in the list) and both scroll inside the
+// viewport-tall page. Loading mirrors that layout; empty and error centre
+// in the space left. Under 744
+// the phone layout stands: the list at the index (back goes to the profile)
+// and each pane alone on its own route.
 import {
   createContext,
   useCallback,
@@ -19,13 +24,18 @@ import { useOrders } from "@/controllers/use-orders";
 import type { CommissionRequest } from "@/models";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { FeedTabs } from "@/components/ui/FeedTabs";
 import { RequestCard } from "@/components/ui/RequestCard";
 import {
-  PaneError,
-  PaneHeader,
-} from "@/components/dashboard/settings/PaneParts";
+  AppPage,
+  PageHeader,
+  PageState,
+  PageToolbar,
+} from "@/components/dashboard/page-scaffold";
 import { moneyOptionsFor } from "@/lib/format";
+import { PausedBanner } from "../safety/PausedBanner";
+import { OrderPaneLoading } from "./OrderPane";
 import { OrdersListSkeleton } from "./OrdersSkeletons";
 import {
   FILTERS,
@@ -33,6 +43,8 @@ import {
   type OrdersFilter,
   type OrdersRole,
 } from "./orders-copy";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 interface OrdersFrameValue {
   role: OrdersRole;
@@ -59,121 +71,55 @@ export function useOptionalOrdersFrame(): OrdersFrameValue | null {
 }
 
 const ROLE_TABS = [
-  { key: "customer", label: "As Customer" },
-  { key: "designer", label: "As Designer" },
+  { key: "customer", label: N_("As Customer") },
+  { key: "designer", label: N_("As Designer") },
 ] as const;
 
-function ListPane({
+/** The list column: one card per order (under the scaffold's toolbar). */
+function OrdersList({
   role,
-  setRole,
-  designerEnabled,
-  filter,
-  setFilter,
   all,
   visible,
-  loading,
-  error,
-  reload,
+  selectedId,
 }: {
   role: OrdersRole;
-  setRole: (role: OrdersRole) => void;
-  designerEnabled: boolean;
-  filter: OrdersFilter;
-  setFilter: (filter: OrdersFilter) => void;
   all: CommissionRequest[];
   visible: CommissionRequest[];
-  loading: boolean;
-  error: string | null;
-  reload: () => Promise<void>;
+  /** The order open in the pane beside the list. */
+  selectedId: string | null;
 }) {
-  const router = useRouter();
-  const { account } = useAuth();
+  const t = useT();
   const money = moneyOptionsFor(all.map((o) => o.currency));
+  if (visible.length === 0) {
+    return (
+      // From 880 the filter's empty line is the page's: centred across the
+      // whole content area (the pane beside it is empty), as Ads does it.
+      <p className="px-4 py-12 text-center text-body text-text-2 md:px-0 min-[880px]:pointer-events-none min-[880px]:absolute min-[880px]:inset-0 min-[880px]:flex min-[880px]:items-center min-[880px]:justify-center min-[880px]:py-0">
+        {t("Nothing here yet.")}
+      </p>
+    );
+  }
   return (
-    <section
-      aria-label="Orders"
-      data-testid="orders-list-pane"
-      className="flex flex-col pb-28 min-[880px]:pb-6"
-    >
-      <PaneHeader
-        title="Orders"
-        backLabel="Back to profile"
-        onBack={() =>
-          router.push(account ? `/dashboard/${account.username}` : "/dashboard")
-        }
-      />
-      {designerEnabled ? (
-        <FeedTabs
-          tabs={ROLE_TABS}
-          value={role}
-          onChange={setRole}
-          label="Orders"
-          className="gap-6 py-1"
-        />
-      ) : null}
-      <div
-        role="group"
-        aria-label="Filter orders"
-        className="flex gap-2 px-4 py-[14px]"
-      >
-        {FILTERS.map((f) => (
-          <Chip
-            key={f.key}
-            label={f.label}
-            kind={filter === f.key ? "selected" : "default"}
-            onClick={() => setFilter(f.key)}
+    <ul data-testid="orders-list" className="flex flex-col md:gap-2">
+      {visible.map((order) => (
+        <li key={order.id} className="px-4 py-2 md:px-0 md:py-0">
+          <RequestCard
+            order={order}
+            role={role}
+            href={`/dashboard/orders/${order.id}`}
+            selected={order.id === selectedId}
+            {...money}
           />
-        ))}
-      </div>
-      {loading ? (
-        <OrdersListSkeleton />
-      ) : error ? (
-        <PaneError
-          title="Couldn't load your orders"
-          onRetry={() => void reload()}
-        />
-      ) : all.length === 0 ? (
-        <EmptyState
-          context="orders"
-          title={role === "designer" ? "No requests yet" : "No orders yet"}
-          line={
-            role === "designer"
-              ? "Publish outfits and customers can request them."
-              : "Request an outfit from a designer to start your first order."
-          }
-          ctaLabel={role === "designer" ? "Create a Post" : "Browse Designers"}
-          onCta={() =>
-            router.push(
-              role === "designer" ? "/dashboard/create" : "/dashboard/explore",
-            )
-          }
-          tonal
-          className="py-24"
-        />
-      ) : visible.length === 0 ? (
-        <p className="px-4 py-12 text-center text-body text-text-2">
-          Nothing here yet.
-        </p>
-      ) : (
-        <ul data-testid="orders-list" className="flex flex-col">
-          {visible.map((order) => (
-            <li key={order.id} className="px-4 py-2">
-              <RequestCard
-                order={order}
-                role={role}
-                href={`/dashboard/orders/${order.id}`}
-                {...money}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function FrameBody({ children }: { children: ReactNode }) {
+  const t = useT();
   const pathname = usePathname();
+  const router = useRouter();
   const { account } = useAuth();
   const designerEnabled = account?.designer.enabled ?? false;
   const [pickedRole, setRole] = useState<OrdersRole>("customer");
@@ -185,7 +131,11 @@ function FrameBody({ children }: { children: ReactNode }) {
     [orders, filter],
   );
   const index = pathname === "/dashboard/orders";
-  const listAlone = index && (loading || Boolean(error) || orders.length === 0);
+  const openId = index
+    ? (visible[0]?.id ?? orders[0]?.id ?? null)
+    : (pathname.split("/")[3] ?? null);
+  // Nothing to list: the state takes the whole body, no pane beside it.
+  const listless = index && !loading && (Boolean(error) || orders.length === 0);
   const openAs = useCallback(
     (next: OrdersRole) => {
       if (designerEnabled) setRole(next);
@@ -203,43 +153,147 @@ function FrameBody({ children }: { children: ReactNode }) {
     }),
     [role, visible, orders, loading, error, openAs],
   );
+  const toProfile = () =>
+    router.push(account ? `/dashboard/${account.username}` : "/dashboard");
+  // The role tabs and filter chips: under the title while there is nothing
+  // to list; otherwise at the top of the list column, so from 880 the open
+  // order's pane title sits level with the list, as Ads and Settings do,
+  // whatever the toolbar holds.
+  const toolbar = (
+    <PageToolbar className={clsx(!listless && "min-[880px]:mt-0")}>
+      {designerEnabled ? (
+        <FeedTabs
+          tabs={ROLE_TABS}
+          value={role}
+          onChange={setRole}
+          label={t("Orders")}
+          className="gap-6 py-1 md:justify-start md:py-0"
+        />
+      ) : null}
+      <div
+        role="group"
+        aria-label={t("Filter orders")}
+        className="flex gap-2 px-4 py-4 md:p-0"
+      >
+        {FILTERS.map((f) => (
+          <Chip
+            key={f.key}
+            label={f.label}
+            kind={filter === f.key ? "selected" : "default"}
+            onClick={() => setFilter(f.key)}
+          />
+        ))}
+      </div>
+    </PageToolbar>
+  );
 
   return (
     <FrameContext.Provider value={value}>
-      {index ? <h1 className="sr-only min-[880px]:hidden">Orders</h1> : null}
-      <div data-testid="orders-frame" className="flex min-h-screen w-full">
+      <AppPage fill={!listless}>
+        {/* On an order's own route under 880 the pane is the page. */}
         <div
           className={clsx(
-            "w-full shrink-0 min-[880px]:block min-[880px]:w-[400px]",
-            index ? "block" : "hidden",
-            listAlone && "min-[880px]:mx-auto",
+            "flex shrink-0 flex-col",
+            !index && "hidden min-[880px]:flex",
           )}
         >
-          <div className="min-[880px]:sticky min-[880px]:top-0 min-[880px]:max-h-screen min-[880px]:overflow-y-auto">
-            <ListPane
-              role={role}
-              setRole={setRole}
-              designerEnabled={designerEnabled}
-              filter={filter}
-              setFilter={setFilter}
-              all={orders}
-              visible={visible}
-              loading={loading}
-              error={error}
-              reload={reload}
-            />
+          <PageHeader
+            title={t("Orders")}
+            phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
+          />
+          <PausedBanner className="mx-4 mb-2 md:mx-0" />
+          {listless ? toolbar : null}
+        </div>
+        {listless ? (
+          <PageState>
+            {error ? (
+              <ErrorState
+                title={t("Couldn't load your orders")}
+                onRetry={() => void reload()}
+              />
+            ) : (
+              <EmptyState
+                context="orders"
+                title={
+                  role === "designer"
+                    ? t("No requests yet")
+                    : t("No orders yet")
+                }
+                line={
+                  role === "designer"
+                    ? t("Publish outfits and customers can request them.")
+                    : t(
+                        "Request an outfit from a designer to start your first order.",
+                      )
+                }
+                ctaLabel={
+                  role === "designer"
+                    ? t("Create a Post")
+                    : t("Browse Designers")
+                }
+                onCta={() =>
+                  router.push(
+                    role === "designer"
+                      ? "/dashboard/create"
+                      : "/dashboard/explore",
+                  )
+                }
+                tonal
+              />
+            )}
+          </PageState>
+        ) : (
+          <div
+            data-testid="orders-frame"
+            className="relative flex min-h-0 w-full flex-1 pb-28 md:pb-0 min-[880px]:mt-6 min-[880px]:gap-8"
+          >
+            <section
+              aria-label={t("Orders")}
+              data-testid="orders-list-pane"
+              className={clsx(
+                // The cards' own 16 px inset bleeds past the content edge,
+                // so their pictures line up with the title and the chips.
+                "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ms-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
+                index ? "block" : "hidden",
+              )}
+            >
+              <div className="md:px-4">{toolbar}</div>
+              <div className="md:mt-6">
+                {loading ? (
+                  <OrdersListSkeleton />
+                ) : (
+                  <OrdersList
+                    role={role}
+                    all={orders}
+                    visible={visible}
+                    selectedId={openId}
+                  />
+                )}
+              </div>
+            </section>
+            <div
+              data-testid="orders-pane-slot"
+              className={clsx(
+                // The pane insets its content 16 px, so its box bleeds that
+                // far past the page edge it touches: under 880 both edges,
+                // from 880 the right one (the list bleeds the left).
+                "min-w-0 flex-1 md:-mx-4 min-[880px]:ms-0 min-[880px]:-me-4",
+                !index
+                  ? "flex"
+                  : !loading && visible.length === 0
+                    ? "hidden"
+                    : "hidden min-[880px]:flex",
+              )}
+            >
+              {index && loading ? (
+                <OrderPaneLoading onBack={() => undefined} />
+              ) : (
+                children
+              )}
+            </div>
           </div>
-        </div>
-        <div
-          className={clsx(
-            "min-w-0 flex-1",
-            index ? "hidden min-[880px]:flex" : "flex",
-            listAlone && "min-[880px]:hidden",
-          )}
-        >
-          {children}
-        </div>
-      </div>
+        )}
+      </AppPage>
     </FrameContext.Provider>
   );
 }

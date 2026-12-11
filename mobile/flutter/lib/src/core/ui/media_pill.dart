@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,10 +28,10 @@ class AppMediaPill extends StatelessWidget {
   final Widget? trailing;
 
   /// Figma variable media/pill, rgba(14, 18, 32, 0.65).
-  static const Color fill = Color(0xA60E1220);
+  static const Color fill = AppFixedColors.mediaPillFill;
 
   /// Figma variable media/rim, rgba(255, 255, 255, 0.2).
-  static const Color rim = Color(0x33FFFFFF);
+  static const Color rim = AppFixedColors.mediaPillRim;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +76,7 @@ class AppMediaPill extends StatelessWidget {
         : tappable;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpaceTokens.s10,
         hasTrailing ? 0 : AppSpaceTokens.s6,
         AppSpaceTokens.s12,

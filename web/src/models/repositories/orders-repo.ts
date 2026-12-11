@@ -8,6 +8,11 @@ import type {
   DeclineReason,
   DeliveryAddress,
   DisputeReason,
+  CustomsItem,
+  ShippingAddress,
+  ShippingGarment,
+  ShippingParcel,
+  ShippingVarianceReport,
   ThreadMessage,
 } from "../entities/order";
 import { pollUntil } from "./upload";
@@ -60,13 +65,36 @@ async function payOnBackend(
 export interface RequestCreate {
   session_id: string;
   notes?: string;
+  fabric?: string;
+  colour?: string;
   budget_cents?: number;
   currency?: string;
   target_date?: string;
+  /** Try On: the fabric and colour picked, when they are the designer's own (R14). */
+  fabric_id?: string;
+  colour_id?: string;
   delivery: DeliveryAddress;
 }
 
+/** The fabrics and colours a look is made in (GET /posts/{id}/try-on). */
+export interface LookOptions {
+  fabrics: string[];
+  colours: string[];
+}
+
 export const ordersRepo = {
+  /** The look's fabric and colour names; empty lists when it names none. */
+  lookOptions: async (postId: string): Promise<LookOptions> => {
+    const look = await apiFetch<{
+      fabrics: { name: string }[];
+      colours: { name: string }[];
+    }>(`/v1/posts/${postId}/try-on`);
+    return {
+      fabrics: look.fabrics?.map((f) => f.name) ?? [],
+      colours: look.colours?.map((c) => c.name) ?? [],
+    };
+  },
+
   /** POST /api/v1/posts/{id}/requests — snapshot frozen server-side. */
   create: (postId: string, input: RequestCreate, idempotencyKey: string) =>
     apiFetch<CommissionRequest>(`/v1/posts/${postId}/requests`, {
@@ -131,6 +159,59 @@ export const ordersRepo = {
         })
       : payOnBackend(id, idempotencyKey),
 
+  /** POST /api/v1/requests/{id}/shipping/quotes — live rates in the order's currency. */
+  shippingQuotes: (id: string) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/quotes`, {
+      method: "POST",
+    }),
+
+  /** POST /api/v1/requests/{id}/shipping/select — pay then adds this rate. */
+  selectShipping: (id: string, rateId: string) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/select`, {
+      method: "POST",
+      json: { rate_id: rateId },
+    }),
+
+  /** PUT /api/v1/requests/{id}/delivery — until payment starts; drops the quote. */
+  updateDelivery: (id: string, delivery: DeliveryAddress) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/delivery`, {
+      method: "PUT",
+      json: delivery,
+    }),
+
+  /** GET /api/v1/staff/shipping-variance — staff reporting of label cost against shipping paid. */
+  shippingVariance: () =>
+    apiFetch<ShippingVarianceReport>("/v1/staff/shipping-variance"),
+
+  /** GET /api/v1/shipping/garments — the garment types and the HS code of each fibre. */
+  shippingGarments: () =>
+    apiFetch<{ items: ShippingGarment[] }>("/v1/shipping/garments").then(
+      (r) => r.items,
+    ),
+
+  /** PUT /api/v1/requests/{id}/shipping/parcel — designer: the parcel as weighed. */
+  setShippingParcel: (id: string, parcel: ShippingParcel) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/parcel`, {
+      method: "PUT",
+      json: parcel,
+    }),
+
+  /** PUT /api/v1/requests/{id}/shipping/customs — designer: HS code, contents and declared value. */
+  setShippingCustoms: (id: string, items: CustomsItem[]) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/customs`, {
+      method: "PUT",
+      json: { items },
+    }),
+
+  /** GET/PUT /api/v1/me/ship-from — the designer's pickup address. */
+  shipFrom: () =>
+    apiFetch<{ ship_from: ShippingAddress | null }>("/v1/me/ship-from"),
+  setShipFrom: (address: ShippingAddress) =>
+    apiFetch<{ ship_from: ShippingAddress }>("/v1/me/ship-from", {
+      method: "PUT",
+      json: address,
+    }),
+
   /** POST /api/v1/requests/{id}/confirm-delivery — releases payout (−10% fee). */
   confirmDelivery: (id: string) =>
     apiFetch<CommissionRequest>(`/v1/requests/${id}/confirm-delivery`, {
@@ -144,14 +225,28 @@ export const ordersRepo = {
       json: { reason, detail },
     }),
 
-  /** GET/POST /api/v1/requests/{id}/messages (≤1000 chars, optional image). */
+  /** GET/POST /api/v1/requests/{id}/messages (≤1000 chars, up to ten photos, optional reply). */
   messages: (id: string, cursor?: string) =>
     apiFetch<Page<ThreadMessage>>(
       `/v1/requests/${id}/messages${cursor ? `?cursor=${cursor}` : ""}`,
     ),
-  sendMessage: (id: string, body: string, imageUrl?: string) =>
+  sendMessage: (
+    id: string,
+    input: {
+      body: string;
+      imageUrl?: string;
+      /** Up to ten uploaded photos, in order. */
+      mediaIds?: string[];
+      replyToId?: string;
+    },
+  ) =>
     apiFetch<ThreadMessage>(`/v1/requests/${id}/messages`, {
       method: "POST",
-      json: { body, image_url: imageUrl ?? null },
+      json: {
+        body: input.body,
+        image_url: input.imageUrl ?? null,
+        ...(input.mediaIds?.length ? { media_ids: input.mediaIds } : {}),
+        ...(input.replyToId ? { reply_to_id: input.replyToId } : {}),
+      },
     }),
 };

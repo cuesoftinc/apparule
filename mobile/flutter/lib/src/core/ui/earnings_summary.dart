@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/stat.dart';
@@ -5,8 +6,8 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// EarningsSummary — two surface cards, Available (released balance) and
-/// In Escrow (held), each a Figma `Stat` (label over a Measure figure) with
-/// tabular figures.
+/// Pending (held until the shopper receives the order), each a Figma `Stat`
+/// (label over a Measure figure) with tabular figures.
 class EarningsSummary extends StatelessWidget {
   const EarningsSummary({
     required this.balanceCents,
@@ -49,8 +50,8 @@ class EarningsSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
-        Expanded(child: card('Available', balanceCents)),
-        Expanded(child: card('In Escrow', pendingCents)),
+        Expanded(child: card(context.l10n.uiAEarningsAvailable, balanceCents)),
+        Expanded(child: card(context.l10n.uiAEarningsPending, pendingCents)),
       ],
     );
   }

@@ -3,9 +3,12 @@
 // Small shared parts of the Messages screens: a round photo with initials
 // fallback at any size, the 8 px unread dot, the round icon control, and the
 // time labels of rows and day dividers.
+import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
 import Image from "next/image";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { pickLocale } from "@/i18n/active";
+import { tNow } from "@/i18n/marker";
 
 /** The Figma Avatar: hairline border, photo cropped to a circle. */
 export function Face({
@@ -81,19 +84,15 @@ export function RoundButton({
   children: ReactNode;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label">) {
   return (
-    <button
+    <IconButton
+      size="md"
       type="button"
       aria-label={label}
-      className={clsx(
-        "grid size-11 shrink-0 place-items-center rounded-pill text-text",
-        "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-        "enabled:hover:bg-hover enabled:active:bg-pressed disabled:opacity-40",
-        className,
-      )}
+      className={clsx("shrink-0", "  disabled:opacity-40", className)}
       {...rest}
     >
       {children}
-    </button>
+    </IconButton>
   );
 }
 
@@ -110,7 +109,7 @@ export function formatInboxAge(iso: string, now: Date = new Date()): string {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d`;
   if (days < 30) return `${Math.floor(days / 7)}w`;
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString(pickLocale("en-GB"), {
     day: "numeric",
     month: "short",
   });
@@ -121,10 +120,13 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 /** The day a message belongs to, as the date divider reads it. */
 export function dayLabel(iso: string, now: Date = new Date()): string {
   const at = new Date(iso);
-  if (dayKey(at) === dayKey(now)) return "Today";
+  if (dayKey(at) === dayKey(now)) return tNow("Today");
   const yesterday = new Date(now.getTime() - 24 * 60 * MINUTE);
-  if (dayKey(at) === dayKey(yesterday)) return "Yesterday";
-  return at.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (dayKey(at) === dayKey(yesterday)) return tNow("Yesterday");
+  return at.toLocaleDateString(pickLocale("en-GB"), {
+    day: "numeric",
+    month: "short",
+  });
 }
 
 export { dayKey };

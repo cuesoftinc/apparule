@@ -7,7 +7,8 @@ import 'package:dio/dio.dart';
 /// The real designer-money repository over the API:
 ///
 ///   `POST /designer-profile` · `GET /designer/earnings` ·
-///   `GET|POST /designer/payout-account` · `POST /designer/payout-account/resolve`
+///   `GET|POST /designer/payout-account` · `POST /designer/payout-account/resolve` ·
+///   `POST /designer/payout-account/connect`
 ///
 /// The viewer's designer state and names come from `GET /me`. Verification is
 /// asynchronous server-side (the account reads `pending` until commerce
@@ -49,6 +50,10 @@ class EarningsRepositoryApi implements EarningsRepository {
       displayName: me['display_name'] as String?,
       payoutAccount: account,
       payoutsAvailable: payoutsAvailable,
+      pausedAt: switch (designer['paused_at']) {
+        final String at => DateTime.parse(at),
+        _ => null,
+      },
     );
   }
 
@@ -107,6 +112,11 @@ class EarningsRepositoryApi implements EarningsRepository {
     return PayoutBanks(
       country: country.isEmpty ? null : country,
       available: json['available'] == true,
+      route: switch (json['route']) {
+        'stripe' => PayoutRoute.stripe,
+        'none' => PayoutRoute.none,
+        _ => PayoutRoute.paystack,
+      },
       banks: <BankOption>[
         for (final bank
             in (json['items'] as List<dynamic>? ?? <dynamic>[])
@@ -118,6 +128,45 @@ class EarningsRepositoryApi implements EarningsRepository {
             BankOption(code: code, name: name),
       ],
     );
+  }
+
+  @override
+  Future<ConnectStatus> connectStatus() async {
+    final json = (await _dio.get<Map<String, dynamic>>(_payoutPath)).data!;
+    final connect = json['connect'];
+    if (connect is! Map<String, dynamic>) {
+      return const ConnectStatus(state: ConnectState.none);
+    }
+    return ConnectStatus(
+      state: switch (connect['state']) {
+        'pending' => ConnectState.pending,
+        'needs_info' => ConnectState.needsInfo,
+        'active' => ConnectState.active,
+        _ => ConnectState.none,
+      },
+      due: <String>[
+        for (final item in connect['due'] as List<dynamic>? ?? <dynamic>[])
+          if (item is String) item,
+      ],
+    );
+  }
+
+  @override
+  Future<Uri> startConnectOnboarding() async {
+    final json = (await _dio.post<Map<String, dynamic>>(
+      '$_payoutPath/connect',
+      data: <String, Object?>{},
+    )).data!;
+    return Uri.parse(json['url'] as String);
+  }
+
+  @override
+  Future<Uri> connectDashboardLink() async {
+    final json = (await _dio.post<Map<String, dynamic>>(
+      '$_payoutPath/connect/dashboard',
+      data: <String, Object?>{},
+    )).data!;
+    return Uri.parse(json['url'] as String);
   }
 
   /// Polls the payout account until it leaves `pending` or carries a
@@ -225,6 +274,7 @@ class EarningsRepositoryApi implements EarningsRepository {
     return Earnings(
       availableCents: (json['balance_cents'] as num).toInt(),
       pendingCents: (json['pending_cents'] as num).toInt(),
+      frozenCents: (json['frozen_cents'] as num?)?.toInt() ?? 0,
       currency: json['currency'] as String? ?? '',
       transactions: <EarningsEntry>[
         for (final entry
@@ -235,6 +285,8 @@ class EarningsRepositoryApi implements EarningsRepository {
             kind: switch (entry['kind'] as String) {
               'payout' => EarningsEntryKind.payout,
               'escrow_held' => EarningsEntryKind.escrowHeld,
+              'escrow_frozen' => EarningsEntryKind.escrowFrozen,
+              'refund' => EarningsEntryKind.refund,
               _ => EarningsEntryKind.feeLine,
             },
             amountCents: (entry['amount_cents'] as num).toInt(),
@@ -242,7 +294,13 @@ class EarningsRepositoryApi implements EarningsRepository {
             orderNumber: entry['order_number'] as String?,
             providerRef: entry['provider_ref'] as String?,
             createdAt: DateTime.parse(entry['created_at'] as String),
-            held: entry['kind'] == 'escrow_held',
+            held:
+                entry['kind'] == 'escrow_held' ||
+                entry['kind'] == 'escrow_frozen',
+            releaseAt: switch (entry['release_at']) {
+              final String at => DateTime.parse(at),
+              _ => null,
+            },
           ),
       ],
     );

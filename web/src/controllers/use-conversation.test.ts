@@ -16,6 +16,8 @@ const repo = vi.hoisted(() => ({
   patch: vi.fn(),
   addMembers: vi.fn(),
   removeMember: vi.fn(),
+  react: vi.fn(),
+  unreact: vi.fn(),
 }));
 vi.mock("@/models/repositories/messages-repo", () => ({ messagesRepo: repo }));
 
@@ -175,13 +177,35 @@ describe("useConversation", () => {
     });
   });
 
-  it("a reaction toggles", async () => {
+  it("a reaction is saved, and the same one again takes it back", async () => {
+    repo.react.mockResolvedValue(undefined);
+    repo.unreact.mockResolvedValue(undefined);
     const { result } = mount();
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.react("1", "🔥"));
     expect(result.current.reactions).toEqual({ "1": "🔥" });
+    expect(repo.react).toHaveBeenCalledWith(expect.any(String), "1", "🔥");
     act(() => result.current.react("1", "🔥"));
     expect(result.current.reactions).toEqual({});
+    expect(repo.unreact).toHaveBeenCalledWith(expect.any(String), "1");
+  });
+
+  it("a refused reaction is put back", async () => {
+    repo.react.mockRejectedValue(new Error("down"));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.react("1", "🔥"));
+    await waitFor(() => expect(result.current.reactions).toEqual({}));
+  });
+
+  it("reads the viewer's saved reactions off the messages", async () => {
+    repo.messages.mockResolvedValue({
+      items: [{ ...m("1", "nneka", "hello"), my_reaction: "❤️" }],
+      next_cursor: null,
+    });
+    const { result } = mount();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.reactions).toEqual({ "1": "❤️" });
   });
 
   it("accept stores the conversation without the request", async () => {

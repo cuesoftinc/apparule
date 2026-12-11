@@ -8,6 +8,10 @@ enum StoreDefine {
   /// The release cannot work without it.
   required,
 
+  /// The release works without it; a store build sets it when the service
+  /// exists (Datadog RUM stays off without both of its defines).
+  optional,
+
   /// A dev-phone switch (fakes, sample data, state pictures); never in a
   /// store build.
   refused,
@@ -19,6 +23,13 @@ const Map<String, StoreDefine> appDefines = <String, StoreDefine>{
   'API_URL': StoreDefine.required,
   'APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER': StoreDefine.required,
   'CAPTURE_PHOTOS': StoreDefine.refused,
+  'DD_APPLICATION_ID': StoreDefine.optional,
+  'DD_CLIENT_TOKEN': StoreDefine.optional,
+  'FIREBASE_API_KEY': StoreDefine.optional,
+  'FIREBASE_APP_ID_ANDROID': StoreDefine.optional,
+  'FIREBASE_APP_ID_IOS': StoreDefine.optional,
+  'FIREBASE_MESSAGING_SENDER_ID': StoreDefine.optional,
+  'FIREBASE_PROJECT_ID': StoreDefine.optional,
   'HIDE_SIGN_IN_PROVIDERS': StoreDefine.refused,
   'SAMPLE_DISCOVER': StoreDefine.refused,
   'SAMPLE_MESSAGES': StoreDefine.refused,
@@ -30,8 +41,8 @@ const Map<String, StoreDefine> appDefines = <String, StoreDefine>{
   'SOCIAL_FAKE': StoreDefine.refused,
 };
 
-/// The only live backend (staging) until the commercial site exists.
-const String storeApiUrl = 'https://apparule.cuesoft.io';
+/// The production API every store build talks to.
+const String storeApiUrl = 'https://api.apparule.com';
 
 /// The Google Cloud project the Play Console links `io.cuesoft.apparule` to.
 const String storePlayIntegrityProject = '761227574628';
@@ -46,7 +57,10 @@ List<String> prodEnvViolations(
   for (final entry in env.entries) {
     final kind = appDefines[entry.key];
     if (kind == null) {
-      problems.add('${entry.key} is not a define the app reads');
+      problems.add(
+        '${entry.key} is not on the store allowlist '
+        '(the defines the app reads)',
+      );
     } else if (kind == StoreDefine.refused) {
       problems.add('${entry.key} is a dev-phone switch, not for a store build');
     } else if (entry.value is! String || (entry.value! as String).isEmpty) {

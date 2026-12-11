@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -64,8 +63,7 @@ func (s *Services) admitSignIn(ctx context.Context, accountID string) error {
 	}
 	slog.InfoContext(ctx, "account deletion cancelled by sign-in", "account", accountID)
 	if email != "" && s.Mailer != nil {
-		if err := s.Mailer.Send(ctx, mail.Message{To: email, Subject: "Your Apparule account deletion was cancelled",
-			Text: deletionCancelledText + " If this was not you, secure the account you sign in with."}); err != nil {
+		if err := s.Mailer.Send(ctx, mail.DeletionCancelled(email, deletionCancelledText)); err != nil {
 			slog.WarnContext(ctx, "deletion cancelled notice not emailed", "error", err)
 		}
 	}
@@ -291,12 +289,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	}
 	minutes := int(a.EmailCodeTTL / time.Minute)
 	started := time.Now()
-	sendErr := s.Mailer.Send(ctx, mail.Message{
-		To:      email,
-		Subject: "Your Apparule sign-in code",
-		Text: fmt.Sprintf("Your Apparule sign-in code is %s. It expires in %d minutes and works once. "+
-			"If you did not ask for it, you can ignore this email.", code, minutes),
-	})
+	sendErr := s.Mailer.Send(ctx, mail.SignInCode(email, code, minutes))
 	if sendErr == nil && !mail.Reserved(email) { // a reserved address is never sent to, so it is not a send's timing
 		s.pace.observe(time.Since(started))
 	}

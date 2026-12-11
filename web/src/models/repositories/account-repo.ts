@@ -37,6 +37,8 @@ const NOTIFICATION_DEFAULTS: NotificationPrefs = {
   ads_and_offers: false,
 };
 const PRIVACY_DEFAULTS: PrivacyPrefs = {
+  ai_processing: true,
+  nearby_recommendations: true,
   model_training: false,
   share_links: false,
 };

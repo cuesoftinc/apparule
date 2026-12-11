@@ -1,17 +1,19 @@
 import clsx from "clsx";
-import { HOW_PHONES, SECTION_COPY, STEPS } from "./landing-content";
+import { HOW_PHONES } from "./landing-clips";
+import { SECTION_COPY, STEPS } from "./landing-content";
 import type { CSSProperties } from "react";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
 import { FeatureCard, Section, SectionHeader } from "./parts";
 
 // Five equal step cards on one grid: five tracks from lg; on tablets six
-// tracks, three cards then two centred; one column on phones. Three phones
-// of the app (capture, check, request) sit under the steps.
+// tracks, three cards then two centred; one column on phones. The five
+// screens of the steps, each playing its recording in a phone, sit under the
+// cards in step order: five across from lg, three then two centred below.
 export function HowItWorks() {
   const copy = SECTION_COPY.how;
   return (
-    <Section id="how-it-works" tone="ground" labelledBy="how-heading">
+    <Section id="how-it-works" tone="ground" screen labelledBy="how-heading">
       <div className="flex flex-col gap-10">
         <SectionHeader {...copy} titleId="how-heading" />
         <ol
@@ -42,20 +44,25 @@ export function HowItWorks() {
         </ol>
         <ul
           data-grid="strip"
-          className="m-0 mx-auto flex w-full max-w-[830px] list-none justify-center gap-[13px] p-0 min-[744px]:gap-8 lg:gap-[49px]"
+          className="m-0 mx-auto flex w-full max-w-[1200px] list-none flex-wrap justify-center gap-x-[13px] gap-y-6 p-0 min-[744px]:gap-x-8 lg:flex-nowrap lg:gap-x-4"
         >
-          {HOW_PHONES.map((phone, index) => (
+          {HOW_PHONES.map((clip, index) => (
             <Reveal
               as="li"
-              key={phone.screen}
+              key={clip.alt}
               from="fan"
-              style={{ "--ln-fr": `${(index - 1) * 6}deg` } as CSSProperties}
-              className="min-w-0 flex-1"
+              plain={false}
+              style={
+                {
+                  "--ln-fr": `${(index - (HOW_PHONES.length - 1) / 2) * 5}deg`,
+                } as CSSProperties
+              }
+              className="w-[calc((100%-26px)/3)] min-w-0 min-[744px]:w-[calc((100%-64px)/3)] lg:w-auto lg:flex-1"
             >
               <LivePhone
-                {...phone}
+                clip={clip}
                 index={index}
-                sizes="(min-width: 1024px) 244px, (min-width: 744px) 200px, 112px"
+                sizes="(min-width: 1024px) 179px, (min-width: 744px) 205px, 112px"
               />
             </Reveal>
           ))}

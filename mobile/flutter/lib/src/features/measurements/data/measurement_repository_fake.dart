@@ -6,6 +6,7 @@ import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/capture_qc.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/data/capture_sample_catalog_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -132,6 +133,7 @@ class MeasurementRepositoryFake
       method: json['method'] as String,
       status: SessionStatus.fromWireName(json['status'] as String),
       inputHeightCm: (json['input_height_cm'] as num?)?.toDouble(),
+      inputWeightKg: (json['input_weight_kg'] as num?)?.toDouble(),
       createdAt: _now().subtract(Duration(days: daysAgo)),
       measurements: <Measurement>[
         for (final row in json['measurements'] as List<dynamic>)
@@ -149,7 +151,10 @@ class MeasurementRepositoryFake
   Future<CaptureSampleCatalog> _ensureCatalog() async {
     if (_catalog case final catalog?) return catalog;
     try {
-      return _catalog = await CaptureSampleCatalog.load(bundle: _bundle);
+      return _catalog = await CaptureSampleCatalog.load(
+        asset: captureSamplesAsset,
+        bundle: _bundle,
+      );
       // Missing-asset FlutterError, as in _ensureVault: no dev seed in
       // the bundle (prod flavor) → every capture evaluates as the
       // passing defaults.
@@ -185,6 +190,7 @@ class MeasurementRepositoryFake
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) async {
@@ -227,6 +233,8 @@ class MeasurementRepositoryFake
       method: 'mediapipe_2d_v2',
       status: SessionStatus.pendingSave,
       inputHeightCm: userHeightCm,
+      inputWeightKg: userWeightKg,
+      heightSuspectFlag: catalog.heightSuspectFor(front.sampleId),
       createdAt: _now(),
       measurements: <Measurement>[
         for (final (:name, :cm, :confidence) in kScanResultsCm[template]!)

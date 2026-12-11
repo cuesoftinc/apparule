@@ -1,9 +1,11 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Comment Row` Surface axis (500:3280): Feed sits on the page
@@ -29,9 +31,9 @@ class CommentRow extends StatelessWidget {
     this.surface = CommentSurface.feed,
     this.likeCount,
     this.liked = false,
-    this.authorLabel = 'Author',
-    this.replyLabel = 'Reply',
-    this.replyText = 'Reply',
+    this.authorLabel,
+    this.replyLabel,
+    this.replyText,
     this.profileLabel,
     this.ring = StoryRingKind.seen,
     this.onLike,
@@ -53,11 +55,11 @@ class CommentRow extends StatelessWidget {
   final CommentSurface surface;
   final String? likeCount;
   final bool liked;
-  final String authorLabel;
-  final String replyLabel;
+  final String? authorLabel;
+  final String? replyLabel;
 
   /// The visible Reply word; [replyLabel] is its accessible name.
-  final String replyText;
+  final String? replyText;
 
   /// Accessible name of the avatar; "View name profile" when null.
   final String? profileLabel;
@@ -83,7 +85,7 @@ class CommentRow extends StatelessWidget {
       behavior: HitTestBehavior.translucent,
       onLongPress: onLongPress,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
+        padding: EdgeInsetsDirectional.fromSTEB(
           reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
           AppSpaceTokens.s4,
           AppSpaceTokens.s4,
@@ -98,7 +100,7 @@ class CommentRow extends StatelessWidget {
               kind: ring,
               size: StoryRingSize.s,
               onPressed: onAuthor,
-              semanticLabel: profileLabel ?? 'View $name profile',
+              semanticLabel: profileLabel ?? context.l10n.feedViewProfile(name),
             ),
             const SizedBox(width: AppSpaceTokens.s8),
             Expanded(
@@ -114,7 +116,7 @@ class CommentRow extends StatelessWidget {
                           Flexible(
                             child: AuthorNameTap(
                               onPressed: onAuthor,
-                              child: Text(
+                              child: UserText(
                                 name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -133,7 +135,7 @@ class CommentRow extends StatelessWidget {
                             Container(
                               height: 20,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: AppSpaceTokens.s8,
                               ),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
@@ -145,7 +147,7 @@ class CommentRow extends StatelessWidget {
                                 ),
                               ),
                               child: Text(
-                                authorLabel,
+                                authorLabel ?? context.l10n.commentsAuthorTag,
                                 style: type.label.copyWith(
                                   color: reels
                                       ? AppColors.light.textPrimary
@@ -158,6 +160,7 @@ class CommentRow extends StatelessWidget {
                       ),
                     ),
                     Text.rich(
+                      textDirection: contentDirection(text),
                       _withMention(
                         text,
                         type.body.copyWith(color: textInk),
@@ -167,15 +170,15 @@ class CommentRow extends StatelessWidget {
                     AppTapArea(
                       onPressed: onReply,
                       radius: BorderRadius.circular(context.appRadii.sm),
-                      semanticLabel: replyLabel,
+                      semanticLabel: replyLabel ?? context.l10n.commentsReply,
                       builder: (context, state) => Container(
                         constraints: const BoxConstraints(
                           minWidth: 44,
                           minHeight: 44,
                         ),
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: Text(
-                          replyText,
+                          replyText ?? context.l10n.commentsReply,
                           style: type.label.copyWith(color: soft),
                         ),
                       ),
@@ -190,7 +193,9 @@ class CommentRow extends StatelessWidget {
               active: liked,
               count: likeCount,
               onPressed: onLike,
-              semanticLabel: liked ? 'Unlike comment' : 'Like comment',
+              semanticLabel: liked
+                  ? context.l10n.commentsUnlikeLabel
+                  : context.l10n.commentsLikeLabel,
             ),
           ],
         ),

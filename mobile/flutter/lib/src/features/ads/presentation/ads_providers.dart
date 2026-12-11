@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -48,17 +49,31 @@ final FutureProviderFamily<RateCard, String?> adsRateCardProvider =
           ref.watch(adsRepositoryProvider).rateCard(currency: currency),
     );
 
-/// The line under an advertiser's name on Ad Why ("Lagos · 12.4k
-/// followers"): the city and the follower count of the advertiser's profile;
-/// null when the profile has neither.
-final FutureProviderFamily<String?, String> adAdvertiserLineProvider =
-    FutureProvider.autoDispose.family<String?, String>((ref, username) async {
+/// What the line under an advertiser's name on Ad Why is made of: the city
+/// and the follower count of the advertiser's profile.
+typedef AdAdvertiserLine = ({String locality, int followers});
+
+/// The advertiser's profile facts for the line under their name on Ad Why
+/// ("Lagos · 12.4k followers").
+final FutureProviderFamily<AdAdvertiserLine, String> adAdvertiserLineProvider =
+    FutureProvider.autoDispose.family<AdAdvertiserLine, String>((
+      ref,
+      username,
+    ) async {
       final profile = await ref
           .watch(postRepositoryProvider)
           .publicProfile(username);
-      return <String>[
-        if ((profile.locality ?? '').isNotEmpty) profile.locality!,
-        if (profile.followersCount > 0)
-          '${formatCount(profile.followersCount)} followers',
-      ].join(' · ');
+      return (
+        locality: profile.locality ?? '',
+        followers: profile.followersCount,
+      );
     });
+
+/// The Ad Why line: the city and the follower count; empty when the profile
+/// has neither.
+String adAdvertiserLineText(AppLocalizations l10n, AdAdvertiserLine line) =>
+    <String>[
+      if (line.locality.isNotEmpty) line.locality,
+      if (line.followers > 0)
+        l10n.adsFollowersCount(formatCount(line.followers)),
+    ].join(' · ');

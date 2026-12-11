@@ -574,3 +574,43 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
     scale: 1.045;
   }
 }
+
+/* ======================= the phones: float, tilt, shake ==================== */
+.landing .ln-live {
+  position: relative;
+}
+.landing[data-scrolling="fast"] .ln-live {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing[data-motion="on"] .ln-live[data-live] {
+    animation: lp-float 6.4s ease-in-out infinite alternate;
+    animation-delay: calc(var(--lp-i, 0) * -2.2s);
+  }
+  .landing[data-motion="on"] .ln-live[data-live="off"] {
+    animation-play-state: paused;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .landing[data-motion="on"] .ln-live {
+    transition:
+      transform 800ms var(--ln-spring),
+      scale 640ms var(--ln-spring);
+  }
+  .landing[data-motion="on"] .ln-live[data-tilting] {
+    transform: perspective(1000px) rotateX(var(--ln-rx, 0deg))
+      rotateY(var(--ln-ry, 0deg));
+    scale: 1.04;
+    will-change: transform;
+    transition-duration: 160ms, 320ms;
+    transition-timing-function: ease-out;
+  }
+}
+@keyframes lp-float {
+  from {
+    translate: 0 -3px;
+  }
+  to {
+    translate: 0 4px;
+  }
+}

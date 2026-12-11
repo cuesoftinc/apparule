@@ -5,6 +5,7 @@
 // its own so a failed tab shows its own error under a header that already
 // drew), the follow morph (MI-7, optimistic) and the followers/following
 // lists of the dialog.
+import { shopRepo } from "@/models/repositories/shop-repo";
 import { useCallback, useEffect, useState } from "react";
 import type {
   Post,
@@ -18,6 +19,7 @@ import { ApiError } from "@/lib/api";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import { useOnBlockChange } from "./block-events";
+import { useOnPostDeleted } from "./post-events";
 
 export type ProfileLoadError = "not_found" | "failed";
 
@@ -112,6 +114,13 @@ export function usePublicProfile(username: string) {
   // The post-block step: a blocked profile reads as unavailable.
   useOnBlockChange(() => setAttempt((n) => n + 1));
 
+  // A deleted look leaves the grids and the post count of the header.
+  useOnPostDeleted((postId) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    setSaved((prev) => prev.filter((p) => p.id !== postId));
+    setAttempt((n) => n + 1);
+  });
+
   /** Re-read the header counts without a loading state (after a list follow). */
   const refresh = useCallback(async () => {
     try {
@@ -190,8 +199,8 @@ export type ProfileTilesState =
   | { status: "ready"; tiles: ProfileTileData[] };
 
 /**
- * The Reels, Reposts and Tagged tabs. Nothing tags an account yet (no
- * endpoint), so Tagged is always the empty list.
+ * The Reels, Reposts, Tagged and Shop tabs. Tagged lists the looks the
+ * account is tagged in; like the phone app it keeps the posts, not Reels.
  */
 export function useProfileTiles(
   username: string,
@@ -208,6 +217,7 @@ export function useProfileTiles(
   // A block or unblock re-reads the tab: the server drops the blocked pair's
   // Reels and reposted looks.
   useOnBlockChange(() => setAttempt((n) => n + 1));
+  useOnPostDeleted(() => setAttempt((n) => n + 1));
 
   useEffect(() => {
     if (!wanted) return;
@@ -225,7 +235,23 @@ export function useProfileTiles(
                   isReel(item) ? reelTile(item, true) : postTile(item, true),
                 ),
               )
-          : Promise.resolve([]);
+          : tab === "shop"
+            ? shopRepo.get(username).then((shop) =>
+                shop.items.map((item): ProfileTileData => ({
+                  id: item.id,
+                  kind: "post",
+                  src: item.image_url,
+                  alt: item.name,
+                  href: item.url,
+                })),
+              )
+            : profilesRepo
+                .tagged(username)
+                .then((page) =>
+                  page.items
+                    .filter((item) => !isReel(item))
+                    .map((item) => postTile(item as Post)),
+                );
     load.then(
       (tiles) => {
         if (!cancelled) setSettled({ key, tiles });
@@ -314,4 +340,24 @@ export function useFollowList(
   }, []);
 
   return { rows, loading, failed, retry, toggleFollow };
+}
+
+/** Whether a designer has a Cueprise store connected (the Shop tab shows). */
+export function useHasShop(username: string): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    shopRepo.get(username).then(
+      (shop) => {
+        if (!cancelled) setHas(shop.connected);
+      },
+      () => {
+        if (!cancelled) setHas(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [username]);
+  return has;
 }

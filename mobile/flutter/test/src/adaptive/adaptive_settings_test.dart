@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -19,9 +20,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
-/// Settings on the iPad frames: the column in portrait, the two panes in
-/// landscape with no line between them, the open row tinted, and every tap,
-/// scroll, drag, fling and swipe.
+/// Settings on the iPad frames: one page across the region beside the rail
+/// in portrait, the two panes in landscape with no line between them, the
+/// open row tinted, and every tap, scroll, drag, fling and swipe.
 class _FailingProfile implements ProfileRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('offline');
@@ -84,7 +85,9 @@ void main() {
           expect(tester.getRect(find.text('Your Data')).left, closeTo(516, 1));
           expect(find.bySemanticsLabel('Back'), findsOneWidget);
         } else {
-          expect(title.dx, closeTo(width / 2, 2));
+          // C84: the page fills the region beside the rail.
+          const region = AdaptiveMetrics.railClearIos;
+          expect(title.dx, closeTo(region + (width - region) / 2, 2));
           expect(find.byType(AccountDataScreen), findsNothing);
         }
         expect(tester.takeException(), isNull);

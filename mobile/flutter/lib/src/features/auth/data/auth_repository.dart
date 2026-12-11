@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/session_ended.dart';
 import 'package:apparule/src/features/auth/domain/auth_session.dart';
 import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -37,6 +38,13 @@ abstract class AuthRepository {
   /// Redeems the emailed [code] for a session. Throws `AuthException`
   /// (`codeInvalid`, `userDisabled`, `rateLimited`, ...).
   Future<AuthSession> verifyEmailCode(String email, String code);
+
+  /// Texts a six-digit code to [phone] (E.164); the API answers the same
+  /// for any number. Throws `AuthException` like [requestEmailCode].
+  Future<EmailCodeSent> requestPhoneCode(String phone);
+
+  /// Redeems the texted [code] for a session.
+  Future<AuthSession> verifyPhoneCode(String phone, String code);
 
   /// SDK sign-out + purge of locally persisted tokens (flows/auth.md §2).
   Future<void> signOut();
@@ -80,6 +88,12 @@ Stream<AuthSession?> authSession(Ref ref) {
     }
   }
 
+  // The API ended the session (401): the token is already cleared, so the
+  // app reads as signed out and the router returns to sign-in.
+  ref.listen(sessionEndedProvider, (previous, next) {
+    sawChange = true;
+    if (!controller.isClosed) controller.add(null);
+  });
   unawaited(restore());
   ref.onDispose(() {
     unawaited(subscription.cancel());

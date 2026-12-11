@@ -8,10 +8,10 @@
   "additionalProperties": false,
   "properties": {
     "provider_event_id": { "$ref": "defs.schema.json#/$defs/id", "description": "The provider_event row id." },
-    "provider": { "enum": ["paystack", "stripe"], "description": "stripe is L22's (C37); ad charges in a Stripe-only currency wait for it." },
+    "provider": { "enum": ["paystack", "stripe"], "description": "stripe: Checkout charges in the currencies Paystack does not take (C37) and Connect transfer events (R39)." },
     "event": { "type": "string", "minLength": 1, "description": "Paystack's event name, e.g. charge.success, transfer.success, transfer.failed, refund.processed." },
     "received_at": { "type": "string", "format": "date-time" },
-    "payload": { "type": "object", "description": "Paystack's `data` object cut to the fields money reads, {id, status, reference, amount, currency, domain, transfer_code}, with nothing that names the payer (repository.ProviderEventFields); for a Stripe charge, the paid Checkout Session as {id, status, reference, amount, currency, domain, provider_ref}." },
+    "payload": { "type": "object", "description": "Paystack's `data` object cut to the fields money reads, {id, status, reference, amount, currency, domain, transfer_code}, with nothing that names the payer (repository.ProviderEventFields); for a Stripe charge, the paid Checkout Session as {id, status, reference, amount, currency, domain, provider_ref}; for a Stripe transfer event (transfer.created, transfer.updated, transfer.reversed) {id, reference (the po_ payout reference), transfer_code (the transfer id), amount, currency, status pending or reversed}." },
     "ad_charge": {
       "type": ["object", "null"],
       "description": "The ad charge whose adc_ reference matches payload.reference, or null. Set instead of `order` for an ad: commerce settles it only against the amount and currency the checkout was started with.",
@@ -47,7 +47,9 @@
         "request_id": { "$ref": "defs.schema.json#/$defs/id" },
         "status": { "$ref": "defs.schema.json#/$defs/order_status" },
         "quote": { "$ref": "defs.schema.json#/$defs/money" },
-        "payment": { "$ref": "defs.schema.json#/$defs/money", "description": "The amount the checkout for this reference was started with; a charge settles only against it." },
+        "payment": { "$ref": "defs.schema.json#/$defs/money", "description": "The amount the checkout for this reference was started with, shipping included; a charge settles only against it." },
+        "insurance": { "$ref": "defs.schema.json#/$defs/money_any", "description": "The insurance inside shipping (R58)." },
+        "shipping": { "$ref": "defs.schema.json#/$defs/money", "description": "The shipping inside payment (R48); the platform fee is a share of payment minus shipping." },
         "reference": { "type": "string", "description": "The order's current checkout reference; lets commerce reject an event from a superseded checkout." },
         "provider_ref": { "type": "string", "description": "Paystack transaction ID already stored on a paid order, used to ignore its late duplicate webhook." }
       }

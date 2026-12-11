@@ -134,6 +134,7 @@ func (s *Services) liveOut(ctx context.Context, p *Principal, rows ...*repositor
 		}
 		out[i] = l
 	}
+	s.decorateScale(ctx, p, out)
 	return out
 }
 
@@ -240,11 +241,19 @@ type liveRequest struct {
 	Reason       string `json:"reason,omitempty"`
 }
 
+// hostKey is the id the provider knows the host by: the designer, or the organiser's account.
+func hostKey(row *repository.LiveRow) string {
+	if row.HostDesignerID != "" {
+		return row.HostDesignerID
+	}
+	return row.HostAccountID
+}
+
 // askProvider queues a live.requested for api/media in the caller's transaction.
 func askProvider(ctx context.Context, tx pgx.Tx, row *repository.LiveRow, action, reason, requestID string) error {
 	req := liveRequest{StreamID: row.ID, Action: action, Reason: reason}
 	if action == "create" {
-		req.HostID, req.MaxSeconds, req.IdleEndSecs, req.FrameSeconds = row.HostDesignerID, liveMaxSeconds, liveIdleSeconds, liveFrameSeconds
+		req.HostID, req.MaxSeconds, req.IdleEndSecs, req.FrameSeconds = hostKey(row), liveMaxSeconds, liveIdleSeconds, liveFrameSeconds
 	}
 	return repository.EnqueueRequest(ctx, tx, kafka.EventLiveRequested, row.ID, requestID, req)
 }
@@ -256,11 +265,11 @@ func (s *Services) CreateLive(ctx context.Context, p *Principal, key string, in 
 	return Idempotent(ctx, s, p, "live.create", key, in, func() (*model.LiveStream, error) { return s.createLive(ctx, p, in) })
 }
 
-// checkLiveHost applies D65, D72 and D85: a designer of 18 and over, no live
-// suspension, and fewer than two cuts in 90 days.
+// checkLiveHost applies D65, D72 and D85: a designer or organiser of 18 and
+// over, no live suspension, and fewer than two cuts in 90 days.
 func (s *Services) checkLiveHost(ctx context.Context, tx pgx.Tx, p *Principal) error {
-	if p.DesignerID == nil {
-		return forbiddenReason("designer_required", "Live is for designer accounts", nil)
+	if p.DesignerID == nil && !p.IsOrganiser() {
+		return forbiddenReason("host_required", "Live is for designer and organiser accounts", nil)
 	}
 	if p.IsStaff {
 		return nil
@@ -285,7 +294,7 @@ func (s *Services) liveHostRefusal(ctx context.Context, tx pgx.Tx, accountID str
 	case f.Deleting:
 		return forbiddenReason("account_disabled", "This account is being deleted", nil)
 	case f.AgeBand != "18_plus":
-		return forbiddenReason("age_band", "Live is for designers aged 18 and over", nil)
+		return forbiddenReason("age_band", "Live is for accounts aged 18 and over", nil)
 	case f.SuspendedUntil != nil && f.SuspendedUntil.After(s.Now()):
 		return forbiddenReason("strike", "Live hosting is paused", map[string]any{"until": f.SuspendedUntil.UTC().Format(time.RFC3339)})
 	case f.Strikes90 >= 2:
@@ -343,15 +352,24 @@ func (s *Services) createLive(ctx context.Context, p *Principal, in LiveInput) (
 			}
 		}
 		if in.LookPostID != nil {
+			if p.DesignerID == nil {
+				return invalid("look_post_id must be one of your looks")
+			}
 			if own, err := repository.OwnLook(ctx, tx, *p.DesignerID, *in.LookPostID); err != nil {
 				return err
 			} else if !own {
 				return invalid("look_post_id must be one of your looks")
 			}
 		}
-		id, err := repository.InsertLive(ctx, tx, repository.NewLive{HostDesignerID: *p.DesignerID, Title: title, EventID: in.EventID,
+		nl := repository.NewLive{Title: title, EventID: in.EventID,
 			CoverMediaID: in.CoverMediaID, ScheduledAt: in.ScheduledAt, Status: status, LookPostID: in.LookPostID,
-			CommentsOff: in.AllowComments != nil && !*in.AllowComments})
+			CommentsOff: in.AllowComments != nil && !*in.AllowComments}
+		if p.DesignerID != nil {
+			nl.HostDesignerID = *p.DesignerID
+		} else {
+			nl.HostOrganiserID = p.AccountID
+		}
+		id, err := repository.InsertLive(ctx, tx, nl)
 		if errors.Is(err, repository.ErrConflict) {
 			return conflict("live_already_active", "You already have a live stream open")
 		}
@@ -389,7 +407,7 @@ func (s *Services) checkLiveCreate(ctx context.Context, tx pgx.Tx, p *Principal,
 	if err := s.checkLiveHost(ctx, tx, p); err != nil {
 		return err
 	}
-	n, err := repository.CountLiveCreatedSince(ctx, tx, *p.DesignerID, s.Now().Add(-24*time.Hour))
+	n, err := repository.CountLiveCreatedSince(ctx, tx, p.AccountID, s.Now().Add(-24*time.Hour))
 	if err != nil {
 		return err
 	}
@@ -397,7 +415,7 @@ func (s *Services) checkLiveCreate(ctx context.Context, tx pgx.Tx, p *Principal,
 		return rateLimited(time.Hour, "You've started the most live streams for today")
 	}
 	if status == "preparing" {
-		if _, err := repository.LiveOpenFor(ctx, tx, *p.DesignerID); err == nil {
+		if _, err := repository.LiveOpenFor(ctx, tx, p.AccountID); err == nil {
 			return conflict("live_already_active", "You already have a live stream open")
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return err
@@ -451,8 +469,14 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 			if err != nil {
 				return err
 			}
-			url, key, _ := strings.Cut(plain, "\n")
-			out = &model.LiveIngest{URL: url, StreamKey: key}
+			parts := strings.SplitN(plain, "\n", 4)
+			out = &model.LiveIngest{URL: parts[0], StreamKey: parts[1]}
+			if len(parts) > 2 {
+				out.SRTURL = parts[2]
+			}
+			if len(parts) > 3 {
+				out.WebRTCURL = parts[3]
+			}
 			return repository.LiveClearIngest(ctx, tx, row.ID)
 		case row.StreamKeyHash == nil:
 			return nil // the channel is still opening
@@ -528,7 +552,11 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 	}
 	actor := &model.Actor{Username: host.Username, AvatarURL: host.AvatarURL, AccountID: row.HostAccountID}
 	text := host.DisplayName + " is live: " + row.Title
-	if ok, err := repository.LiveClaimFollowerPush(ctx, tx, row.ID, row.HostDesignerID); err != nil {
+	ok, err := false, error(nil)
+	if row.HostDesignerID != "" {
+		ok, err = repository.LiveClaimFollowerPush(ctx, tx, row.ID, row.HostDesignerID)
+	}
+	if err != nil {
 		return err
 	} else if ok {
 		accounts, err := repository.LiveFollowerAccounts(ctx, tx, row.HostDesignerID, row.HostAccountID, liveFollowerPush)
@@ -641,7 +669,7 @@ func (s *Services) JoinLive(ctx context.Context, p *Principal, id string) (*mode
 	var row *repository.LiveRow
 	var host bool
 	if err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		row, host, err = s.liveFor(ctx, tx, p, id)
+		row, host, err = s.liveForViewer(ctx, tx, p, id)
 		return err
 	}); err != nil {
 		return nil, err
@@ -652,12 +680,16 @@ func (s *Services) JoinLive(ctx context.Context, p *Principal, id string) (*mode
 	case row.Status != "live":
 		return nil, repository.ErrNotFound
 	case host:
-		return &model.LiveJoin{Playback: s.playbackOf(ctx, row)}, nil
+		return &model.LiveJoin{Playback: s.playbackOf(ctx, row), Load: s.roomLoad(ctx, row)}, nil
+	}
+	load := s.roomLoad(ctx, row)
+	if err := s.admitJoin(row, p, load); err != nil {
+		return nil, err
 	}
 	if _, err := s.presence().Join(ctx, row.ID, p.AccountID); err != nil {
 		return nil, err
 	}
-	return &model.LiveJoin{Playback: s.playbackOf(ctx, row)}, nil
+	return &model.LiveJoin{Playback: s.playbackOf(ctx, row), Load: load}, nil
 }
 
 // ── Comments ────────────────────────────────────────────────────────────
@@ -670,7 +702,7 @@ func (s *Services) LiveComments(ctx context.Context, p *Principal, id, after str
 		return out, invalid("after must be a comment id")
 	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		row, host, err := s.liveFor(ctx, tx, p, id)
+		row, host, err := s.liveForViewer(ctx, tx, p, id)
 		if err != nil {
 			return err
 		}
@@ -731,7 +763,7 @@ func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body s
 	}
 	var out *model.LiveComment
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		row, host, err := s.liveFor(ctx, tx, p, id)
+		row, host, err := s.liveForViewer(ctx, tx, p, id)
 		if err != nil {
 			return err
 		}
@@ -745,10 +777,13 @@ func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body s
 		if !host && !row.CommentsEnabled {
 			return conflict("comments_off", "The host turned comments off")
 		}
+		if err := s.chatRefusal(ctx, tx, p, row, host); err != nil {
+			return err
+		}
 		if !host {
 			if age, err := repository.LiveCommentAge(ctx, tx, row.ID, p.AccountID); err != nil {
 				return err
-			} else if wait := float64(row.CommentsSlowModeS) - deref0(age, 1e9); wait > 0 {
+			} else if wait := float64(s.roomLoad(ctx, row).SlowModeS) - deref0(age, 1e9); wait > 0 {
 				return rateLimited(time.Duration(wait*float64(time.Second))+time.Second/2, "Slow mode is on; wait a moment")
 			}
 		}
@@ -794,7 +829,7 @@ func (s *Services) LiveReact(ctx context.Context, p *Principal, id, kind string,
 		return err
 	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
-		row, _, err := s.liveFor(ctx, tx, p, id)
+		row, _, err := s.liveForViewer(ctx, tx, p, id)
 		if err != nil {
 			return err
 		}
@@ -884,9 +919,11 @@ func (s *Services) LiveSummary(ctx context.Context, p *Principal, id string) (*m
 		if started.After(ended) {
 			started = ended
 		}
-		followers, err := repository.LiveNewFollowers(ctx, tx, row.HostDesignerID, started, ended)
-		if err != nil {
-			return err
+		followers := 0
+		if row.HostDesignerID != "" {
+			if followers, err = repository.LiveNewFollowers(ctx, tx, row.HostDesignerID, started, ended); err != nil {
+				return err
+			}
 		}
 		out = &model.LiveSummary{Status: row.Status, StartedAt: started, EndedAt: ended, DurationS: int(ended.Sub(started).Seconds()), NewFollowers: followers,
 			PeakViewers: row.Peak, UniqueViewer: row.Unique, CommentCount: row.CommentCount, HeartCount: row.HeartCount, Replay: replayState(row, state)}
@@ -938,7 +975,11 @@ func (s *Services) PublishReplay(ctx context.Context, p *Principal, id, caption 
 		} else if row.StartedAt != nil && row.EndedAt != nil {
 			dur = max(1000, int(row.EndedAt.Sub(*row.StartedAt).Milliseconds()))
 		}
-		post, job, requestID, err := repository.LiveInsertReplayPost(ctx, tx, repository.NewReplay{DesignerID: row.HostDesignerID, Caption: caption, DurationMS: dur},
+		author, err := s.creatorOf(ctx, tx, row)
+		if err != nil {
+			return err
+		}
+		post, job, requestID, err := repository.LiveInsertReplayPost(ctx, tx, repository.NewReplay{DesignerID: author, Caption: caption, DurationMS: dur},
 			p.AccountID, *row.RecordingKey)
 		if err != nil {
 			return err
@@ -1092,9 +1133,13 @@ type liveStateMsg struct {
 	PlaybackManifest string `json:"playback_manifest"`
 	Reason           string `json:"reason"`
 	DurationS        *int   `json:"duration_s"`
+	PlaybackKind     string `json:"playback_kind"`
+	HighlightID      string `json:"highlight_id"`
 	Ingest           *struct {
 		URL       string `json:"url"`
 		StreamKey string `json:"stream_key"`
+		SRTURL    string `json:"srt_url"`
+		WebRTCURL string `json:"webrtc_url"`
 	} `json:"ingest"`
 	Recording *struct {
 		Bucket string `json:"bucket"`
@@ -1160,11 +1205,17 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 			if first, err := s.firstResult(ctx, tx, kafka.EventLiveState); err != nil || !first {
 				return err
 			}
-			sealed, err := auth.SealSessionToken(s.Config.Auth.SessionSecret, m.Ingest.URL+"\n"+m.Ingest.StreamKey, ingestAAD(row.ID))
+			sealed, err := auth.SealSessionToken(s.Config.Auth.SessionSecret,
+				m.Ingest.URL+"\n"+m.Ingest.StreamKey+"\n"+m.Ingest.SRTURL+"\n"+m.Ingest.WebRTCURL, ingestAAD(row.ID))
 			if err != nil {
 				return err
 			}
 			sum := sha256.Sum256([]byte(m.Ingest.StreamKey))
+			if m.PlaybackKind == "ll_hls" {
+				if err := repository.LiveSetPlaybackKind(ctx, tx, row.ID, "ll_hls"); err != nil {
+					return err
+				}
+			}
 			return repository.LiveSealIngest(ctx, tx, row.ID, m.Provider, m.ProviderChannel, m.PlaybackManifest, m.Ingest.URL, hex.EncodeToString(sum[:]), sealed)
 		case "ingest_connected":
 			return repository.LiveIngestConnected(ctx, tx, row.ID, at)
@@ -1195,7 +1246,20 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 				}
 				return nil
 			}
-			return repository.LiveSetRecording(ctx, tx, row.ID, m.Recording.Key, m.DurationS)
+			if err := repository.LiveSetRecording(ctx, tx, row.ID, m.Recording.Key, m.DurationS); err != nil {
+				return err
+			}
+			length := 0
+			if m.DurationS != nil {
+				length = *m.DurationS
+			}
+			return s.afterRecording(ctx, tx, row, length)
+		case "clip_ready":
+			return s.onClipReady(ctx, tx, row, &m)
+		case "clip_failed":
+			if validUUID(m.HighlightID) {
+				return repository.LiveHighlightFailed(ctx, tx, m.HighlightID)
+			}
 		}
 		return nil
 	})
@@ -1285,6 +1349,9 @@ func (s *Services) LiveReaper(ctx context.Context) error {
 	each("flush counts", func(tx pgx.Tx) ([]string, error) { return repository.LiveOpenIDs(ctx, tx) },
 		func(tx pgx.Tx, id string) error {
 			peak, unique := s.liveCounts(ctx, id)
+			if err := s.livePulse(ctx, tx, id); err != nil {
+				return err
+			}
 			return repository.LiveFlushCounts(ctx, tx, id, peak, unique)
 		})
 	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {

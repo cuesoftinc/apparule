@@ -4,25 +4,24 @@ import userEvent from "@testing-library/user-event";
 import { PhoneHomeHeader, PhoneTabBar } from "./PhoneChrome";
 
 describe("PhoneTabBar (floating glass bar, C61)", () => {
-  const bar = (activeKey = "home", messagesDot = false) =>
+  const bar = (activeKey = "home") =>
     render(
       <PhoneTabBar
         activeKey={activeKey}
-        messagesDot={messagesDot}
         profileHref="/dashboard/kiki.adeyemi"
         avatarUrl={null}
         name="Kiki Adeyemi"
       />,
     );
 
-  it("is Home · Reels · Messages · Discover · You, active marked", () => {
+  it("is Home · Discover · Measure · Reels · You, active marked", () => {
     bar("explore");
     const links = screen.getAllByRole("link");
     expect(links.map((l) => l.getAttribute("aria-label"))).toEqual([
       "Home",
-      "Reels",
-      "Messages",
       "Discover",
+      "Measure",
+      "Reels",
       "You",
     ]);
     expect(screen.getByRole("link", { name: "Discover" })).toHaveAttribute(
@@ -39,7 +38,6 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
     render(
       <PhoneTabBar
         activeKey="home"
-        messagesDot={false}
         hiddenKeys={["reels"]}
         profileHref="/dashboard/kiki.adeyemi"
         avatarUrl={null}
@@ -48,12 +46,15 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
     );
     expect(
       screen.getAllByRole("link").map((l) => l.getAttribute("aria-label")),
-    ).toEqual(["Home", "Messages", "Discover", "You"]);
+    ).toEqual(["Home", "Discover", "Measure", "You"]);
   });
 
-  it("the unread dot sits on Messages", () => {
-    bar("home", true);
-    expect(screen.getByTestId("nav-dot")).toBeInTheDocument();
+  it("Measure sits in the centre", () => {
+    bar();
+    const labels = screen
+      .getAllByRole("link")
+      .map((l) => l.getAttribute("aria-label"));
+    expect(labels[2]).toBe("Measure");
   });
 
   it("floats: fixed, glass, with no scrim or fade under it", () => {
@@ -68,15 +69,20 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
     bar();
     const nav = screen.getByRole("navigation", { name: "Tabs" });
     expect(nav.className).toContain("w-[358px]");
-    expect(nav.className).toContain("left-1/2");
+    expect(nav.className).toContain("start-1/2");
     expect(nav.className).not.toContain("inset-x");
   });
 });
 
-describe("PhoneHomeHeader (D-0)", () => {
-  it("plus opens Create, bell links to Notifications with the unread dot", async () => {
+describe("PhoneHomeHeader (R16)", () => {
+  it("plus left, heart and messages right, each with its unread dot", async () => {
     const onCreate = vi.fn();
-    render(<PhoneHomeHeader onCreate={onCreate} unread />);
+    render(<PhoneHomeHeader onCreate={onCreate} unread messagesUnread />);
+    expect(screen.getByRole("link", { name: "Messages" })).toHaveAttribute(
+      "href",
+      "/dashboard/messages",
+    );
+    expect(screen.getByTestId("nav-dot")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(onCreate).toHaveBeenCalled();
     expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute(

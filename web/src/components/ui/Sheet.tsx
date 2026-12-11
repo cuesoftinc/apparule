@@ -3,11 +3,14 @@
 // Sheet — design.md §3/§8.2: bottom sheet mobile / centered modal desktop ·
 // with/without stepper header. All secondary flows live in sheets. Radix
 // dialog supplies focus trap/ARIA; visuals are token-built. On <md screens
-// the panel docks to the bottom; ≥md it centers (desktop modal).
+// the panel docks to the bottom; ≥md it centers (desktop modal) in the
+// dimmed room beside the nav rail (--rail-half, globals.css).
+import { IconButton } from "./IconButton";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ChevronLeft, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface SheetStepper {
   steps: string[];
@@ -64,6 +67,7 @@ export function Sheet({
   children,
   className,
 }: SheetProps) {
+  const t = useT();
   // Sheets are controlled dialogs with no RadixDialog.Trigger, so Radix's
   // default close autofocus targets a null triggerRef and focus falls to
   // <body> (2026-07-21 a11y audit). Capture the opener ourselves —
@@ -77,7 +81,7 @@ export function Sheet({
       <RadixDialog.Portal>
         <RadixDialog.Overlay
           className={clsx(
-            "fixed inset-0 z-30 motion-reduce:animate-none",
+            "fixed inset-0 z-40 motion-reduce:animate-none",
             compact ? "bg-black/[0.36]" : "bg-black/50",
           )}
         />
@@ -101,9 +105,9 @@ export function Sheet({
             "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
             card
               ? [
-                  "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",
+                  "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 -translate-y-1/2",
                   compact
-                    ? "w-[calc(100vw-32px)] rounded-[16px] shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
+                    ? "w-[calc(100vw-32px)] rounded-2xl shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
                     : size === "filters"
                       ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
                       : "w-[calc(100vw-48px)] rounded-card shadow-lg",
@@ -113,7 +117,7 @@ export function Sheet({
                 ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
-                  "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                  "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
                   SIZE_CLASSES[size],
                 ],
             className,
@@ -122,26 +126,27 @@ export function Sheet({
           {/* Figma master (50:296): mobile grabber, centered 16px title */}
           {card ? null : (
             <div className="flex justify-center pt-2 md:hidden" aria-hidden>
-              <span className="h-1 w-9 rounded-[2px] bg-border" />
+              <span className="h-1 w-9 rounded-xs bg-border" />
             </div>
           )}
           <header
             className={clsx(
               "flex items-center",
-              compact ? "h-16 gap-2 pl-4 pr-3" : "gap-3 py-3",
+              compact ? "h-16 gap-2 ps-4 pe-3" : "gap-3 py-3",
               card ? "border-b border-border" : "px-4",
               card && !compact && "px-5",
             )}
           >
             {onBack ? (
-              <button
+              <IconButton
+                size="sm"
                 type="button"
-                aria-label="Back"
+                aria-label={t("Back")}
                 onClick={onBack}
-                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                className="shrink-0"
               >
                 <ChevronLeft size={24} />
-              </button>
+              </IconButton>
             ) : card ? null : (
               <span className="size-9 shrink-0" aria-hidden />
             )}
@@ -149,15 +154,15 @@ export function Sheet({
               className={clsx(
                 "flex-1 font-display font-bold text-text",
                 compact
-                  ? "truncate text-[17px] leading-[22px]"
+                  ? "truncate text-body-lg leading-[22px]"
                   : "text-body-lg",
-                card ? "text-left" : "text-center",
+                card ? "text-start" : "text-center",
               )}
             >
               {title}
             </RadixDialog.Title>
             <RadixDialog.Close
-              aria-label="Close"
+              aria-label={t("Close")}
               className={clsx(
                 "grid shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
                 compact ? "size-11" : "size-9",
@@ -184,6 +189,7 @@ export function Sheet({
 // Figma master (50:256): a full-bleed 4px progress track under the header
 // and a centered "Step n of N · Label" caption.
 function StepperHeader({ stepper }: { stepper: SheetStepper }) {
+  const t = useT();
   const total = stepper.steps.length;
   return (
     <div data-testid="sheet-stepper" className="px-5 pt-2">
@@ -203,7 +209,7 @@ function StepperHeader({ stepper }: { stepper: SheetStepper }) {
         ))}
       </div>
       <p aria-current="step" className="pt-3 text-body text-text-2">
-        {stepper.label ?? "Step"} · {stepper.current + 1} of {total}
+        {stepper.label ?? t("Step")} · {stepper.current + 1} {t("of")} {total}
         <span className="sr-only"> · {stepper.steps[stepper.current]}</span>
       </p>
     </div>

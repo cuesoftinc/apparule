@@ -1,13 +1,18 @@
 "use client";
 
-// ProfileGrid — the content under the profile tabs: the 3 column tile grid
-// with 2px gaps, six skeleton tiles while a tab loads, the tab's empty state,
-// its error with Try Again, or the private-account message.
-import { Bookmark, Lock, Play, Repeat2, User } from "lucide-react";
+// ProfileGrid — the content under the profile tabs: the tile grid with 2px
+// gaps (3 columns, 4 from 1024, 5 from 1280: one tile shape, C86), skeleton
+// tiles while a tab loads, or the tab's empty state, its error with Try
+// Again, or the private-account message. A state makes the panel the page's
+// state area (the scaffold's PageState rule), centred in the space left.
+import clsx from "clsx";
+import { Bookmark, Lock, Play, Repeat2, ShoppingBag, User } from "lucide-react";
 import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type ProfileGridState =
   | { status: "loading" }
@@ -16,11 +21,15 @@ export type ProfileGridState =
   | { status: "ready"; tiles: ProfileTileData[] };
 
 const TAB_NAME: Record<ProfileTab, string> = {
-  looks: "Looks",
-  reels: "Reels",
-  reposts: "Reposts",
-  tagged: "Tagged Looks",
+  looks: N_("Looks"),
+  reels: N_("Reels"),
+  reposts: N_("Reposts"),
+  tagged: N_("Tagged Looks"),
+  shop: N_("Shop"),
 };
+
+/** One tile shape at every width; only the column count changes (C86). */
+const GRID = `${PICTURE_GRID} grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`;
 
 export interface ProfileGridProps {
   tab: ProfileTab;
@@ -38,13 +47,14 @@ function Empty({
   own,
   looksAreSaved,
 }: Pick<ProfileGridProps, "tab" | "own" | "looksAreSaved">) {
+  const t = useT();
   if (tab === "looks" && looksAreSaved) {
     return (
       <EmptyState
         context="profile"
         icon={Bookmark}
-        title="No saved looks yet"
-        line="Save outfits you love and they’ll collect here."
+        title={t("No saved looks yet")}
+        line={t("Save outfits you love and they’ll collect here.")}
       />
     );
   }
@@ -53,8 +63,8 @@ function Empty({
       <EmptyState
         context="profile"
         icon={Play}
-        title="No Reels yet"
-        line="Reels this designer posts show up here."
+        title={t("No Reels yet")}
+        line={t("Reels this designer posts show up here.")}
       />
     );
   }
@@ -63,12 +73,22 @@ function Empty({
       <EmptyState
         context="profile"
         icon={Repeat2}
-        title="No reposts yet"
+        title={t("No reposts yet")}
         line={
           own
-            ? "Looks and Reels you repost show up here."
-            : "Looks and Reels they repost show up here."
+            ? t("Looks and Reels you repost show up here.")
+            : t("Looks and Reels they repost show up here.")
         }
+      />
+    );
+  }
+  if (tab === "shop") {
+    return (
+      <EmptyState
+        context="profile"
+        icon={ShoppingBag}
+        title={t("No items yet")}
+        line={t("Ready-made items from their store show up here.")}
       />
     );
   }
@@ -77,11 +97,11 @@ function Empty({
       <EmptyState
         context="profile"
         icon={User}
-        title="No tagged looks yet"
+        title={t("No tagged looks yet")}
         line={
           own
-            ? "Looks designers tag you in show up here."
-            : "Looks that tag them show up here."
+            ? t("Looks designers tag you in show up here.")
+            : t("Looks that tag them show up here.")
         }
       />
     );
@@ -90,8 +110,8 @@ function Empty({
     <EmptyState
       context="profile"
       icon={Play}
-      title="No looks yet"
-      line="Looks will appear here."
+      title={t("No looks yet")}
+      line={t("Looks will appear here.")}
     />
   );
 }
@@ -104,40 +124,53 @@ export function ProfileGrid({
   onOpen,
   onRetry,
 }: ProfileGridProps) {
-  const centred = "flex flex-1 items-center justify-center";
+  const t = useT();
+  const centred = "flex flex-col items-center";
+  const isState =
+    state.status === "private" ||
+    state.status === "error" ||
+    (state.status === "ready" && state.tiles.length === 0);
   return (
     <div
       id="profile-panel"
       role="tabpanel"
       aria-labelledby={`profile-tab-${tab}`}
       data-tab={tab}
+      data-page-state={isState ? "" : undefined}
       aria-busy={state.status === "loading" || undefined}
-      className="flex flex-1 flex-col"
+      className={clsx(
+        "flex flex-1 flex-col",
+        // the scaffold's PageState geometry: fill the space, centre the state
+        isState && "min-h-0 items-center justify-center py-8 md:mt-6 md:py-0",
+      )}
     >
       {state.status === "private" ? (
         <div className={centred}>
           <EmptyState
             context="profile"
             icon={Lock}
-            title="This account is private"
-            line="Follow this designer to see their looks."
+            title={t("This account is private")}
+            line={t("Follow this designer to see their looks.")}
           />
         </div>
       ) : state.status === "error" ? (
         <div className={centred}>
           <ErrorState
             master
-            title={`Couldn’t load ${TAB_NAME[tab]}`}
+            title={t("Couldn’t load {tab}", { tab: t(TAB_NAME[tab]) })}
             onRetry={onRetry}
           />
         </div>
       ) : state.status === "loading" ? (
-        <ul
-          className={`${PICTURE_GRID} grid-cols-3`}
-          data-testid="profile-grid-skeleton"
-        >
-          {Array.from({ length: 6 }, (_, index) => (
-            <li key={index}>
+        <ul className={GRID} data-testid="profile-grid-skeleton">
+          {Array.from({ length: 10 }, (_, index) => (
+            <li
+              key={index}
+              className={clsx(
+                index >= 6 && index < 8 && "hidden lg:block",
+                index >= 8 && "hidden xl:block",
+              )}
+            >
               <GridTile skeleton />
             </li>
           ))}
@@ -147,10 +180,7 @@ export function ProfileGrid({
           <Empty tab={tab} own={own} looksAreSaved={looksAreSaved} />
         </div>
       ) : (
-        <ul
-          className={`${PICTURE_GRID} grid-cols-3`}
-          data-testid="profile-grid"
-        >
+        <ul className={GRID} data-testid="profile-grid">
           {state.tiles.map((tile) => (
             <li key={`${tile.kind}-${tile.id}`}>
               <GridTile

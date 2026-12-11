@@ -131,8 +131,8 @@ class AppIconButton extends StatelessWidget {
                   ringInset: bare ? 0 : 1,
                 ),
                 if (unreadDot)
-                  Positioned(
-                    left: size.box / 2 + 6,
+                  PositionedDirectional(
+                    start: size.box / 2 + 6,
                     top: size.box / 2 - 13,
                     child: ExcludeSemantics(
                       child: Container(

@@ -99,14 +99,14 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
   );
 }
 
-// See It First: three real three.js scenes, each driven by its own scroll
-// track, each with its title and one sentence. A person who asks for less motion gets each scene frozen on its
-// final frame (the same render, drawn once); a media query picks the layout,
-// so the first paint is already right.
+// See It First: the real three.js scenes, each driven by its own scroll
+// track, each with its title and one sentence. A person who asks for less
+// motion gets each scene frozen on its final frame (the same render, drawn
+// once); a media query picks the layout, so the first paint is already right.
 export function ScrollScenes() {
   const copy = SECTION_COPY.scenes;
   return (
-    <Section id="scenes" tone="surface" labelledBy="scenes-heading">
+    <Section id="scenes" tone="surface" screen labelledBy="scenes-heading">
       <div className="flex flex-col gap-10">
         <SectionHeader {...copy} titleId="scenes-heading" />
         {SCENES.map((scene, index) => (

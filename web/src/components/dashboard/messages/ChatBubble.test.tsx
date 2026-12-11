@@ -241,6 +241,197 @@ describe("ChatBubble", () => {
   });
 });
 
+describe("photos and quotes", () => {
+  const photos = [
+    { id: "a1", url: "/api/mock/v1/media/a1" },
+    { id: "a2", url: "/api/mock/v1/media/a2" },
+    { id: "a3", url: "/api/mock/v1/media/a3" },
+  ];
+
+  it("an image message shows its photos and the caption", () => {
+    render(
+      <ChatBubble
+        entry={entry({
+          message: {
+            kind: "image",
+            body: "the fabric",
+            image_url: photos[0]!.url,
+            attachments: photos,
+          },
+        })}
+        {...noop}
+      />,
+    );
+    expect(screen.getByTestId("photo-grid")).toHaveAttribute("data-count", "3");
+    expect(screen.getAllByRole("button", { name: /Open photo/ })).toHaveLength(
+      3,
+    );
+    expect(screen.getByText("the fabric")).toBeInTheDocument();
+  });
+
+  it("a photo opens full screen, steps through and closes", async () => {
+    render(
+      <ChatBubble
+        entry={entry({
+          message: {
+            kind: "image",
+            attachments: photos,
+            image_url: photos[0]!.url,
+          },
+        })}
+        {...noop}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open photo 2 of 3" }),
+    );
+    expect(screen.getByTestId("lightbox-photo")).toHaveAttribute(
+      "src",
+      photos[1]!.url,
+    );
+    expect(screen.getByTestId("lightbox-count")).toHaveTextContent("2 of 3");
+    await userEvent.click(screen.getByRole("button", { name: "Next photo" }));
+    expect(screen.getByTestId("lightbox-photo")).toHaveAttribute(
+      "src",
+      photos[2]!.url,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("lightbox-photo")).toBeNull();
+  });
+
+  it("a single legacy image still shows and opens", async () => {
+    render(
+      <ChatBubble
+        entry={entry({ message: { kind: "image", image_url: "/x.jpg" } })}
+        {...noop}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open photo 1 of 1" }),
+    );
+    expect(screen.getByTestId("lightbox-photo")).toHaveAttribute(
+      "src",
+      "/x.jpg",
+    );
+  });
+
+  it("the server's quote shows its author and words, and a tap jumps to the original", async () => {
+    const onJumpTo = vi.fn();
+    render(
+      <ChatBubble
+        entry={entry({
+          mine: true,
+          message: {
+            body: "Yes",
+            reply_to_id: "m0",
+            reply_to: {
+              id: "m0",
+              kind: "text",
+              preview: "Is it ivory?",
+              deleted: false,
+              sender: { ...base.sender!, display_name: "Nneka Obi" },
+            },
+          },
+        })}
+        {...noop}
+        onJumpTo={onJumpTo}
+      />,
+    );
+    const quote = screen.getByTestId("reply-quote");
+    expect(quote).toHaveTextContent("Nneka Obi");
+    expect(quote).toHaveTextContent("Is it ivory?");
+    await userEvent.click(quote);
+    expect(onJumpTo).toHaveBeenCalledWith("m0");
+  });
+
+  it("a quote of a deleted message shows no words", () => {
+    render(
+      <ChatBubble
+        entry={entry({
+          message: {
+            body: "Yes",
+            reply_to_id: "m0",
+            reply_to: { id: "m0", kind: "text", preview: "", deleted: true },
+          },
+        })}
+        {...noop}
+      />,
+    );
+    expect(screen.getByTestId("reply-quote")).toHaveTextContent(
+      "Message deleted",
+    );
+  });
+});
+
+describe("ChatBubble swipe to reply", () => {
+  const drag = async (el: HTMLElement, dx: number, dy = 0) => {
+    await userEvent.pointer([
+      {
+        keys: "[MouseLeft>]",
+        target: el,
+        coords: { clientX: 200, clientY: 100 },
+      },
+      { coords: { clientX: 200 + dx / 2, clientY: 100 + dy / 2 } },
+      { coords: { clientX: 200 + dx, clientY: 100 + dy } },
+      { keys: "[/MouseLeft]" },
+    ]);
+  };
+  const bubble = () => screen.getByText("Can you make it in ivory?");
+
+  it("a received bubble dragged toward the end past the threshold replies", async () => {
+    const onReply = vi.fn();
+    const e = entry();
+    render(<ChatBubble entry={e} {...noop} onReply={onReply} />);
+    await drag(bubble(), 90);
+    expect(onReply).toHaveBeenCalledTimes(1);
+    expect(onReply).toHaveBeenCalledWith(e);
+  });
+
+  it("a sent bubble replies when dragged toward the start", async () => {
+    const onReply = vi.fn();
+    render(
+      <ChatBubble entry={entry({ mine: true })} {...noop} onReply={onReply} />,
+    );
+    await drag(bubble(), -90);
+    expect(onReply).toHaveBeenCalledTimes(1);
+  });
+
+  it("a short drag, the wrong way or a vertical scroll does not reply", async () => {
+    const onReply = vi.fn();
+    render(<ChatBubble entry={entry()} {...noop} onReply={onReply} />);
+    await drag(bubble(), 30);
+    await drag(bubble(), -90);
+    await drag(bubble(), 20, 120);
+    expect(onReply).not.toHaveBeenCalled();
+  });
+
+  it("a deleted or unsent message cannot be swiped, and a bubble without a reply handler has no control", async () => {
+    const onReply = vi.fn();
+    const { rerender } = render(
+      <ChatBubble
+        entry={entry({ state: "failed", mine: true })}
+        {...noop}
+        onReply={onReply}
+      />,
+    );
+    await drag(bubble(), -90);
+    expect(onReply).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+    rerender(<ChatBubble entry={entry()} {...noop} />);
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  });
+
+  it("the Reply control is a real button the keyboard reaches", async () => {
+    const onReply = vi.fn();
+    render(<ChatBubble entry={entry()} {...noop} onReply={onReply} />);
+    await userEvent.tab();
+    const reply = screen.getByRole("button", { name: "Reply" });
+    expect(reply).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onReply).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("TypingBubble and DateDivider", () => {
   it("the typing bubble is a labelled status with three dots", () => {
     render(<TypingBubble name="Nneka Obi" />);

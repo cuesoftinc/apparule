@@ -1,4 +1,6 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -97,13 +99,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           children: <Widget>[
             Expanded(
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: BrandWordmark(height: 28, semanticsLabel: title),
               ),
             ),
             if (trailingWidget != null)
               Padding(
-                padding: const EdgeInsets.only(left: AppSpaceTokens.s8),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s8,
+                ),
                 child: trailingWidget,
               ),
           ],
@@ -120,7 +124,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 plain: true,
                 iconColor: contentColor,
                 onPressed: onBack,
-                semanticLabel: 'Back',
+                semanticLabel: context.l10n.signInBack,
               ),
             Expanded(
               child: Text(
@@ -141,7 +145,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: AppHeader(
           title: title,
           onBack: onBack,
-          backLabel: 'Back',
+          backLabel: context.l10n.screenBackLabel,
           trailing: trailingWidget,
           platform: platform,
         ),
@@ -154,7 +158,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: <Color>[Color(0x66000000), Color(0x00000000)],
+                colors: <Color>[
+                  AppFixedColors.scrimTop,
+                  AppFixedColors.scrimTopClear,
+                ],
               ),
             )
           : BoxDecoration(

@@ -93,8 +93,8 @@ class SharedLookCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(
-                left: AppSpaceTokens.s12,
+              PositionedDirectional(
+                start: AppSpaceTokens.s12,
                 top: AppSpaceTokens.s12,
                 child: Row(
                   spacing: AppSpaceTokens.s8,
@@ -116,8 +116,8 @@ class SharedLookCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Positioned(
-                left: AppSpaceTokens.s12,
+              PositionedDirectional(
+                start: AppSpaceTokens.s12,
                 bottom: AppSpaceTokens.s12,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

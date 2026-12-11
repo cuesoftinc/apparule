@@ -1,3 +1,20 @@
 # Cloud Run admits at most 20 vCPU and 40 GiB per service in this region: maxInstances x cpu <= 20.
 runConfig:
   maxInstances: 20
+
+env:
+  - variable: NODE_AUTH_TOKEN
+    secret: github-packages-token # pragma: allowlist secret
+    availability: [BUILD]
+  - variable: DD_API_KEY
+    secret: datadog-api-key # pragma: allowlist secret
+    availability: [BUILD]
+  - variable: DD_UPLOAD_SOURCEMAPS
+    value: "true"
+    availability: [BUILD]
+  - variable: DD_SERVICE
+    value: apparule-website
+    availability: [BUILD, RUNTIME]
+  - variable: DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED
+    value: "true"
+    availability: [RUNTIME]

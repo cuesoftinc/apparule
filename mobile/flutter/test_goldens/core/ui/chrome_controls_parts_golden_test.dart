@@ -272,7 +272,7 @@ void main() {
       'buttons': () => Wrap(
         spacing: 8,
         children: <Widget>[
-          Button(label: 'Tonal', kind: ButtonKind.tonal, onPressed: () {}),
+          Button(label: 'Tonal', kind: ButtonKind.secondary, onPressed: () {}),
           GoldenMediaBackdrop(
             width: 140,
             child: Button(

@@ -1,7 +1,8 @@
 // The landing's motion layer: nothing is hidden without script, every reveal
 // ends visible with its animated properties released, Reduce Motion moves
 // nothing, cards tilt only under a hovering mouse, shake on a tap and slide
-// out through the top, and the phones play their stories only while seen.
+// out through the top, and the phones (the app's recordings) float, tilt and
+// shake only while seen, and rest on their last frame under Reduce Motion.
 import { expect, test, type Page } from "@playwright/test";
 import { noWebGL } from "./slideshow-helpers";
 
@@ -208,7 +209,9 @@ test("a tap shakes a card (touch, iPad portrait)", async ({
   await context.close();
 });
 
-test("phones play a story only while on screen", async ({ page }) => {
+test("phones float only while on screen, one recording at a time", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.evaluate(() =>
@@ -218,33 +221,46 @@ test("phones play a story only while on screen", async ({ page }) => {
         block: "center",
       }),
   );
+  // the five phones of the strip are in the window: each is on
   await expect
     .poll(() => page.locator("#how-it-works .ln-live[data-live='on']").count())
-    .toBe(3);
+    .toBe(5);
   expect(
     await page.locator("#get-the-app .ln-live[data-live='off']").count(),
   ).toBeGreaterThan(0);
-  const fx = page.locator("#how-it-works .ln-live__fx").first();
-  await expect(fx).toBeVisible();
+  const floating = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) =>
+        el
+          .getAnimations()
+          .filter((a) => (a as CSSAnimation).animationName === "lp-float")
+          .map((a) => a.playState),
+      );
   // A jump this large reads as a flick, which holds the phones still until the scroll settles.
   await expect
-    .poll(() =>
-      fx.evaluate(
-        (el) =>
-          el.querySelectorAll("*").length > 3 &&
-          el
-            .getAnimations({ subtree: true })
-            .some((a) => a.playState === "running"),
-      ),
-    )
-    .toBe(true);
+    .poll(() => floating("#how-it-works .ln-live[data-live='on']"))
+    .toEqual(["running"]);
+  // no more than one recording plays at a time on the whole page
+  expect(
+    await page.evaluate(
+      () =>
+        [...document.querySelectorAll("video")].filter(
+          (v) => !v.paused && !v.ended,
+        ).length,
+    ),
+  ).toBeLessThanOrEqual(1);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect
     .poll(() => page.locator("#how-it-works .ln-live[data-live='off']").count())
-    .toBe(3);
+    .toBe(5);
+  await expect
+    .poll(() => floating("#how-it-works .ln-live[data-live='off']"))
+    .toEqual(["paused"]);
 });
 
-test("Reduce Motion: phones show their plain picture", async ({
+test("Reduce Motion: phones rest on their last frame, offer Play and never float", async ({
   browser,
   baseURL,
 }) => {
@@ -252,14 +268,54 @@ test("Reduce Motion: phones show their plain picture", async ({
   const page = await context.newPage();
   await page.goto(`${baseURL}/`);
   await scrollThrough(page);
+  const phones = await page.locator(".ln-live").count();
+  expect(phones, "phones read").toBeGreaterThan(8);
   expect(await page.locator(".ln-live[data-live]").count()).toBe(0);
   expect(
     await page
-      .locator(".ln-live__fx")
+      .locator(".ln-live")
       .evaluateAll(
         (els) =>
-          els.filter((el) => getComputedStyle(el).display !== "none").length,
+          els.filter((el) =>
+            el
+              .getAnimations()
+              .some((a) => (a as CSSAnimation).animationName === "lp-float"),
+          ).length,
       ),
+    "phones floating",
   ).toBe(0);
+  // no recording starts: every video rests where it began
+  expect(
+    await page.evaluate(
+      () =>
+        [...document.querySelectorAll("video[data-clip-video]")].filter(
+          (v) => !(v as HTMLVideoElement).paused,
+        ).length,
+    ),
+  ).toBe(0);
+  // a recorded phone shows its last frame, never its first, and offers Play
+  const posters = await page
+    .locator(".ln-live [data-poster]")
+    .evaluateAll((els) => ({
+      first: els.filter(
+        (el) =>
+          (el as HTMLElement).dataset.poster === "first" &&
+          getComputedStyle(el).display !== "none",
+      ).length,
+      last: els.filter(
+        (el) =>
+          (el as HTMLElement).dataset.poster === "last" &&
+          getComputedStyle(el).display !== "none",
+      ).length,
+    }));
+  expect(posters.first, "first frames shown").toBe(0);
+  expect(posters.last, "last frames shown").toBeGreaterThan(0);
+  expect(
+    await page
+      .locator(".ln-live [data-device-control]")
+      .evaluateAll((els) => [
+        ...new Set(els.map((el) => el.getAttribute("aria-label"))),
+      ]),
+  ).toEqual(["Play"]);
   await context.close();
 });

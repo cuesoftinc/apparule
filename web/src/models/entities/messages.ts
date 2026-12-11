@@ -78,16 +78,39 @@ export interface SharedRef {
   thumb_url?: string;
 }
 
+export interface MessageAttachment {
+  id: string;
+  url: string;
+}
+
+/** A short copy of the message a reply answers. */
+export interface ReplyQuote {
+  id: string;
+  sender?: AccountRef;
+  kind: MessageKind;
+  preview: string;
+  deleted: boolean;
+}
+
+/** Most photos one message carries. */
+export const MAX_MESSAGE_PHOTOS = 10;
+
 export interface ChatMessage {
   id: string;
   conversation_id: string;
   sender?: AccountRef;
   kind: MessageKind;
   body?: string | null;
+  /** The first photo of an image message. */
   image_url?: string;
+  /** Every photo of an image message, in order. */
+  attachments?: MessageAttachment[];
   shared_ref?: SharedRef;
-  reaction?: string;
+  /** The emoji the viewer reacted with; absent when none. */
+  my_reaction?: string | null;
   reply_to_id?: string | null;
+  /** The message a reply answers, read for the viewer. */
+  reply_to?: ReplyQuote;
   created_at: string;
   /** A tombstone: body and image erased. */
   deleted: boolean;
@@ -97,6 +120,8 @@ export interface MessageCreate {
   kind: "text" | "image" | "shared_post" | "shared_reel" | "shared_story";
   body?: string;
   media_id?: string;
+  /** kind image: up to ten uploaded photos, in order. */
+  media_ids?: string[];
   shared_ref?: { type: "post" | "reel" | "story"; id: string };
   reply_to_id?: string;
 }

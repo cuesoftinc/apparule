@@ -19,7 +19,7 @@ class AppPageLead extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
+      constraints: const BoxConstraints(),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpaceTokens.s16,

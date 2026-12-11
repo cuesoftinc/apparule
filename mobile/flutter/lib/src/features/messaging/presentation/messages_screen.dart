@@ -23,8 +23,10 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,9 +56,27 @@ class MessagesScreen extends ConsumerStatefulWidget {
 class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   final TextEditingController _search = TextEditingController();
   bool _unreadOnly = false;
+  RealtimeLink? _link;
+
+  /// How often the folders are read while the socket is down.
+  static const Duration inboxPollEvery = Duration(seconds: 15);
+
+  @override
+  void initState() {
+    super.initState();
+    _link = RealtimeLink(
+      client: ref.read(realtimeClientProvider),
+      onFrame: (frame) {
+        if (frame.type == 'inbox.updated') _retry();
+      },
+      onPoll: _retry,
+      pollEvery: inboxPollEvery,
+    )..start();
+  }
 
   @override
   void dispose() {
+    _link?.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -94,6 +114,18 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             children: <Widget>[
               AppHeader(
                 title: l10n.messagesTitle,
+                // On a phone Messages opens from Home's header: Back returns
+                // there. The iPad rail holds it as an item.
+                onBack: widget.inPanes || !context.windowClass.isCompact
+                    ? null
+                    : () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          const HomeRoute().go(context);
+                        }
+                      },
+                backLabel: l10n.settingsBack,
                 trailing: AppIconButton(
                   icon: AppIcons.edit,
                   size: AppIconButtonSize.l,

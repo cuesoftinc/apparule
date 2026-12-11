@@ -49,6 +49,14 @@ class _Accounts implements AuthRepository {
       signInWithGoogle();
 
   @override
+  Future<EmailCodeSent> requestPhoneCode(String phone) =>
+      requestEmailCode(phone);
+
+  @override
+  Future<AuthSession> verifyPhoneCode(String phone, String code) =>
+      verifyEmailCode(phone, code);
+
+  @override
   Future<void> signOut() async {
     current = null;
     _changes.add(null);
@@ -102,7 +110,6 @@ void main() {
       authRepository: auth,
       ageConsentRepository: consent,
       preferences: <String, Object>{
-        'first_action_seen': true,
         AgeConsentRepositoryFake.doneKeyFor(_ada.uid): true,
       },
     );
@@ -148,7 +155,7 @@ void main() {
       reducedMotion: true,
       authRepository: auth,
       ageConsentRepository: _Unreadable(),
-      preferences: <String, Object>{'first_action_seen': true},
+      preferences: <String, Object>{},
     );
 
     await signIn(tester, auth, _ada);
@@ -165,7 +172,7 @@ void main() {
       reducedMotion: true,
       authRepository: auth,
       ageConsentRepository: _Unreadable(),
-      preferences: <String, Object>{'first_action_seen': true},
+      preferences: <String, Object>{},
     );
 
     expect(find.byType(AgeConsentScreen), findsNothing);

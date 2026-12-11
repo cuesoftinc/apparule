@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/tryon.garment_result.schema.json",
+  "title": "apparule.tryon.garment_result",
+  "description": "api/tryon -> common, on cuelabs.results. The end of a garment job: ready with the keys of the 3D garment, or failed with a reason. Keys sit in common's bucket under its env prefix. common keeps the first result per request_id and ignores one whose job_id is not the row's current job. Key: job id.",
+  "type": "object",
+  "required": ["job_id", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "job_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "post_id": { "oneOf": [{ "$ref": "defs.schema.json#/$defs/id" }, { "type": "null" }] },
+    "sketch_id": { "oneOf": [{ "$ref": "defs.schema.json#/$defs/id" }, { "type": "null" }] },
+    "status": { "enum": ["ready", "failed"] },
+    "glb_key": { "type": ["string", "null"], "minLength": 1 },
+    "preview_key": { "type": ["string", "null"], "minLength": 1 },
+    "design_key": { "type": ["string", "null"], "minLength": 1, "description": "The worker's own design file for the garment; kept for re-fits, never shown." },
+    "wearer": { "oneOf": [{ "enum": ["female", "male"] }, { "type": "null" }] },
+    "base_colour": { "oneOf": [{ "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }, { "type": "null" }] },
+    "reason": { "type": ["string", "null"], "maxLength": 200 }
+  },
+  "allOf": [
+    { "anyOf": [{ "required": ["post_id"], "properties": { "post_id": { "type": "string" } } }, { "required": ["sketch_id"], "properties": { "sketch_id": { "type": "string" } } }] },
+    { "if": { "properties": { "status": { "const": "ready" } } }, "then": { "required": ["glb_key", "preview_key", "wearer"], "properties": { "glb_key": { "type": "string" }, "preview_key": { "type": "string" }, "wearer": { "type": "string" } } } }
+  ]
+}

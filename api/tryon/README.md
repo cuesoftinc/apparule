@@ -2,7 +2,20 @@
 
 Drafts garments from the vault tailor measurements (women 18 including hip, men 14; owner ruling C24 and docs/flows/vault.md §2) and
 places them on a person's NAVER Labs Anny body (C5; SMPL and SMPL-X are not used). Python library
-and tools, no service: nothing here is deployed.
+and tools, plus the Kafka worker in `worker/`. `Dockerfile` builds one image (`cuesoft/apparule-api-tryon`, released by `release.yml`) that runs as the Kafka worker and as two Cloud Run jobs:
+
+| Runs as | Command | Needs | Does |
+| --- | --- | --- | --- |
+| Service `apparule-api-tryon` (CPU, scales to zero) | `python -m worker` | Kafka, the bucket, `FASHN_API_KEY` | The only consumer: `render_requested` (FASHN, called here and only here), `garment_requested` (reads the design with the vision model, then asks the drape job), `POST /v1/fit` (asks the body job). It starts the jobs through the Cloud Run Admin API (`worker/cloudrun.py`) and passes every payload through the bucket. |
+| Job `apparule-tryon-drape` (L4 GPU, 4 vCPU, 16 GiB) | `python -m worker.gpu_job drape` | upstream NVIDIA Warp | GarmentCode pattern and box mesh, then the cloth drape on this machine's GPU (`tools/drape_open.py` through `worker/drape.py` `LocalDrapeStage`); uploads the glb, preview, design and cloth. |
+| Job `apparule-tryon-body` (CPU, 4 vCPU, 16 GiB) | `python -m worker.gpu_job`, kind `body` or `fit` in `TRYON_JOB_KIND` | torch and Anny | `body`: the shopper's 3D body as a portrait for a body-path render; `fit`: the saved drape moved onto the shopper's body (`tryon.service.fit` over the bucket). |
+
+Jobs scale to zero and bill per second of an execution. `TRYON_DRAPE_JOB` and `TRYON_BODY_JOB` name them (with `TRYON_JOBS_PROJECT` and `TRYON_JOBS_REGION`); with neither set the worker is render-only as before, and with `DRAPE_HOST` and `GARMENTCODE_DIR` the drape still runs over ssh on a GPU host. `TRYON_DRAPE_JOB` also needs `GARMENTCODE_DIR`, for the design reading.
+The draped cloth is uploaded beside the glb (`<prefix>/media/garment3d/<post or sketch id>/<job id>.cloth.npz`), and a fit is written to `<prefix>/media/garment3d/fit/<post id>-<measures hash>.glb`, the key the API signs: `TRYON_STORE` may be `gs://<bucket>` for `python -m tryon.service`, which then reads and writes the bucket instead of a directory. Job requests and answers sit under `<prefix>/compute/tryon-jobs/`; the runtime accounts only create objects, so nothing there is overwritten.
+The drape is `tools/drape_open.py`: position based dynamics written on upstream NVIDIA Warp (Apache-2.0), with the box mesh's seam lengths, a weak bending term, the body as a collision mesh with friction, cloth against cloth, and the waist, collar and underarm holds GarmentCode uses. It replaces GarmentCode's simulator, which needs a Warp fork licensed for research only (`ASSET-LICENSES.md`); `tools/drape_warp.py` still runs that fork on the ssh GPU host, for development. On the mermaid gown of the review set the settled cloth is a mean 2.8 cm (median 0.5 cm) from the fork's drape of the same box mesh, vertex by vertex; the kaftan stays on the shoulders. It runs about 0.3 s a frame on a CPU and settles in 150 to 250 frames; it has not been run on an L4.
+
+The worker sleeps between requests: with `TRYON_IDLE_EXIT` seconds of nothing to do it ends and Cloud Run keeps no instance. api/common wakes it after it publishes a try on request (`WAKE_TRYON_URL`, `POST /internal/settle` with its ID token, answered once the consumer group has committed everything or after `TRYON_SETTLE_BUDGET` seconds); a request the budget cut off is settled again by the outbox recheck. The callers of `/internal/settle` and `POST /v1/fit` are `TRYON_FIT_CALLERS`, with `TRYON_FIT_AUDIENCE` as the token audience.
+The garment pictures are read by Gemini on Vertex AI (`VISION_GEMINI_MODEL`, default `gemini-3.1-flash-lite`, `global`; the runtime service account's own credentials), with Claude (`ANTHROPIC_API_KEY`, or Vertex AI when `ANTHROPIC_VERTEX_PROJECT_ID` and `CLOUD_ML_REGION` are set) as the fallback on no answer, 429, 5xx, no credentials, a refusal or an unusable reading (`worker/llm.py`).
 
 | Piece | What it does |
 | --- | --- |
@@ -74,6 +87,47 @@ hip is absent the draft estimates it (`draft.estimate_hip`), and the draft, the 
 fit table say so. Inputs that are not numbers, are not positive or are outside 10 to 200 cm (a value outside the usual range for its measure only adds a note), or have
 drops that look swapped (a knee drop shorter than the thigh drop) or a kaftan hem above the waist raise `MeasureError`.
 The kaftan hem is mid-calf (`draft.kaftan_length`); trousers run straight from the thigh line.
+
+## Post to 3D (`tryon/post3d.py`, `service.py`)
+
+Every photo post, and every designer sketch, becomes a draped 3D garment (R4, R10); Try On then re-fits it to the shopper's body.
+
+| Stage | Where | Notes |
+| --- | --- | --- |
+| Read the picture into GarmentCode settings | an injected `read_design` (a vision model reads the photo against `ai-test/scripts/schema.py`'s parameter list) | `post3d.check_design` rejects unknown or out-of-range settings |
+| Pattern and box mesh | `tools/garment_box.py` (GarmentCode, needs cairo) | solves the hem to the floor; box meshes finer than 1.0 cm are the reliable ones |
+| Cloth drape | `tools/drape_warp.py` on the GPU host (NVIDIA Warp), about 5 to 10 minutes per garment on the MX250 | the host's CUDA setup is `env.sh` beside the GarmentCode checkout |
+| glb and saved drape | `post3d.write_glb`, `run_job` | the garment mesh and its material are both named `garment`; the apps retint that material |
+| Re-fit to a shopper | `service.py` `POST /v1/fit`, `post3d.transfer`, `gc_body.build`, `post3d.fit_phenotype` | the saved drape is moved onto the shopper's Anny body by displacement transfer, then lifted off the skin; the body comes from a phenotype fitted to height, bust, waist and hips |
+
+`tools/seed_garments.sh` builds the box meshes for `seed/designs/*.json`, the readings of 12 seeded posts (read by eye, not by the model).
+
+Limits: the drape is a transfer, not a new simulation, so a body far from the reference one (very different height) gets a plausible, not tailored, drape;
+GarmentCode has no outer robes, capes, lace or print, so those posts read as their nearest plain garment; the Kafka worker (below) feeds `run_job`.
+
+## Kafka worker (`worker/`)
+
+`make worker` (`python -m worker`) consumes `apparule.tryon.garment_requested` from `cuelabs.requests` (group `apparule-tryon`), runs `post3d.run_job`
+and answers `apparule.tryon.garment_result` on `cuelabs.results`, keyed by job id and carrying the request's `request_id`. Install `requirements-worker.txt`
+into a venv; `make test-worker` runs its tests (the Kafka-free logic needs a venv with jsonschema, `WORKER_PY`; the numpy parts run in `PY`).
+
+| Piece | What it does |
+| --- | --- |
+| `dispatcher.py`, `kafka_io.py` | Skips other products' records silently; offsets are committed after the handler returns (at-least-once). A store or bus fault is retried 3 times with exponential backoff, then the record goes to `TRYON_DLQ_TOPIC` as `{original, error_type, detail, attempts, at}` and the job is answered `failed`. An invalid record (schema, major, lane) is dead-lettered at once; if its job id and post or sketch id read, the job is answered `failed` too. |
+| `handler.py` | Pictures from the store into a scratch dir, the processor in a thread under `TRYON_JOB_TIMEOUT` (default 3000 s, cancelled and answered `failed`), then the preview, design and glb go to `<prefix>/media/garment3d/<post or sketch id>/<job id>.{preview.png,design.json,glb}`, `<prefix>` being everything before `/media/` in the first picture (refused when it is not the environment's `STORAGE_PREFIX`). The glb goes last. The draped cloth and the design stay in `TRYON_STORE` as `<job id>.cloth.npz` and `.design.json`, where `service.fit` reads them. |
+| Idempotence | A glb already in the store (with its design) republishes the result without a rebuild; a failed job leaves `<job id>.failed.json` and is republished as it was; a job already built locally is only re-uploaded. A failure that looks transient (timeout, ssh, connection) is tried once more inside the job's time limit; the reason sent is at most 200 characters, plain words. |
+| `drape.py` | `tools/garment_box.py` here, then rsync to `DRAPE_HOST` and `tools/drape_warp.py` over ssh (every ssh and rsync under `timeout`), the npz back, the last frame as the cloth. |
+| `design.py` | A vision model (`anthropic_vision`, an injected callable) reads the pictures against GarmentCode's parameter list (`GARMENTCODE_DIR/assets/design_params/default.yaml`); `post3d.check_design` rejects what is unknown or out of range. |
+| `processor.py` | `run_job` over those adapters, then `post3d.preview_png` (front view, flat shaded, transparent ground). |
+| `render_handler.py` | `apparule.tryon.render_requested` -> `render_result` through `tryon.render.handle_render`. Purpose `try_on`: the shopper's photo (or a portrait of their 3D body, `service.default_body_for` + `render.body_portrait`) and the garment picture (`<TRYON_STORE>/<garment glb name>.garment.jpg` when present, else the post photo, recoloured for `colour_hex`). Purpose `portrait`: the customer's own photo and the stock fitted base clothing `assets/base-clothing/<wearer>.jpg` (`TRYON_BASE_CLOTHING_DIR` overrides), category `one-pieces` for female and `auto` for male, never the body path. A body render needs the shopper's `look`: the body is built for their sex and drawn in their skin tone (`render.SKIN_HEX`) with a hair mark, and the provider gets `hints` (`PromptProvider` turns them into a prompt; FASHN takes none and works from the tinted picture); a body job without a usable look is answered `failed`. Pictures are read into memory only; the result goes to `<prefix>/media/tryon-render/<account id>/<job id>.jpg`. Provider `TRYON_RENDER_PROVIDER` = `fashn` (key `FASHN_API_KEY`, never logged) or `fake`; `TRYON_RENDER_TIMEOUT` (300 s). A rendered picture waits in memory for its upload, so a store fault never pays the provider twice. |
+| Safety | A `data_ref` is read only when its bucket is ours and its key is a clean key under `<prefix>/compute/`, and only up to `TRYON_MAX_DATA_BYTES` (1 MiB); anything else is dead-lettered unread. Only `DesignError`, `StageError` and `RenderError` put their message in a result `reason`; every other exception is logged by type and job id and answered with a fixed sentence. `STORAGE_PREFIX` is required. |
+| `store.py` | `STORAGE_DRIVER` = `gcs`, `s3` (MinIO) or `local` (a directory, for dev and tests). |
+
+Jobs: `TRYON_JOBS_PROJECT`, `TRYON_JOBS_REGION`, `TRYON_DRAPE_JOB`, `TRYON_BODY_JOB`, `TRYON_DRAPE_JOB_TIMEOUT` (2700 s, under `TRYON_JOB_TIMEOUT`), `TRYON_BODY_JOB_TIMEOUT`, `TRYON_FIT_JOB_TIMEOUT`, `TRYON_FIT_PER_MINUTE`; a job process reads `TRYON_JOB_KIND` and `TRYON_JOB_REQUEST`.
+
+Environment: `KAFKA_BROKERS`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`, `KAFKA_SSL_CA`, `STORAGE_BUCKET`, `STORAGE_PREFIX`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`,
+`TRYON_STORE`, `DRAPE_HOST`, `DRAPE_REMOTE_DIR`, `DRAPE_ENV`, `DRAPE_PYTHON`, `DRAPE_STEPS`, `GARMENTCODE_DIR`, `TRYON_G3D_ROOT`, `ANTHROPIC_API_KEY`, `VISION_MODEL`, `VISION_GEMINI_MODEL`, `VISION_GEMINI_LOCATION`, `VISION_GEMINI_PROJECT`, `VISION_GEMINI_THINKING`,
+`TRYON_JOB_TIMEOUT`, `TRYON_DLQ_TOPIC`, `PORT` (health, default 8087: `/health`, `/ready`); the rest are in `worker/config.py`. `POSE_MODEL` is read but not used yet.
 
 ## Limits
 

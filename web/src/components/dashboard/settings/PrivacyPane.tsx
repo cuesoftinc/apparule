@@ -5,27 +5,31 @@
 // retention note.
 import { useRouter } from "next/navigation";
 import { User } from "lucide-react";
-import type { ConsentRecord } from "@/models";
+import type { ConsentRecord, PrivacyPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
 import { BlockedAccountsSection } from "./BlockedAccountsSection";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
 
-const DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const DAY = () =>
+  new Intl.DateTimeFormat(pickLocale("en-GB"), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
-/** Terms and privacy are one line; capture consent is its own. */
+/** Terms and privacy are one line; capture consent and model training are their own. */
 export function historyRows(
   consent: ConsentRecord[],
-): { title: string; accepted_at: string }[] {
+): { title: string; accepted_at: string; withdrawn?: boolean }[] {
   const latest = (docs: ConsentRecord["document"][]) =>
     consent
       .filter((c) => docs.includes(c.document))
@@ -34,77 +38,123 @@ export function historyRows(
       .at(-1);
   const terms = latest(["tos", "privacy"]);
   const capture = latest(["capture"]);
+  const training = consent
+    .filter((c) => c.document === "model_training")
+    .sort((a, b) => a.accepted_at.localeCompare(b.accepted_at))
+    .at(-1);
   return [
     ...(terms
-      ? [{ title: "Terms and Privacy Policy", accepted_at: terms }]
+      ? [{ title: N_("Terms and Privacy Policy"), accepted_at: terms }]
       : []),
     ...(capture
-      ? [{ title: "Measurement Capture", accepted_at: capture }]
+      ? [{ title: N_("Measurement Capture"), accepted_at: capture }]
+      : []),
+    ...(training
+      ? [
+          {
+            title: N_("Help Improve Measurements"),
+            accepted_at: training.accepted_at,
+            withdrawn: training.granted === false,
+          },
+        ]
       : []),
   ];
 }
 
 export function PrivacyPane() {
+  const t = useT();
   const { account, consent, loading, error, reload, setPrivacyPref } =
     useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
-  const toggle = (key: "model_training" | "share_links", value: boolean) =>
+  const toggle = (key: keyof PrivacyPrefs, value: boolean) =>
     setPrivacyPref(key, value).catch(() =>
-      showToast({ kind: "error", message: "Couldn't save the preference" }),
+      showToast({ kind: "error", message: N_("Couldn't save the preference") }),
     );
   const history = historyRows(consent);
 
   return (
     <section
-      aria-label="Privacy and Consent"
+      aria-label={t("Privacy and Consent")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="privacy-pane"
     >
       <PaneHeader
-        title="Privacy and Consent"
+        title={t("Privacy and Consent")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
       {loading ? (
-        <ListSkeleton />
+        <RowsSkeleton sections={[4, 2]} trailing="switch" />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load privacy settings"
+          title={t("Couldn't load privacy settings")}
           onRetry={() => void reload()}
         />
       ) : (
         <div className="flex flex-col">
-          <SectionHead>Consent</SectionHead>
+          <GroupTitle>{t("Consent")}</GroupTitle>
           <SettingsRow
             icon={User}
-            title="Help Improve Measurements"
-            subtitle="Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time."
+            title={t("privacyAiToggle")}
+            subtitle={t("privacyAiHelper")}
             trailing={
               <Switch
-                aria-label="Help Improve Measurements"
+                aria-label={t("privacyAiToggle")}
+                checked={account.privacy_prefs.ai_processing}
+                onCheckedChange={(v) => toggle("ai_processing", v)}
+              />
+            }
+          />
+          <SettingsRow
+            icon={User}
+            title={t("privacyNearbyToggle")}
+            subtitle={t("privacyNearbyHelper")}
+            trailing={
+              <Switch
+                aria-label={t("privacyNearbyToggle")}
+                checked={account.privacy_prefs.nearby_recommendations}
+                onCheckedChange={(v) => toggle("nearby_recommendations", v)}
+              />
+            }
+          />
+          <SettingsRow
+            icon={User}
+            title={t("Help Improve Measurements")}
+            subtitle={t(
+              account.age_band === "13_17"
+                ? "Only accounts aged 18 and over can switch this on."
+                : "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
+            )}
+            trailing={
+              <Switch
+                aria-label={t("Help Improve Measurements")}
                 checked={account.privacy_prefs.model_training}
+                disabled={
+                  account.age_band === "13_17" &&
+                  !account.privacy_prefs.model_training
+                }
                 onCheckedChange={(v) => toggle("model_training", v)}
               />
             }
           />
           <SettingsRow
             icon={User}
-            title="Share Links"
-            subtitle="Let people open looks you share by link"
+            title={t("Share Links")}
+            subtitle={t("Let people open looks you share by link")}
             trailing={
               <Switch
-                aria-label="Share Links"
+                aria-label={t("Share Links")}
                 checked={account.privacy_prefs.share_links}
                 onCheckedChange={(v) => toggle("share_links", v)}
               />
             }
           />
           <BlockedAccountsSection />
-          <SectionHead>Consent History</SectionHead>
+          <GroupTitle>{t("Consent History")}</GroupTitle>
           {history.length === 0 ? (
             <p className="px-4 py-2 text-body text-text-2">
-              No consent records yet.
+              {t("No consent records yet.")}
             </p>
           ) : (
             <ul data-testid="consent-history">
@@ -113,15 +163,18 @@ export function PrivacyPane() {
                   <SettingsRow
                     icon={User}
                     title={row.title}
-                    subtitle={`Accepted ${DAY.format(new Date(row.accepted_at))}`}
+                    subtitle={t(
+                      row.withdrawn ? "Withdrawn {value}" : "Accepted {value}",
+                      { value: DAY().format(new Date(row.accepted_at)) },
+                    )}
                   />
                 </li>
               ))}
             </ul>
           )}
           <p className="px-4 pt-3 text-caption text-text-2">
-            {CAPTURE_PHOTOS_NOTE} Measurements stay in your vault until you
-            delete them.
+            {CAPTURE_PHOTOS_NOTE}{" "}
+            {t("Measurements stay in your vault until you delete them.")}
           </p>
         </div>
       )}

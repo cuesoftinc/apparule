@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,10 +13,14 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 )
 
 type Handlers struct {
 	S *service.Services
+	// RealtimeGuard guards POST /internal/realtime/audience with api/realtime's
+	// own account; nil leaves the route off.
+	RealtimeGuard func(http.Handler) http.Handler
 }
 
 func principal(r *http.Request) *service.Principal { return middleware.PrincipalFrom(r.Context()) }
@@ -71,11 +76,15 @@ func (h *Handlers) Consent(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) RecordConsent(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Document, Version string }
+	var in struct {
+		Document, Version string
+		// Granted is true when left out; false withdraws model_training.
+		Granted *bool
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	c, err := h.S.RecordConsent(r.Context(), principal(r), in.Document, in.Version)
+	c, err := h.S.RecordConsentDecision(r.Context(), principal(r), in.Document, in.Version, in.Granted == nil || *in.Granted)
 	h.respond(w, r, http.StatusCreated, c, err)
 }
 
@@ -157,6 +166,7 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Method        string                `json:"method"`
 		InputHeightCM *float64              `json:"input_height_cm"`
+		InputWeightKG *float64              `json:"input_weight_kg"`
 		Measurements  []service.ManualInput `json:"measurements"`
 	}
 	if !decode(w, r, &in) {
@@ -172,7 +182,7 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "input_height_cm (capture) or measurements (manual) is required", nil)
 		return
 	}
-	s, err := h.S.CreateCapture(r.Context(), principal(r), *in.InputHeightCM, key)
+	s, err := h.S.CreateCapture(r.Context(), principal(r), *in.InputHeightCM, in.InputWeightKG, key)
 	h.respond(w, r, http.StatusCreated, s, err)
 }
 
@@ -343,12 +353,27 @@ func (h *Handlers) Block(on bool) http.HandlerFunc {
 	}
 }
 
+// Profile serves a profile: signing in is optional, and a reader who has not
+// gets only what anyone may read.
 func (h *Handlers) Profile(w http.ResponseWriter, r *http.Request) {
+	if principal(r) == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		p, err := h.S.PublicProfile(r.Context(), h.anonymousSource(r), r.PathValue("username"))
+		h.respond(w, r, http.StatusOK, p, err)
+		return
+	}
 	p, err := h.S.Profile(r.Context(), principal(r), r.PathValue("username"))
 	h.respond(w, r, http.StatusOK, p, err)
 }
 
+// ProfilePosts serves a profile's looks, with the same optional sign-in as Profile.
 func (h *Handlers) ProfilePosts(w http.ResponseWriter, r *http.Request) {
+	if principal(r) == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		out, err := h.S.PublicProfilePosts(r.Context(), h.anonymousSource(r), r.PathValue("username"), paging(r))
+		h.respond(w, r, http.StatusOK, out, err)
+		return
+	}
 	out, err := h.S.ProfilePosts(r.Context(), principal(r), r.PathValue("username"), paging(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
@@ -409,7 +434,13 @@ func (h *Handlers) AskForReview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) StartAttachment(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.StartAttachment(r.Context(), principal(r), r.PathValue("id"))
+	var in struct {
+		Count int `json:"count"`
+	}
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.StartAttachment(r.Context(), principal(r), r.PathValue("id"), in.Count)
 	h.respond(w, r, http.StatusCreated, out, err)
 }
 
@@ -474,11 +505,13 @@ func (h *Handlers) SetStatus(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Status   string  `json:"status"`
 		Tracking *string `json:"tracking"`
+		// Parcel is the piece as weighed at packing, for the label.
+		Parcel *shipping.Parcel `json:"parcel"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	o, err := h.S.SetStatus(r.Context(), principal(r), r.PathValue("id"), in.Status, in.Tracking)
+	o, err := h.S.SetStatus(r.Context(), principal(r), r.PathValue("id"), in.Status, in.Tracking, in.Parcel)
 	h.respond(w, r, http.StatusOK, o, err)
 }
 
@@ -517,12 +550,30 @@ func (h *Handlers) Dispute(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, o, err)
 }
 
+func (h *Handlers) Disputes(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.Disputes(r.Context(), principal(r), paging(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) PausedDesigners(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.PausedDesigners(r.Context(), principal(r), paging(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) ClearDesignerPause(w http.ResponseWriter, r *http.Request) {
+	err := h.S.ClearDesignerPause(r.Context(), principal(r), r.PathValue("username"))
+	h.respond(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+}
+
 func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Outcome string }
+	var in struct {
+		Outcome     string `json:"outcome"`
+		RefundCents int64  `json:"refund_cents"`
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	o, err := h.S.ResolveDispute(r.Context(), principal(r), r.PathValue("id"), in.Outcome)
+	o, err := h.S.ResolveDisputeWith(r.Context(), principal(r), r.PathValue("id"), in.Outcome, in.RefundCents)
 	h.respond(w, r, http.StatusOK, o, err)
 }
 
@@ -532,14 +583,11 @@ func (h *Handlers) Messages(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) AddMessage(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Body     string  `json:"body"`
-		ImageURL *string `json:"image_url"`
-	}
+	var in service.ThreadInput
 	if !decode(w, r, &in) {
 		return
 	}
-	m, err := h.S.AddMessage(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ImageURL)
+	m, err := h.S.AddMessage(r.Context(), principal(r), r.PathValue("id"), in)
 	h.respond(w, r, http.StatusCreated, m, err)
 }
 
@@ -553,6 +601,32 @@ func (h *Handlers) Earnings(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) PayoutAccount(w http.ResponseWriter, r *http.Request) {
 	a, err := h.S.PayoutAccount(r.Context(), principal(r))
 	h.respond(w, r, http.StatusOK, a, err)
+}
+
+// StartConnectOnboarding is POST /designer/payout-account/connect: a one-time
+// Stripe onboarding link for the designer's Connect account. The body is
+// optional: return_url and refresh_url, pages of the web app.
+func (h *Handlers) StartConnectOnboarding(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ReturnURL  string `json:"return_url"`
+		RefreshURL string `json:"refresh_url"`
+	}
+	body, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
+	if len(bytes.TrimSpace(body)) > 0 {
+		if err := json.Unmarshal(body, &in); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_body", "Invalid body", nil)
+			return
+		}
+	}
+	out, err := h.S.StartConnectOnboarding(r.Context(), principal(r), in.ReturnURL, in.RefreshURL)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// ConnectDashboard is POST /designer/payout-account/connect/dashboard: a
+// one-time link into the designer's Stripe Express dashboard.
+func (h *Handlers) ConnectDashboard(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.ConnectDashboardLink(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 // SubmitPayoutAccount backs both B8 calls (resolve, attach): verification is
@@ -593,6 +667,12 @@ func (h *Handlers) MarkRead(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(body, &in)
 	}
 	noContent(w, r, h.S.MarkNotificationsRead(r.Context(), principal(r), in.IDs))
+}
+
+// DismissNotification is DELETE /api/v1/notifications/{id}: own rows only, 204
+// whether or not the row is still there.
+func (h *Handlers) DismissNotification(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.DismissNotification(r.Context(), principal(r), r.PathValue("id")))
 }
 
 // ── Trust and safety ────────────────────────────────────────────────────

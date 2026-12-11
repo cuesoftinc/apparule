@@ -11,8 +11,10 @@ import 'package:apparule/src/features/profile/presentation/help_support_screen.d
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/privacy_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/safety/presentation/blocked_accounts_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Settings pages that open in the detail pane of an expanded window.
@@ -46,6 +48,17 @@ selectedSettingsPageProvider =
       SelectedSettingsPage.new,
     );
 
+/// The key that keeps a Settings page's state while it moves between the
+/// split's detail pane and the narrowed page: one per provider scope, so two
+/// windows never share it.
+final Provider<Map<SettingsPage, GlobalKey>> settingsPageKeysProvider =
+    Provider<Map<SettingsPage, GlobalKey>>(
+      (ref) => <SettingsPage, GlobalKey>{
+        for (final page in SettingsPage.values)
+          page: GlobalKey(debugLabel: 'settings ${page.name}'),
+      },
+    );
+
 class SelectedSettingsPage extends Notifier<SettingsPage?> {
   @override
   SettingsPage? build() => null;
@@ -55,8 +68,11 @@ class SelectedSettingsPage extends Notifier<SettingsPage?> {
   void select(SettingsPage? page) => state = page;
 }
 
-/// Settings on an expanded window: the list at 389, and the chosen page
-/// beside it with no line between (the Figma landscape frame).
+/// Settings on an expanded window (landscape, and the 12.9 inch iPad in
+/// portrait): the list at 389 beside the chosen page with no line between
+/// (the Figma landscape frame). A medium window (the iPad mini and Air in
+/// portrait) has no room for two readable panes beside the rail, so each
+/// page fills the region alone (C84).
 class SettingsSplit extends ConsumerStatefulWidget {
   const SettingsSplit({this.openPage, super.key});
 
@@ -105,7 +121,7 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
             .read(selectedSettingsPageProvider.notifier)
             .select(SettingsPage.accountData),
         child: KeyedSubtree(
-          key: ValueKey<SettingsPage>(page),
+          key: ref.watch(settingsPageKeysProvider)[page],
           child: page.screen,
         ),
       ),
@@ -113,8 +129,26 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
   }
 }
 
-/// A Settings route: the page itself on a phone or a medium window, the
-/// panes with that page open on an expanded one.
+/// Opens [page] from a row of a Settings page: in the panes of an expanded
+/// window it takes the detail pane, as the list's own rows do; elsewhere it
+/// is [route], pushed. A pushed route there would stack a second split over
+/// the first, both showing the one page.
+void openSettingsPage(
+  BuildContext context,
+  WidgetRef ref,
+  SettingsPage page,
+  GoRouteData route,
+) {
+  if (context.windowClass.isExpanded) {
+    ref.read(selectedSettingsPageProvider.notifier).select(page);
+  } else {
+    unawaited(route.push<void>(context));
+  }
+}
+
+/// A Settings route: the page itself on a phone, inset on the region's
+/// margins on a medium window, and the panes with that page open on an
+/// expanded one.
 class SettingsEntry extends StatelessWidget {
   const SettingsEntry({required this.page, super.key});
 
@@ -123,5 +157,5 @@ class SettingsEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) => context.windowClass.isExpanded
       ? SettingsSplit(openPage: page)
-      : page.screen;
+      : YouInset(child: page.screen);
 }

@@ -17,6 +17,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
+	"github.com/cuesoftinc/observability/go/ddlog"
+	"github.com/cuesoftinc/observability/go/obs"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/app"
@@ -25,17 +28,33 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	_ "github.com/cuesoftinc/apparule/api/common/internal/tracerlog"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
 func main() {
-	slog.SetDefault(logging.New(os.Stdout, os.Getenv("LOG_LEVEL")))
+	// Contract records on stdout, tracer messages included, or Datadog files them as debug.
+	log := logging.New(os.Stdout, os.Getenv("LOG_LEVEL"), logging.ServiceCommon)
+	slog.SetDefault(log)
+	tracer.UseLogger(ddlog.New(log))
+	if err := obs.Init(obs.Options{Service: logging.ServiceCommon, Env: logging.Env(), Version: logging.Version()}); err != nil {
+		log.Warn("datadog tracer init failed", "event", "dd.tracer_init_failed", "error", err)
+	}
+	defer obs.Stop()
+	stopMetrics, err := metrics.Setup(logging.ServiceCommon, logging.Env(), logging.Version())
+	if err != nil {
+		log.Warn("dogstatsd client init failed; no metrics are sent", "event", "dd.metrics_init_failed", "error", err)
+	}
+	defer stopMetrics()
 	if err := run(); err != nil {
 		slog.Error("exiting", "error", err)
+		stopMetrics()
+		obs.Stop()
 		os.Exit(1)
 	}
 }
@@ -102,7 +121,7 @@ func run() error {
 		sso.WithApple(a.Apple)
 	}
 	parts := newSettleWiring(cfg, a.DB, producer, running, a)
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s, RealtimeGuard: handler.InternalGuard(handler.NewGoogleVerifier(), cfg.SchedulerAudience, []string{cfg.RealtimeInvokerEmail})}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins), ReadHeaderTimeout: 10 * time.Second}
 
 	g, gctx := errgroup.WithContext(ctx)
 	parts.start(gctx, g)

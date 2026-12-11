@@ -24,6 +24,7 @@ import type {
 } from "./types";
 import { TestModeAuthProvider } from "./test-mode-provider";
 import { SsoAuthProvider } from "./sso-provider";
+import { N_ } from "@/i18n/marker";
 
 export type AuthStatus = "loading" | "signed_out" | "signed_in";
 
@@ -38,6 +39,11 @@ interface AuthContextValue {
     proof?: HumanProof,
   ) => Promise<EmailCodeRequestResult>;
   verifyEmailCode: (email: string, code: string) => Promise<SignInResult>;
+  requestPhoneCode: (
+    phone: string,
+    proof?: HumanProof,
+  ) => Promise<EmailCodeRequestResult>;
+  verifyPhoneCode: (phone: string, code: string) => Promise<SignInResult>;
   /** Finish a redirect sign-in with the token from the handoff exchange. */
   completeSignIn: (token: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
@@ -136,13 +142,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [provider],
   );
 
+  const requestPhoneCode = useCallback(
+    (phone: string, proof?: HumanProof) =>
+      provider.requestPhoneCode(phone, proof),
+    [provider],
+  );
+
+  const verifyPhoneCode = useCallback(
+    async (phone: string, code: string): Promise<SignInResult> => {
+      const result = await provider.verifyPhoneCode(phone, code);
+      if (result.ok) {
+        setAccount(result.session.account);
+        setStatus("signed_in");
+      }
+      return result;
+    },
+    [provider],
+  );
+
   const completeSignIn = useCallback(
     async (token: string): Promise<SignInResult> => {
       if (!provider.completeSignIn) {
         return {
           ok: false,
           code: "sso_unavailable",
-          message: "Sign-in cannot be completed here.",
+          message: N_("Sign-in cannot be completed here."),
         };
       }
       const result = await provider.completeSignIn(token);
@@ -186,6 +210,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithApple,
       requestEmailCode,
       verifyEmailCode,
+      requestPhoneCode,
+      verifyPhoneCode,
       completeSignIn,
       signOut,
       refreshAccount,
@@ -199,6 +225,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithApple,
       requestEmailCode,
       verifyEmailCode,
+      requestPhoneCode,
+      verifyPhoneCode,
       completeSignIn,
       signOut,
       refreshAccount,

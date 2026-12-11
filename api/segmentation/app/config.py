@@ -117,8 +117,8 @@ class Calibration:
     the two-view method still owes its re-benchmark against tape measurements
     (pending recalibration), so these are tuning knobs, not findings."""
 
-    # Nose-to-ankle is ~93% of stature.
-    stature_correction: float = 0.93
+    # Nose-to-ankle is ~80% of stature (0.79 on BodyM silhouettes, 0.81 on synthetic photos); the stand-in scale for a view with no mask.
+    stature_correction: float = 0.80
     # Height-plausibility band for shoulder-to-hip over stature.
     torso_ratio_min: float = 0.17
     torso_ratio_max: float = 0.33
@@ -130,8 +130,19 @@ class Calibration:
     waist_row: float = 0.75
     hip_row: float = 1.1
     top_length_row: float = 1.35
-    # Fraction of the hip-to-knee span below the hips for the thigh girth.
-    thigh_row: float = 0.25
+    # Girth rows as a share of the stature above the sole, read off the mask's head and sole (standing-height proportions: Drillis and
+    # Contini 1966): the bust at the nipple line, the natural waist at the navel, the hip at the fullest buttocks, the thigh at its middle.
+    neck_height: float = 0.85
+    bust_height: float = 0.72
+    under_bust_height: float = 0.68
+    waist_height: float = 0.62
+    hip_height: float = 0.52
+    thigh_height: float = 0.36
+    # The crotch's share of the stature above the sole (0.47 on our synthetic bodies) and the band a mask-read crotch must fall in.
+    crotch_height: float = 0.47
+    crotch_height_band: tuple[float, float] = (0.42, 0.50)
+    # A girth modelled on the person's weight keeps this share of its confidence when no weight was given.
+    no_weight_confidence: float = 0.85
     # Bust points sit this fraction of the front chest width apart.
     bust_span_fraction: float = 0.45
 

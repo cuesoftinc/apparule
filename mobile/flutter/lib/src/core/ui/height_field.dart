@@ -267,6 +267,7 @@ class HeightReadout extends StatelessWidget {
     required this.heightCm,
     required this.radius,
     required this.onPressed,
+    this.label,
     super.key,
   });
 
@@ -275,6 +276,9 @@ class HeightReadout extends StatelessWidget {
   final double radius;
   final VoidCallback onPressed;
 
+  /// The label; defaults to "Your Height".
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -282,6 +286,7 @@ class HeightReadout extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final cm = heightCm;
+    final label = this.label ?? l10n.captureHeightLabel;
     final cells = <(String, String)>[
       if (cm != null && unit == HeightUnit.ftIn) ...<(String, String)>[
         ('${feetInchesOf(cm).feet}', l10n.heightFeetSuffix),
@@ -299,7 +304,7 @@ class HeightReadout extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) => FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: box.maxWidth),
               child: Row(
@@ -331,15 +336,15 @@ class HeightReadout extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          l10n.captureHeightLabel,
+          label,
           style: typography.label.copyWith(color: colors.textPrimary),
         ),
         const SizedBox(height: AppSpaceTokens.s6),
         AppPressable(
           onPressed: onPressed,
           semanticLabel: cm == null
-              ? '${l10n.captureHeightLabel}, ${l10n.captureHeightAdd}'
-              : '${l10n.captureHeightLabel}, ${formatHeight(cm, unit)}',
+              ? '$label, ${l10n.captureHeightAdd}'
+              : '$label, ${formatHeight(cm, unit)}',
           excludeSemantics: true,
           builder: (context, state) => Stack(
             clipBehavior: Clip.none,
@@ -347,7 +352,7 @@ class HeightReadout extends StatelessWidget {
               if (cm == null)
                 Container(
                   height: 52,
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(color: colors.lineHairline),

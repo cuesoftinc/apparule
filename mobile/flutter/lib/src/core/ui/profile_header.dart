@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Profile Header` Kind axis (528:4038).
@@ -148,7 +149,7 @@ class ProfileHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpaceTokens.s12),
-          Text(
+          UserText(
             name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -156,7 +157,7 @@ class ProfileHeader extends StatelessWidget {
           ),
           if (bio != null) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s2),
-            Text(
+            UserText(
               bio!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -193,7 +194,6 @@ class ProfileHeader extends StatelessWidget {
                       kind: designer && !following && !loading
                           ? ButtonKind.primary
                           : ButtonKind.secondary,
-                      size: ButtonSize.profile,
                       expand: true,
                       platform: platform,
                     ),
@@ -206,7 +206,6 @@ class ProfileHeader extends StatelessWidget {
                   label: secondaryLabel,
                   onPressed: onSecondary,
                   kind: ButtonKind.secondary,
-                  size: ButtonSize.profile,
                   expand: true,
                   platform: platform,
                 ),

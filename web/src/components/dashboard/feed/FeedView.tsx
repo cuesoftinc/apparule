@@ -9,21 +9,20 @@
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles, Users } from "lucide-react";
-import type { Post, StoryTrayItem } from "@/models";
+import { adKey, type Post, type StoryStop, type StoryTrayItem } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useFeed } from "@/controllers/use-feed";
 import { useStoryTray } from "@/controllers/use-story-tray";
 import type { FeedTab } from "@/models/repositories/feed-repo";
-import { Button } from "@/components/ui/Button";
 import { CaughtUpDivider } from "@/components/ui/CaughtUpDivider";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FeedTabs } from "@/components/ui/FeedTabs";
-import { Sheet } from "@/components/ui/Sheet";
 import {
   UnfollowConfirmSheet,
   type UnfollowTarget,
 } from "../UnfollowConfirmSheet";
 import { PostDialog } from "../post/PostDialog";
+import { AppPage, PageState } from "../page-scaffold";
 import { PhoneHomeHeader } from "../PhoneChrome";
 import { useShellChrome } from "../shell-chrome";
 import { FeedSidebar } from "./FeedSidebar";
@@ -31,22 +30,26 @@ import { PostList } from "./PostList";
 import { useCreators } from "@/components/create/CreatorsProvider";
 import { StoryTray } from "./StoryTray";
 import { StoryViewerDialog } from "./StoryViewerDialog";
-import { measurementsShareText } from "../vault/measurements-share";
-import {
-  latestMeasurements,
-  vaultRepo,
-} from "@/models/repositories/vault-repo";
 import { PostOptionsSheet } from "./PostOptionsSheet";
+import { ShareSheet } from "./ShareSheet";
+import { MeasureNudge } from "./MeasureNudge";
 import { RequestStepperSheet } from "./RequestStepperSheet";
-import { useToasts } from "../toast-context";
-import { copyText } from "@/lib/copy-text";
+import { useVault } from "@/controllers/use-vault";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const TABS = [
-  { key: "following", label: "Following" },
-  { key: "for_you", label: "For You" },
+  { key: "following", label: N_("Following") },
+  { key: "for_you", label: N_("For You") },
 ] as const;
 
-export function FeedView() {
+/** `initialStory` opens that account's stories, as a shared story link does. */
+export function FeedView({
+  initialStory = null,
+}: {
+  initialStory?: string | null;
+}) {
+  const t = useT();
   const [tab, setTab] = useState<FeedTab>("following");
   const feed = useFeed("feed", undefined, tab);
   // Suggested Looks (below the caught-up divider): the For You ranking.
@@ -62,7 +65,7 @@ export function FeedView() {
   const router = useRouter();
   const chrome = useShellChrome();
   const creators = useCreators();
-  const { showToast } = useToasts();
+  const vault = useVault();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
@@ -72,12 +75,14 @@ export function FeedView() {
   // Comments open the in-app post modal (B2's IG desktop pattern) — never a
   // full navigation out to the public /p permalink (P1 UX pass).
   const [openPostId, setOpenPostId] = useState<string | null>(null);
-  const [storyUser, setStoryUser] = useState<string | null>(null);
+  const [storyUser, setStoryUser] = useState<string | null>(initialStory);
 
   const unseenByName = useMemo(
     () =>
       new Map(
-        tray.items.map((i) => [i.account.username, i.unseen || i.has_live]),
+        tray.items
+          .filter((i) => !i.sponsored)
+          .map((i) => [i.account.username, i.unseen || i.has_live]),
       ),
     [tray.items],
   );
@@ -85,52 +90,38 @@ export function FeedView() {
     (username: string) => unseenByName.get(username) === true,
     [unseenByName],
   );
-  const followsSomeone = tray.items.some((i) => !i.own);
+  const followsSomeone = tray.items.some((i) => !i.own && !i.sponsored);
 
   // The viewer's order: live rings, own, then the rest (as the tray draws it).
-  const storyAccounts = useMemo(() => {
+  // A sponsored group is a stop keyed by its serve id, never by a username.
+  const storyAccounts = useMemo((): StoryStop[] => {
     const others = tray.items.filter((i) => !i.own);
     const own = tray.items.filter((i) => i.own);
     return [
       ...others.filter((i) => i.has_live),
       ...own,
       ...others.filter((i) => !i.has_live),
-    ].map((i) => i.account);
+    ].map((i) =>
+      i.sponsored
+        ? {
+            ...i.sponsored.advertiser,
+            username: adKey(i.sponsored.serve_id),
+            ad: i.sponsored,
+          }
+        : i.account,
+    );
   }, [tray.items]);
 
   const openStory = (item: StoryTrayItem) =>
-    setStoryUser(item.account.username);
+    setStoryUser(
+      item.sponsored ? adKey(item.sponsored.serve_id) : item.account.username,
+    );
 
   // A-11: share is a two-option sheet — link only (the old behavior), or
   // link + my measurements for make-me-this-style requests. Body data
   // never rides a share by default; the second option is a deliberate
   // per-share choice.
   const [sharePost, setSharePost] = useState<Post | null>(null);
-
-  const copyShareLink = async (post: Post, withMeasurements = false) => {
-    let text = `${window.location.origin}/p/${post.id}`;
-    if (withMeasurements) {
-      try {
-        const page = await vaultRepo.sessions();
-        const latest = latestMeasurements(page.items);
-        if (latest.length > 0)
-          text = `${text}\n\n${measurementsShareText(latest)}`;
-      } catch {
-        // vault unavailable — share the link alone
-      }
-    }
-    try {
-      await copyText(text);
-    } catch {
-      // clipboard unavailable
-    }
-    showToast({
-      kind: "neutral",
-      message: withMeasurements ? "Link + measurements copied" : "Link copied",
-    });
-    setSharePost(null);
-    flash(post.id);
-  };
 
   /** MI-9: post flashes a 1px accent border 400ms on copy. */
   const flash = (postId: string) => {
@@ -149,14 +140,14 @@ export function FeedView() {
     <>
       <CaughtUpDivider />
       <h2 className="px-4 pb-3 pt-2 font-display text-body font-semibold text-text">
-        Suggested Looks
+        {t("Suggested Looks")}
       </h2>
       <PostList
         feed={suggestedLooks}
         handlers={handlers}
         flashPostId={flashPostId}
         hasStoryRing={hasStoryRing}
-        errorTitle="Couldn't load suggested looks"
+        errorTitle={t("Couldn't load suggested looks")}
         testId="suggested"
         empty={null}
         hideEnd
@@ -166,77 +157,95 @@ export function FeedView() {
 
   return (
     // Figma body: 630px feed column + 64px gap + 320px side column, centred
-    // in the main area (1196 = 91 + 1014 + 91 at 1440).
-    <div className="mx-auto flex w-full justify-center gap-16 pb-6 md:pt-6">
-      <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-3">
-        <h1 className="sr-only">Home feed</h1>
-        <PhoneHomeHeader onCreate={chrome.openCreate} unread={chrome.unread} />
-        <FeedTabs
-          tabs={TABS}
-          value={tab}
-          onChange={setTab}
-          label="Feed tabs"
-          className="md:-mb-1"
-        />
-        <StoryTray
-          viewer={{
-            display_name: account?.display_name ?? "You",
-            avatar_url: account?.avatar_url ?? null,
-          }}
-          items={tray.items}
-          loading={tray.loading}
-          error={tray.error || feed.error !== null}
-          onOpen={openStory}
-          onOpenOwn={(hasStory) => {
-            if (hasStory && account) setStoryUser(account.username);
-            else creators.openStory();
-          }}
-        />
+    // in the scaffold's content column. The side column shows from 1024
+    // (lg), where the feed narrows to 520 beside it with a 32 px gap; under
+    // 1024 the feed column stands alone, as on Instagram.
+    <AppPage>
+      <div className="flex w-full flex-1 justify-center gap-16 pb-6 md:pb-0 lg:gap-8 xl:gap-16">
+        <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-3">
+          <h1 className="sr-only">{t("Home feed")}</h1>
+          <PhoneHomeHeader
+            onCreate={chrome.openCreate}
+            unread={chrome.unread}
+            messagesUnread={chrome.messagesUnread}
+          />
+          <FeedTabs
+            tabs={TABS}
+            value={tab}
+            onChange={setTab}
+            label={t("Feed tabs")}
+            className="md:-mb-1"
+          />
+          <MeasureNudge
+            loaded={!vault.loading && vault.error === null}
+            measured={vault.sessions.some((s) => s.status === "complete")}
+          />
+          <StoryTray
+            viewer={{
+              display_name: account?.display_name ?? "You",
+              avatar_url: account?.avatar_url ?? null,
+            }}
+            items={tray.items}
+            loading={tray.loading}
+            error={tray.error || feed.error !== null}
+            onOpen={openStory}
+            onOpenOwn={(hasStory) => {
+              if (hasStory && account) setStoryUser(account.username);
+              else creators.openStory();
+            }}
+          />
 
-        <PostList
-          feed={feed}
-          handlers={handlers}
-          flashPostId={flashPostId}
-          hasStoryRing={hasStoryRing}
-          errorTitle="Couldn't load your feed"
-          empty={
-            tab === "for_you" ? (
-              <EmptyState
-                context="feed"
-                title="Nothing to show yet"
-                icon={Sparkles}
-                line="Looks from designers across Apparule show up here."
-                ctaLabel="Discover"
-                tonal
-                onCta={() => router.push("/dashboard/explore")}
-                className="pt-24"
-              />
-            ) : followsSomeone ? (
-              caughtUp
-            ) : (
-              <EmptyState
-                context="feed"
-                title="Follow designers to fill your feed"
-                line="Posts, Reels and looks from designers you follow show up here."
-                ctaLabel="Find Designers"
-                icon={Users}
-                tonal
-                onCta={() => router.push("/dashboard/explore")}
-                className="pt-24"
-              />
-            )
-          }
-          endSlot={tab === "following" ? caughtUp : <CaughtUpDivider />}
-        />
-      </div>
+          <PostList
+            feed={feed}
+            handlers={handlers}
+            flashPostId={flashPostId}
+            hasStoryRing={hasStoryRing}
+            errorTitle={t("Couldn't load your feed")}
+            empty={
+              tab === "for_you" ? (
+                <PageState className="md:mt-0">
+                  <EmptyState
+                    context="feed"
+                    title={t("Nothing to show yet")}
+                    icon={Sparkles}
+                    line={t(
+                      "Looks from designers across Apparule show up here.",
+                    )}
+                    ctaLabel={t("Discover")}
+                    tonal
+                    onCta={() => router.push("/dashboard/explore")}
+                  />
+                </PageState>
+              ) : followsSomeone ? (
+                caughtUp
+              ) : (
+                <PageState className="md:mt-0">
+                  <EmptyState
+                    context="feed"
+                    title={t("Follow designers to fill your feed")}
+                    line={t(
+                      "Posts, Reels and looks from designers you follow show up here.",
+                    )}
+                    ctaLabel={t("Find Designers")}
+                    icon={Users}
+                    tonal
+                    onCta={() => router.push("/dashboard/explore")}
+                  />
+                </PageState>
+              )
+            }
+            endSlot={tab === "following" ? caughtUp : <CaughtUpDivider />}
+          />
+        </div>
 
-      <div className="hidden min-[1264px]:block">
-        <FeedSidebar
-          hideFreshness={feed.error !== null}
-          onUnfollow={(username, unfollow) =>
-            setUnfollowTarget({ username, unfollow })
-          }
-        />
+        <div data-testid="feed-sidebar" className="hidden shrink-0 lg:block">
+          <FeedSidebar
+            hideFreshness={feed.error !== null}
+            onUnfollow={(username, unfollow) =>
+              setUnfollowTarget({ username, unfollow })
+            }
+          />
+        </div>
       </div>
 
       <StoryViewerDialog
@@ -251,6 +260,7 @@ export function FeedView() {
           setOpenPostId(postId);
         }}
         onDeleted={() => void tray.reload()}
+        onAdHidden={tray.removeAd}
       />
 
       <PostDialog
@@ -275,6 +285,7 @@ export function FeedView() {
       />
       <PostOptionsSheet
         post={optionsPost}
+        onSend={(p) => setSharePost(p)}
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}
@@ -282,6 +293,8 @@ export function FeedView() {
         // The list reloads through the post-block step; an open post of the
         // blocked author closes with it.
         onBlocked={() => setOpenPostId(null)}
+        // The list drops the post on its own; an open copy closes.
+        onDeleted={() => setOpenPostId(null)}
       />
       <UnfollowConfirmSheet
         target={unfollowTarget}
@@ -289,37 +302,14 @@ export function FeedView() {
           if (!open) setUnfollowTarget(null);
         }}
       />
-      {/* A-11 share sheet: link only, or link + measurements (opt-in). */}
-      <Sheet
-        open={sharePost !== null}
+      {/* C80 share sheet: send in the app first, then the link. */}
+      <ShareSheet
+        post={sharePost}
         onOpenChange={(open) => {
           if (!open) setSharePost(null);
         }}
-        title="Share this outfit"
-      >
-        {sharePost ? (
-          <div className="flex flex-col gap-3">
-            <Button
-              kind="quiet"
-              data-testid="share-link-only"
-              onClick={() => void copyShareLink(sharePost)}
-            >
-              Copy link
-            </Button>
-            <Button
-              kind="quiet"
-              data-testid="share-link-with-measurements"
-              onClick={() => void copyShareLink(sharePost, true)}
-            >
-              Copy link + my measurements
-            </Button>
-            <p className="text-caption text-text-2">
-              Adding measurements shares your latest tape values as text — handy
-              when asking a tailor to make you this style.
-            </p>
-          </div>
-        ) : null}
-      </Sheet>
-    </div>
+        onCopied={flash}
+      />
+    </AppPage>
   );
 }

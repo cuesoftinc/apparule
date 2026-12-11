@@ -2,6 +2,7 @@
 // centimetres; the unit system (ft in or cm) starts from the region and then
 // remembers the last pick.
 import { CM_PER_IN } from "./format";
+import { tNow } from "@/i18n/marker";
 
 export type UnitSystem = "imperial" | "metric";
 
@@ -30,7 +31,7 @@ export function cmToFtIn(cm: number): { ft: number; inches: number } {
 
 /** "5 ft 8 in" or "173 cm". */
 export function formatHeight(cm: number, system: UnitSystem): string {
-  if (system === "metric") return `${Math.round(cm)} cm`;
+  if (system === "metric") return tNow("{cm} cm", { cm: Math.round(cm) });
   const { ft, inches } = cmToFtIn(cm);
   return `${ft} ft ${inches} in`;
 }

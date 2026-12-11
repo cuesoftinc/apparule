@@ -2,6 +2,10 @@
 // in-app mock server. Serial: the mock store is shared, so each journey
 // builds on the one before it.
 import { expect, test, type Page } from "@playwright/test";
+import { answerPhotoConsent, dismissPhotoConsent } from "./photo-consent";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 test.describe.configure({ mode: "serial" });
 
@@ -22,6 +26,7 @@ const jpeg = (name: string) => ({
 });
 
 async function signIn(page: Page) {
+  await answerPhotoConsent(page);
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");
@@ -295,6 +300,7 @@ test.describe("desktop", () => {
   }) => {
     await signIn(page);
     await openVault(page);
+    await dismissPhotoConsent(page);
     await page.getByTestId("vault-retake").focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Take Measurements" });

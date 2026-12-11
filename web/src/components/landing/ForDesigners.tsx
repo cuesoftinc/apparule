@@ -1,6 +1,6 @@
+import { DESIGNER_PHONES } from "./landing-clips";
 import {
   DESIGNER_FEATURES,
-  DESIGNER_PHONES,
   PROMOTED,
   SECTION_COPY,
   SPONSORED,
@@ -25,7 +25,7 @@ const SPONSORED_SIZES =
 export function ForDesigners() {
   const { cta, ...copy } = SECTION_COPY.designers;
   return (
-    <Section id="designers" tone="ground" labelledBy="designers-heading">
+    <Section id="designers" tone="ground" screen labelledBy="designers-heading">
       <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6 lg:self-start">
           <SectionHeader {...copy} titleId="designers-heading" />
@@ -38,20 +38,23 @@ export function ForDesigners() {
             </LandingButton>
           </Reveal>
           <ul className="m-0 flex w-full list-none gap-4 p-0">
-            {DESIGNER_PHONES.map((phone, index) => (
+            {DESIGNER_PHONES.map((clip, index) => (
               <Reveal
                 as="li"
-                key={phone.screen}
+                key={clip.alt}
                 from="fan"
+                plain={false}
                 style={
                   { "--ln-fr": `${(index * 2 - 1) * 5}deg` } as CSSProperties
                 }
                 className="w-[45%] max-w-[183px]"
               >
                 <LivePhone
-                  {...phone}
+                  clip={clip}
                   index={index}
                   sizes="(min-width: 744px) 183px, 162px"
+                  group="designers"
+                  order={index}
                 />
               </Reveal>
             ))}

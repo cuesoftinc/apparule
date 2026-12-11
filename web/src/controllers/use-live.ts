@@ -3,7 +3,7 @@
 // Live controllers (pages.md D-4, LV1 to LV5): the Runways home, the viewer's
 // room, going live, the broadcast room and the summary. Views never fetch;
 // each hook owns its load state and the mutations that change it.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { useLoad } from "./use-load";
 
@@ -13,6 +13,7 @@ import {
   followRepo,
   liveRepo,
 } from "@/models/repositories/live-repo";
+import { liveScaleRepo } from "@/models/repositories/live-scale-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import type { Post } from "@/models/entities/post";
 import type {
@@ -23,8 +24,14 @@ import type {
   LiveSummary,
 } from "@/models/entities/live";
 import { useOnBlockChange } from "./block-events";
+import {
+  pollEvery,
+  useLiveRoom,
+  useRealtimeConnected,
+  useRealtimeFrames,
+} from "./use-realtime";
 
-/** How often a room reads the viewer count and the chat (no socket on web). */
+/** How often a room reads the viewer count and the chat while the socket is down. */
 export const ROOM_POLL_MS = 3000;
 
 export interface RunwaysData {
@@ -50,7 +57,13 @@ export function useRunways() {
 }
 
 export type ViewerPhase =
-  "loading" | "live" | "upcoming" | "ended" | "unavailable" | "error";
+  | "loading"
+  | "live"
+  | "upcoming"
+  | "ended"
+  | "unavailable"
+  | "ticket"
+  | "error";
 
 export interface ViewerState {
   phase: ViewerPhase;
@@ -58,6 +71,8 @@ export interface ViewerState {
   comments: LiveComment[];
   reconnecting: boolean;
   offline: boolean;
+  /** The event whose ticket opens a ticketed room (phase "ticket"). */
+  ticketEventId?: string | null;
 }
 
 /** LV2: one room. Joins once, then reads the chat and the count every 3 s. */
@@ -73,9 +88,11 @@ export function useLiveViewer(id: string) {
 
   useEffect(() => {
     let alive = true;
+    let seen: LiveStream | null = null;
     (async () => {
       try {
         const stream = await liveRepo.stream(id);
+        seen = stream;
         if (!alive) return;
         if (stream.status === "scheduled" || stream.status === "preparing") {
           setState({
@@ -104,14 +121,35 @@ export function useLiveViewer(id: string) {
         if (!alive) return;
         setState({
           phase: "live",
-          stream: { ...stream, playback: joined.playback },
+          stream: {
+            ...stream,
+            playback: joined.playback,
+            playback_kind: joined.playback_kind ?? stream.playback_kind,
+            load: joined.load ?? stream.load,
+          },
           comments: page.items,
           reconnecting: false,
           offline: false,
         });
       } catch (error) {
         if (!alive) return;
-        if (error instanceof ApiError && error.status === 410) {
+        if (
+          error instanceof ApiError &&
+          error.status === 403 &&
+          error.details?.reason === "ticket_required"
+        ) {
+          setState({
+            phase: "ticket",
+            stream: seen,
+            comments: [],
+            reconnecting: false,
+            offline: false,
+            ticketEventId:
+              typeof error.details.event_id === "string"
+                ? error.details.event_id
+                : (seen?.event_id ?? null),
+          });
+        } else if (error instanceof ApiError && error.status === 410) {
           setState((s) => ({ ...s, phase: "ended", reconnecting: false }));
         } else if (error instanceof ApiError && error.status === 404) {
           setState((s) => ({ ...s, phase: "unavailable" }));
@@ -130,10 +168,26 @@ export function useLiveViewer(id: string) {
   }, [id, attempt]);
 
   const live = state.phase === "live";
+  // A crowded room asks clients to read the chat less often.
+  const every = Math.max(
+    ROOM_POLL_MS,
+    state.stream?.load?.poll_comments_ms ?? 0,
+  );
+  const connected = useRealtimeConnected();
+  const reread = useRef<(() => void) | null>(null);
+  useLiveRoom(live ? id : null);
+  useRealtimeFrames((frame) => {
+    if (
+      frame.live_id === id &&
+      (frame.t === "live.state" || frame.t === "live.comments")
+    ) {
+      reread.current?.();
+    }
+  });
   useEffect(() => {
     if (!live) return;
     let alive = true;
-    const timer = setInterval(() => {
+    const tick = () => {
       Promise.all([liveRepo.stream(id), liveRepo.comments(id)]).then(
         ([stream, page]) => {
           if (!alive) return;
@@ -141,7 +195,11 @@ export function useLiveViewer(id: string) {
             stream.status === "live"
               ? {
                   ...s,
-                  stream: { ...stream, playback: s.stream?.playback },
+                  stream: {
+                    ...stream,
+                    playback: s.stream?.playback,
+                    playback_kind: s.stream?.playback_kind,
+                  },
                   comments: page.items,
                   reconnecting: false,
                 }
@@ -157,12 +215,15 @@ export function useLiveViewer(id: string) {
           }
         },
       );
-    }, ROOM_POLL_MS);
+    };
+    reread.current = tick;
+    const timer = setInterval(tick, pollEvery(connected, every));
     return () => {
       alive = false;
+      reread.current = null;
       clearInterval(timer);
     };
-  }, [id, live]);
+  }, [id, live, every, connected]);
 
   const retry = useCallback(() => {
     setState((s) => ({ ...s, phase: "loading", reconnecting: false }));
@@ -235,11 +296,14 @@ export function useOwnLooks(username: string | null) {
 
 export interface GoLiveInput {
   title: string;
+  /** The event a ticketed show sells through; ticketed needs one. */
+  eventId?: string | null;
+  ticketed?: boolean;
   lookPostId: string | null;
   allowComments: boolean;
 }
 
-export type GoLiveFailure = "already_active" | "denied" | "failed";
+export type GoLiveFailure = "already_active" | "denied" | "no_tiers" | "failed";
 
 /** LV3: opens the stream, asks for the encoder address, then starts it. */
 export function useGoLive() {
@@ -251,9 +315,19 @@ export function useGoLive() {
     try {
       const stream = await liveRepo.create({
         title: input.title.trim(),
+        event_id: input.eventId ?? null,
         look_post_id: input.lookPostId,
         allow_comments: input.allowComments,
       });
+      if (input.ticketed) {
+        try {
+          await liveScaleRepo.settings(stream.id, { access: "ticketed" });
+        } catch (error) {
+          // A stream that can't be ticketed is not left open and free.
+          await liveRepo.end(stream.id).catch(() => undefined);
+          throw error;
+        }
+      }
       await liveRepo.ingest(stream.id);
       await liveRepo.start(stream.id);
       return stream;
@@ -261,9 +335,11 @@ export function useGoLive() {
       setFailure(
         error instanceof ApiError && error.code === "live_already_active"
           ? "already_active"
-          : error instanceof ApiError && error.status === 403
-            ? "denied"
-            : "failed",
+          : error instanceof ApiError && error.code === "no_ticket_tiers"
+            ? "no_tiers"
+            : error instanceof ApiError && error.status === 403
+              ? "denied"
+              : "failed",
       );
       return null;
     } finally {
@@ -324,10 +400,21 @@ export function useBroadcast(id: string) {
   }, [id, attempt]);
 
   const live = state.phase === "live";
+  const connected = useRealtimeConnected();
+  const reread = useRef<(() => void) | null>(null);
+  useLiveRoom(live ? id : null);
+  useRealtimeFrames((frame) => {
+    if (
+      frame.live_id === id &&
+      (frame.t === "live.state" || frame.t === "live.comments")
+    ) {
+      reread.current?.();
+    }
+  });
   useEffect(() => {
     if (!live) return;
     let alive = true;
-    const timer = setInterval(() => {
+    const tick = () => {
       Promise.all([liveRepo.stream(id), liveRepo.comments(id)]).then(
         ([stream, page]) => {
           if (alive)
@@ -340,12 +427,15 @@ export function useBroadcast(id: string) {
         },
         () => alive && setState((s) => ({ ...s, reconnecting: true })),
       );
-    }, ROOM_POLL_MS);
+    };
+    reread.current = tick;
+    const timer = setInterval(tick, pollEvery(connected, ROOM_POLL_MS));
     return () => {
       alive = false;
+      reread.current = null;
       clearInterval(timer);
     };
-  }, [id, live]);
+  }, [id, live, connected]);
 
   const end = useCallback(async () => {
     await liveRepo.end(id);

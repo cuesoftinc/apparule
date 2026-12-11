@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/data/api_errors.dart' show NoAccessError;
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
@@ -249,6 +250,94 @@ void main() {
         isNot(contains('Never lands')),
       );
       expect(repository.failNext, isNull);
+    });
+  });
+
+  group('deletePost (F3-2) — the declared delete fan-out', () {
+    const media = <PostMedia>[
+      PostMedia(
+        url: '/social/looks/adaora-lace-aso-ebi.jpg',
+        altText: 'Outfit by Temitope',
+      ),
+    ];
+
+    late ProviderContainer container;
+    late PostRepositoryFake repository;
+
+    setUp(() async {
+      repository = PostRepositoryFake(
+        now: () => DateTime.utc(2026, 7, 22, 12),
+        uploadDelay: Duration.zero,
+      );
+      container = ProviderContainer(
+        overrides: fakeRepositoryOverrides(
+          persistenceService: InMemoryPersistenceService(),
+          postRepository: repository,
+          earningsRepository: EarningsRepositoryFake(
+            viewer: 'maisonadaora',
+            resolveDelay: Duration.zero,
+          ),
+        ),
+      );
+      addTearDown(container.dispose);
+      container
+        ..listen(_following, (previous, next) {})
+        ..listen(exploreViewModelProvider(), (previous, next) {})
+        ..listen(profileViewModelProvider, (previous, next) {});
+    });
+
+    test('one delete — the post leaves the feed, explore and the own-profile '
+        'grid', () async {
+      final created = await container
+          .read(engagementActionsProvider.notifier)
+          .createPost(caption: 'Fresh agbada drop', media: media);
+      expect(
+        _posts(await container.read(_following.future)).first.id,
+        created.id,
+      );
+
+      await container
+          .read(engagementActionsProvider.notifier)
+          .deletePost(created.id);
+
+      final feed = _posts(await container.read(_following.future));
+      final explore = await container.read(exploreViewModelProvider().future);
+      final profile = await container.read(profileViewModelProvider.future);
+      expect(feed.map((post) => post.id), isNot(contains(created.id)));
+      expect(explore.posts.map((post) => post.id), isNot(contains(created.id)));
+      expect(
+        profile?.looks.map((post) => post.id),
+        isNot(contains(created.id)),
+      );
+      await expectLater(repository.post(created.id), throwsA(isA<Error>()));
+    });
+
+    test("someone else's post is refused and stays", () async {
+      await expectLater(
+        container.read(engagementActionsProvider.notifier).deletePost(postId),
+        throwsA(isA<NoAccessError>()),
+      );
+      final feed = _posts(await container.read(_following.future));
+      expect(feed.map((post) => post.id), contains(postId));
+    });
+
+    test('a failed delete leaves the post where it was', () async {
+      final created = await container
+          .read(engagementActionsProvider.notifier)
+          .createPost(caption: 'Stays put', media: media);
+      repository.failNext = Exception('server 500');
+
+      await expectLater(
+        container
+            .read(engagementActionsProvider.notifier)
+            .deletePost(created.id),
+        throwsException,
+      );
+
+      expect(
+        _posts(await container.read(_following.future)).map((p) => p.id),
+        contains(created.id),
+      );
     });
   });
 }

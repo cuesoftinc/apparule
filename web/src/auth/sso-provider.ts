@@ -4,7 +4,12 @@
 // memory and restores a reload from the HttpOnly session cookie via /me.
 import { ApiError, setTokenSource } from "@/lib/api";
 import { accountRepo } from "@/models/repositories/account-repo";
-import { postEmailCode, postEmailVerify } from "./email-code";
+import {
+  postEmailCode,
+  postEmailVerify,
+  postPhoneCode,
+  postPhoneVerify,
+} from "./email-code";
 import { startAppleSso, startGoogleSso } from "./sso";
 import type {
   AuthProviderAdapter,
@@ -13,6 +18,7 @@ import type {
   HumanProof,
   SignInResult,
 } from "./types";
+import { N_ } from "@/i18n/marker";
 
 export class SsoAuthProvider implements AuthProviderAdapter {
   readonly name = "sso" as const;
@@ -29,11 +35,15 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "sso_unavailable",
-        message: "Google sign-in is unavailable in this browser.",
+        message: N_("Google sign-in is unavailable in this browser."),
       };
     }
     // The page navigates away; the callback route finishes sign-in on return.
-    return { ok: false, code: "redirecting", message: "Continuing to Google…" };
+    return {
+      ok: false,
+      code: "redirecting",
+      message: N_("Continuing to Google…"),
+    };
   }
 
   async signInWithApple(): Promise<SignInResult> {
@@ -43,10 +53,14 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "sso_unavailable",
-        message: "Apple sign-in is unavailable in this browser.",
+        message: N_("Apple sign-in is unavailable in this browser."),
       };
     }
-    return { ok: false, code: "redirecting", message: "Continuing to Apple…" };
+    return {
+      ok: false,
+      code: "redirecting",
+      message: N_("Continuing to Apple…"),
+    };
   }
 
   async requestEmailCode(
@@ -90,7 +104,7 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "network_failed",
-        message: "Could not send the code. Please try again.",
+        message: N_("Could not send the code. Please try again."),
       };
     }
   }
@@ -114,14 +128,95 @@ export class SsoAuthProvider implements AuthProviderAdapter {
           return {
             ok: false,
             code: "code_invalid",
-            message: "That code is wrong or has expired. Request a new one.",
+            message: N_(
+              "That code is wrong or has expired. Request a new one.",
+            ),
           };
         }
       }
       return {
         ok: false,
         code: "network_failed",
-        message: "Could not reach Apparule.",
+        message: N_("Could not reach Apparule."),
+      };
+    }
+  }
+
+  async requestPhoneCode(
+    phone: string,
+    proof?: HumanProof,
+  ): Promise<EmailCodeRequestResult> {
+    try {
+      const sent = await postPhoneCode(phone, proof);
+      return {
+        ok: true,
+        expiresIn: sent.expires_in,
+        resendAfter: sent.resend_after,
+      };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        return { ok: false, code: "rate_limited", message: error.message };
+      }
+      if (error instanceof ApiError && error.code === "human_proof_required") {
+        return {
+          ok: false,
+          code: "human_proof_required",
+          message: error.message,
+        };
+      }
+      if (
+        error instanceof ApiError &&
+        error.code === "human_proof_unavailable"
+      ) {
+        return {
+          ok: false,
+          code: "human_proof_unavailable",
+          message: error.message,
+        };
+      }
+      if (
+        error instanceof ApiError &&
+        (error.status === 400 || error.status === 422)
+      ) {
+        return { ok: false, code: "invalid_email", message: error.message };
+      }
+      return {
+        ok: false,
+        code: "network_failed",
+        message: N_("Could not send the code. Please try again."),
+      };
+    }
+  }
+
+  async verifyPhoneCode(phone: string, code: string): Promise<SignInResult> {
+    try {
+      return this.completeSignIn(await postPhoneVerify(phone, code));
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === "account_disabled") {
+          return {
+            ok: false,
+            code: "account_disabled",
+            message: error.message,
+          };
+        }
+        if (error.status === 429) {
+          return { ok: false, code: "rate_limited", message: error.message };
+        }
+        if ([400, 401, 422].includes(error.status)) {
+          return {
+            ok: false,
+            code: "code_invalid",
+            message: N_(
+              "That code is wrong or has expired. Request a new one.",
+            ),
+          };
+        }
+      }
+      return {
+        ok: false,
+        code: "network_failed",
+        message: N_("Could not reach Apparule."),
       };
     }
   }
@@ -135,7 +230,7 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "network_failed",
-        message: "Could not reach Apparule.",
+        message: N_("Could not reach Apparule."),
       };
     }
   }

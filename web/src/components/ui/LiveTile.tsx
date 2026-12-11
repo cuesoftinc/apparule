@@ -11,6 +11,7 @@ import { CalendarDays, Eye } from "lucide-react";
 import { formatCount } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export type LiveTileKind = "live" | "upcoming" | "replay";
 
@@ -44,14 +45,12 @@ export function LiveTile({
   skeleton = false,
   className,
 }: LiveTileProps) {
+  const t = useT();
   if (skeleton) {
     return (
       <Skeleton
         kind="media"
-        className={clsx(
-          "h-[260px] w-[170px] shrink-0 rounded-[16px]",
-          className,
-        )}
+        className={clsx("h-[260px] w-[170px] shrink-0 rounded-2xl", className)}
       />
     );
   }
@@ -60,9 +59,18 @@ export function LiveTile({
       href={href}
       data-kind={kind}
       data-testid="live-tile"
-      aria-label={`${kind === "live" ? "Live now" : kind === "upcoming" ? "Upcoming" : "Replay"}: ${title} by ${hostName}`}
+      aria-label={t("{kind}: {title} by {host}", {
+        kind:
+          kind === "live"
+            ? t("Live now")
+            : kind === "upcoming"
+              ? t("Upcoming")
+              : t("Replay"),
+        title,
+        host: hostName,
+      })}
       className={clsx(
-        "group relative block h-[260px] w-[170px] shrink-0 cursor-pointer overflow-hidden rounded-[16px] bg-border/30",
+        "group relative block h-[260px] w-[170px] shrink-0 cursor-pointer overflow-hidden rounded-2xl bg-border/30",
         "transition-transform duration-120 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
         className,
       )}
@@ -78,7 +86,7 @@ export function LiveTile({
       ) : null}
       <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-b from-scrim/0 to-scrim" />
       {kind === "upcoming" ? (
-        <span className={clsx(CHIP, "absolute left-2 top-2 bg-scrim")}>
+        <span className={clsx(CHIP, "absolute start-2 top-2 bg-scrim")}>
           <CalendarDays size={12} aria-hidden />
           {startsLabel}
         </span>
@@ -86,21 +94,21 @@ export function LiveTile({
         <span
           className={clsx(
             CHIP,
-            "absolute left-2 top-2",
+            "absolute start-2 top-2",
             kind === "live" ? "bg-live" : "bg-scrim",
           )}
         >
           <span aria-hidden className="size-1.5 rounded-pill bg-on-media" />
-          {kind === "live" ? "LIVE" : "Replay"}
+          {kind === "live" ? t("LIVE") : t("Replay")}
         </span>
       )}
       {kind !== "upcoming" && viewers !== undefined ? (
-        <span className={clsx(CHIP, "absolute right-2 top-2 bg-scrim")}>
+        <span className={clsx(CHIP, "absolute end-2 top-2 bg-scrim")}>
           <Eye size={14} aria-hidden />
           <span className="tnum">{formatCount(viewers)}</span>
         </span>
       ) : null}
-      <span className="absolute bottom-3 left-2.5 flex items-center gap-2">
+      <span className="absolute bottom-3 start-2.5 flex items-center gap-2">
         <Avatar size={32} name={hostName} src={hostAvatarUrl} />
         <span className="flex w-[112px] flex-col text-micro text-on-media">
           <span className="truncate font-semibold">{hostName}</span>

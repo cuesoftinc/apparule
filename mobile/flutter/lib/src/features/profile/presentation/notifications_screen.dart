@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -156,6 +157,15 @@ class _NotificationsBody extends ConsumerWidget {
     }
 
     final now = ref.watch(clockProvider)();
+    // The body outlives a dismissed row, so its context carries the failure
+    // toast and the reload that puts the row back.
+    void clear(String id) => unawaited(
+      runAction(
+        context,
+        () => ref.read(notificationsViewModelProvider.notifier).clear(id),
+        rollback: () => ref.invalidate(notificationsViewModelProvider),
+      ),
+    );
     final fresh = <AppNotification>[
       for (final n in notifications)
         if (n.unread) n,
@@ -177,12 +187,22 @@ class _NotificationsBody extends ConsumerWidget {
         if (fresh.isNotEmpty) ...<Widget>[
           AppSectionHead(l10n.notificationsNew),
           for (final n in fresh)
-            _NotificationRow(notification: n, now: now, inPanes: inPanes),
+            _NotificationRow(
+              notification: n,
+              now: now,
+              inPanes: inPanes,
+              onClear: clear,
+            ),
         ],
         if (earlier.isNotEmpty) ...<Widget>[
           AppSectionHead(l10n.notificationsEarlier),
           for (final n in earlier)
-            _NotificationRow(notification: n, now: now, inPanes: inPanes),
+            _NotificationRow(
+              notification: n,
+              now: now,
+              inPanes: inPanes,
+              onClear: clear,
+            ),
         ],
       ],
     );
@@ -197,9 +217,9 @@ class _NotificationsBody extends ConsumerWidget {
   if (text.endsWith('.')) text = text.substring(0, text.length - 1);
   if (n.kind == NotificationKind.eventReminder) {
     for (final cue in const <String>[
-      ' starts ',
-      ' is live',
-      ' was cancelled',
+      ' starts ', // l10n-ok
+      ' is live', // l10n-ok
+      ' was cancelled', // l10n-ok
     ]) {
       final at = text.indexOf(cue);
       if (at > 0) {
@@ -219,11 +239,13 @@ class _NotificationRow extends ConsumerWidget {
     required this.notification,
     required this.now,
     required this.inPanes,
+    required this.onClear,
   });
 
   final AppNotification notification;
   final DateTime now;
   final bool inPanes;
+  final void Function(String id) onClear;
 
   void _open(BuildContext context, WidgetRef ref) {
     // One exhaustive kind to route mapping: payout can never silently ride a
@@ -290,13 +312,11 @@ class _NotificationRow extends ConsumerWidget {
     return Dismissible(
       key: ValueKey<String>(notification.id),
       direction: DismissDirection.endToStart,
-      onDismissed: (_) => ref
-          .read(notificationsViewModelProvider.notifier)
-          .clear(notification.id),
+      onDismissed: (_) => onClear(notification.id),
       background: Container(
         color: colors.stateDanger.withValues(alpha: 0.12),
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: AppSpaceTokens.s24),
         child: Icon(LucideIcons.trash2, color: colors.stateDanger),
       ),
       child: row,

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +51,7 @@ class AppCodeBox extends StatelessWidget {
                 height: 28,
                 decoration: BoxDecoration(
                   color: colors.accentDefault,
-                  borderRadius: BorderRadius.circular(1),
+                  borderRadius: BorderRadius.circular(AppRadiusTokens.full),
                 ),
               )
             : Text(

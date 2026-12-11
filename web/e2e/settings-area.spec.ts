@@ -1,6 +1,9 @@
 // Web area 9: Settings, Become a Designer, Payout Account and Earnings
 // (Figma Web 09), run in TEST_MODE against the in-app mock server.
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 test.describe.configure({ mode: "serial" });
 
@@ -218,10 +221,8 @@ test.describe("desktop 1440", () => {
   }) => {
     await signIn(page, "tunde.o");
     await page.goto("/dashboard/earnings");
-    await expect(page.getByTestId("balance-card")).toContainText("Released");
-    await expect(page.getByTestId("pending-card")).toContainText(
-      "Held in Escrow",
-    );
+    await expect(page.getByTestId("balance-card")).toContainText("Available");
+    await expect(page.getByTestId("pending-card")).toContainText("Pending");
     const rows = page.getByTestId("transactions-list").locator("li");
     expect(await rows.count()).toBeGreaterThan(1);
     await expect(page.getByTestId("kyc-lapse-banner")).toHaveCount(0);

@@ -71,7 +71,10 @@ test.describe("Landing — structure", () => {
   test("the old open-source landing is gone from /", async ({ page }) => {
     await open(page);
     await expect(page.getByText("Two photos. A perfect fit.")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Self Host" })).toHaveCount(0);
+    // the open-source edition's Final call keeps its one Self Host button
+    await expect(page.getByRole("link", { name: "Self Host" })).toHaveCount(
+      process.env.NEXT_PUBLIC_EDITION === "open-source" ? 1 : 0,
+    );
   });
 });
 
@@ -120,7 +123,7 @@ test.describe("Landing — navigation and calls to action", () => {
     await expect(nav).toHaveAttribute("data-state", "top");
   });
 
-  test("Get the App scrolls to the badges; Join as a Designer goes to /signin; badges are pictures until a listing exists", async ({
+  test("Get the App scrolls to the badges; Join as a Designer goes to /signin; the App Store badge is a picture until a listing exists", async ({
     page,
   }) => {
     await open(page);
@@ -129,13 +132,17 @@ test.describe("Landing — navigation and calls to action", () => {
       .getByRole("link", { name: "Get the App" })
       .click();
     await expect(page.locator("#get-the-app")).toBeInViewport();
-    // no store listing yet: a badge is not a control
+    // the App Store has no listing yet, so its badge is not a control; Google Play links to the live listing
     await expect(
       page.getByRole("img", { name: "Download on the App Store" }),
     ).toHaveCount(2);
-    await expect(
-      page.getByRole("link", { name: /App Store|Google Play/ }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /App Store/ })).toHaveCount(0);
+    const play = page.getByRole("link", { name: "Get it on Google Play" });
+    await expect(play).toHaveCount(2);
+    await expect(play.first()).toHaveAttribute(
+      "href",
+      "https://play.google.com/store/apps/details?id=io.cuesoft.apparule",
+    );
     await page.goto("/");
     await page.getByRole("link", { name: "Join as a Designer" }).click();
     await page.waitForURL("**/signin");
@@ -208,7 +215,7 @@ test.describe("Landing — states", () => {
         }),
       ),
     );
-    expect(scenes).toEqual(Array(3).fill({ tall: false, stage: "static" }));
+    expect(scenes).toEqual(Array(2).fill({ tall: false, stage: "static" }));
     const transitions = await page.evaluate(
       () =>
         [
@@ -233,6 +240,7 @@ test.describe("Landing — states", () => {
     await expect(
       page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(2);
     const scenes = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
         (track) => ({
@@ -247,7 +255,7 @@ test.describe("Landing — states", () => {
       ),
     );
     expect(scenes).toEqual(
-      ["garment", "body", "runway"].map((id) => ({
+      ["garment", "body"].map((id) => ({
         id,
         tall: true,
         stage: "sticky",
@@ -288,7 +296,7 @@ test.describe("Landing — states", () => {
       expect(first.gap).toBeGreaterThanOrEqual(40);
       expect(first.gap).toBeLessThanOrEqual(41);
       expect(Math.abs(first.stage - first.card)).toBeLessThanOrEqual(1);
-      for (const id of ["garment", "body", "runway"]) {
+      for (const id of ["garment", "body"]) {
         await page.evaluate((scene) => {
           const track = document.querySelector<HTMLElement>(
             `[data-scene="${scene}"]`,
@@ -494,12 +502,12 @@ test.describe("Landing — pictures and performance budget", () => {
     expect(bad).toEqual([]);
   });
 
-  test("only the hero pictures load eagerly; the rest wait for the scroll", async ({
+  test("only the hero's feed post and its film's poster load first; every other picture waits for the scroll", async ({
     page,
   }) => {
     await open(page, 1440, 900);
-    const tags = await page.evaluate(() =>
-      [
+    const { tags, poster, preloads } = await page.evaluate(() => ({
+      tags: [
         ...document.querySelectorAll<HTMLImageElement>(
           ".landing img[src^='/landing/']:not([src*='fashion-weeks'])",
         ),
@@ -508,15 +516,30 @@ test.describe("Landing — pictures and performance budget", () => {
         loading: img.loading,
         priority: img.fetchPriority,
       })),
-    );
+      poster: document
+        .querySelector("#top video[data-testid='runway-video']")
+        ?.getAttribute("poster"),
+      preloads: [
+        ...document.querySelectorAll<HTMLLinkElement>(
+          "link[rel='preload'][as='image']",
+        ),
+      ].map((link) => ({
+        href: link.getAttribute("href"),
+        priority: link.fetchPriority,
+      })),
+    }));
+    expect(tags.length, "pictures read").toBeGreaterThan(5);
     const eager = tags
       .filter((tag) => tag.loading === "eager")
       .map((tag) => tag.src);
-    expect(eager.sort()).toEqual([
-      "/landing/feed-ankara-dress.w960.webp",
-      "/landing/look-red-carpet.w960.webp",
-    ]);
-    expect(tags.filter((tag) => tag.priority === "high").length).toBe(2);
+    expect(eager.sort()).toEqual(["/landing/feed-ankara-dress.w960.webp"]);
+    expect(tags.filter((tag) => tag.priority === "high").length).toBe(1);
+    expect(poster).toBe("/landing/runway/hero-walk-first.avif");
+    // the film's poster is fetched first, at high priority
+    expect(preloads).toContainEqual({
+      href: "/landing/runway/hero-walk-first.avif",
+      priority: "high",
+    });
   });
 
   test("first load at 1440 and at 393 stays within the picture budget before any scroll", async ({
@@ -529,7 +552,7 @@ test.describe("Landing — pictures and performance budget", () => {
       const bytes: number[] = [];
       page.removeAllListeners("response");
       page.on("response", async (response) => {
-        if (/\.(webp|png|svg)(\?|$)/.test(response.url())) {
+        if (/\.(webp|avif|png|svg)(\?|$)/.test(response.url())) {
           const body = await response.body().catch(() => null);
           if (body) bytes.push(body.length);
         }
@@ -543,10 +566,23 @@ test.describe("Landing — pictures and performance budget", () => {
     }
   });
 
-  test("no long task while scrolling the top of the page, and the only canvases are the three scenes", async ({
+  test("no long task while scrolling the top of the page, and the only canvases are the garment and body scenes (and the open-source edition's architecture map)", async ({
     page,
   }) => {
     await open(page);
+    // the scroll is measured, not the hydration still running after load: wait until the main thread has been quiet for 500 ms
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          let quiet = setTimeout(resolve, 500);
+          const observer = new PerformanceObserver(() => {
+            clearTimeout(quiet);
+            quiet = setTimeout(resolve, 500);
+          });
+          observer.observe({ type: "longtask", buffered: true });
+          setTimeout(resolve, 8_000);
+        }),
+    );
     const longTasks = await page.evaluate(async () => {
       let count = 0;
       const observer = new PerformanceObserver((list) => {
@@ -564,18 +600,18 @@ test.describe("Landing — pictures and performance budget", () => {
     });
     expect(longTasks).toBe(0);
     expect(
-      await page
-        .locator("canvas")
-        .evaluateAll(
-          (els) =>
-            els.filter(
-              (el) =>
-                !el.closest("[data-testid^='fashion']") &&
-                !el.closest("[data-scene]"),
-            ).length,
-        ),
+      await page.locator("canvas").evaluateAll(
+        (els) =>
+          els.filter(
+            (el) =>
+              !el.closest("[data-testid^='fashion']") &&
+              !el.closest("[data-scene]") &&
+              // the open-source edition's Self-Host map
+              !el.closest("[data-testid='architecture-diagram']"),
+          ).length,
+      ),
     ).toBe(0);
-    await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(2);
   });
 
   test("no console errors on load", async ({ page }) => {

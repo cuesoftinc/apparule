@@ -23,6 +23,7 @@ type stripeStubSession struct {
 	ID, Reference, Currency string
 	Amount                  int64
 	Paid                    bool
+	Expired                 bool
 }
 
 func newProviderStub() *providerStub { return &providerStub{sessions: map[string]*stripeStubSession{}} }
@@ -60,12 +61,15 @@ func (p *providerStub) RoundTrip(r *http.Request) (*http.Response, error) {
 		if s == nil {
 			return respond(r, 404, `{"error":{"message":"no such session"}}`)
 		}
-		status := "unpaid"
+		status, state := "unpaid", "complete"
 		if s.Paid {
 			status = "paid"
 		}
-		return respond(r, 200, fmt.Sprintf(`{"id":%q,"status":"complete","payment_status":%q,"amount_total":%d,"currency":%q,"client_reference_id":%q,"payment_intent":"pi_%s","livemode":false}`,
-			s.ID, status, s.Amount, s.Currency, s.Reference, s.ID))
+		if s.Expired {
+			state = "expired"
+		}
+		return respond(r, 200, fmt.Sprintf(`{"id":%q,"status":%q,"payment_status":%q,"amount_total":%d,"currency":%q,"client_reference_id":%q,"payment_intent":"pi_%s","livemode":false}`,
+			s.ID, state, status, s.Amount, s.Currency, s.Reference, s.ID))
 	}
 	if p.verify != nil {
 		return p.verify(r)
@@ -84,6 +88,17 @@ func (p *providerStub) pay(reference string) *stripeStubSession {
 		}
 	}
 	return nil
+}
+
+// expire marks the Checkout Session of a reference as expired unpaid.
+func (p *providerStub) expire(reference string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, s := range p.sessions {
+		if s.Reference == reference {
+			s.Expired = true
+		}
+	}
 }
 
 func (p *providerStub) sessionCount() int {

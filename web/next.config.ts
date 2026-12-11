@@ -1,7 +1,133 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
+const { name, version } = JSON.parse(
+  readFileSync("./package.json", "utf8"),
+) as {
+  name: string;
+  version: string;
+};
+
+const testMode = process.env.NEXT_PUBLIC_TEST_MODE === "true";
+
+// What the page may load. Paystack's inline checkout, Cloudflare Turnstile, Datadog browser intake and the
+// run.app uploads and sockets hosts are the only third parties; everything else is the page's own origin.
+// Inline scripts stay allowed because the root layout inlines the theme, language and structured-data scripts
+// and Next inlines its own hydration data; a nonce would need a middleware that makes every page dynamic.
+const origin = (url: string | undefined): string[] => {
+  try {
+    return url ? [new URL(url).origin] : [];
+  } catch {
+    return [];
+  }
+};
+
+const contentSecurityPolicy = (development: boolean): string => {
+  const ddSite = process.env.NEXT_PUBLIC_DD_SITE?.trim() || "datadoghq.com";
+  // The browser SDKs post to browser-intake-<site with its dots but the last dashed>.
+  const ddIntake = `browser-intake-${ddSite.replace(/\.(?=.*\.)/g, "-")}`;
+  const connect = [
+    "'self'",
+    // The landing scenes and the body viewer fetch a file, then hand the loaders its blob.
+    "blob:",
+    "https://*.run.app",
+    "wss://*.run.app",
+    "https://api.paystack.co",
+    "https://checkout.paystack.com",
+    // The open-source edition's star count.
+    "https://api.github.com",
+    // The show media's hosts (src/components/landing/media.ts), beside the build's own NEXT_PUBLIC_MEDIA_URL.
+    "https://media.apparule.com",
+    "https://staging-media.apparule.com",
+    `https://${ddIntake}`,
+    `https://*.${ddSite}`,
+    ...origin(process.env.NEXT_PUBLIC_API_URL),
+    ...origin(process.env.NEXT_PUBLIC_MEDIA_URL),
+    ...(development
+      ? ["http://localhost:*", "ws://localhost:*", "ws://127.0.0.1:*"]
+      : []),
+  ];
+  const directives: Record<string, string[]> = {
+    "default-src": ["'self'"],
+    "base-uri": ["'self'"],
+    "object-src": ["'none'"],
+    "form-action": ["'self'"],
+    "frame-ancestors": ["'none'"],
+    "script-src": [
+      "'self'",
+      "'unsafe-inline'",
+      "https://js.paystack.co",
+      "https://challenges.cloudflare.com",
+      // React's dev tooling evaluates code; a production build never does.
+      ...(development ? ["'unsafe-eval'"] : []),
+    ],
+    "style-src": ["'self'", "'unsafe-inline'"],
+    "img-src": [
+      "'self'",
+      "data:",
+      "blob:",
+      "https:",
+      ...(development ? ["http:"] : []),
+    ],
+    "media-src": [
+      "'self'",
+      "blob:",
+      "https:",
+      ...(development ? ["http:"] : []),
+    ],
+    "font-src": ["'self'", "data:"],
+    "connect-src": [...new Set(connect)],
+    "frame-src": [
+      "https://checkout.paystack.com",
+      "https://standard.paystack.co",
+      "https://challenges.cloudflare.com",
+    ],
+    // Datadog session replay compresses in a blob worker.
+    "worker-src": ["'self'", "blob:"],
+    "manifest-src": ["'self'"],
+  };
+  return Object.entries(directives)
+    .map(([name, sources]) => `${name} ${sources.join(" ")}`)
+    .join("; ");
+};
+
+// Payment stays with the page and Paystack's checkout frame; capture and location are never used on the web.
+const permissionsPolicy = [
+  "camera=()",
+  "microphone=()",
+  "geolocation=()",
+  'payment=(self "https://checkout.paystack.com")',
+  "usb=()",
+  "bluetooth=()",
+  "serial=()",
+].join(", ");
+
+const securityHeaders = (development: boolean) => [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy(development) },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=31536000; includeSubDomains",
+  },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: permissionsPolicy },
+];
+
 const baseConfig: NextConfig = {
+  // Browser sourcemaps are uploaded to Datadog in the build and then removed.
+  productionBrowserSourceMaps: true,
+  env: {
+    NEXT_PUBLIC_DD_SERVICE: name,
+    NEXT_PUBLIC_DD_VERSION: version,
+    // TEST_MODE never reports to Datadog: an `env` entry outranks the build's
+    // own NEXT_PUBLIC_ value, and without these two ids the standard's
+    // instrumentation-client starts no RUM and no logs.
+    ...(testMode
+      ? { NEXT_PUBLIC_DD_APPLICATION_ID: "", NEXT_PUBLIC_DD_CLIENT_TOKEN: "" }
+      : {}),
+  },
   // Emit a minimal, self-contained production server (.next/standalone/server.js)
   // for a small production Docker image.
   output: "standalone",
@@ -22,19 +148,21 @@ const baseConfig: NextConfig = {
   // The dev indicator sits bottom-right, clear of the rail; in TEST_MODE (the
   // browser suite's dev server) it is off, because it covers bottom-right
   // controls such as a thread's Send button, which a production build never has.
-  devIndicators:
-    process.env.NEXT_PUBLIC_TEST_MODE === "true"
-      ? false
-      : { position: "bottom-right" },
+  devIndicators: testMode ? false : { position: "bottom-right" },
 };
 
 // `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.
 export default function config(phase: string): NextConfig {
   const pageExtensions = ["tsx", "ts", "jsx", "js"];
-  return phase === PHASE_DEVELOPMENT_SERVER
+  const development = phase === PHASE_DEVELOPMENT_SERVER;
+  const headers: NextConfig["headers"] = async () => [
+    { source: "/:path*", headers: securityHeaders(development) },
+  ];
+  return development
     ? {
         ...baseConfig,
+        headers,
         pageExtensions: [...pageExtensions, "dev.tsx", "dev.ts"],
       }
-    : { ...baseConfig, pageExtensions };
+    : { ...baseConfig, headers, pageExtensions };
 }

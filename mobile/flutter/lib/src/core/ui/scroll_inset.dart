@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 /// for a scroller that runs to the bottom edge of the screen: its last row
 /// stops clear of the inset while the list still scrolls behind it. Inside a
 /// pinned-actions page the inset is already consumed and nothing is added.
-EdgeInsets appScrollPadding(BuildContext context, EdgeInsets base) =>
-    base.copyWith(bottom: base.bottom + MediaQuery.paddingOf(context).bottom);
+EdgeInsetsGeometry appScrollPadding(
+  BuildContext context,
+  EdgeInsetsGeometry base,
+) => base.add(EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom));
 
 /// The room a centred state leaves at the bottom of a tab screen so it sits in
 /// the gap above the floating iOS tab bar: the bar's own height (the body

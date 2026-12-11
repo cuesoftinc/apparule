@@ -4,11 +4,13 @@
 // (each with its compact count) then a spacer and Save (the hanger glyph). Every control is a
 // 44px target with hover, pressed and focus states; a sponsored post carries
 // no Repost control (api.md, D77).
+import { Pressable } from "./Pressable";
 import { useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { Heart, MessageCircle, Repeat2, Send } from "lucide-react";
 import { HangerIcon } from "@/components/icons/HangerIcon";
 import { formatCount } from "@/lib/format";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ActionRowProps {
   liked: boolean;
@@ -42,7 +44,7 @@ function Action({
   children: ReactNode;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={label}
       aria-pressed={pressed}
@@ -59,7 +61,7 @@ function Action({
           {formatCount(count)}
         </span>
       ) : null}
-    </button>
+    </Pressable>
   );
 }
 
@@ -79,6 +81,7 @@ export function ActionRow({
   onShare,
   className,
 }: ActionRowProps) {
+  const t = useT();
   const [likeBurst, setLikeBurst] = useState(false);
   const [saveDip, setSaveDip] = useState(false);
 
@@ -89,7 +92,7 @@ export function ActionRow({
       className={clsx("flex items-center", className)}
     >
       <Action
-        label={liked ? "Unlike" : "Like"}
+        label={liked ? t("Unlike") : t("Like")}
         pressed={liked}
         count={likeCount}
         onClick={() => {
@@ -109,12 +112,12 @@ export function ActionRow({
           )}
         />
       </Action>
-      <Action label="Comments" count={commentCount} onClick={onComment}>
+      <Action label={t("Comments")} count={commentCount} onClick={onComment}>
         <MessageCircle size={24} />
       </Action>
       {hideRepost ? null : (
         <Action
-          label={reposted ? "Undo repost" : "Repost"}
+          label={reposted ? t("Undo repost") : t("Repost")}
           pressed={reposted}
           count={repostCount}
           onClick={onToggleRepost}
@@ -122,15 +125,17 @@ export function ActionRow({
           <Repeat2 size={24} className={clsx(reposted && "text-accent")} />
         </Action>
       )}
-      <Action label="Share" count={shareCount} onClick={onShare}>
+      <Action label={t("Share")} count={shareCount} onClick={onShare}>
         <Send size={24} />
       </Action>
       <span aria-live="polite" className="sr-only">
-        {liked ? `Liked. ${likeCount} likes` : `${likeCount} likes`}
+        {liked
+          ? t("Liked. {likeCount} likes", { likeCount: likeCount })
+          : t("{likeCount} likes", { likeCount: likeCount })}
       </span>
       <span className="flex-1" />
       <Action
-        label={saved ? "Remove from saved" : "Save"}
+        label={saved ? t("Remove from saved") : t("Save")}
         pressed={saved}
         onClick={() => {
           setSaveDip(true);

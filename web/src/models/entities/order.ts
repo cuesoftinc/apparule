@@ -1,6 +1,9 @@
 // REQUEST (commission order) + satellites — data-model.md §5/§6.3/§6.5 and
 // docs/order-lifecycle.md §1 (the state machine below is that contract).
 
+import type { AccountRef } from "./reel";
+import type { Review } from "./review";
+
 export type OrderStatus =
   | "requested"
   | "quoted"
@@ -57,6 +60,8 @@ export interface DeliveryAddress {
   line2?: string;
   city: string;
   state: string;
+  /** Checked per country before shipping can be quoted (R48). */
+  postal_code?: string;
   country: string;
 }
 
@@ -85,9 +90,23 @@ export interface ThreadMessage {
   id: string;
   request_id: string;
   author_id: string;
-  /** ≤ 1000 chars; images only as attachments (order-lifecycle §5). */
+  /** ≤ 1000 chars, empty on a photo-only message; images only as attachments (order-lifecycle §5). */
   body: string;
+  /** The first photo. */
   image_url: string | null;
+  /** Every photo, in order (at most ten). */
+  attachments?: { id: string; url: string }[];
+  reply_to_id?: string | null;
+  /** The message a reply answers, from the same thread. */
+  reply_to?: {
+    id: string;
+    sender?: AccountRef;
+    kind: "text" | "image";
+    preview: string;
+    deleted: boolean;
+  };
+  /** Support wrote it into a disputed order's thread; author_id is "support". */
+  staff?: boolean;
   created_at: string;
 }
 
@@ -101,6 +120,130 @@ export interface Payment {
   amount_cents: number;
   /** 10% of quote (A-1, ratified). */
   platform_fee_cents: number;
+  /** The part of amount_cents that paid shipping and its insurance; fee and payout leave it out. */
+  shipping_cents?: number;
+  /** The insurance inside shipping_cents (R58). */
+  insurance_cents?: number;
+  /** What a dispute settled in part gave back to the shopper. */
+  refunded_cents?: number;
+}
+
+/** A pickup or drop-off address as the carrier reads it (R48). */
+export interface ShippingAddress {
+  name: string;
+  phone: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+}
+
+export interface ShippingParcel {
+  garment_type: string;
+  weight_g: number;
+  length_cm: number;
+  width_cm: number;
+  height_cm: number;
+}
+
+/** One label whose cost differed from the shipping the shopper paid. */
+export interface ShippingVariance {
+  request_id: string;
+  order_number: string;
+  currency: string;
+  paid_cents: number;
+  label_cents: number;
+  /** Label cost less shipping paid: positive is the platform's cost. */
+  variance_cents: number;
+  at: string;
+}
+
+export interface ShippingVarianceReport {
+  items: ShippingVariance[];
+  totals: Record<string, number>;
+}
+
+/** A garment type the API knows: the HS code of each fibre and its default parcel. */
+export interface ShippingGarment {
+  type: string;
+  label: string;
+  hs_cotton: string;
+  hs_synthetic: string;
+  hs_other: string;
+  weight_g: number;
+  length_cm: number;
+  width_cm: number;
+  height_cm: number;
+}
+
+/** One line of the customs declaration. */
+export interface CustomsItem {
+  description: string;
+  hs_code: string;
+  origin_country: string;
+  quantity: number;
+  declared_cents: number;
+}
+
+export interface ShippingRate {
+  id: string;
+  carrier: string;
+  service: string;
+  /** The carrier's rate exactly: no margin is added (R57). */
+  amount_cents: number;
+  /** The carrier's price to insure the parcel at insured_cents (R58). */
+  insurance_cents: number;
+  insured_cents: number;
+  currency: string;
+  eta_min_days: number;
+  eta_max_days: number;
+  duties_included: boolean;
+  /** Rates hold for 24 hours. */
+  expires_at: string;
+}
+
+export type ShipmentStatus =
+  | "quoted"
+  | "selected"
+  | "label_created"
+  | "in_transit"
+  | "out_for_delivery"
+  | "delivered"
+  | "exception"
+  | "returned";
+
+export interface TrackingEvent {
+  key: string;
+  status: ShipmentStatus;
+  description: string;
+  location: string;
+  occurred_at: string;
+}
+
+/** An order's cross-border shipping: rates, customs, label and tracking. */
+export interface Shipment {
+  ship_from: Partial<ShippingAddress>;
+  ship_to: ShippingAddress;
+  parcel: ShippingParcel;
+  customs: CustomsItem[];
+  international: boolean;
+  currency: string;
+  rates: ShippingRate[];
+  selected: ShippingRate | null;
+  duties_payer: "none" | "buyer_at_delivery" | "included";
+  /** What the shopper reads before paying: who pays duties and taxes. */
+  duties_note: string;
+  carrier: string | null;
+  tracking_number: string | null;
+  /** The designer's label; never sent to the shopper. */
+  label_url?: string | null;
+  /** What the label cost the platform; staff reporting only. */
+  label_cents?: number;
+  labelled_at?: string;
+  status: ShipmentStatus;
+  events: TrackingEvent[];
 }
 
 export type DeclineReason =
@@ -111,7 +254,12 @@ export type DeclineReason =
   | "other";
 
 export type DisputeReason =
-  "not_received" | "not_as_described" | "size_wrong" | "other";
+  | "not_received"
+  | "not_as_described"
+  | "size_wrong"
+  | "other"
+  /** The shopper's one-tap refund 14 days past due_at (never picked from the form). */
+  | "overdue";
 
 export interface CommissionRequest {
   id: string;
@@ -126,6 +274,8 @@ export interface CommissionRequest {
   designer: { id: string; username: string; avatar_url: string | null };
   status: OrderStatus;
   notes: string;
+  fabric?: string;
+  colour?: string;
   budget_cents: number | null;
   quote_cents: number | null;
   /** ISO 4217: the post's own, else its designer's (fixed when placed). */
@@ -139,5 +289,21 @@ export interface CommissionRequest {
   snapshot: MeasurementSnapshot;
   events: OrderEvent[];
   payment: Payment | null;
+  /** Set once shipping was quoted for the order (R48). */
+  shipping?: Shipment | null;
+  /** The part of the payment a dispute settlement gave back to the shopper. */
+  refund_cents?: number;
+  /** When a shipped order confirms itself and the held payment releases. */
+  auto_release_at?: string | null;
+  /** A paid or in-progress order 14 days past its due date: the shopper may ask for a refund. */
+  refund_open?: boolean;
+  /** The shopper has reviewed the order; `review` is it, on the one-order read. */
+  reviewed?: boolean;
+  review?: Review | null;
   created_at: string;
 }
+
+/** What a shopper pays the carrier for a rate: transport and insurance. */
+export const rateTotal = (
+  rate: Pick<ShippingRate, "amount_cents" | "insurance_cents">,
+) => rate.amount_cents + rate.insurance_cents;

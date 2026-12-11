@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13 and later ask before a notification shows; the push permission prompt needs the declaration. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- The camera takes the measurement photos and the photos and videos a person posts. Declared explicitly rather than inherited from the camera plugin's manifest merge. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- The microphone carries the sound of the videos a person takes and shares. -->
@@ -35,6 +37,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Shared post, short video, profile, story and event links open here when the app is installed (R32); the hosts serve /.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="apparule.cuesoft.io"/>
+                <data android:host="apparule.com"/>
+                <data android:pathPrefix="/p/"/>
+                <data android:pathPrefix="/reels/"/>
+                <data android:pathPrefix="/u/"/>
+                <data android:pathPrefix="/stories/"/>
+                <data android:pathPrefix="/e/"/>
             </intent-filter>
         </activity>
         <!-- Sign-in return (mobile-implementation.md §9): captures

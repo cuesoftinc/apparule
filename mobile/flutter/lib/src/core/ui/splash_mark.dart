@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,8 +28,8 @@ const double kSplashStartScale = 0.88;
 const double kSplashShimmerDegrees = 20;
 
 // Violet 45 percent lighter, by value (Light and Dark).
-const Color _kShimmerLight = Color(0xFFC4BCF8);
-const Color _kShimmerDark = Color(0xFFECE8FC);
+const Color _kShimmerLight = AppFixedColors.splashShimmerLight;
+const Color _kShimmerDark = AppFixedColors.splashShimmerDark;
 
 /// The splash mark: the Story mark drawn as two layers, the ring and the a, so
 /// each can animate on its own. Under Reduce Motion (`disableAnimations`) it is

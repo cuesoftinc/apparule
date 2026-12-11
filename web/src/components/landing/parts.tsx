@@ -2,7 +2,14 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
-import { FOCUS, INK, MOTION, ty } from "./landing-type";
+import {
+  CONTROL,
+  EDGE,
+  INK,
+  MEASURE,
+  STATE,
+  ty,
+} from "./landing-type";
 import { Counter } from "./motion/Counter";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
@@ -79,6 +86,7 @@ export function Pill({
 }) {
   return (
     <span
+      data-display=""
       data-pop=""
       className={clsx(
         "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1",
@@ -102,31 +110,42 @@ export function FitsYou() {
   );
 }
 
-/** Round button of the landing: Primary (accent fill), Secondary (raised) and Ghost (accent text). */
+/**
+ * Round button of the landing: Primary (accent fill), Secondary (raised) and
+ * Ghost (accent text). Size "nav" is the nav bar's 40 tall button. A ghost
+ * button that starts a line takes `edge`: its text sits on the column edge and
+ * its fill reaches out past it by the padding.
+ */
 export function LandingButton({
   href,
   variant = "primary",
+  size = "page",
+  edge = false,
   children,
   className,
   ...rest
 }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
   href: string;
   variant?: "primary" | "secondary" | "ghost";
+  size?: "page" | "nav";
+  /** The text on its column edge: true, or "stacked" where it starts a line only while its row stacks (under 1180). */
+  edge?: boolean | "stacked";
 }) {
   return (
     <a
       href={href}
+      data-variant={variant}
       className={clsx(
-        "inline-flex h-[52px] min-w-11 items-center justify-center gap-2 rounded-xl px-5",
+        "inline-flex min-w-11 items-center justify-center gap-2 rounded-xl px-5",
+        size === "nav" ? "h-[40px]" : "h-[52px]",
         ty("button"),
-        MOTION,
-        FOCUS,
-        "cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100",
-        variant === "primary" &&
-          "bg-ln-accent text-ln-on-accent hover:bg-ln-accent-pressed",
-        variant === "secondary" && "bg-ln-raised text-ln-text hover:bg-ln-line",
-        variant === "ghost" &&
-          "text-ln-accent-pressed hover:bg-ln-hover active:bg-ln-pressed",
+        CONTROL,
+        "active:scale-[0.98] motion-reduce:active:scale-100",
+        edge === true && EDGE.button,
+        edge === "stacked" && EDGE.buttonStacked,
+        variant === "primary" && STATE.primary,
+        variant === "secondary" && STATE.secondary,
+        variant === "ghost" && clsx("text-ln-accent-pressed", STATE.ghost),
         className,
       )}
       {...rest}
@@ -141,28 +160,36 @@ export function SectionHeader({
   title,
   subtitle,
   center = false,
+  pattern,
   titleId,
   headingLevel: Heading = "h2",
   prose = false,
+  className,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   subtitle?: string;
   center?: boolean;
+  /** "centred" is `center`: the header over full-width content. */
+  pattern?: "centred" | "column";
   titleId?: string;
   headingLevel?: "h1" | "h2";
   /** The public pages' wrap: the title and subtitle never end on a lone word. */
   prose?: boolean;
+  className?: string;
 }) {
+  const centred = center || pattern === "centred";
   return (
     <Reveal
       from="group"
+      data-header={centred ? "centred" : "column"}
       className={clsx(
         "flex flex-col gap-3",
-        center ? "items-center text-center" : "items-start",
+        centred ? "items-center text-center" : "items-start",
+        className,
       )}
     >
-      <p className={ty("eyebrow")}>{eyebrow}</p>
+      {eyebrow ? <p className={ty("eyebrow")}>{eyebrow}</p> : null}
       <Heading
         id={titleId}
         data-words=""
@@ -172,7 +199,11 @@ export function SectionHeader({
       </Heading>
       {subtitle ? (
         <p
-          className={clsx(ty("lead"), "max-w-[900px]", prose && "text-pretty")}
+          className={clsx(
+            ty("lead"),
+            centred ? MEASURE.centred : "max-w-[900px]",
+            prose && "text-pretty",
+          )}
         >
           {subtitle}
         </p>
@@ -489,20 +520,35 @@ const TONES: Record<Tone, string> = {
   tint: "bg-ln-accent-tint",
 };
 
-/** A page section: its ground, the 80 px vertical rhythm of the frames, a nav-clear anchor. */
+/**
+ * A page section: its ground, the 80 px vertical rhythm of the frames, a
+ * nav-clear anchor. With `screen` it is at least one screen tall (100svh,
+ * 100vh where svh is not supported) with its content centred in it, and grows
+ * with taller content, never clipping.
+ */
 export function Section({
   id,
-  tone,
+  tone = "ground",
+  tint = false,
+  padding = true,
+  screen = false,
   labelledBy,
   children,
   className,
 }: {
   id?: string;
-  tone: Tone;
+  tone?: Tone;
+  /** The full-bleed accent-tint band of the endings. */
+  tint?: boolean;
+  /** `false` for a section that sets its own padding. */
+  padding?: boolean;
+  /** At least one screen tall, content centred. */
+  screen?: boolean;
   labelledBy?: string;
   children: ReactNode;
   className?: string;
 }) {
+  const ground: Tone = tint ? "tint" : tone;
   return (
     <Reveal
       as="section"
@@ -510,10 +556,15 @@ export function Section({
       id={id}
       aria-labelledby={labelledBy}
       data-section=""
-      data-tone={tone}
+      data-band={tint ? "tint" : undefined}
+      data-tone={ground}
+      data-screen={screen || undefined}
       className={clsx(
-        "scroll-mt-(--landing-nav-h) py-10 min-[744px]:py-20",
-        TONES[tone],
+        "scroll-mt-(--landing-nav-h)",
+        padding && "py-10 min-[744px]:py-20",
+        screen &&
+          "flex min-h-screen flex-col justify-center supports-[height:100svh]:min-h-svh",
+        TONES[ground],
         className,
       )}
     >

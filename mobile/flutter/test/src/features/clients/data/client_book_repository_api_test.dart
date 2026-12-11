@@ -1,0 +1,245 @@
+import 'dart:convert';
+
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository_api.dart';
+import 'package:apparule/src/features/clients/domain/client_book.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/stub_dio.dart';
+
+Map<String, Object?> _client({
+  Map<String, Object?>? share,
+  List<Object?> sessions = const <Object?>[],
+}) => <String, Object?>{
+  'id': 'c-1',
+  'name': 'Zainab Bello',
+  'contact': '+234 803',
+  'notes': 'Prefers linen',
+  'template': 'women',
+  'origin': 'manual',
+  'share': share,
+  'measured_at': '2026-12-03T10:00:00Z',
+  'session_count': sessions.length,
+  'order_count': 2,
+  'created_at': '2026-11-01T00:00:00Z',
+  'updated_at': '2026-11-01T00:00:00Z',
+  'latest': <Object?>[
+    <String, Object?>{'id': 'm1', 'name': 'waist', 'value_cm': 74.5},
+  ],
+  'sessions': sessions,
+  'orders': <Object?>[
+    <String, Object?>{
+      'id': 'o-1',
+      'order_number': 'APR-1042',
+      'caption': 'Ankara skirt',
+      'status': 'in_progress',
+    },
+  ],
+};
+
+void main() {
+  late StubAdapter adapter;
+  late ClientBookRepositoryApi repository;
+  late Object reply;
+  var status = 200;
+
+  setUp(() {
+    status = 200;
+    reply = <String, Object?>{'items': <Object?>[]};
+    adapter = StubAdapter((options, body) => stubJson(status, reply));
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
+      ..httpClientAdapter = adapter;
+    repository = ClientBookRepositoryApi(dio);
+  });
+
+  group('the book', () {
+    test('asks for the search and the sort, and reads the clients', () async {
+      reply = <String, Object?>{
+        'items': <Object?>[_client()],
+      };
+      final clients = await repository.clients(
+        query: ' zain ',
+        sort: ClientSort.measured,
+      );
+      final request = adapter.requests.single.options;
+      expect(request.path, '/api/v1/designer/clients');
+      expect(request.queryParameters['q'], 'zain');
+      expect(request.queryParameters['sort'], 'measured');
+      expect(clients.single.name, 'Zainab Bello');
+      expect(clients.single.template, MeasurementTemplate.women);
+      expect(clients.single.orderCount, 2);
+      expect(clients.single.measuredAt, DateTime.utc(2026, 12, 3, 10));
+    });
+
+    test('sends no sort for the name order and no empty search', () async {
+      await repository.clients();
+      final query = adapter.requests.single.options.queryParameters;
+      expect(query.containsKey('q'), isFalse);
+      expect(query.containsKey('sort'), isFalse);
+    });
+
+    test('reads a client with their sessions and orders', () async {
+      reply = _client(
+        share: <String, Object?>{
+          'id': 's-1',
+          'status': 'active',
+          'requested_by': 'client',
+          'username': 'kiki',
+          'display_name': 'Kiki',
+        },
+        sessions: <Object?>[
+          <String, Object?>{
+            'id': 'x1',
+            'source': 'shared',
+            'method': 'manual',
+            'status': 'complete',
+            'input_height_cm': null,
+            'input_weight_kg': null,
+            'measurements': <Object?>[
+              <String, Object?>{'id': 'm1', 'name': 'waist', 'value_cm': 74.5},
+            ],
+            'created_at': '2026-12-03T10:00:00Z',
+          },
+          <String, Object?>{
+            'id': 'x2',
+            'source': 'tailor',
+            'method': 'mediapipe_2d_v2',
+            'status': 'complete',
+            'input_height_cm': 170.5,
+            'input_weight_kg': 68.3,
+            'measurements': <Object?>[],
+            'created_at': '2026-12-01T10:00:00Z',
+          },
+        ],
+      );
+      final detail = await repository.client('c-1');
+      expect(detail.client.linked, isTrue);
+      expect(detail.client.share!.username, 'kiki');
+      expect(detail.latest.single.valueCm, 74.5);
+      expect(detail.sessions.first.fromClient, isTrue);
+      expect(detail.sessions.last.inputWeightKg, 68.3);
+      expect(detail.sessions.last.lessAccurate, isFalse);
+      expect(detail.orders.single.orderNumber, 'APR-1042');
+    });
+
+    test('creates, edits and removes through the client routes', () async {
+      reply = _client();
+      await repository.create(
+        const ClientInput(
+          name: 'Zainab Bello',
+          contact: '+234 803',
+          template: MeasurementTemplate.men,
+        ),
+      );
+      var request = adapter.requests.last;
+      expect(request.options.method, 'POST');
+      expect(jsonDecode(request.body), <String, Object?>{
+        'name': 'Zainab Bello',
+        'contact': '+234 803',
+        'notes': '',
+        'template': 'men',
+      });
+      await repository.update('c-1', const ClientInput(name: 'Zainab'));
+      request = adapter.requests.last;
+      expect(request.options.method, 'PATCH');
+      expect(request.options.path, '/api/v1/designer/clients/c-1');
+      await repository.remove('c-1');
+      expect(adapter.requests.last.options.method, 'DELETE');
+    });
+
+    test('types tape values as a manual session with its own key', () async {
+      reply = <String, Object?>{};
+      await repository.addManualSession('c-1', <String, double>{'waist': 70});
+      final request = adapter.requests.single;
+      expect(request.options.path, '/api/v1/designer/clients/c-1/sessions');
+      expect(jsonDecode(request.body), <String, Object?>{
+        'method': 'manual',
+        'measurements': <Object?>[
+          <String, Object?>{'name': 'waist', 'value_cm': 70.0},
+        ],
+      });
+      expect(request.options.headers['Idempotency-Key'], isNotEmpty);
+    });
+
+    test(
+      "another designer's client is not found; a refusal is typed",
+      () async {
+        status = 404;
+        reply = <String, Object?>{
+          'error': <String, Object?>{
+            'code': 'not_found',
+            'message': 'Not found',
+          },
+        };
+        await expectLater(
+          repository.client('c-9'),
+          throwsA(isA<NotFoundError>()),
+        );
+        status = 403;
+        reply = <String, Object?>{
+          'error': <String, Object?>{
+            'code': 'designer_profile_required',
+            'message': 'Enable a designer profile',
+          },
+        };
+        await expectLater(repository.clients(), throwsA(isA<NoAccessError>()));
+      },
+    );
+  });
+
+  group('shares', () {
+    test("asks and stops through the client's own route", () async {
+      reply = _client();
+      await repository.requestShare('c-1', 'kiki');
+      var request = adapter.requests.last;
+      expect(request.options.path, '/api/v1/designer/clients/c-1/share');
+      expect(jsonDecode(request.body), <String, Object?>{'username': 'kiki'});
+      await repository.stopShare('c-1');
+      request = adapter.requests.last;
+      expect(request.options.method, 'DELETE');
+    });
+
+    test('a client reads, shares, accepts and revokes', () async {
+      final share = <String, Object?>{
+        'id': 's-1',
+        'status': 'pending',
+        'requested_by': 'designer',
+        'username': 'amara.designs',
+        'display_name': 'Amara',
+      };
+      reply = <String, Object?>{
+        'items': <Object?>[share],
+      };
+      final mine = await repository.myShares();
+      expect(mine.single.status, ShareStatus.pending);
+      expect(mine.single.requestedByDesigner, isTrue);
+      reply = share;
+      await repository.shareWith('amara.designs');
+      expect(
+        jsonDecode(adapter.requests.last.body),
+        <String, Object?>{'designer': 'amara.designs'},
+      );
+      await repository.acceptShare('s-1');
+      expect(
+        adapter.requests.last.options.path,
+        '/api/v1/me/measurement-shares/s-1/accept',
+      );
+      await repository.revokeShare('s-1');
+      expect(adapter.requests.last.options.method, 'DELETE');
+      status = 403;
+      reply = <String, Object?>{
+        'error': <String, Object?>{
+          'code': 'minor_cannot_share',
+          'message': 'no',
+        },
+      };
+      await expectLater(
+        repository.shareWith('amara.designs'),
+        throwsA(isA<NoAccessError>()),
+      );
+    });
+  });
+}

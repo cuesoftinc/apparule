@@ -27,13 +27,14 @@ import type {
   AdRateCard,
 } from "@/models/entities/ads";
 import { classifyAdsError, type AdsLoad } from "./use-ads";
+import { N_ } from "@/i18n/marker";
 
 export const AGE_RANGES = [
-  { value: "18-24", label: "18 to 24", min: 18, max: 24 },
-  { value: "25-34", label: "25 to 34", min: 25, max: 34 },
-  { value: "35-44", label: "35 to 44", min: 35, max: 44 },
-  { value: "18-45", label: "18 to 45", min: 18, max: 45 },
-  { value: "45-99", label: "45 and over", min: 45, max: 99 },
+  { value: "18-24", label: N_("18 to 24"), min: 18, max: 24 },
+  { value: "25-34", label: N_("25 to 34"), min: 25, max: 34 },
+  { value: "35-44", label: N_("35 to 44"), min: 35, max: 44 },
+  { value: "18-45", label: N_("18 to 45"), min: 18, max: 45 },
+  { value: "45-99", label: N_("45 and over"), min: 45, max: 99 },
 ] as const;
 
 export const STYLE_TAGS = [

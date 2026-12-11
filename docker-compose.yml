@@ -90,7 +90,9 @@ services:
     restart: unless-stopped
 
   common:
-    build: ./api/common
+    build:
+      context: ./api/common
+      secrets: [gh_token]
     image: cuesoft/apparule-api-common:latest
     ports:
       - "8080:8080"
@@ -111,6 +113,7 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-}
       BREVO_FROM_NAME: ${BREVO_FROM_NAME:-Apparule}
+      BREVO_SMS_SENDER: ${BREVO_SMS_SENDER:-Apparule}
       # Off unless .env sets it: a stack that logs sign-in codes is local only.
       MAIL_LOG_ONLY: ${MAIL_LOG_ONLY:-}
       # The store review sign-in, off unless .env sets both (flows/auth.md).
@@ -146,6 +149,8 @@ services:
       KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
       KAFKA_SSL_CA: ${KAFKA_SSL_CA:-}
       REDIS_HOST: ${REDIS_HOST:-redis}
+      # The socket URL the app is given with its ticket; empty answers 503 and the apps poll.
+      REALTIME_URL: ${REALTIME_URL:-ws://localhost:8086/v1/socket}
       REDIS_PORT: ${REDIS_PORT:-6379}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-apparule-local}
@@ -159,7 +164,6 @@ services:
       PAYMENT_VERIFICATION_BATCH_SIZE: ${PAYMENT_VERIFICATION_BATCH_SIZE:-25}
       # Ads (flows/ads.md): the currencies Paystack takes (the rest are Stripe's), Stripe's key once the owner has one, and the text policy.
       PAYSTACK_CURRENCIES: ${PAYSTACK_CURRENCIES:-NGN,GHS,KES,ZAR,XOF,USD}
-      STRIPE_PUBLIC_KEY: ${STRIPE_PUBLIC_KEY:-}
       # Stripe hosted Checkout for the other currencies: a test key from Stripe, or the local emulator below
       # (STRIPE_API_BASE=http://stripe-emulator:8091 with any sk_test_ key and the matching webhook secret).
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -256,6 +260,7 @@ services:
     build:
       context: .
       dockerfile: api/uploads/Dockerfile
+      secrets: [node_auth_token]
     image: cuesoft/apparule-api-uploads:latest
     # The video sandbox (bubblewrap, api/uploads/src/video/sandbox.ts) needs the
     # seccomp profile (Docker's default plus clone, unshare, mount, pivot_root and
@@ -324,6 +329,29 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The WebSocket gateway (api/realtime): verifies the ws_ticket common signs and
+  # forwards Redis pings. Typing needs common's internal route and a Google ID
+  # token, so locally COMMON_URL stays empty and typing is off.
+  realtime:
+    build:
+      context: .
+      dockerfile: api/realtime/Dockerfile
+      secrets: [node_auth_token]
+    image: cuesoft/apparule-api-realtime:latest
+    ports:
+      - "8086:8086"
+    environment:
+      PORT: "8086"
+      WS_TICKET_PUBLIC_KEYS: ${UPLOAD_TICKET_PUBLIC_KEYS:?set UPLOAD_TICKET_PUBLIC_KEYS in .env}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      ALLOWED_ORIGINS: ${REALTIME_ALLOWED_ORIGINS:-http://localhost:3000}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
   commerce:
     build:
       context: .
@@ -354,6 +382,8 @@ services:
       GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-}
+      # Where the email buttons open the order, the ad and earnings.
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
     depends_on:
       common:
         condition: service_healthy
@@ -463,6 +493,7 @@ services:
     entrypoint: ["./liveprovider"]
     environment:
       <<: *common-env
+      LIVE_PROVIDER: mediamtx
       LIVE_PUBLIC_HOST: ${LIVE_PUBLIC_HOST:-localhost}
       LIVE_RTMP_PORT: "1935"
       LIVE_HLS_PORT: "8888"
@@ -488,6 +519,7 @@ services:
       # /docs/api); pruned by web/Dockerfile.dockerignore.
       context: .
       dockerfile: web/Dockerfile
+      secrets: [node_auth_token]
       args:
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
         # The local stack is the open-source edition: the landing plus the open-source sections.
@@ -506,6 +538,13 @@ services:
       uploads:
         condition: service_healthy
     restart: unless-stopped
+
+# Private packages (the Cuesoft observability libraries) are fetched at build time with the GitHub token: `export GH_PACKAGES_TOKEN=$(gh auth token)` (the Makefile does).
+secrets:
+  gh_token:
+    environment: GH_PACKAGES_TOKEN
+  node_auth_token:
+    environment: GH_PACKAGES_TOKEN
 
 volumes:
   apparule-postgres:

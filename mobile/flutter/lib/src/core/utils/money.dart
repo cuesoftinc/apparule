@@ -7,6 +7,7 @@
 // (design.md §2 Type).
 
 import 'package:apparule/src/core/utils/currencies.g.dart';
+import 'package:apparule/src/core/utils/format_locale.dart';
 
 const String _nbsp = ' ';
 const String _minus = '−';
@@ -54,7 +55,8 @@ final RegExp _endsInLetter = RegExp(r'\p{L}$', unicode: true);
 /// with `−`, a symbol made of letters gets the CLDR no-break space
 /// (`Ksh 850`). [disambiguate] swaps `$` for `US$` and the like; pass it
 /// only where two currencies sharing a symbol appear together. The number
-/// is written the same way on every platform: commas and a point.
+/// is written with commas and a point in English and in the digits, grouping
+/// and decimal mark of the active language otherwise.
 String formatMoney(
   int minor, {
   required String currency,
@@ -65,9 +67,14 @@ String formatMoney(
   final magnitude = minor.abs();
   final fraction = magnitude % divisor;
   final units = _group('${magnitude ~/ divisor}');
-  final number = fraction == 0
-      ? units
-      : '$units.${fraction.toString().padLeft(exponent, '0')}';
+  final number = FormatLocale.isEnglish
+      ? (fraction == 0
+            ? units
+            : '$units.${fraction.toString().padLeft(exponent, '0')}')
+      : localNumber(
+          magnitude / divisor,
+          decimals: fraction == 0 ? 0 : exponent,
+        );
   var symbol = currencySymbol(currency, disambiguate: disambiguate);
   if (_endsInLetter.hasMatch(symbol)) symbol = '$symbol$_nbsp';
   return '${minor < 0 ? _minus : ''}$symbol$number';

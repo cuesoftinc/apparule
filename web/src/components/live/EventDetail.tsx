@@ -2,7 +2,12 @@
 
 // Event (LV6): the detail pane. Variants: Live (Watch Live), Ended (Watch
 // Replay), Cancelled (the banner); Loading, Error and No Access draw their own
-// frames. The primary action sits at the foot of the pane.
+// frames. The primary action sits at the foot of the pane, held on the pane's
+// bottom edge from 880 while the pane scrolls. Under 744 the phone draws its
+// back arrow on the cover (or a centred header over a state); from 744 the
+// event's own route has the page's title row instead (live-page ItemTitleRow).
+import { ButtonLink } from "@/components/ui/Button";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
@@ -19,13 +24,15 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
 import type { Load } from "@/controllers/use-live";
+import { hasRole, useRoles } from "@/controllers/use-roles";
 import { formatCount } from "@/lib/format";
 import type { EventItem, RsvpState } from "@/models/entities/live";
 import { downloadEventIcs } from "./event-calendar";
@@ -36,12 +43,23 @@ import {
   formatDayYear,
   type EventPhase,
 } from "./live-format";
+import { HostTools, InviteNotice, LineUp, TicketPanel } from "./EventExtras";
 import { DateBlock } from "./live-parts";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const EVENTS_HOME = "/dashboard/events";
 
+/** The pane fills the screen on a phone, the room under the title row from 744 and the split pane's height from 880. */
+const PANE =
+  "flex min-h-screen flex-col md:min-h-0 md:flex-1 min-[880px]:shrink-0 min-[880px]:grow";
+
+/** The event's cover: the tile shape at every width, a sheet top on a phone, capped at 420 px wide from 744. */
+const COVER = `${TILE_ASPECT} rounded-t-3xl md:max-w-[420px] md:rounded-2xl`;
+
 const FOOT =
-  "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-[15px] font-bold transition-colors duration-120 ease-standard motion-reduce:transition-none";
+  "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-body font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none";
 
 /** Interested and Going: one tap answers, a second tap clears. */
 export function RsvpChips({
@@ -51,17 +69,18 @@ export function RsvpChips({
   event: EventItem;
   onRsvp: (event: EventItem, next: RsvpState) => void;
 }) {
+  const t = useT();
   const mine = event.my_rsvp?.state;
   return (
-    <div role="group" aria-label="Your answer" className="flex gap-2">
-      <ChoiceChip
-        label="Interested"
-        selected={mine === "interested"}
+    <div role="group" aria-label={t("Your answer")} className="flex gap-2">
+      <Chip
+        label={t("Interested")}
+        kind={mine === "interested" ? "selected" : "default"}
         onClick={() => onRsvp(event, "interested")}
       />
-      <ChoiceChip
-        label="Going"
-        selected={mine === "going"}
+      <Chip
+        label={t("Going")}
+        kind={mine === "going" ? "selected" : "default"}
         onClick={() => onRsvp(event, "going")}
       />
     </div>
@@ -106,34 +125,36 @@ function Banner({
 }
 
 function PaneHeader({ title }: { title: string }) {
+  const t = useT();
   return (
-    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4">
+    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4 md:hidden">
       <Link
         href={EVENTS_HOME}
-        aria-label="Back to events"
+        aria-label={t("Back to events")}
         className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>
-      <h1 className="text-body-lg font-bold text-text">{title}</h1>
+      <h2 className="text-body-lg font-bold text-text">{title}</h2>
       <span />
     </header>
   );
 }
 
 export function EventDetailSkeleton() {
+  const t = useT();
   return (
-    <div data-testid="event-skeleton" className="flex min-h-screen flex-col">
-      <Skeleton kind="media" className="h-[220px] rounded-t-[32px]" />
-      <div className="flex flex-1 flex-col px-4 pt-5">
+    <div data-testid="event-skeleton" className={PANE}>
+      <SkeletonBlock className={clsx(COVER, "w-full")} />
+      <div className="flex flex-1 flex-col px-4 pt-5 md:px-0 md:pt-6">
         <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
         <SkeletonBlock className="mt-5 h-2.5 rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
-        <div className="mt-6 md:mb-14 md:mt-auto">
-          <Button kind="tonal" className="h-[52px] w-full" disabled>
-            Add to Calendar
+        <div className="mt-6 md:mb-6 md:mt-auto min-[880px]:mb-0">
+          <Button kind="secondary" className="w-full" disabled>
+            {t("Add to Calendar")}
           </Button>
         </div>
       </div>
@@ -145,18 +166,34 @@ function infoLines(event: EventItem, phase: EventPhase) {
   const day = formatDayYear(event.starts_at, event.timezone);
   const when =
     phase === "live"
-      ? `Live now · Started ${formatClockExact(event.live?.started_at ?? event.starts_at, event.timezone)}`
+      ? tNow("Live now · Started {time}", {
+          time: formatClockExact(
+            event.live?.started_at ?? event.starts_at,
+            event.timezone,
+          ),
+        })
       : phase === "ended"
-        ? `${day} · Ended ${formatClockExact(event.ends_at, event.timezone)}`
+        ? tNow("{date} · Ended {time}", {
+            date: day,
+            time: formatClockExact(event.ends_at, event.timezone),
+          })
         : `${day} · ${formatClockExact(event.starts_at, event.timezone)}`;
   const people =
     phase === "live"
-      ? `${formatCount(event.going_count)} going · ${formatCount(event.live?.viewers ?? 0)} watching`
+      ? tNow("{count} going · {count2} watching", {
+          count: formatCount(event.going_count),
+          count2: formatCount(event.live?.viewers ?? 0),
+        })
       : phase === "ended"
-        ? `${formatCount(event.going_count)} went`
+        ? tNow("{count} went", { count: formatCount(event.going_count) })
         : phase === "cancelled"
-          ? `${formatCount(event.going_count)} had said going`
-          : `${formatCount(event.going_count)} going · ${formatCount(event.interested_count)} interested`;
+          ? tNow("{count} had said going", {
+              count: formatCount(event.going_count),
+            })
+          : tNow("{going} going · {interested} interested", {
+              going: formatCount(event.going_count),
+              interested: formatCount(event.interested_count),
+            });
   return { when, people };
 }
 
@@ -164,56 +201,61 @@ function EventBody({
   event,
   onRsvp,
   onFollow,
+  onChange,
   failure,
 }: {
   event: EventItem;
   onRsvp: (event: EventItem, next: RsvpState) => void;
   onFollow: (event: EventItem, on: boolean) => void;
+  onChange?: (event: EventItem) => void;
   failure: string | null;
 }) {
+  const t = useT();
   const { showToast } = useToasts();
   const router = useRouter();
   const [reporting, setReporting] = useState(false);
+  const pressRole = hasRole(useRoles().roles, "press");
   const phase = eventPhase(event);
   const { when, people } = infoLines(event, phase);
-  const city = event.venue?.city ?? "Online";
+  const city = event.venue?.city ?? tNow("Online");
   return (
-    <article
-      data-testid="event-detail"
-      data-phase={phase}
-      className="flex min-h-screen flex-col"
-    >
-      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-[32px] bg-raised">
+    <article data-testid="event-detail" data-phase={phase} className={PANE}>
+      <div
+        className={clsx(
+          COVER,
+          "relative w-full shrink-0 overflow-hidden bg-raised",
+        )}
+      >
         {event.cover_url ? (
           <Image
             src={event.cover_url}
             alt=""
             fill
             priority
-            sizes="(max-width: 768px) 100vw, 820px"
+            sizes="(max-width: 743px) 100vw, 820px"
             className="object-cover"
           />
         ) : null}
         <div
           aria-hidden
-          className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-scrim/40 to-transparent"
+          className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-scrim/40 to-transparent md:hidden"
         />
         <Link
           href={EVENTS_HOME}
-          aria-label="Back to events"
-          className="absolute left-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+          aria-label={t("Back to events")}
+          className="absolute start-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media md:hidden transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
         >
           <ChevronLeft size={24} aria-hidden />
         </Link>
         {event.is_host ? null : (
-          <button
+          <Pressable
             type="button"
-            aria-label="More"
+            aria-label={t("More")}
             onClick={() => setReporting(true)}
-            className="absolute right-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+            className="absolute end-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
           >
             <Ellipsis size={24} aria-hidden />
-          </button>
+          </Pressable>
         )}
       </div>
       {reporting ? (
@@ -230,7 +272,7 @@ function EventBody({
           onBlocked={() => router.push(EVENTS_HOME)}
         />
       ) : null}
-      <div className="flex flex-1 flex-col px-4 pt-5">
+      <div className="flex flex-1 flex-col px-4 pt-5 md:px-0 md:pt-6">
         <div className="flex items-center gap-4">
           <DateBlock
             iso={event.starts_at}
@@ -238,11 +280,11 @@ function EventBody({
             className="w-11"
           />
           <div className="min-w-0">
-            <h1 className="font-display text-[26px] font-bold leading-8 text-text">
+            <h2 className="font-display text-title-lg font-bold leading-8 text-text">
               {event.title}
-            </h1>
+            </h2>
             <p className="text-body-lg text-text-2">
-              Hosted by {event.host.display_name}
+              {t("Hosted by")} {event.host.display_name}
             </p>
           </div>
         </div>
@@ -265,29 +307,61 @@ function EventBody({
             ) : null}
           </div>
         ) : null}
+        <InviteNotice event={event} />
         {phase === "live" ? (
           <Banner
             tone="accent"
-            title="Live now"
-            body={`${formatCount(event.live?.viewers ?? 0)} people are watching the runway show.`}
+            title={t("Live now")}
+            body={t("{count} people are watching the runway show.", {
+              count: formatCount(event.live?.viewers ?? 0),
+            })}
           />
         ) : null}
         {phase === "ended" ? (
           <Banner
             tone="accent"
-            title="This event has ended"
-            body="Watch the replay or see who went."
+            title={t("This event has ended")}
+            body={t("Watch the replay or see who went.")}
           />
         ) : null}
         {phase === "cancelled" ? (
           <Banner
             tone="error"
-            title="This event was cancelled"
-            body={`${event.host.display_name} cancelled it. Everyone who said Going was told.`}
+            title={t("This event was cancelled")}
+            body={t("{host} cancelled it. Everyone who said Going was told.", {
+              host: event.host.display_name,
+            })}
           />
         ) : null}
-        <h2 className="mt-8 text-body font-semibold text-text">About</h2>
+        <h2 className="mt-8 text-body font-semibold text-text">{t("About")}</h2>
         <p className="mt-4 text-body-lg text-text">{event.description}</p>
+        <LineUp event={event} />
+        {event.ticketing &&
+        event.status === "published" &&
+        (phase === "upcoming" || phase === "live") ? (
+          <TicketPanel key={event.id} event={event} />
+        ) : null}
+        {event.is_host ? <HostTools event={event} onChange={onChange} /> : null}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <ButtonLink
+            kind="secondary"
+            size="sm"
+            href={`${EVENTS_HOME}/${event.id}/press-kit`}
+            className="self-start"
+          >
+            {t("pressKitTitle")}
+          </ButtonLink>
+          {event.is_host || pressRole ? (
+            <ButtonLink
+              kind="secondary"
+              size="sm"
+              href={`${EVENTS_HOME}/${event.id}/press`}
+              className="self-start"
+            >
+              {t("pressAccreditationsTitle")}
+            </ButtonLink>
+          ) : null}
+        </div>
         <div className="mt-4 flex items-center gap-3">
           <Avatar
             size={44}
@@ -298,51 +372,52 @@ function EventBody({
             <p className="truncate font-display text-body font-bold text-text">
               {event.host.display_name}
             </p>
-            <p className="text-caption text-text-2">Host · {city}</p>
+            <p className="text-caption text-text-2">
+              {t("Host ·")} {city}
+            </p>
           </div>
           {event.is_host ? (
-            <Link
+            <ButtonLink
+              kind="secondary"
+              size="sm"
               href={`${EVENTS_HOME}/${event.id}/attendees`}
-              className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
-              Guest List
-            </Link>
+              {t("Guest List")}
+            </ButtonLink>
           ) : (
-            <button
-              type="button"
+            <Button
+              kind={event.host_followed ? "secondary" : "secondary"}
+              size="sm"
               aria-pressed={event.host_followed}
               onClick={() => onFollow(event, !event.host_followed)}
-              className={clsx(
-                "inline-flex h-9 cursor-pointer items-center rounded-pill border px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                event.host_followed
-                  ? "border-transparent bg-raised text-text hover:bg-hover active:bg-pressed"
-                  : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
-              )}
             >
-              {event.host_followed ? "Following" : "Follow"}
-            </button>
+              {event.host_followed ? t("Following") : t("Follow")}
+            </Button>
           )}
         </div>
-        <div className="mt-6 pb-28 md:mt-auto md:pb-14 md:pt-6">
+        <div
+          data-testid="event-foot"
+          className="mt-6 pb-28 md:sticky md:bottom-0 md:z-10 md:mt-auto md:bg-bg md:pb-6 md:pt-6 min-[880px]:pb-0"
+        >
           {phase === "live" && event.live ? (
             <Link
               href={`/dashboard/live/${event.live.stream_id}`}
               className={clsx(
                 FOOT,
-                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
-              Watch Live
+              {t("Watch Live")}
             </Link>
           ) : phase === "ended" ? (
             <Link
               href="/dashboard/live?show=replays"
               className={clsx(
                 FOOT,
-                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
-              Watch Replay
+              {t("Watch Replay")}
             </Link>
           ) : phase === "cancelled" ? (
             <Link
@@ -352,25 +427,25 @@ function EventBody({
                 "bg-raised text-text hover:bg-hover active:bg-pressed",
               )}
             >
-              Find Other Events
+              {t("Find Other Events")}
             </Link>
           ) : (
-            <button
+            <Pressable
               type="button"
               onClick={() => {
                 downloadEventIcs(event);
                 showToast({
                   kind: "success",
-                  message: "Added to your calendar",
+                  message: N_("Added to your calendar"),
                 });
               }}
               className={clsx(
                 FOOT,
-                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
               )}
             >
-              Add to Calendar
-            </button>
+              {t("Add to Calendar")}
+            </Pressable>
           )}
         </div>
       </div>
@@ -383,30 +458,29 @@ export function EventDetail({
   onRetry,
   onRsvp,
   onFollow,
+  onChange,
   failure,
 }: {
   state: Load<EventItem | null>;
   onRetry: () => void;
   onRsvp: (event: EventItem, next: RsvpState) => void;
   onFollow: (event: EventItem, on: boolean) => void;
+  onChange?: (event: EventItem) => void;
   failure: string | null;
 }) {
+  const t = useT();
   if (state.status === "loading") return <EventDetailSkeleton />;
   if (state.status === "error") {
     return (
-      <div
-        data-testid="event-detail"
-        data-state="error"
-        className="flex min-h-screen flex-col"
-      >
-        <PaneHeader title="Event" />
+      <div data-testid="event-detail" data-state="error" className={PANE}>
+        <PaneHeader title={t("Event")} />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
           className="my-auto"
-          title="Couldn't load this event"
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          title={t("Couldn't load this event")}
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={onRetry}
         />
       </div>
@@ -414,20 +488,16 @@ export function EventDetail({
   }
   if (state.status === "denied" || !state.data) {
     return (
-      <div
-        data-testid="event-detail"
-        data-state="denied"
-        className="flex min-h-screen flex-col"
-      >
-        <PaneHeader title="Event" />
+      <div data-testid="event-detail" data-state="denied" className={PANE}>
+        <PaneHeader title={t("Event")} />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Calendar}
           className="my-auto"
-          title="This event isn't available"
-          body="It may have been removed, or it is not shared with you."
-          actionLabel="Browse Events"
+          title={t("This event isn't available")}
+          body={t("It may have been removed, or it is not shared with you.")}
+          actionLabel={t("Browse Events")}
           actionHref={EVENTS_HOME}
         />
       </div>
@@ -438,6 +508,7 @@ export function EventDetail({
       event={state.data}
       onRsvp={onRsvp}
       onFollow={onFollow}
+      onChange={onChange}
       failure={failure}
     />
   );

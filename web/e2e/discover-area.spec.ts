@@ -49,11 +49,11 @@ test.describe("desktop 1440", () => {
     await expect(
       page.getByRole("heading", { name: "Looks for You" }),
     ).toBeVisible();
-    // four columns of the one picture tile (129.667:172), 2 px apart, in the 1048 px column
+    // four columns of the one picture tile (129.667:172), 2 px apart, in the scaffold's 1200 px column
     const tiles = page.getByTestId("looks-grid").locator("li");
     const a = await tiles.nth(0).boundingBox();
     const b = await tiles.nth(1).boundingBox();
-    expect(Math.abs(a!.width - (1048 - 3 * 2) / 4)).toBeLessThan(0.5);
+    expect(Math.abs(a!.width - (1200 - 3 * 2) / 4)).toBeLessThan(0.5);
     expect(Math.abs(a!.height - (a!.width * 172) / 129.667)).toBeLessThan(0.75);
     expect(Math.round(b!.x - (a!.x + a!.width))).toBe(2);
   });
@@ -159,11 +159,21 @@ test.describe("desktop 1440", () => {
       page.getByText("No designers match “zebra lace”."),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        "No looks match “zebra lace”. Try a style, a fabric or a city.",
-      ),
+      page.getByRole("heading", { name: "No looks match “zebra lace”" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(
+      page.getByText("Try a style, a fabric or a city."),
+    ).toBeVisible();
+    // no looks: one state, centred in the room under the Looks heading
+    await expect(
+      page.locator("[data-page-state]").getByRole("button", {
+        name: "Clear Search",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Clear search", exact: true })
+      .click();
     await expect(page.getByTestId("looks-grid")).toBeVisible();
   });
 
@@ -341,7 +351,10 @@ test.describe("permalink", () => {
     await expect(
       page.getByRole("link", { name: "Sign In to Request" }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Get the App" })).toBeVisible();
+    // the nav and the banner both carry the link
+    await expect(
+      page.getByRole("link", { name: "Get the App" }).first(),
+    ).toBeVisible();
     await expect(page.getByTestId("post-comment").first()).toBeVisible();
     await expect(page.getByLabel("Add a comment")).toHaveCount(0);
     await page.getByRole("link", { name: "Sign In to Request" }).click();
@@ -383,7 +396,11 @@ test.describe("tablet 1024 and phone 390", () => {
     await page.getByTestId("looks-grid").getByRole("button").first().click();
     const dialog = page.getByTestId("post-dialog");
     const box = await dialog.boundingBox();
-    expect(Math.round(box!.width)).toBe(880);
+    // 32 px clear of the rail and of the right edge: centred beside the rail
+    expect(Math.round(box!.width)).toBe(888);
+    expect(Math.round(box!.x - 72)).toBe(
+      Math.round(1024 - box!.x - box!.width),
+    );
   });
 
   test("390: three columns, chips scroll sideways, the post is a page with comments in a sheet", async ({

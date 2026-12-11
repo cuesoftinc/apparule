@@ -2,11 +2,12 @@ import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
 import { FAST_SCROLL_SETTLE_MS, LandingMotion } from "./LandingMotion";
-import { LivePhone } from "./LivePhone";
+import { CLIPS } from "../landing-clips";
+import { LivePhone, PHONE_TILT_DEG } from "./LivePhone";
 import { Parallax } from "./Parallax";
 import { Reveal } from "./Reveal";
 import { SplitWords } from "./SplitWords";
-import { motionMode } from "./env";
+import { motionMode, slowConnection } from "./env";
 import { watchedCount } from "./reveal-observer";
 import { scrollSubscribers } from "./scroll-loop";
 import { formatCount, parseCount } from "./useCounter";
@@ -103,6 +104,23 @@ describe("motion mode", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     expect(motionMode()).toBe("off");
   });
+
+  it("reads Save-Data and 2g or 3g connections as slow", () => {
+    const set = (value: unknown) =>
+      Object.defineProperty(navigator, "connection", {
+        value,
+        configurable: true,
+      });
+    set(undefined);
+    expect(slowConnection()).toBe(false);
+    set({ saveData: true, effectiveType: "4g" });
+    expect(slowConnection()).toBe(true);
+    set({ saveData: false, effectiveType: "3g" });
+    expect(slowConnection()).toBe(true);
+    set({ saveData: false, effectiveType: "4g" });
+    expect(slowConnection()).toBe(false);
+    set(undefined);
+  });
 });
 
 describe("Reveal", () => {
@@ -118,6 +136,47 @@ describe("Reveal", () => {
     expect(el.dataset.from).toBe("fan");
     expect(el.style.getPropertyValue("--ln-i")).toBe("2");
     expect(el).toHaveTextContent("text");
+    unmount();
+  });
+
+  it("a media reveal follows the header by one slot and a step follows its siblings", () => {
+    const { container, unmount } = render(
+      <>
+        <Reveal media>m</Reveal>
+        <Reveal step={2}>s</Reveal>
+        <Reveal media step={1}>
+          ms
+        </Reveal>
+        <Reveal index={5} step={2}>
+          i
+        </Reveal>
+        <Reveal>plain</Reveal>
+      </>,
+    );
+    const slot = (i: number) =>
+      (container.children[i] as HTMLElement).style.getPropertyValue("--ln-i");
+    expect([0, 1, 2, 3, 4].map(slot)).toEqual(["1", "2", "2", "5", ""]);
+    unmount();
+  });
+
+  it("plain={false} keeps the arrival of a reveal that holds a control, plain forces a fade", () => {
+    const { container, unmount } = render(
+      <>
+        <Reveal plain={false} from="scale" tilt>
+          <button type="button">Play</button>
+        </Reveal>
+        <Reveal plain from="left" tilt>
+          <figure>a picture</figure>
+        </Reveal>
+      </>,
+    );
+    const [kept, forced] = [...container.children] as HTMLElement[];
+    expect(kept.dataset.from).toBe("scale");
+    expect(kept.dataset.plain).toBeUndefined();
+    expect(kept.dataset.tilt).toBe("true");
+    expect(forced.dataset.from).toBe("fade");
+    expect(forced.dataset.plain).toBe("true");
+    expect(forced.dataset.tilt).toBeUndefined();
     unmount();
   });
 
@@ -656,38 +715,42 @@ describe("slide out", () => {
 });
 
 describe("LivePhone", () => {
-  it("renders the picture and a story layer that is laid out paused until seen", () => {
+  function phoneOf(container: HTMLElement) {
+    return container.querySelector<HTMLElement>(".ln-live")!;
+  }
+  function seenBy(phone: HTMLElement) {
+    return FakeObserver.instances.find((o) => o.observed.has(phone))!;
+  }
+
+  it("holds the clip's device in a floating wrapper that is laid out paused until seen", () => {
     belowTheFold();
     const { container, unmount } = render(
-      <LivePhone screen="measurements" alt="Measurements" sizes="200px" />,
+      <LivePhone clip={CLIPS.capture} sizes="200px" index={2} />,
     );
-    const phone = container.querySelector<HTMLElement>(".ln-live")!;
-    expect(phone.dataset.screen).toBe("measurements");
-    expect(container.querySelectorAll("img[alt='Measurements']")).toHaveLength(
-      2,
-    );
-    expect(container.querySelector(".ln-live__fx")).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    const phone = phoneOf(container);
+    expect(phone.dataset.screen).toBe("capture");
+    expect(phone.style.getPropertyValue("--lp-i")).toBe("2");
+    const device = phone.querySelector<HTMLElement>("[data-device]")!;
+    expect(device.dataset.deviceSize).toBe("fluid");
     expect(phone.dataset.live).toBe("off");
-    act(() => observer().emit([{ target: phone }]));
+    act(() => seenBy(phone).emit([{ target: phone }]));
     expect(phone.dataset.live).toBe("on");
     unmount();
     expect(phone.dataset.live).toBeUndefined();
   });
 
-  it("pauses the story when it leaves the screen or the tab hides", () => {
+  it("pauses the float when it leaves the screen or the tab hides", () => {
     belowTheFold();
     const { container, unmount } = render(
-      <LivePhone screen="orders" alt="Orders" sizes="200px" />,
+      <LivePhone clip={CLIPS.orders} sizes="200px" />,
     );
-    const phone = container.querySelector<HTMLElement>(".ln-live")!;
-    act(() => observer().emit([{ target: phone }]));
+    const phone = phoneOf(container);
+    const io = seenBy(phone);
+    act(() => io.emit([{ target: phone }]));
     expect(phone.dataset.live).toBe("on");
-    act(() => observer().callback([{ target: phone, isIntersecting: false }]));
+    act(() => io.callback([{ target: phone, isIntersecting: false }]));
     expect(phone.dataset.live).toBe("off");
-    act(() => observer().emit([{ target: phone }]));
+    act(() => io.emit([{ target: phone }]));
     Object.defineProperty(document, "hidden", {
       configurable: true,
       value: true,
@@ -703,40 +766,78 @@ describe("LivePhone", () => {
     unmount();
   });
 
-  it("never starts a story under Reduce Motion", () => {
+  it("never floats under Reduce Motion", () => {
     setMedia({ reduced: true });
     const { container, unmount } = render(
-      <LivePhone screen="feed" alt="Feed" sizes="200px" />,
+      <LivePhone clip={CLIPS.vault} sizes="200px" />,
     );
-    expect(
-      container.querySelector<HTMLElement>(".ln-live")!.dataset.live,
-    ).toBeUndefined();
+    expect(phoneOf(container).dataset.live).toBeUndefined();
     unmount();
   });
 
-  it("has a story for every screen of the app", () => {
-    const screens = [
-      "feed",
-      "reels",
-      "measurements",
-      "request-review",
-      "capture-front",
-      "capture-checking",
-      "account-and-data",
-      "age-and-parent-consent",
-      "designer-profile",
-      "orders",
-    ] as const;
-    for (const screen of screens) {
-      const { container, unmount } = render(
-        <LivePhone screen={screen} alt={screen} sizes="200px" />,
-      );
-      expect(
-        container.querySelectorAll(".ln-live__fx > *").length,
-        screen,
-      ).toBeGreaterThan(1);
-      unmount();
-    }
+  it("tilts toward the pointer by at most its own maximum and springs back on leave", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+      top: 0,
+      left: 0,
+      width: 200,
+      height: 100,
+      bottom: 100,
+      right: 200,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+    const { container, unmount } = render(
+      <LivePhone clip={CLIPS.capture} sizes="200px" />,
+    );
+    const phone = phoneOf(container);
+    fireEvent.pointerMove(phone, {
+      clientX: 200,
+      clientY: 0,
+      pointerType: "mouse",
+    });
+    expect(phone.dataset.tilting).toBe("true");
+    expect(phone.style.getPropertyValue("--ln-ry")).toBe(
+      `${PHONE_TILT_DEG.toFixed(2)}deg`,
+    );
+    fireEvent.pointerLeave(phone);
+    expect(phone.dataset.tilting).toBeUndefined();
+    expect(phone.style.getPropertyValue("--ln-ry")).toBe("");
+    unmount();
+  });
+
+  it("shakes on hover and on a tap, never by itself", () => {
+    vi.useFakeTimers();
+    const animate = stubAnimate();
+    const { container, unmount } = render(
+      <LivePhone clip={CLIPS.capture} sizes="200px" />,
+    );
+    const phone = phoneOf(container);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(animate).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(phone, { pointerType: "mouse" });
+    expect(animate).toHaveBeenCalledTimes(1);
+    unmount();
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    vi.useRealTimers();
+  });
+
+  it("holds a clip that is only a picture too: its device and the same motion", () => {
+    belowTheFold();
+    const { container, unmount } = render(
+      <LivePhone clip={CLIPS["feed-android"]} sizes="200px" />,
+    );
+    const phone = phoneOf(container);
+    expect(phone.dataset.screen).toBe("feed-android");
+    expect(phone.querySelector("[data-device-kind='android']")).not.toBeNull();
+    expect(phone.dataset.live).toBe("off");
+    unmount();
   });
 });
 

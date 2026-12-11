@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -13,6 +15,7 @@ import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
 import 'package:apparule/src/features/auth/presentation/auth_error_copy.dart';
 import 'package:apparule/src/features/auth/presentation/auth_hero.dart';
+import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/gestures.dart';
@@ -87,6 +90,20 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       onPressed: () => const EmailRequestRoute().push<void>(context),
     );
 
+    final phone = Button(
+      label: l10n.signInContinueWithPhone,
+      kind: ButtonKind.secondary,
+      expand: true,
+      platform: platform,
+      onPressed: () => unawaited(
+        Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const EmailRequestScreen(phone: true),
+          ),
+        ),
+      ),
+    );
+
     final promise = Column(
       spacing: AppSpaceTokens.s6,
       children: <Widget>[
@@ -111,6 +128,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           if (providers.apple) apple,
           if (providers.google) google,
           if (providers.email) email,
+          if (providers.phone) phone,
           if (!providers.any)
             Text(
               l10n.signInUnavailable,
@@ -230,8 +248,8 @@ class _Hero extends StatelessWidget {
       fit: StackFit.expand,
       children: <Widget>[
         AuthHeroPhoto(label: label),
-        Positioned(
-          left: inset,
+        PositionedDirectional(
+          start: inset,
           bottom: inset,
           child: AppMediaPill(label: pill, icon: AppIcons.check),
         ),

@@ -1,12 +1,13 @@
 // The phone tab bar on the web is the app's floating pill: 358 px wide (or the
 // window less 16 px each side when that is narrower), centred, never stretched
-// edge to edge, at every width below 768.
+// edge to edge, at every width below 744 (from 744 the rail takes its place:
+// the tablet edge is 744).
 import { expect, test } from "@playwright/test";
 import { holdMockStore } from "./store-lock";
 
 holdMockStore();
 
-for (const width of [360, 393, 430, 600, 744] as const) {
+for (const width of [360, 393, 430, 600, 743] as const) {
   test(`${width}: the tab bar is a centred pill`, async ({ page }) => {
     await page.setViewportSize({ width, height: 852 });
     await page.goto("/signin");

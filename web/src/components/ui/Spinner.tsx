@@ -5,6 +5,7 @@
 // accent gradient (two stops bound to accent-start/accent-end, §7).
 import clsx from "clsx";
 import { useId } from "react";
+import { N_ } from "@/i18n/marker";
 
 export interface SpinnerProps {
   /** 20 inline / 28 refresh (§8.2b) · 18/16 inside Button loading (39:66). */
@@ -22,7 +23,7 @@ export function Spinner({
   kind = "neutral",
   progress,
   className,
-  "aria-label": ariaLabel = "Loading",
+  "aria-label": ariaLabel = N_("Loading"),
 }: SpinnerProps) {
   const gradientId = useId();
   const stroke = 2.5;

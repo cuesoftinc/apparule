@@ -1,3 +1,4 @@
+import { tNow } from "@/i18n/marker";
 // Ad sales carry VAT (C67): 7.5% for advertisers in Nigeria, 0% (zero-rated
 // export) outside Nigeria, added on top of the budget. Rounds half up to the
 // minor unit.
@@ -29,8 +30,8 @@ export function adVat(
     total_minor: budgetMinor + vat_minor,
     label:
       rate_bp === 0
-        ? "VAT 0% (zero-rated, advertiser outside Nigeria)"
-        : "VAT 7.5% (advertiser in Nigeria)",
+        ? tNow("VAT 0% (zero-rated, advertiser outside Nigeria)")
+        : tNow("VAT 7.5% (advertiser in Nigeria)"),
   };
 }
 

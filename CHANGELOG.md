@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-11
+
+### Fixed
+
+- Reels finish processing in production; every release deploys the media service.
+
+## [1.1.1] - 2026-12-10
+
+### Fixed
+
+- Apple and Google sign-in on Android returns to the app signed in.
+- Uploads reach the event bus instead of timing out.
+- The try-on worker waits for the event bus instead of exiting.
+
+## [1.1.0] - 2026-12-10
+
+### Added
+
+- Fashion week shows stream live, with replays, tickets and runway looks.
+- Organisers run fashion weeks, castings, schedules and model bookings.
+- Models keep portfolios, comp cards and booking calendars.
+- Designers keep a client book with measurements, notes and orders.
+- Photo-real Try On puts a look on the shopper's own photo.
+- Photo-real body portrait and 3D body on Measure, matched to gender.
+- Cross-border shipping with live carrier rates, tracking and insured parcels.
+- Payment is held until delivery, then released to the seller.
+- Shoppers review orders with photos once they arrive.
+- Payouts to designers through Stripe Connect.
+- Phone number sign-in with a text message code.
+- Photos, videos and files in chat messages.
+- Press accreditation and wholesale buyer accounts with quotes.
+- French, Portuguese, Swahili and Arabic, with right-to-left layout.
+- Landing page shows real fashion weeks in a wide scroll show.
+- Datadog traces, contract logs and release versions on every API service.
+- Datadog RUM, browser logs and sourcemaps on the web app and the mobile app.
+- A public version route on every API service.
+
+### Changed
+
+- "Copy Measurements" shares measurements with any storefront.
+- Grids and cards keep one 3:4 shape at every screen size.
+- Loading skeletons match the content they load.
+- Every input is boxed and every screen has one main action.
+- Chat and caption text follows the direction of its own language.
+
 ## [1.0.1] - 2026-12-08
 
 ### Added

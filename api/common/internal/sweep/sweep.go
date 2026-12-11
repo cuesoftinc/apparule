@@ -15,6 +15,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -40,15 +41,18 @@ const defaultPaymentVerificationBatchSize = 25
 // Jobs maps the job names to their functions.
 func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
-		"captures":        s.Captures,
-		"orders":          s.Orders,
-		"retention":       s.Retention,
-		"reconcile":       s.Reconcile,
-		"payments":        s.Payments,
-		"stories":         s.Stories,
-		"media":           s.Media,
-		"live_reaper":     s.Services.LiveReaper,
-		"event_reminders": s.Services.EventReminders,
+		"captures":      s.Captures,
+		"orders":        s.Orders,
+		"retention":     s.Retention,
+		"reconcile":     s.Reconcile,
+		"payments":      s.Payments,
+		"shipping_poll": s.Services.ShippingPoll,
+		"stories":       s.Stories,
+		"media":         s.Media,
+		// Queues every published photo post that has no 3D garment yet (Post to 3D).
+		"garment3d_backfill": s.Services.Garment3DBackfill,
+		"live_reaper":        s.Services.LiveReaper,
+		"event_reminders":    s.Services.EventReminders,
 		// A parent's approval link: one reminder after three days, closed at a week.
 		"parent_consent": s.Services.ParentConsentSweep,
 		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.
@@ -151,6 +155,8 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 		return err
 	}
 	slog.Log(ctx, idleLevel(expired, resent, failed), "captures swept", "step", "sweep", "expired", expired, "resent", resent, "failed", failed)
+	metrics.Count(metrics.PipelineBusy, failed)
+	s.Observe(ctx)
 	s.settle(ctx)
 	return nil
 }
@@ -196,13 +202,52 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 		if err := run("paid", "paid", 14*day, "escrow_timeout", func(id string) error { return s.Services.EscrowTimeout(ctx, tx, id) }); err != nil {
 			return err
 		}
-		if err := run("shipped", "shipped_at", 14*day, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
+		overdue := func(age time.Duration, name string, fn func(id string) error) error {
+			ids, err := repository.OverdueOrders(ctx, tx, age)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				if err := fn(id); err != nil {
+					var apiErr *service.Error
+					if errors.As(err, &apiErr) {
+						continue // the order moved since the lookup
+					}
+					return err
+				}
+				counts[name]++
+			}
+			return nil
+		}
+		if err := overdue(0, "due_reminder", func(id string) error { return s.Services.Remind(ctx, tx, id, "due_reminder") }); err != nil {
 			return err
 		}
-		if err := run("shipped", "shipped_at", 12*day, "reminder_12", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_12") }); err != nil {
+		if err := overdue(7*day, "due_reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "due_reminder_7") }); err != nil {
 			return err
 		}
-		return run("shipped", "shipped_at", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") })
+		if err := overdue(service.RefundOpenAfter, "refund_open", func(id string) error { return s.Services.OpenRefund(ctx, tx, id) }); err != nil {
+			return err
+		}
+		if err := run("shipped", "release_clock", service.AutoReleaseAfter, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
+			return err
+		}
+		if err := run("shipped", "release_clock", 12*day, "reminder_12", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_12") }); err != nil {
+			return err
+		}
+		if err := run("shipped", "release_clock", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") }); err != nil {
+			return err
+		}
+		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := s.Services.RetryPayout(ctx, tx, id); err != nil {
+				return err
+			}
+			counts["payout_retried"]++
+		}
+		return nil
 	})
 	if err != nil {
 		return err
@@ -216,6 +261,10 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	var keys []string
 	counts := map[string]int64{}
 	appleHeld, err := s.revokeAppleBeforePurge(ctx, counts)
+	if err != nil {
+		return err
+	}
+	connectHeld, err := s.closeConnectBeforePurge(ctx, counts)
 	if err != nil {
 		return err
 	}
@@ -241,6 +290,14 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		}
 		keys = append(keys, k...)
 		counts["capture_images"] = int64(len(k))
+
+		// A withdrawn model_training consent takes that person's items out of the training set.
+		k, err = repository.DropWithdrawnTraining(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("training set: %w", err)
+		}
+		keys = append(keys, k...)
+		counts["training_items"] = int64(len(k))
 
 		// Unused uploads (composer batches never posted, attachments never sent).
 		stale, err := repository.StaleMedia(ctx, tx, 24*time.Hour)
@@ -298,6 +355,9 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	if appleHeld > 0 {
 		return errors.Join(purgeErr, storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on Apple revocation", appleHeld))
 	}
+	if connectHeld > 0 {
+		return errors.Join(purgeErr, storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on their Stripe account closing", connectHeld))
+	}
 	return errors.Join(purgeErr, storeErr)
 }
 
@@ -349,6 +409,37 @@ func (s *Sweeper) revokeAppleBeforePurge(ctx context.Context, counts map[string]
 	}
 	counts["apple_revoked"] = revoked
 	counts["apple_held"] = held
+	return held, nil
+}
+
+// closeConnectBeforePurge ends the Stripe Connect account of every designer
+// due for purge, one at a time and outside the purge transaction: deleted when
+// empty, rejected when Stripe will not delete it, let go when it holds funds
+// (service.CloseConnectAccount). An account Stripe could not be told about
+// keeps its reference and stays pending; the count of those is returned so the
+// sweep reports partial.
+func (s *Sweeper) closeConnectBeforePurge(ctx context.Context, counts map[string]int64) (int64, error) {
+	var accounts []string
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		var err error
+		accounts, err = idList(ctx, tx, `SELECT d.stripe_account_id FROM account a JOIN designer_profile d ON d.account_id = a.id
+			WHERE `+settledDeletion+` AND d.stripe_account_id IS NOT NULL ORDER BY a.id`)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	var held int64
+	for _, id := range accounts {
+		outcome, err := s.Services.CloseConnectAccount(ctx, id)
+		if err != nil {
+			slog.ErrorContext(ctx, "stripe account close before purge failed", "step", "sweep", "error", err)
+			held++
+			continue
+		}
+		counts["connect_"+outcome]++
+	}
+	counts["connect_held"] = held
 	return held, nil
 }
 

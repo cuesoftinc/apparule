@@ -1,39 +1,33 @@
 "use client";
 
 import { useRef, type CSSProperties } from "react";
-import { PhoneScreen } from "../PhoneScreen";
-import type { PhoneScreen as PhoneScreenName } from "../landing-pictures";
-import { LiveContext } from "./live-parts";
-import { LiveScreen } from "./live-screens";
+import { Device } from "../device/Recording";
+import type { Clip } from "../landing-clips";
+import type { RecordingOptions } from "../device/Recording";
 import { useLiveLoop } from "./useLiveLoop";
 import { useTilt } from "./useTilt";
 import { useWiggle } from "./useWiggle";
 import "./motion.css";
-import "./live.css";
 
 export const PHONE_TILT_DEG = 9;
 
-interface LivePhoneProps {
-  /** Which screen of the app the phone shows. */
-  screen: PhoneScreenName;
-  alt: string;
+// A phone of the app: its recording in the device frame, floating gently while
+// it is on screen, tilting toward the pointer and shaking on hover or tap.
+// The recording plays inside the frame (device/Recording); the float, the
+// tilt and the shake are the page's own motion and absent until the page has
+// switched its motion on.
+export function LivePhone({
+  clip,
+  sizes,
+  index = 0,
+  group,
+  order,
+}: {
+  clip: Clip;
   sizes: string;
-  className?: string;
   /** Position among the phones of a row (offsets the float). */
   index?: number;
-}
-
-// A phone of the app that plays a short story over its screen picture. The
-// picture is the phone component's own, so a changed picture changes it
-// here too; the story is a layer on top, keyed by the screen's name, and
-// absent until the page has switched its motion on.
-export function LivePhone({
-  screen,
-  alt,
-  sizes,
-  className,
-  index = 0,
-}: LivePhoneProps) {
+} & Pick<RecordingOptions, "group" | "order">) {
   const ref = useRef<HTMLDivElement | null>(null);
   useLiveLoop(ref);
   useTilt(ref, { max: PHONE_TILT_DEG });
@@ -42,20 +36,16 @@ export function LivePhone({
     <div
       ref={ref}
       className="ln-live"
-      data-screen={screen}
+      data-screen={clip.id ?? clip.picture ?? undefined}
       style={{ "--lp-i": index } as CSSProperties}
     >
-      <PhoneScreen
-        screen={screen}
-        alt={alt}
+      <Device
+        clip={clip}
+        size="fluid"
         sizes={sizes}
-        className={className}
+        group={group}
+        order={order}
       />
-      <LiveContext.Provider value={{ screen, sizes }}>
-        <div className="ln-live__fx" aria-hidden="true">
-          <LiveScreen screen={screen} />
-        </div>
-      </LiveContext.Provider>
     </div>
   );
 }

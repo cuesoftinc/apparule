@@ -5,10 +5,12 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,20 +52,32 @@ class LiveStateView extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// The widest a state's text runs on the iPad pages, centred in all the
+  /// room under the page's header (never inside a phone-width column).
+  static const double wideMaxWidth = 480;
+
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s32),
-      child: StateMessage(
-        kind: kind,
-        icon: icon,
-        title: title,
-        body: body,
-        actionLabel: actionLabel,
-        onAction: onAction,
+  Widget build(BuildContext context) {
+    final message = StateMessage(
+      kind: kind,
+      icon: icon,
+      title: title,
+      body: body,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: AppSpaceTokens.s32),
+        child: LiveLayout.wide(context)
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: wideMaxWidth),
+                child: message,
+              )
+            : message,
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The error state of a screen that failed to load: the title, the shared
@@ -105,15 +119,28 @@ class LivePage extends StatelessWidget {
   final VoidCallback? onBack;
 
   @override
-  Widget build(BuildContext context) => AppHeaderPage(
-    background: liveGround(context),
-    heading: title,
-    backLabel: context.l10n.liveBack,
-    onBack: onBack ?? () => leaveScreen(context),
-    trailing: trailing,
-    body: body,
-    actions: actions,
-  );
+  Widget build(BuildContext context) {
+    final page = AppHeaderPage(
+      background: liveGround(context),
+      heading: title,
+      backLabel: context.l10n.liveBack,
+      onBack: onBack ?? () => leaveScreen(context),
+      trailing: trailing,
+      body: body,
+      actions: actions,
+    );
+    // The header, chips and rows keep their phone 16 px sides; on the iPad
+    // the page insets them so they meet its margin at both sides.
+    final inset = LiveLayout.inset(context);
+    if (inset <= 0) return page;
+    return ColoredBox(
+      color: liveGround(context),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: inset),
+        child: page,
+      ),
+    );
+  }
 }
 
 /// A grey block of an exact size for a loading layout.
@@ -137,6 +164,76 @@ class LiveBar extends StatelessWidget {
     height: height,
     radius: radius,
     round: round,
+  );
+}
+
+/// A list screen before it loads: four loading rows.
+class LiveRowsSkeleton extends StatelessWidget {
+  const LiveRowsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    children: <Widget>[
+      SkeletonRow(kind: SkeletonRowKind.person),
+      SkeletonRow(kind: SkeletonRowKind.person),
+      SkeletonRow(kind: SkeletonRowKind.person),
+      SkeletonRow(kind: SkeletonRowKind.person),
+    ],
+  );
+}
+
+/// The chip row before it loads: `ChipRow`'s 44 px band and 16 px sides,
+/// a 32 px pill for each of [widths].
+class LiveChipsSkeleton extends StatelessWidget {
+  const LiveChipsSkeleton({required this.widths, super.key});
+
+  final List<double> widths;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 44,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // As many pills as stand whole in the room, none cut at its edge.
+          final shown = <double>[];
+          var used = 0.0;
+          for (final w in widths) {
+            final next = used + (shown.isEmpty ? 0 : AppSpaceTokens.s8) + w;
+            if (next > box.maxWidth) break;
+            shown.add(w);
+            used = next;
+          }
+          return Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              for (final w in shown) LiveBar(width: w, height: 32, radius: 16),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+/// A section head before it loads: the head's 48 px band, 16 px sides and a
+/// title bar.
+class LiveSectionHeadSkeleton extends StatelessWidget {
+  const LiveSectionHeadSkeleton({this.width = 96, super.key});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: LiveBar(width: width, height: 16),
+      ),
+    ),
   );
 }
 

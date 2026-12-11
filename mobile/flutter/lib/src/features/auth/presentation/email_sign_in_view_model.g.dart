@@ -46,7 +46,7 @@ final class EmailSignInViewModelProvider
 }
 
 String _$emailSignInViewModelHash() =>
-    r'68c1a73cb5badca3cd040607855a2d231aadb795';
+    r'f7b83aa2a1f8cd7bfcec070e1d439adeb672724f';
 
 /// The email request and code screens' ViewModel — owns the emailed-code
 /// action state: idle → loading → idle/error. The request step leaves the

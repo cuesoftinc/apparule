@@ -389,7 +389,7 @@ func TestCaptureFlow(t *testing.T) {
 	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
 
 	// Consent and the template gate come first (flows/vault.md).
-	if _, err := e.s.CreateCapture(ctx, kiki, 168, ""); code(err) != "consent_required" {
+	if _, err := e.s.CreateCapture(ctx, kiki, 168, nil, ""); code(err) != "consent_required" {
 		t.Fatalf("want consent_required, got %v", err)
 	}
 	for _, d := range []string{"tos", "privacy"} {
@@ -397,7 +397,7 @@ func TestCaptureFlow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := e.s.CreateCapture(ctx, kiki, 168, ""); code(err) != "template_required" {
+	if _, err := e.s.CreateCapture(ctx, kiki, 168, nil, ""); code(err) != "template_required" {
 		t.Fatalf("want template_required, got %v", err)
 	}
 	tmpl := "women"
@@ -405,11 +405,11 @@ func TestCaptureFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	started, err := e.s.CreateCapture(ctx, kiki, 168, "key-1")
+	started, err := e.s.CreateCapture(ctx, kiki, 168, nil, "key-1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := e.s.CreateCapture(ctx, kiki, 168, "key-1")
+	again, err := e.s.CreateCapture(ctx, kiki, 168, nil, "key-1")
 	if err != nil || again.ID != started.ID {
 		t.Fatalf("retried create must return the same session: %v %s %s", err, again.ID, started.ID)
 	}
@@ -544,7 +544,7 @@ func TestAnUnreadableCaptureCanBeRetakenOnEitherPose(t *testing.T) {
 	if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementTemplate: &tmpl, TemplateSet: true}); err != nil {
 		t.Fatal(err)
 	}
-	started, err := e.s.CreateCapture(ctx, kiki, 168, "key-unreadable")
+	started, err := e.s.CreateCapture(ctx, kiki, 168, nil, "key-unreadable")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,7 +595,7 @@ func TestCaptureSweeps(t *testing.T) {
 	ctx := context.Background()
 	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
 	ready(e, t, kiki)
-	started, err := e.s.CreateCapture(ctx, kiki, 170, "")
+	started, err := e.s.CreateCapture(ctx, kiki, 170, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,7 +654,7 @@ func TestFirstResultWins(t *testing.T) {
 	ctx := context.Background()
 	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
 	ready(e, t, kiki)
-	started, err := e.s.CreateCapture(ctx, kiki, 170, "")
+	started, err := e.s.CreateCapture(ctx, kiki, 170, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -790,7 +790,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 
 	// An attachment moves out of tmp/ with no connection held, and the thread
 	// lists it signed.
-	att, err := e.s.StartAttachment(ctx, customer, order.ID)
+	att, err := e.s.StartAttachment(ctx, customer, order.ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -803,7 +803,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("attachment batch: %v %+v", err, attBatch)
 	}
 	attURL := "/api/v1/media/" + attBatch.Items[0].ID
-	msg, err := e.s.AddMessage(ctx, customer, order.ID, "See the sleeve", &attURL)
+	msg, err := e.s.AddMessage(ctx, customer, order.ID, service.ThreadInput{Body: "See the sleeve", ImageURL: &attURL})
 	if err != nil || msg.ImageURL == nil || !strings.HasPrefix(*msg.ImageURL, "https://signed.test/apparule/test/attachments/"+order.ID+"/") {
 		t.Fatalf("attachment message: %v %+v", err, msg)
 	}
@@ -818,7 +818,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 
 	// A message whose second transaction fails (the upload row vanished while
 	// the image was copying) leaves no copy behind.
-	att2, err := e.s.StartAttachment(ctx, customer, order.ID)
+	att2, err := e.s.StartAttachment(ctx, customer, order.ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -835,7 +835,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 			return err
 		})
 	})
-	if _, err := e.s.AddMessage(ctx, customer, order.ID, "Another", &att2URL); err == nil {
+	if _, err := e.s.AddMessage(ctx, customer, order.ID, service.ThreadInput{Body: "Another", ImageURL: &att2URL}); err == nil {
 		t.Fatal("a message naming a vanished upload must fail")
 	}
 	if len(e.store.objects) != before {
@@ -947,7 +947,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 
 	for _, step := range []string{"in_progress", "shipped"} {
-		if _, err := e.s.SetStatus(ctx, designer, order.ID, step, nil); err != nil {
+		if _, err := e.s.SetStatus(ctx, designer, order.ID, step, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

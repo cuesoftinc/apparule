@@ -7,6 +7,7 @@
 // State default / hover-stats (likes and comments overlay, 120ms fade) /
 // skeleton; a Reel draws its view count in a glass chip at the bottom left, a
 // repost its glyph at the top right, a carousel its glyph at the top right.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import {
@@ -18,7 +19,9 @@ import {
   Repeat2,
 } from "lucide-react";
 import { formatCount } from "@/lib/format";
+import { TILE_ASPECT } from "./tile-shape";
 import { Skeleton } from "./Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface GridTileProps {
   src?: string;
@@ -53,17 +56,19 @@ export function GridTile({
   onClick,
   className,
 }: GridTileProps) {
+  const t = useT();
   if (skeleton) {
     return <Skeleton kind="tile" className={clsx("rounded-none", className)} />;
   }
   return (
-    <button
+    <Pressable
       type="button"
       onClick={onClick}
       aria-label={alt || undefined}
       data-carousel={carousel || undefined}
       className={clsx(
-        "group relative block aspect-[129.667/172] w-full cursor-pointer overflow-hidden bg-border/30",
+        "group relative block w-full cursor-pointer overflow-hidden bg-border/30",
+        TILE_ASPECT,
         className,
       )}
     >
@@ -72,7 +77,7 @@ export function GridTile({
           src={src}
           alt={alt}
           fill
-          sizes="(max-width: 768px) 33vw, 300px"
+          sizes="(max-width: 743px) 33vw, 300px"
           className="object-cover"
         />
       ) : (
@@ -82,7 +87,7 @@ export function GridTile({
         </span>
       )}
       {carousel || reposted ? (
-        <span className="absolute right-2 top-2 flex flex-col items-end gap-1.5 text-white drop-shadow">
+        <span className="absolute end-2 top-2 flex flex-col items-end gap-1.5 text-white drop-shadow">
           {reposted ? (
             <span data-testid="repost-badge">
               <Repeat2 size={16} aria-hidden />
@@ -98,11 +103,11 @@ export function GridTile({
       {views !== undefined ? (
         <span
           data-testid="views-chip"
-          className="absolute bottom-2 left-2 flex items-center gap-1 rounded-pill bg-media-pill px-2 py-1 text-micro font-semibold text-on-media"
+          className="absolute bottom-2 start-2 flex items-center gap-1 rounded-pill bg-media-pill px-2 py-1 text-micro font-semibold text-on-media"
         >
           <Play size={12} aria-hidden />
           {formatCount(views)}
-          <span className="sr-only"> views</span>
+          <span className="sr-only"> {t("views")}</span>
         </span>
       ) : null}
       {/* hover-stats overlay — 120ms fade */}
@@ -122,6 +127,6 @@ export function GridTile({
           {formatCount(commentCount)}
         </span>
       </span>
-    </button>
+    </Pressable>
   );
 }

@@ -480,6 +480,39 @@ describe("profile", () => {
     ).toBe(true);
   });
 
+  it("model training is off until granted; each change is a new consent record", () => {
+    expect(store.me("kiki.adeyemi").privacy_prefs.model_training).toBe(false);
+    store.updateMe("kiki.adeyemi", { privacy_prefs: { model_training: true } });
+    const grant = store
+      .consentFor("kiki.adeyemi")
+      .find((c) => c.document === "model_training");
+    expect(grant).toMatchObject({ granted: true, version: "1" });
+    store.updateMe("kiki.adeyemi", {
+      privacy_prefs: { model_training: false },
+    });
+    const withdrawn = store
+      .consentFor("kiki.adeyemi")
+      .filter((c) => c.document === "model_training");
+    expect(withdrawn).toHaveLength(1);
+    expect(withdrawn[0]).toMatchObject({ granted: false });
+  });
+
+  it("model training cannot be granted by a 13 to 17 account", () => {
+    expect(store.me("kiki.adeyemi").privacy_prefs.model_training).toBe(false);
+    // The seed has no band; set the teen band on the stored account.
+    store.accountByUsername("kiki.adeyemi").age_band = "13_17";
+    expect(() =>
+      store.updateMe("kiki.adeyemi", {
+        privacy_prefs: { model_training: true },
+      }),
+    ).toThrow(expect.objectContaining({ code: "forbidden", status: 403 }));
+    expect(
+      store
+        .consentFor("kiki.adeyemi")
+        .some((c) => c.document === "model_training"),
+    ).toBe(false);
+  });
+
   it("rejects taken usernames with name_taken", () => {
     expect(() =>
       store.updateMe("kiki.adeyemi", { username: "maisonbisi" }),
@@ -571,6 +604,53 @@ describe("profile", () => {
         filenameSide: "side.jpg",
       }),
     ).toThrow(expect.objectContaining({ code: "template_required" }));
+  });
+
+  it("F2-4: a photo named height_suspect comes back flagged, any other does not", () => {
+    const flagged = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "height_suspect-front.jpg",
+      filenameSide: "side.jpg",
+    });
+    expect(flagged.pipeline_meta.qc).toMatchObject({ height_suspect: true });
+    const plain = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "front.jpg",
+      filenameSide: "side.jpg",
+    });
+    expect(plain.pipeline_meta.qc).toMatchObject({ height_suspect: false });
+  });
+
+  it("F2-5: a correction is appended after the scan's own row and the API's 10-200 cm holds", () => {
+    const session = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "front.jpg",
+      filenameSide: "side.jpg",
+    });
+    const before = session.measurements.length;
+    const corrected = store.appendCorrections(session.id, "kiki.adeyemi", [
+      { name: "waist", value_cm: 71.4 },
+    ]);
+    expect(corrected.measurements).toHaveLength(before + 1);
+    expect(corrected.measurements.at(-1)).toMatchObject({
+      name: "waist",
+      value_cm: 71.4,
+      source: "manual_correction",
+    });
+    expect(
+      corrected.measurements.filter(
+        (m) => m.name === "waist" && m.source === "pipeline",
+      ),
+    ).toHaveLength(1);
+    for (const value_cm of [9.9, 200.1, Number.NaN]) {
+      expect(() =>
+        store.appendCorrections(session.id, "kiki.adeyemi", [
+          { name: "waist", value_cm },
+        ]),
+      ).toThrow(
+        expect.objectContaining({ code: "validation_failed", status: 422 }),
+      );
+    }
   });
 
   it("errors are MockApiError instances (envelope-able)", () => {
@@ -998,7 +1078,7 @@ describe("session exports (F2-9 / PLAT-004)", () => {
     const body = Buffer.from(url.split(",")[1], "base64").toString("utf8");
     const lines = body.split("\n");
     expect(lines[0]).toBe("name,value_cm,source,confidence");
-    expect(lines).toHaveLength(1 + 8); // header + the tape session's 8 values
+    expect(lines).toHaveLength(1 + 9); // header + the tape session's 9 values (hip, C24)
     expect(body).toContain("shoulder,42.2,");
   });
 
@@ -1253,6 +1333,54 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     expect(store.messagesFor("req-apr-1042", "kiki.adeyemi").length).toBe(
       before + 3, // no second auto-reply
     );
+  });
+
+  it("an order thread message carries photos and replies to one of the same thread", () => {
+    const a = store.uploadMedia("aGk=", "image/jpeg");
+    const b = store.uploadMedia("aGk=", "image/jpeg");
+    const first = store.addMessage(
+      "req-apr-1042",
+      "kiki.adeyemi",
+      "See",
+      null,
+      {
+        mediaIds: [a.id, b.id],
+      },
+    );
+    expect(first.attachments?.map((p) => p.id)).toEqual([a.id, b.id]);
+    expect(first.image_url).toBe(a.url);
+    // Photos alone, each once, at most ten, and only ones that were uploaded.
+    expect(
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null, {
+        mediaIds: [b.id],
+      }).body,
+    ).toBe("");
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null, {
+        mediaIds: [a.id, a.id],
+      }),
+    ).toThrow(expect.objectContaining({ status: 422 }));
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null),
+    ).toThrow(expect.objectContaining({ status: 422 }));
+    const reply = store.addMessage(
+      "req-apr-1042",
+      "kiki.adeyemi",
+      "Thanks",
+      null,
+      { replyToId: first.id },
+    );
+    expect(reply.reply_to).toMatchObject({
+      id: first.id,
+      kind: "image",
+      preview: "See",
+    });
+    expect(reply.reply_to?.sender?.username).toBe("kiki.adeyemi");
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "x", null, {
+        replyToId: "msg-elsewhere",
+      }),
+    ).toThrow(expect.objectContaining({ status: 422 }));
   });
 
   it("exports data + flags deletion_pending", () => {
@@ -1681,6 +1809,309 @@ describe("staff actions on chat reports refuse what the API refuses", () => {
     );
     expect(store.actOnReport(r.id, staffName(), "hide_post").action).toBe(
       "hide_post",
+    );
+  });
+});
+
+describe("payment held until delivery and reviews (R48)", () => {
+  it("a dispute freezes the held payment and the shopper cannot release it", () => {
+    const before = store.earnings("amara.designs");
+    expect(before.pending_cents).toBe(4_050_000);
+    store.dispute("req-apr-1042", "kiki.adeyemi", "size_wrong");
+    const frozen = store.earnings("amara.designs");
+    expect(frozen.pending_cents).toBe(0);
+    expect(frozen.frozen_cents).toBe(4_050_000);
+    expect(frozen.transactions[0]?.kind).toBe("escrow_frozen");
+    expect(() => store.confirmDelivery("req-apr-1042", "kiki.adeyemi")).toThrow(
+      expect.objectContaining({ code: "under_dispute" }),
+    );
+  });
+
+  it("a shipped order reads when it releases itself", () => {
+    store.setStatus("req-apr-1042", "amara.designs", "shipped");
+    const order = store.order("req-apr-1042", "kiki.adeyemi");
+    expect(order.auto_release_at).not.toBeNull();
+    const days =
+      (new Date(order.auto_release_at!).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(13.9);
+    expect(days).toBeLessThanOrEqual(14);
+  });
+
+  it("only the shopper of a delivered order reviews it, once", () => {
+    const review = (rating: number, body = "Perfect fit") =>
+      store.createReview("req-apr-1058", "kiki.adeyemi", { rating, body });
+    expect(() => review(0)).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    expect(() => review(6)).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    expect(() => review(5, "  ")).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    expect(() =>
+      store.createReview("req-apr-1058", "amara.designs", {
+        rating: 5,
+        body: "x",
+      }),
+    ).toThrow(expect.objectContaining({ status: 404 }));
+    expect(() =>
+      store.createReview("req-apr-1042", "kiki.adeyemi", {
+        rating: 5,
+        body: "x",
+      }),
+    ).toThrow(expect.objectContaining({ code: "not_delivered" }));
+    const made = review(4);
+    expect(made).toMatchObject({ rating: 4, mine: true, can_reply: false });
+    expect(() => review(5)).toThrow(
+      expect.objectContaining({ code: "already_reviewed" }),
+    );
+    expect(store.order("req-apr-1058", "kiki.adeyemi").reviewed).toBe(true);
+  });
+
+  it("the designer replies once, and the profile and the look show the rating", () => {
+    const made = store.createReview("req-apr-1058", "kiki.adeyemi", {
+      rating: 3,
+      body: "Good, a little late",
+    });
+    expect(() =>
+      store.replyToReview(made.id, "kiki.adeyemi", "Thanks"),
+    ).toThrow(expect.objectContaining({ status: 404 }));
+    const replied = store.replyToReview(made.id, "maisonbisi", "Sorry!");
+    expect(replied.reply?.body).toBe("Sorry!");
+    expect(() => store.replyToReview(made.id, "maisonbisi", "Again")).toThrow(
+      expect.objectContaining({ code: "already_replied" }),
+    );
+    const profile = store.reviewsOf({ designer: "maisonbisi" }, "tunde.o");
+    expect(profile.summary.count).toBe(3);
+    expect(profile.summary.average).toBe(4);
+    expect(profile.items[0]?.can_reply).toBe(false);
+    const own = store.reviewsOf({ designer: "maisonbisi" }, "maisonbisi");
+    expect(own.items.some((r) => r.can_reply)).toBe(true);
+    const look = store.reviewsOf({ post: "post-asooke-set" }, "tunde.o");
+    expect(look.summary.count).toBe(1);
+  });
+
+  it("a report hides a review from every list and drops the rating", () => {
+    const report = store.fileReport("tunde.o", "review", "rev-seed-1", "spam");
+    expect(report.subject_preview.text).toContain("The fit was perfect");
+    expect(() =>
+      store.fileReport("amara.designs", "review", "rev-seed-1", "spam"),
+    ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    store.hideReview("rev-seed-1");
+    const page = store.reviewsOf({ designer: "maisonbisi" }, "tunde.o");
+    expect(page.summary.count).toBe(1);
+    expect(page.items.map((r) => r.id)).toEqual(["rev-seed-2"]);
+  });
+});
+
+describe("staff settle disputes (R48)", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+
+  it("lists the disputed orders for staff only", () => {
+    expect(() => store.disputedOrders("amara.designs")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    const list = store.disputedOrders(staff());
+    expect(list.map((d) => d.order_number)).toContain("APR-1018");
+    expect(list[0]?.amount_cents).toBeGreaterThan(0);
+  });
+
+  it("release pays the designer, refund returns it, partial splits it", () => {
+    const id = "req-apr-1018";
+    expect(() =>
+      store.resolveDispute(id, "amara.designs", "delivered"),
+    ).toThrow(expect.objectContaining({ status: 403 }));
+    for (const bad of [0, -5, 3_000_000, 4_000_000]) {
+      expect(() =>
+        store.resolveDispute(id, staff(), "partial_refund", bad),
+      ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    }
+    expect(() => store.resolveDispute(id, staff(), "delivered", 100)).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    const done = store.resolveDispute(id, staff(), "partial_refund", 1_000_000);
+    expect(done.status).toBe("delivered");
+    expect(done.payment).toMatchObject({
+      state: "released",
+      refunded_cents: 1_000_000,
+      platform_fee_cents: 200_000,
+    });
+    expect(store.disputedOrders(staff()).map((d) => d.order_id)).not.toContain(
+      id,
+    );
+    expect(() => store.resolveDispute(id, staff(), "refunded")).toThrow(
+      expect.objectContaining({ code: "invalid_transition" }),
+    );
+  });
+
+  it("a full refund marks the payment refunded", () => {
+    const done = store.resolveDispute("req-apr-1018", staff(), "refunded");
+    expect(done.status).toBe("refunded");
+    expect(done.payment?.state).toBe("refunded");
+  });
+});
+
+describe("staff resolve money outcomes", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+
+  it("lists unresolved outcomes for staff only, longest waiting first", () => {
+    expect(() => store.money.list("amara.designs")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    const list = store.money.list(staff());
+    expect(list.length).toBeGreaterThan(0);
+    const times = list.map((r) => r.created_at);
+    expect(times).toEqual([...times].sort());
+  });
+
+  it("resolve needs a note, closes the row once, and denies non-staff", () => {
+    const id = store.money.list(staff())[0].id;
+    expect(() => store.money.resolve(id, "amara.designs", "x")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    for (const bad of ["", "   ", "x".repeat(501)]) {
+      expect(() => store.money.resolve(id, staff(), bad)).toThrow(
+        expect.objectContaining({ code: "validation_failed" }),
+      );
+    }
+    expect(() => store.money.resolve("nope", staff(), "ok")).toThrow(
+      expect.objectContaining({ status: 404 }),
+    );
+    const done = store.money.resolve(id, staff(), " settled ");
+    expect(done.resolved_note).toBe("settled");
+    expect(done.resolved_at).not.toBeNull();
+    expect(store.money.list(staff()).map((r) => r.id)).not.toContain(id);
+    expect(() => store.money.resolve(id, staff(), "again")).toThrow(
+      expect.objectContaining({ code: "already_resolved" }),
+    );
+  });
+});
+
+describe("staff read and write a disputed order", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+  const id = "req-apr-1018";
+
+  it("reads the order with its snapshot and the thread, staff only, and keeps each read", () => {
+    for (const read of [
+      () => store.staffOrder(id, "amara.designs"),
+      () => store.staffMessages(id, "amara.designs"),
+      () => store.staffPostMessage(id, "amara.designs", "hi"),
+    ]) {
+      expect(read).toThrow(expect.objectContaining({ status: 403 }));
+    }
+    expect(store.staffReads).toHaveLength(0);
+    const order = store.staffOrder(id, staff());
+    expect(order.id).toBe(id);
+    expect(order.snapshot.values.measurements.length).toBeGreaterThan(0);
+    store.staffMessages(id, staff());
+    expect(store.staffReads.map((r) => r.action)).toEqual([
+      "read_order",
+      "read_thread",
+    ]);
+  });
+
+  it("an order with no dispute is not found", () => {
+    const plain = store.orders.find(
+      (o) => o.status !== "disputed" && !o.dispute,
+    )!;
+    expect(() => store.staffOrder(plain.id, staff())).toThrow(
+      expect.objectContaining({ status: 404 }),
+    );
+    expect(() => store.staffMessages("nope", staff())).toThrow(
+      expect.objectContaining({ status: 404 }),
+    );
+  });
+
+  it("support's message joins the thread marked as support's and tells both parties", () => {
+    for (const bad of ["", "   ", "x".repeat(1001)]) {
+      expect(() => store.staffPostMessage(id, staff(), bad)).toThrow(
+        expect.objectContaining({ code: "validation_failed" }),
+      );
+    }
+    const before = store.notifications.length;
+    const sent = store.staffPostMessage(id, staff(), " Looking at it ");
+    expect(sent).toMatchObject({
+      author_id: "support",
+      staff: true,
+      body: "Looking at it",
+    });
+    expect(store.notifications.length).toBe(before + 2);
+    expect(store.staffMessages(id, staff()).at(-1)?.id).toBe(sent.id);
+    expect(store.staffReads.at(-1)?.action).toBe("post_thread");
+  });
+
+  it("a settled dispute can be read, not written into", () => {
+    store.resolveDispute(id, staff(), "delivered");
+    expect(store.staffOrder(id, staff()).status).toBe("delivered");
+    expect(() => store.staffPostMessage(id, staff(), "late")).toThrow(
+      expect.objectContaining({ code: "dispute_closed" }),
+    );
+  });
+});
+
+describe("overdue refund and paused designers (#395)", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+
+  it("seeds one in-progress order past due_at+14 with the refund open", () => {
+    const open = store.orders.filter((o) => o.refund_open);
+    expect(open.map((o) => o.id)).toEqual(["req-apr-1027"]);
+    expect(open[0].status).toBe("in_progress");
+    expect(new Date(open[0].due_at ?? "").getTime()).toBeLessThan(
+      Date.now() - 14 * 24 * 3_600_000,
+    );
+  });
+
+  it("the shopper's overdue refund opens a dispute and closes the refund window", () => {
+    const order = store.dispute("req-apr-1027", "kiki.adeyemi", "overdue");
+    expect(order.status).toBe("disputed");
+    expect(order.refund_open).toBe(false);
+  });
+
+  it("an overdue refund is refused while the order is not 14 days late", () => {
+    expect(() =>
+      store.dispute("req-apr-1042", "kiki.adeyemi", "overdue"),
+    ).toThrow(expect.objectContaining({ code: "refund_not_open" }));
+  });
+
+  it("only the shopper can ask for the overdue refund", () => {
+    expect(() => store.dispute("req-apr-1027", "tunde.o", "overdue")).toThrow(
+      expect.objectContaining({ code: "refund_not_open" }),
+    );
+  });
+
+  it("a paused designer's posts take no new requests until staff clear it", () => {
+    const post = store.posts.find(
+      (p) => p.designer.username === "amara.designs",
+    )!;
+    const session = store.sessionsFor("kiki.adeyemi")[0];
+    const input = {
+      session_id: session.id,
+      delivery: { method: "pickup" } as never,
+    };
+    store.pauseDesigner("amara.designs");
+    expect(
+      store.accountByUsername("amara.designs").designer.paused_at,
+    ).toBeTruthy();
+    expect(() => store.createRequest("kiki.adeyemi", post.id, input)).toThrow(
+      expect.objectContaining({ code: "post_unavailable", status: 409 }),
+    );
+    expect(store.pausedDesigners(staff()).map((d) => d.username)).toEqual([
+      "amara.designs",
+    ]);
+    store.clearDesignerPause(staff(), "amara.designs");
+    expect(
+      store.accountByUsername("amara.designs").designer.paused_at,
+    ).toBeNull();
+    expect(store.pausedDesigners(staff())).toEqual([]);
+  });
+
+  it("the pause list and the clear are staff only, and clearing an unpaused designer is refused", () => {
+    expect(() => store.pausedDesigners("kiki.adeyemi")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    expect(() => store.clearDesignerPause(staff(), "amara.designs")).toThrow(
+      expect.objectContaining({ code: "not_paused" }),
     );
   });
 });

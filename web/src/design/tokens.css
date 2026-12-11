@@ -30,6 +30,7 @@
   --ap-success: #1f7a4d; /* order states, payment states */
   --ap-warn: #a34a14;
   --ap-error: #b3382f;
+  --ap-discord: #5865f2; /* third-party brand mark, both modes */
   --ap-brand-mark: #6d5be8; /* Story logo: ring and a (Violet) */
   --ap-brand-ink: #1e2433; /* Story logo: lettering (Ink) */
   --ap-ground: #eef1f6; /* landing ground (Mist) */
@@ -252,7 +253,7 @@
     --ap-overlay-hover: #eef1f614;
     --ap-overlay-pressed: #eef1f624;
     --ap-immersive: #0e1220;
-  --ap-immersive-card: #1e2433;
+    --ap-immersive-card: #1e2433;
     --ap-scrim: #0e1220;
     --ap-on-media: #ffffff;
     --ap-on-media-soft: #ffffffcc;

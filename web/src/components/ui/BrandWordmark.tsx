@@ -1,6 +1,7 @@
 import {
   A_PATH,
   LETTERS_PATH,
+  LETTERS_VIEW_BOX,
   MARK_VIEW_BOX,
   RING_PATH,
   WORDMARK_VIEW_BOX,
@@ -53,6 +54,25 @@ export function BrandMark({ className, title = "Apparule" }: BrandArtProps) {
       <title>{title}</title>
       <path d={RING_PATH} className="fill-brand-mark" />
       <path d={A_PATH} className="fill-brand-mark" />
+    </svg>
+  );
+}
+
+/**
+ * The lettering "pparule" alone, at the mark's scale: set 35.56 px right of
+ * and 2.47 px above a 32 px BrandMark it reads as the full wordmark (the
+ * expanded NavRail head). Decorative: the mark carries the name.
+ */
+export function BrandLetters({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={LETTERS_VIEW_BOX}
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <path d={LETTERS_PATH} className="fill-brand-ink" />
     </svg>
   );
 }

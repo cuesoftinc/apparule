@@ -29,7 +29,11 @@ RUN if [ "$WITH_ANNY" = "true" ]; then python fetch_anny_weights.py "$ANNY_FIT_M
 
 COPY api/segmentation/ ./
 COPY api/common/contract/*.schema.json ./contract/
+# The 3D body (api/common's /me/body) is built by body3d: its CC0 assets (MakeHuman eyes, brows and lashes, checked against their SHA-256 pins) are fetched into the image.
+ENV APPARULE_BODY3D_ASSETS=/app/body3d-assets
+RUN if [ "$WITH_ANNY" = "true" ]; then python -m body3d.fetch_assets; fi
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
+COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
 # Every cache the service reads at start lives under /app, owned by appuser and filled by this build, never under HOME: Cloud Run's
 # first generation sets HOME=/home, which appuser cannot write.
@@ -37,6 +41,7 @@ ENV WARP_CACHE_PATH=/app/.warp-cache MPLCONFIGDIR=/app/.matplotlib
 # Anny builds its model data on first use (ANNY_CACHE_DIR) and warp compiles the skinning kernel on first use (WARP_CACHE_PATH): both are
 # built here by the warm-up the service runs at start, so a cold start loads them and writes neither to Cloud Run's in-memory disk.
 RUN if [ "$WITH_ANNY" = "true" ]; then python -c "from anny_fit.estimate import AnnyFit; AnnyFit().warm()" && \
+      python -c "from body3d.body import _base_index_map; _base_index_map()" && \
       ls -d "$WARP_CACHE_PATH"/*/wp_anny.skinning.* >/dev/null; fi
 # mediapipe imports matplotlib, which builds its font cache in MPLCONFIGDIR on first import: built here, not at every cold start.
 RUN python -c "import matplotlib.font_manager" && ls "$MPLCONFIGDIR"/fontlist-*.json >/dev/null
@@ -47,4 +52,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8081')+'/health').status==200 else 1)"
 # No access log: the only routes are the health checks, polled every 30s;
 # work happens over Kafka and is logged per message.
-CMD ["python", "serve.py"]
+ENTRYPOINT ["/app/datadog-init"]
+CMD ["ddtrace-run", "python", "serve.py"]

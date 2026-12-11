@@ -11,9 +11,14 @@ import type { OwnLook } from "@/controllers/use-own-looks";
 import { CoverPicker } from "./CoverPicker";
 import { CreatorDialog } from "./CreatorDialog";
 import { CreatorState } from "./CreatorState";
-import { DialogField, LineArea, LineInput } from "./fields";
+import {
+  DialogField,
+  TextAreaField,
+  TextField,
+} from "@/components/ui/FormFields";
 import { LIMITS, REEL_CAPTION_MAX, type Trim } from "@/lib/creator-limits";
 import { TrimBar } from "./TrimBar";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ReelDetailsDialog({
   loading,
@@ -55,6 +60,7 @@ export function ReelDetailsDialog({
   onBecomeDesigner: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const close = (open: boolean) => {
     if (!open) onClose();
   };
@@ -64,16 +70,16 @@ export function ReelDetailsDialog({
       <CreatorDialog
         open
         onOpenChange={close}
-        title="New Reel"
+        title={t("New Reel")}
         testId="reel-details"
       >
         <CreatorState
           kind="locked"
           state="reel-no-access"
           className="py-12"
-          title="Reels are for designers"
-          body="Become a designer to post Reels and tag your looks."
-          actionLabel="Become a Designer"
+          title={t("Reels are for designers")}
+          body={t("Become a designer to post Reels and tag your looks.")}
+          actionLabel={t("Become a Designer")}
           actionHref="/dashboard/designer/onboarding"
           onAction={onBecomeDesigner}
         />
@@ -86,7 +92,7 @@ export function ReelDetailsDialog({
       <CreatorDialog
         open
         onOpenChange={close}
-        title="New Reel"
+        title={t("New Reel")}
         testId="reel-details"
         busy
       >
@@ -114,7 +120,7 @@ export function ReelDetailsDialog({
     <CreatorDialog
       open
       onOpenChange={close}
-      title="New Reel"
+      title={t("New Reel")}
       testId="reel-details"
     >
       <div
@@ -133,16 +139,18 @@ export function ReelDetailsDialog({
             />
             <div className="flex min-w-0 flex-col">
               <span className="text-body font-semibold text-text">
-                Couldn’t check this Reel
+                {t("Couldn’t check this Reel")}
               </span>
               <span className="text-micro text-text-2">
-                Check your connection and post it again.
+                {t("Check your connection and post it again.")}
               </span>
             </div>
           </div>
         ) : null}
         <div className="flex flex-col gap-4 p-4">
-          <div className="flex flex-col gap-4 md:w-[361px]">
+          {/* the trim bar and cover row span the field column, one right
+              edge with Caption and the rest */}
+          <div className="flex flex-col gap-4">
             <TrimBar
               clipMs={clipMs}
               trim={trim}
@@ -153,7 +161,7 @@ export function ReelDetailsDialog({
             />
             {tooShort ? (
               <p role="alert" className="text-micro text-error">
-                Reels are at least 3 seconds
+                {t("Reels are at least 3 seconds")}
               </p>
             ) : null}
             <CoverPicker
@@ -164,42 +172,42 @@ export function ReelDetailsDialog({
               onUpload={onUploadCover}
             />
           </div>
-          <LineArea
-            label="Caption"
+          <TextAreaField
+            label={t("Caption")}
             value={caption}
             maxLength={REEL_CAPTION_MAX}
             onChange={(event) => onCaption(event.target.value)}
-            counter={`${caption.length} of ${REEL_CAPTION_MAX} characters`}
-            fieldClassName="min-h-11"
+            counter={t("{count} of {max} characters", {
+              count: caption.length,
+              max: REEL_CAPTION_MAX,
+            })}
           />
           <DialogField
-            label="Tagged Look"
+            label={t("Tagged Look")}
             value={look?.title ?? null}
-            placeholder="Choose a look"
+            placeholder={t("Choose a look")}
             onOpen={onTagLook}
-            fieldClassName="h-11"
           />
-          <LineInput
-            label="Price"
+          <TextField
+            label={t("Price")}
             prefix={look?.priceMinor != null ? symbolOf(look) : undefined}
             value={look?.priceMinor != null ? amountOf(look) : ""}
             placeholder="—"
             readOnly
             disabled={look === null}
-            helper="Buyers also see it in their own currency."
-            fieldClassName="h-11"
+            helper={t("Buyers also see it in their own currency.")}
           />
           <div className="flex flex-col gap-3 pt-1">
             <p className="text-center text-micro text-text-2">
-              Your Reel is checked against our rules before it goes live.
+              {t("Your Reel is checked against our rules before it goes live.")}
             </p>
             <Button
-              className="h-[50px] w-full"
+              className="w-full"
               disabled={tooShort}
               onClick={onPost}
               data-testid="reel-post"
             >
-              {checkFailed ? "Try Again" : "Post Reel"}
+              {checkFailed ? t("Try Again") : t("Post Reel")}
             </Button>
           </div>
         </div>

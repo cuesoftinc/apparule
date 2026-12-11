@@ -82,6 +82,9 @@ func CapturesPrefix(s Store) string { return s.Prefix() + "/captures/" }
 // AttachmentsPrefix holds order thread attachments.
 func AttachmentsPrefix(s Store) string { return s.Prefix() + "/attachments/" }
 
+// TrainingPrefix holds the consented copies of captures; no sweep lists it.
+func TrainingPrefix(s Store) string { return s.Prefix() + "/training/" }
+
 // EvidencePrefix is where a report's evidence hold keeps its copies (30 days).
 func EvidencePrefix(s Store) string { return s.Prefix() + "/evidence/" }
 

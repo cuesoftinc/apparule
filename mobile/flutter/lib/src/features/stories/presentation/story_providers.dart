@@ -25,6 +25,20 @@ final FutureProvider<List<StoryTrayEntry>> storyTrayProvider =
       (ref) => ref.watch(storyRepositoryProvider).tray(),
     );
 
+/// The serve ids of the sponsored story groups the viewer hid this session:
+/// the Home tray drops their rings at once, the server never serves them again.
+final NotifierProvider<HiddenStoryAds, Set<String>> hiddenStoryAdsProvider =
+    NotifierProvider<HiddenStoryAds, Set<String>>(HiddenStoryAds.new);
+
+/// The hidden sponsored story groups.
+class HiddenStoryAds extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  /// Remembers [serveId] as hidden.
+  void hide(String serveId) => state = <String>{...state, serveId};
+}
+
 /// The signed-in account's own stories (the tray's own ring names it).
 // ignore: specify_nonobvious_property_types
 final ownStoryGroupProvider = FutureProvider.autoDispose<StoryGroup>((
