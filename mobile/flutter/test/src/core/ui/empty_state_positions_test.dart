@@ -30,25 +30,25 @@ import '../../../helpers/reduced_motion.dart';
 /// the state within 2 dp, its height, and its horizontal centre. The tab
 /// screens (Orders, Notifications, Discover, Inbox, Message Requests) centre
 /// the state above the floating iOS tab bar, between the strip over it and the
-/// bar's top at 751, so their iOS tops are 50.5 above the screen-bottom centre.
+/// bar's floor at 738, so their tops sit above the screen-bottom centre.
 typedef _Figma = ({double ios, double android, double height});
 
 const _Figma _following = (ios: 318, android: 288, height: 272);
-const _Figma _orders = (ios: 318.5, android: 349.5, height: 272);
-const _Figma _notifications = (ios: 316.5, android: 347.5, height: 216);
-const _Figma _discover = (ios: 335, android: 362, height: 251);
+const _Figma _orders = (ios: 312, android: 337.5, height: 272);
+const _Figma _notifications = (ios: 310, android: 335.5, height: 216);
+const _Figma _discover = (ios: 328.5, android: 350, height: 251);
 const _Figma _request = (ios: 319, android: 339.5, height: 272);
-const _Figma _inbox = (ios: 346.5, android: 378, height: 272);
-const _Figma _requests = (ios: 374.5, android: 406, height: 216);
+const _Figma _inbox = (ios: 340, android: 365.5, height: 272);
+const _Figma _requests = (ios: 368, android: 393.5, height: 216);
 const _Figma _newMessage = (ios: 388, android: 408, height: 195);
 const _Figma _reels = (ios: 256, android: 288, height: 272);
 const _Figma _postGone = (ios: 260, android: 296, height: 272);
 const _Figma _orderGone = (ios: 319, android: 340, height: 272);
 const _Figma _comments = (ios: 442, android: 514, height: 195);
 
-/// The top of the Figma `Tab Bar` frame (852 - 101): the floor of the gap a
-/// tab screen centres its state in on iOS.
-const double _tabBarTop = 751;
+/// The floor of the gap a tab screen centres its state in on iOS: 24 above
+/// the 64 high floating bar, which sits 26 up on the 34 dp home inset.
+const double _tabBarTop = 738;
 
 class _EmptyAssetBundle extends CachingAssetBundle {
   @override
@@ -317,9 +317,9 @@ void main() {
       routerOf(tester).go(const ProfileRoute().location);
       await tester.pumpAndSettle();
       // The Figma State area runs from under the tabs to the top of the tab
-      // bar frame: 751 on iOS (the bar floats) and 80 dp up on Android.
+      // bar: 738 on iOS (the bar floats) and 811 on Android.
       final tabsBottom = tester.getRect(find.byType(ProfileTabs).first).bottom;
-      final bottom = ios ? _tabBarTop : 915.0 - 80;
+      final bottom = ios ? _tabBarTop : 811.0;
       final rect = tester.getRect(find.byType(StateMessage));
       expect(rect.center.dy, closeTo((tabsBottom + bottom) / 2, 2));
     });
