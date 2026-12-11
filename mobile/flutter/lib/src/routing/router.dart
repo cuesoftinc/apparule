@@ -94,14 +94,6 @@ GoRouter router(Ref ref) {
   // A shared link opened while signed out, kept until the visitor is in.
   String? pendingLink;
   late final GoRouter goRouter;
-  // A redirect leaves the router's own location where the visitor started, and
-  // every later refresh reads that again; going to the link makes it the location.
-  void openPendingLink() {
-    final link = pendingLink;
-    if (link == null) return;
-    pendingLink = null;
-    scheduleMicrotask(() => goRouter.go(link));
-  }
 
   goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
@@ -154,12 +146,17 @@ GoRouter router(Ref ref) {
         if (age.isLoading) return null;
         // A shopper lands on the feed after sign-up (R3), or on the link
         // they opened while signed out.
-        openPendingLink();
-        return homeLocation;
+        return pendingLink ?? homeLocation;
       }
-      // Past the age step, a link opened while signed out is the first place
-      // the visitor lands.
-      if (state.matchedLocation == homeLocation) openPendingLink();
+      // The link is reached: from here the router's own location is the link,
+      // since a redirect leaves it at the sign-in and every refresh reads that.
+      final link = pendingLink;
+      if (link != null && state.uri.toString() == link) {
+        pendingLink = null;
+        scheduleMicrotask(() => goRouter.go(link));
+        return null;
+      }
+      if (link != null && state.matchedLocation == homeLocation) return link;
       return null;
     },
   );
