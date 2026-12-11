@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,8 +41,18 @@ func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := conn.Exec(ctx, string(sql)); err != nil {
-			t.Fatalf("%s: %v", filepath.Base(f), err)
+		// A no-transaction file runs a statement at a time, as migrations.Apply does.
+		stmts := []string{string(sql)}
+		if strings.HasPrefix(string(sql), "-- migrate: no-transaction") {
+			stmts = strings.SplitAfter(string(sql), ";\n")
+		}
+		for _, stmt := range stmts {
+			if strings.TrimSpace(stmt) == "" {
+				continue
+			}
+			if _, err := conn.Exec(ctx, stmt); err != nil {
+				t.Fatalf("%s: %v", filepath.Base(f), err)
+			}
 		}
 	}
 	var rest []string
