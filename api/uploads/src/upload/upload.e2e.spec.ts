@@ -338,6 +338,7 @@ describe("POST /api/v1/uploads", () => {
     ["event_cover", "post"],
     ["live_cover", "post"],
     ["sketch", "attachment"],
+    ["avatar", "avatar"],
   ])(
     "accepts a %s photo, judges it as %s and publishes it as media.uploaded",
     async (kind, gate) => {
@@ -959,6 +960,11 @@ describe("POST /api/v1/uploads", () => {
       ],
       [
         "sketch",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "avatar",
         "uploads_images",
         "Photo uploads aren't available on this site yet",
       ],

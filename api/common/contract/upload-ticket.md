@@ -34,7 +34,7 @@ v1.<claims>.<signature>
 | `kid` | Which signing key; lets keys rotate without downtime. |
 | `jti` | Ticket id. Single use: `common` records it as used when it consumes the upload event, and ignores a second upload under the same id. |
 | `account_id` | The account the upload belongs to. |
-| `target` | `capture` (a measurement session), `post_media` (a designer's media batch), `attachment` (an order thread) or `sketch` (a designer's garment sketch; safety check only), and its id. The target exists before the ticket is issued. |
+| `target` | `capture` (a measurement session), `post_media` (a designer's media batch), `attachment` (an order thread), `sketch` (a designer's garment sketch; safety check only) or `avatar` (an account's profile photo, one square image; safety check only), and its id. The target exists before the ticket is issued. |
 | `poses` | Captures only: the poses this ticket accepts. A first upload allows `front` and `side`; a retake ticket (`POST /sessions/{id}/poses/{pose}/ticket`) allows one. |
 | `max_files` | How many images the request may carry (2 for a capture, 1 for a retake or an attachment, up to 10 for post media). |
 | `max_bytes` | The size cap per image (10 MB). |

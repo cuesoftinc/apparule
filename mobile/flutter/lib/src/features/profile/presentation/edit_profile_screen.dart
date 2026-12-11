@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/profile/presentation/edit_profile_avatar.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -22,16 +23,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// C9 — edit profile (canvas 532:2): display name, bio (designer
-/// accounts ONLY, following web: web has no
-/// account-level bio edit, the bio is the C9 designer meta line), and
-/// the optional X-10 tier-1 profile location ("used to recommend nearby
-/// designers", pages.md B7) — the same label + field + helper form
-/// idiom as the C13 create-designer frame. The country is the person's
-/// own pick from `GET /countries` (the account's, when it has one; a first
-/// city or state takes the phone's region), and a city or state waits for
-/// one before Save. Username and email are
-/// Google-identity facts and not editable here.
+/// C9 — edit profile (canvas 532:2): the profile photo (the large avatar with
+/// its Change Photo action, saved the moment it is chosen), display name, bio
+/// (designer accounts ONLY, following web: web has no account-level bio
+/// edit, the bio is the C9 designer meta line), and the optional X-10 tier-1
+/// profile location ("used to recommend nearby designers", pages.md B7) —
+/// the same label + field + helper form idiom as the C13 create-designer
+/// frame. The country is the person's own pick from `GET /countries` (the
+/// account's, when it has one; a first city or state takes the phone's
+/// region), and a city or state waits for one before Save. Username and email
+/// are Google-identity facts and not editable here.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -351,10 +352,15 @@ class _EditForm extends StatelessWidget {
         AppSpaceTokens.s24,
       ),
     );
+    final photo = Padding(
+      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+      child: EditProfileAvatar(profile: profile),
+    );
     if (!wide) {
       return ListView(
         padding: padding,
         children: <Widget>[
+          photo,
           name,
           gap,
           if (showBio) ...<Widget>[bioField, gap],
@@ -392,6 +398,7 @@ class _EditForm extends StatelessWidget {
     return ListView(
       padding: padding,
       children: <Widget>[
+        photo,
         LayoutBuilder(
           builder: (context, box) {
             final min = YouMetrics.scaledMin(context, 300);

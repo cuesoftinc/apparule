@@ -60,6 +60,9 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		case "measurement_template":
 			in.TemplateSet = true
 			err = json.Unmarshal(v, &in.MeasurementTemplate)
+		case "avatar_media_id":
+			in.AvatarSet = true
+			err = json.Unmarshal(v, &in.AvatarMediaID)
 		}
 		if err != nil {
 			writeError(w, http.StatusUnprocessableEntity, "validation_failed", "Invalid "+k, nil)

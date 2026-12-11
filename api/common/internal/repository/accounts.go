@@ -474,6 +474,8 @@ type AccountPatch struct {
 	NotificationPrefs   *model.NotificationPrefs
 	PrivacyPrefs        *model.PrivacyPrefs
 	MeasurementTemplate *string
+	// AvatarKey is the stored photo's object key; a pointer to nil clears it.
+	AvatarKey **string
 }
 
 func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPatch) error {
@@ -517,6 +519,11 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 			return err
 		}
 	}
+	if p.AvatarKey != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET avatar_url = $2 WHERE id = $1`, accountID, *p.AvatarKey); err != nil {
+			return err
+		}
+	}
 	if p.MeasurementTemplate != nil {
 		if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE account_id = $1 AND kind = 'self'`,
 			accountID, *p.MeasurementTemplate); err != nil {
@@ -524,6 +531,22 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 		}
 	}
 	return nil
+}
+
+// RetireAvatarMedia drops the upload rows of a profile photo the account no
+// longer wears; their batch goes with them.
+func RetireAvatarMedia(ctx context.Context, tx pgx.Tx, accountID, key string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM media_batch WHERE id IN (
+		SELECT batch_id FROM media WHERE account_id = $1 AND kind = 'avatar' AND object_key = $2)`, accountID, key)
+	return err
+}
+
+// RewriteActorAvatar points the picture copied into the account's
+// notifications at its current photo; nil is none.
+func RewriteActorAvatar(ctx context.Context, tx pgx.Tx, accountID string, key *string) error {
+	_, err := tx.Exec(ctx, `UPDATE notification SET actor = jsonb_set(actor, '{avatar_url}', coalesce(to_jsonb($2::text), 'null'::jsonb))
+		WHERE actor_account_id = $1 AND actor IS NOT NULL`, accountID, key)
+	return err
 }
 
 // UsernameChangedAt is when the caller last renamed (max once per 30 days).

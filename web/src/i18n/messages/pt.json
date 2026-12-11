@@ -4535,5 +4535,18 @@
   "webText1666": "Escrever ao comprador e ao estilista",
   "webText1667": "Não foi possível enviar — tente de novo.",
   "webText1668": "A abertura desta encomenda fica guardada no registo de auditoria.",
-  "webText1669": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?"
+  "webText1669": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?",
+  "webAvatarChange": "Alterar foto",
+  "webAvatarLibrary": "Escolher da biblioteca",
+  "webAvatarCrop": "Mover e dimensionar",
+  "webAvatarZoom": "Ampliar",
+  "webAvatarHint": "Arraste a foto para a mover. Use o controlo deslizante para ampliar.",
+  "webAvatarUnreadable": "Não foi possível abrir esta foto. Escolha outra.",
+  "webAvatarPrepareFailed": "Não foi possível preparar a sua foto. Tente novamente.",
+  "webAvatarPickProblem": "Use uma foto JPEG, PNG ou WebP até 10 MB.",
+  "webAvatarUploadFailed": "Não foi possível enviar a sua foto. Tente novamente.",
+  "webAvatarRemoveFailed": "Não foi possível remover a sua foto. Tente novamente.",
+  "webAvatarChecking": "A verificar a sua foto…",
+  "webAvatarSaving": "A guardar…",
+  "webAvatarRemoving": "A remover a sua foto…"
 }

@@ -463,11 +463,19 @@ List<Override> fakeRepositoryOverrides({
       if (signedInViewer != null) return signedInViewer;
       final persona = ref.watch(viewerPersonaProvider);
       final status = await ref.watch(earningsRepositoryProvider).status();
+      // A photo the person set on Edit Profile (or removed) shows on every
+      // screen that shows the account: the fake account keeps it.
+      final profiles = ref.watch(profileRepositoryProvider);
+      final account =
+          profiles is ProfileRepositoryFake && profiles.avatarChanged
+          ? await profiles.me()
+          : null;
+      final own = account != null && account.username == persona.username;
       return SignedInViewer(
         id: persona.username,
         username: persona.username,
         displayName: persona.person.displayName,
-        avatarUrl: persona.person.avatarAsset,
+        avatarUrl: own ? account.avatarUrl : persona.person.avatarAsset,
         isDesigner: persona.isDesigner || status.enabled,
         isStaff: persona.isStaff,
         isAdult: true,
