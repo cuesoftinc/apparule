@@ -66,6 +66,10 @@ updates:
       # @types/node tracks the runtime major (Node 24 in .nvmrc/Dockerfile).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # @cuesoftinc/observability-react pins these three; observability-check fails on any other version.
+      - dependency-name: "@datadog/browser-logs"
+      - dependency-name: "@datadog/browser-rum"
+      - dependency-name: "@datadog/browser-rum-nextjs"
 
   - package-ecosystem: pub
     directory: /mobile/flutter
