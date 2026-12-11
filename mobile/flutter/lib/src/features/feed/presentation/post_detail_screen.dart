@@ -7,12 +7,14 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/comment_composer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart' show FeedPostPart;
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -97,6 +99,7 @@ class PostDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.bgSurface,
+      resizeToAvoidBottomInset: false,
       // Figma: an inline Header on the white screen, with no bar fill.
       body: Column(
         children: <Widget>[
@@ -152,9 +155,10 @@ class PostDetailScreen extends ConsumerWidget {
       ),
       _ => _PostDetailFrame(
         postId: postId,
-        list: const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: SkeletonRow(kind: SkeletonRowKind.feedPost),
+        list: (inset) => SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: inset,
+          child: const SkeletonRow(kind: SkeletonRowKind.feedPost),
         ),
       ),
     };
@@ -171,8 +175,8 @@ class _PostDetailBody extends ConsumerWidget {
     final tray = ref.watch(homeStoryTrayProvider).value ?? const [];
     return _PostDetailFrame(
       postId: post.id,
-      list: ListView(
-        padding: EdgeInsets.zero,
+      list: (inset) => ListView(
+        padding: inset,
         children: <Widget>[
           PostFeedCard(
             opensDetail: false,
@@ -200,13 +204,15 @@ class _PostDetailBody extends ConsumerWidget {
   }
 }
 
-/// The list over the pinned composer; the composer posts a comment through
+/// The list under the floating composer; the composer posts a comment through
 /// the engagement façade, which refreshes the count on every surface.
 class _PostDetailFrame extends ConsumerStatefulWidget {
   const _PostDetailFrame({required this.postId, required this.list});
 
   final String postId;
-  final Widget list;
+
+  /// The list, given the bottom inset that clears the floating composer.
+  final Widget Function(EdgeInsetsGeometry inset) list;
 
   @override
   ConsumerState<_PostDetailFrame> createState() => _PostDetailFrameState();
@@ -238,33 +244,28 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      children: <Widget>[
-        // Figma: Android leaves 8 dp between the header and the post.
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(
-              top: AppPlatform.resolve(context).isIos ? 0 : AppSpaceTokens.s8,
-            ),
-            child: widget.list,
-          ),
-        ),
-        // The iPad frames draw no composer under the post: the comments card
-        // has one.
-        if (context.windowClass.isCompact)
-          ColoredBox(
-            color: context.appColors.bgSurface,
-            child: SafeArea(
-              top: false,
-              child: CommentComposer(
-                controller: _composer,
-                hint: l10n.postAddComment,
-                sendLabel: l10n.commentsSendLabel,
-                onSend: () => unawaited(_send()),
-              ),
-            ),
-          ),
-      ],
+    // Figma: Android leaves 8 dp between the header and the post.
+    final list = Padding(
+      padding: EdgeInsets.only(
+        top: AppPlatform.resolve(context).isIos ? 0 : AppSpaceTokens.s8,
+      ),
+      child: Builder(
+        builder: (context) =>
+            widget.list(appScrollPadding(context, EdgeInsets.zero)),
+      ),
+    );
+    // The iPad frames draw no composer under the post: the comments card
+    // has one.
+    if (!context.windowClass.isCompact) return list;
+    return FloatingBarHost(
+      body: list,
+      bar: AppComposer(
+        controller: _composer,
+        hint: l10n.postAddComment,
+        sendLabel: l10n.commentsSendLabel,
+        leading: const <Widget>[AppComposerAvatar()],
+        onSend: (_) => unawaited(_send()),
+      ),
     );
   }
 }
@@ -383,7 +384,6 @@ class _PostPanes extends ConsumerWidget {
             child: CommentsPanel(
               postId: post.id,
               showComposer: false,
-              bottomInset: safe.bottom,
             ),
           );
 
