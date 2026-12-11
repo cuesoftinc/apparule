@@ -20,6 +20,16 @@ abstract class LiveScaleRepository {
   /// The show's looks in running order; empty when it lists none.
   Future<List<LiveLook>> looks(String streamId);
 
+  /// Sets the running order to [postIds], first to last (the host); returns
+  /// the order the show now holds.
+  Future<List<LiveLook>> setLooks(String streamId, List<String> postIds);
+
+  /// Removes a comment from the room (the host).
+  Future<void> hideComment(String streamId, String commentId);
+
+  /// Stops a viewer posting in this room and hides what they wrote (the host).
+  Future<void> muteViewer(String streamId, String accountId);
+
   /// Makes [lookId] the look on the runway now (the host).
   Future<void> showLook(String streamId, String lookId);
 
@@ -55,6 +65,32 @@ class LiveScaleRepositoryApi implements LiveScaleRepository {
         liveLookFromJson(json),
     ];
   });
+
+  @override
+  Future<List<LiveLook>> setLooks(String streamId, List<String> postIds) =>
+      mapApiErrors(() async {
+        final response = await _dio.put<Map<String, dynamic>>(
+          '/api/v1/live/$streamId/looks',
+          data: <String, Object?>{'post_ids': postIds},
+        );
+        return <LiveLook>[
+          for (final json in listOf(response.data?['items']))
+            liveLookFromJson(json),
+        ];
+      });
+
+  @override
+  Future<void> hideComment(String streamId, String commentId) => mapApiErrors(
+    () => _dio.post<void>('/api/v1/live/$streamId/comments/$commentId/hide'),
+  );
+
+  @override
+  Future<void> muteViewer(String streamId, String accountId) => mapApiErrors(
+    () => _dio.post<void>(
+      '/api/v1/live/$streamId/mutes',
+      data: <String, Object?>{'account_id': accountId},
+    ),
+  );
 
   @override
   Future<void> showLook(String streamId, String lookId) => mapApiErrors(

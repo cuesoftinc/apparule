@@ -76,6 +76,7 @@ LiveComment liveCommentFromJson(
   return LiveComment(
     id: json['id'] as String,
     author: author.username,
+    authorId: author.id,
     avatarAsset: author.avatar,
     text: json['body'] as String? ?? '',
     at: timeOf(json['created_at']),

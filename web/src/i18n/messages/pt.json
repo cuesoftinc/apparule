@@ -2374,6 +2374,7 @@
   "liveHostOrderSaved": "Ordem de desfile salva",
   "liveHostHideComment": "Ocultar o comentário de {name}",
   "liveHostMuteViewer": "Silenciar {name}",
+  "liveHostCommentActions": "Gerir o comentário de {name}",
   "liveHostCommentHidden": "Comentário oculto",
   "liveHostViewerMuted": "Espectador silenciado",
   "shippingTryAgain": "Tentar novamente",

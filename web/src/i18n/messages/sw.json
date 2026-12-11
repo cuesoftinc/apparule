@@ -2374,6 +2374,7 @@
   "liveHostOrderSaved": "Mpangilio umehifadhiwa",
   "liveHostHideComment": "Ficha maoni ya {name}",
   "liveHostMuteViewer": "Nyamazisha {name}",
+  "liveHostCommentActions": "Dhibiti maoni ya {name}",
   "liveHostCommentHidden": "Maoni yamefichwa",
   "liveHostViewerMuted": "Mtazamaji amenyamazishwa",
   "shippingTryAgain": "Jaribu tena",

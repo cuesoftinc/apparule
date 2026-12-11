@@ -2374,6 +2374,7 @@
   "liveHostOrderSaved": "تم حفظ الترتيب",
   "liveHostHideComment": "أخفِ تعليق {name}",
   "liveHostMuteViewer": "اكتم {name}",
+  "liveHostCommentActions": "إدارة تعليق {name}",
   "liveHostCommentHidden": "تم إخفاء التعليق",
   "liveHostViewerMuted": "تم كتم المشاهد",
   "shippingTryAgain": "حاول مرة أخرى",

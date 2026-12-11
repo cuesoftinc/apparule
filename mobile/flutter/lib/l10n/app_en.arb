@@ -4196,6 +4196,10 @@
   "@liveHostMuteViewer": {
     "placeholders": {"name": {"type": "String"}}
   },
+  "liveHostCommentActions": "Manage {name}’s comment",
+  "@liveHostCommentActions": {
+    "placeholders": {"name": {"type": "String"}}
+  },
   "liveHostCommentHidden": "Comment hidden",
   "liveHostViewerMuted": "Viewer muted",
   "liveViewerNotLiveTitle": "{host} is not live yet",

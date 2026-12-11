@@ -1666,6 +1666,7 @@
   "liveHostOrderSaved": "Running order saved",
   "liveHostHideComment": "Hide {name}’s comment",
   "liveHostMuteViewer": "Mute {name}",
+  "liveHostCommentActions": "Manage {name}’s comment",
   "liveHostCommentHidden": "Comment hidden",
   "liveHostViewerMuted": "Viewer muted",
   "liveViewerNotLiveTitle": "{host} is not live yet",

@@ -2374,6 +2374,7 @@
   "liveHostOrderSaved": "Ordre de passage enregistré",
   "liveHostHideComment": "Masquer le commentaire de {name}",
   "liveHostMuteViewer": "Rendre {name} muet",
+  "liveHostCommentActions": "Gérer le commentaire de {name}",
   "liveHostCommentHidden": "Commentaire masqué",
   "liveHostViewerMuted": "Spectateur rendu muet",
   "shippingTryAgain": "Réessayer",

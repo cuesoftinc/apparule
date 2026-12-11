@@ -99,6 +99,7 @@ class LiveComment {
     required this.avatarAsset,
     required this.text,
     required this.at,
+    this.authorId = '',
     this.isHost = false,
     this.pressVerified = false,
     this.buyerVerified = false,
@@ -106,6 +107,9 @@ class LiveComment {
 
   final String id;
   final String author;
+
+  /// The author's account id, for the host to mute; empty where unknown.
+  final String authorId;
   final String avatarAsset;
   final String text;
   final DateTime at;

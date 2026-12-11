@@ -24,6 +24,8 @@ class LiveCommentRow extends StatelessWidget {
     this.pressVerified = false,
     this.buyerVerified = false,
     this.onPressVerified,
+    this.onPressed,
+    this.actionLabel,
     super.key,
   });
 
@@ -40,11 +42,16 @@ class LiveCommentRow extends StatelessWidget {
   /// Opens the commenter's press profile from the press mark.
   final VoidCallback? onPressVerified;
 
+  /// The host's tap on the row, to hide it or mute the commenter; [actionLabel]
+  /// names it for assistive tech.
+  final VoidCallback? onPressed;
+  final String? actionLabel;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,6 +113,14 @@ class LiveCommentRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (onPressed == null) return row;
+    return AppTapArea(
+      onPressed: onPressed,
+      radius: BorderRadius.circular(context.appRadii.card),
+      semanticLabel: actionLabel,
+      excludeSemantics: false,
+      builder: (context, state) => row,
     );
   }
 }
