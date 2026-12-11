@@ -33,6 +33,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -1095,3 +1096,268 @@ func TestBlocksHideContent(t *testing.T) {
 		t.Fatalf("a blocked profile reads not_found: %v", err)
 	}
 }
+
+// TestIdempotencyConflict verifies that reusing an idempotency key with a
+// different payload returns 409 idempotency_conflict.
+func TestIdempotencyConflict(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	p := e.signIn(t, "uid-idem", "idem@example.com")
+
+	scope := "test/scope"
+	key := "idem-key-1"
+	payload1 := map[string]any{"notes": "first"}
+	payload2 := map[string]any{"notes": "second"}
+
+	_, err := service.Idempotent(ctx, e.s, p, scope, key, payload1,
+		func() (string, error) { return "result1", nil })
+	if err != nil {
+		t.Fatalf("first idempotent call: %v", err)
+	}
+
+	_, err = service.Idempotent(ctx, e.s, p, scope, key, payload2,
+		func() (string, error) { return "result2", nil })
+	var apiErr *service.Error
+	if !errors.As(err, &apiErr) || apiErr.Code != "idempotency_conflict" || apiErr.Status != http.StatusConflict {
+		t.Fatalf("second idempotent call = %v, want 409 idempotency_conflict", err)
+	}
+}
+
+// TestAccountHasActiveOrders verifies that account deletion is rejected with
+// 409 account_has_active_orders when the account has non-terminal orders.
+func TestAccountHasActiveOrders(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+
+	// Customer places a request → non-terminal order.
+	customer := e.signIn(t, "uid-cust", "cust@example.com")
+	designer := e.signIn(t, "uid-des", "des@example.com")
+	if _, err := e.s.EnableDesigner(ctx, designer, "Des", ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+
+	// Verify designer KYC so the post can accept requests.
+	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "058", "0123456789")
+	if err != nil || pa.KYCState != "pending" {
+		t.Fatalf("payout account: %v %+v", err, pa)
+	}
+	recip := e.outbox(t, kafka.EventPayoutsRecipient)
+	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{
+		"outcome_id": uuid.NewString(), "kind": "recipient_verified",
+		"designer_id": recip[0]["designer_id"], "attempt_id": recip[0]["attempt_id"],
+		"recipient": map[string]string{"recipient_code": "RCP_test", "account_name": "DES DESIGNS", "bank_name": "GTBank", "last4": "6789"},
+	}, e.s.OnPaymentOutcome)
+
+	// Create a post with media (required for CreatePost).
+	batch, err := e.s.StartPostMedia(ctx, designer, 1)
+	if err != nil {
+		t.Fatalf("start post media: %v", err)
+	}
+	mediaKey := "apparule/test/tmp/post_media/b/1/0.jpg"
+	e.store.objects[mediaKey] = []byte("img")
+	e.deliver(t, kafka.EventMediaUploaded, map[string]any{
+		"ticket_id":  claimsOf(t, batch.Upload.Ticket).JTI,
+		"account_id": designer.AccountID,
+		"target":     map[string]string{"kind": "post_media", "id": batch.ID},
+		"images":     []any{image(mediaKey)},
+	}, e.s.OnMediaUploaded)
+	got, err := e.s.MediaBatch(ctx, designer, batch.ID)
+	if err != nil || len(got.Items) != 1 {
+		t.Fatalf("media batch: %v %+v", err, got)
+	}
+
+	post, err := e.s.CreatePost(ctx, designer, service.PostInput{
+		Caption:        "Test outfit",
+		BasePriceCents: pricePtr(1000),
+		Media: []struct {
+			MediaID string `json:"media_id"`
+			URL     string `json:"url"`
+			AltText string `json:"alt_text"`
+		}{{MediaID: got.Items[0].ID, URL: "/api/v1/media/" + got.Items[0].ID, AltText: "test"}},
+	})
+	if err != nil {
+		t.Fatalf("create post: %v", err)
+	}
+
+	// Customer needs a complete session.
+	if _, err := e.s.RecordConsent(ctx, customer, "tos", "2026-07"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.RecordConsent(ctx, customer, "privacy", "2026-07"); err != nil {
+		t.Fatal(err)
+	}
+	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}}, "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	delivery := &model.Delivery{RecipientName: "Cust", Phone: "+1", Line1: "1 St", City: "City", State: "State", Country: "US"}
+	budget := int64(500)
+	in := service.RequestInput{SessionID: sess.ID, Notes: "test", BudgetCents: &budget, Delivery: delivery}
+	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); err != nil {
+		t.Fatalf("create request: %v", err)
+	}
+
+	// Account deletion must be rejected with account_has_active_orders.
+	var apiErr *service.Error
+	if _, err := e.s.RequestDeletion(ctx, customer); !errors.As(err, &apiErr) || apiErr.Code != "account_has_active_orders" || apiErr.Status != http.StatusConflict {
+		t.Fatalf("request deletion = %v, want 409 account_has_active_orders", err)
+	}
+}
+
+// TestSnapshotInvalid verifies that creating a request with a deleted session
+// returns 422 snapshot_invalid.
+func TestSnapshotInvalid(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+
+	customer := e.signIn(t, "uid-snap", "snap@example.com")
+	designer := e.signIn(t, "uid-des2", "des2@example.com")
+	if _, err := e.s.EnableDesigner(ctx, designer, "Des2", ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+
+	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "058", "0123456789")
+	if err != nil || pa.KYCState != "pending" {
+		t.Fatalf("payout account: %v %+v", err, pa)
+	}
+	recip := e.outbox(t, kafka.EventPayoutsRecipient)
+	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{
+		"outcome_id": uuid.NewString(), "kind": "recipient_verified",
+		"designer_id": recip[0]["designer_id"], "attempt_id": recip[0]["attempt_id"],
+		"recipient": map[string]string{"recipient_code": "RCP_test", "account_name": "DES2 DESIGNS", "bank_name": "GTBank", "last4": "6789"},
+	}, e.s.OnPaymentOutcome)
+
+	// Create a post with media (required for CreatePost).
+	batch, err := e.s.StartPostMedia(ctx, designer, 1)
+	if err != nil {
+		t.Fatalf("start post media: %v", err)
+	}
+	mediaKey := "apparule/test/tmp/post_media/b/2/0.jpg"
+	e.store.objects[mediaKey] = []byte("img")
+	e.deliver(t, kafka.EventMediaUploaded, map[string]any{
+		"ticket_id":  claimsOf(t, batch.Upload.Ticket).JTI,
+		"account_id": designer.AccountID,
+		"target":     map[string]string{"kind": "post_media", "id": batch.ID},
+		"images":     []any{image(mediaKey)},
+	}, e.s.OnMediaUploaded)
+	got, err := e.s.MediaBatch(ctx, designer, batch.ID)
+	if err != nil || len(got.Items) != 1 {
+		t.Fatalf("media batch: %v %+v", err, got)
+	}
+
+	post, err := e.s.CreatePost(ctx, designer, service.PostInput{
+		Caption:        "Test outfit 2",
+		BasePriceCents: pricePtr(1000),
+		Media: []struct {
+			MediaID string `json:"media_id"`
+			URL     string `json:"url"`
+			AltText string `json:"alt_text"`
+		}{{MediaID: got.Items[0].ID, URL: "/api/v1/media/" + got.Items[0].ID, AltText: "test"}},
+	})
+	if err != nil {
+		t.Fatalf("create post: %v", err)
+	}
+
+	if _, err := e.s.RecordConsent(ctx, customer, "tos", "2026-07"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.RecordConsent(ctx, customer, "privacy", "2026-07"); err != nil {
+		t.Fatal(err)
+	}
+	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}}, "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	// Delete the session.
+	if err := e.s.DeleteSession(ctx, customer, sess.ID); err != nil {
+		t.Fatalf("delete session: %v", err)
+	}
+
+	// Request with deleted session must fail with snapshot_invalid.
+	delivery := &model.Delivery{RecipientName: "Snap", Phone: "+1", Line1: "1 St", City: "City", State: "State", Country: "US"}
+	var apiErr *service.Error
+	in := service.RequestInput{SessionID: sess.ID, Notes: "test", Delivery: delivery}
+	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); !errors.As(err, &apiErr) || apiErr.Code != "snapshot_invalid" || apiErr.Status != http.StatusUnprocessableEntity {
+		t.Fatalf("create request with deleted session = %v, want 422 snapshot_invalid", err)
+	}
+}
+
+// TestNameTaken verifies that renaming to an already-taken username returns
+// 409 name_taken.
+func TestNameTaken(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+
+	a := e.signIn(t, "uid-a-name", "a-name@example.com")
+	b := e.signIn(t, "uid-b-name", "b-name@example.com")
+
+	// Rename b to "bob" first.
+	bob := "bob"
+	if _, err := e.s.UpdateMe(ctx, b, service.MePatch{Username: &bob}); err != nil {
+		t.Fatalf("rename b: %v", err)
+	}
+
+	// Rename a to "bob" must fail with name_taken.
+	var apiErr *service.Error
+	if _, err := e.s.UpdateMe(ctx, a, service.MePatch{Username: &bob}); !errors.As(err, &apiErr) || apiErr.Code != "name_taken" || apiErr.Status != http.StatusConflict {
+		t.Fatalf("rename a to bob = %v, want 409 name_taken", err)
+	}
+}
+
+// TestRenameTooSoon verifies that renaming within the 30-day window returns
+// 409 rename_too_soon.
+func TestRenameTooSoon(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+
+	a := e.signIn(t, "uid-a-rename", "a-rename@example.com")
+
+	// First rename succeeds.
+	first := "firstname"
+	if _, err := e.s.UpdateMe(ctx, a, service.MePatch{Username: &first}); err != nil {
+		t.Fatalf("first rename: %v", err)
+	}
+
+	// Immediate second rename must fail with rename_too_soon.
+	var apiErr *service.Error
+	second := "secondname"
+	if _, err := e.s.UpdateMe(ctx, a, service.MePatch{Username: &second}); !errors.As(err, &apiErr) || apiErr.Code != "rename_too_soon" || apiErr.Status != http.StatusConflict {
+		t.Fatalf("second rename = %v, want 409 rename_too_soon", err)
+	}
+}
+
+// TestCreateSessionRejectsInvalidJSON verifies that a real handler endpoint
+// returns 422 validation_failed for a malformed JSON body.
+func TestCreateSessionRejectsInvalidJSON(t *testing.T) {
+	e := setup(t)
+
+	p := e.signIn(t, "uid-validation", "validation@example.com")
+	h := &handler.Handlers{S: e.s}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/me/sessions", strings.NewReader("not valid json{{"))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), p))
+	rec := httptest.NewRecorder()
+	h.CreateSession(rec, req)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("response body is not JSON: %v", err)
+	}
+	errObj, ok := body["error"].(map[string]any)
+	if !ok {
+		t.Fatalf("response body has no error object: %v", body)
+	}
+	if got := errObj["code"]; got != "validation_failed" {
+		t.Fatalf("code = %q, want validation_failed", got)
+	}
+}
+
+func pricePtr(v int64) *int64 { return &v }
