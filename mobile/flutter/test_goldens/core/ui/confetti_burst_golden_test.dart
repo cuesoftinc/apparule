@@ -1,7 +1,7 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/golden_themes.dart';
@@ -44,7 +44,7 @@ class _FrozenBurst extends StatelessWidget {
       frozen: true,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Icon(LucideIcons.check, size: 48, color: colors.success),
+        child: Icon(AppIcons.check, size: 48, color: colors.success),
       ),
     );
   }

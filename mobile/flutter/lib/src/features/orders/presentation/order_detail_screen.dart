@@ -45,7 +45,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// C8 detail (pages.md B3): outfit summary · timeline (MI-14, the
@@ -817,7 +816,7 @@ class _SnapshotCard extends StatelessWidget {
           Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              Icon(LucideIcons.ruler, size: 18, color: colors.textSecondary),
+              Icon(AppIcons.ruler, size: 18, color: colors.textSecondary),
               Expanded(
                 child: Text(
                   l10n.orderSnapshotHeading,
@@ -1296,7 +1295,7 @@ class _ComposerState extends ConsumerState<_Composer> {
                         top: -6,
                         start: 46,
                         child: AppIconButton(
-                          icon: LucideIcons.x,
+                          icon: AppIcons.close,
                           size: AppIconButtonSize.s,
                           semanticLabel: l10n.chatPhotoRemove,
                           onPressed: () => setState(() => _staged = null),
@@ -1309,7 +1308,7 @@ class _ComposerState extends ConsumerState<_Composer> {
                 spacing: AppSpaceTokens.s8,
                 children: <Widget>[
                   AppIconButton(
-                    icon: LucideIcons.image,
+                    icon: AppIcons.image,
                     style: AppIconButtonStyle.bare,
                     semanticLabel: l10n.chatAttachLibrary,
                     onPressed: () => unawaited(_pickPhoto()),
@@ -1323,7 +1322,7 @@ class _ComposerState extends ConsumerState<_Composer> {
                     ),
                   ),
                   AppIconButton(
-                    icon: LucideIcons.send,
+                    icon: AppIcons.messages,
                     semanticLabel: l10n.orderThreadSendLabel,
                     onPressed: () => unawaited(_send()),
                   ),

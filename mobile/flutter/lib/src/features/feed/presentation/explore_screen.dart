@@ -7,6 +7,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -39,7 +40,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Recent-searches cap — web `RECENT_MAX` parity.
@@ -261,7 +261,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         lift: framed ? _errorLift : 0,
         child: StateMessage(
           kind: StateMessageKind.error,
-          icon: LucideIcons.circleAlert,
+          icon: AppIcons.alertCircle,
           title: l10n.discoverErrorTitle,
           body: l10n.discoverErrorBody,
           actionLabel: l10n.discoverErrorAction,
@@ -519,7 +519,7 @@ class _Results extends ConsumerWidget {
     Widget empty() => _Centered(
       child: StateMessage(
         kind: StateMessageKind.empty,
-        icon: LucideIcons.search,
+        icon: AppIcons.search,
         title: l10n.discoverEmptyTitle,
         body: l10n.discoverEmptyBody,
         actionLabel: l10n.discoverEmptyAction,
@@ -559,7 +559,7 @@ class _Results extends ConsumerWidget {
         ],
         SliverToBoxAdapter(
           child: AppFlatRow(
-            icon: LucideIcons.calendar,
+            icon: AppIcons.calendar,
             title: l10n.discoverEventsRow,
             detail: l10n.discoverEventsMeta,
             onPressed: () => unawaited(const EventsRoute().push<void>(context)),
@@ -567,7 +567,7 @@ class _Results extends ConsumerWidget {
         ),
         SliverToBoxAdapter(
           child: AppFlatRow(
-            icon: LucideIcons.calendarDays,
+            icon: AppIcons.calendarDays,
             title: l10n.discoverFashionWeeksRow,
             detail: l10n.discoverFashionWeeksMeta,
             onPressed: () =>
@@ -635,7 +635,7 @@ class _Results extends ConsumerWidget {
           AsyncError() => _Centered(
             child: StateMessage(
               kind: StateMessageKind.error,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               title: l10n.discoverErrorTitle,
               body: l10n.discoverErrorBody,
               actionLabel: l10n.discoverErrorAction,

@@ -1,6 +1,6 @@
 import 'package:alchemist/alchemist.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/golden_themes.dart';
@@ -19,7 +19,7 @@ void main() {
           child: SizedBox(
             width: 358,
             child: ChoiceCard(
-              icon: LucideIcons.camera,
+              icon: AppIcons.camera,
               title: 'Take measurements',
               subtitle: 'Two photos — about a minute',
               primary: true,
@@ -32,7 +32,7 @@ void main() {
           child: SizedBox(
             width: 358,
             child: ChoiceCard(
-              icon: LucideIcons.shirt,
+              icon: AppIcons.shirt,
               title: 'Post an outfit',
               subtitle: 'Become a designer to post',
               onTap: () {},

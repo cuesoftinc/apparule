@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/action_row.dart' show LucideHeart;
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -213,12 +213,22 @@ class _HeartBurstState extends State<HeartBurst>
                 ),
               );
             },
-            child: LucideHeart(
-              color: colors.accentDefault,
-              filled: true,
-              size: widget.size,
-              edgeColor: colors.textOnMedia,
-              edgeWidth: 0.75,
+            // The on-media hairline: the same filled heart in the media ink,
+            // a touch larger, behind the accent one.
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                Icon(
+                  AppIcons.heartFilled,
+                  size: widget.size,
+                  color: colors.textOnMedia,
+                ),
+                Icon(
+                  AppIcons.heartFilled,
+                  size: widget.size * 0.94,
+                  color: colors.accentDefault,
+                ),
+              ],
             ),
           ),
         ),

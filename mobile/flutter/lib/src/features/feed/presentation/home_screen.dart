@@ -47,7 +47,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Home: the Figma `Feed` frames. The header (R16: create plus on the left,
@@ -262,7 +261,7 @@ class _HomeList extends ConsumerWidget {
             ),
             child: StateMessage(
               kind: StateMessageKind.error,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               title: l10n.homeErrorTitle,
               body: l10n.homeErrorBody,
               actionLabel: l10n.homeTryAgain,
@@ -388,7 +387,7 @@ class _WideHomeList extends ConsumerWidget {
             child: centred(
               StateMessage(
                 kind: StateMessageKind.error,
-                icon: LucideIcons.circleAlert,
+                icon: AppIcons.alertCircle,
                 title: l10n.homeErrorTitle,
                 body: l10n.homeErrorBody,
                 actionLabel: l10n.homeTryAgain,

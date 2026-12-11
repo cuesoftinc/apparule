@@ -1,6 +1,6 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -31,12 +31,9 @@ void main() {
     ) async {
       await tester.pumpApp(
         AppTabs(
-          first: const AppTabItem.icon(
-            LucideIcons.grid3X3,
-            semanticLabel: 'Posts',
-          ),
+          first: const AppTabItem.icon(AppIcons.grid, semanticLabel: 'Posts'),
           second: const AppTabItem.icon(
-            LucideIcons.bookmark,
+            AppIcons.bookmark,
             semanticLabel: 'Saved looks',
           ),
           active: AppTabsActive.second,
@@ -44,8 +41,8 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(LucideIcons.grid3X3), findsOneWidget);
-      expect(find.byIcon(LucideIcons.bookmark), findsOneWidget);
+      expect(find.byIcon(AppIcons.grid), findsOneWidget);
+      expect(find.byIcon(AppIcons.bookmark), findsOneWidget);
       expect(find.bySemanticsLabel('Posts'), findsOneWidget);
       expect(find.bySemanticsLabel('Saved looks'), findsOneWidget);
     });

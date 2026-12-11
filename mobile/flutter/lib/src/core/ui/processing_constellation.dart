@@ -4,7 +4,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `ProcessingConstellation` set's `state` axis (64:748).
@@ -48,12 +48,12 @@ class ProcessingConstellation extends StatelessWidget {
         context.l10n.captureProcessingTitle,
       ),
       ProcessingState.success => (
-        LucideIcons.check,
+        AppIcons.check,
         colors.success,
         context.l10n.measureStatusDone,
       ),
       ProcessingState.failed => (
-        LucideIcons.x,
+        AppIcons.close,
         colors.error,
         context.l10n.measureStatusFailed,
       ),

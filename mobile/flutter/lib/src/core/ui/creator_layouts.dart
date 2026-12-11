@@ -8,7 +8,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A creation form for medium and expanded windows (C84): the thing being
@@ -400,7 +399,7 @@ class DesignerGatePage extends StatelessWidget {
     required this.actionLabel,
     required this.onAction,
     required this.onClose,
-    this.icon = LucideIcons.lock,
+    this.icon = AppIcons.lock,
     super.key,
   });
 

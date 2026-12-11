@@ -17,15 +17,18 @@ import 'package:material_ui/material_ui.dart';
 /// Messages, Orders and Notifications are not tabs: Messages and
 /// Notifications open from the top of Home, Orders from You.
 enum AppTab {
-  home(AppIcons.home),
-  discover(AppIcons.discover),
-  measure(AppIcons.ruler),
-  reels(AppIcons.reels),
-  you(AppIcons.user);
+  home(AppIcons.home, AppIcons.homeFilled),
+  discover(AppIcons.discover, AppIcons.discoverFilled),
+  measure(AppIcons.ruler, AppIcons.rulerFilled),
+  reels(AppIcons.reels, AppIcons.reelsFilled),
+  you(AppIcons.user, AppIcons.userFilled);
 
-  const AppTab(this.icon);
+  const AppTab(this.icon, this.iconFilled);
 
   final IconData icon;
+
+  /// The glyph drawn while the tab is active.
+  final IconData iconFilled;
 
   /// The accessible name; the bar draws icons only.
   String label(AppLocalizations l10n) => switch (this) {
@@ -256,7 +259,7 @@ class _TabItem extends StatelessWidget {
               image: bar.youImage,
             ),
           )
-        : Icon(tab.icon, size: 24, color: ink);
+        : Icon(active ? tab.iconFilled : tab.icon, size: 24, color: ink);
     return Semantics(
       label: tab.label(context.l10n),
       selected: active,

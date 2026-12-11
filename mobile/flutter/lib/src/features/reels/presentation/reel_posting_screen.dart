@@ -4,6 +4,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/posting_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
@@ -15,7 +16,6 @@ import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Reel posting screen (Figma `Reel Creator · Posting`): the poster, a
@@ -121,7 +121,7 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
     if (post.phase == ReelPostPhase.gone) {
       final gone = StateMessage(
         kind: StateMessageKind.empty,
-        icon: LucideIcons.lock,
+        icon: AppIcons.lock,
         title: l10n.reelDesignersOnlyTitle,
         body: l10n.reelPostingGoneBody,
         actionLabel: l10n.storyBackHome,

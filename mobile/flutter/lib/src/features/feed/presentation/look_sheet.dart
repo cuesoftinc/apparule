@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -27,7 +28,6 @@ import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The look behind a post: its title where the caller has none, and whether
@@ -127,7 +127,7 @@ class _LookSheetState extends ConsumerState<LookSheet> {
         ),
         AsyncError() => StateMessage(
           kind: StateMessageKind.error,
-          icon: LucideIcons.circleAlert,
+          icon: AppIcons.alertCircle,
           title: l10n.lookSheetErrorTitle,
           body: l10n.reelsErrorBody,
           actionLabel: l10n.homeTryAgain,
@@ -283,7 +283,7 @@ class _LookSheetState extends ConsumerState<LookSheet> {
         const SizedBox(height: AppSpaceTokens.s12),
         Button(
           label: l10n.lookSheetMessageDesigner,
-          icon: LucideIcons.send,
+          icon: AppIcons.messages,
           kind: ButtonKind.ghost,
           expand: true,
           onPressed: () => _message(post.designer.username),

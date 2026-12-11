@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/action_row.dart' show LucideHeart;
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -79,12 +78,11 @@ class MediaAction extends StatelessWidget {
     // 24 px glyph box, so they draw at 19 px; Rail keeps the full 24.
     final art = rail ? 24.0 : 19.0;
     final glyph = switch (kind) {
-      MediaActionKind.like when active => LucideHeart(
-        color: glyphColor,
-        filled: true,
+      MediaActionKind.like => Icon(
+        active ? AppIcons.heartFilled : AppIcons.heart,
         size: art,
+        color: glyphColor,
       ),
-      MediaActionKind.like => LucideHeart(color: glyphColor, size: art),
       MediaActionKind.save => SvgPicture.string(
         _glyph(_hangerPath, glyphColor, filled: active),
         width: 24,
