@@ -1,16 +1,12 @@
-// P9 Get the App (spec C85 §2 P9): at 1440, Light,
-// in the edition the server was built for, the section is the
-// tint band; it reads header, badges, devices from the top, the lead at most
-// 640 wide, the badges centred one lead gap (32, 32, 24) under the lead and
-// the devices one header gap (64, 48, 40) under the badges; the iPhone is
-// first and the Android second, each at the pair size (300, 280, 260),
-// equal and on one top (±0.5), the band's device gap apart, with no
-// rotation, scale or skew up to the section; from 744 the pair is centred
-// in the content, and under 744 it is a snap row whose first device rests on
-// the margin, with Page Dots that follow the row (the arrow key moves to the
-// Android and the second dot lights), hidden from 744. Each device shows its
-// clip on its screen, and the lead's last line holds at least three words.
-// Each rule counts what it read and fails at 0.
+// P9 Get the App (spec C85 §2 P9): at 1440, Light, in the edition the server
+// was built for, the section is the tint band; it reads header, badges,
+// devices from the top, the lead at most 640 wide, the badges centred 32
+// under the lead and the devices 64 under the badges; the iPhone is first and
+// the Android second, each at 300, equal and on one top (±0.5), 48 apart,
+// with no rotation, scale or skew up to the section; the pair is centred in
+// the content and no Page Dots show. Each device shows its clip on its
+// screen, and the lead's last line holds at least three words. Each rule
+// counts what it read and fails at 0.
 import { expect, test } from "@playwright/test";
 import { EDITION, VIEWS, newView, openLanding } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
@@ -18,11 +14,7 @@ import { noWebGL } from "./slideshow-helpers";
 const width = 1440;
 const theme = "light";
 
-function bandValues(width: number) {
-  if (width < 744) return { leadGap: 24, headerGap: 40, gap: 16, pair: 260 };
-  if (width < 1180) return { leadGap: 32, headerGap: 48, gap: 40, pair: 280 };
-  return { leadGap: 32, headerGap: 64, gap: 48, pair: 300 };
-}
+const BAND = { leadGap: 32, headerGap: 64, gap: 48, pair: 300 };
 
 /** In the page: every P9 rule, with what each read. */
 function measure(args: {
@@ -30,7 +22,6 @@ function measure(args: {
   headerGap: number;
   gap: number;
   pair: number;
-  phone: boolean;
 }) {
   const counts: Record<string, number> = {
     band: 0,
@@ -41,7 +32,6 @@ function measure(args: {
     gap: 0,
     calm: 0,
     centred: 0,
-    snap: 0,
     dots: 0,
     screens: 0,
     lines: 0,
@@ -159,42 +149,16 @@ function measure(args: {
   if (!row || !container) return { counts, out: [...out, "row missing"] };
   const pad = parseFloat(getComputedStyle(container).paddingLeft);
   const c = container.getBoundingClientRect();
-  if (!args.phone) {
-    // the pair fits and is centred on the content
-    counts.centred += 1;
-    if (row.dataset.snapRow !== "fits")
-      out.push("the device row scrolls from 744");
-    const mid = (boxes[0].left + boxes[boxes.length - 1].right) / 2;
-    if (!near(mid, (c.left + pad + c.right - pad) / 2, 0.5))
-      out.push(
-        `the pair is off the content centre by ${f(mid - (c.left + c.right) / 2)}`,
-      );
-    counts.dots += 1;
-    if (dots && dots.getClientRects().length > 0)
-      out.push("Page Dots show from 744");
-  } else {
-    // a snap row: the first device on the margin, the second peeking
-    counts.snap += 1;
-    if (row.dataset.snapRow !== "scrolls")
-      out.push("the device row does not scroll under 744");
-    if (!near(boxes[0].left, c.left + pad, 0.5))
-      out.push(
-        `the first device starts at ${f(boxes[0].left)}, not the margin ${f(c.left + pad)}`,
-      );
-    if (!(boxes[1].left < window.innerWidth))
-      out.push("the second device does not peek");
-    counts.dots += 1;
-    const lit = dots?.querySelectorAll('[data-page-dot="on"]').length ?? 0;
-    const all = dots?.querySelectorAll("[data-page-dot]").length ?? 0;
-    if (!dots || dots.getClientRects().length === 0)
-      out.push("no Page Dots under the snap row");
-    else if (all !== devices.length || lit !== 1)
-      out.push(`${all} Page Dots with ${lit} lit, not ${devices.length} and 1`);
-    else if (dots.dataset.pageDots !== "1")
-      out.push(`Page Dots start on ${dots.dataset.pageDots}, not 1`);
-    else if (dots.getBoundingClientRect().top < boxes[0].bottom)
-      out.push("Page Dots overlap the devices");
-  }
+  // the pair fits and is centred on the content
+  counts.centred += 1;
+  if (row.dataset.snapRow !== "fits") out.push("the device row scrolls");
+  const mid = (boxes[0].left + boxes[boxes.length - 1].right) / 2;
+  if (!near(mid, (c.left + pad + c.right - pad) / 2, 0.5))
+    out.push(
+      `the pair is off the content centre by ${f(mid - (c.left + c.right) / 2)}`,
+    );
+  counts.dots += 1;
+  if (dots && dots.getClientRects().length > 0) out.push("Page Dots show");
 
   // each device shows its clip on its screen: a picture, a still or a poster
   for (const [i, device] of devices.entries()) {
@@ -243,36 +207,14 @@ test(`P9 ${EDITION} ${VIEWS[width].name} ${theme}: Get the App reads header, bad
   await noWebGL(page);
   await openLanding(page);
   await page.locator("#get-the-app").scrollIntoViewIfNeeded();
-  const phone = width < 744;
-  const result = await page.evaluate(measure, {
-    ...bandValues(width),
-    phone,
-  });
+  const result = await page.evaluate(measure, BAND);
   const empty = Object.entries(result.counts)
-    .filter(
-      ([rule, n]) =>
-        n === 0 && !(phone ? ["centred"] : ["snap"]).includes(rule),
-    )
+    .filter(([, n]) => n === 0)
     .map(([rule]) => `p9.${rule} read 0 items`);
   console.info(
     `P9 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
   );
   expect([...empty, ...result.out]).toEqual([]);
 
-  if (phone) {
-    // the arrow key moves the row one device and the second dot lights
-    const row = page.locator("#get-the-app [data-snap-row]");
-    await row.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.locator("#get-the-app [data-page-dots]")).toHaveAttribute(
-      "data-page-dots",
-      "2",
-    );
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.locator("#get-the-app [data-page-dots]")).toHaveAttribute(
-      "data-page-dots",
-      "1",
-    );
-  }
   await context.close();
 });

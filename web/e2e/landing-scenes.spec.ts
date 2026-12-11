@@ -1,16 +1,14 @@
 // See It First stages (Figma "Stage · …" frames, C85 P5a, §1.8). At 1440,
-// Light, in the edition the server was built
-// for, every scene stage is the site's own card (the raised fill, the hairline
-// border and the card radius, nothing on the track, the stage or the slot's
-// holder) holding a rounded picture slot (16 px, the page ground inside) and
-// the text; its track is the stage plus 70svh of scrub, and the slot keeps
-// its band's poster shape at its spec size (58% of the card's inside from
-// 1180, half of it from 744, the full inside on phones), centred in the card
-// and in the stage from 744. The section lead sits one header gap above the
-// first card and the cards one block gap apart. The text is centred on the
-// slot within 8 px and fills at least 30% of its height from 744 up, starts
-// below it on phones, and no title or sentence ends on one word. At
-// non-design viewports the slot keeps its poster's shape too.
+// Light, in the edition the server was built for, every scene stage is the
+// site's own card (the raised fill, the hairline border and the card radius,
+// nothing on the track, the stage or the slot's holder) holding a rounded
+// picture slot (16 px, the page ground inside) and the text; its track is the
+// stage plus 70svh of scrub, and the slot keeps its poster shape at its spec
+// size (58% of the card's inside), centred in the card and in the stage. The
+// section lead sits one header gap above the first card and the cards one
+// block gap apart. The text is centred on the slot within 8 px and fills at
+// least 30% of its height, and no title or sentence ends on one word. At a
+// 1280 laptop the slot keeps its poster's shape too.
 // With WebGL (the headless software renderer): each scene clears to the page
 // ground; a poster never changes while its stage is within a viewport of the
 // screen; the finished poster frames the figure as the live canvas does; and
@@ -38,8 +36,10 @@ const SCENE_IDS = ["garment", "body"] as const;
 /** The scenes drawn on a canvas. */
 const CANVAS_IDS = SCENE_IDS;
 
-/** The band's canvas shape: the poster's width over its height (§1.8, A3). */
-const ASPECT = { phone: 722 / 902, tablet: 928 / 1160, desktop: 1380 / 1480 };
+/** The canvas shape: the poster's width over its height (§1.8, A3). */
+const ASPECT = 1380 / 1480;
+/** The nav's height. */
+const NAV = 64;
 
 interface StageRead {
   id: string;
@@ -197,41 +197,19 @@ function readStages(): StageRead[] {
 
 /** The spec's slot at a viewport: its holder, its shape, and its size there (P5, §1.8). */
 function canvasSpec(width: number, height: number, flip: boolean) {
-  const nav = width < 744 ? 56 : 64;
-  const stage = height - nav;
-  const desktop = width >= 1180;
-  const margin = desktop
-    ? Math.max(40, (width - 1200) / 2)
-    : width < 744
-      ? 16
-      : 40;
+  const stage = height - NAV;
+  const margin = Math.max(40, (width - 1200) / 2);
   const cardLeft = margin;
-  const cardW = desktop ? Math.min(1200, width - 80) : width - 2 * margin;
-  const pad = width < 744 ? 16 : 24;
+  const cardW = Math.min(1200, width - 80);
+  const pad = 24;
   const inside = cardW - 2 * pad - 2;
-  if (width < 744) {
-    const hmax = Math.min(451, Math.max(240, stage - 312));
-    const aspect = ASPECT.phone;
-    const w = Math.min(inside, hmax * aspect);
-    return {
-      band: "phone" as const,
-      cardLeft,
-      cardW,
-      left: cardLeft + 1 + pad + (inside - w) / 2,
-      width: w,
-      height: w / aspect,
-    };
-  }
-  const aspect = desktop ? ASPECT.desktop : ASPECT.tablet;
-  const frac = desktop ? 0.58 : 0.5;
-  const w = Math.min(inside * frac, (stage - 74) * aspect);
+  const w = Math.min(inside * 0.58, (stage - 74) * ASPECT);
   return {
-    band: desktop ? ("desktop" as const) : ("tablet" as const),
     cardLeft,
     cardW,
     left: flip ? cardLeft + cardW - 1 - pad - w : cardLeft + 1 + pad,
     width: w,
-    height: w / aspect,
+    height: w / ASPECT,
   };
 }
 
@@ -314,7 +292,6 @@ test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages as the site'
     gaps: 0,
   };
   const svh = view.height / 100;
-  const nav = width < 744 ? 56 : 64;
   const reads: StageRead[] = [];
   for (const [index, id] of SCENE_IDS.entries()) {
     // pin the stage, wait for its poster, then read it
@@ -345,20 +322,17 @@ test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages as the site'
       out.push(
         `scene-${id}: track ${s.track.height.toFixed(1)} px, not ${track.toFixed(1)}`,
       );
-    // the stage is the card's height, and pins under the nav: centred in the screen from 744, 12 px under the nav on phones
+    // the stage is the card's height, and pins under the nav, centred in the screen
     if (Math.abs(s.stage.height - (s.card.bottom - s.card.top)) > 1)
       out.push(
         `scene-${id}: stage ${s.stage.height.toFixed(1)} tall, its card ${(s.card.bottom - s.card.top).toFixed(1)}`,
       );
-    const pin =
-      width < 744
-        ? nav + 12
-        : nav + Math.max(12, (view.height - nav - s.stage.height) / 2);
+    const pin = NAV + Math.max(12, (view.height - NAV - s.stage.height) / 2);
     if (Math.abs(s.stage.stickyTop - pin) > 1)
       out.push(
         `scene-${id}: stage pins at ${s.stage.stickyTop}, not ${pin.toFixed(1)}`,
       );
-    // the canvas box at its spec size, centred in its span and, from 744, in the stage
+    // the canvas box at its spec size, centred in its span and in the stage
     counts.sizes += 1;
     const spec = canvasSpec(width, view.height, index === 1);
     const cw = s.canvas.right - s.canvas.left;
@@ -386,36 +360,30 @@ test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages as the site'
         out.push(
           `scene-${id}: canvas shape ${shape.toFixed(4)}, its poster ${s.poster.natural.toFixed(4)}`,
         );
-      const posterShape = ASPECT[spec.band];
-      if (Math.abs(s.poster.natural - posterShape) > 0.005)
+      if (Math.abs(s.poster.natural - ASPECT) > 0.005)
         out.push(
-          `scene-${id}: the ${spec.band} poster is ${s.poster.natural.toFixed(4)}, not ${posterShape.toFixed(4)}`,
+          `scene-${id}: the poster is ${s.poster.natural.toFixed(4)}, not ${ASPECT.toFixed(4)}`,
         );
     } else out.push(`scene-${id}: no poster shows`);
     const canvasMid = (s.canvas.top + s.canvas.bottom) / 2;
     const textMid = (s.text.top + s.text.bottom) / 2;
     counts.texts += 1;
-    if (width >= 744) {
-      const stageMid = s.stage.top + s.stage.height / 2;
-      if (Math.abs(canvasMid - stageMid) > 1)
-        out.push(
-          `scene-${id}: canvas centre ${canvasMid.toFixed(1)}, stage centre ${stageMid.toFixed(1)}`,
-        );
-      if (Math.abs(textMid - canvasMid) > 8)
-        out.push(
-          `scene-${id}: text centre ${textMid.toFixed(1)} is ${Math.abs(textMid - canvasMid).toFixed(1)} px off the canvas centre`,
-        );
-      const share = (s.text.bottom - s.text.top) / ch;
-      const key = `scenes.text-share.${width}.scene-${id}`;
-      if (share >= 0.3 && pending(key))
-        out.push(`${key} passes: delete its PENDING line`);
-      if (share < 0.3 && !pending(key))
-        out.push(
-          `scene-${id}: text is ${(share * 100).toFixed(0)}% of the canvas height, under 30%`,
-        );
-    } else if (s.text.top < s.canvas.bottom + 19)
+    const stageMid = s.stage.top + s.stage.height / 2;
+    if (Math.abs(canvasMid - stageMid) > 1)
       out.push(
-        `scene-${id}: text top ${s.text.top.toFixed(1)} is not 20 below the canvas bottom ${s.canvas.bottom.toFixed(1)}`,
+        `scene-${id}: canvas centre ${canvasMid.toFixed(1)}, stage centre ${stageMid.toFixed(1)}`,
+      );
+    if (Math.abs(textMid - canvasMid) > 8)
+      out.push(
+        `scene-${id}: text centre ${textMid.toFixed(1)} is ${Math.abs(textMid - canvasMid).toFixed(1)} px off the canvas centre`,
+      );
+    const share = (s.text.bottom - s.text.top) / ch;
+    const key = `scenes.text-share.${width}.scene-${id}`;
+    if (share >= 0.3 && pending(key))
+      out.push(`${key} passes: delete its PENDING line`);
+    if (share < 0.3 && !pending(key))
+      out.push(
+        `scene-${id}: text is ${(share * 100).toFixed(0)}% of the canvas height, under 30%`,
       );
     // no title or sentence leaves one word on its last line (a title of
     // three words or fewer may break two and one)
@@ -449,8 +417,6 @@ test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages as the site'
         s.stage.height +
         inStage +
         (s.card.bottom - s.card.top),
-      textBottom:
-        top + s.track.height - s.stage.height + (s.card.bottom - s.stage.top),
     };
   });
   if (doc.length === SCENE_IDS.length && doc.length > 1) {
@@ -462,14 +428,8 @@ test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages as the site'
       );
     for (let i = 1; i < doc.length; i += 1) {
       counts.gaps += 1;
-      // on phones the text under the canvas comes first
-      const above = width < 744 ? doc[i - 1].textBottom : doc[i - 1].last;
-      const gap = doc[i].first - above;
-      const ok =
-        width < 744
-          ? gap >= rhythm.blockGap - 1 && gap <= rhythm.blockGap + 120
-          : Math.abs(gap - rhythm.blockGap) <= 1;
-      if (!ok)
+      const gap = doc[i].first - doc[i - 1].last;
+      if (Math.abs(gap - rhythm.blockGap) > 1)
         out.push(
           `scene ${i + 1}'s card is ${gap.toFixed(1)} under scene ${i}, not the block gap ${rhythm.blockGap}`,
         );

@@ -22,11 +22,9 @@ import { takeMockStore } from "./store-lock";
 const width = 1440;
 const RAIL = 72;
 const MAX = 1200;
-const margin = (width: number) =>
-  width >= 1280 ? 48 : width >= 1024 ? 40 : 32;
+const MARGIN = 48;
 /** The content column the scaffold promises beside the rail. */
-const columnWidth = (width: number) =>
-  Math.min(MAX, width - RAIL - 2 * margin(width));
+const columnWidth = (width: number) => Math.min(MAX, width - RAIL - 2 * MARGIN);
 
 /**
  * no-access: the signed-in persona cannot use the page; state: the page draws
@@ -47,17 +45,9 @@ interface PageSpec {
   actor?: string;
   /** Opened from another page, not the rail: it leads with a back arrow. */
   drillIn?: boolean;
-  /**
-   * A Settings pane: under this width the pane is the page, opened from the
-   * Settings list (a drill-in titled by its pane header); from it the pane
-   * sits beside the list under the page's Settings title.
-   */
-  paneBelow?: number;
 }
 
 const DESIGNER = "amara.designs";
-/** Settings shows the list beside the chosen pane from 880 (SettingsFrame). */
-const PANE_BELOW = 880;
 /** The designer persona of the creator pages (Create, Go Live, New Event). */
 const CREATOR = "tunde.o";
 const AD = "/dashboard/ads/camp-ankara-suit";
@@ -160,60 +150,49 @@ const PAGES: PageSpec[] = [
   {
     route: "/dashboard/settings/profile",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/settings/notifications",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/settings/account/delete",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/settings/account",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/settings/privacy",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/settings/location",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/settings/appearance",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/settings/designer",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/settings/payout",
     states: ["default"],
-    paneBelow: PANE_BELOW,
   },
-  { route: "/dashboard/earnings", states: ["default"], paneBelow: PANE_BELOW },
+  { route: "/dashboard/earnings", states: ["default"] },
   {
     route: "/dashboard/settings/payout",
     states: ["default"],
     actor: "amara.designs",
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/earnings",
     states: ["default"],
     actor: "amara.designs",
-    paneBelow: PANE_BELOW,
   },
   {
     route: "/dashboard/admin/moderation",
@@ -335,13 +314,10 @@ const read = (page: Page) =>
   page.evaluate((): Reading => {
     const main = document.querySelector("main")!.getBoundingClientRect();
     const column = document.querySelector("[data-page-content]");
-    // The header in view (an item's own route draws its own title row; a
-    // Settings pane that is the page is titled by its pane header).
-    const inView = (selector: string) =>
-      [...document.querySelectorAll(selector)].find(
-        (el) => el.getBoundingClientRect().height > 1,
-      );
-    const header = inView("[data-page-header]") ?? inView("[data-pane-header]");
+    // The header in view (an item's own route draws its own title row).
+    const header = [...document.querySelectorAll("[data-page-header]")].find(
+      (el) => el.getBoundingClientRect().height > 1,
+    );
     // A drill-in page leads with its back arrow, the left chevron of a link
     // or button in the header at any depth (a header's other icons, Create
     // or More, are not the arrow): the arrow's icon sits at the content edge
@@ -502,8 +478,8 @@ function faults(
         `the title starts ${r.title.left - r.column.left} px off the content edge`,
       );
     }
-    // The arrow leads the title on one row: a phone header (the arrow at
-    // the edge, the title centred) fails.
+    // The arrow leads the title on one row (a header with the arrow at the
+    // edge and the title centred fails).
     const a = r.title.arrow;
     if (a) {
       const after = r.title.h1.left - a.right;
@@ -576,7 +552,6 @@ test.describe(`${width}`, () => {
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
-        const pane = spec.paneBelow !== undefined && width < spec.paneBelow;
         // the default persona's no-access needs the seeded customer: other
         // files make that account a designer, so the store is reseeded
         // and held for this test
@@ -592,13 +567,7 @@ test.describe(`${width}`, () => {
           await holdState(page, spec, state);
           await page.goto(spec.route);
           await expect(
-            page
-              .locator(
-                pane
-                  ? "[data-pane-header] :is(h1, h2)"
-                  : "[data-page-header] h1",
-              )
-              .filter({ visible: true }),
+            page.locator("[data-page-header] h1").filter({ visible: true }),
           ).toBeVisible();
           // the loaded page, not its skeleton
           await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
@@ -613,9 +582,9 @@ test.describe(`${width}`, () => {
           if (state === "error") await expect(retry).toBeVisible();
           if (state === "empty") await expect(retry).toHaveCount(0);
           await page.waitForTimeout(500);
-          expect(
-            faults(width, state, await read(page), spec.drillIn || pane),
-          ).toEqual([]);
+          expect(faults(width, state, await read(page), spec.drillIn)).toEqual(
+            [],
+          );
         } finally {
           release?.();
         }

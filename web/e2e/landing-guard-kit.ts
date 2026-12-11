@@ -63,21 +63,13 @@ export function pendingLine(prefix: string): string {
     : `${prefix}: pending ${left.map(([id, piece]) => `${id} (${piece})`).join(", ")}`;
 }
 
-/** The band of a viewport width (§1.1). */
-export function band(width: number) {
-  if (width < 744) return { cols: 4, gutter: 16, margin: 16 };
-  if (width < 1180) return { cols: 8, gutter: 20, margin: 40 };
+/** The desktop band (§1.1). */
+export function band() {
   return { cols: 12, gutter: 24, margin: 40 };
 }
 
 /** The narrowest a device may be in its band (§1.7). */
-export function deviceMin(
-  size: "single" | "pair",
-  width: number,
-  height: number,
-): number {
-  if (width < 744) return 260;
-  if (width < 1180) return size === "single" ? 300 : 280;
+export function deviceMin(size: "single" | "pair", height: number): number {
   // single: 340, or what the viewport under the 64 px nav holds with the
   // frame's 56 px control row and 16 px above and below (frame 411 by 869)
   return size === "single"
@@ -103,16 +95,13 @@ export const LENGTH_BUDGET = {
   tolerance: 0.05,
 };
 
-/** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh at a viewport width; a scene or show track is its stage (the card's own height) plus 70svh of scrub. */
-export const TRACKS: Record<
-  string,
-  (width: number, events: number) => number | null
-> = {
-  "how-it-works": (w) => (w >= 1180 ? 5 * 55 : w >= 744 ? 5 * 50 : null),
+/** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh; a scene or show track is its stage (the card's own height) plus 70svh of scrub. */
+export const TRACKS: Record<string, (events: number) => number> = {
+  "how-it-works": () => 5 * 55,
   "scene-garment": () => 70,
   "scene-body": () => 70,
   // Fashion Weeks: one pinned stage, 30svh of scroll per show plus 60svh (the stage's own height is in the 60)
-  "fashion-weeks": (_w, events) => events * 30 + 60,
+  "fashion-weeks": (events) => events * 30 + 60,
 };
 
 export async function newView(
