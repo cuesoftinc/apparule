@@ -134,6 +134,52 @@ void main() {
     expect(_headerTop(tester), shown);
   });
 
+  testWidgets('a list that does not pad for the header keeps it docked', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      _screen(
+        ListView.builder(
+          key: _rows,
+          padding: EdgeInsets.zero,
+          itemCount: 60,
+          itemBuilder: (context, i) =>
+              SizedBox(height: 80, child: Text('row $i')),
+        ),
+      ),
+      size: _phone,
+    );
+    await tester.pumpAndSettle();
+    final shown = _headerTop(tester);
+    await _drag(tester, -400);
+    expect(_headerTop(tester), shown);
+    expect(
+      tester.getTopLeft(find.byKey(_rows)).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('Runways')).dy),
+    );
+  });
+
+  testWidgets('a list that fits keeps the header docked', (tester) async {
+    await pumpComponent(
+      tester,
+      _screen(
+        Builder(
+          builder: (context) => ListView(
+            key: _rows,
+            padding: appScrollPadding(context, EdgeInsets.zero),
+            children: const <Widget>[Text('row 0'), Text('row 1')],
+          ),
+        ),
+      ),
+      size: _phone,
+    );
+    await tester.pumpAndSettle();
+    final shown = _headerTop(tester);
+    await _drag(tester, -400);
+    expect(_headerTop(tester), shown);
+  });
+
   testWidgets('hideHeaderOnScroll false keeps the header fixed', (
     tester,
   ) async {

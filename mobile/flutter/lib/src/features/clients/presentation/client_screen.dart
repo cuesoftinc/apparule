@@ -250,6 +250,7 @@ class _ClientBody extends ConsumerWidget {
         child: YouInset(
           partSide: AppSpaceTokens.s20,
           child: MeasurementsView(
+            floatActions: true,
             title: client.name,
             heading: client.name,
             onBack: onBack,
