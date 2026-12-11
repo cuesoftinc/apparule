@@ -17,13 +17,12 @@ void main() {
     DeviceRepositoryFake devices,
   ) => pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
-    overrides: [
-      pushServiceProvider.overrideWithValue(push),
-      deviceRepositoryProvider.overrideWithValue(devices),
-    ],
+    pushService: push,
+    deviceRepository: devices,
   );
 
   testWidgets('sign-in registers this phone and a rotated token follows', (
