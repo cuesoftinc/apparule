@@ -6,6 +6,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 
 const frame = clsx(
   "flex w-full cursor-pointer items-start gap-3 rounded-card border px-4 py-3.5 text-start",
@@ -16,11 +17,14 @@ const frame = clsx(
 export function ChoiceCard({
   title,
   detail,
+  leading,
   selected,
   onSelect,
 }: {
   title: string;
   detail?: string;
+  /** A picture between the ring and the text, such as a body silhouette. */
+  leading?: ReactNode;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -46,6 +50,7 @@ export function ChoiceCard({
       >
         {selected ? <span className="size-2.5 rounded-pill bg-accent" /> : null}
       </span>
+      {leading}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-body font-semibold text-text">{title}</span>
         {detail ? (

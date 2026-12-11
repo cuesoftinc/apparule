@@ -2819,5 +2819,19 @@
   "pickupEmail": "Barua pepe",
   "pickupCompany": "Kampuni",
   "pickupTaxId": "Namba ya Kodi",
-  "pickupOptional": "Si lazima"
+  "pickupOptional": "Si lazima",
+  "bodyChoiceEyebrow": "Mwili wako",
+  "bodyChoiceHeading": "Tukuonyeshe mwili gani?",
+  "bodyChoiceSubtitle": "Mwili wako wa 3D, nywele zake za kawaida na vipimo vyako hufuata chaguo hili. Unaweza kulibadilisha baadaye katika mipangilio.",
+  "bodyChoiceWomen": "Mwanamke",
+  "bodyChoiceWomenDetail": "Mwili wa mwanamke, wenye nywele zinazolingana",
+  "bodyChoiceMen": "Mwanaume",
+  "bodyChoiceMenDetail": "Mwili wa mwanaume, wenye nywele zinazolingana",
+  "bodyChoiceNeutral": "Mwili wa wote",
+  "bodyChoiceNeutralDetail": "Si wa kiume wala wa kike; unaopata ukiruka",
+  "bodyChoiceContinue": "Endelea",
+  "bodyChoiceSkip": "Ruka",
+  "settingsBodyRow": "Mwili",
+  "settingsBodyMeta": "Mwili ambao miundo yako ya 3D inaonyesha",
+  "settingsBodyTitle": "Mwili"
 }

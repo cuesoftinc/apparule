@@ -157,14 +157,6 @@ func LatestPortrait(ctx context.Context, tx pgx.Tx, accountID string) (*TryOnRen
 	return t, err
 }
 
-// SelfTemplate is the measurement template on the caller's own vault profile
-// (women or men); nil before one is chosen.
-func SelfTemplate(ctx context.Context, tx pgx.Tx, accountID string) (*string, error) {
-	var t *string
-	err := tx.QueryRow(ctx, `SELECT measurement_template FROM customer WHERE account_id = $1 AND kind = 'self'`, accountID).Scan(&t)
-	return t, translate(err)
-}
-
 // PostRenderImageKey is the post photo a render takes the garment from: the
 // first picture, or a Reel's poster; "" when the post has neither.
 func PostRenderImageKey(ctx context.Context, tx pgx.Tx, postID string) (string, error) {

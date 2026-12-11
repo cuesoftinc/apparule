@@ -2819,5 +2819,19 @@
   "pickupEmail": "E-mail",
   "pickupCompany": "Société",
   "pickupTaxId": "Numéro fiscal",
-  "pickupOptional": "Facultatif"
+  "pickupOptional": "Facultatif",
+  "bodyChoiceEyebrow": "Votre corps",
+  "bodyChoiceHeading": "Quel corps devons-nous vous montrer ?",
+  "bodyChoiceSubtitle": "Votre corps 3D, sa coiffure par défaut et vos mesures s’y adaptent. Vous pourrez le changer plus tard dans les réglages.",
+  "bodyChoiceWomen": "Femme",
+  "bodyChoiceWomenDetail": "Un corps de femme, avec la coiffure assortie",
+  "bodyChoiceMen": "Homme",
+  "bodyChoiceMenDetail": "Un corps d’homme, avec la coiffure assortie",
+  "bodyChoiceNeutral": "Corps unisexe",
+  "bodyChoiceNeutralDetail": "Ni masculin ni féminin ; ce que vous avez si vous passez",
+  "bodyChoiceContinue": "Continuer",
+  "bodyChoiceSkip": "Passer",
+  "settingsBodyRow": "Corps",
+  "settingsBodyMeta": "Le corps que montrent vos modèles 3D",
+  "settingsBodyTitle": "Corps"
 }

@@ -6324,5 +6324,19 @@
   "pickupEmail": "Email",
   "pickupCompany": "Company",
   "pickupTaxId": "Tax ID",
-  "pickupOptional": "Optional"
+  "pickupOptional": "Optional",
+  "bodyChoiceEyebrow": "Your Body",
+  "bodyChoiceHeading": "Which Body Should We Show You?",
+  "bodyChoiceSubtitle": "Your 3D body, its default hair and your measurement set follow this. You can change it later in Settings.",
+  "bodyChoiceWomen": "Woman",
+  "bodyChoiceWomenDetail": "A woman’s body, with hair to match",
+  "bodyChoiceMen": "Man",
+  "bodyChoiceMenDetail": "A man’s body, with hair to match",
+  "bodyChoiceNeutral": "Unisex Body",
+  "bodyChoiceNeutralDetail": "Not male or female; what you get if you skip",
+  "bodyChoiceContinue": "Continue",
+  "bodyChoiceSkip": "Skip",
+  "settingsBodyRow": "Body",
+  "settingsBodyMeta": "The body your 3D models show",
+  "settingsBodyTitle": "Body"
 }

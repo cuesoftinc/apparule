@@ -12,6 +12,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { markBodyStepPending } from "@/lib/body-step";
 import { useAgeStep } from "@/controllers/use-parent-consent";
 import { ChoiceCard, TickRow } from "./ChoiceCard";
 import { useT } from "@/i18n/I18nProvider";
@@ -26,7 +27,11 @@ export function AgeStep() {
   const [email, setEmail] = useState("");
   const [asked, setAsked] = useState(false);
   const [formatError, setFormatError] = useState<string | null>(null);
-  const step = useAgeStep(() => refreshAccount());
+  const step = useAgeStep(async (answered) => {
+    // An adult account is asked which body to show next (R118).
+    if (answered.age_band === "18_plus") markBodyStepPending(answered.id);
+    await refreshAccount();
+  });
   const emailId = useId();
   const helperId = useId();
   const teen = band === "13_17";

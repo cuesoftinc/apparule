@@ -111,6 +111,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
         ],
         deletionPending: me['deletion_state'] == 'deletion_pending',
         signInMethod: SignInMethod.fromWire(me['sign_in_method']),
+        bodyChoice: BodyChoice.fromWire(me['body_choice']),
       );
       final seeded = _me!;
       final viewer = this.viewer;
@@ -196,6 +197,14 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     await _ensureLoaded();
     maybeFailNext();
     _me = _loadedMe.copyWith(measurementTemplate: template);
+    return _loadedMe;
+  }
+
+  @override
+  Future<Profile> setBodyChoice(BodyChoice choice) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    _me = _loadedMe.copyWith(bodyChoice: choice);
     return _loadedMe;
   }
 

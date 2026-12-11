@@ -863,3 +863,43 @@ func TestALookPictureMadeFromTheBodyIsNotShownOnceTheLookChanged(t *testing.T) {
 		t.Fatalf("photo now: %d %s", r.Status, r.Raw)
 	}
 }
+
+func TestTheBodyChoiceIsWhoTheTryOnPictureIsMadeOn(t *testing.T) {
+	e := renderSetup(t)
+	v := e.viewer
+	e.vaultSession(t, v, "apparule/test/captures/choice-front.jpg")
+	choose := func(choice string) {
+		t.Helper()
+		if r := e.call(t, v, "PATCH", "/api/v1/me", map[string]any{"body_choice": choice}); r.Status != 200 {
+			t.Fatalf("choose %s: %d %s", choice, r.Status, r.Raw)
+		}
+	}
+	sexOfRequest := func(choice string) any {
+		t.Helper()
+		choose(choice)
+		if r := e.render(t, v, nil); r.Status != 202 || r.json(t)["person_kind"] != "body" {
+			t.Fatalf("%s: %d %s", choice, r.Status, r.Raw)
+		}
+		events := e.outbox(t, kafka.EventTryOnRenderRequested)
+		if len(events) != 1 {
+			t.Fatalf("%s requests: %d", choice, len(events))
+		}
+		look, _ := events[0]["look"].(map[string]any)
+		return look["sex"]
+	}
+	// The scan's own template is women; the account's choice is who the picture is made on.
+	if got := sexOfRequest("men"); got != "male" {
+		t.Fatalf("a man's body: %v", got)
+	}
+	if got := sexOfRequest("women"); got != "female" {
+		t.Fatalf("a woman's body: %v", got)
+	}
+	if n := e.scalar(t, `SELECT count(DISTINCT variant_hash) FROM try_on_render WHERE account_id = $1`, v.AccountID); n != 2 {
+		t.Fatalf("pictures: %d, want 2, one per body", n)
+	}
+	// The unisex body has no sex to draw the stand-in with: nobody to draw until a photo is agreed to.
+	choose("neutral")
+	if r := e.render(t, v, nil); r.Status != 409 || r.errCode(t) != "no_person" {
+		t.Fatalf("unisex: %d %s", r.Status, r.Raw)
+	}
+}

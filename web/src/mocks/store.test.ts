@@ -444,6 +444,32 @@ describe("profile", () => {
     ).toBe("ọ̀".repeat(30));
   });
 
+  it("keeps the body choice: read from the template until chosen, validated, starting the measurement set", () => {
+    // kiki's seed has a template and no choice: she reads that body.
+    expect(store.me("kiki.adeyemi").body_choice).toBe("women");
+    const chose = store.updateMe("kiki.adeyemi", { body_choice: "men" });
+    expect(chose.body_choice).toBe("men");
+    // A measurement set already set stays.
+    expect(chose.measurement_template).toBe("women");
+    expect(store.me("kiki.adeyemi").body_choice).toBe("men");
+    expect(() =>
+      store.updateMe("kiki.adeyemi", {
+        body_choice: "other" as unknown as "men",
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: "validation_failed", status: 422 }),
+    );
+    // An account with no template reads the unisex body, and the chosen body starts its set.
+    expect(store.me("maisonbisi").body_choice).toBe("neutral");
+    expect(
+      store.updateMe("maisonbisi", { body_choice: "neutral" })
+        .measurement_template,
+    ).toBeNull();
+    expect(
+      store.updateMe("maisonbisi", { body_choice: "men" }).measurement_template,
+    ).toBe("men");
+  });
+
   it("a rename keeps the caller signed in and moves their profile, posts and followers", () => {
     store.updateMe("amara.designs", { username: "amara.studio" });
     expect(actorUsername(actorRequest("amara.designs"))).toBe("amara.studio");

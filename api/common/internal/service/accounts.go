@@ -164,6 +164,7 @@ type MePatch struct {
 	PrivacyPrefs        *map[string]bool `json:"privacy_prefs"`
 	MeasurementTemplate *string          `json:"measurement_template"`
 	TemplateSet         bool             `json:"-"`
+	BodyChoice          *string          `json:"body_choice"`
 	// AvatarMediaID is an avatar upload of the caller's; AvatarSet with it nil removes the photo.
 	AvatarMediaID *string `json:"avatar_media_id"`
 	AvatarSet     bool    `json:"-"`
@@ -320,6 +321,12 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 				return invalid("measurement_template must be women or men")
 			}
 			patch.MeasurementTemplate = in.MeasurementTemplate
+		}
+		if in.BodyChoice != nil {
+			if !validBodyChoice(*in.BodyChoice) {
+				return invalid("body_choice must be women, men or neutral")
+			}
+			patch.BodyChoice = in.BodyChoice
 		}
 		if err := repository.UpdateAccount(ctx, tx, p.AccountID, patch); err != nil {
 			if errors.Is(err, repository.ErrConflict) {
