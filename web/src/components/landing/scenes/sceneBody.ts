@@ -207,7 +207,7 @@ async function buildPerson(
 
   const levels = torsoLevels(body.band, body.height);
   const ringSpecs = [
-    { y: levels.chest, limit: 0.22 },
+    { y: levels.chest, limit: 0.19 },
     { y: levels.waist, limit: 0.26 },
     { y: levels.hip, limit: 0.28 },
   ];
