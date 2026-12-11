@@ -187,7 +187,7 @@ void main() {
     tester,
   ) async {
     await bootToManualEntry(tester, size: const Size(1366, 1024));
-    // Height and Weight lead, so the first measurement row starts the second run.
+    // Height and Weight lead: the first measurement row starts run two.
     final shoulder = tester.getRect(find.byType(ManualMeasureRow).at(1));
     final bust = tester.getRect(find.byType(ManualMeasureRow).at(2));
     expect(bust.top, closeTo(shoulder.top, 1), reason: 'side by side');
