@@ -172,7 +172,7 @@ export function nameBox(
 
 /** The map's width across the screen through the whole orbit, in world units. */
 function projectedWidth(bounds: Rect, kind: LayoutKind): number {
-  const swing = Math.abs(orbit(0, true, kind).azimuth);
+  const swing = Math.abs(orbit().azimuth);
   return (
     (bounds.maxX - bounds.minX) * Math.cos(swing) +
     (bounds.maxZ - bounds.minZ) * Math.sin(swing)
@@ -1244,22 +1244,16 @@ export function flowPhase(
   );
 }
 
-/** The camera drifts a little as the card scrolls through the screen. Reduced motion holds the middle. */
-export function orbit(
-  progress: number,
-  motion: boolean,
-  kind: LayoutKind = "wide",
-): { azimuth: number; lift: number } {
-  const p = motion ? progress : 0.5;
-  const sweep = kind === "wide" ? 0.14 : 0.06;
-  return { azimuth: (p - 0.5) * sweep, lift: (0.5 - p) * 0.04 };
+/** The camera stays put as the card scrolls: the map is flat to the page and never swings, skews or tilts with the scroll. */
+export function orbit(): { azimuth: number; lift: number } {
+  return { azimuth: 0, lift: 0 };
 }
 
 /** Height in px that frames the whole layout, through the whole orbit, in a card this wide. */
 export function cardHeight(widthPx: number, layout: Layout): number {
   const { minX, maxX, minZ, maxZ } = layout.bounds;
   const el = elevation(layout.kind);
-  const swing = Math.abs(orbit(0, true, layout.kind).azimuth);
+  const swing = Math.abs(orbit().azimuth);
   const spanX = maxX - minX;
   const spanZ = maxZ - minZ;
   const projW = spanX * Math.cos(swing) + spanZ * Math.sin(swing);
