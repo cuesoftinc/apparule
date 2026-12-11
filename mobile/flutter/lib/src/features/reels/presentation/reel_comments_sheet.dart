@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -102,6 +103,7 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
     required this.now,
     this.platform,
     this.panel = false,
+    this.onClose,
     this.keyboardLift = 0,
     this.onCommented,
     super.key,
@@ -116,8 +118,12 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
   /// Drawn beside the player on an expanded window, not as a sheet.
   final bool panel;
 
-  /// How far the software keyboard covers the panel's foot: the composer
-  /// rides up by it.
+  /// Drawn docked in the player's column on a medium window, with a Close in
+  /// its head, not as a sheet; null otherwise.
+  final VoidCallback? onClose;
+
+  /// How far the software keyboard covers the panel or docked card's foot:
+  /// the composer rides up by it.
   final double keyboardLift;
   final AppPlatform? platform;
 
@@ -202,15 +208,16 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     // From medium windows up the sheet is a centred card with every corner
     // round and no handle, its title on a 38 high head; on an expanded
     // window the panel beside the player.
-    final card = !widget.panel && context.windowClass.hasRail;
-    final headless = widget.panel || card;
+    final docked = widget.onClose != null;
+    final card = !widget.panel && !docked && context.windowClass.hasRail;
+    final headless = widget.panel || docked || card;
     final radius = widget.panel
         ? BorderRadius.circular(32)
-        : card
+        : docked || card
         ? BorderRadius.circular(context.appRadii.xl)
         : BorderRadius.vertical(top: Radius.circular(context.appRadii.xl));
     Widget framed(Widget child) {
-      if (widget.panel) {
+      if (widget.panel || docked) {
         return Padding(
           padding: EdgeInsets.only(bottom: widget.keyboardLift),
           child: child,
@@ -256,7 +263,24 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                   onVerticalDragEnd: card ? _dragEnd : null,
                   child: SizedBox(
                     height: AppLayoutTokens.topBarHeight,
-                    child: Center(child: title),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        title,
+                        if (docked)
+                          Positioned.directional(
+                            textDirection: Directionality.of(context),
+                            end: AppSpaceTokens.s4,
+                            child: AppIconButton(
+                              icon: AppIcons.close,
+                              size: AppIconButtonSize.s,
+                              style: AppIconButtonStyle.bare,
+                              semanticLabel: l10n.storyCloseLabel,
+                              onPressed: widget.onClose,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 )
               else ...<Widget>[
@@ -287,7 +311,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                 child: MediaQuery(
                   // A card and the beside-the-player panel already ride above
                   // the keyboard and stop short of the system inset.
-                  data: card || widget.panel
+                  data: card || docked || widget.panel
                       ? media.copyWith(
                           viewInsets: media.viewInsets.copyWith(bottom: 0),
                           viewPadding: media.viewPadding.copyWith(bottom: 0),
