@@ -42,6 +42,7 @@ import {
   type AccessChoice,
 } from "./LiveAccess";
 import { CameraVideo } from "./LiveRoom";
+import { RunningOrderSheet, entryOfPost } from "./RunningOrderSheet";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 
@@ -186,6 +187,7 @@ function PaneFormSkeleton() {
       <div className="flex min-w-0 flex-col">
         <SkeletonField row="title" className="mt-3 min-[900px]:mt-0" />
         <SkeletonField row="look" className="mt-2" />
+        <SkeletonField row="order" className="mt-2" />
         <SkeletonField row="access" className="mt-2" />
         <SkeletonToggle row="comments" className="mt-4" />
         <p
@@ -219,6 +221,8 @@ export function GoLiveScreen() {
   const [comments, setComments] = useState(true);
   const [missingTitle, setMissingTitle] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [orderIds, setOrderIds] = useState<string[]>([]);
+  const [ordering, setOrdering] = useState(false);
   const [access, setAccess] = useState<AccessChoice>(FREE);
   const [choosingAccess, setChoosingAccess] = useState(false);
 
@@ -263,6 +267,7 @@ export function GoLiveScreen() {
     const stream = await start({
       title,
       lookPostId: lookId,
+      lookPostIds: orderIds,
       allowComments: comments,
       eventId: access.kind === "ticketed" ? access.event.id : null,
       ticketed: access.kind === "ticketed",
@@ -357,6 +362,20 @@ export function GoLiveScreen() {
                   onOpen={() => setPicking(true)}
                 />
               </div>
+              <div data-form-row="order" className="mt-2">
+                <DialogField
+                  label={t("Running Order")}
+                  value={
+                    orderIds.length === 0
+                      ? "None"
+                      : orderIds
+                          .map((oid) => posts.find((p) => p.id === oid))
+                          .map((p) => (p ? lookTitle(p) : ""))
+                          .join(", ")
+                  }
+                  onOpen={() => setOrdering(true)}
+                />
+              </div>
               <div data-form-row="access" className="mt-2">
                 <DialogField
                   label={tNow("Who Can Watch")}
@@ -406,6 +425,21 @@ export function GoLiveScreen() {
           onOpenChange={setChoosingAccess}
           value={access}
           onSelect={setAccess}
+        />
+      ) : null}
+      {ordering ? (
+        <RunningOrderSheet
+          open
+          onOpenChange={setOrdering}
+          initial={orderIds.flatMap((oid) => {
+            const post = posts.find((p) => p.id === oid);
+            return post ? [entryOfPost(post)] : [];
+          })}
+          candidates={posts.map(entryOfPost)}
+          onSave={async (ids) => {
+            setOrderIds(ids);
+            return true;
+          }}
         />
       ) : null}
       <LookDialog

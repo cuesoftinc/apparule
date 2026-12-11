@@ -4167,6 +4167,37 @@
   "@liveHostOnRunway": {
     "placeholders": {"look": {"type": "String"}}
   },
+  "liveHostRunningOrder": "Running Order",
+  "liveHostOrderEmpty": "No looks in the order yet",
+  "liveHostOrderAdd": "Add a Look",
+  "liveHostOrderSave": "Save Order",
+  "liveHostOrderUp": "Move {look} up",
+  "@liveHostOrderUp": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveHostOrderDown": "Move {look} down",
+  "@liveHostOrderDown": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveHostOrderRemove": "Remove {look}",
+  "@liveHostOrderRemove": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveHostOrderInclude": "Add {look}",
+  "@liveHostOrderInclude": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveHostOrderSaved": "Running order saved",
+  "liveHostHideComment": "Hide {name}’s comment",
+  "@liveHostHideComment": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "liveHostMuteViewer": "Mute {name}",
+  "@liveHostMuteViewer": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "liveHostCommentHidden": "Comment hidden",
+  "liveHostViewerMuted": "Viewer muted",
   "liveViewerNotLiveTitle": "{host} is not live yet",
   "@liveViewerNotLiveTitle": {
     "placeholders": {

@@ -10,8 +10,8 @@ import { useLoad } from "./use-load";
 /** How often a room re-reads its running order. */
 export const LOOKS_POLL_MS = 6000;
 
-/** The running order of a stream; a failed read keeps the last one. */
-export function useLiveLooks(id: string, enabled: boolean) {
+/** The running order of a stream, polled; a failed read keeps the last one. */
+function usePolledLooks(id: string, enabled: boolean) {
   const [looks, setLooks] = useState<LiveLook[]>([]);
   useEffect(() => {
     if (!enabled) return;
@@ -28,18 +28,24 @@ export function useLiveLooks(id: string, enabled: boolean) {
       clearInterval(timer);
     };
   }, [id, enabled]);
-  return looks;
+  return { looks, setLooks };
 }
 
-export type RunwayNote = "look" | "clip" | "failed" | null;
+/** The running order of a stream; a failed read keeps the last one. */
+export function useLiveLooks(id: string, enabled: boolean) {
+  return usePolledLooks(id, enabled).looks;
+}
 
-/** The host's two live controls: the next look, and a clip of the last seconds. */
+export type RunwayNote =
+  "look" | "clip" | "order" | "hidden" | "muted" | "failed" | null;
+
+/** The host's live controls: the next look, the running order, and a clip of the last seconds. */
 export function useHostRunway(
   id: string,
   startedAt: string | null,
   enabled = true,
 ) {
-  const looks = useLiveLooks(id, enabled);
+  const { looks, setLooks } = usePolledLooks(id, enabled);
   const [note, setNote] = useState<RunwayNote>(null);
 
   const showNext = useCallback(async () => {
@@ -70,7 +76,59 @@ export function useHostRunway(
     [id, startedAt],
   );
 
-  return { looks, note, showNext, clipLast };
+  /** Sets the running order to these post ids, in this order. */
+  const setOrder = useCallback(
+    async (postIds: string[]) => {
+      try {
+        setLooks(await liveScaleRepo.setLooks(id, postIds));
+        setNote("order");
+        return true;
+      } catch {
+        setNote("failed");
+        return false;
+      }
+    },
+    [id, setLooks],
+  );
+
+  return { looks, note, notify: setNote, showNext, clipLast, setOrder };
+}
+
+/** The host's moderation of the chat: hide a comment, mute a viewer; `notify` shows what happened. */
+export function useHostModeration(
+  id: string,
+  notify: (note: RunwayNote) => void,
+) {
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [muted, setMuted] = useState<ReadonlySet<string>>(new Set());
+
+  const hide = useCallback(
+    async (commentId: string) => {
+      try {
+        await liveScaleRepo.hideComment(id, commentId);
+        setHidden((s) => new Set(s).add(commentId));
+        notify("hidden");
+      } catch {
+        notify("failed");
+      }
+    },
+    [id, notify],
+  );
+
+  const mute = useCallback(
+    async (accountId: string) => {
+      try {
+        await liveScaleRepo.mute(id, accountId);
+        setMuted((s) => new Set(s).add(accountId));
+        notify("muted");
+      } catch {
+        notify("failed");
+      }
+    },
+    [id, notify],
+  );
+
+  return { hidden, muted, hide, mute };
 }
 
 /** The highlights of a show, with posting a ready one as a reel. */
