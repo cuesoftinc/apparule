@@ -14467,5 +14467,82 @@
     "pt": "As tuas medidas só são partilhadas com este estilista, para esta encomenda.",
     "sw": "Vipimo vyako hushirikiwa tu na mbunifu huyu, kwa oda hii.",
     "ar": "لا تُشارك مقاساتك إلا مع هذا المصمم، لهذا الطلب."
+  },
+  "webCameraTurnOnTitle": {
+    "en": "Turn on your camera",
+    "fr": "Activez votre caméra",
+    "pt": "Ativa a tua câmara",
+    "sw": "Washa kamera yako",
+    "ar": "شغّل الكاميرا"
+  },
+  "webCameraTurnOnBody": {
+    "en": "Allow camera and microphone access to take a photo or record a clip, or upload one from your device.",
+    "fr": "Autorisez l’accès à la caméra et au micro pour prendre une photo ou filmer un clip, ou importez-en un depuis votre appareil.",
+    "pt": "Permite o acesso à câmara e ao microfone para tirar uma foto ou gravar um clipe, ou carrega um do teu dispositivo.",
+    "sw": "Ruhusu kamera na maikrofoni ili kupiga picha au kurekodi klipu, au pakia moja kutoka kifaa chako.",
+    "ar": "اسمح بالوصول إلى الكاميرا والميكروفون لالتقاط صورة أو تسجيل مقطع، أو ارفع واحدًا من جهازك."
+  },
+  "webCameraTurnOnAction": {
+    "en": "Turn On Camera",
+    "fr": "Activer la caméra",
+    "pt": "Ativar Câmara",
+    "sw": "Washa Kamera",
+    "ar": "تشغيل الكاميرا"
+  },
+  "webCameraUploadAction": {
+    "en": "Upload From Your Device",
+    "fr": "Importer depuis votre appareil",
+    "pt": "Carregar do Teu Dispositivo",
+    "sw": "Pakia Kutoka Kifaa Chako",
+    "ar": "الرفع من جهازك"
+  },
+  "webCameraBlockedTitle": {
+    "en": "Camera access is blocked",
+    "fr": "L’accès à la caméra est bloqué",
+    "pt": "O acesso à câmara está bloqueado",
+    "sw": "Ufikiaji wa kamera umezuiwa",
+    "ar": "تم حظر الوصول إلى الكاميرا"
+  },
+  "webCameraBlockedBody": {
+    "en": "Click the lock icon in the address bar, allow Camera and Microphone for this site, then try again.",
+    "fr": "Cliquez sur l’icône de cadenas dans la barre d’adresse, autorisez la caméra et le micro pour ce site, puis réessayez.",
+    "pt": "Clica no ícone do cadeado na barra de endereço, permite a câmara e o microfone para este site e tenta novamente.",
+    "sw": "Bofya ikoni ya kufuli kwenye upau wa anwani, ruhusu Kamera na Maikrofoni kwa tovuti hii, kisha jaribu tena.",
+    "ar": "انقر على أيقونة القفل في شريط العنوان، واسمح بالكاميرا والميكروفون لهذا الموقع، ثم حاول مرة أخرى."
+  },
+  "webCameraInsecureTitle": {
+    "en": "The camera needs a secure page",
+    "fr": "La caméra nécessite une page sécurisée",
+    "pt": "A câmara precisa de uma página segura",
+    "sw": "Kamera inahitaji ukurasa salama",
+    "ar": "تحتاج الكاميرا إلى صفحة آمنة"
+  },
+  "webCameraInsecureBody": {
+    "en": "Open this page over https to use the camera, or upload a photo or clip from your device.",
+    "fr": "Ouvrez cette page en https pour utiliser la caméra, ou importez une photo ou un clip depuis votre appareil.",
+    "pt": "Abre esta página por https para usar a câmara, ou carrega uma foto ou um clipe do teu dispositivo.",
+    "sw": "Fungua ukurasa huu kupitia https ili kutumia kamera, au pakia picha au klipu kutoka kifaa chako.",
+    "ar": "افتح هذه الصفحة عبر https لاستخدام الكاميرا، أو ارفع صورة أو مقطعًا من جهازك."
+  },
+  "webCameraNoticeBlocked": {
+    "en": "Camera access is blocked. Click the lock icon in the address bar to allow it.",
+    "fr": "L’accès à la caméra est bloqué. Cliquez sur l’icône de cadenas dans la barre d’adresse pour l’autoriser.",
+    "pt": "O acesso à câmara está bloqueado. Clica no ícone do cadeado na barra de endereço para o permitir.",
+    "sw": "Ufikiaji wa kamera umezuiwa. Bofya ikoni ya kufuli kwenye upau wa anwani ili kuuruhusu.",
+    "ar": "تم حظر الوصول إلى الكاميرا. انقر على أيقونة القفل في شريط العنوان للسماح به."
+  },
+  "webCameraNoticeBusy": {
+    "en": "Couldn’t open the camera. Close other apps that use it.",
+    "fr": "Impossible d’ouvrir la caméra. Fermez les autres applications qui l’utilisent.",
+    "pt": "Não foi possível abrir a câmara. Fecha as outras aplicações que a usam.",
+    "sw": "Imeshindwa kufungua kamera. Funga programu nyingine zinazoitumia.",
+    "ar": "تعذّر فتح الكاميرا. أغلق التطبيقات الأخرى التي تستخدمها."
+  },
+  "webCameraNoticeInsecure": {
+    "en": "The camera needs a secure page. Open this page over https.",
+    "fr": "La caméra nécessite une page sécurisée. Ouvrez cette page en https.",
+    "pt": "A câmara precisa de uma página segura. Abre esta página por https.",
+    "sw": "Kamera inahitaji ukurasa salama. Fungua ukurasa huu kupitia https.",
+    "ar": "تحتاج الكاميرا إلى صفحة آمنة. افتح هذه الصفحة عبر https."
   }
 }

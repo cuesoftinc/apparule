@@ -19,6 +19,7 @@ import { hostingAccess } from "@/controllers/use-events";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
+import { CameraAccessState } from "./CameraAccessState";
 import { CameraScreen } from "./CameraScreen";
 import { CreateMenu, type CreateChoice } from "./CreateMenu";
 import { CreatorDialog } from "./CreatorDialog";
@@ -165,7 +166,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           />
         </CreatorDialog>
       );
-    } else if (camera.status === "denied") {
+    } else if (camera.status !== "starting" && camera.status !== "ready") {
       screen = (
         <CreatorDialog
           open
@@ -175,34 +176,15 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           title={title}
           testId="creator-dialog"
         >
-          <CreatorState
-            kind="camera"
-            state="camera-denied"
-            title={t("Allow camera access")}
-            body={t("Turn on camera and microphone access in Settings.")}
-            actionLabel={t("Open Settings")}
-            onAction={camera.retry}
-          />
-        </CreatorDialog>
-      );
-    } else if (camera.status === "unavailable") {
-      screen = (
-        <CreatorDialog
-          open
-          onOpenChange={(next) => {
-            if (!next) flow.close();
-          }}
-          title={title}
-          testId="creator-dialog"
-        >
-          <CreatorState
-            kind="error"
-            state="camera-error"
-            title={t("Couldn’t open the camera")}
-            body={t("Close other apps that use the camera and try again.")}
-            actionLabel={t("Try Again")}
-            onAction={camera.retry}
-            primary
+          <CameraAccessState
+            status={camera.status}
+            videoAvailable={capabilities.uploads_video}
+            limitNote={flow.limitNote}
+            onRequest={camera.request}
+            onPicked={flow.accept}
+            onPickError={() =>
+              flow.setLimitNote("Couldn’t read that file. Try another.")
+            }
           />
         </CreatorDialog>
       );

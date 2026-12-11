@@ -64,7 +64,9 @@ async function holdWrites(page: Page) {
   });
 }
 
+// The camera opens on a press of Turn On Camera, which asks the browser.
 async function cameraReady(page: Page) {
+  await page.getByRole("button", { name: "Turn On Camera" }).click();
   await expect(page.getByTestId("creator-capture")).toHaveAttribute(
     "data-state-name",
     "ready",
@@ -213,21 +215,44 @@ test("Story creator: capture, edit, post, and the live toast", async ({
   await expect(page.getByTestId("creator-edit")).toBeHidden();
 });
 
-test("Story creator: a closed camera shows the right state with a way forward", async ({
+const CAMERA_BLOCKED = `navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError"));`;
+
+test("Story creator: a blocked camera explains the lock icon and offers an upload", async ({
   page,
 }) => {
-  await signIn(
-    page,
-    DESIGNER,
-    `navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError"));`,
-  );
+  await signIn(page, DESIGNER, CAMERA_BLOCKED);
   await openCreate(page, "Story");
-  await expect(page.getByText("Allow camera access")).toBeVisible();
+  await page.getByRole("button", { name: "Turn On Camera" }).click();
+  await expect(page.getByText("Camera access is blocked")).toBeVisible();
+  await expect(page.getByText(/lock icon in the address bar/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Settings" })).toHaveCount(
+    0,
+  );
   await expect(
-    page.getByRole("button", { name: "Open Settings" }),
+    page.getByRole("button", { name: "Upload From Your Device" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByTestId("creator-dialog")).toBeHidden();
+});
+
+test("Story creator: with no camera a story is made from an upload and appears in the tray", async ({
+  page,
+}) => {
+  await signIn(page, undefined, CAMERA_BLOCKED);
+  const tray = page.getByRole("region", { name: "Stories" });
+  await expect(
+    tray.getByRole("button", { name: "Add to your story" }),
+  ).toBeVisible();
+  await openCreate(page, "Story");
+  await page.getByTestId("creator-gallery-input").setInputFiles({
+    name: "story.jpg",
+    mimeType: "image/jpeg",
+    buffer: TINY_JPEG,
+  });
+  await expect(page.getByTestId("story-card")).toHaveAttribute("data-loaded");
+  await page.getByTestId("story-post").click();
+  await expect(page.getByText("Your story is live")).toBeVisible();
+  await expect(tray.getByRole("button", { name: "Your story" })).toBeVisible();
 });
 
 test("Story creator: a camera that fails offers Try Again", async ({
@@ -239,6 +264,7 @@ test("Story creator: a camera that fails offers Try Again", async ({
     `navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("busy", "NotReadableError"));`,
   );
   await openCreate(page, "Story");
+  await page.getByRole("button", { name: "Turn On Camera" }).click();
   await expect(page.getByText("Couldn’t open the camera")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try Again" })).toBeVisible();
 });

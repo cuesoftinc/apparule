@@ -5098,5 +5098,16 @@
   "webCopyStopSharingBody": "الروابط المرسلة سابقًا إلى {name} لن تعرض قياساته بعد الآن. يمكنك إرسال نسخة جديدة في أي وقت.",
   "webCopyStopSharingFailed": "تعذّر إيقاف المشاركة — حاول مرة أخرى.",
   "webCopySharingStopped": "تم إيقاف المشاركة",
-  "webCopyManualSharedOnly": "لا تُشارك مقاساتك إلا مع هذا المصمم، لهذا الطلب."
+  "webCopyManualSharedOnly": "لا تُشارك مقاساتك إلا مع هذا المصمم، لهذا الطلب.",
+  "webCameraTurnOnTitle": "شغّل الكاميرا",
+  "webCameraTurnOnBody": "اسمح بالوصول إلى الكاميرا والميكروفون لالتقاط صورة أو تسجيل مقطع، أو ارفع واحدًا من جهازك.",
+  "webCameraTurnOnAction": "تشغيل الكاميرا",
+  "webCameraUploadAction": "الرفع من جهازك",
+  "webCameraBlockedTitle": "تم حظر الوصول إلى الكاميرا",
+  "webCameraBlockedBody": "انقر على أيقونة القفل في شريط العنوان، واسمح بالكاميرا والميكروفون لهذا الموقع، ثم حاول مرة أخرى.",
+  "webCameraInsecureTitle": "تحتاج الكاميرا إلى صفحة آمنة",
+  "webCameraInsecureBody": "افتح هذه الصفحة عبر https لاستخدام الكاميرا، أو ارفع صورة أو مقطعًا من جهازك.",
+  "webCameraNoticeBlocked": "تم حظر الوصول إلى الكاميرا. انقر على أيقونة القفل في شريط العنوان للسماح به.",
+  "webCameraNoticeBusy": "تعذّر فتح الكاميرا. أغلق التطبيقات الأخرى التي تستخدمها.",
+  "webCameraNoticeInsecure": "تحتاج الكاميرا إلى صفحة آمنة. افتح هذه الصفحة عبر https."
 }
