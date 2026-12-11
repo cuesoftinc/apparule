@@ -30,6 +30,11 @@ class _Body extends BodyRepositoryFake {
   Future<Body3DModel?> body3d() => read();
 }
 
+class _Building extends BodyBuilding {
+  @override
+  bool build() => true;
+}
+
 Future<void> _pump(
   WidgetTester tester,
   BodyRepository repo, {
@@ -112,6 +117,23 @@ void main() {
     await tester.pump();
     expect(surface.specs.last.angle, BodyViewAngle.front);
     expect(surface.specs.last.resetCount, 1);
+  });
+
+  testWidgets('a body being fitted says so on the stage skeleton', (
+    tester,
+  ) async {
+    final pending = Completer<Body3DModel?>();
+    await tester.pumpApp(
+      const Body3D(),
+      overrides: [
+        bodyRepositoryProvider.overrideWithValue(_Body(() => pending.future)),
+        bodyBuildingProvider.overrideWith(_Building.new),
+      ],
+    );
+    expect(find.byKey(const Key('body3d-loading')), findsOneWidget);
+    expect(find.text('Building your 3D body'), findsOneWidget);
+    pending.complete(null);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('no measurements shows the empty state and its action', (

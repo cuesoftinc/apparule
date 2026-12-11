@@ -75,7 +75,9 @@ export function Body3DSkeleton({
       className={clsx("flex flex-col gap-3", className)}
       data-testid="body3d-loading"
       role="status"
-      aria-label={t(building ? "Building your 3D body" : "Loading your 3D body")}
+      aria-label={t(
+        building ? "Building your 3D body" : "Loading your 3D body",
+      )}
     >
       <div className="relative">
         <Skeleton

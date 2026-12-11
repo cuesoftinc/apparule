@@ -43,6 +43,31 @@ class _StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Answers each ask with the next body, the last one for every ask after.
+class _SequenceAdapter extends _StubAdapter {
+  _SequenceAdapter(this.answers) : super(const <String, dynamic>{});
+
+  final List<Map<String, dynamic>> answers;
+  int asked = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final answer = answers[asked < answers.length ? asked : answers.length - 1];
+    asked++;
+    return ResponseBody.fromString(
+      jsonEncode(answer),
+      200,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+      },
+    );
+  }
+}
+
 class _PathAdapter extends _StubAdapter {
   _PathAdapter(this.byPath) : super(const <String, dynamic>{});
 
@@ -387,6 +412,54 @@ void main() {
       expect(bare.look, BodyLook.neutral);
     },
   );
+
+  group('a body still building', () {
+    const building = <String, dynamic>{'status': 'building', 'key': 'k'};
+    const ready = <String, dynamic>{
+      'status': 'ready',
+      'model_url': 'https://x/b.glb',
+      'key': 'k',
+    };
+
+    test('is asked for again with a growing pause until it is ready', () async {
+      final adapter = _SequenceAdapter(<Map<String, dynamic>>[
+        building,
+        building,
+        ready,
+      ]);
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = adapter;
+      final pauses = <int>[];
+      final states = <bool>[];
+      final model = await BodyRepositoryApi(
+        dio,
+        pause: (attempt) async => pauses.add(attempt),
+        onBuilding: ({required building}) => states.add(building),
+      ).body3d();
+      expect(model!.url, 'https://x/b.glb');
+      expect(pauses, <int>[0, 1]);
+      expect(states.first, isTrue);
+      expect(states.last, isFalse);
+    });
+
+    test('a failed build throws its reason', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = _SequenceAdapter(<Map<String, dynamic>>[
+          building,
+          <String, dynamic>{'status': 'failed', 'reason': 'unavailable'},
+        ]);
+      await expectLater(
+        BodyRepositoryApi(dio, pause: (_) async {}).body3d(),
+        throwsA(
+          isA<BodyBuildFailed>().having(
+            (e) => e.reason,
+            'reason',
+            'unavailable',
+          ),
+        ),
+      );
+    });
+  });
 
   test('a look is saved with only the fields that changed', () async {
     final adapter = _StubAdapter(<String, dynamic>{

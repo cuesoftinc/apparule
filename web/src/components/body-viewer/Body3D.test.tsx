@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 
 const body = vi.hoisted(() => vi.fn());
 const setBodyLook = vi.hoisted(() => vi.fn());
@@ -28,6 +34,7 @@ const LOOK = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  body.mockReset();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -164,13 +171,14 @@ describe("Body3D", () => {
       model_url: "https://signed/body.glb",
     });
     render(<Body3D />);
-    expect(await screen.findByText("Building your 3D body")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Building your 3D body")).toBeInTheDocument();
     expect(body).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(2000);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(body).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(3000);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(body).toHaveBeenCalledTimes(3);
-    expect(await screen.findByTestId("viewer")).toBeInTheDocument();
+    expect(screen.getByTestId("viewer")).toBeInTheDocument();
   });
 
   it("a failed build offers Retry, which reads again", async () => {

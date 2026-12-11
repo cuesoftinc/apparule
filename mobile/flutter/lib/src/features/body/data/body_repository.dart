@@ -31,9 +31,12 @@ class BodyBuildFailed implements Exception {
   String toString() => 'BodyBuildFailed($reason)';
 }
 
-/// 2 s, then 3 s, 4.5 s and on to 15 s between two asks of a body still building.
+/// 2 s, then 3 s, 4.5 s and on to 15 s between two asks of a body that is
+/// still building.
 Future<void> bodyPollPause(int attempt) => Future<void>.delayed(
-  Duration(milliseconds: (2000 * math.pow(1.5, attempt)).clamp(0, 15000).toInt()),
+  Duration(
+    milliseconds: (2000 * math.pow(1.5, attempt)).clamp(0, 15000).toInt(),
+  ),
 );
 
 /// True while the server fits the body: the Your Body stage says so.
@@ -262,7 +265,7 @@ final Provider<BodyRepository> bodyRepositoryProvider =
       if (const String.fromEnvironment('API_URL').isNotEmpty) {
         return BodyRepositoryApi(
           ref.watch(apiClientProvider),
-          onBuilding: ({required bool building}) =>
+          onBuilding: ({required building}) =>
               ref.read(bodyBuildingProvider.notifier).set(building: building),
         );
       }
