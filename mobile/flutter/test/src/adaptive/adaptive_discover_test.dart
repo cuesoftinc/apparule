@@ -73,14 +73,11 @@ Future<void> _open(
 /// landscape height), the page scrolls the tile into view as a person does.
 Future<Finder> _firstTile(WidgetTester tester) async {
   final tiles = find.byType(ReelGridTile);
-  if (tiles.evaluate().isEmpty) {
-    await tester.dragUntilVisible(
-      tiles.first,
-      find.byType(CustomScrollView),
-      const Offset(0, -100),
-    );
+  for (var i = 0; i < 20 && tiles.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -100));
     await tester.pumpAndSettle();
   }
+  expect(tiles, findsWidgets, reason: 'the grid never scrolled into view');
   return tiles.first;
 }
 
