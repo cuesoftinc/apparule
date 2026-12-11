@@ -70,7 +70,7 @@ function Row({
       data-testid="post-comment"
       data-posting={posting || undefined}
       className={clsx(
-        "flex list-none items-start gap-2 py-1 pe-1",
+        "flex list-none items-start gap-2 py-1 pe-2.5",
         reply ? "ps-14" : "ps-3",
         posting && "opacity-50",
       )}
@@ -93,16 +93,16 @@ function Row({
         <div className="flex items-center gap-1.5 text-micro">
           <Link
             href={profile}
-            className="truncate font-display font-bold text-text"
+            className="min-w-0 truncate font-display font-bold text-text"
           >
             {comment.author.username}
           </Link>
           <RoleBadges person={comment.author} />
-          <span className="text-text-2">
+          <span className="shrink-0 whitespace-nowrap text-text-2">
             {posting ? t("Posting…") : formatAgo(comment.created_at)}
           </span>
           {isAuthor ? (
-            <span className="rounded-pill bg-accent-tint px-2 py-0.5 font-semibold text-text">
+            <span className="shrink-0 rounded-pill bg-accent-tint px-2 py-0.5 font-semibold text-text">
               {t("Author")}
             </span>
           ) : null}
