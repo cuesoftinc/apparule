@@ -6,11 +6,11 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/follow_chip.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -78,7 +78,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       });
     }
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.notificationsTitle,
       backLabel: l10n.settingsBack,

@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/creator_layouts.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -346,11 +347,14 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     return screen(
       actions: compact ? <Widget>[note, post] : const <Widget>[],
       SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s8,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s24,
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s24,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

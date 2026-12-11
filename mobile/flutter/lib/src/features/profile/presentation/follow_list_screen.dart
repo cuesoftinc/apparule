@@ -5,8 +5,8 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
@@ -62,7 +62,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     final active = _kind == FollowListKind.followers ? followers : following;
 
     return YouInset(
-      child: AppHeaderPage(
+      child: AppScreen(
         heading: widget.username,
         backLabel: l10n.settingsBack,
         onBack: () {

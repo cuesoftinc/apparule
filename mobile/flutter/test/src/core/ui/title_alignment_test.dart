@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/features/auth/presentation/auth_step_scaffold.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -140,11 +140,11 @@ void main() {
         expect(tester.getSize(find.byType(AppPageLead)).height, lessThan(40));
       });
 
-      testWidgets('header page: title centred, pinned actions end '
-          '${f.ios ? 34 : 24} dp above the bottom edge', (tester) async {
+      testWidgets('header page: title centred, the floating action bar keeps '
+          'its buttons 24 dp in from the edges', (tester) async {
         await pumpComponent(
           tester,
-          AppHeaderPage(
+          AppScreen(
             heading: 'Settings',
             backLabel: 'Back',
             onBack: () {},
@@ -165,9 +165,9 @@ void main() {
         final button = tester.getRect(find.byType(Button));
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
         expect(title.center.dy, closeTo(f.ios ? 22 : 26, _tol));
-        expect(button.bottom, closeTo(f.size.height - (f.ios ? 34 : 24), _tol));
-        expect(button.left, closeTo(16, _tol));
-        expect(button.height, 44);
+        expect(button.bottom, closeTo(f.size.height - 24, _tol));
+        expect(button.left, closeTo(24, _tol));
+        expect(button.height, 48);
       });
 
       testWidgets('sub top bar: title centred, bar is the header height', (

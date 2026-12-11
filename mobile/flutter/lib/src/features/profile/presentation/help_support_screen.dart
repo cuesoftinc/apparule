@@ -2,8 +2,8 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:go_router/go_router.dart';
@@ -23,7 +23,7 @@ class HelpSupportScreen extends StatelessWidget {
     Future<bool> open(String url) =>
         launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.helpTitle,
       backLabel: l10n.settingsBack,
