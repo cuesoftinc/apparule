@@ -83,6 +83,49 @@ function releaseWhen(order: CommissionRequest): string {
   return tNow("14 days after shipping");
 }
 
+/**
+ * One line on what a settlement or a card dispute did to the payment, under the
+ * banner; null when neither touched it.
+ */
+export function settlementNote(
+  order: CommissionRequest,
+  role: OrdersRole,
+): string | null {
+  const payment = order.payment;
+  if (!payment) return null;
+  const customer = order.customer.username;
+  if (payment.chargeback === "open") {
+    return role === "customer"
+      ? tNow(
+          "Your card issuer has an open dispute on this payment. The payout stays frozen until it is settled.",
+        )
+      : tNow(
+          "The customer's card issuer opened a dispute on this payment. The payout is frozen until it is settled.",
+        );
+  }
+  if (payment.chargeback === "lost") {
+    return role === "customer"
+      ? tNow("The card dispute was settled and this payment went back to you.")
+      : tNow(
+          "The card dispute was settled in the customer's favour, so this payment went back to them.",
+        );
+  }
+  if (payment.chargeback === "won") {
+    return tNow("The card dispute was settled and the payment stands.");
+  }
+  const refunded = payment.refunded_cents ?? order.refund_cents ?? 0;
+  if (refunded > 0 && order.status !== "refunded") {
+    const amount = formatMoney(refunded, order.currency);
+    return role === "customer"
+      ? tNow("{amount} of your payment was returned to you.", { amount })
+      : tNow("{amount} of the payment was returned to {customer}.", {
+          amount,
+          customer,
+        });
+  }
+  return null;
+}
+
 /** The customer's banner once the order is 14 days past its due date. */
 function overdueBanner(designer: string): BannerCopy {
   return {
