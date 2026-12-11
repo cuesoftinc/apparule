@@ -1995,15 +1995,6 @@ paths:
         "204": { description: Deleted (also when there are none) }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: "not_found (the id is not a post id)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-  /api/v1/profiles/{username}:
-    get:
-      tags: [social]
-      summary: "A public profile, designer or regular account, with derived counts; a stranger reads a designer's city only and the owner reads the full location"
-      parameters: [{ name: username, in: path, required: true, schema: { type: string } }]
-      responses:
-        "200": { description: "kind designer carries designer and viewer_follows; kind user carries account", content: { application/json: { schema: { $ref: "#/components/schemas/PublicProfile" } } } }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "404": { description: "not_found (a missing, suspended, held or blocked profile)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/profiles/{username}/followers:
     get:
       tags: [social]
@@ -2020,15 +2011,6 @@ paths:
       parameters: [{ name: username, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
       responses:
         "200": { description: Accounts page, content: { application/json: { schema: { $ref: "#/components/schemas/UserSummaryPage" } } } }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "404": { description: "not_found (same rule as GET /profiles/{username})", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-  /api/v1/profiles/{username}/posts:
-    get:
-      tags: [social]
-      summary: "A designer's looks (image posts, not Reels), newest first; hidden and blocked posts are left out; a regular account has none"
-      parameters: [{ name: username, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
-      responses:
-        "200": { description: Posts page (empty items for a regular account), content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { description: "not_found (same rule as GET /profiles/{username})", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/requests/{id}/cancel:
@@ -3240,7 +3222,7 @@ components:
 
     # ── The social set ──
     Money: {"type": "object", "description": "An amount in any currency; the client prints the symbol (£85, ₦45,000, $85).", "required": ["amount_minor", "currency"], "properties": {"amount_minor": {"type": "integer", "minimum": 0, "description": "minor units of the currency (C37)"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217; display shows the symbol, never the code (C60)"}}}
-    AccountRef: {"type": "object", "required": ["id", "username", "display_name"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"]}, "is_designer": {"type": "boolean"}, "verified": {"type": "boolean", "press_verified": {"type": "boolean", "description": "the verified press badge; omitted when false"}, "buyer_verified": {"type": "boolean", "description": "the verified buyer badge; omitted when false"}}}
+    AccountRef: {"type": "object", "required": ["id", "username", "display_name"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"]}, "is_designer": {"type": "boolean"}, "verified": {"type": "boolean"}, "press_verified": {"type": "boolean", "description": "the verified press badge; omitted when false"}, "buyer_verified": {"type": "boolean", "description": "the verified buyer badge; omitted when false"}}}
     Playback: {"type": "object", "description": "A Reel's playback (D68). A post that is not ready is 404 to everyone but its author.", "required": ["state"], "properties": {"state": {"enum": ["processing", "ready", "failed"]}, "manifest_url": {"type": "string", "description": "short-lived signed CDN prefix URL (HLS); absent until ready"}, "poster_url": {"type": "string"}, "error_code": {"enum": ["transcode_failed", "unsupported_codec", "provider_unavailable"]}}}
     Sponsored: {"type": "object", "description": "On a feed card or a story group that is an ad (D77); never sent to a 13_17 or unknown-age account.", "required": ["serve_id", "label", "advertiser", "expires_at"], "properties": {"serve_id": {"type": "string", "description": "single-use, signed; the only handle for events, hide and why (D80)"}, "label": {"const": "Sponsored"}, "advertiser": {"$ref": "#/components/schemas/AccountRef"}, "cta": {"enum": ["view_look", "request_look", "view_profile"]}, "expires_at": {"type": "string", "format": "date-time"}}}
     RepostedBy: {"type": "object", "description": "Following only: one followed name and how many other followed accounts reposted too (C43).", "required": ["account", "others"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "others": {"type": "integer", "minimum": 0}}}
