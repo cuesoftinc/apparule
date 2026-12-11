@@ -56,6 +56,7 @@ skip, without validating, anything that isn't an Apparule event they handle.
 | [media.transcode_result](media.transcode_result.schema.json)           | `cuelabs.results`  | job id                | media → common                 |
 | [live.requested](live.requested.schema.json)                           | `cuelabs.requests` | stream id             | common (outbox) → media        |
 | [live.state](live.state.schema.json)                                   | `cuelabs.results`  | stream id             | media → common                 |
+| [social.post_tag_requested](social.post_tag_requested.schema.json)     | `cuelabs.requests` | post id               | common (outbox) → common       |
 | [ads.spend_batch](ads.spend_batch.schema.json)                         | `cuelabs.requests` | campaign id           | common (counters_flush) → commerce |
 | [ads.campaign_state](ads.campaign_state.schema.json)                   | `cuelabs.results`  | campaign id           | commerce → common              |
 | [ads.refund_requested](ads.refund_requested.schema.json)               | `cuelabs.requests` | campaign id           | common (outbox) → commerce     |
