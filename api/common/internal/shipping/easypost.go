@@ -114,6 +114,17 @@ func (e *EasyPost) call(ctx context.Context, method, path string, in, out any) e
 	return doJSON(ctx, e.client, method, e.cfg.BaseURL+path, e.headers(), in, out)
 }
 
+// callKeyed is a POST that carries an idempotency key, so a repeat of it is answered with the first answer.
+// UNVERIFIED: EasyPost's reference was not read for an Idempotency-Key header; if it ignores it, the lookup
+// before a repeat purchase (FindLabel) is the guard.
+func (e *EasyPost) callKeyed(ctx context.Context, path, key string, in, out any) error {
+	h := e.headers()
+	if key != "" {
+		h["Idempotency-Key"] = key
+	}
+	return doJSON(ctx, e.client, http.MethodPost, e.cfg.BaseURL+path, h, in, out)
+}
+
 // epMoney reads EasyPost's decimal, sent as a string or a number.
 type epMoney float64
 
@@ -389,7 +400,7 @@ func (e *EasyPost) BuyLabel(ctx context.Context, l LabelRequest) (Label, error) 
 	var err error
 	stale := fp != "" && fp != fingerprint(l.Parcel, l.Customs)
 	if !stale {
-		res, err = e.buy(ctx, shipment, rate, l.Rate)
+		res, err = e.buy(ctx, shipment, rate, l.Rate, l.Key)
 	}
 	if stale || (err != nil && gone(err)) {
 		res, err = e.rebuy(ctx, l)
@@ -409,7 +420,7 @@ func (e *EasyPost) BuyLabel(ctx context.Context, l LabelRequest) (Label, error) 
 	return label, nil
 }
 
-func (e *EasyPost) buy(ctx context.Context, shipment, rate string, quoted Rate) (epShipment, error) {
+func (e *EasyPost) buy(ctx context.Context, shipment, rate string, quoted Rate, key string) (epShipment, error) {
 	in := map[string]any{"rate": map[string]string{"id": rate}}
 	if quoted.InsuredCents > 0 {
 		usd, ok := e.insuredUSD(ctx, quoted.InsuredCents, quoted.Currency)
@@ -419,7 +430,7 @@ func (e *EasyPost) buy(ctx context.Context, shipment, rate string, quoted Rate) 
 		in["insurance"] = strconv.FormatFloat(major(usd, "USD"), 'f', 2, 64)
 	}
 	var res epShipment
-	err := e.call(ctx, http.MethodPost, "/shipments/"+url.PathEscape(shipment)+"/buy", in, &res)
+	err := e.callKeyed(ctx, "/shipments/"+url.PathEscape(shipment)+"/buy", keyed(key, "buy:"+shipment), in, &res)
 	if err == nil {
 		return res, nil
 	}
@@ -439,7 +450,7 @@ func (e *EasyPost) rebuy(ctx context.Context, l LabelRequest) (epShipment, error
 	cur := l.Rate.Currency
 	body := e.shipmentBody(l.From, l.To, l.Parcel, l.Customs, l.International, cur, l.ContentsType, l.Incoterm, "Made to measure garment", l.Reference, l.Rate.InsuredCents)
 	var ship epShipment
-	if err := e.call(ctx, http.MethodPost, "/shipments", map[string]any{"shipment": body}, &ship); err != nil {
+	if err := e.callKeyed(ctx, "/shipments", keyed(l.Key, "draft"), map[string]any{"shipment": body}, &ship); err != nil {
 		return epShipment{}, err
 	}
 	fresh := e.rates(ctx, ship, cur, l.Rate.InsuredCents, fingerprint(l.Parcel, l.Customs))
@@ -459,7 +470,12 @@ func (e *EasyPost) rebuy(ctx context.Context, l LabelRequest) (epShipment, error
 		return epShipment{}, ErrRateGone
 	}
 	s, rate, _, _ := splitEPRate(best.ID)
-	return e.buy(ctx, s, rate, *best)
+	if l.Progress != nil {
+		if err := l.Progress(s); err != nil { // kept before the purchase, so a lookup after a crash can find it
+			return epShipment{}, err
+		}
+	}
+	return e.buy(ctx, s, rate, *best, l.Key)
 }
 
 func (e *EasyPost) label(ctx context.Context, s epShipment, quoted Rate) (Label, error) {
@@ -604,4 +620,41 @@ func (e *EasyPost) ParseWebhook(body []byte, signature string) (string, []Event,
 		return "", nil, nil // an event about something else is acknowledged and ignored
 	}
 	return ev.Result.TrackingCode, e.events(ev.Result), nil
+}
+
+// keyed is the idempotency key of one call of a purchase; empty when the purchase has none.
+func keyed(key, call string) string {
+	if key == "" {
+		return ""
+	}
+	return key + ":" + call
+}
+
+// FindLabel reads back a purchase: the draft the rate names and the drafts earlier tries made are read, and one
+// that carries a tracking code and a label was bought. A draft EasyPost no longer has was not bought.
+func (e *EasyPost) FindLabel(ctx context.Context, l LabelRequest) (*Label, error) {
+	var drafts []string
+	if shipment, _, _, ok := splitEPRate(l.Rate.ID); ok {
+		drafts = append(drafts, shipment)
+	}
+	drafts = append(drafts, l.Tried...)
+	for _, id := range drafts {
+		var s epShipment
+		err := e.call(ctx, http.MethodGet, "/shipments/"+url.PathEscape(id), nil, &s)
+		if ae, ok := err.(*apiError); ok && ae.Status == http.StatusNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if s.TrackingCode == "" || (s.PostageLabel.LabelURL == "" && s.PostageLabel.LabelPDFURL == "") {
+			continue
+		}
+		label, err := e.label(ctx, s, l.Rate)
+		if err != nil {
+			return nil, err
+		}
+		return &label, nil
+	}
+	return nil, nil
 }

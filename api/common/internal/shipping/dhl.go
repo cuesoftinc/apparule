@@ -232,10 +232,11 @@ func dhlAddress(a Address) map[string]any {
 	if len(lines) > 1 {
 		addr["addressLine2"] = lines[1]
 	}
-	return map[string]any{
-		"postalAddress":      addr,
-		"contactInformation": map[string]string{"phone": a.Phone, "companyName": a.Name, "fullName": a.Name},
+	contact := map[string]string{"phone": a.Phone, "companyName": a.Name, "fullName": a.Name}
+	if a.Email != "" {
+		contact["email"] = a.Email
 	}
+	return map[string]any{"postalAddress": addr, "contactInformation": contact}
 }
 
 // BuyLabel creates the shipment: the label, the commercial invoice and the

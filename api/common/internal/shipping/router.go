@@ -178,6 +178,30 @@ func (r *Router) BuyLabel(ctx context.Context, l LabelRequest) (Label, error) {
 	return label, nil
 }
 
+// FindLabel asks the adapter that issued the rate whether it bought the label.
+func (r *Router) FindLabel(ctx context.Context, l LabelRequest) (*Label, error) {
+	adapter, id, ok := r.split(l.Rate.ID)
+	if !ok {
+		return nil, fmt.Errorf("%w: no carrier issued rate %q", ErrUnavailable, l.Rate.ID)
+	}
+	l.Rate.ID = id
+	label, err := FindLabelWith(ctx, r.by[adapter], l)
+	if err != nil || label == nil {
+		return nil, err
+	}
+	label.Adapter = adapter
+	if label.Carrier == "" {
+		label.Carrier = adapter
+	}
+	return label, nil
+}
+
+// AdapterOf names the adapter a rate id belongs to.
+func (r *Router) AdapterOf(rateID string) (string, bool) {
+	adapter, _, ok := r.split(rateID)
+	return adapter, ok
+}
+
 // Track reads through the first adapter; use TrackVia where the adapter is known.
 func (r *Router) Track(ctx context.Context, tracking, carrierRef string) ([]Event, error) {
 	return r.TrackVia(ctx, "", tracking, carrierRef)
