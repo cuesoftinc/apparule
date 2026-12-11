@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
@@ -299,9 +300,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             children: <Widget>[
               Padding(
                 padding: EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16 + inset,
+                  AppLayoutTokens.pageMargin + inset,
                   AppSpaceTokens.s8,
-                  AppSpaceTokens.s16 + inset,
+                  AppLayoutTokens.pageMargin + inset,
                   AppSpaceTokens.s4,
                 ),
                 child: SearchField(
@@ -318,9 +319,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               if (showRecent)
                 Padding(
                   padding: EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s16 + inset,
+                    AppLayoutTokens.pageMargin + inset,
                     AppSpaceTokens.s4,
-                    AppSpaceTokens.s16 + inset,
+                    AppLayoutTokens.pageMargin + inset,
                     0,
                   ),
                   child: Semantics(
@@ -443,7 +444,7 @@ class _DiscoverSkeleton extends StatelessWidget {
         SliverPadding(
           padding: EdgeInsets.only(
             top: AppSpaceTokens.s8 + MediaQuery.paddingOf(context).top,
-            bottom: AppSpaceTokens.s12,
+            bottom: AppSpaceTokens.s16,
           ),
           sliver: SliverToBoxAdapter(
             child: SizedBox(
@@ -452,7 +453,7 @@ class _DiscoverSkeleton extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 physics: const NeverScrollableScrollPhysics(),
                 padding: EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16 + inset,
+                  horizontal: AppLayoutTokens.pageMargin + inset,
                 ),
                 children: <Widget>[
                   for (var i = 0; i < (inset > 0 ? AppSpaceTokens.s6 : 3); i++)
@@ -672,7 +673,7 @@ class _Results extends ConsumerWidget {
           head(l10n.discoverLiveTitle),
           SliverPadding(
             padding: EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s16 + _pageInset(context),
+              horizontal: AppLayoutTokens.pageMargin + _pageInset(context),
             ),
             sliver: SliverToBoxAdapter(
               child: Wrap(
@@ -743,7 +744,7 @@ class _Results extends ConsumerWidget {
   static const double _designerMinWidth = 280;
 }
 
-/// The Runways and Events rail: 170 wide 3:4 tiles, 8 px apart, 16 px in.
+/// The Runways and Events rail: 170 wide 3:4 tiles, 12 px apart, 20 px in.
 class _Rail extends StatelessWidget {
   const _Rail({required this.cards});
 
@@ -756,10 +757,10 @@ class _Rail extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16 + _pageInset(context),
+          horizontal: AppLayoutTokens.pageMargin + _pageInset(context),
         ),
         itemCount: cards.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s12),
         itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
       ),
     );

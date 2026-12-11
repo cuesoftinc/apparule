@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -6,7 +7,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// PersonRow — the Figma `Person Row` (527:4010): a 64 px row with a 44 px
+/// PersonRow — the Figma `Person Row` (527:4010): a 72 px row with a 44 px
 /// avatar, the name in the Name style over a Caption line, and a Follow
 /// Chip that reads Follow and turns accent as Following. The row opens the
 /// profile; the chip carries the follow change.
@@ -48,11 +49,13 @@ class PersonRow extends StatelessWidget {
       semanticLabel: meta == null ? name : '$name, $meta',
       excludeSemantics: false,
       dim: false,
-      // 64 high, taller where a larger text size needs it.
+      // 72 high, taller where a larger text size needs it.
       builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
+        constraints: const BoxConstraints(minHeight: 72),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayoutTokens.pageMargin,
+          ),
           child: Row(
             children: <Widget>[
               Avatar(
@@ -63,7 +66,7 @@ class PersonRow extends StatelessWidget {
                     ? AvatarBadge.designerVerified
                     : AvatarBadge.none,
               ),
-              const SizedBox(width: AppSpaceTokens.s12),
+              const SizedBox(width: AppSpaceTokens.s16),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

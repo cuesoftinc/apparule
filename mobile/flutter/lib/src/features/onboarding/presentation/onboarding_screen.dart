@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -105,7 +106,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const BrandMark(size: 32),
             if (!page.isLast)
               SizedBox(
-                height: 44,
+                height: AppLayoutTokens.touchTarget,
                 child: Button(
                   label: l10n.onboardingSkip,
                   kind: ButtonKind.ghost,
@@ -154,14 +155,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+              padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
               child: AppPageDots(page: _index + 1, count: _pages.length),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
+                AppLayoutTokens.pageMargin,
+                AppLayoutTokens.blockGap,
+                AppLayoutTokens.pageMargin,
                 bottom < _actionsBottom ? _actionsBottom : bottom,
               ),
               child: Button(
@@ -182,7 +183,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const double _actionsBottom = 34;
 }
 
-/// The ring-a mark at the left, Skip at the right, in a 44 px row.
+/// The ring-a mark at the left, Skip at the right, in a 56 px row.
 class _TopRow extends StatelessWidget {
   const _TopRow({required this.skip});
 
@@ -191,17 +192,18 @@ class _TopRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 44,
+      height: AppLayoutTokens.topBarHeight,
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
-          start: AppSpaceTokens.s20,
+          start: AppLayoutTokens.pageMargin,
           end: AppSpaceTokens.s12,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             const BrandMark(size: 32),
-            if (skip != null) SizedBox(height: 44, child: skip),
+            if (skip != null)
+              SizedBox(height: AppLayoutTokens.touchTarget, child: skip),
           ],
         ),
       ),
@@ -220,10 +222,10 @@ class _PageBody extends StatefulWidget {
 
   /// The Figma Copy block is 224 px tall; it grows only when large text
   /// needs more room.
-  static const double _minCopy = 224;
+  static const double _minCopy = 256;
 
-  /// Padding inside the Copy block: 20 above, 8 below.
-  static const double _copyPadding = 28;
+  /// Padding inside the Copy block: 28 above, 16 below.
+  static const double _copyPadding = 44;
 
   /// The smallest picture; below it the page scrolls so the copy is never
   /// cut off or covered by the controls.
@@ -271,7 +273,7 @@ class _PageBodyState extends State<_PageBody> {
       builder: (context, constraints) {
         // The copy is estimated at the real width and text scale on the
         // first frame, then read back from its laid-out box.
-        final textWidth = constraints.maxWidth - 2 * AppSpaceTokens.s20;
+        final textWidth = constraints.maxWidth - 2 * AppLayoutTokens.pageMargin;
         double textHeight(String text, TextStyle style) {
           final painter = TextPainter(
             text: TextSpan(text: text, style: style),
@@ -288,7 +290,7 @@ class _PageBodyState extends State<_PageBody> {
             textHeight(copy.eyebrow, eyebrowStyle) +
                 textHeight(copy.title, titleStyle) +
                 textHeight(copy.body, bodyStyle) +
-                2 * AppSpaceTokens.s6;
+                2 * AppSpaceTokens.s8;
         final natural = content.ceilToDouble() + _PageBody._copyPadding;
         final copyHeight = natural < _PageBody._minCopy
             ? _PageBody._minCopy
@@ -325,8 +327,8 @@ class _PageBodyState extends State<_PageBody> {
                         ),
                       if (pill != null)
                         PositionedDirectional(
-                          start: AppSpaceTokens.s16,
-                          bottom: AppSpaceTokens.s16,
+                          start: AppLayoutTokens.pageMargin,
+                          bottom: AppLayoutTokens.pageMargin,
                           child: pill,
                         ),
                     ],
@@ -337,16 +339,16 @@ class _PageBodyState extends State<_PageBody> {
                     minHeight: _PageBody._minCopy,
                   ),
                   padding: const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s20,
-                    AppSpaceTokens.s20,
-                    AppSpaceTokens.s20,
-                    AppSpaceTokens.s8,
+                    AppLayoutTokens.pageMargin,
+                    AppSpaceTokens.s28,
+                    AppLayoutTokens.pageMargin,
+                    AppSpaceTokens.s16,
                   ),
                   child: Column(
                     key: _copyKey,
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpaceTokens.s6,
+                    spacing: AppSpaceTokens.s8,
                     children: <Widget>[
                       Text(copy.eyebrow, style: eyebrowStyle),
                       Semantics(

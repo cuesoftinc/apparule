@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
@@ -86,10 +87,12 @@ class CommentRow extends StatelessWidget {
       onLongPress: onLongPress,
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
-          reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
-          AppSpaceTokens.s4,
-          AppSpaceTokens.s4,
-          AppSpaceTokens.s4,
+          reply
+              ? AppLayoutTokens.pageMargin + 44 + AppSpaceTokens.s12
+              : AppLayoutTokens.pageMargin,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s8,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +105,7 @@ class CommentRow extends StatelessWidget {
               onPressed: onAuthor,
               semanticLabel: profileLabel ?? context.l10n.feedViewProfile(name),
             ),
-            const SizedBox(width: AppSpaceTokens.s8),
+            const SizedBox(width: AppSpaceTokens.s12),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
@@ -110,7 +113,7 @@ class CommentRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     SizedBox(
-                      height: author ? 20 : 16,
+                      height: author ? 24 : 20,
                       child: Row(
                         children: <Widget>[
                           Flexible(
@@ -122,8 +125,8 @@ class CommentRow extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: type.name.copyWith(
                                   color: ink,
-                                  fontSize: 12,
-                                  height: 16 / 12,
+                                  fontSize: 13,
+                                  height: 20 / 13,
                                 ),
                               ),
                             ),
@@ -173,8 +176,8 @@ class CommentRow extends StatelessWidget {
                       semanticLabel: replyLabel ?? context.l10n.commentsReply,
                       builder: (context, state) => Container(
                         constraints: const BoxConstraints(
-                          minWidth: 44,
-                          minHeight: 44,
+                          minWidth: AppLayoutTokens.touchTarget,
+                          minHeight: AppLayoutTokens.touchTarget,
                         ),
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(

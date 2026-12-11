@@ -1,10 +1,11 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppPageLead — the Figma `Page Lead` (734:67266): a 12 px [eyebrow] line
 /// and an optional 14 px [subtitle], both secondary text, under the inline
-/// header. 16 px sides, 4 px above, 12 px below, 60 px tall at least, with or
+/// header. 20 px sides, 8 px above, 20 px below, with or
 /// without the subtitle.
 class AppPageLead extends StatelessWidget {
   const AppPageLead({this.eyebrow, this.subtitle, super.key})
@@ -22,15 +23,15 @@ class AppPageLead extends StatelessWidget {
       constraints: const BoxConstraints(),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s4,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s12,
+          AppLayoutTokens.pageMargin,
+          AppSpaceTokens.s8,
+          AppLayoutTokens.pageMargin,
+          AppLayoutTokens.blockGap,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          spacing: AppSpaceTokens.s4,
+          spacing: AppSpaceTokens.s6,
           children: <Widget>[
             if (eyebrow != null)
               SizedBox(

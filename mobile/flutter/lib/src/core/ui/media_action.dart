@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -132,7 +133,10 @@ class MediaAction extends StatelessWidget {
       builder: (context, state) {
         if (rail) {
           return ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            constraints: const BoxConstraints(
+              minWidth: AppLayoutTokens.touchTarget,
+              minHeight: AppLayoutTokens.touchTarget,
+            ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpaceTokens.s10,
@@ -154,7 +158,10 @@ class MediaAction extends StatelessWidget {
           );
         }
         return ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          constraints: const BoxConstraints(
+            minWidth: AppLayoutTokens.touchTarget,
+            minHeight: AppLayoutTokens.touchTarget,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
             child: Row(

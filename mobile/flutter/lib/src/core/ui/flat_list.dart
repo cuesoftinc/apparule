@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
@@ -5,8 +6,8 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppSectionHead — the Figma `Section Head` (527:3538): a 48 px row with the
-/// Body Strong [title], 16 px sides, centred in its height. With
+/// AppSectionHead — the Figma `Section Head` (527:3538): a 56 px row with the
+/// Body Strong [title], 20 px sides, centred in its height. With
 /// [actionLabel] and [onAction] it ends in the action variant (527:3544):
 /// the Label text then a 16 px chevron, such as See All.
 class AppSectionHead extends StatelessWidget {
@@ -29,12 +30,12 @@ class AppSectionHead extends StatelessWidget {
     return Semantics(
       header: true,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
           padding: EdgeInsetsDirectional.only(
-            start: AppSpaceTokens.s16,
-            end: action ? 0 : AppSpaceTokens.s16,
-            top: action ? 0 : AppSpaceTokens.s8,
+            start: AppLayoutTokens.pageMargin,
+            end: action ? 0 : AppLayoutTokens.pageMargin,
+            top: AppSpaceTokens.s12,
             bottom: action ? 0 : AppSpaceTokens.s8,
           ),
           child: Row(
@@ -55,13 +56,13 @@ class AppSectionHead extends StatelessWidget {
                   dim: false,
                   builder: (context, state) => ConstrainedBox(
                     constraints: const BoxConstraints(
-                      minHeight: 44,
-                      minWidth: 44,
+                      minHeight: AppLayoutTokens.touchTarget,
+                      minWidth: AppLayoutTokens.touchTarget,
                     ),
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(
                         start: AppSpaceTokens.s8,
-                        end: AppSpaceTokens.s16,
+                        end: AppLayoutTokens.pageMargin,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -211,11 +212,11 @@ class AppFlatRow extends StatelessWidget {
     Widget content(Widget? end) => DecoratedBox(
       decoration: BoxDecoration(color: open ? colors.accentTint : null),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
         child: Padding(
-          // A row ending in a 44 px control keeps the 56 px row (6 px sides).
+          // A row ending in a 48 px control keeps the 60 px row.
           padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
+            horizontal: AppLayoutTokens.pageMargin,
             vertical: _kind == _FlatRowKind.trailing
                 ? AppSpaceTokens.s6
                 : AppSpaceTokens.s8,
