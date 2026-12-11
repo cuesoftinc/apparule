@@ -10,14 +10,16 @@ import {
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
-import { useNativeHls } from "@/components/reels/use-media-query";
+import { HlsVideo } from "@/components/media/HlsVideo";
+import { useHlsSupported } from "@/components/media/use-hls";
 import { usePressReplays } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressReplay } from "@/models/entities/trade";
 
 function Player({ replay }: { replay: PressReplay }) {
   const t = useT();
-  const native = useNativeHls();
+  const supported = useHlsSupported();
+  const [failed, setFailed] = useState(false);
   const { manifest_url: manifest, poster_url: poster } = replay.playback;
   if (replay.playback.state !== "ready" || !manifest) {
     return (
@@ -26,7 +28,7 @@ function Player({ replay }: { replay: PressReplay }) {
       </p>
     );
   }
-  if (!native) {
+  if (!supported || failed) {
     return (
       <p className="px-page py-2 text-body text-text-2" role="status">
         {t("webReplayUnsupported")}
@@ -34,9 +36,10 @@ function Player({ replay }: { replay: PressReplay }) {
     );
   }
   return (
-    <video
+    <HlsVideo
       data-testid="replay-video"
-      src={manifest}
+      manifest={manifest}
+      onFail={() => setFailed(true)}
       poster={poster}
       controls
       playsInline

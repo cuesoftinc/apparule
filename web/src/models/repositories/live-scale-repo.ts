@@ -25,6 +25,19 @@ export const liveScaleRepo = {
   showLook: (id: string, lookId: string) =>
     apiFetch<void>(`/v1/live/${id}/looks/${lookId}/show`, { method: "POST" }),
 
+  /** POST /live/{id}/comments/{cid}/hide: the host removes a comment from the room. */
+  hideComment: (id: string, commentId: string) =>
+    apiFetch<void>(`/v1/live/${id}/comments/${commentId}/hide`, {
+      method: "POST",
+    }),
+
+  /** POST /live/{id}/mutes: the viewer can no longer post in this room. */
+  mute: (id: string, accountId: string) =>
+    apiFetch<void>(`/v1/live/${id}/mutes`, {
+      method: "POST",
+      json: { account_id: accountId },
+    }),
+
   /** PATCH /live/{id}/settings */
   settings: (
     id: string,

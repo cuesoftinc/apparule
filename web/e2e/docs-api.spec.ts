@@ -86,7 +86,7 @@ test.describe("API reference — /docs/api", () => {
     // key gesture — dispatch a bare click to walk that exact path (with
     // a toPass retry: a dispatch racing hydration is inert).
     await expect(async () => {
-      await load.dispatchEvent("click");
+      if (await load.isVisible()) await load.dispatchEvent("click");
       await expect(
         page.getByRole("heading", { name: "Apparule API" }),
       ).toBeVisible({ timeout: 2_000 });

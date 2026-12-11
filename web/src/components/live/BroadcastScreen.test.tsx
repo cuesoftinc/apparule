@@ -4,16 +4,33 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
-import { ade, comment, stream } from "./fixtures";
+import { ade, comment, kola, stream } from "./fixtures";
 
 const get = vi.fn();
 const comments = vi.fn();
 const end = vi.fn();
+const hideComment = vi.fn();
+const mute = vi.fn();
+const setLooks = vi.fn();
 vi.mock("@/models/repositories/live-scale-repo", () => ({
   liveScaleRepo: {
     looks: () => Promise.resolve([]),
     showLook: vi.fn(),
     clip: vi.fn(),
+    hideComment: (...a: unknown[]) => hideComment(...a),
+    mute: (...a: unknown[]) => mute(...a),
+    setLooks: (...a: unknown[]) => setLooks(...a),
+  },
+}));
+vi.mock("@/models/repositories/profiles-repo", () => ({
+  profilesRepo: {
+    posts: () =>
+      Promise.resolve({
+        items: [
+          { id: "p1", caption: "Ankara Suit", media: [{ url: "/a.jpg" }] },
+          { id: "p2", caption: "Agbada Set", media: [{ url: "/b.jpg" }] },
+        ],
+      }),
   },
 }));
 vi.mock("@/models/repositories/live-repo", () => ({
@@ -40,6 +57,9 @@ beforeEach(() => {
   end.mockReset().mockResolvedValue(stream({ status: "ended" }));
   push.mockReset();
   replace.mockReset();
+  hideComment.mockReset().mockResolvedValue(undefined);
+  mute.mockReset().mockResolvedValue(undefined);
+  setLooks.mockReset().mockResolvedValue([]);
 });
 
 describe("BroadcastScreen", () => {
@@ -164,5 +184,52 @@ describe("BroadcastScreen", () => {
       within(bar).getByRole("button", { name: "Clip the last 30 seconds" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("runway-note")).toBeInTheDocument();
+  });
+
+  it("hides a comment and mutes its author", async () => {
+    const user = userEvent.setup();
+    comments.mockResolvedValue({
+      items: [comment("c1", ade), comment("c3", kola, "Love the colours")],
+      next_cursor: null,
+    });
+    render(<BroadcastScreen id="live-1" />);
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Hide Kola Studio’s comment",
+      }),
+    );
+    await waitFor(() =>
+      expect(hideComment).toHaveBeenCalledWith("live-1", "c3"),
+    );
+    expect(await screen.findByTestId("runway-note")).toHaveTextContent(
+      "Comment hidden",
+    );
+    await user.click(screen.getByRole("button", { name: "Mute House of Adé" }));
+    await waitFor(() => expect(mute).toHaveBeenCalledWith("live-1", ade.id));
+    expect(await screen.findByTestId("runway-note")).toHaveTextContent(
+      "Viewer muted",
+    );
+  });
+
+  it("sets the running order from the host's looks", async () => {
+    const user = userEvent.setup();
+    render(<BroadcastScreen id="live-1" />);
+    await user.click(
+      await screen.findByRole("button", { name: "Running Order" }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Running Order" });
+    await user.click(
+      await within(sheet).findByRole("button", { name: "Add Agbada Set" }),
+    );
+    await user.click(
+      within(sheet).getByRole("button", { name: "Add Ankara Suit" }),
+    );
+    await user.click(
+      within(sheet).getByRole("button", { name: "Move Ankara Suit up" }),
+    );
+    await user.click(within(sheet).getByRole("button", { name: "Save Order" }));
+    await waitFor(() =>
+      expect(setLooks).toHaveBeenCalledWith("live-1", ["p1", "p2"]),
+    );
   });
 });

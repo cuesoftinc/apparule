@@ -46,6 +46,32 @@ void main() {
       expect(looks[1].orderable, isFalse);
     });
 
+    test('sets the running order and moderates the chat', () async {
+      final rig = RecordingDio((o, _) {
+        if (o.method == 'PUT') {
+          return jsonReply(200, <String, Object?>{
+            'items': <Object?>[_look(2), _look(1)],
+          });
+        }
+        return jsonReply(204, <String, Object?>{});
+      });
+      final repo = LiveScaleRepositoryApi(dio: rig.dio);
+      final order = await repo.setLooks('s1', <String>['post-2', 'post-1']);
+      await repo.hideComment('s1', 'c9');
+      await repo.muteViewer('s1', 'acc-3');
+      expect(
+        rig.requests.map((r) => '${r.options.method} ${r.options.path}'),
+        <String>[
+          'PUT /api/v1/live/s1/looks',
+          'POST /api/v1/live/s1/comments/c9/hide',
+          'POST /api/v1/live/s1/mutes',
+        ],
+      );
+      expect(rig.requests[0].body, contains('"post_ids":["post-2","post-1"]'));
+      expect(rig.requests[2].body, contains('"account_id":"acc-3"'));
+      expect(order.map((l) => l.postId), <String>['post-2', 'post-1']);
+    });
+
     test('shows a look, clips a window, posts and sets access', () async {
       final rig = RecordingDio((o, _) {
         if (o.path.endsWith('/highlights') && o.method == 'POST') {

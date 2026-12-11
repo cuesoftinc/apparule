@@ -10,6 +10,7 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_scale.dart';
+import 'package:apparule/src/features/live_events/presentation/host_live_tools.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -125,8 +126,28 @@ class LiveLoadNotice extends StatelessWidget {
   }
 }
 
-/// The host's two controls over the broadcast: the next look, a clip of the
-/// last 30 seconds.
+/// What the host last did to the chat (hid a comment, muted a viewer): the
+/// runway note shows it for the show with this id.
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final hostChatNoteProvider = NotifierProvider.autoDispose
+    .family<HostChatNote, String?, String>(HostChatNote.new);
+
+class HostChatNote extends Notifier<String?> {
+  HostChatNote(this.id);
+
+  final String id;
+
+  @override
+  String? build() => null;
+
+  // A notifier's state is its own to set.
+  // ignore: use_setters_to_change_properties
+  void say(String? text) => state = text;
+}
+
+/// The host's controls over the broadcast: the next look, the running order,
+/// a clip of the last 30 seconds.
 class HostRunwayControls extends ConsumerStatefulWidget {
   const HostRunwayControls({
     required this.streamId,
@@ -144,6 +165,13 @@ class HostRunwayControls extends ConsumerStatefulWidget {
 class _HostRunwayControlsState extends ConsumerState<HostRunwayControls> {
   String? _note;
 
+  /// Shows what the host just did; a later runway action replaces a chat note.
+  void _say(String text) {
+    if (!mounted) return;
+    ref.read(hostChatNoteProvider(widget.streamId).notifier).say(null);
+    setState(() => _note = text);
+  }
+
   Future<void> _next(List<LiveLook> looks) async {
     if (looks.isEmpty) return;
     final at = looks.indexWhere((l) => l.current);
@@ -154,9 +182,9 @@ class _HostRunwayControlsState extends ConsumerState<HostRunwayControls> {
           .read(liveScaleRepositoryProvider)
           .showLook(widget.streamId, next.id);
       ref.invalidate(liveLooksProvider(widget.streamId));
-      if (mounted) setState(() => _note = l10n.liveHostLookShown);
+      _say(l10n.liveHostLookShown);
     } on Object {
-      if (mounted) setState(() => _note = l10n.liveHostFailed);
+      _say(l10n.liveHostFailed);
     }
   }
 
@@ -171,10 +199,32 @@ class _HostRunwayControlsState extends ConsumerState<HostRunwayControls> {
       await ref
           .read(liveScaleRepositoryProvider)
           .clip(widget.streamId, startS: end - 30, endS: end);
-      if (mounted) setState(() => _note = l10n.liveHostClipped);
+      _say(l10n.liveHostClipped);
     } on Object {
-      if (mounted) setState(() => _note = l10n.liveHostFailed);
+      _say(l10n.liveHostFailed);
     }
+  }
+
+  Future<void> _order(List<LiveLook> looks) async {
+    final l10n = context.l10n;
+    final repo = ref.read(liveScaleRepositoryProvider);
+    await showRunningOrderSheet(
+      context,
+      initial: <OrderEntry>[
+        for (final l in looks)
+          OrderEntry(postId: l.postId, label: liveLookLabel(l)),
+      ],
+      onSave: (postIds) async {
+        try {
+          await repo.setLooks(widget.streamId, postIds);
+          ref.invalidate(liveLooksProvider(widget.streamId));
+          _say(l10n.liveHostOrderSaved);
+          return true;
+        } on Object {
+          return false;
+        }
+      },
+    );
   }
 
   @override
@@ -186,7 +236,9 @@ class _HostRunwayControlsState extends ConsumerState<HostRunwayControls> {
         ref.watch(liveLooksProvider(widget.streamId)).value ??
         const <LiveLook>[];
     final current = looks.where((l) => l.current).firstOrNull;
+    final chat = ref.watch(hostChatNoteProvider(widget.streamId));
     final note =
+        chat ??
         _note ??
         (current == null ? null : l10n.liveHostOnRunway(current.caption));
     return Column(
@@ -210,6 +262,12 @@ class _HostRunwayControlsState extends ConsumerState<HostRunwayControls> {
               style: AppIconButtonStyle.glass,
               semanticLabel: l10n.liveHostNextLook,
               onPressed: looks.isEmpty ? null : () => unawaited(_next(looks)),
+            ),
+            AppIconButton(
+              icon: AppIcons.grid,
+              style: AppIconButtonStyle.glass,
+              semanticLabel: l10n.liveHostRunningOrder,
+              onPressed: () => unawaited(_order(looks)),
             ),
             AppIconButton(
               icon: AppIcons.scissors,

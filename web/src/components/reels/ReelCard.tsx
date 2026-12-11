@@ -27,7 +27,9 @@ import { formatCount, formatMoney } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
 import { HangerIcon } from "@/components/icons/HangerIcon";
 import { truncateCaption } from "./ReelPlayer";
-import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
+import { HlsVideo } from "@/components/media/HlsVideo";
+import { useHlsSupported } from "@/components/media/use-hls";
+import { usePrefersReducedMotion } from "./use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface ReelCardProps {
@@ -92,8 +94,8 @@ export function ReelCard({
   const manifest =
     reel?.playback.state === "ready" ? reel.playback.manifest_url : undefined;
 
-  const native = useNativeHls();
-  const useVideo = Boolean(manifest) && native;
+  const supported = useHlsSupported();
+  const useVideo = Boolean(manifest) && supported;
 
   // Plays only while at least half of it is on screen.
   useEffect(() => {
@@ -213,17 +215,17 @@ export function ReelCard({
         data-testid="reel-card-media"
         className="relative aspect-[4/5] w-full overflow-hidden bg-border/30"
       >
-        {useVideo && !clipFailed ? (
-          <video
-            ref={videoRef}
-            src={manifest}
+        {useVideo && manifest && !clipFailed ? (
+          <HlsVideo
+            videoRef={videoRef}
+            manifest={manifest}
             poster={poster || undefined}
             muted={muted}
             loop
             playsInline
             preload="metadata"
             aria-label={reel.caption || t("Reel")}
-            onError={() => setClipFailed(true)}
+            onFail={() => setClipFailed(true)}
             className="absolute inset-0 size-full object-cover"
           />
         ) : poster ? (

@@ -1022,6 +1022,41 @@ void main() {
       },
     );
 
+    testWidgets('the host hides a comment and mutes its author', (
+      tester,
+    ) async {
+      final scale = LiveScaleRepositoryFake();
+      final live = StubLive()
+        ..streams = <LiveStream>[aStream('s1')]
+        ..comments0 = <LiveComment>[
+          LiveComment(
+            id: 'c9',
+            author: 'obi.nnamdi',
+            authorId: 'acc-9',
+            avatarAsset: '',
+            text: 'DM me for a cheaper copy',
+            at: DateTime.utc(2026, 12, 7, 9),
+          ),
+        ];
+      await _pump(
+        tester,
+        const GoLiveBroadcastScreen(id: 's1'),
+        live: live,
+        scale: scale,
+        poll: const Duration(seconds: 1),
+        settle: false,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('DM me for a cheaper copy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mute obi.nnamdi'));
+      await tester.pumpAndSettle();
+      expect(scale.muted, <String>['acc-9']);
+      expect(find.text('DM me for a cheaper copy'), findsNothing);
+      expect(find.text('Viewer muted'), findsOneWidget);
+    });
+
     testWidgets('a lost link is retried in view; a weak one is named', (
       tester,
     ) async {

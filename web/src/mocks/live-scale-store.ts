@@ -171,6 +171,39 @@ export class LiveScaleStore {
     look.shown_at ??= new Date(this.now()).toISOString();
   }
 
+  /** The host's running order: these posts, in this order. */
+  setLooks(viewer: string, id: string, postIds: string[]): LiveLook[] {
+    const stream = getLiveStore().stream(viewer, id);
+    if (viewer !== stream.host.username) {
+      throw new MockApiError("not_found", "Live not found", 404);
+    }
+    if (postIds.length > 40 || new Set(postIds).size !== postIds.length) {
+      throw new MockApiError(
+        "validation_failed",
+        "post_ids must be at most 40 distinct post ids",
+        422,
+      );
+    }
+    const r = this.room(id);
+    const before = new Map(r.looks.map((l) => [l.post_id, l]));
+    r.looks = postIds.map((postId, position) => ({
+      ...(before.get(postId) ?? {
+        id: `${id}-look-${postId}`,
+        post_id: postId,
+        shown_at: null,
+        current: false,
+        caption: postId,
+        cover_url: null,
+        designer: stream.host,
+        price_minor: null,
+        currency: null,
+        orderable: false,
+      }),
+      position,
+    }));
+    return JSON.parse(JSON.stringify(r.looks)) as LiveLook[];
+  }
+
   setAccess(viewer: string, id: string, access: LiveAccess) {
     const stream = getLiveStore().stream(viewer, id);
     if (viewer !== stream.host.username) {

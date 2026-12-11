@@ -14,11 +14,46 @@ class LiveScaleRepositoryFake implements LiveScaleRepository {
   final List<String> shown = <String>[];
   final List<(int, int)> clips = <(int, int)>[];
   final List<String> posted = <String>[];
+  final List<List<String>> orders = <List<String>>[];
+  final List<String> hidden = <String>[];
+  final List<String> muted = <String>[];
   LiveAccess access = LiveAccess.free;
 
   @override
   Future<List<LiveLook>> looks(String streamId) async =>
       List<LiveLook>.unmodifiable(_looks);
+
+  @override
+  Future<List<LiveLook>> setLooks(
+    String streamId,
+    List<String> postIds,
+  ) async {
+    orders.add(List<String>.of(postIds));
+    final before = <String, LiveLook>{for (final l in _looks) l.postId: l};
+    _looks
+      ..clear()
+      ..addAll(<LiveLook>[
+        for (final id in postIds)
+          before[id] ??
+              LiveLook(
+                id: 'look-$id',
+                postId: id,
+                caption: id,
+                designerName: '',
+              ),
+      ]);
+    return List<LiveLook>.unmodifiable(_looks);
+  }
+
+  @override
+  Future<void> hideComment(String streamId, String commentId) async {
+    hidden.add(commentId);
+  }
+
+  @override
+  Future<void> muteViewer(String streamId, String accountId) async {
+    muted.add(accountId);
+  }
 
   @override
   Future<void> showLook(String streamId, String lookId) async {

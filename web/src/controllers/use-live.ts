@@ -300,6 +300,8 @@ export interface GoLiveInput {
   eventId?: string | null;
   ticketed?: boolean;
   lookPostId: string | null;
+  /** The running order, first to last; empty lists none. */
+  lookPostIds?: string[];
   allowComments: boolean;
 }
 
@@ -324,6 +326,15 @@ export function useGoLive() {
           await liveScaleRepo.settings(stream.id, { access: "ticketed" });
         } catch (error) {
           // A stream that can't be ticketed is not left open and free.
+          await liveRepo.end(stream.id).catch(() => undefined);
+          throw error;
+        }
+      }
+      if (input.lookPostIds?.length) {
+        try {
+          await liveScaleRepo.setLooks(stream.id, input.lookPostIds);
+        } catch (error) {
+          // A show whose order was refused is not started with another.
           await liveRepo.end(stream.id).catch(() => undefined);
           throw error;
         }
