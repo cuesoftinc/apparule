@@ -9,6 +9,7 @@ images="$scripts/production-release-images.sh"
 confirm="$scripts/confirm-staging-digests.sh"
 record="$scripts/record-staging-digests.sh"
 verify="$scripts/verify-cloud-run-release.sh"
+export READY_WAIT_SECONDS=0
 served="$scripts/cloud-run-image-digests.sh"
 target="$scripts/assert-production-target.sh"
 web="$scripts/app-hosting-release.sh"
