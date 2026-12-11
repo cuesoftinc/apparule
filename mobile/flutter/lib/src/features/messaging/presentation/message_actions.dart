@@ -467,10 +467,10 @@ class _ActionsCard extends StatelessWidget {
               SizedBox(
                 height: 39,
                 child: Padding(
-                  padding: const EdgeInsets.only(
+                  padding: const EdgeInsetsDirectional.only(
                     top: AppSpaceTokens.s8,
-                    left: AppSpaceTokens.s16,
-                    right: AppSpaceTokens.s16,
+                    start: AppSpaceTokens.s16,
+                    end: AppSpaceTokens.s16,
                   ),
                   child: Align(
                     alignment: Alignment.topCenter,

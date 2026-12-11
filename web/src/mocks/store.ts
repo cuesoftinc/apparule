@@ -43,6 +43,7 @@ import type {
 } from "@/models";
 import { PARENT_CONSENT_NOTICES, canTransition, rateTotal } from "@/models";
 import { bodyChoiceOf } from "@/models/entities/account";
+import { isLocale } from "@/i18n/config";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
@@ -702,6 +703,19 @@ export class MockStore {
       bio: designer ? (designer.bio ?? account.bio) : account.bio,
       body_choice: bodyChoiceOf(account),
     });
+  }
+
+  /** PATCH /me/language: the interface language the account's server text is written in. */
+  setLanguage(username: string, language: unknown): Account {
+    if (typeof language !== "string" || !isLocale(language)) {
+      throw new MockApiError(
+        "validation_failed",
+        "language must be en, fr, pt, sw or ar",
+        422,
+      );
+    }
+    this.accountByUsername(username).language = language;
+    return this.me(username);
   }
 
   updateMe(

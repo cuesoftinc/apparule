@@ -139,8 +139,10 @@ type Account struct {
 	// guardian approved it from the emailed link.
 	ParentConsent *ParentConsent `json:"parent_consent"`
 	// BodyChoice is the body the account's 3D models show: women, men or neutral (the unisex body). An account that never chose reads its measurement template's body, else neutral.
-	BodyChoice string    `json:"body_choice"`
-	CreatedAt  time.Time `json:"created_at"`
+	BodyChoice string `json:"body_choice"`
+	// Language is the interface language the account picked (en, fr, pt, sw or ar); null until it picks one. Server text is written in it.
+	Language  *string   `json:"language"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // ParentConsent is a 13 to 17 account's approval (GET /me). State is pending
@@ -616,16 +618,18 @@ type Actor struct {
 }
 
 type Notification struct {
-	ID         string     `json:"id"`
-	AccountID  string     `json:"account_id"`
-	Kind       string     `json:"kind"`
-	PayloadRef string     `json:"payload_ref"`
-	Text       string     `json:"text"`
-	Actor      *Actor     `json:"actor"`
-	ThumbURL   *string    `json:"thumb_url"`
-	ThumbKey   *string    `json:"-"`
-	ReadAt     *time.Time `json:"read_at"`
-	CreatedAt  time.Time  `json:"created_at"`
+	ID         string `json:"id"`
+	AccountID  string `json:"account_id"`
+	Kind       string `json:"kind"`
+	PayloadRef string `json:"payload_ref"`
+	Text       string `json:"text"`
+	// Params is what a client lays the row out from without reading the sentence: an event reminder's event and day.
+	Params    map[string]string `json:"params"`
+	Actor     *Actor            `json:"actor"`
+	ThumbURL  *string           `json:"thumb_url"`
+	ThumbKey  *string           `json:"-"`
+	ReadAt    *time.Time        `json:"read_at"`
+	CreatedAt time.Time         `json:"created_at"`
 }
 
 type EarningsEntry struct {

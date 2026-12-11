@@ -89,6 +89,20 @@ class ProfileRepositoryApi implements ProfileRepository {
       _patch(<String, Object?>{'body_choice': choice.name});
 
   @override
+  Future<void> setLanguage(String code) async {
+    try {
+      await _dio.patch<Object>(
+        '/api/v1/me/language',
+        data: <String, Object?>{'language': code},
+      );
+    } on DioException catch (error) {
+      // Signed out: the pick stays on this device and goes up at sign-in.
+      if (error.response?.statusCode == 401) return;
+      rethrow;
+    }
+  }
+
+  @override
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs) =>
       _patch(<String, Object?>{
         'notification_prefs': <String, bool>{

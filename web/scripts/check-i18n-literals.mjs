@@ -5,7 +5,8 @@
 //      map, an empty-state copy): mark it N_("English") so the screen shows
 //      the catalog's text;
 //   3. a t() or N_() whose English is not in the catalog.
-// Brand names and the landing's locked copy are listed below. Run from web/.
+// Brand names and the landing's locked copy are listed below; the public pages
+// (support, delete-account, child-safety, privacy) are scanned. Run from web/.
 // `--list` prints every finding with its line.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -58,7 +59,6 @@ const UI_PROPS = new Set([
 const SKIP = [
   "components/landing/",
   "app/docs/",
-  "app/child-safety/",
   "app/dev/",
   "data/",
   "mocks/",
@@ -80,6 +80,19 @@ const SKIP = [
   "lib/client-address.ts",
   "ui/brandArt.ts",
 ];
+// The landing's files that hold the public pages' copy: scanned in spite of the landing's locked copy.
+const PUBLIC_PAGES = [
+  "components/landing/PrivacyPage.tsx",
+  "components/landing/SupportPage.tsx",
+  "components/landing/DeleteAccountPage.tsx",
+  "components/landing/ChildSafetyPage.tsx",
+  "components/landing/PublicPage.tsx",
+  "components/landing/PublicParts.tsx",
+  "components/landing/public-pages-content.ts",
+];
+const skipped = (rel) =>
+  !PUBLIC_PAGES.some((p) => rel.endsWith(p.replace("components/", ""))) &&
+  SKIP.some((d) => rel.includes(d));
 // Page titles and the site description are set through Next metadata.
 // JSX attributes that never carry words for the reader.
 const NON_TEXT_ATTRS =
@@ -169,7 +182,7 @@ const unknownText = [];
 let scanned = 0;
 for (const file of files(ROOT)) {
   const rel = relative(ROOT, file);
-  if (SKIP.some((d) => rel.includes(d))) continue;
+  if (skipped(rel)) continue;
   scanned += 1;
   const sf = ts.createSourceFile(
     file,

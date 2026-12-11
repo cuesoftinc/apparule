@@ -41,6 +41,11 @@ abstract class ProfileRepository {
   /// onboarding and changeable in Settings.
   Future<Profile> setBodyChoice(BodyChoice choice);
 
+  /// Saves the interface language (`en`, `fr`, `pt`, `sw` or `ar`) on the
+  /// account, so its notifications, push and emails are written in it. A
+  /// signed-out call is refused by the API and ignored.
+  Future<void> setLanguage(String code);
+
   /// B7 Notifications sub-screen — persists the per-event toggle set
   /// (MI-18 optimistic at the ViewModel; the PATCH /me analogue).
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs);

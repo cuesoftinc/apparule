@@ -1,15 +1,54 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import clsx from "clsx";
+import { useT } from "@/i18n/I18nProvider";
 import { CheckMark, Glyph } from "./landing-glyphs";
 import { FOCUS, INK, MOTION, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import type { PublicFact, PublicLink } from "./public-pages-content";
-import { IconWrap, unorphan, type IconName } from "./parts";
+import { IconWrap, SectionHeader, unorphan, type IconName } from "./parts";
 
 // Wrapped text of the public pages never leaves one word alone on its last line.
 export const PROSE = "text-pretty";
 
 export { unorphan };
+/** A text of the public pages in the language picked, its last two words bound. */
+function useSay() {
+  const t = useT();
+  return (text: string) => unorphan(t(text));
+}
+
+/** A text of the public pages in the language picked, its last two words bound. */
+export function PublicText({ children }: { children: string }) {
+  const say = useSay();
+  return <>{say(children)}</>;
+}
+
+/**
+ * The section header of a public page: its words in the language picked (the
+ * title is split into words, so it cannot wait for the JSX runtime), and with
+ * `prose` the subtitle's last two words bound.
+ */
+export function PublicHeader({
+  eyebrow,
+  title,
+  subtitle,
+  prose,
+  ...rest
+}: ComponentProps<typeof SectionHeader>) {
+  const t = useT();
+  return (
+    <SectionHeader
+      {...rest}
+      prose={prose}
+      eyebrow={eyebrow ? t(eyebrow) : undefined}
+      title={t(title)}
+      subtitle={
+        subtitle ? (prose ? unorphan(t(subtitle)) : t(subtitle)) : undefined
+      }
+    />
+  );
+}
+
 // A title is one or two short lines: balanced, its last line never holds one word, whatever the font metrics.
 const TITLE = "text-balance";
 
@@ -32,12 +71,13 @@ export function InfoCard({
   headingLevel?: "h2" | "h3";
   className?: string;
 }) {
+  const say = useSay();
   return (
     <Reveal className={className}>
       <article className={CARD}>
         <IconWrap name={icon} />
         <Heading className={clsx(ty("heading"), "w-full")}>{title}</Heading>
-        <p className={clsx(ty("body"), "w-full", PROSE)}>{unorphan(body)}</p>
+        <p className={clsx(ty("body"), "w-full", PROSE)}>{say(body)}</p>
         {children}
       </article>
     </Reveal>
@@ -46,6 +86,7 @@ export function InfoCard({
 
 /** Numbered steps inside a card. */
 export function Steps({ steps }: { steps: readonly string[] }) {
+  const say = useSay();
   return (
     <ol className="m-0 flex w-full list-none flex-col gap-2 p-0">
       {steps.map((step, index) => (
@@ -62,7 +103,7 @@ export function Steps({ steps }: { steps: readonly string[] }) {
           <span
             className={clsx(ty("bodyPrimary"), "min-w-0 flex-1 pt-0.5", PROSE)}
           >
-            {unorphan(step)}
+            {say(step)}
           </span>
         </li>
       ))}
@@ -95,6 +136,7 @@ function ListMark({
 
 /** Other places to start inside a card, any one of which is taken: never numbered. */
 export function Options({ options }: { options: readonly string[] }) {
+  const say = useSay();
   return (
     <ul
       data-options=""
@@ -106,7 +148,7 @@ export function Options({ options }: { options: readonly string[] }) {
           <span
             className={clsx(ty("bodyPrimary"), "min-w-0 flex-1 pt-0.5", PROSE)}
           >
-            {unorphan(option)}
+            {say(option)}
           </span>
         </li>
       ))}
@@ -126,6 +168,7 @@ export function FactList({
   mark?: "check" | "neutral";
   className?: string;
 }) {
+  const say = useSay();
   return (
     <Reveal
       as="ul"
@@ -164,9 +207,7 @@ export function FactList({
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={clsx(ty("bodyStrong"), TITLE)}>{fact.title}</span>
-            <span className={clsx(ty("body"), PROSE)}>
-              {unorphan(fact.body)}
-            </span>
+            <span className={clsx(ty("body"), PROSE)}>{say(fact.body)}</span>
           </span>
         </li>
       ))}
@@ -213,6 +254,7 @@ export function LinkList({
   links: readonly PublicLink[];
   labelledBy?: string;
 }) {
+  const say = useSay();
   return (
     <Reveal
       as="ul"
@@ -226,9 +268,7 @@ export function LinkList({
               <span className={clsx(ty("bodyStrong"), TITLE)}>
                 {link.title}
               </span>
-              <span className={clsx(ty("body"), PROSE)}>
-                {unorphan(link.body)}
-              </span>
+              <span className={clsx(ty("body"), PROSE)}>{say(link.body)}</span>
             </span>
             {link.href ? (
               <Glyph name="chevron-down" className="-rotate-90" />

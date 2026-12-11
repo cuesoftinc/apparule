@@ -89,9 +89,9 @@ class Skeleton extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpaceTokens.s12,
-                right: AppSpaceTokens.s12,
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpaceTokens.s12,
+                end: AppSpaceTokens.s12,
                 top: AppSpaceTokens.s8,
               ),
               child: Row(
@@ -127,9 +127,9 @@ class Skeleton extends StatelessWidget {
             ),
             const SizedBox(height: AppSpaceTokens.s12),
             Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpaceTokens.s16,
-                right: AppSpaceTokens.s16,
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpaceTokens.s16,
+                end: AppSpaceTokens.s16,
                 bottom: AppSpaceTokens.s12,
               ),
               child: Column(

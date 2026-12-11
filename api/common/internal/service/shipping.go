@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
@@ -712,10 +713,12 @@ func (s *Services) ApplyTracking(ctx context.Context, tracking string, events []
 		deliveredAt := latestDelivery(events)
 		text := trackingText(o.OrderNumber, status)
 		if status == shipping.StatusDelivered && o.Status == "shipped" && !deliveredAt.IsZero() {
-			text = fmt.Sprintf("Order #%s was delivered. Confirm you have it, or the payment is released to the designer on %s",
-				o.OrderNumber, deliveredAt.Add(AutoReleaseAfter).Format("2 Jan"))
+			releaseOn := deliveredAt.Add(AutoReleaseAfter)
+			text = func(lang string) string {
+				return i18n.T(lang, "n.tracking_delivered_confirm", "order", o.OrderNumber, "date", shortDate(lang, releaseOn))
+			}
 		}
-		if text != "" {
+		if text != nil {
 			if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change", text, nil); err != nil {
 				return err
 			}
@@ -744,20 +747,20 @@ func latestDelivery(events []shipping.Event) time.Time {
 	return at
 }
 
-func trackingText(number, status string) string {
+func trackingText(number, status string) func(string) string {
 	switch status {
 	case shipping.StatusInTransit:
-		return fmt.Sprintf("Order #%s is on its way", number)
+		return say("n.tracking_in_transit", "order", number)
 	case shipping.StatusOutForDelivery:
-		return fmt.Sprintf("Order #%s is out for delivery", number)
+		return say("n.tracking_out_for_delivery", "order", number)
 	case shipping.StatusDelivered:
-		return fmt.Sprintf("Order #%s was delivered", number)
+		return say("n.tracking_delivered", "order", number)
 	case shipping.StatusException:
-		return fmt.Sprintf("Order #%s has a delivery problem; the carrier is working on it", number)
+		return say("n.tracking_exception", "order", number)
 	case shipping.StatusReturned:
-		return fmt.Sprintf("Order #%s is on its way back to the designer", number)
+		return say("n.tracking_returned", "order", number)
 	}
-	return ""
+	return nil
 }
 
 // ReceiveShippingWebhook verifies a webhook the default carrier signed in the

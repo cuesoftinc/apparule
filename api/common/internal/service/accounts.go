@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
@@ -151,6 +152,23 @@ func (s *Services) Me(ctx context.Context, p *Principal) (*model.Account, error)
 		return err
 	})
 	return a, err
+}
+
+// SetLanguage is PATCH /me/language: the language the account's notifications, push and email are written in.
+func (s *Services) SetLanguage(ctx context.Context, p *Principal, language string) (*model.Account, error) {
+	if !i18n.Valid(language) {
+		return nil, invalid("language must be en, fr, pt, sw or ar")
+	}
+	var out *model.Account
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := repository.UpdateAccount(ctx, tx, p.AccountID, repository.AccountPatch{Language: &language}); err != nil {
+			return err
+		}
+		var err error
+		out, err = repository.GetAccount(ctx, tx, p.AccountID)
+		return err
+	})
+	return out, err
 }
 
 // MePatch is PATCH /me's body.

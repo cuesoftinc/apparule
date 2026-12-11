@@ -65,7 +65,7 @@ export function VaultDialog({
             if (opener?.isConnected) opener.focus();
           }}
           className={clsx(
-            "fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex max-h-[calc(100dvh-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-bg-elev shadow-lg",
+            "fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex max-h-[calc(100dvh-32px)] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-bg-elev shadow-lg",
             WIDTH[size],
           )}
         >

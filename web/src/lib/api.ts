@@ -6,6 +6,7 @@
 // forwards to api/common and api/uploads, with the API's session token as the
 // bearer, or its session cookie after a reload (system-design.md §8).
 import { env } from "@/config/env";
+import { activeLocale } from "@/i18n/active";
 import { browserLog } from "@/lib/browser-log";
 import { newRequestId, responseRequestId } from "@/lib/request-id";
 
@@ -179,6 +180,8 @@ export async function apiFetch<T>(
   const requestId = newRequestId();
   const requestHeaders: Record<string, string> = {
     "x-request-id": requestId,
+    // The language the page is in: a sign-in gives a new account this language and the emailed code is written in it.
+    "accept-language": activeLocale(),
     ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
     ...(actor ? { "x-mock-actor": actor } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),

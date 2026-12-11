@@ -105,7 +105,7 @@ export function Sheet({
             "fixed z-40 flex max-h-[85vh] flex-col overflow-hidden bg-bg-elev",
             card
               ? [
-                  "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 -translate-y-1/2",
+                  "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2",
                   compact
                     ? "w-[calc(100vw-32px)] rounded-2xl shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
                     : size === "filters"
@@ -117,7 +117,7 @@ export function Sheet({
                 ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
-                  "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                  "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
                   SIZE_CLASSES[size],
                 ],
             className,

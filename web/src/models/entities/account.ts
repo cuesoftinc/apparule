@@ -131,6 +131,12 @@ export interface Account {
    * on older mocks, which read as that too.
    */
   body_choice?: BodyChoice;
+  /**
+   * The interface language the account picked, which the server writes its
+   * notifications, push and email in; null until it picks one or signs in
+   * (the first sign-in takes the browser's); absent on older mocks.
+   */
+  language?: "en" | "fr" | "pt" | "sw" | "ar" | null;
   notification_prefs: NotificationPrefs;
   privacy_prefs: PrivacyPrefs;
   consent: ConsentRecord[];

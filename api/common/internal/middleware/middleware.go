@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 )
 
 type ctxKey int
@@ -134,4 +136,15 @@ func bearer(r *http.Request) string {
 		return ""
 	}
 	return strings.TrimSpace(token)
+}
+
+// Language carries the language the request's Accept-Language header asks for to the services (i18n.FromContext); a
+// request that names none of the five interface languages carries none.
+func Language(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if lang := i18n.FromAcceptLanguage(r.Header.Get("Accept-Language")); lang != "" {
+			r = r.WithContext(i18n.WithLanguage(r.Context(), lang))
+		}
+		next.ServeHTTP(w, r)
+	})
 }

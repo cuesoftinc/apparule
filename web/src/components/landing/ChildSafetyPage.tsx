@@ -1,3 +1,5 @@
+"use client";
+
 import { SUPPORT_EMAIL } from "@/lib/support";
 import { ty } from "./landing-type";
 import {
@@ -12,11 +14,12 @@ import {
   LinkList,
   Options,
   PROSE,
-  unorphan,
+  PublicHeader,
+  PublicText,
   Steps,
   TextLink,
 } from "./PublicParts";
-import { Section, SectionHeader } from "./parts";
+import { Section } from "./parts";
 
 const SIDE = "grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]";
 const PAIR = "grid grid-cols-1 gap-3 min-[744px]:grid-cols-2 min-[744px]:gap-4";
@@ -34,10 +37,9 @@ export function ChildSafetyPage() {
     <PublicPage>
       <Section tone="ground" labelledBy="child-safety-heading">
         <div className="flex flex-col gap-10">
-          <SectionHeader
+          <PublicHeader
             prose
             {...page.header}
-            subtitle={unorphan(page.header.subtitle)}
             titleId="child-safety-heading"
             headingLevel="h1"
           />
@@ -57,11 +59,11 @@ export function ChildSafetyPage() {
       </Section>
       <Section id={ids.standards} tone="surface" labelledBy="standards-heading">
         <div className={SIDE}>
-          <SectionHeader
+          <PublicHeader
             prose
             eyebrow={page.standards.eyebrow}
             title={page.standards.title}
-            subtitle={unorphan(page.standards.subtitle)}
+            subtitle={page.standards.subtitle}
             titleId="standards-heading"
           />
           <LinkList
@@ -72,11 +74,11 @@ export function ChildSafetyPage() {
       </Section>
       <Section id={ids.who} tone="ground" labelledBy="who-heading">
         <div className="flex flex-col gap-8 min-[744px]:gap-10">
-          <SectionHeader
+          <PublicHeader
             prose
             eyebrow={page.who.eyebrow}
             title={page.who.title}
-            subtitle={unorphan(page.who.subtitle)}
+            subtitle={page.who.subtitle}
             titleId="who-heading"
           />
           <div data-grid="who-lists" className={WHO}>
@@ -101,11 +103,11 @@ export function ChildSafetyPage() {
       </Section>
       <Section id={ids.report} tone="surface" labelledBy="report-heading">
         <div className="flex flex-col gap-8 min-[744px]:gap-10">
-          <SectionHeader
+          <PublicHeader
             prose
             eyebrow={page.report.eyebrow}
             title={page.report.title}
-            subtitle={unorphan(page.report.subtitle)}
+            subtitle={page.report.subtitle}
             titleId="report-heading"
           />
           <div data-grid="report-ways" className={PAIR}>
@@ -120,7 +122,7 @@ export function ChildSafetyPage() {
                 {way.options ? <Options options={way.options} /> : null}
                 {way.then ? (
                   <p className={clsx(ty("body"), "w-full", PROSE)}>
-                    {unorphan(way.then)}
+                    <PublicText>{way.then}</PublicText>
                   </p>
                 ) : null}
                 {way.steps.length > 0 ? <Steps steps={way.steps} /> : null}
@@ -141,7 +143,7 @@ export function ChildSafetyPage() {
       </Section>
       <Section id={ids.reports} tone="ground" labelledBy="reports-heading">
         <div className={SIDE}>
-          <SectionHeader
+          <PublicHeader
             prose
             eyebrow={page.reports.eyebrow}
             title={page.reports.title}
@@ -156,7 +158,7 @@ export function ChildSafetyPage() {
       </Section>
       <Section id={ids.contact} tone="surface" labelledBy="contact-heading">
         <div className="flex flex-col gap-8 min-[744px]:gap-10">
-          <SectionHeader
+          <PublicHeader
             prose
             eyebrow={page.contact.eyebrow}
             title={page.contact.title}

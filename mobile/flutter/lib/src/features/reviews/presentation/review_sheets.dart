@@ -340,9 +340,9 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                       fit: BoxFit.cover,
                     ),
                   ),
-                  Positioned(
+                  PositionedDirectional(
                     top: 0,
-                    right: 0,
+                    end: 0,
                     child: AppTapArea(
                       onPressed: () => setState(() => _photos.removeAt(i)),
                       radius: BorderRadius.circular(AppRadiusTokens.lg),

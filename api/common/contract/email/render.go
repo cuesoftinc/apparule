@@ -28,6 +28,18 @@ type Slots struct {
 	Notes      []string `json:"notes,omitempty"`
 	// Reason is the footer line saying why this address gets the email.
 	Reason string `json:"reason,omitempty"`
+	// Lang and Dir are the email's language and its direction (ltr or rtl); English and ltr when empty.
+	Lang string `json:"lang,omitempty"`
+	Dir  string `json:"dir,omitempty"`
+	// Footer holds the footer's three labels in the email's language; English when nil.
+	Footer *Footer `json:"footer,omitempty"`
+}
+
+// Footer is the footer's words: the Privacy and Terms link labels and the lead of the mailbox line.
+type Footer struct {
+	Privacy   string `json:"privacy"`
+	Terms     string `json:"terms"`
+	Questions string `json:"questions"`
 }
 
 // Code is a one-time code shown large in its own box, with a caption under it.

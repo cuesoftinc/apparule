@@ -224,7 +224,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		}
 		title, _, _ := strings.Cut(author.Caption, " — ")
 		if err := notify(ctx, tx, note{To: designer.AccountID, Kind: "status_change", PayloadRef: id, RefKind: "request", NewRequest: true,
-			Text: fmt.Sprintf("%s requested %s (#%s)", p.Username, title, o.OrderNumber), Actor: s.actor(ctx, tx, p), ThumbKey: optional(thumb)}); err != nil {
+			Msg: say("n.order_requested", "user", p.Username, "title", title, "order", o.OrderNumber), Actor: s.actor(ctx, tx, p), ThumbKey: optional(thumb)}); err != nil {
 			return err
 		}
 		row = o
@@ -426,8 +426,8 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 }
 
 // partyNote notifies the other party of a transition.
-func (s *Services) partyNote(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, to, kind, text string, actor *model.Actor) error {
-	return notify(ctx, tx, note{To: to, Kind: kind, PayloadRef: o.ID, RefKind: "request", Text: text, Actor: actor,
+func (s *Services) partyNote(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, to, kind string, msg func(string) string, actor *model.Actor) error {
+	return notify(ctx, tx, note{To: to, Kind: kind, PayloadRef: o.ID, RefKind: "request", Msg: msg, Actor: actor,
 		ThumbKey: optional(o.PostThumbKey)})
 }
 
@@ -437,7 +437,7 @@ func (s *Services) Cancel(ctx context.Context, p *Principal, id string) (*model.
 			return err
 		}
 		return s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
-			fmt.Sprintf("%s cancelled request #%s", o.Customer.Username, o.OrderNumber), &model.Actor{Username: o.Customer.Username, AccountID: o.CustomerAccountID})
+			say("n.order_cancelled", "user", o.Customer.Username, "order", o.OrderNumber), &model.Actor{Username: o.Customer.Username, AccountID: o.CustomerAccountID})
 	})
 }
 
@@ -468,7 +468,7 @@ func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCent
 			return err
 		}
 		return s.partyNote(ctx, tx, o, o.CustomerAccountID, "quote",
-			fmt.Sprintf("%s quoted your request #%s", o.Designer.Username, o.OrderNumber), &model.Actor{Username: o.Designer.Username, AccountID: o.DesignerAccountID})
+			say("n.order_quoted", "user", o.Designer.Username, "order", o.OrderNumber), &model.Actor{Username: o.Designer.Username, AccountID: o.DesignerAccountID})
 	})
 }
 
@@ -483,7 +483,7 @@ func (s *Services) Decline(ctx context.Context, p *Principal, id, reason string)
 			return err
 		}
 		return s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change",
-			fmt.Sprintf("%s declined request #%s", o.Designer.Username, o.OrderNumber), &model.Actor{Username: o.Designer.Username, AccountID: o.DesignerAccountID})
+			say("n.order_declined", "user", o.Designer.Username, "order", o.OrderNumber), &model.Actor{Username: o.Designer.Username, AccountID: o.DesignerAccountID})
 	})
 }
 
@@ -509,11 +509,11 @@ func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status strin
 		if err := s.move(ctx, tx, o, status, "designer", change); err != nil {
 			return err
 		}
-		text := fmt.Sprintf("%s started work on your order #%s", o.Designer.Username, o.OrderNumber)
+		text := say("n.order_started", "user", o.Designer.Username, "order", o.OrderNumber)
 		if status == "shipped" {
-			text = "Order #" + o.OrderNumber + " shipped"
+			text = say("n.order_shipped", "order", o.OrderNumber)
 			if change.Tracking != nil {
-				text += " — " + *change.Tracking
+				text = say("n.order_shipped_tracking", "order", o.OrderNumber, "tracking", *change.Tracking)
 			}
 		}
 		return s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change", text, &model.Actor{Username: o.Designer.Username, AccountID: o.DesignerAccountID})
@@ -675,12 +675,12 @@ func (s *Services) deliver(ctx context.Context, tx pgx.Tx, o *repository.OrderRo
 	}
 	if actor == "system" {
 		if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change",
-			fmt.Sprintf("Order #%s was confirmed as delivered; your payment went to the designer. How was it? Leave a review", o.OrderNumber), nil); err != nil {
+			say("n.order_auto_delivered", "order", o.OrderNumber), nil); err != nil {
 			return err
 		}
 	}
 	return s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
-		fmt.Sprintf("Order #%s was delivered; your payout is on its way", o.OrderNumber), nil)
+		say("n.order_delivered_payout", "order", o.OrderNumber), nil)
 }
 
 var disputeReasons = map[string]bool{"not_received": true, "not_as_described": true, "size_wrong": true, "other": true, "overdue": true}
@@ -719,7 +719,7 @@ func (s *Services) Dispute(ctx context.Context, p *Principal, id, reason string,
 		if err := s.move(ctx, tx, o, "disputed", actor, repository.OrderChange{DisputeReason: &reason, DisputeDetail: detail}); err != nil {
 			return err
 		}
-		return s.partyNote(ctx, tx, o, other, "status_change", fmt.Sprintf("Order #%s is under dispute", o.OrderNumber), nil)
+		return s.partyNote(ctx, tx, o, other, "status_change", say("n.order_disputed", "order", o.OrderNumber), nil)
 	})
 }
 
@@ -767,7 +767,7 @@ func (s *Services) ResolveDisputeWith(ctx context.Context, p *Principal, id, out
 			return err
 		}
 		for _, to := range []string{o.CustomerAccountID, o.DesignerAccountID} {
-			if err := s.partyNote(ctx, tx, o, to, "status_change", fmt.Sprintf("The dispute on order #%s was resolved", o.OrderNumber), nil); err != nil {
+			if err := s.partyNote(ctx, tx, o, to, "status_change", say("n.dispute_resolved", "order", o.OrderNumber), nil); err != nil {
 				return err
 			}
 		}
@@ -1359,7 +1359,7 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 				return err
 			}
 			return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
-				Text: fmt.Sprintf("Payout released for order #%s", o.OrderNumber), Money: m.Amount, Email: true})
+				Msg: say("n.payout_released", "order", o.OrderNumber), Money: m.Amount, Email: true})
 		case "refund_issued":
 			if m.Partial {
 				// The order is still released: only what went back is recorded.
@@ -1367,13 +1367,13 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 					return err
 				}
 				return notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-					Text: fmt.Sprintf("Part of your payment for order #%s was refunded", o.OrderNumber), Money: m.Amount, Email: true})
+					Msg: say("n.order_part_refunded", "order", o.OrderNumber), Money: m.Amount, Email: true})
 			}
 			if err := repository.SetPaymentState(ctx, tx, o.ID, "refunded", nil, nil); err != nil {
 				return err
 			}
 			return notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-				Text: fmt.Sprintf("Order #%s was refunded", o.OrderNumber), Money: m.Amount, Email: true})
+				Msg: say("n.order_refunded", "order", o.OrderNumber), Money: m.Amount, Email: true})
 		}
 		return nil
 	})
@@ -1421,11 +1421,11 @@ func (s *Services) settleCharge(ctx context.Context, tx pgx.Tx, o *repository.Or
 		return err
 	}
 	if err := notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-		Text: fmt.Sprintf("Payment received for order #%s", o.OrderNumber), Money: m.Amount, Email: true}); err != nil {
+		Msg: say("n.payment_received", "order", o.OrderNumber), Money: m.Amount, Email: true}); err != nil {
 		return err
 	}
 	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-		Text: fmt.Sprintf("Order #%s is funded — start work", o.OrderNumber), Money: m.Amount, Email: true})
+		Msg: say("n.order_funded", "order", o.OrderNumber), Money: m.Amount, Email: true})
 }
 
 func refundNeeded(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, m outcomeMsg, reason string) error {
@@ -1514,7 +1514,7 @@ func (s *Services) lapsePayoutAccount(ctx context.Context, tx pgx.Tx, o *reposit
 		return err
 	}
 	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
-		Text: "Your payout account was rejected. Verify it again to receive your payouts", Email: true})
+		Msg: say("n.payout_rejected"), Email: true})
 }
 
 // releaseQueuedPayouts sends the payouts that waited for the designer's

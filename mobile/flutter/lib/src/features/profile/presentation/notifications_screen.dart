@@ -210,21 +210,18 @@ class _NotificationsBody extends ConsumerWidget {
 
 /// The name and the rest of the sentence of one row. A sentence that leads
 /// with the actor splits there; an event reminder leads with the event's
-/// title; a system notice shows the sender over the whole sentence.
+/// title, which the server sends as a param so the split never reads the
+/// sentence's words; a system notice shows the sender over the whole
+/// sentence. The server writes the sentence in the account's language.
 ({String name, String detail}) _split(AppNotification n) {
   var text = n.text.trim();
   if (text.endsWith('.')) text = text.substring(0, text.length - 1);
-  if (n.kind == NotificationKind.eventReminder) {
-    for (final cue in const <String>[
-      ' starts ', // l10n-ok
-      ' is live', // l10n-ok
-      ' was cancelled', // l10n-ok
-    ]) {
-      final at = text.indexOf(cue);
-      if (at > 0) {
-        return (name: text.substring(0, at), detail: text.substring(at + 1));
-      }
-    }
+  final event = n.params['event'];
+  if (n.kind == NotificationKind.eventReminder &&
+      event != null &&
+      text.startsWith(event)) {
+    final rest = text.substring(event.length).trim();
+    if (rest.isNotEmpty) return (name: event, detail: rest);
   }
   if (n.actorUsername.isNotEmpty && text.startsWith(n.actorUsername)) {
     final rest = text.substring(n.actorUsername.length).trim();
@@ -262,7 +259,7 @@ class _NotificationRow extends ConsumerWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     final parts = _split(notification);
     final isEvent = notification.kind == NotificationKind.eventReminder;
-    final eventDay = notification.text.contains('tomorrow')
+    final eventDay = notification.params['when'] == 'tomorrow'
         ? notification.createdAt.add(const Duration(days: 1))
         : notification.createdAt;
     final thumb = notification.thumbUrl;

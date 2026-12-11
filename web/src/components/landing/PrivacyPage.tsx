@@ -1,9 +1,11 @@
+"use client";
+
 import { SUPPORT_EMAIL } from "@/lib/support";
 import { ty } from "./landing-type";
 import { PRIVACY_PAGE, PRIVACY_SECTIONS } from "./public-pages-content";
 import { PublicPage } from "./PublicPage";
-import { FactList, LinkList, TextLink } from "./PublicParts";
-import { LandingButton, Section, SectionHeader } from "./parts";
+import { FactList, LinkList, PublicHeader, TextLink } from "./PublicParts";
+import { LandingButton, Section } from "./parts";
 
 const SIDE = "grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]";
 const PAIR = "grid gap-8 min-[744px]:grid-cols-2 min-[744px]:gap-4";
@@ -18,7 +20,7 @@ export function PrivacyPage() {
     <PublicPage>
       <Section tone="ground" labelledBy="privacy-heading">
         <div className="flex flex-col gap-10">
-          <SectionHeader
+          <PublicHeader
             {...page.header}
             titleId="privacy-heading"
             headingLevel="h1"
@@ -30,7 +32,7 @@ export function PrivacyPage() {
       </Section>
       <Section id={ids.collected} tone="surface" labelledBy="collected-heading">
         <div className={SIDE}>
-          <SectionHeader
+          <PublicHeader
             eyebrow={page.collected.eyebrow}
             title={page.collected.title}
             subtitle={page.collected.subtitle}
@@ -45,7 +47,7 @@ export function PrivacyPage() {
       </Section>
       <Section id={ids.photos} tone="ground" labelledBy="photos-heading">
         <div className="flex flex-col gap-8 min-[744px]:gap-10">
-          <SectionHeader
+          <PublicHeader
             eyebrow={page.photos.eyebrow}
             title={page.photos.title}
             subtitle={page.photos.subtitle}
@@ -74,7 +76,7 @@ export function PrivacyPage() {
       <Section id={ids.rights} tone="surface" labelledBy="rights-heading">
         <div className={SIDE}>
           <div className="flex flex-col gap-4">
-            <SectionHeader
+            <PublicHeader
               eyebrow={page.rights.eyebrow}
               title={page.rights.title}
               subtitle={page.rights.subtitle}

@@ -137,7 +137,7 @@ export function TabBar({
                   key={badge}
                   data-testid="tab-badge"
                   className={clsx(
-                    "tnum absolute -top-2.5 start-1/2 ms-1 grid min-w-4 -translate-x-1/2 place-items-center rounded-pill bg-like px-1 text-micro font-semibold leading-4 text-on-accent",
+                    "tnum absolute -top-2.5 start-1/2 ms-1 grid min-w-4 -translate-x-1/2 rtl:translate-x-1/2 place-items-center rounded-pill bg-like px-1 text-micro font-semibold leading-4 text-on-accent",
                     "animate-[pop-in_300ms_var(--ap-ease-standard)] motion-reduce:animate-none",
                   )}
                 >

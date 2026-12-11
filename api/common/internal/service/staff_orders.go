@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -113,7 +112,7 @@ func (s *Services) StaffPostMessage(ctx context.Context, p *Principal, id string
 		}
 		out = &model.ThreadMessage{ID: msgID, RequestID: id, AuthorID: "support", Body: body, Staff: true, Attachments: []model.MessageAttachment{}, CreatedAt: at}
 		for _, to := range []string{o.CustomerAccountID, o.DesignerAccountID} {
-			if err := s.partyNote(ctx, tx, o, to, "status_change", fmt.Sprintf("Support wrote in the thread of order #%s", o.OrderNumber), nil); err != nil {
+			if err := s.partyNote(ctx, tx, o, to, "status_change", say("n.support_wrote", "order", o.OrderNumber), nil); err != nil {
 				return err
 			}
 		}

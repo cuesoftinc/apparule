@@ -124,6 +124,7 @@ var AnonymousAccount = map[string]string{
 	"notification_prefs":         `DEFAULT`,
 	"privacy_prefs":              `DEFAULT`,
 	"body_choice":                `NULL`,
+	"language":                   `NULL`,
 	"is_private":                 `DEFAULT`,
 	"age_band":                   `NULL`,
 	"age_checked_at":             `NULL`,

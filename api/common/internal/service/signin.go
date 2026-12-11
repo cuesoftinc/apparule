@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -26,16 +27,13 @@ type AppleRevoker interface {
 // (flows/auth.md §4).
 const DeletionGrace = 30 * 24 * time.Hour
 
-const deletionCancelledText = "You signed in, so your account deletion was cancelled and your account stays open. " +
-	"To delete it, request deletion again in Settings."
-
 // admitSignIn lets an account that just proved itself start a session. A
 // suspended account is refused; an account waiting out its deletion grace has
 // the deletion cancelled, with an in-app notice and an email to its address
 // (flows/auth.md §4).
 func (s *Services) admitSignIn(ctx context.Context, accountID string) error {
 	var cancelled bool
-	var email string
+	var email, lang string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		state, err := repository.GetSessionState(ctx, tx, accountID)
 		if err != nil {
@@ -43,6 +41,12 @@ func (s *Services) admitSignIn(ctx context.Context, accountID string) error {
 		}
 		if state.Suspended {
 			return auth.ErrAccountDisabled
+		}
+		// An account that picked no language takes the one the sign-in asked for (the Accept-Language header).
+		if asked := i18n.FromContext(ctx); asked != "" {
+			if err := repository.SetLanguageIfNone(ctx, tx, accountID, asked); err != nil {
+				return err
+			}
 		}
 		if !state.DeletionPending {
 			return nil
@@ -54,16 +58,16 @@ func (s *Services) admitSignIn(ctx context.Context, accountID string) error {
 		if err != nil {
 			return err
 		}
-		email = to.Email
+		email, lang = to.Email, to.Language
 		return notify(ctx, tx, note{To: accountID, Kind: "deletion_cancelled", PayloadRef: to.Username, RefKind: "account",
-			Text: deletionCancelledText})
+			Msg: say("n.deletion_cancelled")})
 	})
 	if err != nil || !cancelled {
 		return err
 	}
 	slog.InfoContext(ctx, "account deletion cancelled by sign-in", "account", accountID)
 	if email != "" && s.Mailer != nil {
-		if err := s.Mailer.Send(ctx, mail.DeletionCancelled(email, deletionCancelledText)); err != nil {
+		if err := s.Mailer.Send(ctx, mail.DeletionCancelled(email, lang, i18n.T(lang, "n.deletion_cancelled"))); err != nil {
 			slog.WarnContext(ctx, "deletion cancelled notice not emailed", "error", err)
 		}
 	}
@@ -294,7 +298,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	}
 	minutes := int(a.EmailCodeTTL / time.Minute)
 	started := time.Now()
-	sendErr := s.Mailer.Send(ctx, mail.SignInCode(email, code, minutes))
+	sendErr := s.Mailer.Send(ctx, mail.SignInCode(email, i18n.FromContext(ctx), code, minutes))
 	if sendErr == nil && !mail.Reserved(email) { // a reserved address is never sent to, so it is not a send's timing
 		s.pace.observe(time.Since(started))
 	}

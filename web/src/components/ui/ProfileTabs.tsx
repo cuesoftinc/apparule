@@ -106,7 +106,7 @@ export function ProfileTabs({
               <span
                 data-testid="tab-indicator"
                 aria-hidden
-                className="absolute bottom-0 start-1/2 h-0.5 w-10 -translate-x-1/2 bg-accent"
+                className="absolute bottom-0 start-1/2 h-0.5 w-10 -translate-x-1/2 rtl:translate-x-1/2 bg-accent"
               />
             ) : null}
           </Pressable>

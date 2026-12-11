@@ -400,7 +400,7 @@ func (s *Services) StartInquiry(ctx context.Context, p *Principal, username stri
 			return err
 		}
 		if err := notify(ctx, tx, note{To: d.AccountID, Kind: "wholesale_inquiry", PayloadRef: id, RefKind: "wholesale_inquiry",
-			Text: buyer.StoreName + " sent a wholesale inquiry: " + subject, Actor: &model.Actor{Username: buyer.Person.Username, AvatarURL: buyer.Person.AvatarURL, AccountID: p.AccountID}}); err != nil {
+			Msg: say("n.wholesale_inquiry", "store", buyer.StoreName, "subject", subject), Actor: &model.Actor{Username: buyer.Person.Username, AvatarURL: buyer.Person.AvatarURL, AccountID: p.AccountID}}); err != nil {
 			return err
 		}
 		row, err := repository.InquiryByID(ctx, tx, id, false)
@@ -514,7 +514,7 @@ func (s *Services) ReplyInquiry(ctx context.Context, p *Principal, id string, in
 			return err
 		}
 		return notify(ctx, tx, note{To: other, Kind: "wholesale_message", PayloadRef: row.ID, RefKind: "wholesale_inquiry",
-			Text: who.Username + " replied to " + row.Subject, Actor: &model.Actor{Username: who.Username, AvatarURL: who.AvatarURL, AccountID: p.AccountID}})
+			Msg: say("n.wholesale_reply", "user", who.Username, "subject", row.Subject), Actor: &model.Actor{Username: who.Username, AvatarURL: who.AvatarURL, AccountID: p.AccountID}})
 	})
 	return out, err
 }

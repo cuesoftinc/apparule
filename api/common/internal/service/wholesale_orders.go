@@ -235,7 +235,7 @@ func (s *Services) CreateWholesaleOrder(ctx context.Context, p *Principal, usern
 			return err
 		}
 		if err := notify(ctx, tx, note2(d.AccountID, "wholesale_order", id, "wholesale_order",
-			fmt.Sprintf("%s sent a wholesale order of %d units", buyer.StoreName, units), buyer)); err != nil {
+			say("n.wholesale_order_sent", "store", buyer.StoreName, "units", strconv.Itoa(units)), buyer)); err != nil {
 			return err
 		}
 		row, err := repository.WholesaleOrderByID(ctx, tx, id, false)
@@ -252,8 +252,8 @@ func (s *Services) CreateWholesaleOrder(ctx context.Context, p *Principal, usern
 }
 
 // note2 builds a trade notification whose actor is the buyer.
-func note2(to, kind, ref, refKind, text string, buyer *model.BuyerProfile) note {
-	return note{To: to, Kind: kind, PayloadRef: ref, RefKind: refKind, Text: text,
+func note2(to, kind, ref, refKind string, text func(string) string, buyer *model.BuyerProfile) note {
+	return note{To: to, Kind: kind, PayloadRef: ref, RefKind: refKind, Msg: text,
 		Actor: &model.Actor{Username: buyer.Person.Username, AvatarURL: buyer.Person.AvatarURL, AccountID: buyer.Person.ID}}
 }
 
@@ -346,7 +346,7 @@ type OrderNoteInput struct {
 }
 
 // moveOrder runs one transition: who may do it, the states it leaves, the state it enters and the notice the other party gets.
-func (s *Services) moveOrder(ctx context.Context, p *Principal, id, to string, from []string, byDesigner bool, note string, lead *int, adjust map[string]int64, notice func(row *repository.WholesaleOrderRow, store string) (string, string)) (*model.WholesaleOrder, error) {
+func (s *Services) moveOrder(ctx context.Context, p *Principal, id, to string, from []string, byDesigner bool, note string, lead *int, adjust map[string]int64, notice func(row *repository.WholesaleOrderRow, store string) (string, func(string) string)) (*model.WholesaleOrder, error) {
 	if err := active(p); err != nil {
 		return nil, err
 	}
@@ -408,8 +408,8 @@ func (s *Services) moveOrder(ctx context.Context, p *Principal, id, to string, f
 	return out, err
 }
 
-func note0(to, kind, ref, refKind, text string, who *model.PersonRef) note {
-	return note{To: to, Kind: kind, PayloadRef: ref, RefKind: refKind, Text: text,
+func note0(to, kind, ref, refKind string, text func(string) string, who *model.PersonRef) note {
+	return note{To: to, Kind: kind, PayloadRef: ref, RefKind: refKind, Msg: text,
 		Actor: &model.Actor{Username: who.Username, AvatarURL: who.AvatarURL, AccountID: who.ID}}
 }
 
@@ -446,8 +446,8 @@ func (s *Services) AcceptWholesaleOrder(ctx context.Context, p *Principal, id st
 		}
 		lead = def
 	}
-	return s.moveOrder(ctx, p, id, "accepted", []string{"requested"}, true, note, lead, adjust, func(row *repository.WholesaleOrderRow, _ string) (string, string) {
-		return "wholesale_order_decision", "Your wholesale order was accepted"
+	return s.moveOrder(ctx, p, id, "accepted", []string{"requested"}, true, note, lead, adjust, func(row *repository.WholesaleOrderRow, _ string) (string, func(string) string) {
+		return "wholesale_order_decision", say("n.wholesale_order_accepted")
 	})
 }
 
@@ -460,22 +460,22 @@ func (s *Services) DeclineWholesaleOrder(ctx context.Context, p *Principal, id s
 	if note == "" {
 		return nil, invalid("Say why the order was declined")
 	}
-	return s.moveOrder(ctx, p, id, "declined", []string{"requested"}, true, note, nil, nil, func(row *repository.WholesaleOrderRow, _ string) (string, string) {
-		return "wholesale_order_decision", "Your wholesale order was declined: " + note
+	return s.moveOrder(ctx, p, id, "declined", []string{"requested"}, true, note, nil, nil, func(row *repository.WholesaleOrderRow, _ string) (string, func(string) string) {
+		return "wholesale_order_decision", say("n.wholesale_order_declined", "note", note)
 	})
 }
 
 // CancelWholesaleOrder is POST /wholesale-orders/{id}/cancel: the buyer takes an order back before the designer accepts it.
 func (s *Services) CancelWholesaleOrder(ctx context.Context, p *Principal, id string) (*model.WholesaleOrder, error) {
-	return s.moveOrder(ctx, p, id, "cancelled", []string{"requested"}, false, "", nil, nil, func(row *repository.WholesaleOrderRow, store string) (string, string) {
-		return "wholesale_order", store + " cancelled a wholesale order"
+	return s.moveOrder(ctx, p, id, "cancelled", []string{"requested"}, false, "", nil, nil, func(row *repository.WholesaleOrderRow, store string) (string, func(string) string) {
+		return "wholesale_order", say("n.wholesale_order_cancelled", "store", store)
 	})
 }
 
 // FulfillWholesaleOrder is POST /wholesale-orders/{id}/fulfill: the designer marks an accepted order delivered.
 func (s *Services) FulfillWholesaleOrder(ctx context.Context, p *Principal, id string) (*model.WholesaleOrder, error) {
-	return s.moveOrder(ctx, p, id, "fulfilled", []string{"accepted"}, true, "", nil, nil, func(row *repository.WholesaleOrderRow, _ string) (string, string) {
-		return "wholesale_order_decision", "Your wholesale order was marked fulfilled"
+	return s.moveOrder(ctx, p, id, "fulfilled", []string{"accepted"}, true, "", nil, nil, func(row *repository.WholesaleOrderRow, _ string) (string, func(string) string) {
+		return "wholesale_order_decision", say("n.wholesale_order_fulfilled")
 	})
 }
 
@@ -570,7 +570,7 @@ func (s *Services) RequestSample(ctx context.Context, p *Principal, username str
 			return err
 		}
 		if err := notify(ctx, tx, note2(d.AccountID, "sample_request", id, "sample_request",
-			fmt.Sprintf("%s asked for a sample of %s in %s", buyer.StoreName, offers[in.PostID].Caption, size), buyer)); err != nil {
+			say("n.sample_requested", "store", buyer.StoreName, "item", offers[in.PostID].Caption, "size", size), buyer)); err != nil {
 			return err
 		}
 		row, err := repository.SampleByID(ctx, tx, id, false)
@@ -618,7 +618,7 @@ func (s *Services) MySampleRequests(ctx context.Context, p *Principal, as, state
 }
 
 // moveSample is moveOrder for sample requests; only the designer answers.
-func (s *Services) moveSample(ctx context.Context, p *Principal, id, to string, from []string, note, text string) (*model.SampleRequest, error) {
+func (s *Services) moveSample(ctx context.Context, p *Principal, id, to string, from []string, note string, text func(string) string) (*model.SampleRequest, error) {
 	if err := active(p); err != nil {
 		return nil, err
 	}
@@ -670,7 +670,7 @@ func (s *Services) ApproveSample(ctx context.Context, p *Principal, id string, i
 	if err != nil {
 		return nil, err
 	}
-	return s.moveSample(ctx, p, id, "approved", []string{"requested"}, note, "Your sample request was approved")
+	return s.moveSample(ctx, p, id, "approved", []string{"requested"}, note, say("n.sample_approved"))
 }
 
 // DeclineSample is POST /sample-requests/{id}/decline: the designer says why.
@@ -682,7 +682,7 @@ func (s *Services) DeclineSample(ctx context.Context, p *Principal, id string, i
 	if note == "" {
 		return nil, invalid("Say why the request was declined")
 	}
-	return s.moveSample(ctx, p, id, "declined", []string{"requested"}, note, "Your sample request was declined: "+note)
+	return s.moveSample(ctx, p, id, "declined", []string{"requested"}, note, say("n.sample_declined", "note", note))
 }
 
 // ShipSample is POST /sample-requests/{id}/ship: the designer marks an approved sample sent, with a shipping note.
@@ -691,7 +691,7 @@ func (s *Services) ShipSample(ctx context.Context, p *Principal, id string, in O
 	if err != nil {
 		return nil, err
 	}
-	return s.moveSample(ctx, p, id, "shipped", []string{"approved"}, note, "Your sample was shipped")
+	return s.moveSample(ctx, p, id, "shipped", []string{"approved"}, note, say("n.sample_shipped"))
 }
 
 // ── Line sheet ──────────────────────────────────────────────────────────

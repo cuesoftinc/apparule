@@ -218,10 +218,10 @@ class _PostCardState extends State<PostCard> {
                         ),
                       ),
                     if (carousel)
-                      Positioned(
+                      PositionedDirectional(
                         // MI-4 count pill (Figma 52:368) — inverse surface.
                         top: 12,
-                        right: 12,
+                        end: 12,
                         child: Container(
                           height: 22,
                           padding: const EdgeInsets.symmetric(

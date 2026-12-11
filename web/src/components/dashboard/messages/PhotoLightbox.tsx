@@ -67,7 +67,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
             <>
               <span
                 data-testid="lightbox-count"
-                className="absolute start-1/2 top-5 -translate-x-1/2 text-caption text-white"
+                className="absolute start-1/2 top-5 -translate-x-1/2 rtl:translate-x-1/2 text-caption text-white"
               >
                 {at + 1} {t("of")} {photos.length}
               </span>

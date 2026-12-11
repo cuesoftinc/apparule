@@ -117,7 +117,7 @@ export function StoryRing({
         )}
       </span>
       {kind === "live" ? (
-        <LiveBadge className="absolute -bottom-1 start-1/2 -translate-x-1/2" />
+        <LiveBadge className="absolute -bottom-1 start-1/2 -translate-x-1/2 rtl:translate-x-1/2" />
       ) : null}
       {kind === "own-add" ? (
         <span

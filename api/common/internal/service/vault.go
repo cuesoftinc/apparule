@@ -936,7 +936,7 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 			return err
 		}
 		// A silent push so a backgrounded app refreshes (§6.1).
-		return notify(ctx, tx, note{To: owner, Kind: "capture_result", PayloadRef: row.ID, RefKind: "session", Text: "Your measurements are ready"})
+		return notify(ctx, tx, note{To: owner, Kind: "capture_result", PayloadRef: row.ID, RefKind: "session", Msg: say("n.capture_ready")})
 	})
 	if err == nil && timeToResult > 0 {
 		// Only a result that was stored counts, once the transaction committed (SLO of system-design.md §9.1).

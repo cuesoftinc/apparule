@@ -185,7 +185,7 @@ export function MessageActionsDialog({
               ) : null}
             </>
           ) : null}
-          <div className="fixed start-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl bg-bg-elev py-2 shadow-lg">
+          <div className="fixed start-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl bg-bg-elev py-2 shadow-lg">
             <RadixDialog.Title className="px-page pb-1 pt-2 text-center font-display text-body-lg font-bold text-text">
               {t("Message")}
             </RadixDialog.Title>

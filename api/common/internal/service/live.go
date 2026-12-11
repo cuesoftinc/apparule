@@ -565,7 +565,7 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 		return err
 	}
 	actor := &model.Actor{Username: host.Username, AvatarURL: host.AvatarURL, AccountID: row.HostAccountID}
-	text := host.DisplayName + " is live: " + row.Title
+	text := say("n.live_started", "host", host.DisplayName, "title", row.Title)
 	ok, err := false, error(nil)
 	if row.HostDesignerID != "" {
 		ok, err = repository.LiveClaimFollowerPush(ctx, tx, row.ID, row.HostDesignerID)
@@ -578,7 +578,7 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 			return err
 		}
 		for _, a := range accounts {
-			if err := notify(ctx, tx, note{To: a, Kind: "live_started", PayloadRef: row.ID, RefKind: "live", Text: text, Actor: actor}); err != nil {
+			if err := notify(ctx, tx, note{To: a, Kind: "live_started", PayloadRef: row.ID, RefKind: "live", Msg: text, Actor: actor}); err != nil {
 				return err
 			}
 		}
@@ -600,7 +600,7 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 			return err
 		}
 		if first {
-			if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Text: e.Title + " is live now", Actor: actor}); err != nil {
+			if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Msg: say("n.event_live_now", "event", e.Title), Params: eventParams(e.Title, "today"), Actor: actor}); err != nil {
 				return err
 			}
 		}

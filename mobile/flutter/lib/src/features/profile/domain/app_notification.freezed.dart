@@ -17,7 +17,10 @@ mixin _$AppNotification {
 
  String get id; NotificationKind get kind;/// The order/post id the row deep-links to.
  String get payloadRef; String get text; String get actorUsername; DateTime get createdAt; String? get actorAvatarUrl; String? get thumbUrl;/// `null` = unread (tinted row + dot).
- DateTime? get readAt;
+ DateTime? get readAt;/// What the row is laid out from without reading [text], which the
+/// server writes in the account's language: an event reminder's `event`
+/// title and the `when` it starts (`today` or `tomorrow`).
+ Map<String, String> get params;
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +31,16 @@ $AppNotificationCopyWith<AppNotification> get copyWith => _$AppNotificationCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.payloadRef, payloadRef) || other.payloadRef == payloadRef)&&(identical(other.text, text) || other.text == text)&&(identical(other.actorUsername, actorUsername) || other.actorUsername == actorUsername)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.actorAvatarUrl, actorAvatarUrl) || other.actorAvatarUrl == actorAvatarUrl)&&(identical(other.thumbUrl, thumbUrl) || other.thumbUrl == thumbUrl)&&(identical(other.readAt, readAt) || other.readAt == readAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.payloadRef, payloadRef) || other.payloadRef == payloadRef)&&(identical(other.text, text) || other.text == text)&&(identical(other.actorUsername, actorUsername) || other.actorUsername == actorUsername)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.actorAvatarUrl, actorAvatarUrl) || other.actorAvatarUrl == actorAvatarUrl)&&(identical(other.thumbUrl, thumbUrl) || other.thumbUrl == thumbUrl)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&const DeepCollectionEquality().equals(other.params, params));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,kind,payloadRef,text,actorUsername,createdAt,actorAvatarUrl,thumbUrl,readAt);
+int get hashCode => Object.hash(runtimeType,id,kind,payloadRef,text,actorUsername,createdAt,actorAvatarUrl,thumbUrl,readAt,const DeepCollectionEquality().hash(params));
 
 @override
 String toString() {
-  return 'AppNotification(id: $id, kind: $kind, payloadRef: $payloadRef, text: $text, actorUsername: $actorUsername, createdAt: $createdAt, actorAvatarUrl: $actorAvatarUrl, thumbUrl: $thumbUrl, readAt: $readAt)';
+  return 'AppNotification(id: $id, kind: $kind, payloadRef: $payloadRef, text: $text, actorUsername: $actorUsername, createdAt: $createdAt, actorAvatarUrl: $actorAvatarUrl, thumbUrl: $thumbUrl, readAt: $readAt, params: $params)';
 }
 
 
@@ -48,7 +51,7 @@ abstract mixin class $AppNotificationCopyWith<$Res>  {
   factory $AppNotificationCopyWith(AppNotification value, $Res Function(AppNotification) _then) = _$AppNotificationCopyWithImpl;
 @useResult
 $Res call({
- String id, NotificationKind kind, String payloadRef, String text, String actorUsername, DateTime createdAt, String? actorAvatarUrl, String? thumbUrl, DateTime? readAt
+ String id, NotificationKind kind, String payloadRef, String text, String actorUsername, DateTime createdAt, String? actorAvatarUrl, String? thumbUrl, DateTime? readAt, Map<String, String> params
 });
 
 
@@ -65,7 +68,7 @@ class _$AppNotificationCopyWithImpl<$Res>
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? payloadRef = null,Object? text = null,Object? actorUsername = null,Object? createdAt = null,Object? actorAvatarUrl = freezed,Object? thumbUrl = freezed,Object? readAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? payloadRef = null,Object? text = null,Object? actorUsername = null,Object? createdAt = null,Object? actorAvatarUrl = freezed,Object? thumbUrl = freezed,Object? readAt = freezed,Object? params = null,}) {
   return _then(AppNotification(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
@@ -76,7 +79,8 @@ as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: 
 as DateTime,actorAvatarUrl: freezed == actorAvatarUrl ? _self.actorAvatarUrl : actorAvatarUrl // ignore: cast_nullable_to_non_nullable
 as String?,thumbUrl: freezed == thumbUrl ? _self.thumbUrl : thumbUrl // ignore: cast_nullable_to_non_nullable
 as String?,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,params: null == params ? _self.params : params // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,
   ));
 }
 
@@ -161,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  NotificationKind kind,  String payloadRef,  String text,  String actorUsername,  DateTime createdAt,  String? actorAvatarUrl,  String? thumbUrl,  DateTime? readAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  NotificationKind kind,  String payloadRef,  String text,  String actorUsername,  DateTime createdAt,  String? actorAvatarUrl,  String? thumbUrl,  DateTime? readAt,  Map<String, String> params)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppNotification() when $default != null:
-return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsername,_that.createdAt,_that.actorAvatarUrl,_that.thumbUrl,_that.readAt);case _:
+return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsername,_that.createdAt,_that.actorAvatarUrl,_that.thumbUrl,_that.readAt,_that.params);case _:
   return orElse();
 
 }
@@ -182,10 +186,10 @@ return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsern
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  NotificationKind kind,  String payloadRef,  String text,  String actorUsername,  DateTime createdAt,  String? actorAvatarUrl,  String? thumbUrl,  DateTime? readAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  NotificationKind kind,  String payloadRef,  String text,  String actorUsername,  DateTime createdAt,  String? actorAvatarUrl,  String? thumbUrl,  DateTime? readAt,  Map<String, String> params)  $default,) {final _that = this;
 switch (_that) {
 case _AppNotification():
-return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsername,_that.createdAt,_that.actorAvatarUrl,_that.thumbUrl,_that.readAt);case _:
+return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsername,_that.createdAt,_that.actorAvatarUrl,_that.thumbUrl,_that.readAt,_that.params);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +206,10 @@ return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsern
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  NotificationKind kind,  String payloadRef,  String text,  String actorUsername,  DateTime createdAt,  String? actorAvatarUrl,  String? thumbUrl,  DateTime? readAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  NotificationKind kind,  String payloadRef,  String text,  String actorUsername,  DateTime createdAt,  String? actorAvatarUrl,  String? thumbUrl,  DateTime? readAt,  Map<String, String> params)?  $default,) {final _that = this;
 switch (_that) {
 case _AppNotification() when $default != null:
-return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsername,_that.createdAt,_that.actorAvatarUrl,_that.thumbUrl,_that.readAt);case _:
+return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsername,_that.createdAt,_that.actorAvatarUrl,_that.thumbUrl,_that.readAt,_that.params);case _:
   return null;
 
 }
@@ -217,7 +221,7 @@ return $default(_that.id,_that.kind,_that.payloadRef,_that.text,_that.actorUsern
 
 
 class _AppNotification extends AppNotification {
-  const _AppNotification({required this.id, required this.kind, required this.payloadRef, required this.text, required this.actorUsername, required this.createdAt, this.actorAvatarUrl, this.thumbUrl, this.readAt}): super._();
+  const _AppNotification({required this.id, required this.kind, required this.payloadRef, required this.text, required this.actorUsername, required this.createdAt, this.actorAvatarUrl, this.thumbUrl, this.readAt,  Map<String, String> params = const <String, String>{}}): _params = params,super._();
   
 
 @override final  String id;
@@ -231,6 +235,19 @@ class _AppNotification extends AppNotification {
 @override final  String? thumbUrl;
 /// `null` = unread (tinted row + dot).
 @override final  DateTime? readAt;
+/// What the row is laid out from without reading [text], which the
+/// server writes in the account's language: an event reminder's `event`
+/// title and the `when` it starts (`today` or `tomorrow`).
+ final  Map<String, String> _params;
+/// What the row is laid out from without reading [text], which the
+/// server writes in the account's language: an event reminder's `event`
+/// title and the `when` it starts (`today` or `tomorrow`).
+@override@JsonKey() Map<String, String> get params {
+  if (_params is EqualUnmodifiableMapView) return _params;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_params);
+}
+
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
@@ -242,16 +259,16 @@ _$AppNotificationCopyWith<_AppNotification> get copyWith => __$AppNotificationCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.payloadRef, payloadRef) || other.payloadRef == payloadRef)&&(identical(other.text, text) || other.text == text)&&(identical(other.actorUsername, actorUsername) || other.actorUsername == actorUsername)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.actorAvatarUrl, actorAvatarUrl) || other.actorAvatarUrl == actorAvatarUrl)&&(identical(other.thumbUrl, thumbUrl) || other.thumbUrl == thumbUrl)&&(identical(other.readAt, readAt) || other.readAt == readAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.payloadRef, payloadRef) || other.payloadRef == payloadRef)&&(identical(other.text, text) || other.text == text)&&(identical(other.actorUsername, actorUsername) || other.actorUsername == actorUsername)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.actorAvatarUrl, actorAvatarUrl) || other.actorAvatarUrl == actorAvatarUrl)&&(identical(other.thumbUrl, thumbUrl) || other.thumbUrl == thumbUrl)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&const DeepCollectionEquality().equals(other._params, _params));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,kind,payloadRef,text,actorUsername,createdAt,actorAvatarUrl,thumbUrl,readAt);
+int get hashCode => Object.hash(runtimeType,id,kind,payloadRef,text,actorUsername,createdAt,actorAvatarUrl,thumbUrl,readAt,const DeepCollectionEquality().hash(_params));
 
 @override
 String toString() {
-  return 'AppNotification(id: $id, kind: $kind, payloadRef: $payloadRef, text: $text, actorUsername: $actorUsername, createdAt: $createdAt, actorAvatarUrl: $actorAvatarUrl, thumbUrl: $thumbUrl, readAt: $readAt)';
+  return 'AppNotification(id: $id, kind: $kind, payloadRef: $payloadRef, text: $text, actorUsername: $actorUsername, createdAt: $createdAt, actorAvatarUrl: $actorAvatarUrl, thumbUrl: $thumbUrl, readAt: $readAt, params: $params)';
 }
 
 
@@ -262,7 +279,7 @@ abstract mixin class _$AppNotificationCopyWith<$Res> implements $AppNotification
   factory _$AppNotificationCopyWith(_AppNotification value, $Res Function(_AppNotification) _then) = __$AppNotificationCopyWithImpl;
 @override @useResult
 $Res call({
- String id, NotificationKind kind, String payloadRef, String text, String actorUsername, DateTime createdAt, String? actorAvatarUrl, String? thumbUrl, DateTime? readAt
+ String id, NotificationKind kind, String payloadRef, String text, String actorUsername, DateTime createdAt, String? actorAvatarUrl, String? thumbUrl, DateTime? readAt, Map<String, String> params
 });
 
 
@@ -279,7 +296,7 @@ class __$AppNotificationCopyWithImpl<$Res>
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? payloadRef = null,Object? text = null,Object? actorUsername = null,Object? createdAt = null,Object? actorAvatarUrl = freezed,Object? thumbUrl = freezed,Object? readAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? payloadRef = null,Object? text = null,Object? actorUsername = null,Object? createdAt = null,Object? actorAvatarUrl = freezed,Object? thumbUrl = freezed,Object? readAt = freezed,Object? params = null,}) {
   return _then(_AppNotification(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
@@ -290,7 +307,8 @@ as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: 
 as DateTime,actorAvatarUrl: freezed == actorAvatarUrl ? _self.actorAvatarUrl : actorAvatarUrl // ignore: cast_nullable_to_non_nullable
 as String?,thumbUrl: freezed == thumbUrl ? _self.thumbUrl : thumbUrl // ignore: cast_nullable_to_non_nullable
 as String?,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,params: null == params ? _self._params : params // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,
   ));
 }
 

@@ -656,7 +656,7 @@ func (s *Services) notifyCancelled(ctx context.Context, tx pgx.Tx, e *model.Even
 		actor = &model.Actor{Username: e.Host.Username, AvatarURL: e.Host.AvatarURL, AccountID: e.Host.ID}
 	}
 	for _, a := range accounts {
-		if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Text: e.Title + " was cancelled", Actor: actor}); err != nil {
+		if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Msg: say("n.event_cancelled", "event", e.Title), Params: eventParams(e.Title, "today"), Actor: actor}); err != nil {
 			return err
 		}
 	}
@@ -805,9 +805,13 @@ func (s *Services) remind(ctx context.Context, tx pgx.Tx, e *model.Event, moment
 	if err != nil {
 		return err
 	}
-	text := e.Title + " starts in 15 minutes"
+	text, when := say("n.event_starts_15", "event", e.Title), "today"
 	if moment == "t_24h" {
-		text = e.Title + " " + startsPhrase(e, now)
+		key := startsKey(e, now)
+		text = say(key, "event", e.Title)
+		if key == "n.event_starts_tomorrow" {
+			when = "tomorrow"
+		}
 	}
 	var actor *model.Actor
 	if e.Host != nil {
@@ -819,7 +823,7 @@ func (s *Services) remind(ctx context.Context, tx pgx.Tx, e *model.Event, moment
 			return err
 		}
 		if first {
-			if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Text: text, Actor: actor}); err != nil {
+			if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Msg: text, Params: eventParams(e.Title, when), Actor: actor}); err != nil {
 				return err
 			}
 		}
@@ -827,23 +831,29 @@ func (s *Services) remind(ctx context.Context, tx pgx.Tx, e *model.Event, moment
 	return nil
 }
 
-// startsPhrase is computed from the clock in the event's own timezone: "starts
+// eventParams is what an event reminder's row is laid out from: the event, whose title leads the row in any language, and
+// the day it starts (today or tomorrow), which its date tile shows.
+func eventParams(title, when string) map[string]string {
+	return map[string]string{"event": title, "when": when}
+}
+
+// startsKey is the catalog key of the reminder, computed from the clock in the event's own timezone: "starts
 // tomorrow" when the start is on the next calendar day there.
-func startsPhrase(e *model.Event, now time.Time) string {
+func startsKey(e *model.Event, now time.Time) string {
 	loc, err := time.LoadLocation(e.Timezone)
 	if err != nil {
-		return "starts in 24 hours"
+		return "n.event_starts_24h"
 	}
 	y1, m1, d1 := now.In(loc).Date()
 	y2, m2, d2 := e.StartsAt.In(loc).Date()
 	days := int(time.Date(y2, m2, d2, 0, 0, 0, 0, time.UTC).Sub(time.Date(y1, m1, d1, 0, 0, 0, 0, time.UTC)).Hours() / 24)
 	switch days {
 	case 0:
-		return "starts today"
+		return "n.event_starts_today"
 	case 1:
-		return "starts tomorrow"
+		return "n.event_starts_tomorrow"
 	}
-	return "starts in 24 hours"
+	return "n.event_starts_24h"
 }
 
 // ── Fashion weeks ───────────────────────────────────────────────────────

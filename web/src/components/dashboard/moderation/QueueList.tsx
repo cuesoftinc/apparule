@@ -61,7 +61,7 @@ export function QueueTabs({
               <span
                 aria-hidden
                 data-testid="tab-indicator"
-                className="absolute bottom-0 start-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent-start"
+                className="absolute bottom-0 start-1/2 h-0.5 w-6 -translate-x-1/2 rtl:translate-x-1/2 rounded-pill bg-accent-start"
               />
             ) : null}
           </Pressable>

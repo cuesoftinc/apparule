@@ -1,6 +1,7 @@
 // Account + consent repository — api.md §2 (auth & consent group) plus the
 // B7 Account & data rights endpoints (export / delete-all).
 import { apiFetch } from "@/lib/api";
+import type { Locale } from "@/i18n/config";
 import type {
   Account,
   BodyChoice,
@@ -68,6 +69,13 @@ export const accountRepo = {
     apiFetch<Account>("/v1/me", { method: "PATCH", json: patch }).then(
       withPrefDefaults,
     ),
+
+  /** PATCH /api/v1/me/language — the interface language server text is written in. */
+  setLanguage: (language: Locale) =>
+    apiFetch<Account>("/v1/me/language", {
+      method: "PATCH",
+      json: { language },
+    }).then(withPrefDefaults),
 
   /** GET /api/v1/consent */
   consent: () => apiFetch<ConsentRecord[]>("/v1/consent"),

@@ -152,6 +152,7 @@ paths:
     post:
       tags: [auth]
       summary: Email a six-digit sign-in code (10 minutes, single use); answers the same for any address and account state
+      description: "The email is written in the language the Accept-Language header names (en, fr, pt, sw or ar), English when it names none of them."
       security: []
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, binding], properties: { email: { type: string, format: email }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "a secret the client makes (32 random bytes, base64url) and sends again with the code; reuse it on a resend" }, proof: { $ref: "#/components/schemas/HumanProof" } } } } } }
       responses:
@@ -316,6 +317,16 @@ paths:
         "200": { description: Account (avatar_url is the signed photo, or null), content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
         "409": { description: name_taken (also for a reserved app page name), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: "validation_failed: body_choice is not women, men or neutral, or avatar_media_id is not a ready, unused avatar upload of the caller (someone else's, another kind, unknown, still in review), or the photo is not square (\"Choose a square photo\")", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/me/language:
+    patch:
+      tags: [auth]
+      summary: Set the interface language the account reads the product in (en, fr, pt, sw or ar)
+      description: "Server text for this account (notifications, push, email) is written in it. Both clients send it when the person picks a language, and after sign-in when the pick was made on the device. An account with none yet takes the language of the Accept-Language header at its first sign-in."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [language], properties: { language: { enum: [en, fr, pt, sw, ar] } } } } } }
+      responses:
+        "200": { description: Account (language is the new pick), content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: "validation_failed: language is not one of en, fr, pt, sw, ar", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/consent:
     get: { tags: [auth], summary: Accepted document versions, responses: { "200": { description: Consent list } } }
     post:
@@ -769,7 +780,7 @@ paths:
   /api/v1/notifications:
     get:
       tags: ["notifications"]
-      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen; report_update tells a reporter what staff decided (flows/trust-safety.md §1); instance_request tells a requester their cloud instance request changed status (payload the request id)"
+      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen; report_update tells a reporter what staff decided (flows/trust-safety.md §1); instance_request tells a requester their cloud instance request changed status (payload the request id). Each row's text is written in the recipient's language (account language, English when none) when the row is made; params is {} except on an event_reminder, where it is {event, when} (the event's title and today or tomorrow) so a client lays the row out without reading the sentence"
       x-domain: "safety-feed-glue"
       parameters:
         - {"$ref": "#/components/parameters/Cursor"}
@@ -3129,6 +3140,7 @@ components:
         email: { type: string }
         bio: { type: string, description: "at most 300 characters; set by PATCH /me" }
         body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (Measure, Try On, Vault) with its default hair and measurement set; set by PATCH /me. neutral is the unisex body; an account that never chose reads its measurement_template's body, else neutral" }
+        language: { enum: [en, fr, pt, sw, ar, null], description: "the interface language the account picked, set by PATCH /me/language; null until it picks one or signs in (the first sign-in takes the Accept-Language header's). Notifications, push and email are written in it, English when null" }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }
         parent_consent: { $ref: "#/components/schemas/ParentConsent" }

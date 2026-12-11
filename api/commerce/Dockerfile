@@ -12,6 +12,7 @@ COPY api/commerce/ ./
 COPY api/common/contract/*.schema.json ./contract/
 COPY api/common/contract/email/layout.html.mustache api/common/contract/email/layout.txt.mustache api/common/contract/email/brand.json ./contract/email/
 COPY api/common/contract/currency/currencies.json ./contract/currency/
+COPY api/common/contract/i18n/messages.json ./contract/i18n/
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
 COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
