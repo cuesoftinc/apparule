@@ -125,8 +125,9 @@ func SetParcel(ctx context.Context, tx pgx.Tx, requestID string, p shipping.Parc
 	return err
 }
 
-func SetCustoms(ctx context.Context, tx pgx.Tx, requestID string, items []shipping.Item) error {
-	_, err := tx.Exec(ctx, `UPDATE shipment SET customs = $2, updated_at = now() WHERE request_id = $1 AND status IN ('quoted', 'selected', 'label_created')`, requestID, mustJSON(items))
+func SetCustoms(ctx context.Context, tx pgx.Tx, requestID string, items []shipping.Item, contentsType, incoterm string) error {
+	_, err := tx.Exec(ctx, `UPDATE shipment SET customs = $2, contents_type = coalesce($3, contents_type), incoterm = coalesce($4, incoterm), updated_at = now()
+		WHERE request_id = $1 AND status IN ('quoted', 'selected', 'label_created')`, requestID, mustJSON(items), nullIfEmpty(contentsType), nullIfEmpty(incoterm))
 	return err
 }
 

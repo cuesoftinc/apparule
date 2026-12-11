@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -132,6 +133,7 @@ func (s *Services) SetShipFrom(ctx context.Context, p *Principal, a shipping.Add
 		return nil, ErrForbidden
 	}
 	a.Name, a.City, a.State, a.Line1, a.Country = strings.TrimSpace(a.Name), strings.TrimSpace(a.City), strings.TrimSpace(a.State), strings.TrimSpace(a.Line1), strings.ToUpper(strings.TrimSpace(a.Country))
+	a.Email, a.Company, a.TaxID = strings.TrimSpace(a.Email), strings.TrimSpace(a.Company), strings.TrimSpace(a.TaxID)
 	if errs := shipping.Validate(a); len(errs) > 0 {
 		return nil, fieldsInvalid("address_invalid", "The ship-from address needs fixing", errs)
 	}
@@ -358,6 +360,22 @@ func (s *Services) SetShippingParcel(ctx context.Context, p *Principal, id strin
 // SetShippingCustoms lets the designer confirm the HS code, description and
 // declared value of what ships.
 func (s *Services) SetShippingCustoms(ctx context.Context, p *Principal, id string, items []shipping.Item) (*model.Order, error) {
+	return s.SetShippingDeclaration(ctx, p, id, items, "", "")
+}
+
+// SetShippingDeclaration is SetShippingCustoms with the contents type and the
+// incoterm of the declaration; an empty one keeps what the shipment has.
+func (s *Services) SetShippingDeclaration(ctx context.Context, p *Principal, id string, items []shipping.Item, contentsType, incoterm string) (*model.Order, error) {
+	var bad []shipping.FieldError
+	if !shipping.ValidContents(contentsType) {
+		bad = append(bad, shipping.FieldError{Field: "contents_type", Message: "Use one of " + strings.Join(shipping.ContentsTypes, ", ")})
+	}
+	if !shipping.ValidIncoterm(incoterm) {
+		bad = append(bad, shipping.FieldError{Field: "incoterm", Message: "Use " + strings.Join(shipping.Incoterms, ", ")})
+	}
+	if len(bad) > 0 {
+		return nil, fieldsInvalid("customs_invalid", "The customs declaration needs fixing", bad)
+	}
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		var ceiling int64 // no quote, no declaration
 		if o.QuoteCents != nil {
@@ -378,7 +396,7 @@ func (s *Services) SetShippingCustoms(ctx context.Context, p *Principal, id stri
 		if err := s.repriceBefore(ctx, tx, o); err != nil {
 			return err
 		}
-		return repository.SetCustoms(ctx, tx, o.ID, items)
+		return repository.SetCustoms(ctx, tx, o.ID, items, contentsType, incoterm)
 	})
 }
 
@@ -440,6 +458,8 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 	if err != nil {
 		return nil, shippingFailure(ctx, "label", err)
 	}
+	label.LabelURL = s.keepDocument(ctx, id, "label", label.LabelURL, label.LabelFormat)
+	label.InvoiceURL = s.keepDocument(ctx, id, "invoice", label.InvoiceURL, "PDF")
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		if parcel != nil {
 			if err := repository.SetParcel(ctx, tx, id, *parcel); err != nil {
@@ -460,9 +480,61 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 	return &label, err
 }
 
+// storedPrefix marks a document kept in our own storage: the order shows it
+// through a signed link, so a client never has to open a data URL.
+const storedPrefix = "store:"
+
+// keepDocument turns a document the carrier returned inline (a data URL) into
+// an object in storage and returns its marker; a link the carrier hosts is kept
+// as it is. A document that cannot be stored stays inline and is never shown.
+func (s *Services) keepDocument(ctx context.Context, requestID, name, url, format string) string {
+	if !strings.HasPrefix(url, "data:") || s.Store == nil {
+		return url
+	}
+	head, payload, ok := strings.Cut(strings.TrimPrefix(url, "data:"), ",")
+	mime, _, _ := strings.Cut(head, ";")
+	raw, err := base64.StdEncoding.DecodeString(payload)
+	if !ok || err != nil || len(raw) == 0 {
+		slog.WarnContext(ctx, "shipping document unreadable", "step", "shipping.document", "request_id", requestID, "name", name)
+		return url
+	}
+	ext := strings.ToLower(format)
+	if ext == "" {
+		ext = "pdf"
+	}
+	key := fmt.Sprintf("shipping/%s/%s.%s", requestID, name, ext)
+	if err := s.Store.Put(ctx, key, raw, mime); err != nil {
+		slog.ErrorContext(ctx, "shipping document not stored", "step", "shipping.document", "request_id", requestID, "name", name, "error", err)
+		return url
+	}
+	return storedPrefix + key
+}
+
+// documentLink is the link a client opens for a kept document: a signed link for
+// ours, the carrier's own link as it is, nothing for anything else.
+func (s *Services) documentLink(ctx context.Context, url *string) *string {
+	if url == nil || *url == "" {
+		return nil
+	}
+	switch {
+	case strings.HasPrefix(*url, storedPrefix):
+		if s.Store == nil {
+			return nil
+		}
+		signed, err := s.Store.SignedURL(ctx, strings.TrimPrefix(*url, storedPrefix), time.Hour)
+		if err != nil {
+			return nil
+		}
+		return &signed
+	case strings.HasPrefix(*url, "https://"), strings.HasPrefix(*url, "http://"):
+		return url
+	}
+	return nil
+}
+
 // ApplyTracking stores carrier events for a tracking number and acts on them:
-// the shopper hears of each step, and a delivery moves a shipped order to
-// delivered, which releases the payout.
+// the shopper hears of each step, and a delivery starts the 14-day clock after
+// which a shipped order's payment is released; it does not release it.
 func (s *Services) ApplyTracking(ctx context.Context, tracking string, events []shipping.Event) error {
 	if len(events) == 0 {
 		return nil

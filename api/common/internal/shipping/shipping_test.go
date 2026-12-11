@@ -235,3 +235,19 @@ func TestCustomsTotalNeverOverflows(t *testing.T) {
 		t.Error("an absurd declaration was accepted")
 	}
 }
+
+func TestAddressNewFieldsAreCheckedWhenGiven(t *testing.T) {
+	a := addr("NG", "100001")
+	if errs := Validate(a); len(errs) != 0 {
+		t.Fatalf("the fields are optional: %v", errs)
+	}
+	a.Email, a.Company, a.TaxID = "ife@example.com", "Ife Studio Ltd", "NG-TIN 123/45"
+	if errs := Validate(a); len(errs) != 0 {
+		t.Fatalf("good values: %v", errs)
+	}
+	a.Email, a.Company, a.TaxID = "not an email", strings.Repeat("x", 81), "!!"
+	got := fields(Validate(a))
+	if !got["email"] || !got["company"] || !got["tax_id"] {
+		t.Fatalf("every bad value is named: %v", got)
+	}
+}

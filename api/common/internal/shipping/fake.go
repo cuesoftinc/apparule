@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -25,6 +26,8 @@ type Fake struct {
 	InsuredAt int64
 	// FailQuote, when set, makes Quote return it.
 	FailQuote error
+	// Inline makes the label and the invoice come back as data URLs, as DHL's do.
+	Inline bool
 	// Alias, when set, is the name the fake answers to, so a router can front two of them.
 	Alias string
 	// FailTrack, when set, makes Track return it.
@@ -130,7 +133,17 @@ func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 	}
 	sum := sha256.Sum256([]byte(l.Reference))
 	tn := "FK" + strings.ToUpper(hex.EncodeToString(sum[:5]))
-	label := Label{Carrier: f.Name(), CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", CostCents: l.Rate.Total() + f.LabelCostDelta}
+	label := Label{Carrier: f.Name(), CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", LabelFormat: "PDF",
+		TrackingURL: "https://track.apparule.invalid/" + tn, CostCents: l.Rate.Total() + f.LabelCostDelta}
+	if l.International {
+		label.InvoiceURL = "https://labels.apparule.invalid/" + tn + "-invoice.pdf"
+	}
+	if f.Inline {
+		label.LabelURL = "data:application/pdf;base64," + base64.StdEncoding.EncodeToString([]byte("%PDF-label "+tn))
+		if l.International {
+			label.InvoiceURL = "data:application/pdf;base64," + base64.StdEncoding.EncodeToString([]byte("%PDF-invoice "+tn))
+		}
+	}
 	f.bought[l.Reference] = label
 	return label, nil
 }

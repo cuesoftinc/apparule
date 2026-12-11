@@ -143,7 +143,7 @@ var (
 // Contents types and incoterms a declaration may carry.
 var (
 	ContentsTypes = []string{"merchandise", "gift", "sample", "returned_goods", "documents", "other"}
-	Incoterms     = []string{"DAP", "DDP"}
+	Incoterms     = []string{"DAP"} // DDP waits for a duty calculator: until the duty is priced the buyer pays it at delivery
 )
 
 // ValidContents and ValidIncoterm accept the empty string, which means the default.

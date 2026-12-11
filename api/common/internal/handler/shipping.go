@@ -62,12 +62,14 @@ func (h *Handlers) SetShippingParcel(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) SetShippingCustoms(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Items []shipping.Item `json:"items"`
+		Items        []shipping.Item `json:"items"`
+		ContentsType string          `json:"contents_type"`
+		Incoterm     string          `json:"incoterm"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	o, err := h.S.SetShippingCustoms(r.Context(), principal(r), r.PathValue("id"), in.Items)
+	o, err := h.S.SetShippingDeclaration(r.Context(), principal(r), r.PathValue("id"), in.Items, in.ContentsType, in.Incoterm)
 	h.respond(w, r, http.StatusOK, o, err)
 }
 
