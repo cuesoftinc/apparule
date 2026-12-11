@@ -440,7 +440,11 @@ void main() {
       find.ancestor(of: find.text('PDF'), matching: find.byType(AppFlatRow)),
     );
     expect(pdf.height, AppLayoutTokens.rowHeight);
-    expect(tester.getTopLeft(find.text('PDF')).dx - pdf.left, 44);
+    // The row's 20 inset, its 24 icon and the 16 gap put the text 60 in.
+    expect(
+      tester.getTopLeft(find.text('PDF')).dx - pdf.left,
+      AppLayoutTokens.pageMargin + 24 + AppSpaceTokens.s16,
+    );
   });
 
   testWidgets('an empty vault renders the vault EmptyState; its CTA opens '

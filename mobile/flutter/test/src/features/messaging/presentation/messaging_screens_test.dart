@@ -159,7 +159,7 @@ void main() {
         final search = tester.getRect(find.byType(SearchField));
         expect(search.left, AppLayoutTokens.pageMargin);
         expect(search.top, header.bottom + AppLayoutTokens.itemGap);
-        expect(search.height, 44);
+        expect(search.height, AppLayoutTokens.controlHeight);
         final segments = tester.getRect(
           find.byType(AppSegmentedControl<MessagesFolder>),
         );
