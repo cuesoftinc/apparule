@@ -91,7 +91,7 @@ function FrameBody({ children }: { children: ReactNode }) {
           className={clsx(
             // The rows' own 16 px inset bleeds past the content edge, so
             // their icons line up with the page title.
-            "w-full shrink-0 md:-mx-4 md:mt-2 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ms-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
+            "w-full shrink-0 md:-mx-4 md:mt-2 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ms-4 min-[880px]:mt-0 min-[880px]:flex min-[880px]:w-[320px] min-[880px]:flex-col min-[880px]:overflow-hidden lg:w-[360px] xl:w-[400px]",
             index ? "block" : "hidden",
           )}
         >
@@ -103,7 +103,12 @@ function FrameBody({ children }: { children: ReactNode }) {
               <PlaceholderState sections={LIST_SECTIONS} />
             </div>
           ) : null}
-          <div className={clsx(placeholder && "max-[879px]:hidden")}>
+          <div
+            className={clsx(
+              "min-[880px]:flex min-[880px]:min-h-0 min-[880px]:flex-1 min-[880px]:flex-col",
+              placeholder && "max-[879px]:hidden",
+            )}
+          >
             <SettingsList active={active} header={false} />
           </div>
         </div>

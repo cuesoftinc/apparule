@@ -14,7 +14,12 @@ import type { BuyerProfile, StoreType } from "@/models/entities/trade";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
-import { TextLine, VerificationBlock } from "./TradeParts";
+import {
+  RoleOffNotice,
+  TextLine,
+  VerificationBlock,
+  useRoleNoAccess,
+} from "./TradeParts";
 
 function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
   const t = useT();
@@ -32,6 +37,7 @@ function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
   const profile = buyer.profile ?? initial;
   return (
     <div className="flex flex-col pb-6">
+      {profile ? null : <RoleOffNotice role={t("buyerTitle")} />}
       <p className="px-page pt-2 text-body text-text-2">{t("buyerIntro")}</p>
       {buyer.failure ? (
         <div className="px-page pt-2">
@@ -111,7 +117,9 @@ function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
             });
           }}
         >
-          {t("pressSave")}
+          {profile
+            ? t("pressSave")
+            : t("Turn On {role}", { role: t("buyerTitle") })}
         </Button>
       </div>
       {profile ? (
@@ -151,6 +159,10 @@ export function BuyerPane() {
   const t = useT();
   const router = useRouter();
   const buyer = useBuyer();
+  const noAccess = useRoleNoAccess(
+    t("Buyer accounts are for people aged 18 and over"),
+    buyer.profile !== null,
+  );
   return (
     <section
       aria-label={t("buyerTitle")}
@@ -162,7 +174,9 @@ export function BuyerPane() {
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
-      {buyer.state.status === "loading" ? (
+      {noAccess ? (
+        noAccess
+      ) : buyer.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : buyer.state.status !== "ready" ? (
         <PaneError title={t("buyerLoadFailedTitle")} onRetry={buyer.reload} />

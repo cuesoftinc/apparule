@@ -130,11 +130,11 @@ describe("SettingsList", () => {
     expect(screen.getByTestId("settings-row-profile")).toBeInTheDocument();
   });
 
-  it("opens Help and Support in a new tab", () => {
+  it("opens Help and Support inside the app", () => {
     render(<SettingsList active={null} />);
     const link = screen.getByRole("link", { name: /Help and Support/ });
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noreferrer");
+    expect(link).toHaveAttribute("href", "/dashboard/settings/help");
+    expect(link).not.toHaveAttribute("target");
   });
 
   it("Height Unit starts from the region and remembers the pick", async () => {

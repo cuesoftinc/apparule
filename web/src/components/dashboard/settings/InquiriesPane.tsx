@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { MessageSquare } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useInquiries, useInquiry } from "@/controllers/use-trade";
 import { formatAgo, formatMoney, formatTimeUtc } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
@@ -198,9 +199,13 @@ export function InquiriesPane() {
               onRetry={inquiries.reload}
             />
           ) : inquiries.state.data.length === 0 ? (
-            <p className="px-page pt-3 text-body text-text-2">
-              {t("inquiriesEmpty")}
-            </p>
+            <div className="flex flex-1 items-center justify-center max-md:pb-28">
+              <EmptyState
+                context="profile"
+                icon={MessageSquare}
+                line={t("inquiriesEmpty")}
+              />
+            </div>
           ) : (
             inquiries.state.data.map((inquiry) => (
               <SettingsRow
