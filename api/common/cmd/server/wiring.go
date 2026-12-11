@@ -87,7 +87,7 @@ func assembleSettle(in settleParts) *settleWiring {
 	cfg := in.cfg
 	wakeFor := func(event string) string {
 		switch event {
-		case kafka.EventCaptureReady:
+		case kafka.EventCaptureReady, kafka.EventBodyMeshRequested:
 			return cfg.Wake.Segmentation
 		case kafka.EventTryOnRenderRequested, kafka.EventTryOnGarmentRequested:
 			return cfg.Wake.TryOn
@@ -97,7 +97,7 @@ func assembleSettle(in settleParts) *settleWiring {
 		return cfg.Wake.Commerce // every other request goes to commerce
 	}
 	w := &settleWiring{onRequest: cfg.OnCloudRun, publisher: in.publisher, lanes: in.lanes, db: in.db}
-	w.dispatcher = &wake.Dispatcher{Waker: wake.New(), Ledger: in.ledger, BaseFor: wakeFor}
+	w.dispatcher = &wake.Dispatcher{Waker: wake.New(), Ledger: in.ledger, BaseFor: wakeFor, SendOnly: func(event string) bool { return event == kafka.EventBodyMeshRequested }}
 	w.settle = wireSettle(w.onRequest, in.setWake, w.dispatcher, drainAll(in.lanes), in.publisher.Flush)
 	w.jobs = &handler.Jobs{
 		Run: in.app.Jobs(false, func(ctx context.Context) {

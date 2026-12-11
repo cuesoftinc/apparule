@@ -57,6 +57,9 @@ const (
 	// Try On pictures (R59): one photo-realistic render of a shopper in a look.
 	EventTryOnRenderRequested = "apparule.tryon.render_requested"
 	EventTryOnRenderResult    = "apparule.tryon.render_result"
+
+	EventBodyMeshRequested = "apparule.body.mesh_requested"
+	EventBodyMeshResult    = "apparule.body.mesh_result"
 )
 
 // Topics are the lanes of the CueLABS shared message bus, which every
@@ -98,6 +101,9 @@ var TopicFor = map[string]string{
 
 	EventTryOnRenderRequested: TopicRequests,
 	EventTryOnRenderResult:    TopicResults,
+
+	EventBodyMeshRequested: TopicRequests,
+	EventBodyMeshResult:    TopicResults,
 }
 
 // Producers send envelopeVersion; consumers accept supportedMajor only.

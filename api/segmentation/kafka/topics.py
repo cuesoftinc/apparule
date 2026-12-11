@@ -10,6 +10,8 @@ reads the type first and skips whatever isn't one of its own events.
 # Events segmentation handles or sends.
 CAPTURE_READY = "apparule.capture.ready"
 CAPTURE_MEASURED = "apparule.capture.measured"
+BODY_MESH_REQUESTED = "apparule.body.mesh_requested"
+BODY_MESH_RESULT = "apparule.body.mesh_result"
 
 # Topics: the shared bus's lanes.
 TOPIC_UPLOADS = "cuelabs.uploads"
@@ -19,4 +21,6 @@ TOPIC_RESULTS = "cuelabs.results"
 TOPIC_FOR = {
     CAPTURE_READY: TOPIC_REQUESTS,
     CAPTURE_MEASURED: TOPIC_RESULTS,
+    BODY_MESH_REQUESTED: TOPIC_REQUESTS,
+    BODY_MESH_RESULT: TOPIC_RESULTS,
 }

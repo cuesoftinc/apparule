@@ -15,31 +15,6 @@ import (
 // (docs/engineering.md §1): each test reaches the code from the request, not
 // from a stub of the check.
 
-type downMesher struct{}
-
-func (downMesher) BodyMesh(context.Context, []byte) ([]byte, error) {
-	return nil, errors.New("segmentation is down")
-}
-
-func TestTheBodyRouteAnswersBodyUnavailableWhenNothingCanBuildTheBody(t *testing.T) {
-	e := srSetup(t)
-	ada := e.user(t, "bodyless")
-	e.vaultSession(t, ada, "")
-
-	// No mesher reachable: 503, and nothing was stored.
-	r := e.call(t, ada, "GET", "/api/v1/me/body", nil)
-	if r.Status != http.StatusServiceUnavailable || r.errCode(t) != "body_unavailable" {
-		t.Fatalf("no mesher: %d %s", r.Status, r.Raw)
-	}
-
-	// A mesher that fails: 502 with the same code.
-	e.s.Mesher = downMesher{}
-	r = e.call(t, ada, "GET", "/api/v1/me/body", nil)
-	if r.Status != http.StatusBadGateway || r.errCode(t) != "body_unavailable" {
-		t.Fatalf("failing mesher: %d %s", r.Status, r.Raw)
-	}
-}
-
 func TestARequestNeedsOneOfTheCallersOwnCompleteSessions(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()

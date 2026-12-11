@@ -532,6 +532,12 @@ Every published photo post is converted to a 3D garment by the tryon worker, wit
 `post_garment3d` is written `queued` in the transaction that publishes the post (`POST /posts`, photo posts only: a Reel, story or replay has none until a sketch is attached), together with `apparule.tryon.garment_requested`; the job `garment3d_backfill` queues every published photo post that has no row. `apparule.tryon.garment_result` finishes the row whose current `job_id` it names, once per request id; a result for any other job (a sketch attached since) changes nothing. Result keys must sit under the environment's storage prefix, else the row fails as `result_rejected`. A sketch is an upload of kind `sketch` (safety check only), copied to `media/sketch/<id>/source.jpg`; its result finishes `designer_garment_sketch` the same way. Deleting a post or an account deletes the files its rows name.
 
 
+### 8.0 The 3D body build (migration 0123)
+
+| Table | Columns |
+| --- | --- |
+| `BODY_BUILD` | `customer_id` (`CUSTOMER`, primary key, cascade), `account_id` (cascade), `key` (the measurement set and look being built), `status` (`building \| failed`), `reason`, `requested_at`, `updated_at`: the build `GET /me/body` last started; deleted when `apparule.body.mesh_result` lands the mesh in storage |
+
 ### 8.1 Try On pictures and portraits (R59, R60; migration 0101) **[Built 2026-12-09]**
 
 A photo-realistic picture of a shopper wearing a look, made by a hosted try-on model behind the tryon worker, from the post's first picture onto the shopper's own front photo (`person_kind photo`) or onto a render of their 3D body (`body`). A portrait (`purpose portrait`) is the shopper's own photo in the worker's stock base clothing for the Measure tab's body panel; it names no post and is always made from the photo. Everything here is private to the shopper.

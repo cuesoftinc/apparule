@@ -1820,13 +1820,11 @@ paths:
   /api/v1/me/body:
     get:
       tags: [vault]
-      summary: "The caller's 3D body, fitted to their newest saved session that has a height, a waist and one other girth; built once per measurement set, sex and look and kept; status no_measurements before then"
+      summary: "The caller's 3D body, fitted to their newest saved session that has a height, a waist and one other girth; built once per measurement set, sex and look and kept; never waits for a build (status building until the .glb is ready, failed with a reason); status no_measurements before then"
       responses:
         "200": { description: Body, content: { application/json: { schema: { $ref: "#/components/schemas/BodyModel" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "429": { description: "rate_limited (Retry-After): 30 reads a minute, 40 fits a day, or the fit slots are busy (10 s)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "502": { description: "body_unavailable (the fit failed)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: "body_unavailable (the measuring service is not reachable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (Retry-After): 30 reads a minute or 40 builds a day", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/me/body/look:
     put:
       tags: [vault]
@@ -3549,11 +3547,12 @@ components:
       type: object
       required: [status, sex, look]
       properties:
-        status: { enum: [ready, no_measurements] }
+        status: { enum: [ready, building, failed, no_measurements], description: "building: the .glb is being fitted, ask again with a growing pause; failed: reason says why, and a read after 30 seconds starts a new build" }
         model_url: { type: string, description: "ready only: a signed .glb, valid for an hour" }
-        key: { type: string, description: "ready only: names the build" }
-        session_id: { type: string, format: uuid, description: "ready only: the saved session the body is fitted to" }
-        measured_at: { type: string, format: date-time, description: "ready only" }
+        key: { type: string, description: "ready, building and failed: names the build" }
+        session_id: { type: string, format: uuid, description: "ready, building and failed: the saved session the body is fitted to" }
+        measured_at: { type: string, format: date-time, description: "ready, building and failed" }
+        reason: { type: string, description: "failed only: not_enough_measures, unknown_look, unavailable, build_failed, result_rejected or result_not_applied" }
         sex: { enum: [women, men, neutral], description: "the template the body is built for: the caller's measurement template, else the session's, else neutral" }
         look: { $ref: "#/components/schemas/BodyLook" }
     TryOnFabric:

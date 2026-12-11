@@ -9,37 +9,31 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"golang.org/x/sync/singleflight"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
-// BodyMesher fits a body .glb to a measurement set: api/segmentation's /internal/body-mesh.
-type BodyMesher interface {
-	BodyMesh(ctx context.Context, request []byte) ([]byte, error)
-}
-
 const (
 	bodyModelVersion = 2
 	bodyModelTTL     = time.Hour
-	bodyMeshTimeout  = 150 * time.Second
 	bodyScan         = 20
-	// bodyFitsDay caps the fits one account starts a day; bodyCallsMin the reads of the body a minute; bodyFitsAtOnce the fits that run at once.
-	bodyFitsDay    = 40
-	bodyCallsMin   = 30
-	bodyFitsAtOnce = 2
+	// bodyBuildStale is how long a build may run before it is asked for again; bodyBuildRetry how long a failed one is shown before it is.
+	bodyBuildStale = 10 * time.Minute
+	bodyBuildRetry = 30 * time.Second
+	// bodyFitsDay caps the builds one account starts a day; bodyCallsMin the reads of the body a minute.
+	bodyFitsDay  = 40
+	bodyCallsMin = 30
 )
-
-var bodyFitSlots = make(chan struct{}, bodyFitsAtOnce)
 
 // BodyPrefix is where one customer's body meshes live, so erasing a customer removes them.
 func BodyPrefix(store storage.Store, customerID string) string {
@@ -67,12 +61,13 @@ func (s *Services) bodyExists(ctx context.Context, object string) (bool, error) 
 // bodyGirths are the measurements the fitted body is shaped by (the chest stands for the bust).
 var bodyGirths = map[string]string{"bust": "bust", "chest": "bust", "waist": "waist", "hip": "hip"}
 
-var bodyFlights singleflight.Group
-
 // BodyModel is the caller's 3D body (GET /me/body): the glb fitted to their
 // newest saved measurements, built once per measurement set and kept in the
-// store. status is "no_measurements" until a saved session carries a height
-// and a waist with one other girth.
+// store. It never waits for a build: a body with no glb yet starts one (or
+// finds it running) and answers building at once; the build runs in
+// api/segmentation and its result lands through apparule.body.mesh_result.
+// status is "no_measurements" until a saved session carries a height and a
+// waist with one other girth, "failed" (with a reason) when the build failed.
 func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyModel, error) {
 	if err := s.take(ctx, p, ratelimit.Rule{Name: "body_mesh", Max: bodyCallsMin, Window: time.Minute}); err != nil {
 		return nil, err
@@ -81,10 +76,14 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 		sessions []*repository.SessionRow
 		template *string
 		row      repository.BodyLookRow
+		build    *repository.BodyBuildRow
 	)
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		if template, row, err = repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID); err != nil {
+			return err
+		}
+		if build, err = repository.GetBodyBuild(ctx, tx, p.SelfCustomerID); err != nil {
 			return err
 		}
 		sessions, err = repository.ListSessions(ctx, tx, p.SelfCustomerID, 0, bodyScan)
@@ -102,12 +101,21 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 		look := bodyLookOf(sex, row)
 		height := math.Round(*sess.InputHeightCM*10) / 10
 		key := bodyKey(height, girths) + "-" + lookKey(sex, look)
-		url, err := s.bodyURL(ctx, p, key, height, girths, sex, look)
+		at := sess.CreatedAt
+		out := &model.BodyModel{Status: "ready", Key: key, SessionID: sess.ID, MeasuredAt: &at, Sex: sex, Look: look}
+		object := bodyObject(s.Store, p.SelfCustomerID, key)
+		have, err := s.bodyExists(ctx, object)
 		if err != nil {
 			return nil, err
 		}
-		at := sess.CreatedAt
-		return &model.BodyModel{Status: "ready", ModelURL: url, Key: key, SessionID: sess.ID, MeasuredAt: &at, Sex: sex, Look: look}, nil
+		if have {
+			if out.ModelURL, err = s.Store.SignedURL(ctx, object, bodyModelTTL); err != nil {
+				return nil, err
+			}
+			return out, nil
+		}
+		out.Status, out.Reason, err = s.bodyBuild(ctx, p, build, key, height, girths, sex, look)
+		return out, err
 	}
 	sex := bodySexOf(row.Choice, template, nil)
 	return &model.BodyModel{Status: "no_measurements", Sex: sex, Look: bodyLookOf(sex, row)}, nil
@@ -149,14 +157,14 @@ func lookKey(sex string, look model.BodyLook) string {
 }
 
 // dropOtherLooks deletes the meshes of the same measurement set built with another sex or look; the one just stored stays.
-func (s *Services) dropOtherLooks(ctx context.Context, p *Principal, key string) {
+func (s *Services) dropOtherLooksOf(ctx context.Context, customerID, key string) {
 	set, _, _ := strings.Cut(key, "-")
-	list, err := s.Store.List(ctx, BodyPrefix(s.Store, p.SelfCustomerID)+set+"-")
+	list, err := s.Store.List(ctx, BodyPrefix(s.Store, customerID)+set+"-")
 	if err != nil {
 		slog.Warn("body mesh list failed", "error", err)
 		return
 	}
-	keep := bodyObject(s.Store, p.SelfCustomerID, key)
+	keep := bodyObject(s.Store, customerID, key)
 	for _, o := range list {
 		if o.Key == keep {
 			continue
@@ -167,49 +175,111 @@ func (s *Services) dropOtherLooks(ctx context.Context, p *Principal, key string)
 	}
 }
 
-// bodyURL signs the build's glb, fitting and storing it first when it has none.
-func (s *Services) bodyURL(ctx context.Context, p *Principal, key string, height float64, girths map[string]float64, sex string, look model.BodyLook) (string, error) {
-	object := bodyObject(s.Store, p.SelfCustomerID, key)
-	have, err := s.bodyExists(ctx, object)
-	if err != nil {
-		return "", err
-	}
-	if !have {
-		if s.Mesher == nil {
-			return "", newErr(http.StatusServiceUnavailable, "body_unavailable", "Your 3D body is not available right now")
-		}
-		if err := s.take(ctx, p, ratelimit.Rule{Name: "body_mesh_day", Max: bodyFitsDay, Window: 24 * time.Hour}); err != nil {
-			return "", err
-		}
-		_, err, _ := bodyFlights.Do(object, func() (any, error) {
-			select {
-			case bodyFitSlots <- struct{}{}:
-				defer func() { <-bodyFitSlots }()
-			default:
-				return nil, rateLimited(10*time.Second, "Your 3D body is being built for others; try again shortly")
-			}
-			fit, cancel := context.WithTimeout(context.WithoutCancel(ctx), bodyMeshTimeout)
-			defer cancel()
-			request, _ := json.Marshal(map[string]any{"height_cm": height, "measurements": girths, "sex": sex, "hair": look.Hair, "hair_colour": look.HairColour, "skin_tone": look.SkinTone})
-			glb, err := s.Mesher.BodyMesh(fit, request)
-			if err != nil {
-				return nil, err
-			}
-			if err := s.Store.Put(fit, object, glb, "model/gltf-binary"); err != nil {
-				return nil, err
-			}
-			s.dropOtherLooks(fit, p, key)
-			return nil, nil
-		})
-		var apiErr *Error
-		if errors.As(err, &apiErr) {
-			return "", apiErr
-		}
-		if err != nil {
-			return "", newErr(http.StatusBadGateway, "body_unavailable", "Your 3D body could not be built right now")
+// bodyBuild answers the state of the build of key (building or failed with its reason) and starts it when it is not running:
+// none yet, one of another measurement set, a failed one shown for bodyBuildRetry, or one lost after bodyBuildStale.
+func (s *Services) bodyBuild(ctx context.Context, p *Principal, have *repository.BodyBuildRow, key string, height float64, girths map[string]float64, sex string, look model.BodyLook) (string, string, error) {
+	if have != nil && have.Key == key {
+		switch {
+		case have.Status == "failed" && time.Since(have.UpdatedAt) < bodyBuildRetry:
+			return "failed", have.Reason, nil
+		case have.Status == "building" && time.Since(have.RequestedAt) < bodyBuildStale:
+			return "building", "", nil
 		}
 	}
-	return s.Store.SignedURL(ctx, object, bodyModelTTL)
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "body_mesh_day", Max: bodyFitsDay, Window: 24 * time.Hour}); err != nil {
+		return "", "", err
+	}
+	request := map[string]any{"customer_id": p.SelfCustomerID, "key": key, "height_cm": height, "measurements": girths, "sex": sex, "hair": look.Hair, "hair_colour": look.HairColour, "skin_tone": look.SkinTone}
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		started, err := repository.QueueBodyBuild(ctx, tx, p.AccountID, p.SelfCustomerID, key, bodyBuildStale, bodyBuildRetry)
+		if err != nil || !started {
+			return err
+		}
+		return repository.Enqueue(ctx, tx, kafka.EventBodyMeshRequested, p.SelfCustomerID, request)
+	})
+	return "building", "", err
+}
+
+// bodyMeshResultMsg is body.mesh_result.
+type bodyMeshResultMsg struct {
+	CustomerID string  `json:"customer_id"`
+	Key        string  `json:"key"`
+	Status     string  `json:"status"`
+	GLBKey     *string `json:"glb_key"`
+	Reason     *string `json:"reason"`
+}
+
+// bodyBuildKey is a build's key as bodyKey and lookKey make it: 32 and 12 hex digits.
+var bodyBuildKey = regexp.MustCompile(`^[0-9a-f]{32}-[0-9a-f]{12}$`)
+
+// bodyScratchKey is where api/segmentation leaves a built mesh: this environment's compute/ folder, one uuid-named file.
+func (s *Services) bodyScratchKey(key string) bool {
+	rest, ok := strings.CutPrefix(key, s.Store.Prefix()+"/compute/body-")
+	id, ok2 := strings.CutSuffix(rest, ".glb")
+	return ok && ok2 && validUUID(id) && !strings.ContainsAny(id, "/")
+}
+
+// OnBodyMeshResult applies api/segmentation's answer (body.mesh_result). It acts only on the build the customer is waiting
+// for: a result whose customer or key is malformed, or for which no building row exists (a replay, a build replaced since,
+// a message nobody asked for), changes nothing and touches no file. A finished mesh named outside this environment's
+// body-<uuid>.glb scratch files fails the build; a good one is moved from compute/ into the customer's folder, meshes of
+// the same measurement set in another look are dropped, and the row goes in the transaction that claims the result.
+func (s *Services) OnBodyMeshResult(ctx context.Context, raw json.RawMessage) error {
+	var msg bodyMeshResultMsg
+	if err := json.Unmarshal(raw, &msg); err != nil {
+		return err
+	}
+	if !validUUID(msg.CustomerID) || !bodyBuildKey.MatchString(msg.Key) {
+		slog.WarnContext(ctx, "body mesh result dropped", "step", "body", "reason", "bad_key")
+		return nil
+	}
+	var waiting bool
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		row, err := repository.GetBodyBuild(ctx, tx, msg.CustomerID)
+		waiting = row != nil && row.Key == msg.Key && row.Status == "building"
+		return err
+	}); err != nil {
+		return err
+	}
+	if !waiting {
+		slog.InfoContext(ctx, "body mesh result dropped", "step", "body", "reason", "not_building")
+		return nil
+	}
+	ready, reason := msg.Status == "ready", deref(msg.Reason)
+	if ready && (msg.GLBKey == nil || !s.bodyScratchKey(*msg.GLBKey)) {
+		slog.WarnContext(ctx, "body mesh refused", "step", "body", "reason", "foreign_key")
+		ready, reason = false, "result_rejected"
+	}
+	if !ready && reason == "" {
+		reason = "build_failed"
+	}
+	if ready {
+		object := bodyObject(s.Store, msg.CustomerID, msg.Key)
+		if err := s.Store.Copy(ctx, *msg.GLBKey, object); err != nil {
+			return err
+		}
+		if err := s.Store.Delete(ctx, *msg.GLBKey); err != nil && !errors.Is(err, storage.ErrMissing) {
+			slog.WarnContext(ctx, "body mesh scratch copy not deleted", "step", "body", "error", err)
+		}
+		s.dropOtherLooksOf(ctx, msg.CustomerID, msg.Key)
+	}
+	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		if first, err := s.firstResult(ctx, tx, kafka.EventBodyMeshResult); err != nil || !first {
+			return err
+		}
+		return repository.FinishBodyBuild(ctx, tx, msg.CustomerID, msg.Key, ready, reason)
+	})
+}
+
+// OnBodyMeshResultFailed fails the build whose result could not be stored.
+func (s *Services) OnBodyMeshResultFailed(ctx context.Context, raw json.RawMessage, _ error) error {
+	var msg bodyMeshResultMsg
+	if err := json.Unmarshal(raw, &msg); err != nil {
+		return err
+	}
+	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		return repository.FinishBodyBuild(ctx, tx, msg.CustomerID, msg.Key, false, "result_not_applied")
+	})
 }
 
 // dropBodyMesh deletes the meshes of a deleted session's measurement set unless a session left to the customer still builds the same body.

@@ -316,7 +316,9 @@ payload travels by pointer.
 | `apparule.payouts.recipient_requested` | `cuelabs.requests` | designer id       | common (outbox) → commerce; a bank account to verify (pages.md B8, §16 I-9) |
 | `apparule.ledger.reconcile_requested`  | `cuelabs.requests` | `reconcile`       | common's hourly job → commerce; carries the ledger slice to reconcile       |
 | `apparule.notifications.created`       | `cuelabs.requests` | account id        | common (outbox) → commerce                                                  |
+| `apparule.body.mesh_requested`         | `cuelabs.requests` | customer id       | common (outbox) → segmentation; fit one 3D body .glb (`GET /me/body`)       |
 | `apparule.capture.measured`            | `cuelabs.results`  | session id        | segmentation → common                                                       |
+| `apparule.body.mesh_result`            | `cuelabs.results`  | customer id       | segmentation → common; the .glb under `compute/`, or the reason it failed   |
 | `apparule.payments.outcome`            | `cuelabs.results`  | request id        | commerce → common                                                           |
 
 Measurement values never appear on the bus: `capture.measured` points at

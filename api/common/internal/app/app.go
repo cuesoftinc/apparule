@@ -96,7 +96,6 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if cfg.TryOn.URL != "" {
 		services.TryOnFitter = tryon.NewAuthenticated(cfg.TryOn.URL)
 	}
-	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
 	if cfg.Wake.Live != "" {
 		live, waker := cfg.Wake.Live, wake.New()
 		services.LiveWebhook = func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error) {
@@ -180,14 +179,4 @@ func (a *App) Close() {
 	if a.Rooms != nil {
 		_ = a.Rooms.Close()
 	}
-}
-
-// segmentationMesher asks api/segmentation for a body .glb.
-type segmentationMesher struct {
-	waker *wake.Waker
-	base  string
-}
-
-func (m segmentationMesher) BodyMesh(ctx context.Context, request []byte) ([]byte, error) {
-	return m.waker.PostJSON(ctx, m.base, "/internal/body-mesh", request, 150*time.Second)
 }

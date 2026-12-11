@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
@@ -18,6 +20,35 @@ abstract class BodyRepository {
   /// are none; a failed read throws.
   Future<Body3DModel?> body3d();
 }
+
+/// The server could not build the 3D body; [reason] is its code.
+class BodyBuildFailed implements Exception {
+  const BodyBuildFailed(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'BodyBuildFailed($reason)';
+}
+
+/// 2 s, then 3 s, 4.5 s and on to 15 s between two asks of a body still building.
+Future<void> bodyPollPause(int attempt) => Future<void>.delayed(
+  Duration(milliseconds: (2000 * math.pow(1.5, attempt)).clamp(0, 15000).toInt()),
+);
+
+/// True while the server fits the body: the Your Body stage says so.
+class BodyBuilding extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  // The repository tells it from an ask that outlives the widget: ignore a
+  // notifier that is gone.
+  // ignore: use_setters_to_change_properties
+  void set({required bool building}) => state = building;
+}
+
+final NotifierProvider<BodyBuilding, bool> bodyBuildingProvider =
+    NotifierProvider<BodyBuilding, bool>(BodyBuilding.new);
 
 /// One saved vault session reduced to what a body needs.
 typedef BodySource = ({
@@ -74,29 +105,58 @@ BodyProfile? bodyFromSessions(
 /// `views` (`{front_url, side_url, back_url, model_url}`, null until the
 /// server stores body views) are the views the body is drawn with.
 class BodyRepositoryApi implements BodyRepository {
-  const BodyRepositoryApi(this._dio);
+  const BodyRepositoryApi(
+    this._dio, {
+    this.onBuilding,
+    this.pause = bodyPollPause,
+  });
 
   final Dio _dio;
+
+  /// Told true while the server is still fitting the body, false once it is
+  /// not (ready, failed or given up).
+  final void Function({required bool building})? onBuilding;
+
+  /// Waits before the next ask of a body still building; the n-th ask is 0.
+  final Future<void> Function(int attempt) pause;
+
+  /// A body not built after this many asks (about 10 minutes) is an error.
+  static const int maxPolls = 45;
 
   static const String sessionsPath = '/api/v1/me/sessions';
   static const String bodyPath = '/api/v1/me/body';
 
-  /// `GET /api/v1/me/body`: `{status: ready, model_url, key}` or
-  /// `{status: no_measurements}`.
+  /// `GET /api/v1/me/body`: `{status: ready, model_url, key}`,
+  /// `{status: no_measurements}`, `{status: building}` (asked again after a
+  /// growing pause until it is ready) or `{status: failed, reason}` (thrown).
   @override
   Future<Body3DModel?> body3d() async {
-    final response = await _dio.get<Map<String, dynamic>>(bodyPath);
-    final data = response.data;
-    final url = data?['model_url'];
-    if (data?['status'] != 'ready' || url is! String || url.isEmpty) {
-      return null;
+    try {
+      for (var attempt = 0; ; attempt++) {
+        final response = await _dio.get<Map<String, dynamic>>(bodyPath);
+        final data = response.data;
+        final status = data?['status'];
+        if (status == 'failed') {
+          throw BodyBuildFailed(data?['reason'] as String? ?? 'build_failed');
+        }
+        if (status == 'building') {
+          if (attempt >= maxPolls) throw const BodyBuildFailed('timed_out');
+          onBuilding?.call(building: true);
+          await pause(attempt);
+          continue;
+        }
+        final url = data?['model_url'];
+        if (status != 'ready' || url is! String || url.isEmpty) return null;
+        return Body3DModel(
+          url: url,
+          key: data?['key'] as String? ?? '',
+          sex: data?['sex'] as String? ?? 'neutral',
+          look: BodyLook.fromJson(data?['look']),
+        );
+      }
+    } finally {
+      onBuilding?.call(building: false);
     }
-    return Body3DModel(
-      url: url,
-      key: data?['key'] as String? ?? '',
-      sex: data?['sex'] as String? ?? 'neutral',
-      look: BodyLook.fromJson(data?['look']),
-    );
   }
 
   @override
@@ -200,7 +260,11 @@ final Provider<BodyLookRepository> bodyLookRepositoryProvider =
 final Provider<BodyRepository> bodyRepositoryProvider =
     Provider<BodyRepository>((ref) {
       if (const String.fromEnvironment('API_URL').isNotEmpty) {
-        return BodyRepositoryApi(ref.watch(apiClientProvider));
+        return BodyRepositoryApi(
+          ref.watch(apiClientProvider),
+          onBuilding: ({required bool building}) =>
+              ref.read(bodyBuildingProvider.notifier).set(building: building),
+        );
       }
       return BodyRepositoryVault(
         ref.watch(measurementRepositoryProvider),
