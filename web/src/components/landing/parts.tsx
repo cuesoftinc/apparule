@@ -105,7 +105,8 @@ export function FitsYou() {
 
 /**
  * Round button of the landing: Primary (accent fill), Secondary (raised) and
- * Ghost (accent text). Size "nav" is the nav bar's 40 tall button. A ghost
+ * Ghost (accent text); Link is a quiet text with a trailing arrow, as Apple's
+ * second call to action. Size "nav" is the nav bar's 40 tall button. A ghost
  * button that starts a line takes `edge`: its text sits on the column edge and
  * its fill reaches out past it by the padding.
  */
@@ -119,7 +120,7 @@ export function LandingButton({
   ...rest
 }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
   href: string;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "link";
   size?: "page" | "nav";
   /** The text on its column edge: true, or "stacked" where it starts a line only while its row stacks (under 1180). */
   edge?: boolean | "stacked";
@@ -129,11 +130,18 @@ export function LandingButton({
       href={href}
       data-variant={variant}
       className={clsx(
-        "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button) px-5",
-        size === "nav" ? "h-[40px]" : "h-[52px]",
-        ty("button"),
+        variant === "link"
+          ? clsx(
+              "group inline-flex min-h-11 items-center gap-1 rounded-md hover:underline hover:underline-offset-4",
+              ty("lead", INK.accent),
+            )
+          : clsx(
+              "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button) px-5",
+              size === "nav" ? "h-[40px]" : "h-[52px]",
+              ty("button"),
+              "active:scale-[0.98] motion-reduce:active:scale-100",
+            ),
         CONTROL,
-        "active:scale-[0.98] motion-reduce:active:scale-100",
         edge === true && EDGE.button,
         edge === "stacked" && EDGE.buttonStacked,
         variant === "primary" && STATE.primary,
@@ -144,6 +152,14 @@ export function LandingButton({
       {...rest}
     >
       {children}
+      {variant === "link" ? (
+        <Glyph
+          name="chevron-right"
+          size={20}
+          ink="text-ln-accent-pressed"
+          className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
+        />
+      ) : null}
     </a>
   );
 }
@@ -177,7 +193,7 @@ export function SectionHeader({
       from="group"
       data-header={centred ? "centred" : "column"}
       className={clsx(
-        "flex flex-col gap-3",
+        "flex flex-col gap-4",
         centred ? "items-center text-center" : "items-start",
         className,
       )}
@@ -208,7 +224,7 @@ export function SectionHeader({
 // ---- Cards -----------------------------------------------------------------
 
 const CARD =
-  "overflow-hidden rounded-(--ap-radius-xl) border border-ln-line bg-ln-surface";
+  "overflow-hidden rounded-(--ap-radius-xl) border border-(color:--ln-card-edge) bg-ln-surface shadow-(--ln-card-shadow)";
 
 /**
  * Story Ring, Unseen, size S (Figma Story Ring 276:892): a 44 px target, a
@@ -274,7 +290,12 @@ export function FeedPost({
     <article
       data-span={span || undefined}
       aria-label={`Sample post by ${post.designer}`}
-      className={clsx("flex min-w-0 flex-col bg-ln-surface", className)}
+      className={clsx(
+        "flex min-w-0 flex-col bg-ln-surface",
+        peek &&
+          "overflow-hidden rounded-(--ap-radius-xl) shadow-(--ln-card-shadow)",
+        className,
+      )}
     >
       <header className="flex items-center gap-2 py-0.5 pr-1 pl-3">
         <span className="grid size-11 shrink-0 place-items-center">
@@ -560,7 +581,7 @@ export function Section({
       data-screen={screen || undefined}
       className={clsx(
         "scroll-mt-(--landing-nav-h)",
-        padding && "py-10 min-[744px]:py-20",
+        padding && "py-16 min-[744px]:py-24 min-[1180px]:py-32",
         screen &&
           "flex min-h-screen flex-col justify-center supports-[height:100svh]:min-h-svh",
         TONES[ground],

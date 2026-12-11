@@ -1,16 +1,20 @@
 import clsx from "clsx";
 
 // Type roles of the landing, Phone, Tablet and Desktop (R127: weights 600 on
-// headings and buttons, display line height 1.06 to 1.11 from 40 px up,
-// tracking tighter as the size grows, as Apple steps it). Tablet sits between. A role carries no text colour: `ty`
+// headings and buttons, display line height 1.05 from 40 px up, the hero at
+// 42, 60, 72 and 80 px and section headings at 32, 44 and 56 px as Apple's
+// hero and section titles, tracking -0.022 to -0.025em). Tablet sits between. A role carries no text colour: `ty`
 // adds the role's own ink or the one the caller names, so an element never
 // holds two text-colour utilities.
 export const TYPE = {
   eyebrow: "font-ln-body text-[12px] leading-4 font-semibold tracking-[0.02em]",
-  hero: "font-ln-display font-semibold tracking-[-0.012em] text-[36px] leading-[40px] min-[744px]:text-[52px] min-[744px]:leading-[56px] min-[744px]:tracking-[-0.018em] lg:text-[64px] lg:leading-[68px] lg:tracking-[-0.022em]",
+  hero: "font-ln-display font-semibold tracking-[-0.025em] text-[42px] leading-[44px] min-[744px]:text-[60px] min-[744px]:leading-[63px] lg:text-[72px] lg:leading-[76px] min-[1380px]:text-[80px] min-[1380px]:leading-[84px]",
   section:
+    "font-ln-display font-semibold tracking-[-0.022em] text-[32px] leading-[35px] min-[744px]:text-[44px] min-[744px]:leading-[47px] lg:text-[56px] lg:leading-[60px]",
+  /** A row of the Menu sheet: a list item, not a page heading. */
+  menuRow:
     "font-ln-display font-semibold tracking-[-0.01em] text-[26px] leading-8 min-[744px]:text-[34px] min-[744px]:leading-10 min-[744px]:tracking-[-0.015em] lg:text-[40px] lg:leading-[46px] lg:tracking-[-0.02em]",
-  lead: "font-ln-body font-normal text-[15px] leading-[22px] min-[744px]:text-[17px] min-[744px]:leading-[26px] lg:text-[19px] lg:leading-[30px]",
+  lead: "font-ln-body font-normal text-[16px] leading-[24px] min-[744px]:text-[19px] min-[744px]:leading-[28px] lg:text-[21px] lg:leading-[31px]",
   heading:
     "font-ln-display font-semibold tracking-[-0.005em] text-[18px] leading-[22px]",
   body: "font-ln-body font-normal text-[14px] leading-[21px]",
@@ -49,6 +53,7 @@ const ROLE_INK: Record<TypeRole, Ink | null> = {
   eyebrow: INK.accent,
   hero: INK.text,
   section: INK.text,
+  menuRow: INK.text,
   lead: INK.text2,
   heading: INK.text,
   body: INK.text2,

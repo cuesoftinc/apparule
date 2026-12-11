@@ -19,7 +19,7 @@ function RunwayTile() {
   return (
     <div
       data-span
-      className="relative h-full min-h-0 overflow-hidden rounded-(--ap-radius-xl) border border-ln-line bg-ln-surface"
+      className="relative h-full min-h-0 overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)"
     >
       <RunwayVideo poster={RUNWAY_POSTER} alt={FILM_ALT} />
     </div>
@@ -42,8 +42,8 @@ export function Hero() {
       labelledBy="hero-heading"
       className="pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] pb-(--ap-space-24)"
     >
-      <div className="grid flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 min-[744px]:gap-8 lg:grid-cols-[520px_minmax(0,1fr)] lg:grid-rows-1 lg:gap-10">
-        <div className="flex flex-col items-start gap-5 min-[744px]:gap-6 lg:self-center">
+      <div className="grid flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 min-[744px]:gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1 lg:gap-12">
+        <div className="flex max-w-[560px] flex-col items-start gap-6 min-[744px]:gap-8 lg:self-center">
           <Reveal as="p" on="load" index={0} className={ty("eyebrow")}>
             {HERO.eyebrow}
           </Reveal>
@@ -61,16 +61,12 @@ export function Hero() {
           <Reveal as="p" on="load" index={3} className={ty("lead")}>
             {HERO.lead}
           </Reveal>
-          <div className="flex w-full flex-col items-start gap-3 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:items-center min-[744px]:gap-4">
+          <div className="flex w-full flex-col items-start gap-4 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:items-center min-[744px]:gap-6">
             <Reveal on="load" index={4}>
               <StoreBadges />
             </Reveal>
-            <Reveal on="load" index={5} className="max-md:w-full">
-              <LandingButton
-                href={HERO.secondary.href}
-                variant="secondary"
-                className="max-md:w-full"
-              >
+            <Reveal on="load" index={5}>
+              <LandingButton href={HERO.secondary.href} variant="link">
                 {HERO.secondary.label}
               </LandingButton>
             </Reveal>
@@ -92,7 +88,7 @@ export function Hero() {
             index={3}
             from="right"
             tilt
-            radius={0}
+            radius={20}
             fill
             className="w-[78%] shrink-0 snap-start min-[744px]:w-auto min-[744px]:shrink"
           >

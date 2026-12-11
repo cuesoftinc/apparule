@@ -198,6 +198,9 @@ const PARTS: Record<string, ReactElement> = {
       <LandingButton href="#x" variant="ghost">
         Ghost
       </LandingButton>
+      <LandingButton href="#x" variant="link">
+        Link
+      </LandingButton>
       <LandingButton href="#x" size="nav">
         Nav
       </LandingButton>
