@@ -844,6 +844,21 @@ func TestReviewSignInFixedCodeIsOffAfterRepeatedWrongGuesses(t *testing.T) {
 			t.Fatalf("locked_out lines = %v, want one", got)
 		}
 	})
+	t.Run("verifies with no live code of the binding never count", func(t *testing.T) {
+		e := reviewSetup(t)
+		e.seedReviewAccount(t)
+		e.s.Config.Auth.ReviewSignInFailureLimit = 3
+		ask(t, e, bindingA)
+		for i := 0; i < 10; i++ { // anyone can post these: no code of this binding was ever asked for
+			e.guess(t, reviewEmail, reviewCode, bindingB)
+			if _, err := e.verify(reviewEmail, "not a code", bindingB); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+				t.Fatalf("junk verify = %v", err)
+			}
+		}
+		if _, err := e.verify(reviewEmail, reviewCode, bindingA); err != nil {
+			t.Fatalf("junk verifies without a live code locked the reviewer out: %v", err)
+		}
+	})
 	t.Run("an ordinary address is unaffected", func(t *testing.T) {
 		e := reviewSetup(t)
 		e.seedReviewAccount(t)

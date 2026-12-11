@@ -391,7 +391,10 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 				}
 			}
 		}
-		if review { // one append-only row per failed verify, so asking for fresh codes never resets the count
+		if review && len(live) > 0 && auth.IsCodeShape(code) {
+			// One append-only row per guess that spent an attempt on a live code of the caller's own binding (the bound
+			// RecordEmailCodeFailure uses), so asking for fresh codes never resets the count and verifies with no live
+			// code, which anyone can post, never count.
 			if err := repository.RecordReviewFailure(ctx, tx, email, now); err != nil {
 				return err
 			}
