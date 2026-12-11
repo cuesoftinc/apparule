@@ -1,5 +1,7 @@
+// ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import { N_, tNow } from "@/i18n/marker";
 import clsx from "clsx";
+import { ty } from "./landing-type";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
 // restyled). The app is not listed in either store yet, so a badge is a
@@ -112,7 +114,10 @@ export function StoreBadge({
         </span>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -end-2 -top-3 rounded-full border border-ln-line bg-ln-raised px-2 py-0.5 font-ln-body text-[11px] leading-4 font-semibold whitespace-nowrap text-ln-text"
+          className={clsx(
+            ty("label"),
+            "pointer-events-none absolute -end-2 -top-3 rounded-full border border-ln-line bg-ln-raised px-2 py-0.5 whitespace-nowrap",
+          )}
         >
           {N_("Coming soon")}
         </span>
