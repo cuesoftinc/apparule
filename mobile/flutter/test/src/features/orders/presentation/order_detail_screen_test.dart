@@ -633,13 +633,12 @@ void main() {
       final thread = await repository.messages('req-apr-1042');
       expect(thread.last.imageUrls, hasLength(3));
       expect(thread.last.body, 'Ivory, like this');
-      // Three pictures draw as a grid in the one bubble.
-      for (var i = 0; i < 3; i++) {
-        expect(
-          find.byKey(ValueKey<String>('order-thread-photo-$i')),
-          findsOneWidget,
-        );
-      }
+      // Three pictures draw as a grid in the one bubble (only it has a
+      // third picture).
+      expect(
+        find.byKey(const ValueKey<String>('order-thread-photo-2')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a staged photo can be removed before it goes', (tester) async {

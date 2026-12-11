@@ -1228,40 +1228,47 @@ class _ThreadPhotos extends StatelessWidget {
     final shown = urls.take(_maxThreadPhotosShown).toList();
     final extra = urls.length - shown.length;
     const tile = (_width - _gap) / 2;
+    Widget cell(int i) => ClipRRect(
+      borderRadius: BorderRadius.circular(radii.md),
+      child: Stack(
+        children: <Widget>[
+          Image(
+            key: ValueKey<String>('order-thread-photo-$i'),
+            image: seedMediaImage(shown[i]),
+            width: tile,
+            height: tile,
+            fit: BoxFit.cover,
+          ),
+          if (extra > 0 && i == shown.length - 1)
+            Positioned.fill(
+              child: ColoredBox(
+                color: colors.textPrimary.withValues(alpha: 0.5),
+                child: Center(
+                  child: Text(
+                    '+$extra',
+                    style: typography.heading.copyWith(
+                      color: colors.bgSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
     return SizedBox(
       width: _width,
-      child: Wrap(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         spacing: _gap,
-        runSpacing: _gap,
         children: <Widget>[
-          for (var i = 0; i < shown.length; i++)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(radii.md),
-              child: Stack(
-                children: <Widget>[
-                  Image(
-                    key: ValueKey<String>('order-thread-photo-$i'),
-                    image: seedMediaImage(shown[i]),
-                    width: tile,
-                    height: tile,
-                    fit: BoxFit.cover,
-                  ),
-                  if (extra > 0 && i == shown.length - 1)
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: colors.textPrimary.withValues(alpha: 0.5),
-                        child: Center(
-                          child: Text(
-                            '+$extra',
-                            style: typography.heading.copyWith(
-                              color: colors.bgSurface,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+          for (var r = 0; r < shown.length; r += 2)
+            Row(
+              spacing: _gap,
+              children: <Widget>[
+                cell(r),
+                if (r + 1 < shown.length) cell(r + 1),
+              ],
             ),
         ],
       ),
@@ -1387,8 +1394,8 @@ class _ComposerState extends ConsumerState<_Composer> {
                           ),
                         ),
                         PositionedDirectional(
-                          top: -6,
-                          start: 46,
+                          top: 0,
+                          end: 0,
                           child: AppIconButton(
                             icon: LucideIcons.x,
                             size: AppIconButtonSize.s,
