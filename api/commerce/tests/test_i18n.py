@@ -77,16 +77,16 @@ def test_a_right_to_left_email_says_so_and_english_carries_no_extra_slots():
     assert '<html lang="en" dir="ltr"' in LAYOUT.render(en)[0]
 
 
-async def test_a_summary_push_is_written_in_the_language_and_reads_zero_and_one_as_singular_where_cldr_does():
+async def test_a_summary_push_is_written_in_the_language_of_the_window():
     fcm = FakeFCM()
-    notifier = Notifier(fcm, None, COMPOSER, window_seconds=0.0)
-    for _ in range(3):
-        msg = _msg("fr", kind="follow", ref={"kind": "account", "id": "a1"}, notification_id="f-%d" % len(fcm.sent))
+    notifier = Notifier(fcm, None, COMPOSER, window_seconds=300)
+    for n in range(3):
+        msg = _msg("fr", kind="follow", ref={"kind": "account", "id": "a1"}, notification_id=f"f-{n}")
         msg.pop("money")
         await notifier.deliver(msg)
+    assert [s["title"] for s in fcm.sent] == ["Nouvel abonné"]  # the first goes at once
     await notifier.flush_due(force=True)
-    assert fcm.sent[0]["title"] == "Nouvel abonné"
-    assert fcm.sent[-1]["body"] in {"1 nouvel abonné", "2 nouveaux abonnés"}
+    assert fcm.sent[-1] == {"title": "Nouvel abonné", "body": "2 nouveaux abonnés"}
 
 
 def test_the_plural_forms_follow_cldr():
@@ -95,7 +95,16 @@ def test_the_plural_forms_follow_cldr():
     assert [i18n.plural("sw", n) for n in (0, 1, 2)] == ["other", "one", "other"]
     assert [i18n.plural("en", n) for n in (0, 1, 2)] == ["other", "one", "other"]
     assert [i18n.plural("ar", n) for n in (0, 1, 2, 3, 10, 11, 99, 100, 103, 111)] == [
-        "other", "one", "two", "few", "few", "many", "many", "other", "few", "many",
+        "other",
+        "one",
+        "two",
+        "few",
+        "few",
+        "many",
+        "many",
+        "other",
+        "few",
+        "many",
     ]
     assert CATALOG.tn("ar", "push.summary.like", 2) == "إعجابان جديدان"
     assert CATALOG.tn("fr", "push.summary.like", 0) == "0 nouveau j’aime"

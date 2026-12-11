@@ -39,9 +39,7 @@ def plural(lang: str, n: int) -> str:
 
 class Catalog:
     def __init__(self, contract_dir: str | Path):
-        self._messages: dict[str, dict[str, str]] = json.loads(
-            (Path(contract_dir) / "i18n" / "messages.json").read_text(encoding="utf-8")
-        )
+        self._messages: dict[str, dict[str, str]] = json.loads((Path(contract_dir) / "i18n" / "messages.json").read_text(encoding="utf-8"))
 
     def has(self, key: str) -> bool:
         return key in self._messages
