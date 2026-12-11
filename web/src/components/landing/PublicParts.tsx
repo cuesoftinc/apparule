@@ -271,7 +271,7 @@ export function LinkList({
               <span className={clsx(ty("body"), PROSE)}>{say(link.body)}</span>
             </span>
             {link.href ? (
-              <Glyph name="chevron-down" className="-rotate-90" />
+              <Glyph name="chevron-down" className="-rotate-90 rtl:rotate-90" />
             ) : null}
           </>
         );

@@ -102,7 +102,10 @@ function LinkList({ visible }: { visible: boolean }) {
     >
       {LINKS.map((link) => (
         <li key={link.id} className={TYPE.caption}>
-          {nodeById(link.from).label} {link.both ? "⇄" : "→"}{" "}
+          {nodeById(link.from).label}{" "}
+          <span className="inline-block rtl:-scale-x-100">
+            {link.both ? "⇄" : "→"}
+          </span>{" "}
           {nodeById(link.to).label}: {link.label} ({LINK_KINDS[link.kind]})
         </li>
       ))}
