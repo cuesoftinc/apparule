@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,15 +40,20 @@ class SkeletonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const pad = EdgeInsets.symmetric(
-      horizontal: AppLayoutTokens.pageMargin,
+    // A phone's rows sit on the 20 page margin; in an iPad pane the pane's
+    // own edge keeps the 16 its bones were drawn with.
+    final side = context.windowClass.isCompact
+        ? AppLayoutTokens.pageMargin
+        : AppSpaceTokens.s16;
+    final pad = EdgeInsets.symmetric(
+      horizontal: side,
       vertical: AppSpaceTokens.s8,
     );
     switch (kind) {
       case SkeletonRowKind.conversation:
         return Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppLayoutTokens.pageMargin,
+          padding: EdgeInsets.symmetric(
+            horizontal: side,
             vertical: AppLayoutTokens.itemGap,
           ),
           child: SizedBox(
@@ -66,8 +72,8 @@ class SkeletonRow extends StatelessWidget {
         );
       case SkeletonRowKind.notification:
         return Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppLayoutTokens.pageMargin,
+          padding: EdgeInsets.symmetric(
+            horizontal: side,
             vertical: AppLayoutTokens.itemGap,
           ),
           child: Row(

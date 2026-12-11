@@ -177,7 +177,12 @@ void _expectAcrossTheRegion(WidgetTester tester, Size size) {
 
 Rect _card(WidgetTester tester, String insideText) {
   final box = find
-      .ancestor(of: find.text(insideText), matching: find.byType(FloatingGlass))
+      .ancestor(
+        of: find.text(insideText),
+        matching: find.byWidgetPredicate(
+          (w) => w is ClipRRect || w is FloatingGlass,
+        ),
+      )
       .first;
   return tester.getRect(box);
 }
