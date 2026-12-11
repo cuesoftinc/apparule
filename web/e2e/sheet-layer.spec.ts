@@ -40,34 +40,33 @@ const measure = (page: Page, name: string | RegExp) =>
     };
   });
 
-for (const vp of [{ width: 1440, height: 900 }]) {
-  test(`Post Options, Report and Block cover the rail at ${vp.width}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(vp);
-    await signIn(page);
-    const card = page.getByTestId("post-card").first();
-    await card.getByRole("button", { name: "More options" }).click();
-    const checks: [string, Awaited<ReturnType<typeof measure>>][] = [];
-    await page.getByRole("dialog", { name: "Post Options" }).waitFor();
-    checks.push(["Post Options", await measure(page, "Post Options")]);
-    await page.getByRole("menuitem", { name: "Report post" }).click();
-    const report = page.getByRole("dialog", { name: "Report Post" });
-    await report.waitFor();
-    checks.push(["Report Post", await measure(page, "Report Post")]);
-    await report.getByRole("radio", { name: "Spam or scam" }).click();
-    await report.getByRole("button", { name: "Submit Report" }).click();
-    await report.getByRole("button", { name: /^Block / }).click();
-    const block = /^Block .+\?$/;
-    await page.getByRole("dialog", { name: block }).waitFor();
-    checks.push(["Block", await measure(page, block)]);
-    for (const [name, m] of checks) {
-      expect(m.railWidth, `${name}: the rail is drawn`).toBeGreaterThan(0);
-      expect(m.railHit, `${name}: the scrim covers the rail`).toBe(false);
-      expect(
-        Math.abs(m.dx),
-        `${name}: centred in the room beside the rail`,
-      ).toBeLessThanOrEqual(1);
-    }
-  });
-}
+const vp = { width: 1440, height: 900 };
+test(`Post Options, Report and Block cover the rail at ${vp.width}`, async ({
+  page,
+}) => {
+  await page.setViewportSize(vp);
+  await signIn(page);
+  const card = page.getByTestId("post-card").first();
+  await card.getByRole("button", { name: "More options" }).click();
+  const checks: [string, Awaited<ReturnType<typeof measure>>][] = [];
+  await page.getByRole("dialog", { name: "Post Options" }).waitFor();
+  checks.push(["Post Options", await measure(page, "Post Options")]);
+  await page.getByRole("menuitem", { name: "Report post" }).click();
+  const report = page.getByRole("dialog", { name: "Report Post" });
+  await report.waitFor();
+  checks.push(["Report Post", await measure(page, "Report Post")]);
+  await report.getByRole("radio", { name: "Spam or scam" }).click();
+  await report.getByRole("button", { name: "Submit Report" }).click();
+  await report.getByRole("button", { name: /^Block / }).click();
+  const block = /^Block .+\?$/;
+  await page.getByRole("dialog", { name: block }).waitFor();
+  checks.push(["Block", await measure(page, block)]);
+  for (const [name, m] of checks) {
+    expect(m.railWidth, `${name}: the rail is drawn`).toBeGreaterThan(0);
+    expect(m.railHit, `${name}: the scrim covers the rail`).toBe(false);
+    expect(
+      Math.abs(m.dx),
+      `${name}: centred in the room beside the rail`,
+    ).toBeLessThanOrEqual(1);
+  }
+});

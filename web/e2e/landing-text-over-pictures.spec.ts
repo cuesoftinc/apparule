@@ -1,10 +1,10 @@
-// Text laid over a picture (a photo, a video frame or a drawn canvas) reads against what is actually behind it. The page is walked a step at a time; each line over a picture is shot as drawn and again with its glyphs made transparent, and the glyph pixels (where the two differ) must hold 4.5:1 (3:1 for large text) against the pixels behind them, measured on the strongest quarter of the glyph pixels, so a line that is pale or lost in a light picture fails; a line is read once its fade has settled. Light and Dark at 1440, 834 (touch) and 393. The page-wide contrast audit reads CSS colours only, so it cannot see this.
+// Text laid over a picture (a photo, a video frame or a drawn canvas) reads against what is actually behind it. The page is walked a step at a time; each line over a picture is shot as drawn and again with its glyphs made transparent, and the glyph pixels (where the two differ) must hold 4.5:1 (3:1 for large text) against the pixels behind them, measured on the strongest quarter of the glyph pixels, so a line that is pale or lost in a light picture fails; a line is read once its fade has settled. Light at 1440. The page-wide contrast audit reads CSS colours only, so it cannot see this.
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { IPAD_UA, IPHONE_UA, motionOff, noWebGL } from "./slideshow-helpers";
+import { motionOff, noWebGL } from "./slideshow-helpers";
 
-const VIEWS = [{ width: 1440, touch: false }] as const;
-const THEMES = ["light"] as const;
+const width = 1440;
+const theme = "light";
 const CORE = 0.25;
 
 const lum = ([r, g, b]: number[]) => {
@@ -99,144 +99,127 @@ function markTextOverPictures() {
   return out;
 }
 
-for (const theme of THEMES)
-  for (const view of VIEWS)
-    test.describe(`${theme} ${view.width}`, () => {
-      test.use({
-        viewport: { width: view.width, height: 900 },
-        hasTouch: view.touch,
-        isMobile: view.touch,
-        userAgent: view.touch
-          ? view.width >= 744
-            ? IPAD_UA
-            : IPHONE_UA
-          : undefined,
-        colorScheme: theme,
-      });
-      test("text over pictures holds its contrast against the picture", async ({
-        page,
-      }) => {
-        test.slow();
-        await open(page, theme);
-        const marked = await page.evaluate(markTextOverPictures);
-        const bad: string[] = [];
-        let read = 0;
-        // walk the page a step at a time, so sections that change with the scroll (the fashion weeks slideshow) show each of their lines: a caption is at full strength for 0.68 of its 30svh step (C85 P7, about 180 px at 900 tall), so the walk steps 120 px to land in every caption's window
-        const left = new Map(marked.map((m) => [m.i, m]));
-        const height = await page.evaluate(
-          () => document.documentElement.scrollHeight,
-        );
-        for (let y = 0; y < height && left.size > 0; y += 120) {
-          await page.evaluate(async (top) => {
-            window.scrollTo(0, top);
-            for (let f = 0; f < 3; f += 1)
-              await new Promise((done) => requestAnimationFrame(done));
-            await new Promise((done) => setTimeout(done, 120));
-          }, y);
-          // the lines on screen that are the topmost thing at their middle and settled at full strength: a line part way through its fade in or out is a transition, so it is read once it has arrived (the Fashion Weeks captions' shown states are also held glyph by glyph by caption-glyph-contrast.spec.ts)
-          const ready = await page.evaluate(
-            (ids) => {
-              const out: number[] = [];
-              for (const i of ids) {
-                const el = document.querySelector<HTMLElement>(
-                  `[data-tp="${i}"]`,
-                );
-                if (!el) continue;
-                const r = el.getBoundingClientRect();
-                if (r.top < 0 || r.bottom > innerHeight || r.width < 4)
-                  continue;
-                const top = document.elementFromPoint(
-                  r.left + r.width / 2,
-                  r.top + r.height / 2,
-                );
-                if (!top || !(top === el || el.contains(top))) continue;
-                let opacity = 1;
-                for (let n: Element | null = el; n; n = n.parentElement)
-                  opacity *= parseFloat(getComputedStyle(n).opacity);
-                if (opacity >= 0.98) out.push(i);
-              }
-              return out;
-            },
-            [...left.keys()],
-          );
-          for (const i of ready) {
-            const m = left.get(i)!;
-            const clip = await page.evaluate((id) => {
-              const r = document
-                .querySelector<HTMLElement>(`[data-tp="${id}"]`)!
-                .getBoundingClientRect();
-              return {
-                x: Math.max(0, r.left),
-                y: r.top,
-                width: Math.min(r.width, innerWidth - Math.max(0, r.left)),
-                height: r.height,
-              };
-            }, i);
-            // the line as drawn, then the same box with its glyphs made transparent: the pixels that differ are the glyphs, and each is compared with what lies behind it
-            const drawn = await page.screenshot({
-              clip,
-              animations: "disabled",
-            });
-            await page.evaluate((id) => {
-              document
-                .querySelector(`[data-tp="${id}"]`)
-                ?.setAttribute("data-tp-hide", "");
-            }, i);
-            const behind = await page.screenshot({
-              clip,
-              animations: "disabled",
-            });
-            // the line must still be the topmost thing once shot, or the shots show something else
-            const still = await page.evaluate((id) => {
-              const el = document.querySelector<HTMLElement>(
-                `[data-tp="${id}"]`,
-              );
-              if (!el) return false;
-              el.removeAttribute("data-tp-hide");
-              const r = el.getBoundingClientRect();
-              const top = document.elementFromPoint(
-                r.left + r.width / 2,
-                r.top + r.height / 2,
-              );
-              return !!top && (top === el || el.contains(top));
-            }, i);
-            if (!still) continue;
-            left.delete(i);
-            const [a, b] = await Promise.all(
-              [drawn, behind].map((png) =>
-                sharp(png).removeAlpha().raw().toBuffer(),
-              ),
+test.describe(`${theme} ${width}`, () => {
+  test.use({ viewport: { width, height: 900 } });
+  test("text over pictures holds its contrast against the picture", async ({
+    page,
+  }) => {
+    test.slow();
+    await open(page, theme);
+    const marked = await page.evaluate(markTextOverPictures);
+    const bad: string[] = [];
+    let read = 0;
+    // walk the page a step at a time, so sections that change with the scroll (the fashion weeks slideshow) show each of their lines: a caption is at full strength for 0.68 of its 30svh step (C85 P7, about 180 px at 900 tall), so the walk steps 120 px to land in every caption's window
+    const left = new Map(marked.map((m) => [m.i, m]));
+    const height = await page.evaluate(
+      () => document.documentElement.scrollHeight,
+    );
+    for (let y = 0; y < height && left.size > 0; y += 120) {
+      await page.evaluate(async (top) => {
+        window.scrollTo(0, top);
+        for (let f = 0; f < 3; f += 1)
+          await new Promise((done) => requestAnimationFrame(done));
+        await new Promise((done) => setTimeout(done, 120));
+      }, y);
+      // the lines on screen that are the topmost thing at their middle and settled at full strength: a line part way through its fade in or out is a transition, so it is read once it has arrived (the Fashion Weeks captions' shown states are also held glyph by glyph by caption-glyph-contrast.spec.ts)
+      const ready = await page.evaluate(
+        (ids) => {
+          const out: number[] = [];
+          for (const i of ids) {
+            const el = document.querySelector<HTMLElement>(`[data-tp="${i}"]`);
+            if (!el) continue;
+            const r = el.getBoundingClientRect();
+            if (r.top < 0 || r.bottom > innerHeight || r.width < 4) continue;
+            const top = document.elementFromPoint(
+              r.left + r.width / 2,
+              r.top + r.height / 2,
             );
-            const ratios: number[] = [];
-            for (let p = 0; p < a.length; p += 3) {
-              const pa = [a[p], a[p + 1], a[p + 2]];
-              const pb = [b[p], b[p + 1], b[p + 2]];
-              if (
-                Math.abs(pa[0] - pb[0]) +
-                  Math.abs(pa[1] - pb[1]) +
-                  Math.abs(pa[2] - pb[2]) >
-                24
-              )
-                ratios.push(ratio(lum(pa), lum(pb)));
-            }
-            read += 1;
-            const need = m.large ? 3 : 4.5;
-            // the glyphs' cores: the strongest quarter of the glyph pixels (edges blend into the ground); a line with almost no glyph pixels left has faded into its picture
-            ratios.sort((x, y) => x - y);
-            const held =
-              ratios.length < 12
-                ? 1
-                : ratios[Math.floor(ratios.length * (1 - CORE))];
-            if (held < need)
-              bad.push(
-                `"${m.label}" holds ${held.toFixed(2)}:1 over its picture, under ${need}:1`,
-              );
+            if (!top || !(top === el || el.contains(top))) continue;
+            let opacity = 1;
+            for (let n: Element | null = el; n; n = n.parentElement)
+              opacity *= parseFloat(getComputedStyle(n).opacity);
+            if (opacity >= 0.98) out.push(i);
           }
-        }
-        console.info(
-          `text over pictures ${theme} ${view.width}: ${marked.length} lines over a picture (${marked.map((m) => m.label).join(" | ")}), ${read} read, ${bad.length} findings`,
+          return out;
+        },
+        [...left.keys()],
+      );
+      for (const i of ready) {
+        const m = left.get(i)!;
+        const clip = await page.evaluate((id) => {
+          const r = document
+            .querySelector<HTMLElement>(`[data-tp="${id}"]`)!
+            .getBoundingClientRect();
+          return {
+            x: Math.max(0, r.left),
+            y: r.top,
+            width: Math.min(r.width, innerWidth - Math.max(0, r.left)),
+            height: r.height,
+          };
+        }, i);
+        // the line as drawn, then the same box with its glyphs made transparent: the pixels that differ are the glyphs, and each is compared with what lies behind it
+        const drawn = await page.screenshot({
+          clip,
+          animations: "disabled",
+        });
+        await page.evaluate((id) => {
+          document
+            .querySelector(`[data-tp="${id}"]`)
+            ?.setAttribute("data-tp-hide", "");
+        }, i);
+        const behind = await page.screenshot({
+          clip,
+          animations: "disabled",
+        });
+        // the line must still be the topmost thing once shot, or the shots show something else
+        const still = await page.evaluate((id) => {
+          const el = document.querySelector<HTMLElement>(`[data-tp="${id}"]`);
+          if (!el) return false;
+          el.removeAttribute("data-tp-hide");
+          const r = el.getBoundingClientRect();
+          const top = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return !!top && (top === el || el.contains(top));
+        }, i);
+        if (!still) continue;
+        left.delete(i);
+        const [a, b] = await Promise.all(
+          [drawn, behind].map((png) =>
+            sharp(png).removeAlpha().raw().toBuffer(),
+          ),
         );
-        expect(read, "lines of text over pictures read").toBeGreaterThan(0);
-        expect(bad).toEqual([]);
-      });
-    });
+        const ratios: number[] = [];
+        for (let p = 0; p < a.length; p += 3) {
+          const pa = [a[p], a[p + 1], a[p + 2]];
+          const pb = [b[p], b[p + 1], b[p + 2]];
+          if (
+            Math.abs(pa[0] - pb[0]) +
+              Math.abs(pa[1] - pb[1]) +
+              Math.abs(pa[2] - pb[2]) >
+            24
+          )
+            ratios.push(ratio(lum(pa), lum(pb)));
+        }
+        read += 1;
+        const need = m.large ? 3 : 4.5;
+        // the glyphs' cores: the strongest quarter of the glyph pixels (edges blend into the ground); a line with almost no glyph pixels left has faded into its picture
+        ratios.sort((x, y) => x - y);
+        const held =
+          ratios.length < 12
+            ? 1
+            : ratios[Math.floor(ratios.length * (1 - CORE))];
+        if (held < need)
+          bad.push(
+            `"${m.label}" holds ${held.toFixed(2)}:1 over its picture, under ${need}:1`,
+          );
+      }
+    }
+    console.info(
+      `text over pictures ${theme} ${width}: ${marked.length} lines over a picture (${marked.map((m) => m.label).join(" | ")}), ${read} read, ${bad.length} findings`,
+    );
+    expect(read, "lines of text over pictures read").toBeGreaterThan(0);
+    expect(bad).toEqual([]);
+  });
+});

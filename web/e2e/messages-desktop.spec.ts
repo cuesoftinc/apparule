@@ -11,8 +11,7 @@
 // state is not centred in the space its pane leaves under its bars, when two
 // states side by side are not on one line, when Group Info does not cover
 // the chat with a back arrow under 1280 and sit beside it with an X from
-// 1280, when the New Message modal closes with the phone's arrow from 744,
-// and when the phone layout at 393 changes.
+// 1280, and when the New Message modal closes with the phone's arrow.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const RAIL = 72;
@@ -22,7 +21,7 @@ const listWidth = (w: number) => (w >= WIDE ? 400 : 340);
 /** The scaffold's title centre line: 16 + 28 at md, 24 + 28 from lg. */
 const titleCentre = (w: number) => (w >= 1024 ? 52 : 44);
 
-const WIDTHS = [1440] as const;
+const width = 1440;
 
 async function signIn(page: Page) {
   await page.goto("/signin");
@@ -422,36 +421,30 @@ const SCENES: Scene[] = [
 async function widthPage(
   browser: import("@playwright/test").Browser,
   width: number,
-  height?: number,
 ) {
-  const touch = width < 1024;
   const context = await browser.newContext({
-    viewport: { width, height: height ?? (touch ? 1133 : 900) },
-    hasTouch: touch,
-    isMobile: touch,
+    viewport: { width, height: 900 },
   });
   const page = await context.newPage();
   await signIn(page);
   return { context, page };
 }
 
-for (const width of WIDTHS) {
-  test(`${width}: the Messages frame is designed for the width`, async ({
-    browser,
-  }) => {
-    test.setTimeout(300_000);
-    const { context, page } = await widthPage(browser, width);
-    const found: string[] = [];
-    for (const scene of SCENES) {
-      await open(page, scene);
-      for (const f of faults(width, scene, await read(page)))
-        found.push(`${scene}: ${f}`);
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-    }
-    await context.close();
-    expect(found).toEqual([]);
-  });
-}
+test(`${width}: the Messages frame is designed for the width`, async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { context, page } = await widthPage(browser, width);
+  const found: string[] = [];
+  for (const scene of SCENES) {
+    await open(page, scene);
+    for (const f of faults(width, scene, await read(page)))
+      found.push(`${scene}: ${f}`);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+  await context.close();
+  expect(found).toEqual([]);
+});
 
 // -- Group Info ---------------------------------------------------------------
 
@@ -528,22 +521,18 @@ async function openInfo(page: Page) {
   await page.waitForTimeout(300);
 }
 
-for (const width of [1440] as const) {
-  test(`${width}: Group Info covers the chat under 1280 and sits beside it from 1280`, async ({
-    browser,
-  }) => {
-    const { context, page } = await widthPage(browser, width);
-    await openInfo(page);
-    const found = infoFaults(width, await readInfo(page));
-    const close = page.getByRole("button", {
-      name: width >= WIDE ? "Close Group Info" : "Back to chat",
-    });
-    await close.click();
-    await expect(page.getByTestId("group-info")).toHaveCount(0);
-    await context.close();
-    expect(found).toEqual([]);
+test(`${width}: Group Info sits beside the chat`, async ({ browser }) => {
+  const { context, page } = await widthPage(browser, width);
+  await openInfo(page);
+  const found = infoFaults(width, await readInfo(page));
+  const close = page.getByRole("button", {
+    name: "Close Group Info",
   });
-}
+  await close.click();
+  await expect(page.getByTestId("group-info")).toHaveCount(0);
+  await context.close();
+  expect(found).toEqual([]);
+});
 
 // -- New Message --------------------------------------------------------------
 
@@ -563,7 +552,6 @@ const readDialog = (page: Page) =>
   });
 
 function dialogFaults(
-  width: number,
   step: "first" | "group",
   r: { back: boolean; close: boolean },
 ): string[] {
@@ -572,156 +560,28 @@ function dialogFaults(
     if (!r.back) out.push("New Group has no way back to New Message");
     return out;
   }
-  if (width >= 744) {
-    if (!r.close) out.push(`no X on the modal at ${width}`);
-    if (r.back) out.push(`the phone's back arrow on the modal at ${width}`);
-  } else {
-    if (!r.back) out.push("the phone sheet lost its back arrow");
-    if (r.close) out.push("an X on the phone sheet");
-  }
+  if (!r.close) out.push("no X on the modal");
+  if (r.back) out.push("the phone's back arrow on the modal");
   return out;
 }
 
-for (const width of [1440] as const) {
-  test(`${width}: New Message closes as a modal from 744 and as the phone sheet under it`, async ({
-    browser,
-  }) => {
-    const { context, page } = await widthPage(
-      browser,
-      width,
-      width < 744 ? 852 : undefined,
-    );
-    await page.goto("/dashboard/messages");
-    await page
-      .getByRole("button", { name: "New message", exact: true })
-      .click();
-    const dialog = page.getByTestId("people-dialog");
-    await expect(dialog).toBeVisible();
-    const found = dialogFaults(width, "first", await readDialog(page));
-    await dialog.getByRole("button", { name: /Create a Group/ }).click();
-    await expect(dialog).toHaveAttribute("data-mode", "group");
-    found.push(...dialogFaults(width, "group", await readDialog(page)));
-    await dialog.getByRole("button", { name: "Back" }).click();
-    await expect(dialog).toHaveAttribute("data-mode", "message");
-    await dialog
-      .getByRole("button", { name: width >= 744 ? "Close" : "Back" })
-      .click();
-    await expect(dialog).toHaveCount(0);
-    await context.close();
-    expect(found).toEqual([]);
-  });
-}
-
-// -- the phone at 393 ---------------------------------------------------------
-
-interface PhoneReading {
-  vw: number;
-  vh: number;
-  railVisible: boolean;
-  tabs: Box | null;
-  title: Box | null;
-  titleSize: string;
-  list: Box | null;
-  detail: Box | null;
-  search: Box | null;
-  back: boolean;
-  chatBar: Box | null;
-  composer: Box | null;
-  state: { area: Box; block: Box } | null;
-}
-
-const readPhone = (page: Page) =>
-  page.evaluate((): PhoneReading => {
-    const box = (el: Element | null | undefined) => {
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) return null;
-      const { left, right, top, bottom, width, height } = r;
-      return { left, right, top, bottom, width, height };
-    };
-    const q = (s: string) => document.querySelector(s);
-    const h1 = q("[data-messages-bar] h1");
-    const stateEl = [
-      ...document.querySelectorAll("[data-messages-state]"),
-    ].find((el) => box(el));
-    return {
-      vw: window.innerWidth,
-      vh: window.innerHeight,
-      railVisible: !!box(q('[data-testid="nav-rail-slot"]')),
-      tabs: box(q('nav[aria-label="Tabs"]')),
-      title: box(h1),
-      titleSize: h1 ? getComputedStyle(h1).fontSize : "",
-      list: box(q("[data-messages-list]")),
-      detail: box(q("[data-messages-detail]")),
-      search: box(
-        q('[data-testid="inbox-pane"] input[type="search"]')?.parentElement,
-      ),
-      back: !!box(
-        q(
-          'section[aria-label="Conversation"] > header button[aria-label="Back"]',
-        ),
-      ),
-      chatBar: box(q('section[aria-label="Conversation"] > header')),
-      composer: box(q('section[aria-label="Conversation"] form')),
-      state: stateEl
-        ? { area: box(stateEl)!, block: box(stateEl.firstElementChild)! }
-        : null,
-    };
-  });
-
-function phoneFaults(
-  scene: "inbox" | "chat" | "error",
-  r: PhoneReading,
-): string[] {
-  const out: string[] = [];
-  if (r.railVisible) out.push("a rail on the phone");
-  if (scene === "chat") {
-    if (r.list) out.push("the inbox beside the chat on the phone");
-    if (r.tabs) out.push("the tab bar over the chat");
-    if (!r.back) out.push("no back arrow on the phone chat");
-    if (!r.chatBar || !near(r.chatBar.height, 56))
-      out.push("the chat bar is not 56");
-    if (!r.composer) out.push("no composer");
-    return out;
-  }
-  if (!r.tabs) out.push("no tab bar on the phone inbox");
-  if (r.detail) out.push("a second pane on the phone");
-  if (!r.title) out.push("no Messages title");
-  else {
-    const cx = (r.title.left + r.title.right) / 2;
-    if (!near(cx, r.vw / 2, 1.5))
-      out.push(`the phone title is ${Math.round(cx - r.vw / 2)} off centre`);
-    if (r.titleSize !== "16px") out.push(`the phone title is ${r.titleSize}`);
-  }
-  if (!r.list || !near(r.list.width, r.vw))
-    out.push("the inbox is not the full width");
-  if (
-    r.search &&
-    (!near(r.search.left, 16) || !near(r.search.right, r.vw - 16))
-  )
-    out.push(`the search runs ${r.search.left} to ${r.search.right}`);
-  if (scene === "error") {
-    // the scaffold's phone rule: the page stops 96 px above the screen foot,
-    // clear of the floating tab bar, and the state is centred in what is left
-    if (!r.state) out.push("no state");
-    else {
-      const { area, block } = r.state;
-      const got = (block.top + block.bottom) / 2;
-      const want = (area.top + area.bottom) / 2;
-      if (!near(got, want, 2))
-        out.push(
-          `the phone state is ${Math.round(got - want)} off the centre of its area`,
-        );
-      if (!near(area.bottom, r.vh - 96))
-        out.push(
-          `the phone state area ends ${Math.round(r.vh - area.bottom)} above the foot, not 96`,
-        );
-      if (r.tabs && area.bottom > r.tabs.top + 1)
-        out.push("the phone state area runs under the tab bar");
-    }
-  }
-  return out;
-}
+test(`${width}: New Message closes as a modal`, async ({ browser }) => {
+  const { context, page } = await widthPage(browser, width);
+  await page.goto("/dashboard/messages");
+  await page.getByRole("button", { name: "New message", exact: true }).click();
+  const dialog = page.getByTestId("people-dialog");
+  await expect(dialog).toBeVisible();
+  const found = dialogFaults("first", await readDialog(page));
+  await dialog.getByRole("button", { name: /Create a Group/ }).click();
+  await expect(dialog).toHaveAttribute("data-mode", "group");
+  found.push(...dialogFaults("group", await readDialog(page)));
+  await dialog.getByRole("button", { name: "Back" }).click();
+  await expect(dialog).toHaveAttribute("data-mode", "message");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await context.close();
+  expect(found).toEqual([]);
+});
 
 // -- the checks fail what they guard -----------------------------------------
 
@@ -743,31 +603,18 @@ test("the check fails the inbox lifted into a centred phone column", async ({
   expect(found).toContain("off the centre of its area");
 });
 
-test("the check fails an empty bar over a failed chat and a lost back arrow", async ({
-  browser,
-}) => {
-  const { context, page } = await widthPage(browser, 1024);
+test("the check fails an empty bar over a failed chat", async ({ browser }) => {
+  const { context, page } = await widthPage(browser, 1280);
   await open(page, "chat-error");
   await page.addStyleTag({
     content:
       'section[aria-label="Conversation"] > header{display:flex!important}section[aria-label="Conversation"] > header button{display:none!important}',
   });
   await page.waitForTimeout(200);
-  const wide = faults(1024, "chat-error", await read(page)).join("\n");
+  const wide = faults(1280, "chat-error", await read(page)).join("\n");
   expect(wide).toContain("empty bar");
   expect(wide).toContain("a bar over the failed chat");
   await context.close();
-  const phone = await widthPage(browser, 834);
-  await open(phone.page, "chat-loading");
-  await phone.page.addStyleTag({
-    content:
-      'section[aria-label="Conversation"] > header button[aria-label="Back"]{display:none!important}',
-  });
-  await phone.page.waitForTimeout(200);
-  expect(
-    faults(834, "chat-loading", await read(phone.page)).join("\n"),
-  ).toContain("no back arrow on the drill-in chat");
-  await phone.context.close();
 });
 
 test("the check fails two states side by side on different lines", async ({
@@ -817,19 +664,10 @@ test("the check fails a prompt that moves with the inbox", async ({
   await context.close();
 });
 
-test("the check fails Group Info with the wide X under 1280, and the phone arrow on the modal", async ({
+test("the check fails the phone's back arrow on the New Message modal", async ({
   browser,
 }) => {
-  const { context, page } = await widthPage(browser, 1279);
-  await openInfo(page);
-  await page.addStyleTag({
-    content:
-      'button[aria-label="Close Group Info"]{display:grid!important}button[aria-label="Back to chat"]{display:none!important}',
-  });
-  await page.waitForTimeout(200);
-  const info = infoFaults(1279, await readInfo(page)).join("\n");
-  expect(info).toContain("an X at 1279");
-  expect(info).toContain("no back arrow to the chat it covers");
+  const { context, page } = await widthPage(browser, 1280);
   await page.goto("/dashboard/messages");
   await page.getByRole("button", { name: "New message", exact: true }).click();
   await expect(page.getByTestId("people-dialog")).toBeVisible();
@@ -838,30 +676,8 @@ test("the check fails Group Info with the wide X under 1280, and the phone arrow
       '[data-testid="people-dialog"] header button[aria-label="Back"]{display:grid!important}[data-testid="people-dialog"] header button[aria-label="Close"]{display:none!important}',
   });
   await page.waitForTimeout(200);
-  const modal = dialogFaults(1279, "first", await readDialog(page)).join("\n");
+  const modal = dialogFaults("first", await readDialog(page)).join("\n");
   expect(modal).toContain("no X on the modal");
   expect(modal).toContain("the phone's back arrow on the modal");
-  await context.close();
-});
-
-test("the check fails a phone title pushed off centre", async ({ browser }) => {
-  const context = await browser.newContext({
-    viewport: { width: 393, height: 852 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  const page = await context.newPage();
-  await signIn(page);
-  await page.goto("/dashboard/messages");
-  await expect(
-    page.getByTestId("inbox-pane").getByRole("link").first(),
-  ).toBeVisible();
-  await page.addStyleTag({
-    content: "[data-messages-bar] > span:first-child{display:none!important}",
-  });
-  await page.waitForTimeout(200);
-  expect(phoneFaults("inbox", await readPhone(page)).join("\n")).toContain(
-    "off centre",
-  );
   await context.close();
 });

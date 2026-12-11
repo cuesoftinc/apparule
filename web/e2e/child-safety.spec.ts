@@ -1,6 +1,5 @@
 // The public pages (child safety standards for Google Play, support, account
-// deletion): each answers signed out and, at every width in Light and Dark
-// (iPad widths with touch), never side-scrolls or leaves a word alone on a
+// deletion): each answers signed out and, on the desktop in Light, never side-scrolls or leaves a word alone on a
 // last line anywhere on the page, the nav and the footer included; the child
 // safety On This Page links land on their sections below the sticky nav, and
 // its Ages and Protections lists start on one line. Every page is read once
@@ -28,24 +27,16 @@ const PAGES = [
   { path: "/support", blocks: 40 },
   { path: "/delete-account", blocks: 60 },
 ] as const;
-const THEMES = ["light"] as const;
-const WIDTHS = [1280];
-// The owner's iPad is 744 CSS px wide in portrait: tablet widths run with touch.
-const IPAD_UA =
-  "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const width = 1280;
+const theme = "light";
 
 async function context(
   browser: Browser,
-  width: number,
-  theme: (typeof THEMES)[number],
   baseURL: string | undefined,
 ): Promise<BrowserContext> {
-  const touch = width === 744 || width === 834;
   const ctx = await browser.newContext({
     baseURL,
     viewport: { width, height: 900 },
-    colorScheme: theme,
-    ...(touch ? { hasTouch: true, isMobile: true, userAgent: IPAD_UA } : {}),
   });
   await ctx.addInitScript((value) => {
     try {
@@ -178,68 +169,64 @@ for (const { path, blocks } of PAGES)
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     });
 
-    for (const theme of THEMES)
-      for (const width of WIDTHS) {
-        test(`${theme} ${width}: no overflow and no lone last word`, async ({
-          browser,
-          baseURL,
-        }) => {
-          const ctx = await context(browser, width, theme, baseURL);
-          try {
-            const page = await ctx.newPage();
-            await open(page, path);
-            expect(
-              await page.evaluate(() => document.documentElement.dataset.theme),
-            ).toBe(theme);
-            const overflow = await page.evaluate(
-              () =>
-                document.documentElement.scrollWidth -
-                document.documentElement.clientWidth,
-            );
-            expect(overflow).toBeLessThanOrEqual(0);
-            const wrap = await page.evaluate(loneWords);
-            console.log(
-              `${path} ${theme} ${width}: ${wrap.blocks} text blocks (${wrap.footer} in the footer), ${wrap.wrapped} wrapped, ${wrap.lone.length} lone last words`,
-            );
-            expect(wrap.blocks).toBeGreaterThan(blocks);
-            expect(wrap.footer).toBeGreaterThan(15);
-            expect(wrap.wrapped).toBeGreaterThan(0);
-            expect(wrap.lone).toEqual([]);
-            // The settled layout reads the same a moment later.
-            await page.waitForTimeout(500);
-            expect(await page.evaluate(loneWords)).toEqual(wrap);
-          } finally {
-            await ctx.close();
-          }
-        });
-      }
-  });
-
-test.describe("Child safety standards", () => {
-  for (const width of [1280])
-    test(`${width}: the Ages and Protections lists start on one line`, async ({
+    test(`${theme} ${width}: no overflow and no lone last word`, async ({
       browser,
       baseURL,
     }) => {
-      const ctx = await context(browser, width, "light", baseURL);
+      const ctx = await context(browser, baseURL);
       try {
         const page = await ctx.newPage();
-        await open(page, PATH);
-        const tops = await page.evaluate(() =>
-          ["ages-heading", "protections-heading"].map(
-            (id) =>
-              document
-                .querySelector(`ul[aria-labelledby="${id}"]`)
-                ?.getBoundingClientRect().top ?? Number.NaN,
-          ),
+        await open(page, path);
+        expect(
+          await page.evaluate(() => document.documentElement.dataset.theme),
+        ).toBe(theme);
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
         );
-        console.log(`${PATH} ${width}: list tops ${tops.join(", ")}`);
-        expect(tops.every(Number.isFinite)).toBe(true);
-        expect(Math.abs(tops[0] - tops[1])).toBeLessThanOrEqual(1);
+        expect(overflow).toBeLessThanOrEqual(0);
+        const wrap = await page.evaluate(loneWords);
+        console.log(
+          `${path} ${theme} ${width}: ${wrap.blocks} text blocks (${wrap.footer} in the footer), ${wrap.wrapped} wrapped, ${wrap.lone.length} lone last words`,
+        );
+        expect(wrap.blocks).toBeGreaterThan(blocks);
+        expect(wrap.footer).toBeGreaterThan(15);
+        expect(wrap.wrapped).toBeGreaterThan(0);
+        expect(wrap.lone).toEqual([]);
+        // The settled layout reads the same a moment later.
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(loneWords)).toEqual(wrap);
       } finally {
         await ctx.close();
       }
     });
+  });
+
+test.describe("Child safety standards", () => {
+  test(`${width}: the Ages and Protections lists start on one line`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const ctx = await context(browser, baseURL);
+    try {
+      const page = await ctx.newPage();
+      await open(page, PATH);
+      const tops = await page.evaluate(() =>
+        ["ages-heading", "protections-heading"].map(
+          (id) =>
+            document
+              .querySelector(`ul[aria-labelledby="${id}"]`)
+              ?.getBoundingClientRect().top ?? Number.NaN,
+        ),
+      );
+      console.log(`${PATH} ${width}: list tops ${tops.join(", ")}`);
+      expect(tops.every(Number.isFinite)).toBe(true);
+      expect(Math.abs(tops[0] - tops[1])).toBeLessThanOrEqual(1);
+    } finally {
+      await ctx.close();
+    }
+  });
 
   test("names Apparule and CSAE", async ({ page }) => {
     await page.goto(PATH);

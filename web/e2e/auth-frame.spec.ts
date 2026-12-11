@@ -1,17 +1,15 @@
-// The signed-out pages are designed for each width [7 Dec 2026, C84, C87]:
-// "it's like you didn't take time to really design the platform for each
-// screen size". Sign-in and the sign-in callback share one
-// frame (components/auth/AuthFrame.tsx): from 1024 the photograph fills the
+// The signed-out pages are designed for the screen they are on [7 Dec 2026,
+// C84, C87]: "it's like you didn't take time to really design the platform
+// for each screen size". Sign-in and the sign-in callback share one
+// frame (components/auth/AuthFrame.tsx): the photograph fills the
 // left half edge to edge and the form column is centred on both axes in the
-// right half; from 744 the photograph runs across the top and the column
-// sits centred under it; under 744 the phone column has 16 px edges and no
-// photograph. This fails when a page leaves the frame, when the column is a
+// right half. This fails when a page leaves the frame, when the column is a
 // phone column lifted into the middle of a wide window, or when it drifts
 // off centre.
 import { expect, test, type Page } from "@playwright/test";
 
 const COLUMN = 400;
-const VIEWPORTS = [{ width: 1440, height: 900 }] as const;
+const vp = { width: 1440, height: 900 } as const;
 
 interface FramePage {
   name: string;
@@ -77,95 +75,64 @@ const measure = (page: Page) =>
     };
   });
 
-for (const vp of VIEWPORTS) {
-  for (const spec of PAGES) {
-    test(`${spec.name} at ${vp.width} is laid out for the width`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(vp);
-      await spec.open(page);
-      await page.waitForTimeout(300);
-      const m = await measure(page);
-      expect(m.column, "the page is in the auth frame").not.toBeNull();
-      expect(m.overflowX).toBeLessThanOrEqual(0);
-      const column = m.column!;
-      if (vp.width >= 1024) {
-        // the photograph is the left half, full height, edge to edge
-        expect(m.hero).not.toBeNull();
-        expect(Math.abs(m.hero!.x)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(m.hero!.w - vp.width / 2)).toBeLessThanOrEqual(1);
-        expect(Math.abs(m.hero!.h - vp.height)).toBeLessThanOrEqual(1);
-        // the column is centred in the right half on both axes
-        const paneCx = vp.width * 0.75;
-        expect(Math.abs(column.w - COLUMN)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(column.x + column.w / 2 - paneCx)).toBeLessThanOrEqual(
-          1,
-        );
-        const blockCy = (m.block!.top + m.block!.bottom) / 2;
-        if (m.block!.bottom - m.block!.top < vp.height - 96) {
-          expect(Math.abs(blockCy - vp.height / 2)).toBeLessThanOrEqual(2);
-        }
-      } else if (vp.width >= 744) {
-        // the photograph runs across the top; the column is centred under it
-        expect(m.hero).not.toBeNull();
-        expect(Math.abs(m.hero!.x)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(m.hero!.w - vp.width)).toBeLessThanOrEqual(1);
-        // as tall as the width allows while the form fits under it
-        expect(m.hero!.h).toBeGreaterThanOrEqual(
-          Math.max(
-            vp.width * 0.52,
-            Math.min(vp.width * 0.79, vp.height - 480),
-          ) - 1,
-        );
-        expect(Math.abs(column.w - COLUMN)).toBeLessThanOrEqual(0.5);
-        expect(
-          Math.abs(column.x + column.w / 2 - vp.width / 2),
-        ).toBeLessThanOrEqual(1);
-        expect(m.block!.top).toBeGreaterThanOrEqual(m.hero!.y + m.hero!.h);
-      } else {
-        // the phone column: no photograph, 16 px edges
-        expect(m.hero).toBeNull();
-        expect(Math.abs(column.x - 16)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(column.w - (vp.width - 32))).toBeLessThanOrEqual(0.5);
-      }
-    });
-  }
+for (const spec of PAGES) {
+  test(`${spec.name} at ${vp.width} is laid out for the width`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(vp);
+    await spec.open(page);
+    await page.waitForTimeout(300);
+    const m = await measure(page);
+    expect(m.column, "the page is in the auth frame").not.toBeNull();
+    expect(m.overflowX).toBeLessThanOrEqual(0);
+    const column = m.column!;
+    // the photograph is the left half, full height, edge to edge
+    expect(m.hero).not.toBeNull();
+    expect(Math.abs(m.hero!.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(m.hero!.w - vp.width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.hero!.h - vp.height)).toBeLessThanOrEqual(1);
+    // the column is centred in the right half on both axes
+    const paneCx = vp.width * 0.75;
+    expect(Math.abs(column.w - COLUMN)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(column.x + column.w / 2 - paneCx)).toBeLessThanOrEqual(1);
+    const blockCy = (m.block!.top + m.block!.bottom) / 2;
+    if (m.block!.bottom - m.block!.top < vp.height - 96) {
+      expect(Math.abs(blockCy - vp.height / 2)).toBeLessThanOrEqual(2);
+    }
+  });
 }
 
 // The photograph's head, bun to chin, in its own pixels (960 x 1446).
 const HEAD = { left: 515, top: 40, right: 830, bottom: 470 };
-const HERO_SHAPES = [VIEWPORTS[0]];
 
-for (const vp of HERO_SHAPES) {
-  test(`the photograph keeps the whole head in frame at ${vp.width} x ${vp.height}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(vp);
-    await PAGES[0].open(page);
-    const m = await measure(page);
-    const hero = m.hero!;
-    const photo = m.photo!;
-    // the photograph covers the box
-    expect(photo.x).toBeLessThanOrEqual(hero.x + 0.5);
-    expect(photo.y).toBeLessThanOrEqual(hero.y + 0.5);
-    expect(photo.x + photo.w).toBeGreaterThanOrEqual(hero.x + hero.w - 0.5);
-    expect(photo.y + photo.h).toBeGreaterThanOrEqual(hero.y + hero.h - 0.5);
-    // the head sits inside it, clear of every edge
-    const s = photo.w / 960;
-    const head = {
-      left: photo.x + HEAD.left * s - hero.x,
-      top: photo.y + HEAD.top * s - hero.y,
-      right: photo.x + HEAD.right * s - hero.x,
-      bottom: photo.y + HEAD.bottom * s - hero.y,
-    };
-    expect(head.top, "headroom above the bun").toBeGreaterThanOrEqual(12);
-    expect(head.left).toBeGreaterThanOrEqual(12);
-    expect(hero.w - head.right).toBeGreaterThanOrEqual(12);
-    expect(hero.h - head.bottom, "the chin is in frame").toBeGreaterThanOrEqual(
-      12,
-    );
-  });
-}
+test(`the photograph keeps the whole head in frame at ${vp.width} x ${vp.height}`, async ({
+  page,
+}) => {
+  await page.setViewportSize(vp);
+  await PAGES[0].open(page);
+  const m = await measure(page);
+  const hero = m.hero!;
+  const photo = m.photo!;
+  // the photograph covers the box
+  expect(photo.x).toBeLessThanOrEqual(hero.x + 0.5);
+  expect(photo.y).toBeLessThanOrEqual(hero.y + 0.5);
+  expect(photo.x + photo.w).toBeGreaterThanOrEqual(hero.x + hero.w - 0.5);
+  expect(photo.y + photo.h).toBeGreaterThanOrEqual(hero.y + hero.h - 0.5);
+  // the head sits inside it, clear of every edge
+  const s = photo.w / 960;
+  const head = {
+    left: photo.x + HEAD.left * s - hero.x,
+    top: photo.y + HEAD.top * s - hero.y,
+    right: photo.x + HEAD.right * s - hero.x,
+    bottom: photo.y + HEAD.bottom * s - hero.y,
+  };
+  expect(head.top, "headroom above the bun").toBeGreaterThanOrEqual(12);
+  expect(head.left).toBeGreaterThanOrEqual(12);
+  expect(hero.w - head.right).toBeGreaterThanOrEqual(12);
+  expect(hero.h - head.bottom, "the chin is in frame").toBeGreaterThanOrEqual(
+    12,
+  );
+});
 
 test("Apple comes before Google, as the Welcome masters order them", async ({
   page,

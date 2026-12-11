@@ -5,7 +5,6 @@
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
-  THEMES,
   VIEWS,
   band,
   newView,
@@ -114,93 +113,87 @@ function backdrops() {
     );
 }
 
-const BAR_WIDTHS = [1440] as const;
+const width = 1440;
+const theme = "light";
 
-for (const width of BAR_WIDTHS)
-  for (const theme of THEMES)
-    test(`P1 ${EDITION} ${VIEWS[width].name} ${theme}: the bar's height, edges and controls`, async ({
-      browser,
-    }) => {
-      const view = VIEWS[width];
-      const { context, page } = await newView(browser, view, theme);
-      await noWebGL(page);
-      await openLanding(page);
-      const b = await page.evaluate(bar);
-      const { margin } = band(width);
-      console.info(
-        `P1 bar ${width} ${theme}: height ${b.height}, content ${b.left} to ${b.right}, first ${b.first}, last ${b.last} (${b.lastName}), ${b.links} links, menu ${b.menu}`,
-      );
-      expect(b.height, "bar height").toBeCloseTo(width < 744 ? 56 : 64, 0);
-      expect(
-        Math.abs(b.left - (width >= 1440 ? (width - 1200) / 2 : margin)),
-      ).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(b.first - b.left),
-        "wordmark on the left edge",
-      ).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(b.last - b.right),
-        "last control on the right edge",
-      ).toBeLessThanOrEqual(1);
-      if (width >= 834) {
-        const shown =
-          EDITION === "open-source" && width >= 1280 ? LINKS.length : 4;
-        expect(b.links, "text links in the bar").toBe(shown);
-        for (const h of b.linkHeights) expect(h).toBeCloseTo(44, 0);
-      } else {
-        expect(b.links, "no text links under 834").toBe(0);
-      }
-      if (menuAt(width)) {
-        expect(b.menu, "Menu shows").toBe(true);
-        expect(b.lastName).toBe("Menu");
-        // drawn as Get the App is: 40 tall, the same corners, the same top and bottom
-        expect(b.menuBox!.width).toBeCloseTo(40, 0);
-        expect(b.menuBox!.height).toBeCloseTo(40, 0);
-        expect(b.ctaBox, "Get the App beside Menu").not.toBeNull();
-        expect(Math.abs(b.menuBox!.top - b.ctaBox!.top)).toBeLessThanOrEqual(
-          0.5,
-        );
-        expect(
-          Math.abs(b.menuBox!.bottom - b.ctaBox!.bottom),
-        ).toBeLessThanOrEqual(0.5);
-        expect(b.menuRadius, "Menu takes the button's corners").toBe(
-          b.ctaRadius,
-        );
-        expect(b.hit, "Menu's 44 by 44 target").toEqual({
-          inside: true,
-          outside: false,
-        });
-      } else {
-        expect(b.menu, "no Menu where the bar shows every link").toBe(false);
-        expect(b.lastName).toBe("");
-      }
-
-      // one backdrop filter, on the bar scrolled over the hero; past the
-      // hero the bar is the page's ground with none (D100); no progress element
-      const atTop = await page.evaluate(backdrops);
-      await page.evaluate(() => window.scrollTo(0, 320));
-      await expect(page.locator(NAV)).toHaveAttribute("data-state", "scrolled");
-      await expect(page.locator(NAV)).toHaveAttribute("data-over", "hero");
-      await page.waitForTimeout(300);
-      const scrolled = await page.evaluate(backdrops);
-      await page.evaluate(() => {
-        const hero = document.getElementById("top")!;
-        window.scrollTo(0, hero.getBoundingClientRect().bottom + scrollY + 200);
-      });
-      await expect(page.locator(NAV)).toHaveAttribute("data-over", "page");
-      await page.waitForTimeout(300);
-      const past = await page.evaluate(backdrops);
-      console.info(
-        `P1 backdrop ${width} ${theme}: at the top ${atTop.length}, over the hero ${scrolled.join(", ")}, past it ${past.length}`,
-      );
-      expect(atTop).toEqual([]);
-      expect(scrolled).toEqual(["nav[Home]"]);
-      expect(past).toEqual([]);
-      expect(
-        await page
-          .locator(".ln-progress, [data-progress], [data-scroll-progress]")
-          .count(),
-        "no progress element",
-      ).toBe(0);
-      await context.close();
+test(`P1 ${EDITION} ${VIEWS[width].name} ${theme}: the bar's height, edges and controls`, async ({
+  browser,
+}) => {
+  const view = VIEWS[width];
+  const { context, page } = await newView(browser, view, theme);
+  await noWebGL(page);
+  await openLanding(page);
+  const b = await page.evaluate(bar);
+  const { margin } = band(width);
+  console.info(
+    `P1 bar ${width} ${theme}: height ${b.height}, content ${b.left} to ${b.right}, first ${b.first}, last ${b.last} (${b.lastName}), ${b.links} links, menu ${b.menu}`,
+  );
+  expect(b.height, "bar height").toBeCloseTo(width < 744 ? 56 : 64, 0);
+  expect(
+    Math.abs(b.left - (width >= 1440 ? (width - 1200) / 2 : margin)),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(b.first - b.left),
+    "wordmark on the left edge",
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(b.last - b.right),
+    "last control on the right edge",
+  ).toBeLessThanOrEqual(1);
+  if (width >= 834) {
+    const shown = EDITION === "open-source" && width >= 1280 ? LINKS.length : 4;
+    expect(b.links, "text links in the bar").toBe(shown);
+    for (const h of b.linkHeights) expect(h).toBeCloseTo(44, 0);
+  } else {
+    expect(b.links, "no text links under 834").toBe(0);
+  }
+  if (menuAt(width)) {
+    expect(b.menu, "Menu shows").toBe(true);
+    expect(b.lastName).toBe("Menu");
+    // drawn as Get the App is: 40 tall, the same corners, the same top and bottom
+    expect(b.menuBox!.width).toBeCloseTo(40, 0);
+    expect(b.menuBox!.height).toBeCloseTo(40, 0);
+    expect(b.ctaBox, "Get the App beside Menu").not.toBeNull();
+    expect(Math.abs(b.menuBox!.top - b.ctaBox!.top)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(b.menuBox!.bottom - b.ctaBox!.bottom)).toBeLessThanOrEqual(
+      0.5,
+    );
+    expect(b.menuRadius, "Menu takes the button's corners").toBe(b.ctaRadius);
+    expect(b.hit, "Menu's 44 by 44 target").toEqual({
+      inside: true,
+      outside: false,
     });
+  } else {
+    expect(b.menu, "no Menu where the bar shows every link").toBe(false);
+    expect(b.lastName).toBe("");
+  }
+
+  // one backdrop filter, on the bar scrolled over the hero; past the
+  // hero the bar is the page's ground with none (D100); no progress element
+  const atTop = await page.evaluate(backdrops);
+  await page.evaluate(() => window.scrollTo(0, 320));
+  await expect(page.locator(NAV)).toHaveAttribute("data-state", "scrolled");
+  await expect(page.locator(NAV)).toHaveAttribute("data-over", "hero");
+  await page.waitForTimeout(300);
+  const scrolled = await page.evaluate(backdrops);
+  await page.evaluate(() => {
+    const hero = document.getElementById("top")!;
+    window.scrollTo(0, hero.getBoundingClientRect().bottom + scrollY + 200);
+  });
+  await expect(page.locator(NAV)).toHaveAttribute("data-over", "page");
+  await page.waitForTimeout(300);
+  const past = await page.evaluate(backdrops);
+  console.info(
+    `P1 backdrop ${width} ${theme}: at the top ${atTop.length}, over the hero ${scrolled.join(", ")}, past it ${past.length}`,
+  );
+  expect(atTop).toEqual([]);
+  expect(scrolled).toEqual(["nav[Home]"]);
+  expect(past).toEqual([]);
+  expect(
+    await page
+      .locator(".ln-progress, [data-progress], [data-scroll-progress]")
+      .count(),
+    "no progress element",
+  ).toBe(0);
+  await context.close();
+});

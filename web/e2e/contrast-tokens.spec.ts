@@ -52,7 +52,7 @@ function tint(hue: Rgb, alpha: number, base: Rgb): Rgb {
 // ---- served-CSS readers ---------------------------------------------------
 async function readTokens(
   page: Page,
-  theme: "light" | "dark",
+  theme: "light",
   names: string[],
 ): Promise<Record<string, Rgb>> {
   const raw = await page.evaluate(
@@ -92,71 +92,70 @@ const TOKENS = [
   "--ap-text-2-text",
 ];
 
-test("§2 token pairs recomputed from served CSS clear WCAG AA in both themes", async ({
+test("§2 token pairs recomputed from served CSS clear WCAG AA in Light", async ({
   page,
 }) => {
   await page.goto("/");
-  for (const theme of ["light"] as const) {
-    const t = await readTokens(page, theme, TOKENS);
-    const cases: Array<{ name: string; fg: Rgb; bg: Rgb }> = [];
+  const theme = "light";
+  const t = await readTokens(page, theme, TOKENS);
+  const cases: Array<{ name: string; fg: Rgb; bg: Rgb }> = [];
 
-    // The chip/pill recipe: `-text` label on the base hue's 14% tint
-    // (StatusPill, ModerationQueueRow, CaptureResults, MeasurementCard),
-    // over both surfaces. `error`/`link` labels stay on the base hue —
-    // locked here so a base-value drift can't silently break them.
-    const chip: Array<[string, string]> = [
-      ["--ap-success-text", "--ap-success"],
-      ["--ap-warn-text", "--ap-warn"],
-      ["--ap-text-2-text", "--ap-text-2"],
-      ["--ap-error", "--ap-error"],
-      ["--ap-link", "--ap-link"],
-    ];
-    for (const [fg, hue] of chip) {
-      for (const surface of ["--ap-bg", "--ap-bg-elev"] as const) {
-        cases.push({
-          name: `${fg} on ${hue}/14 over ${surface}`,
-          fg: t[fg],
-          bg:
-            // Figma binds the success pill to its own fits-tint fill.
-            hue === "--ap-success"
-              ? t["--ap-fits-tint"]
-              : tint(t[hue], 0.14, t[surface]),
-        });
-      }
-    }
-
-    // Banner action links: tone text on the tone's 10% tint over bg.
-    for (const [fg, hue] of [
-      ["--ap-warn-text", "--ap-warn"],
-      ["--ap-success-text", "--ap-success"],
-      ["--ap-error", "--ap-error"],
-      ["--ap-link", "--ap-link"],
-    ] as const) {
+  // The chip/pill recipe: `-text` label on the base hue's 14% tint
+  // (StatusPill, ModerationQueueRow, CaptureResults, MeasurementCard),
+  // over both surfaces. `error`/`link` labels stay on the base hue —
+  // locked here so a base-value drift can't silently break them.
+  const chip: Array<[string, string]> = [
+    ["--ap-success-text", "--ap-success"],
+    ["--ap-warn-text", "--ap-warn"],
+    ["--ap-text-2-text", "--ap-text-2"],
+    ["--ap-error", "--ap-error"],
+    ["--ap-link", "--ap-link"],
+  ];
+  for (const [fg, hue] of chip) {
+    for (const surface of ["--ap-bg", "--ap-bg-elev"] as const) {
       cases.push({
-        name: `${fg} on ${hue}/10 over --ap-bg (Banner action)`,
+        name: `${fg} on ${hue}/14 over ${surface}`,
         fg: t[fg],
-        bg: tint(t[hue], 0.1, t["--ap-bg"]),
+        bg:
+          // Figma binds the success pill to its own fits-tint fill.
+          hue === "--ap-success"
+            ? t["--ap-fits-tint"]
+            : tint(t[hue], 0.14, t[surface]),
       });
     }
+  }
 
-    // Plain status/accent text on the page surfaces.
-    for (const fg of [
-      "--ap-warn-text",
-      "--ap-success-text",
-      "--ap-text-2-text",
-      "--ap-accent-text",
-    ]) {
-      for (const surface of ["--ap-bg", "--ap-bg-elev"] as const) {
-        cases.push({ name: `${fg} on ${surface}`, fg: t[fg], bg: t[surface] });
-      }
-    }
+  // Banner action links: tone text on the tone's 10% tint over bg.
+  for (const [fg, hue] of [
+    ["--ap-warn-text", "--ap-warn"],
+    ["--ap-success-text", "--ap-success"],
+    ["--ap-error", "--ap-error"],
+    ["--ap-link", "--ap-link"],
+  ] as const) {
+    cases.push({
+      name: `${fg} on ${hue}/10 over --ap-bg (Banner action)`,
+      fg: t[fg],
+      bg: tint(t[hue], 0.1, t["--ap-bg"]),
+    });
+  }
 
-    for (const c of cases) {
-      const ratio = contrast(c.fg, c.bg);
-      expect
-        .soft(ratio, `${theme}: ${c.name} ≥ ${AA} (got ${ratio.toFixed(2)})`)
-        .toBeGreaterThanOrEqual(AA);
+  // Plain status/accent text on the page surfaces.
+  for (const fg of [
+    "--ap-warn-text",
+    "--ap-success-text",
+    "--ap-text-2-text",
+    "--ap-accent-text",
+  ]) {
+    for (const surface of ["--ap-bg", "--ap-bg-elev"] as const) {
+      cases.push({ name: `${fg} on ${surface}`, fg: t[fg], bg: t[surface] });
     }
+  }
+
+  for (const c of cases) {
+    const ratio = contrast(c.fg, c.bg);
+    expect
+      .soft(ratio, `${theme}: ${c.name} ≥ ${AA} (got ${ratio.toFixed(2)})`)
+      .toBeGreaterThanOrEqual(AA);
   }
 
   // The final-CTA pill is a fixed-light locale: Light `accent-text` on

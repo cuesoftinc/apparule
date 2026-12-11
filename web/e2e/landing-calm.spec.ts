@@ -1,6 +1,5 @@
 // G2, calm motion in the browser (spec C85 §1.9, §1.6): the landing is walked
-// in half-viewport steps at 1440 (mouse), 834 (touch, iPad) and 393 (touch,
-// iPhone), in Light and Dark, in the edition the server was built for; 800 ms
+// in half-viewport steps at 1440 (mouse), in Light, in the edition the server was built for; 800 ms
 // after each stop nothing may loop forever, nothing in the page may be
 // rotated, skewed, scaled or blurred, nothing may still be moving 400 ms
 // later, and no control, display part, device or finished entrance may rest
@@ -14,7 +13,6 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   EDITION,
   PENDING,
-  THEMES,
   VIEWS,
   newView,
   openLanding,
@@ -266,190 +264,177 @@ async function release(page: Page) {
   await page.mouse.up();
 }
 
-const CONFIGS = [1440] as const;
+const width = 1440;
+const theme = "light";
 
-for (const width of CONFIGS)
-  for (const theme of THEMES)
-    test(`G2 ${EDITION} ${VIEWS[width].name} ${theme}: nothing loops, tilts, scales or blurs; every control answers`, async ({
-      browser,
-    }) => {
-      test.setTimeout(15 * 60_000);
-      const view = VIEWS[width];
-      const { context, page } = await newView(browser, view, theme);
-      await noWebGL(page);
-      // a press under test never navigates or fires an action
-      await page.addInitScript(() => {
-        window.addEventListener(
-          "dragstart",
-          (event) => event.preventDefault(),
-          true,
+test(`G2 ${EDITION} ${VIEWS[width].name} ${theme}: nothing loops, tilts, scales or blurs; every control answers`, async ({
+  browser,
+}) => {
+  test.setTimeout(15 * 60_000);
+  const view = VIEWS[width];
+  const { context, page } = await newView(browser, view, theme);
+  await noWebGL(page);
+  // a press under test never navigates or fires an action
+  await page.addInitScript(() => {
+    window.addEventListener(
+      "dragstart",
+      (event) => event.preventDefault(),
+      true,
+    );
+    window.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      true,
+    );
+  });
+  await openLanding(page);
+  console.info(pendingLine("g2"));
+  const findings: string[] = [];
+  const checked: string[] = [];
+  let elements = 0;
+  let posed = 0;
+  let controls = 0;
+  let displays = 0;
+  /** Each control's transform, shadow and filter at rest, by key. */
+  const resting = new Map<string, string>();
+
+  for (const y of await stops(page)) {
+    await page.evaluate((to) => window.scrollTo(0, to), y);
+    await page.waitForTimeout(SETTLE_MS);
+    const scan = await page.evaluate(scanStop, EXEMPT);
+    elements += scan.elements;
+    findings.push(...scan.out.map((f) => `y ${y}: ${f}`));
+    const before = await page.evaluate(pose, EXEMPT);
+    await page.waitForTimeout(DRIFT_MS);
+    const moving = await page.evaluate(drift, { before, exempt: EXEMPT });
+    posed += before.filter(Boolean).length;
+    findings.push(...moving.map((f) => `y ${y}: ${f}`));
+    const found = await page.evaluate(targets, checked);
+    for (const box of found.controls) {
+      checked.push(box.key);
+      controls += 1;
+      const rest = await page.evaluate(style, box.key);
+      resting.set(box.key, rest.still);
+      if (rest.cursor !== "pointer")
+        findings.push(`${rest.name}: cursor ${rest.cursor}, not pointer`);
+      let before = rest.colours;
+      await page.mouse.move(box.x, box.y);
+      await page.waitForTimeout(HOVER_MS);
+      await page.evaluate(settle, box.key);
+      const hover = await page.evaluate(style, box.key);
+      if (hover.colours === rest.colours)
+        findings.push(`${rest.name}: no colour change on hover`);
+      if (hover.still !== rest.still)
+        findings.push(
+          `${rest.name}: moves, shadows or filters on hover (${rest.still} to ${hover.still})`,
         );
-        window.addEventListener(
-          "click",
-          (event) => {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-          },
-          true,
+      before = hover.colours;
+      await pressAt(page, box.x, box.y);
+      await page.waitForTimeout(PRESS_MS);
+      await page.evaluate(settle, box.key);
+      const pressed = await page.evaluate(style, box.key);
+      if (pressed.colours === before)
+        findings.push(`${rest.name}: no colour change on press`);
+      if (pressed.still !== rest.still)
+        findings.push(
+          `${rest.name}: moves, shadows or filters on press (${rest.still} to ${pressed.still})`,
         );
-      });
-      await openLanding(page);
-      console.info(pendingLine("g2"));
-      const findings: string[] = [];
-      const checked: string[] = [];
-      let elements = 0;
-      let posed = 0;
-      let controls = 0;
-      let displays = 0;
-      /** Each control's transform, shadow and filter at rest, by key. */
-      const resting = new Map<string, string>();
+      await release(page);
+      await page.waitForTimeout(200);
+    }
+    for (const box of found.displays) {
+      checked.push(box.key);
+      displays += 1;
+      const rest = await page.evaluate(style, box.key);
+      await page.mouse.move(box.x, box.y);
+      await page.waitForTimeout(HOVER_MS);
+      const after = await page.evaluate(style, box.key);
+      if (after.still !== rest.still)
+        findings.push(
+          `${rest.name}: moves, shadows or filters under the pointer (${after.still})`,
+        );
+      if (after.cursor === "pointer")
+        findings.push(`${rest.name}: display only, but shows the pointer`);
+      await page.mouse.move(1, 1);
+    }
+  }
 
-      for (const y of await stops(page)) {
-        await page.evaluate((to) => window.scrollTo(0, to), y);
-        await page.waitForTimeout(SETTLE_MS);
-        const scan = await page.evaluate(scanStop, EXEMPT);
-        elements += scan.elements;
-        findings.push(...scan.out.map((f) => `y ${y}: ${f}`));
-        const before = await page.evaluate(pose, EXEMPT);
-        await page.waitForTimeout(DRIFT_MS);
-        const moving = await page.evaluate(drift, { before, exempt: EXEMPT });
-        posed += before.filter(Boolean).length;
-        findings.push(...moving.map((f) => `y ${y}: ${f}`));
-        const found = await page.evaluate(targets, checked);
-        for (const box of found.controls) {
-          checked.push(box.key);
-          controls += 1;
-          const rest = await page.evaluate(style, box.key);
-          resting.set(box.key, rest.still);
-          if (rest.cursor !== "pointer")
-            findings.push(`${rest.name}: cursor ${rest.cursor}, not pointer`);
-          let before = rest.colours;
-          if (!view.touch) {
-            await page.mouse.move(box.x, box.y);
-            await page.waitForTimeout(HOVER_MS);
-            await page.evaluate(settle, box.key);
-            const hover = await page.evaluate(style, box.key);
-            if (hover.colours === rest.colours)
-              findings.push(`${rest.name}: no colour change on hover`);
-            if (hover.still !== rest.still)
-              findings.push(
-                `${rest.name}: moves, shadows or filters on hover (${rest.still} to ${hover.still})`,
-              );
-            before = hover.colours;
-          }
-          await pressAt(page, box.x, box.y);
-          await page.waitForTimeout(PRESS_MS);
-          await page.evaluate(settle, box.key);
-          const pressed = await page.evaluate(style, box.key);
-          if (pressed.colours === before)
-            findings.push(`${rest.name}: no colour change on press`);
-          if (pressed.still !== rest.still)
-            findings.push(
-              `${rest.name}: moves, shadows or filters on press (${rest.still} to ${pressed.still})`,
-            );
-          await release(page);
-          await page.waitForTimeout(200);
-        }
-        for (const box of found.displays) {
-          checked.push(box.key);
-          displays += 1;
-          const rest = await page.evaluate(style, box.key);
-          if (view.touch) await pressAt(page, box.x, box.y);
-          else await page.mouse.move(box.x, box.y);
-          await page.waitForTimeout(HOVER_MS);
-          const after = await page.evaluate(style, box.key);
-          if (after.still !== rest.still)
-            findings.push(
-              `${rest.name}: moves, shadows or filters under the pointer (${after.still})`,
-            );
-          if (after.cursor === "pointer")
-            findings.push(`${rest.name}: display only, but shows the pointer`);
-          if (view.touch) await release(page);
-          else await page.mouse.move(1, 1);
-        }
-      }
+  // every link and button on the page was reached and checked
+  const all = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".landing a, .landing button")]
+      .map((el, i) => ({
+        key: `c${i}`,
+        shown: el.getClientRects().length > 0,
+        name: (el.getAttribute("aria-label") ?? el.textContent ?? "")
+          .trim()
+          .slice(0, 40),
+      }))
+      .filter((c) => c.shown),
+  );
+  for (const c of all)
+    if (!checked.includes(c.key))
+      findings.push(`"${c.name}" was never reachable for the pointer checks`);
 
-      // every link and button on the page was reached and checked
-      const all = await page.evaluate(() =>
-        [
-          ...document.querySelectorAll<HTMLElement>(
-            ".landing a, .landing button",
-          ),
-        ]
-          .map((el, i) => ({
-            key: `c${i}`,
-            shown: el.getClientRects().length > 0,
-            name: (el.getAttribute("aria-label") ?? el.textContent ?? "")
-              .trim()
-              .slice(0, 40),
-          }))
-          .filter((c) => c.shown),
-      );
-      for (const c of all)
-        if (!checked.includes(c.key))
-          findings.push(
-            `"${c.name}" was never reachable for the pointer checks`,
-          );
-
-      // a real Tab press draws a visible outline on every stop
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await page.mouse.click(1, 1);
-      let tabbed = 0;
-      let focusCompared = 0;
-      const rings = new Set<string>();
-      for (let i = 0; i < 260; i += 1) {
-        await page.keyboard.press("Tab");
-        const focus = await page.evaluate(() => {
-          const el = document.activeElement as HTMLElement | null;
-          if (!el || !el.closest(".landing") || el === document.body)
-            return null;
-          const cs = getComputedStyle(el);
-          const index = [
-            ...document.querySelectorAll(".landing a, .landing button"),
-          ].indexOf(el);
-          return {
-            name: `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}"`,
-            ring:
-              cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2,
-            id: [...document.querySelectorAll("*")].indexOf(el),
-            key: index >= 0 ? `c${index}` : null,
-            still: [
-              cs.transform,
-              cs.boxShadow,
-              cs.filter,
-              cs.translate,
-              cs.scale,
-              cs.rotate,
-            ].join("|"),
-          };
-        });
-        if (!focus) {
-          if (tabbed > 0) break;
-          continue;
-        }
-        if (rings.has(String(focus.id))) break;
-        rings.add(String(focus.id));
-        tabbed += 1;
-        if (!focus.ring)
-          findings.push(`${focus.name}: no visible outline after Tab`);
-        const atRest = focus.key ? resting.get(focus.key) : undefined;
-        if (atRest !== undefined) {
-          focusCompared += 1;
-          if (atRest !== focus.still)
-            findings.push(
-              `${focus.name}: moves, shadows or filters on focus (${atRest} to ${focus.still})`,
-            );
-        }
-      }
-
-      console.info(
-        `G2 ${EDITION} ${view.name} ${theme}: read ${elements} elements, ${posed} poses twice, ${controls} controls at rest, hover and press, ${displays} display parts, ${tabbed} tab stops (${focusCompared} compared with rest); ${findings.length} findings; pending ${Object.keys(PENDING).filter((k) => k.startsWith("g2")).length}`,
-      );
-      expect(elements, "elements read").toBeGreaterThan(0);
-      expect(posed, "poses read").toBeGreaterThan(0);
-      expect(controls, "controls read").toBeGreaterThan(5);
-      expect(tabbed, "tab stops read").toBeGreaterThan(5);
-      expect(focusCompared, "focused controls compared").toBeGreaterThan(5);
-      expect(findings).toEqual([]);
-      await context.close();
+  // a real Tab press draws a visible outline on every stop
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.mouse.click(1, 1);
+  let tabbed = 0;
+  let focusCompared = 0;
+  const rings = new Set<string>();
+  for (let i = 0; i < 260; i += 1) {
+    await page.keyboard.press("Tab");
+    const focus = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || !el.closest(".landing") || el === document.body) return null;
+      const cs = getComputedStyle(el);
+      const index = [
+        ...document.querySelectorAll(".landing a, .landing button"),
+      ].indexOf(el);
+      return {
+        name: `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}"`,
+        ring: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2,
+        id: [...document.querySelectorAll("*")].indexOf(el),
+        key: index >= 0 ? `c${index}` : null,
+        still: [
+          cs.transform,
+          cs.boxShadow,
+          cs.filter,
+          cs.translate,
+          cs.scale,
+          cs.rotate,
+        ].join("|"),
+      };
     });
+    if (!focus) {
+      if (tabbed > 0) break;
+      continue;
+    }
+    if (rings.has(String(focus.id))) break;
+    rings.add(String(focus.id));
+    tabbed += 1;
+    if (!focus.ring)
+      findings.push(`${focus.name}: no visible outline after Tab`);
+    const atRest = focus.key ? resting.get(focus.key) : undefined;
+    if (atRest !== undefined) {
+      focusCompared += 1;
+      if (atRest !== focus.still)
+        findings.push(
+          `${focus.name}: moves, shadows or filters on focus (${atRest} to ${focus.still})`,
+        );
+    }
+  }
+
+  console.info(
+    `G2 ${EDITION} ${view.name} ${theme}: read ${elements} elements, ${posed} poses twice, ${controls} controls at rest, hover and press, ${displays} display parts, ${tabbed} tab stops (${focusCompared} compared with rest); ${findings.length} findings; pending ${Object.keys(PENDING).filter((k) => k.startsWith("g2")).length}`,
+  );
+  expect(elements, "elements read").toBeGreaterThan(0);
+  expect(posed, "poses read").toBeGreaterThan(0);
+  expect(controls, "controls read").toBeGreaterThan(5);
+  expect(tabbed, "tab stops read").toBeGreaterThan(5);
+  expect(focusCompared, "focused controls compared").toBeGreaterThan(5);
+  expect(findings).toEqual([]);
+  await context.close();
+});

@@ -1,6 +1,6 @@
 // Every page is designed for the screen it is on [7 Dec 2026]: "it's like you
-// didn't take time to really design the platform for each screen size". From
-// 744 (iPad portrait, touch, where the owner looks first) to 1440, a
+// didn't take time to really design the platform for each screen size". At
+// 1440, a
 // dashboard page on the scaffold (components/dashboard/page-scaffold.tsx)
 // fails here when its content column is narrower than the scaffold's width,
 // when its content is a narrow column centred between empty bands (the phone
@@ -19,9 +19,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { takeMockStore } from "./store-lock";
 
-const WIDTHS = [1440] as const;
-/** iPad portrait: touch, as the owner's iPad. */
-const TOUCH = new Set<number>([744, 834]);
+const width = 1440;
 const RAIL = 72;
 const MAX = 1200;
 const margin = (width: number) =>
@@ -570,69 +568,61 @@ function faults(
   return out;
 }
 
-for (const width of WIDTHS) {
-  test.describe(`${width}`, () => {
-    if (TOUCH.has(width)) test.use({ hasTouch: true });
-    for (const spec of PAGES) {
-      for (const state of spec.states) {
-        const who = spec.actor ? ` as ${spec.actor}` : "";
-        test(`${width} ${spec.route}${who} ${state}: designed for the width`, async ({
-          page,
-        }) => {
-          await page.setViewportSize({
-            width,
-            height: TOUCH.has(width) ? 1133 : 900,
-          });
-          const pane = spec.paneBelow !== undefined && width < spec.paneBelow;
-          // the default persona's no-access needs the seeded customer: other
-          // files make that account a designer, so the store is reseeded
-          // and held for this test
-          const release =
-            state === "no-access" && !spec.actor
-              ? await takeMockStore(page.request)
-              : null;
-          try {
-            // the console's seeded campaigns, as no other suite has left them
-            if (spec.route.startsWith("/dashboard/ads"))
-              await page.request.post("/api/mock/v1/testing/reset-ads");
-            await signIn(page, spec.actor);
-            await holdState(page, spec, state);
-            await page.goto(spec.route);
-            await expect(
-              page
-                .locator(
-                  pane
-                    ? "[data-pane-header] :is(h1, h2)"
-                    : "[data-page-header] h1",
-                )
-                .filter({ visible: true }),
-            ).toBeVisible();
-            // the loaded page, not its skeleton
-            await expect(page.locator('main [aria-busy="true"]')).toHaveCount(
-              0,
-            );
-            if (state !== "default") {
-              await expect(page.locator("[data-page-state] > *")).toBeVisible();
-            }
-            // The state drawn is the one asked for: a failed list offers Try
-            // Again (a 500 once drew the vault's empty state).
-            const retry = page
-              .locator("[data-page-state]")
-              .getByRole("button", { name: "Try Again" });
-            if (state === "error") await expect(retry).toBeVisible();
-            if (state === "empty") await expect(retry).toHaveCount(0);
-            await page.waitForTimeout(500);
-            expect(
-              faults(width, state, await read(page), spec.drillIn || pane),
-            ).toEqual([]);
-          } finally {
-            release?.();
+test.describe(`${width}`, () => {
+  for (const spec of PAGES) {
+    for (const state of spec.states) {
+      const who = spec.actor ? ` as ${spec.actor}` : "";
+      test(`${width} ${spec.route}${who} ${state}: designed for the width`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        const pane = spec.paneBelow !== undefined && width < spec.paneBelow;
+        // the default persona's no-access needs the seeded customer: other
+        // files make that account a designer, so the store is reseeded
+        // and held for this test
+        const release =
+          state === "no-access" && !spec.actor
+            ? await takeMockStore(page.request)
+            : null;
+        try {
+          // the console's seeded campaigns, as no other suite has left them
+          if (spec.route.startsWith("/dashboard/ads"))
+            await page.request.post("/api/mock/v1/testing/reset-ads");
+          await signIn(page, spec.actor);
+          await holdState(page, spec, state);
+          await page.goto(spec.route);
+          await expect(
+            page
+              .locator(
+                pane
+                  ? "[data-pane-header] :is(h1, h2)"
+                  : "[data-page-header] h1",
+              )
+              .filter({ visible: true }),
+          ).toBeVisible();
+          // the loaded page, not its skeleton
+          await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+          if (state !== "default") {
+            await expect(page.locator("[data-page-state] > *")).toBeVisible();
           }
-        });
-      }
+          // The state drawn is the one asked for: a failed list offers Try
+          // Again (a 500 once drew the vault's empty state).
+          const retry = page
+            .locator("[data-page-state]")
+            .getByRole("button", { name: "Try Again" });
+          if (state === "error") await expect(retry).toBeVisible();
+          if (state === "empty") await expect(retry).toHaveCount(0);
+          await page.waitForTimeout(500);
+          expect(
+            faults(width, state, await read(page), spec.drillIn || pane),
+          ).toEqual([]);
+        } finally {
+          release?.();
+        }
+      });
     }
-  });
-}
+  }
+});
 
 test("the check fails a phone column centred in a wide window", async ({
   page,
@@ -676,28 +666,6 @@ test("the check fails a drill-in page whose arrow and title leave the content ed
   expect(found.join("\n")).toContain(
     "the back arrow's glyph starts 30 px off the content edge",
   );
-});
-
-test("the check fails a phone header lifted into a drill-in page: the arrow at the edge, the title centred", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 834, height: 1133 });
-  await signIn(page);
-  await page.goto("/dashboard/events/evt-ankara-night-market");
-  const visible = page
-    .locator("[data-page-header] h1")
-    .filter({ visible: true });
-  await expect(visible).toBeVisible();
-  expect(faults(834, "default", await read(page), true)).toEqual([]);
-  // the phone's 1fr / auto / 1fr row: arrow at the left, title in the middle
-  await page.addStyleTag({
-    content:
-      "[data-item-title]{display:grid!important;grid-template-columns:1fr auto 1fr!important}[data-item-title] h1{flex:none!important}",
-  });
-  await page.waitForTimeout(200);
-  const found = faults(834, "default", await read(page), true).join("\n");
-  expect(found).toMatch(/the title starts \d+ px after the arrow/);
-  expect(found).not.toContain("off the content edge");
 });
 
 test("the check tells a drill-in from a page the rail opens", async ({

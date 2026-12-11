@@ -1,15 +1,14 @@
 // The money pages are designed for the screen they are on [7 Dec 2026]:
 // "it's like you didn't take time to really design the platform for each
 // screen size". The page frame is locked in desktop-scaffold.spec.ts; this
-// spec fails, from 744, when the Orders or Ads Manager list does not mark the
+// spec fails, at 1440, when the Orders or Ads Manager list does not mark the
 // open item beside it (or keeps a phone drill-in chevron there), when an
 // order's drill-in pane has no arrow back to the order or a pane's content
 // leaves the page's content edges, when the order thread's composer is below
 // the fold or a message draws under it, when a loading skeleton does not put
 // its blocks where the loaded page puts them, when a console step or aside
 // insets its text from the edge its dividers start on, when the run dates
-// touch, when sibling pages at iPad portrait start their content or titles
-// at different places, when a wide order card parts the status from its
+// touch, when a wide order card parts the status from its
 // price, or when a money pane in Settings marks the wrong row, pins its
 // submit away from the form, or draws its empty and error states unlike the
 // rest. Each check was broken once and seen to fail (see the falsify tests).
@@ -20,7 +19,7 @@ holdMockStore();
 
 const DESIGNER = "amara.designs";
 const ORDER = "/dashboard/orders/req-apr-1042";
-const HEIGHT: Record<number, number> = { 744: 1133, 834: 1194, 393: 852 };
+const width = 1440;
 
 async function signIn(page: Page, actor?: string) {
   if (actor) {
@@ -39,8 +38,8 @@ test.beforeEach(async ({ request }) => {
   expect(res.ok()).toBe(true);
 });
 
-const size = (page: Page, width: number) =>
-  page.setViewportSize({ width, height: HEIGHT[width] ?? 900 });
+const size = (page: Page, w: number) =>
+  page.setViewportSize({ width: w, height: 900 });
 
 type Box = { x: number; y: number; width: number; height: number };
 const box = async (page: Page, selector: string): Promise<Box> => {
@@ -98,149 +97,133 @@ const hang = (page: Page, glob: string) =>
   );
 
 test.describe("the open item is marked beside its list", () => {
-  for (const width of [1440] as const) {
-    test(`${width}: Orders marks the open order`, async ({ page }) => {
-      await size(page, width);
-      await signIn(page);
-      await page.goto("/dashboard/orders");
-      const cards = page.locator("[data-testid=orders-list] a");
-      await expect(cards.first()).toBeVisible();
-      await expect(cards.first()).toHaveAttribute("aria-current", "true");
-      const bg = (i: number) =>
-        cards.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(await bg(0)).not.toBe(await bg(1));
-      await cards.nth(1).click();
-      await expect(cards.nth(1)).toHaveAttribute("aria-current", "true");
-      await expect(cards.first()).not.toHaveAttribute("aria-current", "true");
-    });
+  test(`${width}: Orders marks the open order`, async ({ page }) => {
+    await size(page, width);
+    await signIn(page);
+    await page.goto("/dashboard/orders");
+    const cards = page.locator("[data-testid=orders-list] a");
+    await expect(cards.first()).toBeVisible();
+    await expect(cards.first()).toHaveAttribute("aria-current", "true");
+    const bg = (i: number) =>
+      cards.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await bg(0)).not.toBe(await bg(1));
+    await cards.nth(1).click();
+    await expect(cards.nth(1)).toHaveAttribute("aria-current", "true");
+    await expect(cards.first()).not.toHaveAttribute("aria-current", "true");
+  });
 
-    test(`${width}: Ads Manager marks the open campaign, rows lose the chevron`, async ({
-      page,
-    }) => {
-      await size(page, width);
-      await signIn(page, DESIGNER);
-      await page.goto("/dashboard/ads");
-      await expect(page.getByTestId("campaign-detail")).toHaveAttribute(
-        "data-state",
-        "ready",
-      );
-      const rows = page.locator(
-        'section[aria-label="Your campaigns"] [data-testid=campaign-row]',
-      );
-      await expect(rows.first()).toHaveAttribute("aria-current", "true");
-      const rowBg = (i: number) =>
-        rows.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(await rowBg(0)).not.toBe(await rowBg(1));
-      // the detail opens beside the row: no drill-in chevron on any row
-      await expect(
-        rows.locator("svg.lucide-chevron-right:visible"),
-      ).toHaveCount(0);
-      // a status filter opens its own first campaign, marked in the list
-      await page.getByRole("button", { name: "Ended", exact: true }).click();
-      await expect(rows.first()).toHaveAttribute("aria-current", "true");
-      await expect(page.getByTestId("campaign-detail")).toContainText(
-        await rows.first().locator("span.truncate").first().innerText(),
-      );
-    });
-  }
+  test(`${width}: Ads Manager marks the open campaign, rows lose the chevron`, async ({
+    page,
+  }) => {
+    await size(page, width);
+    await signIn(page, DESIGNER);
+    await page.goto("/dashboard/ads");
+    await expect(page.getByTestId("campaign-detail")).toHaveAttribute(
+      "data-state",
+      "ready",
+    );
+    const rows = page.locator(
+      'section[aria-label="Your campaigns"] [data-testid=campaign-row]',
+    );
+    await expect(rows.first()).toHaveAttribute("aria-current", "true");
+    const rowBg = (i: number) =>
+      rows.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await rowBg(0)).not.toBe(await rowBg(1));
+    // the detail opens beside the row: no drill-in chevron on any row
+    await expect(rows.locator("svg.lucide-chevron-right:visible")).toHaveCount(
+      0,
+    );
+    // a status filter opens its own first campaign, marked in the list
+    await page.getByRole("button", { name: "Ended", exact: true }).click();
+    await expect(rows.first()).toHaveAttribute("aria-current", "true");
+    await expect(page.getByTestId("campaign-detail")).toContainText(
+      await rows.first().locator("span.truncate").first().innerText(),
+    );
+  });
 });
 
 test.describe("order panes", () => {
-  for (const width of [1440] as const) {
-    test(`${width}: drill-ins lead with an arrow; content on the page edges`, async ({
-      page,
-    }) => {
-      await size(page, width);
-      await signIn(page);
-      await page.goto(ORDER);
-      const edges = await pageEdges(page);
-      const split = width >= 880;
-      const left = split
-        ? (await box(page, "[data-testid=order-detail]")).x + 16
-        : edges.left;
-      const detail = "[data-testid=order-detail]";
-      // the order's own pane: an arrow only while the list is not beside it
-      const back = page.locator(`${detail} header button`);
-      if (split) await expect(back).toBeHidden();
-      else
-        expect(
-          Math.abs((await glyphLeft(page, `${detail} header button`)) - left),
-        ).toBeLessThanOrEqual(1);
-      if (split) {
-        const title = await box(page, `${detail} h2`);
-        expect(Math.abs(title.x - left)).toBeLessThanOrEqual(1);
-      }
-      const thumb = await box(page, `${detail} a[aria-label^="Order"] img`);
-      const notice = await box(page, "[data-testid=order-banner]");
-      const noticeIcon = await box(page, "[data-testid=order-banner] svg");
-      expect(Math.abs(noticeIcon.x - left), "notice glyph").toBeLessThanOrEqual(
+  test(`${width}: drill-ins lead with an arrow; content on the page edges`, async ({
+    page,
+  }) => {
+    await size(page, width);
+    await signIn(page);
+    await page.goto(ORDER);
+    const edges = await pageEdges(page);
+    const left = (await box(page, "[data-testid=order-detail]")).x + 16;
+    const detail = "[data-testid=order-detail]";
+    // the order's own pane: no arrow while the list is beside it
+    const back = page.locator(`${detail} header button`);
+    await expect(back).toBeHidden();
+    const title = await box(page, `${detail} h2`);
+    expect(Math.abs(title.x - left)).toBeLessThanOrEqual(1);
+    const thumb = await box(page, `${detail} a[aria-label^="Order"] img`);
+    const notice = await box(page, "[data-testid=order-banner]");
+    const noticeIcon = await box(page, "[data-testid=order-banner] svg");
+    expect(Math.abs(noticeIcon.x - left), "notice glyph").toBeLessThanOrEqual(
+      1,
+    );
+    const timeline = await box(page, "[data-testid=order-timeline]");
+    const action = await box(page, "[data-testid^=order-action-]");
+    for (const [name, b] of [
+      ["picture", thumb],
+      ["notice", notice],
+      ["timeline", timeline],
+      ["action", action],
+    ] as const) {
+      expect(Math.abs(b.x - left), name).toBeLessThanOrEqual(1);
+    }
+    // the notice's hairline and the actions end on the page's right edge
+    expect(Math.abs(right(notice) - edges.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(right(action) - edges.right)).toBeLessThanOrEqual(1);
+
+    for (const [sub, id] of [
+      ["details", "order-details"],
+      ["dispute", "order-dispute"],
+      ["thread", "order-thread-pane"],
+    ] as const) {
+      await page.goto(`${ORDER}/${sub}`);
+      const arrow = page
+        .getByTestId(id)
+        .getByRole("button", { name: "Back to order" });
+      await expect(arrow, sub).toBeVisible();
+      const glyph = await glyphLeft(
+        page,
+        `[data-testid=${id}] button[aria-label="Back to order"]`,
+      );
+      expect(Math.abs(glyph - left), `${sub} arrow glyph`).toBeLessThanOrEqual(
         1,
       );
-      const timeline = await box(page, "[data-testid=order-timeline]");
-      const action = await box(page, "[data-testid^=order-action-]");
-      for (const [name, b] of [
-        ["picture", thumb],
-        ["notice", notice],
-        ["timeline", timeline],
-        ["action", action],
-      ] as const) {
-        expect(Math.abs(b.x - left), name).toBeLessThanOrEqual(1);
-      }
-      // the notice's hairline and the actions end on the page's right edge
-      expect(Math.abs(right(notice) - edges.right)).toBeLessThanOrEqual(1);
-      expect(Math.abs(right(action) - edges.right)).toBeLessThanOrEqual(1);
+    }
+  });
 
-      for (const [sub, id] of [
-        ["details", "order-details"],
-        ["dispute", "order-dispute"],
-        ["thread", "order-thread-pane"],
-      ] as const) {
-        await page.goto(`${ORDER}/${sub}`);
-        const arrow = page
-          .getByTestId(id)
-          .getByRole("button", { name: "Back to order" });
-        await expect(arrow, sub).toBeVisible();
-        const glyph = await glyphLeft(
-          page,
-          `[data-testid=${id}] button[aria-label="Back to order"]`,
-        );
-        expect(
-          Math.abs(glyph - left),
-          `${sub} arrow glyph`,
-        ).toBeLessThanOrEqual(1);
-      }
-    });
-  }
-
-  for (const width of [1440] as const) {
-    test(`${width}: the thread's composer is in view and clear of the messages`, async ({
-      page,
-    }) => {
-      await size(page, width);
-      await signIn(page);
-      await page.goto(`${ORDER}/thread`);
-      await expect(page.getByTestId("order-card")).toBeAttached();
-      const form = await box(page, "[data-testid=order-thread-pane] form");
-      const list = await box(page, "[data-testid=order-thread]");
-      const view = page.viewportSize()!;
-      expect(bottom(form)).toBeLessThanOrEqual(view.height);
-      expect(bottom(list)).toBeLessThanOrEqual(form.y + 0.5);
-      const doc = await page.evaluate(
-        () => document.documentElement.scrollHeight - window.innerHeight,
-      );
-      expect(doc).toBeLessThanOrEqual(1);
-      // it opens on the latest message
-      const scrolled = await page
-        .getByTestId("order-thread")
-        .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
-      expect(scrolled).toBeLessThanOrEqual(1);
-      // the header is the pane's own: no phone divider, one row
-      const header = page.locator("[data-testid=order-thread-pane] header");
-      expect(
-        await header.evaluate((el) => getComputedStyle(el).borderBottomWidth),
-      ).toBe("0px");
-    });
-  }
+  test(`${width}: the thread's composer is in view and clear of the messages`, async ({
+    page,
+  }) => {
+    await size(page, width);
+    await signIn(page);
+    await page.goto(`${ORDER}/thread`);
+    await expect(page.getByTestId("order-card")).toBeAttached();
+    const form = await box(page, "[data-testid=order-thread-pane] form");
+    const list = await box(page, "[data-testid=order-thread]");
+    const view = page.viewportSize()!;
+    expect(bottom(form)).toBeLessThanOrEqual(view.height);
+    expect(bottom(list)).toBeLessThanOrEqual(form.y + 0.5);
+    const doc = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    expect(doc).toBeLessThanOrEqual(1);
+    // it opens on the latest message
+    const scrolled = await page
+      .getByTestId("order-thread")
+      .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    expect(scrolled).toBeLessThanOrEqual(1);
+    // the header is the pane's own: no phone divider, one row
+    const header = page.locator("[data-testid=order-thread-pane] header");
+    expect(
+      await header.evaluate((el) => getComputedStyle(el).borderBottomWidth),
+    ).toBe("0px");
+  });
 });
 
 test.describe("loading mirrors the loaded page", () => {
@@ -309,31 +292,27 @@ test.describe("loading mirrors the loaded page", () => {
     );
   });
 
-  for (const width of [1440] as const) {
-    test(`${width}: Ad Receipts (a table from 1024, a list under it)`, async ({
+  test(`${width}: Ad Receipts`, async ({ page }) => {
+    await size(page, width);
+    await signIn(page, DESIGNER);
+    await page.goto("/dashboard/ads/receipts");
+    const rows = page.getByTestId("receipt-row");
+    await expect(rows.first()).toBeVisible();
+    const loaded = await rows.evaluateAll((els) =>
+      els.slice(0, 3).map((el) => {
+        const b = el.getBoundingClientRect();
+        return [Math.round(b.left), Math.round(b.top), Math.round(b.height)];
+      }),
+    );
+    await hang(page, "**/api/mock/v1/ads/receipts*");
+    await page.reload();
+    await expect(page.getByTestId("receipts-skeleton")).toBeVisible();
+    const bones = await blocks(
       page,
-    }) => {
-      await size(page, width);
-      await signIn(page, DESIGNER);
-      await page.goto("/dashboard/ads/receipts");
-      const rows = page.getByTestId("receipt-row");
-      await expect(rows.first()).toBeVisible();
-      const loaded = await rows.evaluateAll((els) =>
-        els.slice(0, 3).map((el) => {
-          const b = el.getBoundingClientRect();
-          return [Math.round(b.left), Math.round(b.top), Math.round(b.height)];
-        }),
-      );
-      await hang(page, "**/api/mock/v1/ads/receipts*");
-      await page.reload();
-      await expect(page.getByTestId("receipts-skeleton")).toBeVisible();
-      const bones = await blocks(
-        page,
-        "[data-testid=receipts-skeleton] > div:last-child",
-      );
-      expect(bones.slice(0, 3)).toEqual(loaded);
-    });
-  }
+      "[data-testid=receipts-skeleton] > div:last-child",
+    );
+    expect(bones.slice(0, 3)).toEqual(loaded);
+  });
 
   test("1440: Earnings", async ({ page }) => {
     await size(page, 1440);
@@ -429,28 +408,26 @@ test.describe("console steps and asides start on their edges", () => {
   });
 });
 
-for (const [width, route, card] of [
-  [1440, ORDER, "[data-testid=order-detail] a[aria-label^=Order]"],
-] as const) {
-  test(`${width}: a wide order card keeps the status beside its price`, async ({
-    page,
-  }) => {
-    await size(page, width);
-    await signIn(page);
-    await page.goto(route);
-    const price = await box(page, `${card} .tnum`);
-    const chip = await box(page, `${card} [data-status]`);
-    // the badge's column starts right after the price
-    const slot = await page
-      .locator(`${card} [data-status]`)
-      .first()
-      .evaluate((el) => el.parentElement!.getBoundingClientRect().left);
-    expect(slot - right(price)).toBeLessThanOrEqual(24);
-    expect(
-      Math.abs(right(chip) - right(await box(page, card)) + 16),
-    ).toBeLessThanOrEqual(1);
-  });
-}
+const route = ORDER;
+const card = "[data-testid=order-detail] a[aria-label^=Order]";
+test(`${width}: a wide order card keeps the status beside its price`, async ({
+  page,
+}) => {
+  await size(page, width);
+  await signIn(page);
+  await page.goto(route);
+  const price = await box(page, `${card} .tnum`);
+  const chip = await box(page, `${card} [data-status]`);
+  // the badge's column starts right after the price
+  const slot = await page
+    .locator(`${card} [data-status]`)
+    .first()
+    .evaluate((el) => el.parentElement!.getBoundingClientRect().left);
+  expect(slot - right(price)).toBeLessThanOrEqual(24);
+  expect(
+    Math.abs(right(chip) - right(await box(page, card)) + 16),
+  ).toBeLessThanOrEqual(1);
+});
 
 test.describe("money panes in Settings", () => {
   // A suite that ran first may have made the buyer a designer.

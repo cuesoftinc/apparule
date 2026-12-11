@@ -1,13 +1,12 @@
 // The creator pages are designed for the screen they are on [7 Dec 2026]:
 // "it's like you didn't take time to really design the platform for each
-// screen size". From 900 the picture (the photos, the camera preview, the
-// cover) sits beside the fields, top-aligned, and the fields keep a readable
-// width (440, 520 from 1280); at 744 to 899 the picture spans the column
-// above the fields; under 744 the phone header stands and the page header
-// does not. Post an Outfit, Go Live and New Event, as a designer.
+// screen size". The picture (the photos, the camera preview, the cover) sits
+// beside the fields, top-aligned, and the fields keep a readable width (520).
+// Post an Outfit, Go Live and New Event, as a designer.
 import { expect, test, type Page } from "@playwright/test";
 
 const DESIGNER = "tunde.o";
+const width = 1440;
 const PAGES = [
   { route: "/dashboard/create", title: "Post an Outfit" },
   { route: "/dashboard/live/go", title: "Go Live" },
@@ -52,54 +51,40 @@ const parts = (page: Page) =>
     return { parts: boxes, column };
   });
 
-// The Go Live preview is one 9:16 tile that never grows past 280 px; the other pictures span the column.
-const PICTURE_CAP: Record<string, number> = { "/dashboard/live/go": 280 };
-
 function sideBySideFaults(
   width: number,
   read: { parts: Box[]; column: number },
-  route: string,
 ): string[] {
   const out: string[] = [];
   if (read.parts.length !== 2)
     return [`the form has ${read.parts.length} parts, expected 2`];
   const [picture, fields] = read.parts as [Box, Box];
-  if (width >= 900) {
-    if (fields.left < picture.right + 31)
-      out.push("the fields do not sit beside the picture");
-    if (Math.abs(fields.top - picture.top) > 1)
-      out.push(`the fields start ${fields.top - picture.top} px off the top`);
-    const readable = width >= 1280 ? 520 : 440;
-    if (Math.abs(fields.width - readable) > 1)
-      out.push(`the fields are ${fields.width} wide, expected ${readable}`);
-    if (Math.abs(fields.right - (picture.left + read.column)) > 1)
-      out.push("the fields do not end at the content edge");
-  } else {
-    if (picture.bottom > fields.top + 1)
-      out.push("the picture does not sit above the fields");
-    const want = Math.min(read.column, PICTURE_CAP[route] ?? read.column);
-    if (Math.abs(picture.width - want) > 1)
-      out.push(`the picture is ${picture.width} wide, not ${want}`);
-  }
+  if (fields.left < picture.right + 31)
+    out.push("the fields do not sit beside the picture");
+  if (Math.abs(fields.top - picture.top) > 1)
+    out.push(`the fields start ${fields.top - picture.top} px off the top`);
+  const readable = width >= 1280 ? 520 : 440;
+  if (Math.abs(fields.width - readable) > 1)
+    out.push(`the fields are ${fields.width} wide, expected ${readable}`);
+  if (Math.abs(fields.right - (picture.left + read.column)) > 1)
+    out.push("the fields do not end at the content edge");
   return out;
 }
 
 for (const { route, title } of PAGES) {
-  for (const width of [1440]) {
-    test(`${width} ${route}: the picture and the fields laid out for the width`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await signIn(page);
-      await page.goto(route);
-      await expect(
-        page.locator("[data-page-header] h1", { hasText: title }),
-      ).toBeVisible();
-      await expect(page.locator("[data-page-body] form")).toBeVisible();
-      await page.waitForTimeout(300);
-      expect(sideBySideFaults(width, await parts(page), route)).toEqual([]);
-    });
-  }
+  test(`${width} ${route}: the picture and the fields laid out for the width`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    await page.goto(route);
+    await expect(
+      page.locator("[data-page-header] h1", { hasText: title }),
+    ).toBeVisible();
+    await expect(page.locator("[data-page-body] form")).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(sideBySideFaults(width, await parts(page))).toEqual([]);
+  });
 }
 
 test("the check fails a form squeezed into one column at 1440", async ({
@@ -113,11 +98,7 @@ test("the check fails a form squeezed into one column at 1440", async ({
     content: "[data-page-body] form{display:block!important}",
   });
   await page.waitForTimeout(200);
-  const found = sideBySideFaults(
-    1440,
-    await parts(page),
-    "/dashboard/live/go",
-  ).join("\n");
+  const found = sideBySideFaults(1440, await parts(page)).join("\n");
   expect(found).toContain("do not sit beside the picture");
 });
 
@@ -224,12 +205,10 @@ function photoFaults(width: number, r: PhotoReading): string[] {
     out.push(
       `the grid ends ${Math.round(r.column.right - last.right)} px short of the column`,
     );
-  if (width >= 900) {
-    const empty = r.fields.bottom - r.paintedBottom;
-    const height = r.fields.bottom - r.fields.top;
-    if (empty > height * 0.4)
-      out.push(`the photos leave ${Math.round(empty)} px of the column empty`);
-  }
+  const empty = r.fields.bottom - r.paintedBottom;
+  const height = r.fields.bottom - r.fields.top;
+  if (empty > height * 0.4)
+    out.push(`the photos leave ${Math.round(empty)} px of the column empty`);
   return out;
 }
 
@@ -243,17 +222,15 @@ async function addPhotos(page: Page) {
   );
 }
 
-for (const width of [1440]) {
-  test(`${width} Post an Outfit with photos: the cover and the grid fill the picture column`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await signIn(page);
-    await page.goto("/dashboard/create");
-    await addPhotos(page);
-    expect(photoFaults(width, await readPhotos(page))).toEqual([]);
-  });
-}
+test(`${width} Post an Outfit with photos: the cover and the grid fill the picture column`, async ({
+  page,
+}) => {
+  await page.setViewportSize({ width, height: 900 });
+  await signIn(page);
+  await page.goto("/dashboard/create");
+  await addPhotos(page);
+  expect(photoFaults(width, await readPhotos(page))).toEqual([]);
+});
 
 test("the photo check fails the phone strip in a wide column", async ({
   page,
@@ -317,21 +294,19 @@ const readEdges = (page: Page) =>
   });
 
 for (const { route, title } of PAGES) {
-  for (const width of [1440]) {
-    test(`${width} ${route}: the fields column keeps one edge and one label face`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await signIn(page);
-      await page.goto(route);
-      await expect(page.locator("[data-page-body] form")).toBeVisible();
-      await expect(page.getByText(title).first()).toBeAttached();
-      const edges = await readEdges(page);
-      expect(edges.read).toBeGreaterThan(3);
-      expect(edges.inset).toEqual([]);
-      expect(edges.faces).toHaveLength(1);
-    });
-  }
+  test(`${width} ${route}: the fields column keeps one edge and one label face`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    await page.goto(route);
+    await expect(page.locator("[data-page-body] form")).toBeVisible();
+    await expect(page.getByText(title).first()).toBeAttached();
+    const edges = await readEdges(page);
+    expect(edges.read).toBeGreaterThan(3);
+    expect(edges.inset).toEqual([]);
+    expect(edges.faces).toHaveLength(1);
+  });
 }
 
 test("the edge check fails a toggle row set in by 16 px", async ({ page }) => {
@@ -404,26 +379,24 @@ const SAVING = [
 ] as const;
 
 for (const flow of SAVING) {
-  for (const width of [1440]) {
-    test(`${width} ${flow.route}: the saving skeleton mirrors the form row for row`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await signIn(page);
-      await page.goto(flow.route);
-      await page.getByLabel(flow.field, { exact: true }).fill(flow.value);
-      const loaded = await readRows(page, "[data-page-body] form");
-      await page.route(flow.api, (route) =>
-        route.request().method() === "POST"
-          ? new Promise(() => {})
-          : route.fallback(),
-      );
-      await page.getByRole("button", { name: flow.submit }).click();
-      await expect(page.locator(flow.skeleton)).toBeVisible();
-      const skeleton = await readRows(page, flow.skeleton);
-      expect(rowFaults(loaded, skeleton)).toEqual([]);
-    });
-  }
+  test(`${width} ${flow.route}: the saving skeleton mirrors the form row for row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    await page.goto(flow.route);
+    await page.getByLabel(flow.field, { exact: true }).fill(flow.value);
+    const loaded = await readRows(page, "[data-page-body] form");
+    await page.route(flow.api, (route) =>
+      route.request().method() === "POST"
+        ? new Promise(() => {})
+        : route.fallback(),
+    );
+    await page.getByRole("button", { name: flow.submit }).click();
+    await expect(page.locator(flow.skeleton)).toBeVisible();
+    const skeleton = await readRows(page, flow.skeleton);
+    expect(rowFaults(loaded, skeleton)).toEqual([]);
+  });
 }
 
 test("the skeleton check fails a skeleton missing a row", async ({ page }) => {
@@ -452,7 +425,7 @@ test("the skeleton check fails a skeleton missing a row", async ({ page }) => {
 });
 
 // Go Live is a Create destination: the designer's Create menu opens it, as
-// the app's Create sheet does, and from 744 it has no back arrow.
+// the app's Create sheet does, and it has no back arrow.
 test("Create, then Go Live, opens the Go Live page with no back arrow", async ({
   page,
 }) => {
