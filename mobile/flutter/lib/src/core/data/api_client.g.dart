@@ -47,4 +47,4 @@ final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
   }
 }
 
-String _$apiClientHash() => r'f1ceba74db39d857d663f551547aafc2c1533836';
+String _$apiClientHash() => r'aa8388d50009be7591897596340dfc5496e05180';
