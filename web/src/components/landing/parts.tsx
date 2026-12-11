@@ -323,11 +323,18 @@ export function FeedPost({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={clsx(ty("name"), "truncate")}>{post.designer}</span>
-          <span className={clsx(ty("caption"), "truncate")}>{post.place}</span>
+          <span
+            className={clsx(ty("caption"), peek ? "line-clamp-2" : "truncate")}
+          >
+            {post.place}
+          </span>
         </span>
         <span
           aria-hidden="true"
-          className="grid min-h-11 min-w-11 place-items-center"
+          className={clsx(
+            "grid min-h-11 min-w-11 place-items-center",
+            peek && "max-[1023px]:hidden",
+          )}
         >
           <Glyph name="menu" />
         </span>
@@ -471,7 +478,7 @@ export function DesignerCard({
           <h3 className={clsx(ty("name"), "w-full truncate")}>
             {designer.name}
           </h3>
-          <p className={clsx(ty("caption"), "w-full truncate")}>
+          <p className={clsx(ty("caption"), "line-clamp-2 w-full")}>
             {designer.city} &middot; {designer.speciality}
           </p>
         </div>
