@@ -23,6 +23,8 @@ vi.mock("@/auth/AuthContext", () => ({
 vi.mock("@/design/ThemeProvider", () => ({
   useTheme: () => ({ preference: "dark", setPreference: vi.fn() }),
 }));
+import { CapabilitiesProvider } from "@/controllers/use-capabilities";
+import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
 import { SettingsList } from "./SettingsList";
 import { SettingsFrame } from "./SettingsFrame";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
@@ -55,6 +57,7 @@ describe("paneForPath", () => {
     expect(paneForPath("/dashboard/settings/privacy")).toBe("privacy");
     expect(paneForPath("/dashboard/settings/location")).toBe("location");
     expect(paneForPath("/dashboard/settings/appearance")).toBe("appearance");
+    expect(paneForPath("/dashboard/settings/body")).toBe("body");
     expect(paneForPath("/dashboard/settings/designer")).toBe("designer");
     expect(paneForPath("/dashboard/settings/payout")).toBe("payout");
     expect(paneForPath("/dashboard/earnings")).toBe("earnings");
@@ -84,6 +87,7 @@ describe("SettingsList", () => {
       "Privacy and Consent",
       "Profile Location",
       "Appearance",
+      "Body",
       "Height Unit",
       "Help and Support",
       "Become a Designer",
@@ -94,6 +98,15 @@ describe("SettingsList", () => {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
     expect(screen.getByText("Dark")).toBeInTheDocument();
+  });
+
+  it("lists Body with the body the account's models show, linked to its pane", () => {
+    account = baseAccount({ body_choice: "men" });
+    render(<SettingsList active="body" />);
+    const row = screen.getByTestId("settings-row-body");
+    expect(row).toHaveAttribute("href", "/dashboard/settings/body");
+    expect(row).toHaveAttribute("aria-current", "page");
+    expect(row).toHaveTextContent("Man");
   });
 
   it("marks the open pane as current and links each row", () => {
@@ -125,6 +138,23 @@ describe("SettingsList", () => {
       "Designer profile activePayouts aren't available on this account",
     );
     expect(screen.queryByText("Sell made to measure looks")).toBeNull();
+  });
+
+  it("shows the Press Account and Buyer Account rows only where the server runs them", () => {
+    const { unmount } = render(<SettingsList active={null} />);
+    expect(screen.getByTestId("settings-row-press")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-row-buyer")).toBeInTheDocument();
+    unmount();
+    render(
+      <CapabilitiesProvider
+        initial={{ ...ALL_CAPABILITIES, press_buyers: false }}
+      >
+        <SettingsList active={null} />
+      </CapabilitiesProvider>,
+    );
+    expect(screen.queryByTestId("settings-row-press")).toBeNull();
+    expect(screen.queryByTestId("settings-row-buyer")).toBeNull();
+    expect(screen.getByTestId("settings-row-profile")).toBeInTheDocument();
   });
 
   it("opens Help and Support in a new tab", () => {

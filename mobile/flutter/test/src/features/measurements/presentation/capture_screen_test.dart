@@ -360,6 +360,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Less accurate without weight'),
         200,
+        scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Less accurate without weight'), findsOneWidget);
     });

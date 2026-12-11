@@ -145,6 +145,75 @@ describe("OrderDetailPane", () => {
     );
   });
 
+  it("the designer opens the label and the invoice once the carrier issued them, and the shopper never sees them", () => {
+    const shipping = {
+      ship_from: {},
+      ship_to: {},
+      parcel: {
+        garment_type: "dress",
+        weight_g: 600,
+        length_cm: 40,
+        width_cm: 30,
+        height_cm: 8,
+      },
+      customs: [],
+      international: true,
+      currency: "NGN",
+      rates: [],
+      selected: null,
+      duties_payer: "buyer_at_delivery",
+      duties_note: "",
+      carrier: "DHLExpress",
+      tracking_number: "MK1042",
+      tracking_url: "https://track.example/MK1042",
+      label_url: "https://files.example/label.pdf",
+      label_format: "PDF",
+      invoice_url: "https://files.example/invoice.pdf",
+      status: "label_created",
+      events: [],
+    };
+    viewer = "amara.designs";
+    show(orderApi(orderAt("shipped", { shipping } as never)));
+    const docs = screen.getByTestId("shipping-documents");
+    expect(
+      within(docs).getByRole("link", { name: /Download Label/ }),
+    ).toHaveAttribute("href", "https://files.example/label.pdf");
+    expect(
+      within(docs).getByRole("link", { name: "Commercial Invoice" }),
+    ).toHaveAttribute("href", "https://files.example/invoice.pdf");
+  });
+
+  it("the shopper gets the carrier's tracking link and no documents", () => {
+    const shipping = {
+      ship_from: {},
+      ship_to: {},
+      parcel: {
+        garment_type: "dress",
+        weight_g: 600,
+        length_cm: 40,
+        width_cm: 30,
+        height_cm: 8,
+      },
+      customs: [],
+      international: true,
+      currency: "NGN",
+      rates: [],
+      selected: null,
+      duties_payer: "buyer_at_delivery",
+      duties_note: "",
+      carrier: "DHLExpress",
+      tracking_number: "MK1042",
+      tracking_url: "https://track.example/MK1042",
+      status: "label_created",
+      events: [],
+    };
+    show(orderApi(orderAt("shipped", { shipping } as never)));
+    expect(
+      screen.getByRole("link", { name: "Track on Carrier Site" }),
+    ).toHaveAttribute("href", "https://track.example/MK1042");
+    expect(screen.queryByTestId("shipping-documents")).not.toBeInTheDocument();
+  });
+
   it("a shipped order with no carrier delivery counts the 14 days from shipping", () => {
     show(orderApi(orderAt("shipped")));
     expect(screen.getByTestId("order-banner")).toHaveTextContent(

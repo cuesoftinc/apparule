@@ -288,7 +288,11 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 		if len(measures) == 0 {
 			return noMeasurements()
 		}
-		wearer = wearerFor(garment, session.Template)
+		_, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
+		if err != nil {
+			return err
+		}
+		wearer = wearerFor(garment, wearerTemplateOf(row.Choice, session.Template))
 		hash = measuresHash(measures, *garment.GLBKey, wearer)
 		cached, err = repository.GetGarmentFit(ctx, tx, postID, p.AccountID, hash)
 		return err

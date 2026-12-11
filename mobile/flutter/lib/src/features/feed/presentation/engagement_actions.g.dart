@@ -22,6 +22,8 @@ part of 'engagement_actions.dart';
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
+/// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+/// [postDetailViewModelProvider] for the deleted post.
 /// The two-surface contract test pins both lists; extending a fan-out
 /// means extending the test.
 ///
@@ -49,6 +51,8 @@ final engagementActionsProvider = EngagementActionsProvider._();
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
+/// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+/// [postDetailViewModelProvider] for the deleted post.
 /// The two-surface contract test pins both lists; extending a fan-out
 /// means extending the test.
 ///
@@ -74,6 +78,8 @@ final class EngagementActionsProvider
   ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
   ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
   /// no [postDetailViewModelProvider] member exists for a brand-new id.
+  /// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+  /// [postDetailViewModelProvider] for the deleted post.
   /// The two-surface contract test pins both lists; extending a fan-out
   /// means extending the test.
   ///
@@ -110,7 +116,7 @@ final class EngagementActionsProvider
   }
 }
 
-String _$engagementActionsHash() => r'c3af8c363c715b6e649feada8596bd6d45930e9d';
+String _$engagementActionsHash() => r'd7f43bd8a8645ecf89dc0c83997c7d741f34abae';
 
 /// The engagement mutation façade (the interaction audit's CLASS 1 lock):
 /// every like/save/comment/publish mutation on the post corpus routes
@@ -126,6 +132,8 @@ String _$engagementActionsHash() => r'c3af8c363c715b6e649feada8596bd6d45930e9d';
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
+/// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+/// [postDetailViewModelProvider] for the deleted post.
 /// The two-surface contract test pins both lists; extending a fan-out
 /// means extending the test.
 ///

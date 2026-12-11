@@ -34,11 +34,13 @@ import {
   HAPPY_PATH,
   actionsFor,
   bannerFor,
+  settlementNote,
   statusLabel,
   type OrderActionKey,
 } from "./orders-copy";
 import { PickupAddress } from "./PickupAddress";
 import { ShippingSection } from "./ShippingSection";
+import { ShippingDocuments } from "./ShippingDocuments";
 import { TrackingTimeline } from "./TrackingTimeline";
 import { uuid } from "@/lib/uuid";
 import { ReviewCard } from "../reviews/ReviewCard";
@@ -128,6 +130,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
 
   const base = `/dashboard/orders/${order.id}`;
   const banner = bannerFor(order, role);
+  const settlement = settlementNote(order, role);
   const actions = actionsFor(order, role);
   // A quoted order pays once its shipping is chosen, unless the deployment has no carrier.
   const needsShipping =
@@ -224,6 +227,17 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         />
       </div>
       <NoticeRow {...banner} testId="order-banner" flush />
+      {settlement ? (
+        <NoticeRow
+          icon={
+            order.payment?.chargeback === "open" ? "alert" : "bell"
+          }
+          title={N_("Payment")}
+          line={settlement}
+          testId="order-settlement"
+          flush
+        />
+      ) : null}
       {(order.quote_cents ?? order.budget_cents) !== null ? (
         <OrderCurrencyNote
           cents={
@@ -272,6 +286,10 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
           <PaneSection>{tNow("Tracking")}</PaneSection>
           <TrackingTimeline shipment={order.shipping} />
         </>
+      ) : null}
+
+      {role === "designer" && order.shipping?.label_url ? (
+        <ShippingDocuments shipment={order.shipping} />
       ) : null}
 
       {order.review ? (

@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -159,62 +160,74 @@ class _RolesBody extends ConsumerWidget {
             onPressed: () =>
                 unawaited(const ModelEditRoute().push<void>(context)),
           ),
-        if (adult || roles.contains(pressRole))
-          AppFlatRow(
-            icon: AppIcons.megaphone,
-            title: l10n.rolesPressTitle,
-            detail: roles.contains(pressRole)
-                ? l10n.rolesPressOn
-                : l10n.rolesPressMeta,
-            onPressed: () => unawaited(const PressRoute().push<void>(context)),
-          )
-        else
-          AppFlatRow(
-            icon: AppIcons.megaphone,
-            title: l10n.rolesPressTitle,
-            detail: l10n.rolesAdultOnly,
-            chevron: false,
-          ),
-        if (adult || roles.contains(buyerRole))
-          AppFlatRow(
-            icon: AppIcons.bag,
-            title: l10n.rolesBuyerTitle,
-            detail: roles.contains(buyerRole)
-                ? l10n.rolesBuyerOn
-                : l10n.rolesBuyerMeta,
-            onPressed: () => unawaited(const BuyerRoute().push<void>(context)),
-          )
-        else
-          AppFlatRow(
-            icon: AppIcons.bag,
-            title: l10n.rolesBuyerTitle,
-            detail: l10n.rolesAdultOnly,
-            chevron: false,
-          ),
-        if (roles.contains(buyerRole) || designer)
-          AppFlatRow(
-            icon: AppIcons.messages,
-            title: l10n.inquiriesTitle,
-            onPressed: () =>
-                unawaited(const InquiriesRoute().push<void>(context)),
-          ),
-        if (designer)
-          AppFlatRow(
-            icon: AppIcons.tag,
-            title: l10n.wholesaleSettingsTitle,
-            detail: l10n.wholesaleSettingsMeta,
-            onPressed: () =>
-                unawaited(const WholesaleSettingsRoute().push<void>(context)),
-          ),
-        if (designer)
-          AppFlatRow(
-            icon: AppIcons.image,
-            title: l10n.pressKitTitle,
-            detail: l10n.pressKitSettingsMeta,
-            onPressed: () => unawaited(
-              DesignerPressKitRoute(username: me ?? '').push<void>(context),
+        if (ref.capabilityOn(Capability.pressBuyers)) ...<Widget>[
+          if (adult || roles.contains(pressRole))
+            AppFlatRow(
+              icon: AppIcons.megaphone,
+              title: l10n.rolesPressTitle,
+              detail: roles.contains(pressRole)
+                  ? l10n.rolesPressOn
+                  : l10n.rolesPressMeta,
+              onPressed: () =>
+                  unawaited(const PressRoute().push<void>(context)),
+            )
+          else
+            AppFlatRow(
+              icon: AppIcons.megaphone,
+              title: l10n.rolesPressTitle,
+              detail: l10n.rolesAdultOnly,
+              chevron: false,
             ),
-          ),
+          if (adult || roles.contains(buyerRole))
+            AppFlatRow(
+              icon: AppIcons.bag,
+              title: l10n.rolesBuyerTitle,
+              detail: roles.contains(buyerRole)
+                  ? l10n.rolesBuyerOn
+                  : l10n.rolesBuyerMeta,
+              onPressed: () =>
+                  unawaited(const BuyerRoute().push<void>(context)),
+            )
+          else
+            AppFlatRow(
+              icon: AppIcons.bag,
+              title: l10n.rolesBuyerTitle,
+              detail: l10n.rolesAdultOnly,
+              chevron: false,
+            ),
+          if (roles.contains(buyerRole) || designer)
+            AppFlatRow(
+              icon: AppIcons.messages,
+              title: l10n.inquiriesTitle,
+              onPressed: () =>
+                  unawaited(const InquiriesRoute().push<void>(context)),
+            ),
+          if (roles.contains(buyerRole) || designer)
+            AppFlatRow(
+              icon: AppIcons.receipt,
+              title: l10n.wholesaleOrdersTitle,
+              detail: l10n.wholesaleOrdersMeta,
+              onPressed: () =>
+                  unawaited(const WholesaleOrdersRoute().push<void>(context)),
+            ),
+          if (designer)
+            AppFlatRow(
+              icon: AppIcons.tag,
+              title: l10n.wholesaleSettingsTitle,
+              detail: l10n.wholesaleSettingsMeta,
+              onPressed: () =>
+                  unawaited(const WholesaleSettingsRoute().push<void>(context)),
+            ),
+          if (designer)
+            AppFlatRow(
+              icon: AppIcons.image,
+              title: l10n.pressKitTitle,
+              detail: l10n.pressKitSettingsMeta,
+              onPressed: () => unawaited(
+                DesignerPressKitRoute(username: me ?? '').push<void>(context),
+              ),
+            ),
+        ],
       ],
     );
   }

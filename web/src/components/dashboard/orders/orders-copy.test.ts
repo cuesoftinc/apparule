@@ -7,6 +7,7 @@ import {
   bannerFor,
   canOpenDispute,
   matchesFilter,
+  settlementNote,
   statusLabel,
 } from "./orders-copy";
 
@@ -109,5 +110,53 @@ describe("orders copy (Figma Web 06)", () => {
       "in_progress",
       "shipped",
     ]);
+  });
+
+  describe("settlementNote", () => {
+    const paid = (payment: Record<string, unknown>) => ({
+      ...orderIn("shipped"),
+      currency: "USD",
+      payment: {
+        id: "p1",
+        request_id: "r1",
+        provider: "stripe" as const,
+        state: "held" as const,
+        currency: "USD",
+        amount_cents: 20000,
+        platform_fee_cents: 2000,
+        ...payment,
+      },
+    });
+
+    it("says nothing when no refund or card dispute touched the payment", () => {
+      expect(settlementNote(orderIn("shipped"), "customer")).toBeNull();
+      expect(settlementNote(paid({}), "designer")).toBeNull();
+    });
+
+    it("names the amount a partial refund returned, to each side", () => {
+      expect(settlementNote(paid({ refunded_cents: 5000 }), "customer")).toBe(
+        "$50 of your payment was returned to you.",
+      );
+      expect(settlementNote(paid({ refunded_cents: 5000 }), "designer")).toBe(
+        "$50 of the payment was returned to " +
+          fixtureOrder.customer.username +
+          ".",
+      );
+    });
+
+    it("tells both sides a card dispute freezes the payout, then how it ended", () => {
+      expect(settlementNote(paid({ chargeback: "open" }), "customer")).toMatch(
+        /open dispute.*frozen/,
+      );
+      expect(settlementNote(paid({ chargeback: "open" }), "designer")).toMatch(
+        /opened a dispute.*frozen/,
+      );
+      expect(settlementNote(paid({ chargeback: "lost" }), "designer")).toMatch(
+        /customer's favour/,
+      );
+      expect(settlementNote(paid({ chargeback: "won" }), "designer")).toMatch(
+        /payment stands/,
+      );
+    });
   });
 });

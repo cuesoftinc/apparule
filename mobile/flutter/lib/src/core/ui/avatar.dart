@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/role_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Avatar` size axis (274:860): XS 24, S 32, M 44, L 64, XL 96
@@ -213,21 +213,7 @@ class Avatar extends StatelessWidget {
               // Own node — never merged into the name announcement.
               container: true,
               label: context.l10n.copy008,
-              child: Container(
-                width: disc,
-                height: disc,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colors.accentDefault,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.bgGround, width: 2),
-                ),
-                child: Icon(
-                  AppIcons.check,
-                  size: glyph,
-                  color: colors.textOnAccent,
-                ),
-              ),
+              child: VerifiedDisc(size: disc, glyph: glyph),
             ),
           ),
         ],

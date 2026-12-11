@@ -20,8 +20,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/in_memory_persistence.dart';
+import '../../../../helpers/notched.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// C5 over the seeded fakes: the vault snapshot picker (C6/C7

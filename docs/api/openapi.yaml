@@ -238,6 +238,19 @@ paths:
       security: []
       responses:
         "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email, phone], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean }, phone: { type: boolean, description: "true only when a text-message provider is wired" } } } } } }
+  /api/v1/hls/{post}/{token}/{file}:
+    get:
+      tags: [reels]
+      summary: Serve a Reel's playlist with each segment and variant line signed, the token in the path so a player's relative URLs stay authorised
+      security: []
+      parameters:
+        - { name: post, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: token, in: path, required: true, schema: { type: string }, description: "the playback token the Reel's media answer carried" }
+        - { name: file, in: path, required: true, schema: { type: string }, description: "a playlist name, master.m3u8 or a variant's" }
+      responses:
+        "200": { description: "The playlist, application/vnd.apple.mpegurl", content: { application/vnd.apple.mpegurl: { schema: { type: string } } } }
+        "403": { description: "The token is not valid for this post" }
+        "404": { description: "The playlist does not exist" }
   /api/v1/capabilities:
     get:
       tags: [system]
@@ -252,7 +265,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views, try_on_3d]
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views, try_on_3d, press_buyers]
                 properties:
                   uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
                   uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
@@ -264,6 +277,7 @@ paths:
                   try_on_render: { type: boolean, description: "A look's draped render on Try On (render_url); false on every deployment until a service stores renders" }
                   body_views: { type: boolean, description: "The rendered views of a person's own body (a session's views); false on every deployment until a service stores them" }
                   try_on_3d: { type: boolean, description: "Fitting a shopper's own 3D body to a look's 3D garment (POST /posts/{id}/try-on/fit): TRYON_URL names the tryon worker" }
+                  press_buyers: { type: boolean, description: "Verified press and buyer accounts, press kit downloads, wholesale orders and samples: on wherever the routes are served" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
@@ -297,11 +311,11 @@ paths:
     patch:
       tags: [auth]
       summary: Update profile incl. username claim/rename (1x/30d), the profile photo and its removal
-      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" }, avatar_media_id: { type: [string, "null"], format: uuid, description: "The profile photo: the id of a ready, unused upload of kind avatar that the caller made (POST /media/tickets, one square image, safety check only). The API stores it, signs it into avatar_url and deletes the photo it replaces. null removes the photo (the app shows initials again); the same id sent again leaves the photo as it is." } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" }, body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (R118): Woman, Man or the unisex body; choosing women or men also starts the measurement set when none is set; null changes nothing" }, avatar_media_id: { type: [string, "null"], format: uuid, description: "The profile photo: the id of a ready, unused upload of kind avatar that the caller made (POST /media/tickets, one square image, safety check only). The API stores it, signs it into avatar_url and deletes the photo it replaces. null removes the photo (the app shows initials again); the same id sent again leaves the photo as it is." } } } } } }
       responses:
         "200": { description: Account (avatar_url is the signed photo, or null), content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
         "409": { description: name_taken (also for a reserved app page name), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "422": { description: "validation_failed: avatar_media_id is not a ready, unused avatar upload of the caller (someone else's, another kind, unknown, still in review), or the photo is not square (\"Choose a square photo\")", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed: body_choice is not women, men or neutral, or avatar_media_id is not a ready, unused avatar upload of the caller (someone else's, another kind, unknown, still in review), or the photo is not square (\"Choose a square photo\")", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/consent:
     get: { tags: [auth], summary: Accepted document versions, responses: { "200": { description: Consent list } } }
     post:
@@ -465,7 +479,7 @@ paths:
   /api/v1/requests/{id}/decline:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Designer decline (reason required), responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/status:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only). Shipping on a paid shipping choice buys the label first and sets tracking from it; an optional parcel is the piece as weighed. 409 shipping_mismatch, 502 shipping_unavailable", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only). Shipping on a paid shipping choice buys the label first, from the adapter that quoted the rate, and sets tracking from it; an optional parcel is the piece as weighed. A parcel or declaration changed since the quote, or a quote the carrier no longer holds, is quoted again and the same carrier and service bought if it costs no more than was paid. 409 shipping_mismatch | shipping_rate_gone, 422 customs_invalid | parcel_invalid, 502 shipping_unavailable", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/pay:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], summary: "Start the hosted checkout (Paystack or Stripe by currency); a verified successful charge settles through webhook or reference verification", responses: { "200": { description: "The order (still quoted) with checkout {provider, reference, amount_cents, currency, email, public_key, url}" } } }
   /api/v1/requests/{id}/verify-payment:
@@ -511,14 +525,14 @@ paths:
   /api/v1/requests/{id}/shipping/parcel:
     put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer corrects the parcel estimate (garment type, weight in grams, centimetres)", requestBody: { content: { application/json: { schema: { type: object, required: [garment_type, weight_g, length_cm, width_cm, height_cm], properties: { garment_type: { enum: [dress, gown, skirt, trousers, shirt, blouse, jacket, suit, agbada, kaftan, headwear, accessory] }, weight_g: { type: integer }, length_cm: { type: integer }, width_cm: { type: integer }, height_cm: { type: integer } } } } } }, responses: { "200": { description: Request }, "422": { description: parcel_invalid } } }
   /api/v1/requests/{id}/shipping/customs:
-    put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer confirms the customs declaration: HS code, contents description, quantity, declared value and country of origin per item", requestBody: { content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [description, hs_code, origin_country, quantity, declared_cents], properties: { description: { type: string }, hs_code: { type: string }, origin_country: { type: string }, quantity: { type: integer }, declared_cents: { type: integer } } } } } } } } }, responses: { "200": { description: Request }, "422": { description: customs_invalid } } }
+    put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer confirms the customs declaration: HS code, contents description, quantity, declared value and country of origin per item, and optionally the contents type and the incoterm (only DAP until a duty calculator prices duties; an omitted one keeps what the shipment has)", requestBody: { content: { application/json: { schema: { type: object, required: [items], properties: { contents_type: { enum: [merchandise, gift, sample, returned_goods, documents, other] }, incoterm: { enum: [DAP] }, items: { type: array, items: { type: object, required: [description, hs_code, origin_country, quantity, declared_cents], properties: { description: { type: string }, hs_code: { type: string }, origin_country: { type: string }, quantity: { type: integer }, declared_cents: { type: integer } } } } } } } } }, responses: { "200": { description: Request }, "422": { description: customs_invalid } } }
   /api/v1/staff/shipping-variance:
     get: { tags: [requests], summary: "Staff reporting: labels whose cost differed from the shipping the shopper paid, with the platform's net cost per currency. from and to are YYYY-MM-DD (default: the last month)", parameters: [{ name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } }], responses: { "200": { description: "{ items: [{ request_id, order_number, currency, paid_cents, label_cents, variance_cents, at }], totals }" }, "403": { description: forbidden } } }
   /api/v1/shipping/garments:
     get: { tags: [requests], summary: "The garment types a parcel and a customs line are made from, with the HS code of each by fibre (hs_cotton, hs_synthetic, hs_other) and the default parcel: the source of the designer's pickers", responses: { "200": { description: "{ items: [{ type, label, hs_cotton, hs_synthetic, hs_other, weight_g, length_cm, width_cm, height_cm }] }" } } }
   /api/v1/me/ship-from:
     get: { tags: [requests], summary: "Designer's pickup address for labels (null until set)", responses: { "200": { description: "{ ship_from }" } } }
-    put: { tags: [requests], summary: "Designer sets the pickup address; validated per country (postcode, phone)", requestBody: { content: { application/json: { schema: { type: object } } } }, responses: { "200": { description: "{ ship_from }" }, "422": { description: address_invalid } } }
+    put: { tags: [requests], summary: "Designer sets the pickup address; validated per country (postcode, phone). Optional email, company and tax_id (a tax, VAT or EORI number) are printed on the carrier's customs forms", requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, phone: { type: string }, line1: { type: string }, line2: { type: string }, city: { type: string }, state: { type: string }, postal_code: { type: string }, country: { type: string }, email: { type: string }, company: { type: string, maxLength: 80 }, tax_id: { type: string, description: "3 to 40 letters, digits, spaces, dots, slashes or hyphens" } } } } } }, responses: { "200": { description: "{ ship_from }" }, "422": { description: address_invalid } } }
   /api/v1/requests/{id}/review:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Shopper reviews a delivered, paid order once", requestBody: { content: { application/json: { schema: { type: object, required: [rating, body], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, minLength: 1, maxLength: 1000 }, photo_ids: { type: array, maxItems: 3, items: { type: string, format: uuid } } } } } } }, responses: { "201": { description: Review }, "409": { description: not_delivered | not_a_buyer | already_reviewed } } }
   /api/v1/requests/{id}/review-photos/tickets:
@@ -793,9 +807,16 @@ paths:
   /webhooks/shipping:
     post:
       tags: [webhooks]
-      summary: "Carrier tracking events (X-Shipping-Signature), signature-auth only; a delivered event moves a shipped order to delivered (actor system), which releases the payout. The shipping_poll job asks the carrier about open shipments as the backstop"
+      summary: "Carrier tracking events from the default carrier, signed in its own header or in X-Shipping-Signature; kept for the first sender. Prefer /webhooks/shipping/{carrier}"
       security: []
       responses: { "200": { description: Processed (idempotent by event key) }, "401": { description: Invalid signature } }
+  /webhooks/shipping/{carrier}:
+    post:
+      tags: [webhooks]
+      summary: "Carrier tracking events from one adapter, signature-auth only. The adapter signs in its own header: easypost x-hmac-signature (hmac-sha256-hex= and the hex HMAC-SHA256 of the body), terminal X-Terminal-Signature (hex HMAC-SHA512 of the body), fake X-Shipping-Signature (hex HMAC-SHA256). A delivered event starts the 14-day auto-release clock of a shipped order; the payment stays held until the shopper confirms or the clock runs out. The shipping_poll job asks the carrier that issued each open shipment as the backstop"
+      security: []
+      parameters: [{ name: carrier, in: path, required: true, schema: { type: string, enum: [easypost, terminal, dhl, fake] } }]
+      responses: { "200": { description: Processed (idempotent by event key) }, "401": { description: Invalid signature or an adapter that is not running } }
 
   # ── The social set (docs/social-contract.md): x-domain names the build domain ──
   /api/v1/stories:
@@ -2234,6 +2255,36 @@ paths:
         "404": {"$ref": "#/components/responses/NotFound"}
         "409": {"description": "kit_full (24 images)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "422": {"description": "validation_failed: media_id is not an event_cover upload of the caller that is still unused, or caption over 200 characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/press-access:
+    get:
+      tags: ["press", "live"]
+      summary: "A press account's access to a ticketed show: a verified journalist with an approved accreditation for the show's event is admitted without a ticket; request goes through POST /events/{event_id}/accreditations"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Press access", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressLiveAccess"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason press_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found (the stream is not ticketed, has no event, or is not visible to the caller)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/press-kits/{id}/downloads:
+    get:
+      tags: ["press"]
+      summary: "The kit's bio and every photo and lookbook page, signed at original resolution for 15 minutes; the kit's owner, staff and verified press only; an unpublished kit is the owner's and staff's"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Bundle list", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKitDownloads"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason press_required | press_unverified)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/press-kits/{id}/downloads/{file}:
+    get:
+      tags: ["press"]
+      summary: "One file of the kit, signed at original resolution for 15 minutes; same access as the bundle list"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "file", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the file id from the bundle list"}]
+      responses:
+        "200": {"description": "File", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKitFile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason press_required | press_unverified)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
   /api/v1/press-kits/{id}/images/{image}:
     delete:
       tags: ["press"]
@@ -2376,6 +2427,153 @@ paths:
       responses:
         "200": {"description": "Thread", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleInquiry"}}}}
         "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/designers/{username}/wholesale-orders:
+    post:
+      tags: ["wholesale"]
+      summary: "A verified buyer sends a bulk or multi-size order to a designer who offers wholesale; unit prices are the designer's, minimums are enforced (per look, in units and in value) and nothing is paid through it; the designer is notified"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrderCreate"}}}}
+      responses:
+        "201": {"description": "The order, requested", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrder"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason buyer_required | buyer_unverified)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "422": {"description": "validation_failed (lines, sizes, quantities, one currency, a look the designer does not offer) | below_minimum (details.post_id and min_units for a look; details.min_order_units and min_order_minor for the order)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/wholesale-orders:
+    get:
+      tags: ["wholesale"]
+      summary: "The orders the caller is a party to, newest first; as narrows to the buyer's or the designer's side"
+      parameters: [{"name": "as", "in": "query", "schema": {"enum": ["buyer", "designer"]}}, {"name": "state", "in": "query", "schema": {"enum": ["requested", "accepted", "declined", "cancelled", "fulfilled"]}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Order page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrderPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "422": {"description": "validation_failed: as or state not one of the listed values", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/wholesale-orders/{id}:
+    get:
+      tags: ["wholesale"]
+      summary: "One order; its buyer and designer only"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrder"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/wholesale-orders/{id}/accept:
+    post:
+      tags: ["wholesale"]
+      summary: "The designer accepts a requested order, confirming or adjusting the unit prices and naming the lead time; the buyer is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrderAccept"}}}}
+      responses:
+        "200": {"description": "Order, accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrder"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason designer_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "order_state (the order is not requested)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: lead_time_days outside 1 to 365, or an adjusted line that is not a line of this order or has no price above zero", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/wholesale-orders/{id}/decline:
+    post:
+      tags: ["wholesale"]
+      summary: "The designer declines a requested order and says why; the buyer is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TradeNote"}}}}
+      responses:
+        "200": {"description": "Order, declined", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrder"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason designer_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "order_state (the order is not requested)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: the note is missing or over 500 characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/wholesale-orders/{id}/cancel:
+    post:
+      tags: ["wholesale"]
+      summary: "The buyer takes back a requested order before the designer accepts it; the designer is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Order, cancelled", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrder"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason buyer_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "order_state (the order is not requested)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/wholesale-orders/{id}/fulfill:
+    post:
+      tags: ["wholesale"]
+      summary: "The designer marks an accepted order fulfilled; the buyer is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Order, fulfilled", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOrder"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason designer_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "order_state (the order is not accepted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/designers/{username}/sample-requests:
+    post:
+      tags: ["wholesale"]
+      summary: "A verified buyer asks a designer for one sample of a wholesale look in one size; the designer is notified"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SampleRequestCreate"}}}}
+      responses:
+        "201": {"description": "The request", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SampleRequest"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason buyer_required | buyer_unverified)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "sample_open (the same look and size is already requested or approved)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: post_id is not a look the designer offers wholesale, or size_label or note is out of range", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/sample-requests:
+    get:
+      tags: ["wholesale"]
+      summary: "The sample requests the caller is a party to, newest first; as narrows to the buyer's or the designer's side"
+      parameters: [{"name": "as", "in": "query", "schema": {"enum": ["buyer", "designer"]}}, {"name": "state", "in": "query", "schema": {"enum": ["requested", "approved", "shipped", "declined"]}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Request page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SampleRequestPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "422": {"description": "validation_failed: as or state not one of the listed values", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/sample-requests/{id}/approve:
+    post:
+      tags: ["wholesale"]
+      summary: "The designer approves a requested sample; the buyer is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/TradeNote"}}}}
+      responses:
+        "200": {"description": "Request, approved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SampleRequest"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason designer_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "sample_state (the request is not requested)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/sample-requests/{id}/decline:
+    post:
+      tags: ["wholesale"]
+      summary: "The designer declines a requested sample and says why; the buyer is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TradeNote"}}}}
+      responses:
+        "200": {"description": "Request, declined", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SampleRequest"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason designer_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "sample_state (the request is not requested)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: the note is missing or over 500 characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/sample-requests/{id}/ship:
+    post:
+      tags: ["wholesale"]
+      summary: "The designer marks an approved sample shipped, with a shipping note or tracking; the buyer is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/TradeNote"}}}}
+      responses:
+        "200": {"description": "Request, shipped", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SampleRequest"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled | forbidden (details.reason designer_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "sample_state (the request is not approved)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/designers/{username}/wholesale/line-sheet.csv:
+    get:
+      tags: ["wholesale"]
+      summary: "The designer's priced look list as a CSV attachment (Look, Caption, Wholesale Price, Currency, Minimum Units) for a verified buyer; the designer reads their own"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}]
+      responses:
+        "200": {"description": "CSV file", "content": {"text/csv": {"schema": {"type": "string"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason buyer_required | buyer_unverified)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"$ref": "#/components/responses/NotFound"}
   /api/v1/me/model-profile:
     get:
@@ -2930,6 +3128,7 @@ components:
         username: { type: string }
         email: { type: string }
         bio: { type: string, description: "at most 300 characters; set by PATCH /me" }
+        body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (Measure, Try On, Vault) with its default hair and measurement set; set by PATCH /me. neutral is the unisex body; an account that never chose reads its measurement_template's body, else neutral" }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }
         parent_consent: { $ref: "#/components/schemas/ParentConsent" }
@@ -3031,7 +3230,7 @@ components:
 
     # ── The social set ──
     Money: {"type": "object", "description": "An amount in any currency; the client prints the symbol (£85, ₦45,000, $85).", "required": ["amount_minor", "currency"], "properties": {"amount_minor": {"type": "integer", "minimum": 0, "description": "minor units of the currency (C37)"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217; display shows the symbol, never the code (C60)"}}}
-    AccountRef: {"type": "object", "required": ["id", "username", "display_name"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"]}, "is_designer": {"type": "boolean"}, "verified": {"type": "boolean"}}}
+    AccountRef: {"type": "object", "required": ["id", "username", "display_name"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"]}, "is_designer": {"type": "boolean"}, "verified": {"type": "boolean", "press_verified": {"type": "boolean", "description": "the verified press badge; omitted when false"}, "buyer_verified": {"type": "boolean", "description": "the verified buyer badge; omitted when false"}}}
     Playback: {"type": "object", "description": "A Reel's playback (D68). A post that is not ready is 404 to everyone but its author.", "required": ["state"], "properties": {"state": {"enum": ["processing", "ready", "failed"]}, "manifest_url": {"type": "string", "description": "short-lived signed CDN prefix URL (HLS); absent until ready"}, "poster_url": {"type": "string"}, "error_code": {"enum": ["transcode_failed", "unsupported_codec", "provider_unavailable"]}}}
     Sponsored: {"type": "object", "description": "On a feed card or a story group that is an ad (D77); never sent to a 13_17 or unknown-age account.", "required": ["serve_id", "label", "advertiser", "expires_at"], "properties": {"serve_id": {"type": "string", "description": "single-use, signed; the only handle for events, hide and why (D80)"}, "label": {"const": "Sponsored"}, "advertiser": {"$ref": "#/components/schemas/AccountRef"}, "cta": {"enum": ["view_look", "request_look", "view_profile"]}, "expires_at": {"type": "string", "format": "date-time"}}}
     RepostedBy: {"type": "object", "description": "Following only: one followed name and how many other followed accounts reposted too (C43).", "required": ["account", "others"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "others": {"type": "integer", "minimum": 0}}}
@@ -3110,14 +3309,15 @@ components:
     ModerationQueueItem: {"type": "object", "description": "Child safety (minor_safety) rows first, then by due_at (D86), then by report count.", "required": ["id", "subject_kind", "subject_id", "reason", "report_count", "due_at", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "subject_kind": {"type": "string"}, "subject_id": {"type": "string"}, "reason": {"type": "string", "description": "a ReportCreate reason, appeal (a person asking for review of a restriction, source system), or blocked (the staff signal of a block: the blocker as reporter, the blocked account as subject, detail the content it was made from)"}, "source": {"enum": ["user", "system"]}, "report_count": {"type": "integer"}, "due_at": {"type": "string", "format": "date-time"}, "preview": {"type": "object", "description": "the subject as staff see it; message and conversation reports show only the evidence hold: messages, each {id, sender, kind, body, reported, created_at, shared_ref}, kept after a removal; a conversation report adds conversation_kind (direct or group)"}, "evidence_hold_until": {"type": ["string", "null"]}, "status": {"enum": ["open", "actioned", "dismissed"]}}}
     LiveCut: {"type": "object", "properties": {"reason": {"type": "string", "maxLength": 500, "description": "internal, never shown to the host"}}}
     Roles: {"type": "object", "description": "Answer of PUT and DELETE /me/roles/{role}", "required": ["roles"], "properties": {"roles": {"type": "array", "items": {"enum": ["organiser", "model", "press", "buyer"]}, "description": "every role the account holds, sorted by name"}}}
-    PersonRef: {"type": "object", "required": ["id", "username", "display_name", "avatar_url", "is_designer", "verified"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"], "description": "signed picture address, or null for initials"}, "is_designer": {"type": "boolean"}, "verified": {"type": "boolean", "description": "the designer badge; false for a non-designer"}}}
+    PersonRef: {"type": "object", "required": ["id", "username", "display_name", "avatar_url", "is_designer", "verified"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"], "description": "signed picture address, or null for initials"}, "is_designer": {"type": "boolean"}, "verified": {"type": "boolean", "description": "the designer badge; false for a non-designer"}, "press_verified": {"type": "boolean", "description": "the verified press badge; omitted when false"}, "buyer_verified": {"type": "boolean", "description": "the verified buyer badge; omitted when false"}}}
     Verification: {"type": "object", "description": "Staff's check of a press or buyer account; other readers never receive the evidence or decision note", "required": ["status", "badge", "requested_at", "decided_at"], "properties": {"status": {"enum": ["unverified", "pending", "verified", "rejected"]}, "badge": {"type": "boolean", "description": "true while status is verified"}, "evidence_url": {"type": "string", "description": "left off when empty; the journalist's or buyer's own read only"}, "evidence_note": {"type": "string", "description": "left off when empty; own read only"}, "decision_note": {"type": "string", "description": "left off when empty; own read only"}, "requested_at": {"type": ["string", "null"], "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}}}
     PressProfile: {"type": "object", "description": "A journalist's outlet and badge", "required": ["person", "outlet", "outlet_url", "job_title", "country", "bio", "verification"], "properties": {"person": {"$ref": "#/components/schemas/PersonRef"}, "outlet": {"type": "string"}, "outlet_url": {"type": "string"}, "job_title": {"type": "string"}, "country": {"type": "string"}, "bio": {"type": "string"}, "verification": {"$ref": "#/components/schemas/Verification"}}}
     PressWrite: {"type": "object", "description": "Replaces the outlet details; text is trimmed and holds no control characters", "required": ["outlet"], "properties": {"outlet": {"type": "string", "minLength": 1, "maxLength": 120}, "outlet_url": {"type": "string", "maxLength": 300, "description": "empty, or an http or https address"}, "job_title": {"type": "string", "maxLength": 80}, "country": {"type": "string", "maxLength": 80}, "bio": {"type": "string", "maxLength": 600}}}
     BuyerProfile: {"type": "object", "description": "A retail buyer's or boutique's store details", "required": ["person", "store_name", "store_type", "city", "country", "website", "about", "verification"], "properties": {"person": {"$ref": "#/components/schemas/PersonRef"}, "store_name": {"type": "string"}, "store_type": {"enum": ["retail_buyer", "boutique"]}, "city": {"type": "string"}, "country": {"type": "string"}, "website": {"type": "string"}, "about": {"type": "string"}, "verification": {"$ref": "#/components/schemas/Verification"}}}
     BuyerWrite: {"type": "object", "description": "Replaces the store details", "required": ["store_name", "store_type"], "properties": {"store_name": {"type": "string", "minLength": 1, "maxLength": 120}, "store_type": {"enum": ["retail_buyer", "boutique"]}, "city": {"type": "string", "maxLength": 80}, "country": {"type": "string", "maxLength": 80}, "website": {"type": "string", "maxLength": 300, "description": "empty, or an http or https address"}, "about": {"type": "string", "maxLength": 600}}}
     VerificationRequest: {"type": "object", "description": "At least one of evidence_url and note is needed (422 otherwise)", "properties": {"evidence_url": {"type": "string", "maxLength": 300, "description": "an http or https address"}, "note": {"type": "string", "maxLength": 500}}}
-    VerificationItem: {"type": "object", "description": "A row of the staff verification queue; staff read the evidence", "required": ["kind", "person", "name", "verification"], "properties": {"kind": {"enum": ["press", "buyer"]}, "person": {"$ref": "#/components/schemas/PersonRef"}, "name": {"type": "string", "description": "the outlet or the store name"}, "verification": {"$ref": "#/components/schemas/Verification"}}}
+    VerificationItem: {"type": "object", "description": "A row of the staff verification queue; staff read the evidence", "required": ["kind", "person", "name", "verification"], "properties": {"kind": {"enum": ["press", "buyer"]}, "person": {"$ref": "#/components/schemas/PersonRef"}, "name": {"type": "string", "description": "the outlet or the store name"}, "detail": {"$ref": "#/components/schemas/VerificationDetail"}, "verification": {"$ref": "#/components/schemas/Verification"}}}
+    VerificationDetail: {"type": "object", "description": "What staff read beside the evidence. Press: url is the outlet address, role the job title, city empty, about the bio. Buyer: url is the website, role the store type (retail_buyer or boutique)", "required": ["url", "role", "city", "country", "about"], "properties": {"url": {"type": "string"}, "role": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "about": {"type": "string"}}}
     VerificationItemPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/VerificationItem"}}, "next_cursor": {"type": ["string", "null"]}}}
     VerificationDecision: {"type": "object", "required": ["decision"], "properties": {"decision": {"enum": ["approve", "reject"]}, "note": {"type": "string", "maxLength": 500, "description": "required for reject"}}}
     EventBrief: {"type": "object", "description": "The event a pass is for", "required": ["id", "title", "starts_at", "ends_at", "cover_url"], "properties": {"id": {"type": "string", "format": "uuid"}, "title": {"type": "string"}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}, "venue": {"$ref": "#/components/schemas/Venue"}, "cover_url": {"type": ["string", "null"], "description": "signed thumbnail address"}}}
@@ -3132,9 +3332,21 @@ components:
     ReplayReelPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/ReplayReel"}}, "next_cursor": {"type": ["string", "null"]}}}
     PressContact: {"type": "object", "required": ["name", "email", "phone"], "properties": {"name": {"type": "string"}, "email": {"type": "string"}, "phone": {"type": "string"}}}
     PressKitImage: {"type": "object", "required": ["id", "caption", "url"], "properties": {"id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "url": {"type": ["string", "null"], "description": "signed thumbnail address"}}}
-    PressKit: {"type": "object", "description": "What a designer or an event offers journalists", "required": ["id", "published", "bio", "contact", "contact_held", "images", "can_edit", "updated_at"], "properties": {"id": {"type": "string", "description": "empty until the owner's first save; images need the saved kit's id"}, "published": {"type": "boolean"}, "bio": {"type": "string"}, "contact": {"oneOf": [{"$ref": "#/components/schemas/PressContact"}, {"type": "null"}], "description": "shown to the owner, staff and verified press; null for others"}, "contact_held": {"type": "boolean", "description": "true when contact is null because the reader is not verified press and a contact exists"}, "images": {"type": "array", "items": {"$ref": "#/components/schemas/PressKitImage"}}, "can_edit": {"type": "boolean"}, "updated_at": {"type": ["string", "null"], "format": "date-time"}}}
+    PressKit: {"type": "object", "description": "What a designer or an event offers journalists", "required": ["id", "published", "bio", "contact", "contact_held", "images", "lookbook", "downloadable", "can_edit", "updated_at"], "properties": {"id": {"type": "string", "description": "empty until the owner's first save; images need the saved kit's id"}, "published": {"type": "boolean"}, "bio": {"type": "string"}, "contact": {"oneOf": [{"$ref": "#/components/schemas/PressContact"}, {"type": "null"}], "description": "shown to the owner, staff and verified press; null for others"}, "contact_held": {"type": "boolean", "description": "true when contact is null because the reader is not verified press and a contact exists"}, "images": {"type": "array", "items": {"$ref": "#/components/schemas/PressKitImage"}}, "lookbook": {"type": "array", "items": {"$ref": "#/components/schemas/PressKitImage"}, "description": "the lookbook pages, apart from the photos"}, "downloadable": {"type": "boolean", "description": "true for the owner, staff and verified press, who may fetch the originals from /press-kits/{id}/downloads"}, "can_edit": {"type": "boolean"}, "updated_at": {"type": ["string", "null"], "format": "date-time"}}}
     PressKitWrite: {"type": "object", "description": "Replaces the kit text; an omitted field clears it and published falls back to false", "properties": {"bio": {"type": "string", "maxLength": 1500}, "contact_name": {"type": "string", "maxLength": 80}, "contact_email": {"type": "string", "maxLength": 200, "description": "empty, or holds an @ and no spaces or angle brackets"}, "contact_phone": {"type": "string", "maxLength": 40}, "published": {"type": "boolean", "default": false}}}
-    PressKitImageCreate: {"type": "object", "required": ["media_id"], "properties": {"media_id": {"type": "string", "format": "uuid", "description": "an unused upload of kind event_cover that the caller made"}, "caption": {"type": "string", "maxLength": 200}}}
+    PressKitImageCreate: {"type": "object", "required": ["media_id"], "properties": {"media_id": {"type": "string", "format": "uuid", "description": "an unused upload of kind event_cover that the caller made"}, "caption": {"type": "string", "maxLength": 200}, "kind": {"enum": ["photo", "lookbook"], "default": "photo", "description": "a photo (at most 24) or a lookbook page (at most 40)"}}}
+    PressKitFile: {"type": "object", "description": "One original-resolution file of a kit; the address is signed for 15 minutes", "required": ["id", "kind", "caption", "filename", "url", "expires_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["photo", "lookbook"]}, "caption": {"type": "string"}, "filename": {"type": "string", "description": "photo-01.jpg, lookbook-01.jpg"}, "url": {"type": "string"}, "expires_at": {"type": "string", "format": "date-time"}}}
+    PressKitDownloads: {"type": "object", "required": ["kit_id", "bio", "expires_at", "files"], "properties": {"kit_id": {"type": "string", "format": "uuid"}, "bio": {"type": "string"}, "expires_at": {"type": "string", "format": "date-time"}, "files": {"type": "array", "items": {"$ref": "#/components/schemas/PressKitFile"}}}}
+    PressLiveAccess: {"type": "object", "description": "Where a journalist stands on a ticketed show", "required": ["event_id", "verified", "state", "can_request", "accreditation_id", "pass_code", "decision_note"], "properties": {"event_id": {"type": "string", "format": "uuid"}, "verified": {"type": "boolean"}, "state": {"enum": ["none", "requested", "approved", "declined", "withdrawn"]}, "can_request": {"type": "boolean", "description": "verified press, the event open for press and no live request or approval"}, "accreditation_id": {"type": ["string", "null"], "format": "uuid"}, "pass_code": {"type": ["string", "null"]}, "decision_note": {"type": "string"}}}
+    WholesaleOrderLine: {"type": "object", "required": ["id", "post_id", "caption", "image_url", "size_label", "quantity", "unit_price_minor", "accepted_unit_price_minor"], "properties": {"id": {"type": "string", "format": "uuid"}, "post_id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "image_url": {"type": ["string", "null"]}, "size_label": {"type": "string"}, "quantity": {"type": "integer"}, "unit_price_minor": {"type": "integer", "format": "int64", "description": "the designer's wholesale price when the order was requested"}, "accepted_unit_price_minor": {"type": ["integer", "null"], "format": "int64", "description": "set when the designer accepts, confirmed or adjusted"}}}
+    WholesaleOrder: {"type": "object", "description": "A buyer's bulk or multi-size order; nothing is paid through it", "required": ["id", "state", "as", "buyer", "store_name", "designer", "inquiry_id", "currency", "note", "decision_note", "lead_time_days", "total_units", "total_minor", "lines", "created_at", "decided_at", "fulfilled_at", "cancelled_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "state": {"enum": ["requested", "accepted", "declined", "cancelled", "fulfilled"]}, "as": {"enum": ["buyer", "designer"]}, "buyer": {"$ref": "#/components/schemas/PersonRef"}, "store_name": {"type": "string"}, "designer": {"$ref": "#/components/schemas/PersonRef"}, "inquiry_id": {"type": ["string", "null"], "format": "uuid"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}, "note": {"type": "string"}, "decision_note": {"type": "string"}, "lead_time_days": {"type": ["integer", "null"]}, "total_units": {"type": "integer"}, "total_minor": {"type": "integer", "format": "int64", "description": "accepted unit prices when set, else the requested ones"}, "lines": {"type": "array", "items": {"$ref": "#/components/schemas/WholesaleOrderLine"}}, "created_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "fulfilled_at": {"type": ["string", "null"], "format": "date-time"}, "cancelled_at": {"type": ["string", "null"], "format": "date-time"}}}
+    WholesaleOrderPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/WholesaleOrder"}}, "next_cursor": {"type": ["string", "null"]}}}
+    WholesaleOrderCreate: {"type": "object", "required": ["lines"], "properties": {"inquiry_id": {"type": "string", "format": "uuid", "description": "an inquiry of the buyer with this designer"}, "note": {"type": "string", "maxLength": 1000}, "lines": {"type": "array", "minItems": 1, "maxItems": 40, "items": {"type": "object", "required": ["post_id", "size_label", "quantity"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "size_label": {"type": "string", "minLength": 1, "maxLength": 20}, "quantity": {"type": "integer", "minimum": 1, "maximum": 100000}}}}}}
+    WholesaleOrderAccept: {"type": "object", "properties": {"note": {"type": "string", "maxLength": 500}, "lead_time_days": {"type": "integer", "minimum": 1, "maximum": 365, "description": "defaults to the designer's wholesale lead time"}, "lines": {"type": "array", "description": "unit prices to adjust; every other line is confirmed at its requested price", "items": {"type": "object", "required": ["line_id", "unit_price_minor"], "properties": {"line_id": {"type": "string", "format": "uuid"}, "unit_price_minor": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}}}}}}
+    TradeNote: {"type": "object", "properties": {"note": {"type": "string", "maxLength": 500}}}
+    SampleRequest: {"type": "object", "required": ["id", "state", "as", "buyer", "store_name", "designer", "post_id", "caption", "image_url", "size_label", "note", "decision_note", "created_at", "decided_at", "shipped_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "state": {"enum": ["requested", "approved", "shipped", "declined"]}, "as": {"enum": ["buyer", "designer"]}, "buyer": {"$ref": "#/components/schemas/PersonRef"}, "store_name": {"type": "string"}, "designer": {"$ref": "#/components/schemas/PersonRef"}, "post_id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "image_url": {"type": ["string", "null"]}, "size_label": {"type": "string"}, "note": {"type": "string"}, "decision_note": {"type": "string", "description": "the designer's reason, or the shipping note once shipped"}, "created_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "shipped_at": {"type": ["string", "null"], "format": "date-time"}}}
+    SampleRequestPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SampleRequest"}}, "next_cursor": {"type": ["string", "null"]}}}
+    SampleRequestCreate: {"type": "object", "required": ["post_id", "size_label"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "size_label": {"type": "string", "minLength": 1, "maxLength": 20}, "note": {"type": "string", "maxLength": 500}}}
     WholesaleTerms: {"type": "object", "description": "What a designer offers buyers; defaults (disabled, 1 unit, 30 days) until first saved", "required": ["enabled", "min_order_units", "min_order_minor", "currency", "lead_time_days", "terms", "updated_at"], "properties": {"enabled": {"type": "boolean"}, "min_order_units": {"type": "integer"}, "min_order_minor": {"type": ["integer", "null"], "format": "int64"}, "currency": {"type": ["string", "null"], "pattern": "^[A-Z]{3}$"}, "lead_time_days": {"type": "integer"}, "terms": {"type": "string"}, "updated_at": {"type": ["string", "null"], "format": "date-time"}}}
     WholesaleTermsWrite: {"type": "object", "description": "Replaces the terms; an omitted enabled is false", "required": ["min_order_units", "lead_time_days"], "properties": {"enabled": {"type": "boolean"}, "min_order_units": {"type": "integer", "minimum": 1, "maximum": 100000}, "min_order_minor": {"type": ["integer", "null"], "format": "int64", "exclusiveMinimum": 0}, "currency": {"type": ["string", "null"], "pattern": "^[A-Z]{3}$", "description": "required with min_order_minor"}, "lead_time_days": {"type": "integer", "minimum": 1, "maximum": 365}, "terms": {"type": "string", "maxLength": 1000}}}
     WholesaleLook: {"type": "object", "required": ["post_id", "caption", "image_url", "price_minor", "currency", "min_units", "visible"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "image_url": {"type": ["string", "null"], "description": "signed thumbnail address"}, "price_minor": {"type": ["integer", "null"], "format": "int64", "description": "null while prices are locked for an unverified buyer"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "three capital letters"}, "min_units": {"type": "integer"}, "visible": {"type": "boolean", "description": "buyers see only visible looks; the designer sees all"}}}
@@ -3242,6 +3454,8 @@ components:
         followers_count: { type: integer }
         following_count: { type: integer }
         posts_count: { type: integer }
+        press_verified: { type: boolean, description: "the verified press badge; omitted when false" }
+        buyer_verified: { type: boolean, description: "the verified buyer badge; omitted when false" }
     PublicProfile:
       type: object
       required: [kind, viewer_is_self]
@@ -3537,7 +3751,7 @@ components:
             insurance_cents: { type: integer, description: "the part of shipping_cents that insured the parcel" }
             refunded_cents: { type: integer }
             chargeback: { enum: [open, won, lost], description: "absent when none" }
-        shipping: { type: object, description: "Set once a shipping quote was asked for: ship_from, ship_to, parcel, customs, international, currency, rates, selected, duties_payer (none, buyer_at_delivery or included), duties_note, carrier, tracking_number, label_url, status, events." }
+        shipping: { type: object, description: "Set once a shipping quote was asked for: ship_from, ship_to, parcel, customs, international, currency, rates, selected, duties_payer (none, buyer_at_delivery or included), duties_note, carrier (the courier), tracking_number, tracking_url (the carrier's public tracking page, both sides), label_url, invoice_url and label_format (PDF, PNG or ZPL), designer only and signed links, contents_type, incoterm, status, events. A rate id starts with the adapter that quoted it and a tilde (easypost~easypost:shp_1:rate_a:fp)." }
         refund_cents: { type: integer, description: "the part of the payment a dispute settlement gave back to the shopper" }
         reviewed: { type: boolean }
         review: { type: object, description: "The shopper's review; on the one-order read only." }

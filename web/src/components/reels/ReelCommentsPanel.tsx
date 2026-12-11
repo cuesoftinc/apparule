@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { CircleAlert, Heart, MessageCircle, X } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
+import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { Button } from "@/components/ui/Button";
 import { formatAgo } from "@/lib/format";
@@ -98,6 +99,7 @@ function Row({
           <span className="truncate font-display font-bold text-text">
             {comment.author.username}
           </span>
+          <RoleBadges person={comment.author} />
           <span className="text-text-2">{formatAgo(comment.created_at)}</span>
           {isAuthor ? (
             <span className="rounded-pill bg-accent-tint px-2 py-0.5 text-micro font-semibold text-accent-text">

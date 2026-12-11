@@ -38,6 +38,12 @@ GoRouteData notificationRoute(
   // A report decision opens Help and Support: the rules it was read
   // against and where to follow up.
   NotificationKind.reportUpdate => const HelpSupportRoute(),
+  // A wholesale order, or the answer to it, opens the order; a sample request,
+  // or the answer to it, opens the request.
+  NotificationKind.wholesaleOrder || NotificationKind.wholesaleOrderDecision =>
+    WholesaleOrderRoute(id: notification.payloadRef),
+  NotificationKind.sampleRequest || NotificationKind.sampleDecision =>
+    SampleRequestRoute(id: notification.payloadRef),
   // A designer's request or stop opens Measurement Sharing (R5).
   NotificationKind.measurementShareRequest ||
   NotificationKind.measurementShareRevoked => const MeasurementSharingRoute(),

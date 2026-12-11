@@ -30,6 +30,7 @@ extension CapabilityCopy on Capability {
     Capability.buyPromotion => AppIcons.megaphone,
     Capability.tryOnRender => AppIcons.tryOn,
     Capability.bodyViews => AppIcons.tryOn,
+    Capability.pressBuyers => AppIcons.megaphone,
   };
 
   String unavailableTitle(AppLocalizations l10n) => switch (this) {
@@ -42,6 +43,7 @@ extension CapabilityCopy on Capability {
     Capability.buyPromotion => l10n.capabilityOffBuyPromotionTitle,
     Capability.tryOnRender => l10n.capabilityOffTryOnRenderTitle,
     Capability.bodyViews => l10n.capabilityOffBodyViewsTitle,
+    Capability.pressBuyers => l10n.capabilityOffPressBuyersTitle,
   };
 
   String unavailableBody(AppLocalizations l10n) => switch (this) {
@@ -54,6 +56,7 @@ extension CapabilityCopy on Capability {
     Capability.buyPromotion => l10n.capabilityOffBuyPromotionBody,
     Capability.tryOnRender => l10n.capabilityOffTryOnRenderBody,
     Capability.bodyViews => l10n.capabilityOffBodyViewsBody,
+    Capability.pressBuyers => l10n.capabilityOffPressBuyersBody,
   };
 }
 

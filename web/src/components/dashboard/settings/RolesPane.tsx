@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, Camera, Newspaper, Store } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Switch } from "@/components/ui/Switch";
+import { useCapability } from "@/controllers/use-capabilities";
 import { ROLE_BLURB, ROLE_LABEL, useRoles } from "@/controllers/use-roles";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccountRole } from "@/models/entities/account";
@@ -26,6 +27,7 @@ export function RolesPane() {
   const router = useRouter();
   const t = useT();
   const roles = useRoles();
+  const pressBuyers = useCapability("press_buyers");
   const { state } = roles;
 
   return (
@@ -78,22 +80,30 @@ export function RolesPane() {
               />
             );
           })}
-          <SettingsRow
-            icon={Newspaper}
-            title={t("rolesPressTitle")}
-            subtitle={roles.isPress ? t("rolesPressOn") : t("rolesPressMeta")}
-            wrapSubtitle
-            href="/dashboard/settings/press"
-            testId="role-row-press"
-          />
-          <SettingsRow
-            icon={Store}
-            title={t("rolesBuyerTitle")}
-            subtitle={roles.isBuyer ? t("rolesBuyerOn") : t("rolesBuyerMeta")}
-            wrapSubtitle
-            href="/dashboard/settings/buyer"
-            testId="role-row-buyer"
-          />
+          {pressBuyers ? (
+            <>
+              <SettingsRow
+                icon={Newspaper}
+                title={t("rolesPressTitle")}
+                subtitle={
+                  roles.isPress ? t("rolesPressOn") : t("rolesPressMeta")
+                }
+                wrapSubtitle
+                href="/dashboard/settings/press"
+                testId="role-row-press"
+              />
+              <SettingsRow
+                icon={Store}
+                title={t("rolesBuyerTitle")}
+                subtitle={
+                  roles.isBuyer ? t("rolesBuyerOn") : t("rolesBuyerMeta")
+                }
+                wrapSubtitle
+                href="/dashboard/settings/buyer"
+                testId="role-row-buyer"
+              />
+            </>
+          ) : null}
           {roles.isModel ? (
             <p className="px-4 pt-3 text-caption text-text-2">
               <Link

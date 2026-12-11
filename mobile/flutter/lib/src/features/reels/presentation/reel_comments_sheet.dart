@@ -411,6 +411,11 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
           replyText: l10n.commentsReply,
           replyLabel: l10n.commentsReplyLabel(username),
           profileLabel: l10n.feedViewProfile(username),
+          pressVerified: comment.author.pressVerified,
+          buyerVerified: comment.author.buyerVerified,
+          onPressVerified: () => unawaited(
+            PressProfileRoute(username: username).push<void>(context),
+          ),
           liked: comment.liked,
           likeCount: comment.likeCount > 0
               ? formatCount(comment.likeCount)

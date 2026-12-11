@@ -85,6 +85,17 @@ var postcodes = map[string]postal{
 // the field may stay empty there.
 var generic = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 -]{1,11}$`)
 
+var email = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+
+// taxID is a tax number, VAT number or EORI as the carrier's customs forms take it.
+var taxID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ./-]{2,39}$`)
+
+// ValidEmail says an address is well formed enough to hand to a carrier.
+func ValidEmail(v string) bool {
+	v = strings.TrimSpace(v)
+	return v != "" && utf8.RuneCountInString(v) <= 120 && email.MatchString(v)
+}
+
 var phone = regexp.MustCompile(`^\+?[0-9][0-9 ()-]{5,18}[0-9]$`)
 
 // Validate checks an address for a carrier: required fields, a real country,
@@ -106,6 +117,15 @@ func Validate(a Address) []FieldError {
 	need("state", a.State, 60)
 	if a.Line2 != nil && utf8.RuneCountInString(*a.Line2) > 100 {
 		out = append(out, FieldError{"line2", "Too long"})
+	}
+	if v := strings.TrimSpace(a.Email); v != "" && (utf8.RuneCountInString(v) > 120 || !email.MatchString(v)) {
+		out = append(out, FieldError{"email", "Enter a valid email address"})
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(a.Company)) > 80 {
+		out = append(out, FieldError{"company", "Too long"})
+	}
+	if v := strings.TrimSpace(a.TaxID); v != "" && !taxID.MatchString(v) {
+		out = append(out, FieldError{"tax_id", "Use 3 to 40 letters, digits, spaces, dots, slashes or hyphens"})
 	}
 	if !phone.MatchString(strings.TrimSpace(a.Phone)) {
 		out = append(out, FieldError{"phone", "Enter a phone number with the country code"})

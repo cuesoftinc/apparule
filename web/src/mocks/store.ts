@@ -42,6 +42,7 @@ import type {
   UserSummary,
 } from "@/models";
 import { PARENT_CONSENT_NOTICES, canTransition, rateTotal } from "@/models";
+import { bodyChoiceOf } from "@/models/entities/account";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
@@ -699,6 +700,7 @@ export class MockStore {
       ...account,
       display_name: designer?.display_name ?? account.display_name,
       bio: designer ? (designer.bio ?? account.bio) : account.bio,
+      body_choice: bodyChoiceOf(account),
     });
   }
 
@@ -712,6 +714,7 @@ export class MockStore {
         | "bio"
         | "profile_location"
         | "measurement_template"
+        | "body_choice"
       >
     > & {
       /** An uploaded square picture's media id, or null for the initials. */
@@ -796,6 +799,17 @@ export class MockStore {
       throw new MockApiError(
         "validation_failed",
         "measurement_template must be women or men",
+        422,
+      );
+    }
+
+    if (
+      patch.body_choice !== undefined &&
+      !["women", "men", "neutral"].includes(patch.body_choice)
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "body_choice must be women, men or neutral",
         422,
       );
     }
@@ -914,6 +928,13 @@ export class MockStore {
     }
     if (patch.measurement_template !== undefined) {
       account.measurement_template = patch.measurement_template;
+    }
+    if (patch.body_choice !== undefined) {
+      account.body_choice = patch.body_choice;
+      // The measurement set starts from the body chosen; one already set stays.
+      if (patch.body_choice !== "neutral" && !account.measurement_template) {
+        account.measurement_template = patch.body_choice;
+      }
     }
     return deepClone(account);
   }
@@ -2663,6 +2684,11 @@ export class MockStore {
       order.shipping.carrier = "mock";
       order.shipping.tracking_number = number;
       order.shipping.label_url = `https://labels.apparule.invalid/${number}.pdf`;
+      order.shipping.label_format = "PDF";
+      order.shipping.tracking_url = `https://track.apparule.invalid/${number}`;
+      if (order.shipping.international) {
+        order.shipping.invoice_url = `https://labels.apparule.invalid/${number}-invoice.pdf`;
+      }
       // The carrier reweighs: a parcel packed heavier than the garment's estimate costs more.
       const estimate = defaultParcel(
         order.shipping.parcel.garment_type,
@@ -2760,6 +2786,8 @@ export class MockStore {
     const out = deepClone(order);
     if (out.shipping && out.customer.username === viewer) {
       out.shipping.label_url = null;
+      out.shipping.invoice_url = null;
+      out.shipping.label_format = null;
       delete out.shipping.label_cents;
       delete out.shipping.labelled_at;
       const f = out.shipping.ship_from;

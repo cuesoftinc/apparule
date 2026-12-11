@@ -81,6 +81,9 @@ export interface Comment {
     id: string;
     username: string;
     avatar_url: string | null;
+    /** Staff verified this author's press or buyer role (R122); omitted when false. */
+    press_verified?: boolean;
+    buyer_verified?: boolean;
   };
   /** ≤ 500 chars (api.md §5). */
   body: string;

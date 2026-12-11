@@ -283,3 +283,30 @@ func TestPlaybackFromEnv(t *testing.T) {
 		t.Fatalf("api url = %q", p.APIURL)
 	}
 }
+
+func TestReviewSignInCapsTakeTheirDefaultsWhenUnset(t *testing.T) {
+	var a Auth
+	if hour, day := a.ReviewRequestCaps(); hour != 10 || day != 30 || a.ReviewFailureLimit() != 10 {
+		t.Fatalf("defaults = %d %d %d", hour, day, a.ReviewFailureLimit())
+	}
+	a = Auth{EmailCodeReviewHour: 3, EmailCodeReviewDay: 7, ReviewSignInFailureLimit: 4}
+	if hour, day := a.ReviewRequestCaps(); hour != 3 || day != 7 || a.ReviewFailureLimit() != 4 {
+		t.Fatalf("set = %d %d %d", hour, day, a.ReviewFailureLimit())
+	}
+}
+
+func TestShippingCarriersReadEachNamedAdaptersOwnSettings(t *testing.T) {
+	t.Setenv("SHIPPING_EASYPOST_API_KEY", " EZAKkey ")
+	t.Setenv("SHIPPING_EASYPOST_WEBHOOK_SECRET", "whsec")
+	t.Setenv("SHIPPING_EASYPOST_ORIGINS", "ng, gh,,KE")
+	t.Setenv("SHIPPING_TERMINAL_API_KEY", "tk")
+	t.Setenv("SHIPPING_DHL_API_KEY", "must not be read")
+	got := shippingCarriers("EasyPost, terminal ,easypost")
+	ep := got["easypost"]
+	if ep.APIKey != "EZAKkey" || ep.WebhookSecret != "whsec" || strings.Join(ep.Origins, ",") != "NG,GH,KE" {
+		t.Fatalf("easypost: %+v", ep)
+	}
+	if got["terminal"].APIKey != "tk" || len(got["terminal"].Origins) != 0 || len(got) != 2 {
+		t.Fatalf("terminal: %+v of %d", got["terminal"], len(got))
+	}
+}

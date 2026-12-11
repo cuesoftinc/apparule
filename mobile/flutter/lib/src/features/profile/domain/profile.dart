@@ -1,8 +1,10 @@
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 export 'package:apparule/src/features/measurements/domain/measurement_template.dart'
     show MeasurementTemplate;
+export 'package:apparule/src/features/profile/domain/body_choice.dart';
 
 part 'profile.freezed.dart';
 
@@ -94,6 +96,9 @@ abstract class Profile with _$Profile {
 
     /// A-10 manual-entry field set; null → the chooser interposes.
     MeasurementTemplate? measurementTemplate,
+
+    /// The body the 3D models show (R118); Unisex until the account chooses.
+    @Default(BodyChoice.neutral) BodyChoice bodyChoice,
 
     /// Null when the API does not say how the account signs in.
     SignInMethod? signInMethod,

@@ -154,8 +154,15 @@ describe("an order from quote to delivered in the mock", () => {
     const shipped = store.setStatus(id, "amara.designs", "shipped");
     expect(shipped.tracking).toMatch(/^MK/);
     expect(store.orderFor(id, "kiki.adeyemi").shipping!.label_url).toBeNull();
+    expect(store.orderFor(id, "kiki.adeyemi").shipping!.invoice_url).toBeNull();
+    expect(store.orderFor(id, "kiki.adeyemi").shipping!.tracking_url).toContain(
+      "track.apparule.invalid",
+    );
     expect(store.orderFor(id, "amara.designs").shipping!.label_url).toContain(
       "labels",
+    );
+    expect(store.orderFor(id, "amara.designs").shipping!.invoice_url).toContain(
+      "invoice",
     );
 
     for (let i = 0; i < 3; i++) store.advanceTracking(id);

@@ -7,6 +7,7 @@ import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart'
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
+import 'package:apparule/src/features/profile/presentation/body_choice_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
@@ -80,6 +81,12 @@ void main() {
     'AgeConsentScreen iPad',
     'ipad_age_consent_screen',
     const AgeConsentScreen(platform: AppPlatform.ios),
+    signedIn: true,
+  );
+  _ipadGolden(
+    'BodyChoiceScreen iPad',
+    'ipad_body_choice_screen',
+    const BodyChoiceScreen(platform: AppPlatform.ios),
     signedIn: true,
   );
 }

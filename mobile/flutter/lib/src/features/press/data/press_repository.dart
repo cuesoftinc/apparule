@@ -42,15 +42,47 @@ abstract class PressRepository {
 
   Future<void> removeKitImage(String kitId, String imageId);
 
-  /// Uploads the picture at [path] and approves it for press use.
+  /// Uploads the picture at [path] and approves it for press use, as a photo
+  /// or as a page of the lookbook.
   Future<PressKitImage> addKitImage(
     String kitId,
     String path, {
     String caption = '',
+    PressKitImageKind kind = PressKitImageKind.photo,
   });
 
   /// Replays still held for verified press.
   Future<List<PressReplay>> replays();
+
+  /// Every file of the kit at original size, with fresh signed links. Verified
+  /// press, the kit's owner and staff only; others get a no-access error.
+  Future<KitDownloads> kitDownloads(String kitId);
+
+  /// One file of the kit with a fresh signed link.
+  Future<KitDownload> kitDownload(String kitId, String fileId);
+
+  /// A press account's public profile; a not-found error when [username]
+  /// holds no press role.
+  Future<PressProfile> publicProfile(String username);
+
+  /// Where the signed-in journalist stands on a ticketed live show. A no-access
+  /// error with reason `press_required` when the press role is off.
+  Future<PressAccess> liveAccess(String streamId);
+
+  /// The staff queue of [kind] accounts in [state] (staff only).
+  Future<List<StaffVerification>> staffQueue({
+    required VerificationKind kind,
+    VerificationStatus state = VerificationStatus.pending,
+  });
+
+  /// Staff approve or reject [username]'s [kind] account. Rejecting needs a
+  /// [note]. A 409 `verification_not_pending` when nothing is waiting.
+  Future<StaffVerification> decideVerification(
+    VerificationKind kind,
+    String username, {
+    required bool approve,
+    String note = '',
+  });
 }
 
 /// The text of a press kit as the owner saves it.

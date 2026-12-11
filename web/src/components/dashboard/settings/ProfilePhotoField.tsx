@@ -18,7 +18,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
 import type { Account } from "@/models";
 import type { AccountPatch } from "@/models/repositories/account-repo";
-import { Camera, Images, Trash2 } from "lucide-react";
+import { Camera, Images, Trash2 } from "@/components/icons";
 import { useRef, useState, type ChangeEvent, type RefObject } from "react";
 
 export interface ProfilePhotoFieldProps {

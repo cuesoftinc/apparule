@@ -3,7 +3,7 @@
 // The carrier's story of one parcel (R48): newest step current, earlier steps
 // done, and the tracking number above. Shown in the order thread and in the
 // order detail once a label exists.
-import { Truck } from "@/components/icons";
+import { ExternalLink, Truck } from "@/components/icons";
 import type { Shipment } from "@/models";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
 import { Bone } from "@/components/ui/Skeleton";
@@ -45,6 +45,20 @@ export function TrackingTimeline({
           <span className="tnum text-text">{shipment.tracking_number}</span>
         </span>
       </p>
+      {shipment.tracking_url ? (
+        <p className="px-4 pb-2 md:px-0">
+          <a
+            href={shipment.tracking_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="tracking-carrier-link"
+            className="inline-flex cursor-pointer items-center gap-1 text-caption font-semibold text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {tNow("Track on Carrier Site")}
+            <ExternalLink aria-hidden="true" className="size-3.5" />
+          </a>
+        </p>
+      ) : null}
       <ol className="px-4 md:px-0" aria-label={tNow("Tracking events")}>
         {events.map((event, i) => (
           <li key={event.key}>

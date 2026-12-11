@@ -37,6 +37,7 @@ import { formatClock, formatDay } from "./live-format";
 import { ViewerCount } from "./live-parts";
 import { LiveBadge } from "@/components/ui/StoryRing";
 import { LoadNotice, LiveLookCard, LookRail, TicketGate } from "./LiveScale";
+import { PressAccessPanel } from "./PressAccessPanel";
 import { StatePage } from "./live-page";
 import {
   REACTIONS,
@@ -561,7 +562,9 @@ export function LiveViewerScreen({ id }: { id: string }) {
         title={stream?.title ?? tNow("This show")}
         eventId={state.ticketEventId ?? null}
         back={BACK}
-      />
+      >
+        <PressAccessPanel liveId={id} onApproved={retry} />
+      </TicketGate>
     );
   }
   if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;

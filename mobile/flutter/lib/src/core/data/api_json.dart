@@ -10,6 +10,8 @@ class AccountRef {
     this.avatarUrl,
     this.isDesigner = false,
     this.verified = false,
+    this.pressVerified = false,
+    this.buyerVerified = false,
   });
 
   factory AccountRef.fromJson(Map<String, dynamic> json) => AccountRef(
@@ -19,6 +21,8 @@ class AccountRef {
     avatarUrl: json['avatar_url'] as String?,
     isDesigner: json['is_designer'] as bool? ?? false,
     verified: json['verified'] as bool? ?? false,
+    pressVerified: json['press_verified'] as bool? ?? false,
+    buyerVerified: json['buyer_verified'] as bool? ?? false,
   );
 
   /// The account in [value], or null when the field is absent.
@@ -31,6 +35,12 @@ class AccountRef {
   final String? avatarUrl;
   final bool isDesigner;
   final bool verified;
+
+  /// Holds the press role and staff verified it (`press_verified`).
+  final bool pressVerified;
+
+  /// Holds the buyer role and staff verified it (`buyer_verified`).
+  final bool buyerVerified;
 
   /// The avatar as the domain models carry it: the served URL, or empty.
   String get avatar => avatarUrl ?? '';

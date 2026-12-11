@@ -27,6 +27,26 @@ func (a Auth) IsReviewSignInEmail(email string) bool {
 	return a.ReviewSignInEnabled() && subtle.ConstantTimeCompare([]byte(email), []byte(a.ReviewSignInEmail)) == 1
 }
 
+// ReviewRequestCaps are the review address's request caps in an hour and in a day.
+func (a Auth) ReviewRequestCaps() (hour, day int) {
+	hour, day = a.EmailCodeReviewHour, a.EmailCodeReviewDay
+	if hour < 1 {
+		hour = 10
+	}
+	if day < 1 {
+		day = 30
+	}
+	return hour, day
+}
+
+// ReviewFailureLimit is how many wrong guesses at the review address in 24 hours switch the fixed code off.
+func (a Auth) ReviewFailureLimit() int {
+	if a.ReviewSignInFailureLimit < 1 {
+		return 10
+	}
+	return a.ReviewSignInFailureLimit
+}
+
 // ReviewSignInCodeMatches compares a submitted code with the fixed review code
 // in constant time; false when the feature is off.
 func (a Auth) ReviewSignInCodeMatches(code string) bool {

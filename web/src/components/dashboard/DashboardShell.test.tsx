@@ -39,6 +39,7 @@ vi.mock("@/components/ui/NavRail", () => ({
 vi.mock("./PhoneChrome", () => ({ phoneTabItems: () => [] }));
 
 import { DashboardShell } from "./DashboardShell";
+import { markBodyStepPending } from "@/lib/body-step";
 import { parentConsentAs } from "@/mocks/parent-consent-fixtures";
 
 function teen(consent: Partial<ParentConsent>): Account {
@@ -50,6 +51,32 @@ function teen(consent: Partial<ParentConsent>): Account {
 
 beforeEach(() => {
   list.mockClear();
+  window.sessionStorage.clear();
+});
+
+describe("DashboardShell body step", () => {
+  it("asks an adult who just answered the age step which body to show, before the app", () => {
+    account = baseAccount({ age_band: "18_plus" });
+    markBodyStepPending(account.id);
+    render(
+      <DashboardShell>
+        <p>the feed</p>
+      </DashboardShell>,
+    );
+    expect(screen.getByTestId("body-step")).toBeInTheDocument();
+    expect(screen.queryByText("the feed")).toBeNull();
+  });
+
+  it("goes straight to the app when the step is not owed", () => {
+    account = baseAccount({ age_band: "18_plus" });
+    render(
+      <DashboardShell>
+        <p>the feed</p>
+      </DashboardShell>,
+    );
+    expect(screen.queryByTestId("body-step")).toBeNull();
+    expect(screen.getByText("the feed")).toBeInTheDocument();
+  });
 });
 
 describe("DashboardShell hold", () => {

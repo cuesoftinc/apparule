@@ -162,19 +162,40 @@ func TestDeletingASessionKeepsTheMeshWhileAnotherSessionBuildsTheSameBody(t *tes
 	}
 }
 
-func TestTheBodyTakesTheCustomersTemplateThenTheSessionsThenNeutral(t *testing.T) {
+func TestTheBodyTakesTheAccountsChoiceThenTheCustomersTemplateThenTheSessionsThenNeutral(t *testing.T) {
 	for _, c := range []struct {
-		template, session *string
-		want              string
+		choice, template, session *string
+		want                      string
 	}{
-		{str("men"), str("women"), "men"},
-		{str("women"), nil, "women"},
-		{nil, str("men"), "men"},
-		{nil, nil, "neutral"},
-		{str("other"), nil, "neutral"},
+		{str("women"), str("men"), str("men"), "women"},
+		{str("men"), str("women"), nil, "men"},
+		{str("neutral"), str("women"), str("women"), "neutral"},
+		{str("other"), str("men"), nil, "men"},
+		{nil, str("men"), str("women"), "men"},
+		{nil, str("women"), nil, "women"},
+		{nil, nil, str("men"), "men"},
+		{nil, nil, nil, "neutral"},
+		{nil, str("other"), nil, "neutral"},
 	} {
-		if got := bodySexOf(c.template, c.session); got != c.want {
-			t.Errorf("template %v session %v: got %s want %s", c.template, c.session, got, c.want)
+		if got := bodySexOf(c.choice, c.template, c.session); got != c.want {
+			t.Errorf("choice %v template %v session %v: got %s want %s", c.choice, c.template, c.session, got, c.want)
+		}
+	}
+}
+
+func TestTheWearerFollowsAWomanOrManChoiceAndElseTheSessionsTemplate(t *testing.T) {
+	for _, c := range []struct {
+		choice, session *string
+		want            string
+	}{
+		{str("men"), str("women"), "male"},
+		{str("women"), str("men"), "female"},
+		{str("neutral"), str("men"), "male"},
+		{nil, str("men"), "male"},
+		{nil, nil, "female"},
+	} {
+		if got := wearerFromTemplate(wearerTemplateOf(c.choice, c.session)); got != c.want {
+			t.Errorf("choice %v session %v: got %s want %s", c.choice, c.session, got, c.want)
 		}
 	}
 }
@@ -187,7 +208,7 @@ func TestAMansChestIsFittedAsAMansBodyNotAWomans(t *testing.T) {
 	if !ok {
 		t.Fatal("no body")
 	}
-	sex := bodySexOf(str("men"), sess.Template)
+	sex := bodySexOf(nil, str("men"), sess.Template)
 	if _, err := s.bodyURL(context.Background(), ada, "k", 180, g, sex, bodyLookOf(sex, repository.BodyLookRow{})); err != nil {
 		t.Fatal(err)
 	}

@@ -29,10 +29,7 @@ import 'package:material_ui/material_ui.dart';
 /// square file's path, or null when the person cancels. A provider so a test
 /// can stand in for the full-screen step.
 typedef AvatarCropFlow =
-    Future<String?> Function(
-      BuildContext context,
-      ImageProvider<Object> image,
-    );
+    Future<String?> Function(BuildContext context, ImageProvider<Object> image);
 
 final Provider<AvatarCropFlow> avatarCropFlowProvider =
     Provider<AvatarCropFlow>(
@@ -72,11 +69,7 @@ typedef AvatarPhotoSheetFlow =
     });
 
 final Provider<AvatarPhotoSheetFlow> avatarPhotoSheetFlowProvider =
-    Provider<AvatarPhotoSheetFlow>(
-      (ref) =>
-          (context, {required hasPhoto}) =>
-              showAvatarPhotoSheet(context, hasPhoto: hasPhoto),
-    );
+    Provider<AvatarPhotoSheetFlow>((ref) => showAvatarPhotoSheet);
 
 /// The padding the Change Photo sheet gives its rows.
 const EdgeInsets avatarPhotoSheetPadding = EdgeInsets.symmetric(

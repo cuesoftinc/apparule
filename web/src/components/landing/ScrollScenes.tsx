@@ -1,3 +1,4 @@
+// ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 "use client";
 
 import { useEffect, useRef, useState } from "react";

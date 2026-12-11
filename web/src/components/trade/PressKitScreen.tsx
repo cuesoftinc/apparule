@@ -4,7 +4,7 @@
 // biography, the approved pictures and the contacts. Its owner edits it and
 // decides whether it shows; a reader sees the contacts only as verified press.
 import { useRouter } from "next/navigation";
-import { UserRound } from "@/components/icons";
+import { Download, UserRound } from "@/components/icons";
 import { KitForm } from "@/components/dashboard/settings/PressKitPane";
 import {
   PaneError,
@@ -12,13 +12,81 @@ import {
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
+import { Banner } from "@/components/ui/Banner";
+import { Button } from "@/components/ui/Button";
+import { useKitDownloads } from "@/controllers/use-kit-downloads";
+import { useRoles } from "@/controllers/use-roles";
 import { usePressKit, type PressKitTarget } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressKit } from "@/models/entities/trade";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 
+type Picture = PressKit["images"][number];
+
+function Gallery({
+  title,
+  empty,
+  pictures,
+  testId,
+  downloads,
+  downloadable,
+}: {
+  title: string;
+  empty: string;
+  pictures: Picture[];
+  testId: string;
+  downloads: ReturnType<typeof useKitDownloads>;
+  downloadable: boolean;
+}) {
+  const t = useT();
+  return (
+    <section className="flex flex-col gap-3" data-testid={testId}>
+      <h2 className="font-sans text-body font-semibold text-text">{title}</h2>
+      {pictures.length === 0 ? (
+        <p className="text-body text-text-2">{empty}</p>
+      ) : (
+        <ul className={`${PICTURE_GRID} grid-cols-3 md:grid-cols-4`}>
+          {pictures.map((image) => (
+            <li key={image.id} className="flex flex-col gap-2">
+              <GridTile src={image.url ?? ""} alt={image.caption} />
+              {downloadable ? (
+                <Button
+                  kind="secondary"
+                  size="sm"
+                  aria-label={t("Download {name}", {
+                    name: image.caption || t("pressKitImage"),
+                  })}
+                  loading={downloads.busy === image.id}
+                  onClick={() => void downloads.one(image.id)}
+                >
+                  {t("Download")}
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Press accounts that staff have not verified yet are told why nothing downloads. */
+function DownloadsHint() {
+  const t = useT();
+  const roles = useRoles();
+  if (!roles.isPress) return null;
+  return (
+    <p className="text-micro text-text-2" data-testid="kit-downloads-locked">
+      {t("Downloads open once staff verify your press account")}
+    </p>
+  );
+}
+
 function KitReader({ kit }: { kit: PressKit }) {
   const t = useT();
+  const downloads = useKitDownloads(kit.id);
+  const lookbook = kit.lookbook ?? [];
+  const downloadable = kit.downloadable === true;
   const contact = kit.contact;
   return (
     <div
@@ -26,20 +94,41 @@ function KitReader({ kit }: { kit: PressKit }) {
       data-testid="kit-reader"
     >
       <p className="whitespace-pre-line text-body text-text">{kit.bio}</p>
-      <h2 className="font-sans text-body font-semibold text-text">
-        {t("pressKitImages")}
-      </h2>
-      {kit.images.length === 0 ? (
-        <p className="text-body text-text-2">{t("pressKitImagesEmpty")}</p>
-      ) : (
-        <ul className={`${PICTURE_GRID} grid-cols-3 md:grid-cols-4`}>
-          {kit.images.map((image) => (
-            <li key={image.id}>
-              <GridTile src={image.url ?? ""} alt={image.caption} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {downloads.failed ? (
+        <Banner tone="warn">{t("Couldn’t download — try again.")}</Banner>
+      ) : null}
+      {downloadable && kit.images.length + lookbook.length > 0 ? (
+        <div>
+          <Button
+            kind="secondary"
+            loading={downloads.busy === "all"}
+            onClick={() => void downloads.all()}
+          >
+            <Download size={16} aria-hidden />
+            {t("Download All")}
+          </Button>
+        </div>
+      ) : kit.images.length + lookbook.length > 0 ? (
+        <DownloadsHint />
+      ) : null}
+      <Gallery
+        title={t("pressKitImages")}
+        empty={t("pressKitImagesEmpty")}
+        pictures={kit.images}
+        testId="kit-images"
+        downloads={downloads}
+        downloadable={downloadable}
+      />
+      {lookbook.length > 0 ? (
+        <Gallery
+          title={t("Lookbook")}
+          empty={t("No lookbook pages yet")}
+          pictures={lookbook}
+          testId="kit-lookbook"
+          downloads={downloads}
+          downloadable={downloadable}
+        />
+      ) : null}
       {contact ? (
         <div className="flex flex-col" data-testid="kit-contact">
           <SettingsRow

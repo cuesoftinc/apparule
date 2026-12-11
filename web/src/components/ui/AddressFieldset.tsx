@@ -67,6 +67,8 @@ export interface AddressFieldsetProps {
   recipientLabel?: string;
   /** The note under a delivery address. */
   note?: string;
+  /** A pickup address also takes the contact email, company and tax ID the customs forms print. */
+  carrierDetails?: boolean;
   disabled?: boolean;
   className?: string;
 }
@@ -80,6 +82,7 @@ export function AddressFieldset({
   note = N_(
     "Saved with this order — address changes never affect placed orders",
   ),
+  carrierDetails,
   disabled,
   className,
 }: AddressFieldsetProps) {
@@ -205,6 +208,39 @@ export function AddressFieldset({
               error={errors.phone}
             />
           </FormRow>
+          {carrierDetails ? (
+            <>
+              <FormRow label={tNow("Email")} htmlFor={fieldId("email")}>
+                <Input
+                  id={fieldId("email")}
+                  type="email"
+                  value={value.email ?? ""}
+                  onChange={(e) => set({ email: e.target.value })}
+                  placeholder={t("you@example.com")}
+                  autoComplete="email"
+                  error={errors.email}
+                />
+              </FormRow>
+              <FormRow label={tNow("Company")} htmlFor={fieldId("company")}>
+                <Input
+                  id={fieldId("company")}
+                  value={value.company ?? ""}
+                  onChange={(e) => set({ company: e.target.value })}
+                  placeholder={t("Optional")}
+                  error={errors.company}
+                />
+              </FormRow>
+              <FormRow label={tNow("Tax ID")} htmlFor={fieldId("tax-id")}>
+                <Input
+                  id={fieldId("tax-id")}
+                  value={value.tax_id ?? ""}
+                  onChange={(e) => set({ tax_id: e.target.value })}
+                  placeholder={t("Optional")}
+                  error={errors.tax_id}
+                />
+              </FormRow>
+            </>
+          ) : null}
           <p className="text-caption text-text-2">{note}</p>
         </>
       ) : (

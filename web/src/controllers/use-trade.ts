@@ -8,6 +8,7 @@ import type {
   BuyerProfile,
   BuyerWrite,
   Inquiry,
+  KitFileKind,
   PressKit,
   PressKitWrite,
   PressProfile,
@@ -277,12 +278,16 @@ export function usePressKit(target: PressKitTarget = { kind: "me" }) {
       if (saved) reload();
       return saved !== null;
     },
-    addImage: async (file: File, caption: string) => {
+    addImage: async (
+      file: File,
+      caption: string,
+      kind: KitFileKind = "photo",
+    ) => {
       if (!kit?.id) return false;
       const kitId = kit.id;
       const done = await saver.run(async () => {
         const media = await pressRepo.uploadPicture(file);
-        return pressRepo.addKitImage(kitId, media.id, caption);
+        return pressRepo.addKitImage(kitId, media.id, caption, kind);
       });
       if (done) reload();
       return done !== null;
@@ -314,6 +319,37 @@ export function useCollection(username: string) {
     start: (subject: string, message: string) =>
       saver.run(() => wholesaleRepo.start(username, { subject, message })),
   };
+}
+
+/** Where the signed-in press account stands for a ticketed live stream, and the request for access. */
+export function usePressAccess(liveId: string) {
+  const { state, reload } = useLoad(
+    () => pressRepo.liveAccess(liveId),
+    `press-access-${liveId}`,
+  );
+  const saver = useSaver();
+  return {
+    state,
+    reload,
+    busy: saver.busy,
+    failure: saver.failure,
+    request: async (eventId: string, note: string) => {
+      const done = await saver.run(() =>
+        pressRepo.requestAccreditation(eventId, note),
+      );
+      if (done) reload();
+      return done !== null;
+    },
+  };
+}
+
+/** An outlet's public press page (GET /press/{username}). */
+export function usePressPublicProfile(username: string) {
+  const { state, reload } = useLoad(
+    () => pressRepo.publicProfile(username),
+    `press-public-${username}`,
+  );
+  return { state, reload };
 }
 
 /** Replays held for verified press. */

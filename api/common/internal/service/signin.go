@@ -215,7 +215,7 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 // someone else neither ends a code already sent nor lets them guess it.
 //
 // The review address (REVIEW_SIGNIN_EMAIL) goes through the same checks, limits
-// and write, but what it stores is a code nobody holds, nothing is sent, and the
+// (its per-address and per-requester caps are higher: ReviewRequestCaps) and write, but what it stores is a code nobody holds, nothing is sent, and the
 // answer waits as long as a send takes, so neither the answer nor its timing
 // tells it from another address.
 func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sourceHash string) error {
@@ -250,6 +250,11 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		PerEmailHour: a.EmailCodePerEmailHour, PerEmailDay: a.EmailCodePerEmailDay, PerRequesterHour: a.EmailCodePerRequesterHour,
 		PerRequesterDay: a.EmailCodePerRequesterDay,
 		PerSourceHour:   a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
+	}
+	if review {
+		// The review address has its own, higher caps; the resend gap and every other limit are the ordinary ones.
+		hour, day := a.ReviewRequestCaps()
+		limits.PerEmailHour, limits.PerEmailDay, limits.PerRequesterHour, limits.PerRequesterDay = hour, day, hour, day
 	}
 	now := s.Now()
 	var refused error
@@ -338,7 +343,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	}
 	fixed := a.ReviewSignInCodeMatches(code)
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
-	good, viaReview := false, false
+	good, viaReview, locked := false, false, false
 	var reviewID, refusal string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		now := s.Now()
@@ -348,6 +353,15 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 		failures, err := repository.CountEmailFailures(ctx, tx, email, bindingHash, now.Add(-24*time.Hour))
 		if err != nil {
 			return err
+		}
+		if review {
+			// Failed verifies at the address over every binding in a day switch the fixed code off, so a guesser who opens
+			// bindings one after another still has only so many tries; a right guess is then answered as a wrong one.
+			wrong, err := repository.CountReviewFailures(ctx, tx, email, now.Add(-24*time.Hour))
+			if err != nil {
+				return err
+			}
+			locked = wrong >= a.ReviewFailureLimit()
 		}
 		live, err := repository.LockLiveEmailCodes(ctx, tx, email, bindingHash, now, a.EmailCodeMaxAttempts, failures >= a.EmailCodeDailyFailures)
 		if err != nil {
@@ -360,7 +374,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 					return repository.ConsumeEmailCodes(ctx, tx, email, now)
 				}
 			}
-			if review && fixed && len(live) > 0 {
+			if review && fixed && len(live) > 0 && !locked {
 				if reviewID, refusal, err = repository.ReviewAccountAt(ctx, tx, email); err != nil {
 					return err
 				}
@@ -368,6 +382,14 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 					good, viaReview = true, true
 					return repository.ConsumeEmailCodes(ctx, tx, email, now)
 				}
+			}
+		}
+		if review && len(live) > 0 && auth.IsCodeShape(code) {
+			// One append-only row per guess that spent an attempt on a live code of the caller's own binding (the bound
+			// RecordEmailCodeFailure uses), so asking for fresh codes never resets the count and verifies with no live
+			// code, which anyone can post, never count.
+			if err := repository.RecordReviewFailure(ctx, tx, email, now); err != nil {
+				return err
 			}
 		}
 		return repository.RecordEmailCodeFailure(ctx, tx, live) // commits the guess
@@ -378,6 +400,10 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	case review && refusal != "":
 		auditReview(ctx, slog.LevelError, EventReviewRefused, "review sign-in refused: the account at the review address is not the review account",
 			"reason", refusal, "account", reviewID)
+		return "", auth.ErrEmailCodeInvalid
+	case review && locked && fixed:
+		auditReview(ctx, slog.LevelWarn, EventReviewLockedOut, "review sign-in: the fixed code is off for 24 hours after repeated wrong codes",
+			"limit", a.ReviewFailureLimit())
 		return "", auth.ErrEmailCodeInvalid
 	case review && !good:
 		why := ReviewFailedWrongCode

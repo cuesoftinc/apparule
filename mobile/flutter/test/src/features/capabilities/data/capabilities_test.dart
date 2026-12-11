@@ -96,7 +96,11 @@ void main() {
       });
       expect(
         capabilities,
-        const Capabilities(tryOnRender: false, bodyViews: false),
+        const Capabilities(
+          tryOnRender: false,
+          bodyViews: false,
+          pressBuyers: false,
+        ),
       );
     });
 
@@ -153,7 +157,29 @@ void main() {
         'buy_promotion',
         'try_on_render',
         'body_views',
+        'press_buyers',
       ]);
+    });
+
+    test('press and buyer accounts are on only where the server says true', () {
+      // A server that predates them has no such routes: a missing key is off.
+      for (final body in <Map<String, dynamic>>[
+        const <String, dynamic>{},
+        const <String, dynamic>{'press_buyers': false},
+        const <String, dynamic>{'press_buyers': 'yes'},
+        const <String, dynamic>{'press_buyers': null},
+      ]) {
+        final capabilities = Capabilities.fromJson(body);
+        expect(capabilities.pressBuyers, isFalse, reason: '$body');
+        expect(capabilities.has(Capability.pressBuyers), isFalse);
+        expect(capabilities.live, isTrue, reason: '$body');
+      }
+      final served = Capabilities.fromJson(const <String, dynamic>{
+        'press_buyers': true,
+      });
+      expect(served.has(Capability.pressBuyers), isTrue);
+      expect(Capabilities.fromJson(served.toJson()), served);
+      expect(Capabilities.all.pressBuyers, isTrue);
     });
   });
 

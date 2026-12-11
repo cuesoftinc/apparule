@@ -209,7 +209,14 @@ export function ShippingSection({
                       {rate.service}
                     </span>
                     <span className="text-caption text-text-2">
-                      {rate.eta_min_days}–{rate.eta_max_days} {tNow("days ·")}{" "}
+                      {rate.eta_max_days > 0 ? (
+                        <>
+                          {rate.eta_min_days === rate.eta_max_days
+                            ? rate.eta_max_days
+                            : `${rate.eta_min_days}–${rate.eta_max_days}`}{" "}
+                          {tNow("days ·")}{" "}
+                        </>
+                      ) : null}
                       {rate.carrier}
                     </span>
                     <span className="text-caption text-text-2">
