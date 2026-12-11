@@ -519,17 +519,17 @@ func (s *Services) DecideParentConsent(ctx context.Context, viewer *Principal, t
 			}
 			for _, h := range held {
 				if err := notify(ctx, tx, note{To: req.AccountID, Kind: kindShareRequest, PayloadRef: h.DesignerUsername, RefKind: "account",
-					Text: h.DesignerUsername + " asked to see your measurements"}); err != nil {
+					Msg: say("n.share_request", "user", h.DesignerUsername)}); err != nil {
 					return err
 				}
 			}
 		}
-		text := "Your parent or guardian approved your account. You can now post, message, measure and order."
+		text := say("n.parent_approved")
 		if decision == repository.ParentConsentDeclined {
-			text = "Your parent or guardian declined your account. You can ask them again from Parent Approval."
+			text = say("n.parent_declined")
 		}
 		if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_" + decision, PayloadRef: req.Username,
-			RefKind: "account", Text: text}); err != nil {
+			RefKind: "account", Msg: text}); err != nil {
 			return err
 		}
 		req.Decision, req.DecidedAt = &decision, &now
@@ -564,7 +564,7 @@ func (s *Services) withdrawParentConsent(ctx context.Context, viewer *Principal,
 			return err
 		}
 		if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_declined", PayloadRef: req.Username, RefKind: "account",
-			Text: "Your parent or guardian withdrew their approval. You can ask them again from Parent Approval."}); err != nil {
+			Msg: say("n.parent_withdrew")}); err != nil {
 			return err
 		}
 		declined := repository.ParentConsentDeclined
@@ -638,7 +638,7 @@ func (s *Services) ParentConsentSweep(ctx context.Context) error {
 				return err
 			}
 			if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_expired", PayloadRef: req.Username, RefKind: "account",
-				Text: "The link we emailed your parent or guardian expired. Send a new one from Parent Approval."}); err != nil {
+				Msg: say("n.parent_expired")}); err != nil {
 				return err
 			}
 			expired++

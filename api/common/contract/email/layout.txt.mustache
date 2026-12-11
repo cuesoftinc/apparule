@@ -17,6 +17,6 @@
 {{brand.line}}
 {{#reason}}{{.}}
 {{/reason}}{{#brand.addresses}}{{.}}
-{{/brand.addresses}}Privacy: {{brand.privacy}}
-Terms: {{brand.terms}}
-Questions? Write to {{brand.mailbox}}.
+{{/brand.addresses}}{{footer.privacy}}{{^footer.privacy}}Privacy{{/footer.privacy}}: {{brand.privacy}}
+{{footer.terms}}{{^footer.terms}}Terms{{/footer.terms}}: {{brand.terms}}
+{{footer.questions}}{{^footer.questions}}Questions? Write to{{/footer.questions}} {{brand.mailbox}}.

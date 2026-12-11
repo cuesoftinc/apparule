@@ -127,7 +127,7 @@ func (s *Services) bookModel(ctx context.Context, p *Principal, username string,
 		if err != nil {
 			return err
 		}
-		if err := notify(ctx, tx, bookingNote(m.AccountID, "booking_request", actor.Username+" asked to book you for "+in.StartsOn, actor)); err != nil {
+		if err := notify(ctx, tx, bookingNote(m.AccountID, "booking_request", say("n.booking_request", "user", actor.Username, "date", in.StartsOn), actor)); err != nil {
 			return err
 		}
 		b, err := repository.BookingByID(ctx, tx, id, false)
@@ -144,8 +144,8 @@ func (s *Services) bookModel(ctx context.Context, p *Principal, username string,
 }
 
 // bookingNote is a booking notice: the other party's account is the reference.
-func bookingNote(to, kind, text string, actor *model.Actor) note {
-	return note{To: to, Kind: kind, PayloadRef: actor.AccountID, RefKind: "account", Text: text, Actor: actor}
+func bookingNote(to, kind string, text func(string) string, actor *model.Actor) note {
+	return note{To: to, Kind: kind, PayloadRef: actor.AccountID, RefKind: "account", Msg: text, Actor: actor}
 }
 
 func (s *Services) bookingOut(ctx context.Context, b *model.Booking) *model.Booking {
@@ -232,7 +232,7 @@ func (s *Services) RespondBooking(ctx context.Context, p *Principal, id, action 
 		if err != nil {
 			return err
 		}
-		if err := notify(ctx, tx, bookingNote(other, "booking_update", actor.Username+" "+state+" the booking for "+b.StartsOn, actor)); err != nil {
+		if err := notify(ctx, tx, bookingNote(other, "booking_update", say("n.booking_"+state, "user", actor.Username, "date", b.StartsOn), actor)); err != nil {
 			return err
 		}
 		fresh, err := repository.BookingByID(ctx, tx, b.ID, false)

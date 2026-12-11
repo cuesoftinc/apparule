@@ -1,11 +1,11 @@
 package mail
 
 import (
-	"fmt"
 	"log/slog"
 	"strings"
 
 	"github.com/cuesoftinc/apparule/api/common/contract/email"
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 )
 
 // Designed draws slots through the Apparule email layout into a message: the HTML part and its plain-text twin.
@@ -23,45 +23,67 @@ func Designed(to, subject string, s email.Slots) Message {
 	return Message{To: to, Subject: subject, Text: text, HTML: html}
 }
 
-func minutesText(n int) string {
-	if n == 1 {
-		return "1 minute"
+// minutesText is a count of minutes in lang: "1 minute", "10 minutes".
+func minutesText(lang string, n int) string { return i18n.TN(lang, "mail.minutes", n) }
+
+// chrome is what the layout draws around any email's words: its language, direction and footer labels.
+func chrome(lang string, s email.Slots) email.Slots {
+	lang = i18n.Of(lang)
+	if lang == i18n.Default {
+		return s
 	}
-	return fmt.Sprintf("%d minutes", n)
+	s.Lang, s.Dir = lang, i18n.Dir(lang)
+	s.Footer = &email.Footer{
+		Privacy:   i18n.T(lang, "mail.footer.privacy"),
+		Terms:     i18n.T(lang, "mail.footer.terms"),
+		Questions: i18n.T(lang, "mail.footer.questions"),
+	}
+	return s
 }
 
 // SignInCodeSlots is the sign-in code email. The code is only in the box and the text twin: never in the subject or the preheader.
 func SignInCodeSlots(code string, minutes int) email.Slots {
-	return email.Slots{
-		Title:      "Your sign-in code",
-		Preheader:  "Use the code inside to sign in. It expires in " + minutesText(minutes) + ".",
-		Eyebrow:    "Sign-In Code",
-		Headline:   "Your sign-in code",
-		Paragraphs: []string{"Use this code to sign in to Apparule. It works once."},
-		Code:       &email.Code{Value: code, Caption: "Expires in " + minutesText(minutes)},
-		Notes:      []string{"If you did not ask for this code, you can ignore this email."},
-		Reason:     "You get this email because someone asked to sign in to Apparule with this address.",
-	}
+	return SignInCodeSlotsIn(i18n.Default, code, minutes)
 }
 
-// SignInCode is the message that carries a sign-in code.
-func SignInCode(to, code string, minutes int) Message {
-	return Designed(to, "Your Apparule sign-in code", SignInCodeSlots(code, minutes))
+// SignInCodeSlotsIn is SignInCodeSlots in lang.
+func SignInCodeSlotsIn(lang, code string, minutes int) email.Slots {
+	mins := minutesText(lang, minutes)
+	return chrome(lang, email.Slots{
+		Title:      i18n.T(lang, "mail.sign_in.title"),
+		Preheader:  i18n.T(lang, "mail.sign_in.preheader", "minutes", mins),
+		Eyebrow:    i18n.T(lang, "mail.sign_in.eyebrow"),
+		Headline:   i18n.T(lang, "mail.sign_in.title"),
+		Paragraphs: []string{i18n.T(lang, "mail.sign_in.body")},
+		Code:       &email.Code{Value: code, Caption: i18n.T(lang, "mail.sign_in.caption", "minutes", mins)},
+		Notes:      []string{i18n.T(lang, "mail.sign_in.note")},
+		Reason:     i18n.T(lang, "mail.sign_in.reason"),
+	})
+}
+
+// SignInCode is the message that carries a sign-in code, written in lang (English when it is none of the five).
+func SignInCode(to, lang, code string, minutes int) Message {
+	return Designed(to, i18n.T(lang, "mail.sign_in.subject"), SignInCodeSlotsIn(lang, code, minutes))
 }
 
 // DeletionCancelledSlots is the notice that signing in cancelled a pending account deletion.
 func DeletionCancelledSlots(notice string) email.Slots {
-	return email.Slots{
-		Title:      "Your account deletion was cancelled",
-		Preheader:  "You signed in, so your Apparule account stays open.",
-		Eyebrow:    "Account Update",
-		Headline:   "Your account deletion was cancelled",
-		Paragraphs: []string{notice, "If this was not you, secure the account you sign in with."},
-		Reason:     "You get this email because you signed in to an account that was waiting to be deleted.",
-	}
+	return DeletionCancelledSlotsIn(i18n.Default, notice)
 }
 
-// DeletionCancelled is the message that tells an account its deletion was cancelled.
-func DeletionCancelled(to, notice string) Message {
-	return Designed(to, "Your Apparule account deletion was cancelled", DeletionCancelledSlots(notice))
+// DeletionCancelledSlotsIn is DeletionCancelledSlots in lang.
+func DeletionCancelledSlotsIn(lang, notice string) email.Slots {
+	return chrome(lang, email.Slots{
+		Title:      i18n.T(lang, "mail.deleted.title"),
+		Preheader:  i18n.T(lang, "mail.deleted.preheader"),
+		Eyebrow:    i18n.T(lang, "mail.deleted.eyebrow"),
+		Headline:   i18n.T(lang, "mail.deleted.title"),
+		Paragraphs: []string{notice, i18n.T(lang, "mail.deleted.secure")},
+		Reason:     i18n.T(lang, "mail.deleted.reason"),
+	})
+}
+
+// DeletionCancelled is the message that tells an account its deletion was cancelled, written in lang.
+func DeletionCancelled(to, lang, notice string) Message {
+	return Designed(to, i18n.T(lang, "mail.deleted.subject"), DeletionCancelledSlotsIn(lang, notice))
 }

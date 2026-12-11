@@ -173,12 +173,12 @@ func (s *Services) sendStoryReply(ctx context.Context, tx pgx.Tx, p *Principal, 
 	}
 	msg.Sender = sender
 	if recipientActive {
-		text := p.Username + " replied to your story"
+		text := say("n.story_reply", "user", p.Username)
 		if body == nil {
-			text = p.Username + " reacted to your story"
+			text = say("n.story_reaction", "user", p.Username)
 		}
 		if err := notify(ctx, tx, note{To: recipientID, Kind: "story_reply", PayloadRef: p.Username, RefKind: "account",
-			Text: text, Actor: s.actor(ctx, tx, p)}); err != nil {
+			Msg: text, Actor: s.actor(ctx, tx, p)}); err != nil {
 			return nil, err
 		}
 	}

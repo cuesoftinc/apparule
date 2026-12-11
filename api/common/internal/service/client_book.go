@@ -450,7 +450,7 @@ func (s *Services) RequestShare(ctx context.Context, p *Principal, clientID, use
 			return nil
 		}
 		return notify(ctx, tx, note{To: target, Kind: kindShareRequest, PayloadRef: p.Username, RefKind: "account",
-			Text: p.Username + " asked to see your measurements", Actor: s.actor(ctx, tx, p)})
+			Msg: say("n.share_request", "user", p.Username), Actor: s.actor(ctx, tx, p)})
 	})
 	if err != nil {
 		return nil, err
@@ -481,7 +481,7 @@ func (s *Services) StopShare(ctx context.Context, p *Principal, clientID string)
 			return nil
 		}
 		return notify(ctx, tx, note{To: sh.ClientAccount, Kind: kindShareRevoked, PayloadRef: p.Username, RefKind: "account",
-			Text: p.Username + " stopped reading your measurements", Actor: s.actor(ctx, tx, p)})
+			Msg: say("n.share_revoked", "user", p.Username), Actor: s.actor(ctx, tx, p)})
 	})
 	if err != nil {
 		return nil, err

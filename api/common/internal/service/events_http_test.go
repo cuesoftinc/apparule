@@ -466,6 +466,13 @@ func TestEventCancellationNotifiesRsvpsOnce(t *testing.T) {
 	if got := e.notes(t, quiet, "event_reminder"); len(got) != 0 {
 		t.Fatalf("someone without an RSVP was told: %v", got)
 	}
+	// The row carries the event and its day, so a client lays it out without reading the sentence.
+	if got := e.text(t, `SELECT params->>'event' || '|' || (params->>'when') FROM notification WHERE account_id = $1 AND kind = 'event_reminder'`, a.AccountID); got != "Bridal Night|today" {
+		t.Fatalf("cancel params: %q", got)
+	}
+	if page := e.call(t, a, "GET", "/notifications", nil).json(t); page["items"].([]any)[0].(map[string]any)["params"].(map[string]any)["event"] != "Bridal Night" {
+		t.Fatalf("the list does not carry params: %v", page)
+	}
 	for _, m := range e.outbox(t, kafka.EventNotificationsCreated) {
 		if ref, _ := m["ref"].(map[string]any); ref["kind"] != "event" || ref["id"] != id {
 			t.Fatalf("notification ref: %v", m)
@@ -683,6 +690,13 @@ func TestEventRemindersAreOncePerPersonAndMoment(t *testing.T) {
 		if got := e.notes(t, p, "event_reminder"); len(got) != 1 || got[0] != "Aso Oke Runway "+phrase {
 			t.Fatalf("24 hour reminder: %v", got)
 		}
+	}
+	wantWhen := "today"
+	if phrase == "starts tomorrow" {
+		wantWhen = "tomorrow"
+	}
+	if got := e.text(t, `SELECT params->>'event' || '|' || (params->>'when') FROM notification WHERE account_id = $1 AND kind = 'event_reminder'`, a.AccountID); got != "Aso Oke Runway|"+wantWhen {
+		t.Fatalf("24 hour reminder params: %q, want %q", got, wantWhen)
 	}
 	for name, p := range map[string]*service.Principal{"a person who turned reminders off": away, "a blocked person": blocked} {
 		if got := e.notes(t, p, "event_reminder"); len(got) != 0 {

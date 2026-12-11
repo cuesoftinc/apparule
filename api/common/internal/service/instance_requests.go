@@ -114,22 +114,22 @@ func allowedInstanceMove(from, to string) bool {
 }
 
 // instanceNoticeText is the line the requester reads for a status.
-func instanceNoticeText(status, address, why string) string {
+func instanceNoticeText(status, address, why string) func(string) string {
 	switch status {
 	case "provisioning":
-		return "Your cloud instance is being set up"
+		return say("n.instance_provisioning")
 	case "active":
-		return "Your cloud instance is ready at " + address
+		return say("n.instance_active", "address", address)
 	case "rejected":
-		return "Your cloud instance request was not approved: " + why
+		return say("n.instance_rejected", "why", why)
 	case "cancelled":
-		return "Your cloud instance request was cancelled"
+		return say("n.instance_cancelled")
 	default:
-		return "Your cloud instance was shut down"
+		return say("n.instance_shutdown")
 	}
 }
 
 func instanceNote(to, id, status, address, why string) note {
 	return note{To: to, Kind: kindInstanceRequest, PayloadRef: id, RefKind: "instance_request",
-		Text: instanceNoticeText(status, address, why), Email: true}
+		Msg: instanceNoticeText(status, address, why), Email: true}
 }

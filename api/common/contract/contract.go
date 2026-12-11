@@ -15,3 +15,9 @@ var Schemas embed.FS
 //
 //go:embed currency/currencies.json currency/golden.json
 var Currency embed.FS
+
+// Messages is the server's text catalog in the five interface languages: the notification, push and email texts every
+// service writes in the recipient's language. api/commerce reads the same file (notify/i18n.py).
+//
+//go:embed i18n/messages.json
+var Messages embed.FS

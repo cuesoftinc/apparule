@@ -406,7 +406,7 @@ func (s *Services) applyConnectState(ctx context.Context, stripeAccountID, state
 			return err
 		}
 		if err := notify(ctx, tx, note{To: designerAccount, Kind: kindPayoutsActive, PayloadRef: designerAccount, RefKind: "account",
-			Text: "Payouts are on. Your earnings will now be paid to your Stripe account.", Email: true}); err != nil {
+			Msg: say("n.payouts_on"), Email: true}); err != nil {
 			return err
 		}
 		d, err := repository.DesignerByAccount(ctx, tx, designerAccount)

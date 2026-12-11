@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -42,7 +41,7 @@ func (s *Services) ExpireQuote(ctx context.Context, tx pgx.Tx, id string) error 
 	if err := s.move(ctx, tx, o, "cancelled", "system", repository.OrderChange{}); err != nil {
 		return err
 	}
-	text := fmt.Sprintf("The quote on order #%s expired", o.OrderNumber)
+	text := say("n.quote_expired", "order", o.OrderNumber)
 	if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change", text, nil); err != nil {
 		return err
 	}
@@ -60,14 +59,14 @@ func (s *Services) EscrowTimeout(ctx context.Context, tx pgx.Tx, id string) erro
 		return err
 	}
 	if err := s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
-		fmt.Sprintf("Order #%s was refunded: work didn't start within 14 days", o.OrderNumber), nil); err != nil {
+		say("n.order_escrow_refunded", "order", o.OrderNumber), nil); err != nil {
 		return err
 	}
 	if err := s.recordStrike(ctx, tx, o); err != nil {
 		return err
 	}
 	return s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change",
-		fmt.Sprintf("Order #%s is being refunded", o.OrderNumber), nil)
+		say("n.order_refunding", "order", o.OrderNumber), nil)
 }
 
 // recordStrike counts the refund against the designer (flows/designer.md §3);
@@ -82,7 +81,7 @@ func (s *Services) recordStrike(ctx context.Context, tx pgx.Tx, o *repository.Or
 		return err
 	}
 	return s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
-		"Your posts are paused: three orders were refunded for not starting in 90 days. Support will review your profile", nil)
+		say("n.designer_paused"), nil)
 }
 
 // ClearDesignerPause is staff lifting a designer's pause and clearing the
@@ -141,19 +140,19 @@ func (s *Services) Remind(ctx context.Context, tx pgx.Tx, id, kind string) error
 		return err
 	}
 	to, noteKind := o.CustomerAccountID, "status_change"
-	text := fmt.Sprintf("Did order #%s arrive? Confirm delivery, or it confirms automatically", o.OrderNumber)
+	text := say("n.reminder_arrival", "order", o.OrderNumber)
 	switch kind {
 	case "quote_reminder":
-		text = fmt.Sprintf("Your quote for order #%s expires in 2 days", o.OrderNumber)
+		text = say("n.reminder_quote", "order", o.OrderNumber)
 		noteKind = "quote"
 	case "due_reminder", "due_reminder_7":
 		if o.Status != "paid" && o.Status != "in_progress" {
 			return nil // shipped or closed since the lookup
 		}
 		to = o.DesignerAccountID
-		text = fmt.Sprintf("Order #%s is past its due date. Ship it, or tell the customer when it will be ready", o.OrderNumber)
+		text = say("n.reminder_due", "order", o.OrderNumber)
 		if kind == "due_reminder_7" {
-			text = fmt.Sprintf("Order #%s is a week past its due date. In 7 more days the customer can ask for a refund", o.OrderNumber)
+			text = say("n.reminder_due_week", "order", o.OrderNumber)
 		}
 	}
 	if _, _, err := repository.AddOrderEvent(ctx, tx, id, kind, "system"); err != nil {
@@ -176,11 +175,11 @@ func (s *Services) OpenRefund(ctx context.Context, tx pgx.Tx, id string) error {
 		return err
 	}
 	if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change",
-		fmt.Sprintf("Order #%s is 14 days past its due date. You can request a refund", o.OrderNumber), nil); err != nil {
+		say("n.refund_open_customer", "order", o.OrderNumber), nil); err != nil {
 		return err
 	}
 	return s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
-		fmt.Sprintf("Order #%s is 14 days past its due date; the customer can now request a refund", o.OrderNumber), nil)
+		say("n.refund_open_designer", "order", o.OrderNumber), nil)
 }
 
 // PayoutRetryAfter is how long a delivered order's payment may stay held, and

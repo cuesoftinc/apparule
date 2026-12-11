@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 )
 
 func TestStoreTextDropsThePayPromptAndTheAmount(t *testing.T) {
@@ -86,6 +88,21 @@ func TestNoOtherPromotionNoteNamesAnAmount(t *testing.T) {
 		}
 		if m := note.FindAllString(src, -1); len(m) > 0 {
 			t.Errorf("%s words an ad amount itself: %q", f, m)
+		}
+	}
+}
+
+// A store build reads the notification in the language it was written in without the prompt to pay or the amount.
+func TestStoreTextDropsThePayPromptAndTheAmountInEveryLanguage(t *testing.T) {
+	for _, lang := range i18n.Languages {
+		if got, want := StoreText("ad_review", ApprovedUnpaidIn(lang, "Adire shirt")), i18n.T(lang, "n.ad_approved_name", "name", "Adire shirt"); got != want {
+			t.Errorf("%s approval = %q, want %q", lang, got, want)
+		}
+		if got, want := StoreText("ad_ended", RefundedIn(lang, "₦8,400", "Ivory")), i18n.T(lang, "n.ad_refunded_store", "name", "Ivory"); got != want {
+			t.Errorf("%s refund = %q, want %q", lang, got, want)
+		}
+		if got := StoreText("ad_ended", RefundedIn(lang, "₦8,400", "Ivory")); strings.Contains(got, "₦") {
+			t.Errorf("%s refund still names the amount: %q", lang, got)
 		}
 	}
 }

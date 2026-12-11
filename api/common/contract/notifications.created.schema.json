@@ -29,7 +29,8 @@
       "properties": {
         "push_tokens": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "email": { "type": "string", "format": "email" },
-        "display_name": { "type": "string" }
+        "display_name": { "type": "string" },
+        "language": { "enum": ["en", "fr", "pt", "sw", "ar"], "description": "The language the recipient reads the product in; text and push_text are already written in it, and commerce writes the push title and the email in it." }
       }
     },
     "money": { "$ref": "defs.schema.json#/$defs/money_any", "description": "The amount of a money event, in its own currency (an ad charged or refunded in USD, GBP or EUR, an order in its request's currency)." }

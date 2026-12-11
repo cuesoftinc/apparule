@@ -110,7 +110,7 @@ func (s *Services) inviteDesigner(ctx context.Context, p *Principal, eventID str
 		if err != nil {
 			return err
 		}
-		if err := notify(ctx, tx, note{To: d.AccountID, Kind: "event_invite", PayloadRef: e.ID, RefKind: "event", Text: actor.Username + " invited you to " + e.Title, Actor: actor}); err != nil {
+		if err := notify(ctx, tx, note{To: d.AccountID, Kind: "event_invite", PayloadRef: e.ID, RefKind: "event", Msg: say("n.event_invite", "user", actor.Username, "event", e.Title), Actor: actor}); err != nil {
 			return err
 		}
 		row, err := repository.InviteByID(ctx, tx, id, false)
@@ -221,7 +221,7 @@ func (s *Services) RespondInvite(ctx context.Context, p *Principal, id string, a
 			if err != nil {
 				return err
 			}
-			if err := notify(ctx, tx, note{To: *e.HostAccountID, Kind: "event_invite_reply", PayloadRef: e.ID, RefKind: "event", Text: actor.Username + " " + verb + " your invite to " + e.Title, Actor: actor}); err != nil {
+			if err := notify(ctx, tx, note{To: *e.HostAccountID, Kind: "event_invite_reply", PayloadRef: e.ID, RefKind: "event", Msg: say("n.event_invite_"+verb, "user", actor.Username, "event", e.Title), Actor: actor}); err != nil {
 				return err
 			}
 		}

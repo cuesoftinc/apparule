@@ -274,13 +274,13 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral')
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.language
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.Language)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -475,6 +475,7 @@ type AccountPatch struct {
 	PrivacyPrefs        *model.PrivacyPrefs
 	MeasurementTemplate *string
 	BodyChoice          *string
+	Language            *string
 	// AvatarKey is the stored photo's object key; a pointer to nil clears it.
 	AvatarKey **string
 }
@@ -528,6 +529,11 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 	if p.MeasurementTemplate != nil {
 		if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE account_id = $1 AND kind = 'self'`,
 			accountID, *p.MeasurementTemplate); err != nil {
+			return err
+		}
+	}
+	if p.Language != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET language = $2 WHERE id = $1`, accountID, *p.Language); err != nil {
 			return err
 		}
 	}
@@ -603,13 +609,15 @@ type AccountNotify struct {
 	Email       string
 	AvatarURL   *string
 	Prefs       model.NotificationPrefs
+	// Language is the interface language the account picked, "" until it does.
+	Language string
 }
 
 func LoadAccountNotify(ctx context.Context, tx pgx.Tx, accountID string) (*AccountNotify, error) {
 	var a AccountNotify
 	var prefs []byte
-	err := tx.QueryRow(ctx, `SELECT id, username, display_name, coalesce(email, ''), avatar_url, notification_prefs FROM account WHERE id = $1`, accountID).
-		Scan(&a.ID, &a.Username, &a.DisplayName, &a.Email, &a.AvatarURL, &prefs)
+	err := tx.QueryRow(ctx, `SELECT id, username, display_name, coalesce(email, ''), avatar_url, notification_prefs, coalesce(language, '') FROM account WHERE id = $1`, accountID).
+		Scan(&a.ID, &a.Username, &a.DisplayName, &a.Email, &a.AvatarURL, &prefs, &a.Language)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -672,5 +680,11 @@ func Bypass(ctx context.Context, tx pgx.Tx, fn func() error) error {
 		return err // the transaction is aborted; it rolls back with the setting
 	}
 	_, err := tx.Exec(ctx, `SELECT set_config('app.bypass_rls', $1, true)`, prev)
+	return err
+}
+
+// SetLanguageIfNone gives the account the language when it has none; one it already picked stays.
+func SetLanguageIfNone(ctx context.Context, tx pgx.Tx, accountID, language string) error {
+	_, err := tx.Exec(ctx, `UPDATE account SET language = $2 WHERE id = $1 AND language IS NULL`, accountID, language)
 	return err
 }

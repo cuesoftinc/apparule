@@ -353,7 +353,7 @@ func (s *Services) SetLike(ctx context.Context, p *Principal, postID string, on 
 			return err
 		}
 		return notify(ctx, tx, note{To: author.AccountID, Kind: "like", PayloadRef: postID, RefKind: "post",
-			Text: p.Username + " liked your post", Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
+			Msg: say("n.like", "user", p.Username), Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
 	})
 }
 
@@ -423,7 +423,7 @@ func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body st
 			return nil
 		}
 		return notify(ctx, tx, note{To: author.AccountID, Kind: "comment", PayloadRef: postID, RefKind: "post",
-			Text: p.Username + " commented on your post", Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
+			Msg: say("n.comment", "user", p.Username), Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
 	})
 	return out, err
 }
@@ -702,7 +702,7 @@ func (s *Services) SetFollow(ctx context.Context, p *Principal, username string,
 			return err
 		}
 		return notify(ctx, tx, note{To: d.AccountID, Kind: "follow", PayloadRef: p.Username, RefKind: "account",
-			Text: p.Username + " started following you", Actor: s.actor(ctx, tx, p)})
+			Msg: say("n.follow", "user", p.Username), Actor: s.actor(ctx, tx, p)})
 	})
 }
 

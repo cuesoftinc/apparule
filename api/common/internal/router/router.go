@@ -107,7 +107,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	}
 	root.Handle("/api/v1/", auth(api))
 
-	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.CORS(corsOrigins))
+	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.Language, middleware.CORS(corsOrigins))
 }
 
 // routedMux records every route it serves for the request line (middleware.Route).
@@ -125,6 +125,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/v1/me":                 h.Me,
 		"PATCH /api/v1/me":               h.UpdateMe,
+		"PATCH /api/v1/me/language":      h.SetLanguage,
 		"GET /api/v1/me/export":          h.ExportData,
 		"POST /api/v1/me/deletion":       h.RequestDeletion,
 		"GET /api/v1/me/saved":           h.Saved,

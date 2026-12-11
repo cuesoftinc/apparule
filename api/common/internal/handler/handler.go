@@ -75,6 +75,18 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, a, err)
 }
 
+// SetLanguage is PATCH /me/language {language}: the interface language server text is written in.
+func (h *Handlers) SetLanguage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Language string `json:"language"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	a, err := h.S.SetLanguage(r.Context(), principal(r), in.Language)
+	h.respond(w, r, http.StatusOK, a, err)
+}
+
 func (h *Handlers) Consent(w http.ResponseWriter, r *http.Request) {
 	c, err := h.S.Consent(r.Context(), principal(r))
 	h.respond(w, r, http.StatusOK, c, err)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 
@@ -87,7 +86,7 @@ func (s *Services) onChargeback(ctx context.Context, tx pgx.Tx, c chargeback) er
 		if err := repository.SetChargeback(ctx, tx, o.ID, "open"); err != nil {
 			return err
 		}
-		text := fmt.Sprintf("The card issuer disputed the payment for order #%s; the money is frozen until it is settled", o.OrderNumber)
+		text := say("n.chargeback_opened", "order", o.OrderNumber)
 		for _, to := range []string{o.DesignerAccountID, o.CustomerAccountID} {
 			if err := s.partyNote(ctx, tx, o, to, "status_change", text, nil); err != nil {
 				return err
@@ -189,7 +188,7 @@ func (s *Services) chargebackLost(ctx context.Context, tx pgx.Tx, o *repository.
 			}
 		}
 	}
-	text := fmt.Sprintf("The card issuer ruled against the payment for order #%s; it was returned to the cardholder", o.OrderNumber)
+	text := say("n.chargeback_lost", "order", o.OrderNumber)
 	for _, to := range []string{o.DesignerAccountID, o.CustomerAccountID} {
 		if err := s.partyNote(ctx, tx, o, to, "status_change", text, nil); err != nil {
 			return err
@@ -228,7 +227,7 @@ func (s *Services) chargebackLostInPart(ctx context.Context, tx pgx.Tx, o *repos
 		}
 		o.Payment.RefundedCents += lost
 	}
-	text := fmt.Sprintf("The card issuer took back part of the payment for order #%s", o.OrderNumber)
+	text := say("n.chargeback_partial", "order", o.OrderNumber)
 	for _, to := range []string{o.DesignerAccountID, o.CustomerAccountID} {
 		if err := s.partyNote(ctx, tx, o, to, "status_change", text, nil); err != nil {
 			return err
