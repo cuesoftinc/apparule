@@ -5,6 +5,7 @@ import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -189,6 +190,37 @@ void main() {
         ]),
       );
       expect((await repo.currentBody())?.torsoCm, 92.7);
+    });
+
+    test('draws the sample body of the account\'s choice (R118)', () async {
+      final scans = _StubMeasurements(<MeasurementSession>[
+        _session('scan', 'mediapipe_2d_v2', _women),
+      ]);
+      for (final (choice, sex, file) in <(BodyChoice, String, String)>[
+        (BodyChoice.women, 'women', 'body-sample.glb'),
+        (BodyChoice.men, 'men', 'body-sample-men.glb'),
+        (BodyChoice.neutral, 'neutral', 'body-sample-neutral.glb'),
+      ]) {
+        final model = await BodyRepositoryVault(
+          scans,
+          () async => choice,
+        ).body3d();
+        expect(model?.sex, sex, reason: choice.name);
+        expect(model?.url, endsWith(file), reason: choice.name);
+      }
+      for (final choice in BodyChoice.values) {
+        final body = await BodyRepositoryVault(
+          scans,
+          () async => choice,
+        ).currentBody();
+        expect(
+          body?.renders.front,
+          endsWith(choice == BodyChoice.women ? 'render-front.jpg' : 'front-${choice == BodyChoice.men ? 'men' : 'neutral'}.jpg'),
+          reason: choice.name,
+        );
+      }
+      // No account to ask: the chosen woman, as before the choice existed.
+      expect((await BodyRepositoryVault(scans).body3d())?.sex, 'women');
     });
 
     test('is null while the vault holds no scan', () async {

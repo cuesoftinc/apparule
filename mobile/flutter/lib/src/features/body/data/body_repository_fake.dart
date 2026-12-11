@@ -3,12 +3,30 @@ import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 
-/// The dev bundle's stand-in views, drawn over the sample vault (C35).
+/// The dev bundle's stand-in views, drawn over the sample vault (C35): the
+/// chosen woman.
 const BodyRenders kSampleBodyRenders = BodyRenders(
   front: '/demo/body-render-front.jpg',
   side: '/demo/body-render-side.jpg',
   back: '/demo/body-render-back.jpg',
 );
+
+/// The stand-in views of each choice (R118): the chosen woman, and the same
+/// look on a man and on the unisex body.
+const Map<BodyChoice, BodyRenders> kSampleBodyRendersByChoice =
+    <BodyChoice, BodyRenders>{
+      BodyChoice.women: kSampleBodyRenders,
+      BodyChoice.men: BodyRenders(
+        front: '/demo/body-render-front-men.jpg',
+        side: '/demo/body-render-side-men.jpg',
+        back: '/demo/body-render-back-men.jpg',
+      ),
+      BodyChoice.neutral: BodyRenders(
+        front: '/demo/body-render-front-neutral.jpg',
+        side: '/demo/body-render-side-neutral.jpg',
+        back: '/demo/body-render-back-neutral.jpg',
+      ),
+    };
 
 /// The dev bundle's own sample body, in place of one fitted by the server.
 const Body3DModel kSampleBody3D = Body3DModel(
@@ -56,6 +74,7 @@ class BodyRepositoryVault implements BodyRepository {
 
   @override
   Future<BodyProfile?> currentBody() async {
+    final choice = await _choice?.call();
     final sessions = await _measurements.vaultSessions();
     return bodyFromSessions(
       sessions.map(
@@ -68,7 +87,7 @@ class BodyRepositoryVault implements BodyRepository {
           },
         ),
       ),
-      renders: kSampleBodyRenders,
+      renders: kSampleBodyRendersByChoice[choice] ?? kSampleBodyRenders,
     );
   }
 }

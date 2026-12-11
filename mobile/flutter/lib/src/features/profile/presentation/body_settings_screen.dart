@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -6,6 +8,7 @@ import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/body_choice_picker.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -72,8 +75,17 @@ class _Body extends ConsumerWidget {
     ),
     child: BodyChoicePicker(
       selected: profile.bodyChoice,
-      onChanged: (choice) =>
-          ref.read(settingsViewModelProvider.notifier).setBodyChoice(choice),
+      onChanged: (choice) => unawaited(_save(ref, choice)),
     ),
   );
+
+  /// The view model puts the tick back when the save fails, which is all the
+  /// page says about it.
+  Future<void> _save(WidgetRef ref, BodyChoice choice) async {
+    try {
+      await ref.read(settingsViewModelProvider.notifier).setBodyChoice(choice);
+    } on Object {
+      return;
+    }
+  }
 }

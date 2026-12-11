@@ -9,6 +9,7 @@ import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart'
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
+import 'package:apparule/src/features/profile/presentation/body_choice_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,9 +107,8 @@ void main() {
     }
   }
 
-  testWidgets('18 or older enables Continue and lands on the feed', (
-    tester,
-  ) async {
+  testWidgets('18 or older enables Continue and goes on to the body step, '
+      'which Skip leaves for the feed', (tester) async {
     await _bootToAge(tester);
 
     await tester.tap(find.text('I am 18 or older'));
@@ -117,6 +117,10 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
+    expect(find.byType(BodyChoiceScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(_repositoryOf(tester).parentRequests, isEmpty);
     expect(await _repositoryOf(tester).isDone(), isTrue);

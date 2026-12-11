@@ -174,6 +174,32 @@ void main() {
     });
   });
 
+  test('the body choice is read from the account and goes through PATCH', () async {
+    final rig = RecordingDio(
+      (options, body) => jsonReply(200, <String, Object?>{
+        ..._account,
+        'body_choice': 'men',
+      }),
+    );
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    final saved = await repository.setBodyChoice(BodyChoice.men);
+
+    expect(jsonDecode(rig.requests.single.body), <String, Object?>{
+      'body_choice': 'men',
+    });
+    expect(saved.bodyChoice, BodyChoice.men);
+    expect(BodyChoice.fromWire('women'), BodyChoice.women);
+    // An account the API says nothing of (or a value it does not know) is Unisex.
+    expect(BodyChoice.fromWire(null), BodyChoice.neutral);
+    expect(BodyChoice.fromWire('other'), BodyChoice.neutral);
+    final plain = RecordingDio((options, body) => jsonReply(200, _account));
+    expect(
+      (await ProfileRepositoryApi(dio: plain.dio).me())?.bodyChoice,
+      BodyChoice.neutral,
+    );
+  });
+
   test('the template and the notification flags go through PATCH', () async {
     final rig = RecordingDio((options, body) => jsonReply(200, _account));
     final repository = ProfileRepositoryApi(dio: rig.dio);
