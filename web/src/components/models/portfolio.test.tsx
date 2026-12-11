@@ -181,7 +181,11 @@ describe("portfolio upload in the editor", () => {
     await userEvent.click(await screen.findByTestId("portfolio-add"));
     const file = new File(["x"], "walk.jpg", { type: "image/jpeg" });
     await userEvent.upload(screen.getByTestId("media-input"), file);
-    expect(uploadPicture).toHaveBeenCalledWith(file, expect.any(Function));
+    expect(uploadPicture).toHaveBeenCalledWith(
+      file,
+      expect.any(Function),
+      expect.any(Function),
+    );
     expect(await screen.findByTestId("portfolio-picture")).toHaveTextContent(
       "walk.jpg",
     );
