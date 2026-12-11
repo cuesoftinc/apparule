@@ -30,7 +30,7 @@ import {
   NoteSheet,
   StatePill,
   WHOLESALE_PATH,
-  wholesaleErrorText,
+  useWholesaleError,
 } from "./wholesale-parts";
 
 function AcceptSheet({
@@ -158,7 +158,7 @@ function Detail({
   const t = useT();
   const [sheet, setSheet] = useState<"accept" | "decline" | null>(null);
   const designer = order.as === "designer";
-  const failure = wholesaleErrorText(desk.error, order.currency);
+  const failure = useWholesaleError(desk.error, order.currency);
   const other = designer ? order.store_name : order.designer.display_name;
   return (
     <div

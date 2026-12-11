@@ -19,7 +19,7 @@ import {
   NoteSheet,
   StatePill,
   WHOLESALE_PATH,
-  wholesaleErrorText,
+  useWholesaleError,
 } from "./wholesale-parts";
 
 type Sheet = "approve" | "decline" | "ship";
@@ -34,7 +34,7 @@ function Detail({
   const t = useT();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const designer = sample.as === "designer";
-  const failure = wholesaleErrorText(desk.error);
+  const failure = useWholesaleError(desk.error);
   const other = designer ? sample.store_name : sample.designer.display_name;
   const sheets: Record<
     Sheet,

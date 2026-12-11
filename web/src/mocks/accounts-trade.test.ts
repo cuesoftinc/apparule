@@ -27,6 +27,15 @@ const code = (fn: () => unknown) => {
   return "no error";
 };
 
+const reason = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof MockApiError) return e.details;
+  }
+  return undefined;
+};
+
 beforeEach(() => {
   resetModelsStore();
   resetLiveStore();
@@ -392,9 +401,9 @@ describe("press kit lookbook and downloads", () => {
       code(() => call("GET", `press-kits/${id}/downloads`, {}, buyer)),
     ).toBe("403 press_required");
     applyPress();
-    expect(
-      code(() => call("GET", `press-kits/${id}/downloads`, {}, press)),
-    ).toBe("403 press_unverified");
+    const locked = () => call("GET", `press-kits/${id}/downloads`, {}, press);
+    expect(code(locked)).toBe("403 forbidden");
+    expect(reason(locked)).toEqual({ reason: "press_unverified" });
     call("POST", `staff/verifications/press/${press}`, { decision: "approve" });
     const bundle = call("GET", `press-kits/${id}/downloads`, {}, press)
       .body as {

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { useT } from "@/i18n/I18nProvider";
-import { N_, tNow } from "@/i18n/marker";
+import { N_ } from "@/i18n/marker";
 import type { OrderState, SampleState } from "@/models/entities/trade";
 
 /** The sizes a buyer picks from; the API takes any label. */
@@ -56,28 +56,29 @@ export function StatePill({ state }: { state: OrderState | SampleState }) {
 }
 
 /** What a refusal says, in words: the server's message and, for a minimum, the numbers. */
-export function wholesaleErrorText(
+export function useWholesaleError(
   error: Error | null,
   currency?: string,
 ): string | null {
+  const t = useT();
   if (!error) return null;
   const below = belowMinimumOf(error);
   if (below) {
     const parts = [error.message];
     if (below.post_id !== undefined && below.min_units !== undefined) {
       parts.push(
-        tNow(
+        t(
           "Minimum for this look: {units, plural, one{{units} piece} other{{units} pieces}}",
           { units: below.min_units },
         ),
       );
     }
     if (below.min_order_units !== undefined) {
-      parts.push(tNow("wholesaleMinOrder", { units: below.min_order_units }));
+      parts.push(t("wholesaleMinOrder", { units: below.min_order_units }));
     }
     if (below.min_order_minor && currency) {
       parts.push(
-        tNow("wholesaleMinValue", {
+        t("wholesaleMinValue", {
           amount: formatMoney(below.min_order_minor, currency),
         }),
       );
@@ -88,18 +89,18 @@ export function wholesaleErrorText(
     error instanceof ApiError ? String(error.details?.reason ?? "") : "";
   const code = error instanceof ApiError ? error.code : "";
   if (reason === "buyer_unverified") {
-    return tNow("Staff must verify your buyer account first.");
+    return t("Staff must verify your buyer account first.");
   }
   if (reason === "buyer_required") {
-    return tNow("Turn on a buyer account first.");
+    return t("Turn on a buyer account first.");
   }
   if (code === "sample_open") {
-    return tNow("You already have an open sample request for this look.");
+    return t("You already have an open sample request for this look.");
   }
   if (code === "order_state" || code === "sample_state") {
-    return tNow("This request has already moved on, so it was refreshed.");
+    return t("This request has already moved on, so it was refreshed.");
   }
-  return tNow("Couldn’t send — try again.");
+  return t("Couldn’t send — try again.");
 }
 
 /** A sheet that asks for one note, required or not, and confirms. */

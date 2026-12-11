@@ -26,7 +26,7 @@ import type {
 import {
   SIZE_LABELS,
   WHOLESALE_PATH,
-  wholesaleErrorText,
+  useWholesaleError,
 } from "./wholesale-parts";
 
 type Quantities = Record<string, Record<string, string>>;
@@ -48,7 +48,7 @@ function SampleSheet({
   const t = useT();
   const [size, setSize] = useState<string>("M");
   const [note, setNote] = useState("");
-  const failure = wholesaleErrorText(buying.error);
+  const failure = useWholesaleError(buying.error);
   return (
     <Sheet
       open={look !== null}
@@ -122,6 +122,10 @@ export function OrderBuilder({
   const [sent, setSent] = useState<"order" | "sample" | null>(null);
   const [sampleFor, setSampleFor] = useState<WholesaleLook | null>(null);
   const looks = data.looks.filter((look) => look.price_minor !== null);
+  const orderFailure = useWholesaleError(
+    buying.error,
+    data.terms.currency ?? looks[0]?.currency,
+  );
   if (data.prices_locked || looks.length === 0) return null;
 
   const currency = data.terms.currency ?? looks[0].currency;
@@ -153,7 +157,7 @@ export function OrderBuilder({
     value < data.terms.min_order_minor;
   const ready =
     units > 0 && shortLooks.length === 0 && !shortUnits && !shortValue;
-  const failure = sampleFor ? null : wholesaleErrorText(buying.error, currency);
+  const failure = sampleFor ? null : orderFailure;
 
   return (
     <div className="flex flex-col pb-2" data-testid="order-builder">

@@ -31,7 +31,7 @@ const collection = (
   terms: {
     enabled: true,
     min_order_units: 8,
-    min_order_minor: 400_000,
+    min_order_minor: 300_000,
     currency: "USD",
     lead_time_days: 30,
     terms: "",
