@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -29,8 +28,8 @@ class AvatarCrop {
     required this.imageWidth,
     required this.imageHeight,
     this.zoom = 1,
-    Offset? focus,
-  }) : _focus = focus;
+    this._focus,
+  });
 
   /// The most the picture can be zoomed in.
   static const double maxZoom = 6;

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/ui/avatar_cropper.dart';
@@ -357,7 +356,6 @@ void main() {
           ),
         ),
         brightness: brightness,
-        size: const Size(400, 800),
       );
       await tester.tap(find.text('open'));
       await tester.pump();

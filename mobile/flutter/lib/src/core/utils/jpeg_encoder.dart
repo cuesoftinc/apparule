@@ -189,8 +189,9 @@ class _JpegWriter {
 
   void _segment(int code, List<int> body) {
     _marker(code);
-    _out.add(<int>[(body.length + 2) >> 8, (body.length + 2) & 0xFF]);
-    _out.add(body);
+    _out
+      ..add(<int>[(body.length + 2) >> 8, (body.length + 2) & 0xFF])
+      ..add(body);
   }
 
   void _jfif() => _segment(0xE0, const <int>[

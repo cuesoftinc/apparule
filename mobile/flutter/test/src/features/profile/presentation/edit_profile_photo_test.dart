@@ -43,7 +43,9 @@ class _ScriptedProfile extends ProfileRepositoryFake {
     final shown = progress;
     if (shown != null) onProgress?.call(shown);
     await gate?.future;
-    if (failures.isNotEmpty) throw failures.removeAt(0);
+    if (failures.isNotEmpty) {
+      Error.throwWithStackTrace(failures.removeAt(0), StackTrace.current);
+    }
     return super.setAvatar(photo, onProgress: onProgress);
   }
 
@@ -51,7 +53,9 @@ class _ScriptedProfile extends ProfileRepositoryFake {
   Future<Profile> removeAvatar() async {
     removals++;
     await gate?.future;
-    if (failures.isNotEmpty) throw failures.removeAt(0);
+    if (failures.isNotEmpty) {
+      Error.throwWithStackTrace(failures.removeAt(0), StackTrace.current);
+    }
     return super.removeAvatar();
   }
 }
