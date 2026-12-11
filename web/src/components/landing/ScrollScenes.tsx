@@ -152,7 +152,7 @@ export function ScrollScenes() {
       labelledBy="scenes-heading"
     >
       <div className="flex flex-col gap-10">
-        <SectionHeader {...copy} titleId="scenes-heading" />
+        <SectionHeader {...copy} titleId="scenes-heading" pattern="centred" />
         {SCENES.map((scene, index) => (
           <SceneStage key={scene.id} scene={scene} flip={index === 1} />
         ))}

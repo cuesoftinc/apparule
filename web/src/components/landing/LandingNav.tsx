@@ -41,6 +41,7 @@ export function LandingNav({
   const [heroUnder, setHeroUnder] = useState(!solid);
   const [menuOpen, setMenuOpen] = useState(false);
   const [under, setUnder] = useState<string | undefined>(undefined);
+  const [current, setCurrent] = useState<string | undefined>(undefined);
   const menuButton = useRef<HTMLButtonElement>(null);
   const scrolled = solid || scrolledBy;
   const overHero = !solid && heroUnder;
@@ -68,6 +69,15 @@ export function LandingNav({
         return box.top <= line && box.bottom > line;
       });
       setUnder(section?.dataset.ground);
+      // the link of the section the bar floats over
+      setCurrent(
+        [...document.querySelectorAll<HTMLElement>("main > section[id]")].find(
+          (el) => {
+            const box = el.getBoundingClientRect();
+            return box.top <= line && box.bottom > line;
+          },
+        )?.id,
+      );
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -114,11 +124,15 @@ export function LandingNav({
               >
                 <a
                   href={`${homeHref}${link.href}`}
+                  aria-current={
+                    link.href === `#${current}` ? "location" : undefined
+                  }
                   className={clsx(
                     ty("bodyStrong"),
                     "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
                     CONTROL,
                     STATE.link,
+                    "aria-[current=location]:bg-ln-accent-tint aria-[current=location]:text-ln-accent-pressed",
                   )}
                 >
                   {link.label}
@@ -153,6 +167,7 @@ export function LandingNav({
         open={menuOpen}
         links={links}
         homeHref={homeHref}
+        current={current}
         onClose={closeMenu}
         menuButton={menuButton}
         openSource={openSource}

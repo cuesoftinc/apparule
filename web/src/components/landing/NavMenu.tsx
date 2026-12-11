@@ -128,6 +128,7 @@ export function NavMenu({
   open,
   links,
   homeHref,
+  current,
   onClose,
   menuButton,
   openSource = false,
@@ -135,6 +136,8 @@ export function NavMenu({
   open: boolean;
   links: readonly NavMenuLink[];
   homeHref: string;
+  /** The id of the section the page is at: its link is the current one. */
+  current?: string;
   /** Called once the sheet is asked to close; the nav sets `open` to false. */
   onClose: () => void;
   /** The Menu button: focus returns to it on close. */
@@ -284,13 +287,14 @@ export function NavMenu({
           </Pressable>
         </Container>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         {/* phones: rows and hairlines run the sheet's full width, the text on
-            the page margin; from 744: two columns on the grid, read down */}
-        <div className="min-[744px]:mx-auto min-[744px]:w-full min-[744px]:max-w-[calc(1200px+2*var(--ln-margin))] min-[744px]:px-(--ln-margin)">
+            the page margin; from 744: two columns on the grid, read down and
+            centred in the room above the button, which is the sheet's width */}
+        <div className="min-[744px]:mx-auto min-[744px]:flex min-[744px]:w-full min-[744px]:max-w-[calc(1200px+2*var(--ln-margin))] min-[744px]:flex-1 min-[744px]:items-center min-[744px]:px-(--ln-margin)">
           <ul
             data-menu-links=""
-            className="m-0 grid list-none p-0 min-[744px]:grid-flow-col min-[744px]:grid-cols-2 min-[744px]:gap-x-(--ln-gutter) min-[744px]:pt-4"
+            className="m-0 grid w-full list-none p-0 min-[744px]:grid-flow-col min-[744px]:grid-cols-2 min-[744px]:gap-x-(--ln-gutter) min-[744px]:pt-4"
             style={{
               gridTemplateRows: `repeat(${Math.ceil(links.length / 2)}, auto)`,
             }}
@@ -307,6 +311,9 @@ export function NavMenu({
               >
                 <a
                   href={`${homeHref}${link.href}`}
+                  aria-current={
+                    link.href === `#${current}` ? "location" : undefined
+                  }
                   data-menu-link=""
                   data-text-edge=""
                   onClick={close}
@@ -325,11 +332,11 @@ export function NavMenu({
             ))}
           </ul>
         </div>
-        <Container className="pb-[max(24px,env(safe-area-inset-bottom))]">
+        <Container className="mt-auto pb-[max(24px,env(safe-area-inset-bottom))]">
           <LandingButton
             href={`${homeHref}#get-the-app`}
             onClick={close}
-            className="mt-6 h-12! w-full min-[744px]:mt-8 min-[744px]:w-auto"
+            className="mt-6 h-12! w-full"
           >
             {N_("Get the App")}
           </LandingButton>
