@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -11,6 +12,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Profile Header` Kind axis (528:4038).
 enum ProfileHeaderKind { own, designer }
+
+/// How the header lays itself out for the room it has: [phone] stacks the
+/// avatar and stats over the text on the page margin; [inline] is the tablet
+/// header, the avatar beside the stats, name, bio and buttons of their
+/// designed width.
+enum ProfileHeaderLayout { phone, inline }
 
 /// One stat in the header: a figure and its label.
 @immutable
@@ -34,7 +41,8 @@ class ProfileStat {
 /// Profile, the avatar with the add badge. Designer: Follow (or Following)
 /// and Message, the avatar ringed when a story is live. A null
 /// [primaryLabel] draws the second button alone (a shopper has nothing to
-/// follow). Platform changes the button radius (iOS 12, Android pill).
+/// follow). Platform changes the button radius (iOS 12, Android pill). The
+/// [layout] is the phone stack unless the window has room.
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     required this.kind,
@@ -54,9 +62,13 @@ class ProfileHeader extends StatelessWidget {
     this.onAvatar,
     this.addStory = true,
     this.nameMarks,
+    this.layout = ProfileHeaderLayout.phone,
     this.platform,
     super.key,
   });
+
+  /// The header's layout for the room it has.
+  final ProfileHeaderLayout layout;
 
   final ProfileHeaderKind kind;
   final String name;
@@ -89,162 +101,210 @@ class ProfileHeader extends StatelessWidget {
   final bool addStory;
   final AppPlatform? platform;
 
+  /// The width of an inline header's button.
+  static const double _inlineButtonWidth = 160;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     final designer = kind == ProfileHeaderKind.designer;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppLayoutTokens.pageMargin,
-        AppSpaceTokens.s12,
-        AppLayoutTokens.pageMargin,
-        AppLayoutTokens.itemGap,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
+    final inline = layout == ProfileHeaderLayout.inline;
+    final ring = StoryRing(
+      name: name,
+      image: image,
+      size: StoryRingSize.xl,
+      kind: designer
+          ? (hasStory ? StoryRingKind.unseen : StoryRingKind.seen)
+          : StoryRingKind.ownAdd,
+      addBadge: designer || addStory,
+      onPressed: onAvatar,
+    );
+    final statsRow = Row(
+      mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+      spacing: inline ? AppSpaceTokens.s24 : 0,
+      children: <Widget>[
+        for (final stat in stats) _stat(context, stat, colors, type, inline),
+      ],
+    );
+    final nameText = nameMarks == null
+        ? UserText(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type.name.copyWith(color: colors.textPrimary),
+          )
+        : Row(
             children: <Widget>[
-              StoryRing(
-                name: name,
-                image: image,
-                size: StoryRingSize.xl,
-                kind: designer
-                    ? (hasStory ? StoryRingKind.unseen : StoryRingKind.seen)
-                    : StoryRingKind.ownAdd,
-                addBadge: designer || addStory,
-                onPressed: onAvatar,
-              ),
-              const SizedBox(width: AppSpaceTokens.s20),
-              Expanded(
-                child: Row(
-                  children: <Widget>[
-                    for (final stat in stats)
-                      Expanded(
-                        child: AppTapArea(
-                          onPressed: stat.onPressed,
-                          radius: BorderRadius.circular(context.appRadii.md),
-                          semanticLabel: '${stat.figure} ${stat.label}',
-                          dim: false,
-                          builder: (context, state) => ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 44),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: <Widget>[
-                                Text(
-                                  stat.figure,
-                                  maxLines: 1,
-                                  style: type.name.copyWith(
-                                    fontSize: 16,
-                                    height: 20 / 16,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpaceTokens.s2),
-                                Text(
-                                  stat.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: type.caption.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+              Flexible(
+                child: UserText(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.name.copyWith(color: colors.textPrimary),
                 ),
               ),
+              const SizedBox(width: AppSpaceTokens.s6),
+              nameMarks!,
             ],
+          );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        nameText,
+        if (bio != null) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s4),
+          UserText(
+            bio!,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: type.body.copyWith(color: colors.textPrimary),
           ),
-          const SizedBox(height: AppLayoutTokens.itemGap),
-          if (nameMarks == null)
-            UserText(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: type.name.copyWith(color: colors.textPrimary),
-            )
-          else
-            Row(
-              children: <Widget>[
-                Flexible(
-                  child: UserText(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.name.copyWith(color: colors.textPrimary),
-                  ),
-                ),
-                const SizedBox(width: AppSpaceTokens.s6),
-                nameMarks!,
-              ],
-            ),
-          if (bio != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s4),
-            UserText(
-              bio!,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: type.body.copyWith(color: colors.textPrimary),
-            ),
-          ],
-          if (meta != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s4),
-            Row(
-              children: <Widget>[
-                Icon(metaIcon, size: 16, color: colors.textSecondary),
-                const SizedBox(width: AppSpaceTokens.s6),
-                Expanded(
-                  child: Text(
-                    meta!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: AppLayoutTokens.blockGap),
+        ],
+        if (meta != null) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s4),
           Row(
             children: <Widget>[
-              if (primaryLabel != null) ...<Widget>[
-                Expanded(
-                  child: MorphSwap(
-                    child: Button(
-                      key: ValueKey<bool>(following),
-                      label: primaryLabel!,
-                      onPressed: loading ? null : onPrimary,
-                      kind: designer && !following && !loading
-                          ? ButtonKind.primary
-                          : ButtonKind.tonal,
-                      size: ButtonSize.sm,
-                      expand: true,
-                      platform: platform,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppLayoutTokens.itemGap),
-              ],
+              Icon(metaIcon, size: 16, color: colors.textSecondary),
+              const SizedBox(width: AppSpaceTokens.s6),
               Expanded(
-                child: Button(
-                  label: secondaryLabel,
-                  onPressed: onSecondary,
-                  kind: ButtonKind.tonal,
-                  size: ButtonSize.sm,
-                  expand: true,
-                  platform: platform,
+                child: Text(
+                  meta!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.caption.copyWith(color: colors.textSecondary),
                 ),
               ),
             ],
           ),
         ],
+      ],
+    );
+    Widget button(Widget child) => inline
+        ? SizedBox(width: _inlineButtonWidth, child: child)
+        : Expanded(child: child);
+    final buttons = Row(
+      mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+      children: <Widget>[
+        if (primaryLabel != null) ...<Widget>[
+          button(
+            MorphSwap(
+              child: Button(
+                key: ValueKey<bool>(following),
+                label: primaryLabel!,
+                onPressed: loading ? null : onPrimary,
+                kind: designer && !following && !loading
+                    ? ButtonKind.primary
+                    : ButtonKind.tonal,
+                size: ButtonSize.sm,
+                expand: true,
+                platform: platform,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppLayoutTokens.itemGap),
+        ],
+        button(
+          Button(
+            label: secondaryLabel,
+            onPressed: onSecondary,
+            kind: ButtonKind.tonal,
+            size: ButtonSize.sm,
+            expand: true,
+            platform: platform,
+          ),
+        ),
+      ],
+    );
+    const padding = EdgeInsets.fromLTRB(
+      AppLayoutTokens.pageMargin,
+      AppSpaceTokens.s12,
+      AppLayoutTokens.pageMargin,
+      AppLayoutTokens.itemGap,
+    );
+    if (inline) {
+      return Padding(
+        padding: padding,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            ring,
+            const SizedBox(width: AppSpaceTokens.s24),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  statsRow,
+                  const SizedBox(height: AppLayoutTokens.itemGap),
+                  text,
+                  const SizedBox(height: AppLayoutTokens.blockGap),
+                  buttons,
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              ring,
+              const SizedBox(width: AppSpaceTokens.s20),
+              Expanded(child: statsRow),
+            ],
+          ),
+          const SizedBox(height: AppLayoutTokens.itemGap),
+          text,
+          const SizedBox(height: AppLayoutTokens.blockGap),
+          buttons,
+        ],
       ),
     );
+  }
+
+  Widget _stat(
+    BuildContext context,
+    ProfileStat stat,
+    AppColors colors,
+    AppTypography type,
+    bool inline,
+  ) {
+    final tap = AppTapArea(
+      onPressed: stat.onPressed,
+      radius: BorderRadius.circular(context.appRadii.md),
+      semanticLabel: '${stat.figure} ${stat.label}',
+      dim: false,
+      builder: (context, state) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Text(
+              stat.figure,
+              maxLines: 1,
+              style: type.name.copyWith(
+                fontSize: 16,
+                height: 20 / 16,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpaceTokens.s2),
+            Text(
+              stat.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+    return inline ? tap : Expanded(child: tap);
   }
 }

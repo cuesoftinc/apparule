@@ -1,7 +1,5 @@
-import 'dart:async' show unawaited;
-
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/grounded_stream.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -11,10 +9,8 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
-import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
-import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
+import 'package:apparule/src/features/orders/presentation/order_thread_card.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
-import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -42,10 +38,12 @@ class OrderThreadScreen extends ConsumerWidget {
       final chat = ChatScreen(
         id: match.id,
         ground: context.appColors.bgGround,
-        topCard: _ThreadCard(orderId: orderId),
+        topCard: OrderThreadCard(orderId: orderId),
         showBack: !panes,
       );
-      return panes ? OrdersSplit(secondary: chat) : chat;
+      return panes
+          ? OrdersSplit(secondary: chat)
+          : GroundedStream(ground: context.appColors.bgGround, child: chat);
     }
     final panes = pad && hasOrderPanes(context);
     final fallback = Scaffold(
@@ -94,35 +92,5 @@ class OrderThreadScreen extends ConsumerWidget {
       ),
     );
     return panes ? OrdersSplit(secondary: fallback) : fallback;
-  }
-}
-
-/// The order's summary card under an order thread's header.
-class _ThreadCard extends ConsumerWidget {
-  const _ThreadCard({required this.orderId});
-
-  final String orderId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final order = ref
-        .watch(ordersViewModelProvider)
-        .value
-        ?.where((o) => o.id == orderId)
-        .firstOrNull;
-    if (order == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        kPadInset,
-        AppSpaceTokens.s8,
-        kPadInset,
-        0,
-      ),
-      child: PadOrderSummary(
-        order: order,
-        onPressed: () =>
-            unawaited(OrderDetailRoute(id: order.id).push<void>(context)),
-      ),
-    );
   }
 }

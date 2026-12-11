@@ -50,10 +50,16 @@ class PostDetailScreen extends ConsumerWidget {
   const PostDetailScreen({
     required this.postId,
     this.embedded = false,
+    this.beside = false,
     super.key,
   });
 
   final String postId;
+
+  /// Embedded in a pane wide enough for the post's landscape recipe: the
+  /// media on the left and the details and comments beside it (C84), never
+  /// the phone post at phone width with empty bands either side.
+  final bool beside;
 
   /// Drawn inside a pane (Notifications on an expanded window): the single
   /// column, never the media-beside-details layout, and a title with no back
@@ -112,6 +118,7 @@ class PostDetailScreen extends ConsumerWidget {
     final backLabel = embedded ? null : l10n.screenBackLabel;
     final onBack = embedded ? null : back;
     return switch (state) {
+      AsyncValue(:final value?) when beside => _PostBeside(post: value),
       AsyncValue(:final value?) => _PostDetailBody(
         post: value,
         title: title,
@@ -291,6 +298,93 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
         builder: (context) =>
             widget.list(appScrollPadding(context, EdgeInsets.zero)),
       ),
+    );
+  }
+}
+
+/// The post in a wide pane (Notifications beside its list on a landscape
+/// window): the media at 4:5 down the left, and beside it the details and
+/// the comments, filling the pane's width with no empty bands (C84).
+class _PostBeside extends ConsumerWidget {
+  const _PostBeside({required this.post});
+
+  final Post post;
+
+  /// The media's share of the pane beside the details.
+  static const double _mediaShare =
+      AdaptiveMetrics.postMedia /
+      (AdaptiveMetrics.postMedia + AdaptiveMetrics.postDetails);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tray = ref.watch(homeStoryTrayProvider).value ?? const [];
+    final ring = storyRingOf(post.designer.username, tray);
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    return LayoutBuilder(
+      builder: (context, box) {
+        const inset = AppSpaceTokens.s16;
+        final content = box.maxWidth - 2 * inset - AppSpaceTokens.s16;
+        final width = (content * _mediaShare)
+            .clamp(0.0, (box.maxHeight - inset) / 1.25)
+            .floorToDouble();
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: inset),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(
+                width: width,
+                height: width * 1.25,
+                child: PostFeedCard(
+                  post: post,
+                  ring: ring,
+                  part: FeedPostPart.media,
+                ),
+              ),
+              const SizedBox(width: AppSpaceTokens.s16),
+              Expanded(
+                child: Column(
+                  children: <Widget>[
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: box.maxHeight * 0.55,
+                      ),
+                      child: SingleChildScrollView(
+                        child: PostFeedCard(
+                          post: post,
+                          ring: ring,
+                          part: FeedPostPart.details,
+                          onRequest: () => unawaited(
+                            RequestRoute(postId: post.id).push<void>(context),
+                          ),
+                          onAuthorBlocked: () => leaveScreen(context),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      child: Text(
+                        l10n.commentsSheetTitle,
+                        style: context.appType.heading.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: CommentsPanel(
+                        postId: post.id,
+                        showComposer: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

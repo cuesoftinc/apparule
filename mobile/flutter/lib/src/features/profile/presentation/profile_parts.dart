@@ -11,11 +11,12 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/profile_header.dart';
+import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -38,9 +39,13 @@ class ProfileHeaderSkeleton extends StatelessWidget {
     return CustomScrollView(
       physics: const NeverScrollableScrollPhysics(),
       slivers: <Widget>[
-        const SliverToBoxAdapter(child: ProfileHeaderBlockSkeleton()),
+        SliverToBoxAdapter(
+          child: ProfileHeaderBlockSkeleton(
+            layout: profileHeaderLayout(context),
+          ),
+        ),
         if (shortcuts) const SliverToBoxAdapter(child: YouShortcutsSkeleton()),
-        const SliverToBoxAdapter(child: ProfileTabsSkeleton()),
+        const SliverToBoxAdapter(child: ProfileTabsLoading()),
         const ProfileTilesSkeleton(),
       ],
     );
@@ -123,43 +128,80 @@ class YouShortcuts extends StatelessWidget {
   }
 }
 
-/// The tabs row's loading drawing: three tab labels over the hairline, so a
-/// loading profile keeps the loaded page's tabs between its header and grid.
-class ProfileTabsSkeleton extends StatelessWidget {
-  const ProfileTabsSkeleton({super.key});
+/// The tabs row while a profile loads: the real tabs the deployment runs,
+/// the first lit and none of them pressable, so the strip never changes
+/// when the profile lands.
+class ProfileTabsLoading extends ConsumerWidget {
+  const ProfileTabsLoading({super.key});
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: context.appColors.lineHairline)),
-    ),
-    child: const SizedBox(
-      height: 48,
-      child: Row(
-        children: <Widget>[
-          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
-          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
-          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context, WidgetRef ref) => ProfileTabs(
+    selected: ProfileTab.looks,
+    onSelect: (_) {},
+    tabs: ref.watch(profileTabsProvider),
   );
 }
 
 /// The header's loading drawing alone (avatar and three stats, name, bio and
-/// two buttons), for the profile pane beside the looks.
+/// two buttons), for the profile pane beside the looks or, with [layout]
+/// inline, the tablet header across a page.
 class ProfileHeaderBlockSkeleton extends StatelessWidget {
-  const ProfileHeaderBlockSkeleton({super.key});
+  const ProfileHeaderBlockSkeleton({
+    this.layout = ProfileHeaderLayout.phone,
+    super.key,
+  });
+
+  final ProfileHeaderLayout layout;
 
   @override
   Widget build(BuildContext context) {
+    const padding = EdgeInsets.fromLTRB(
+      AppLayoutTokens.pageMargin,
+      AppSpaceTokens.s12,
+      AppLayoutTokens.pageMargin,
+      AppLayoutTokens.itemGap,
+    );
+    if (layout == ProfileHeaderLayout.inline) {
+      return const Padding(
+        padding: padding,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Skeleton.block(width: 86, height: 86, round: true),
+            SizedBox(width: AppSpaceTokens.s24),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    spacing: AppSpaceTokens.s24,
+                    children: <Widget>[
+                      Skeleton.block(width: 56, height: 36),
+                      Skeleton.block(width: 56, height: 36),
+                      Skeleton.block(width: 56, height: 36),
+                    ],
+                  ),
+                  SizedBox(height: AppLayoutTokens.itemGap),
+                  Skeleton.block(width: 140, height: 16),
+                  SizedBox(height: AppSpaceTokens.s8),
+                  Skeleton.block(width: 260, height: 14),
+                  SizedBox(height: AppLayoutTokens.blockGap),
+                  Row(
+                    spacing: AppLayoutTokens.itemGap,
+                    children: <Widget>[
+                      Skeleton.block(width: 160, height: 40),
+                      Skeleton.block(width: 160, height: 40),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return const Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppLayoutTokens.pageMargin,
-        AppSpaceTokens.s12,
-        AppLayoutTokens.pageMargin,
-        AppLayoutTokens.itemGap,
-      ),
+      padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -196,6 +238,13 @@ class ProfileHeaderBlockSkeleton extends StatelessWidget {
     );
   }
 }
+
+/// The header's layout on the page (not in the expanded panes): the phone
+/// stack on a phone, the inline tablet header from medium up.
+ProfileHeaderLayout profileHeaderLayout(BuildContext context) =>
+    context.windowClass.isCompact
+    ? ProfileHeaderLayout.phone
+    : ProfileHeaderLayout.inline;
 
 /// The link a shared profile carries.
 String profileLink(String username) => profileShareLink(username);
@@ -315,11 +364,15 @@ class ProfilePanes extends StatelessWidget {
     required this.tabs,
     required this.grid,
     this.shortcuts = false,
+    this.banner,
     super.key,
   });
 
   /// The own profile's loading drawing also holds the You shortcuts row.
   final bool shortcuts;
+
+  /// The row for items held for review, above the header block (own profile).
+  final Widget? banner;
 
   final Widget header;
   final Widget? block;
@@ -345,7 +398,12 @@ class ProfilePanes extends StatelessWidget {
                         if (shortcuts) const YouShortcutsSkeleton(),
                       ],
                     )
-                  : SingleChildScrollView(child: block),
+                  : SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[?banner, block],
+                      ),
+                    ),
             ),
           ],
         ),

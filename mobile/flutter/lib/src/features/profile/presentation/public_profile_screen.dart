@@ -322,6 +322,9 @@ class _PublicBody extends ConsumerWidget {
             .any((e) => e.username == profile.username);
     final profileHeader = ProfileHeader(
       kind: ProfileHeaderKind.designer,
+      layout: this.header != null
+          ? ProfileHeaderLayout.phone
+          : profileHeaderLayout(context),
       name: profile.displayName,
       nameMarks: profile.pressVerified || profile.buyerVerified
           ? RoleVerifiedMarks(
