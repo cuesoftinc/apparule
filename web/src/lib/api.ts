@@ -25,6 +25,8 @@ export class ApiError extends Error {
   readonly details?: Record<string, unknown>;
   /** X-Request-Id of the call, the id every API log line of it carries. */
   readonly requestId?: string;
+  /** Whole seconds the API asked the caller to wait (Retry-After), when it said. */
+  readonly retryAfter?: number;
 
   constructor(
     code: string,
@@ -32,6 +34,7 @@ export class ApiError extends Error {
     status: number,
     details?: Record<string, unknown>,
     requestId?: string,
+    retryAfter?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -39,6 +42,7 @@ export class ApiError extends Error {
     this.status = status;
     this.details = details;
     this.requestId = requestId;
+    this.retryAfter = retryAfter;
     if (requestId) {
       // Datadog RUM reads `dd_context` off any error it collects (an uncaught
       // one, a rejected promise, an error boundary), so the id travels with it.
@@ -86,6 +90,13 @@ export const PARENT_CONSENT_PENDING = "parent_consent_pending";
  */
 export const SESSION_EXPIRED = "apparule:session-expired";
 const SESSION_ENDED_CODES = new Set(["token_expired", "unauthenticated"]);
+
+/** The wait a response asks for in whole seconds: Retry-After as a number, else undefined. */
+function retryAfterSeconds(res: Response): number | undefined {
+  const raw = res.headers.get("retry-after")?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return undefined;
+  return Number(raw);
+}
 
 export function apiBasePath(): string {
   return env.testMode ? "/api/mock" : "/api";
@@ -261,6 +272,7 @@ export async function apiFetch<T>(
         res.status,
         envelope.error.details,
         failedId,
+        retryAfterSeconds(res),
       );
     }
     if (res.status >= 500) {
@@ -275,6 +287,7 @@ export async function apiFetch<T>(
       res.status,
       undefined,
       failedId,
+      retryAfterSeconds(res),
     );
   }
 

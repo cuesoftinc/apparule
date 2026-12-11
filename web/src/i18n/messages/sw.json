@@ -5120,5 +5120,8 @@
   "webText1690": "Reels unazochapisha huonekana hapa.",
   "webText1691": "Bidhaa zilizo tayari kutoka duka lako huonekana hapa.",
   "webText1692": "Hadithi za wabunifu unaowafuata huonekana hapa",
-  "webText1693": "Hakuna kipya kutoka kwa wabunifu unaowafuata"
+  "webText1693": "Hakuna kipya kutoka kwa wabunifu unaowafuata",
+  "signInCodesRateLimited": "Umeomba misimbo mingi mno. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}.",
+  "signInCodeResendWait": "Subiri {seconds, plural, =1{sekunde 1} other{sekunde {seconds}}} kabla ya kuomba msimbo mwingine.",
+  "signInAttemptsRateLimited": "Majaribio mengi mno ya kuingia. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}."
 }

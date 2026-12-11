@@ -14607,5 +14607,26 @@
     "pt": "Nada de novo dos estilistas que segues",
     "sw": "Hakuna kipya kutoka kwa wabunifu unaowafuata",
     "ar": "لا جديد من المصممين الذين تتابعهم"
+  },
+  "signInCodesRateLimited": {
+    "en": "Too many codes requested. Try again in {minutes, plural, =1{1 minute} other{{minutes} minutes}}.",
+    "fr": "Trop de codes demandés. Réessayez dans {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
+    "pt": "Pediste demasiados códigos. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+    "sw": "Umeomba misimbo mingi mno. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}.",
+    "ar": "تم طلب عدد كبير جدًا من الرموز. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}."
+  },
+  "signInCodeResendWait": {
+    "en": "Wait {seconds, plural, =1{1 second} other{{seconds} seconds}} before asking for another code.",
+    "fr": "Attendez {seconds, plural, one{{seconds} seconde} other{{seconds} secondes}} avant de demander un autre code.",
+    "pt": "Aguarda {seconds, plural, one{{seconds} segundo} other{{seconds} segundos}} antes de pedir outro código.",
+    "sw": "Subiri {seconds, plural, =1{sekunde 1} other{sekunde {seconds}}} kabla ya kuomba msimbo mwingine.",
+    "ar": "انتظر {seconds, plural, =1{ثانية واحدة} =2{ثانيتين} few{{seconds} ثوانٍ} many{{seconds} ثانية} other{{seconds} ثانية}} قبل طلب رمز آخر."
+  },
+  "signInAttemptsRateLimited": {
+    "en": "Too many sign-in attempts. Try again in {minutes, plural, =1{1 minute} other{{minutes} minutes}}.",
+    "fr": "Trop de tentatives de connexion. Réessayez dans {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
+    "pt": "Demasiadas tentativas de início de sessão. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+    "sw": "Majaribio mengi mno ya kuingia. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}.",
+    "ar": "محاولات تسجيل دخول كثيرة جدًا. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}."
   }
 }

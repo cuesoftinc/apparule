@@ -5120,5 +5120,8 @@
   "webText1690": "Reels you post show up here.",
   "webText1691": "Ready-made items from your store show up here.",
   "webText1692": "Stories from designers you follow show up here",
-  "webText1693": "Nothing new from designers you follow"
+  "webText1693": "Nothing new from designers you follow",
+  "signInCodesRateLimited": "Too many codes requested. Try again in {minutes, plural, =1{1 minute} other{{minutes} minutes}}.",
+  "signInCodeResendWait": "Wait {seconds, plural, =1{1 second} other{{seconds} seconds}} before asking for another code.",
+  "signInAttemptsRateLimited": "Too many sign-in attempts. Try again in {minutes, plural, =1{1 minute} other{{minutes} minutes}}."
 }

@@ -5120,5 +5120,8 @@
   "webText1690": "تظهر هنا الريلز التي تنشرها.",
   "webText1691": "تظهر هنا القطع الجاهزة من متجرك.",
   "webText1692": "تظهر هنا قصص المصممين الذين تتابعهم",
-  "webText1693": "لا جديد من المصممين الذين تتابعهم"
+  "webText1693": "لا جديد من المصممين الذين تتابعهم",
+  "signInCodesRateLimited": "تم طلب عدد كبير جدًا من الرموز. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}.",
+  "signInCodeResendWait": "انتظر {seconds, plural, =1{ثانية واحدة} =2{ثانيتين} few{{seconds} ثوانٍ} many{{seconds} ثانية} other{{seconds} ثانية}} قبل طلب رمز آخر.",
+  "signInAttemptsRateLimited": "محاولات تسجيل دخول كثيرة جدًا. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}."
 }

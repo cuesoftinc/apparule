@@ -5120,5 +5120,8 @@
   "webText1690": "Os Reels que publicas aparecem aqui.",
   "webText1691": "Os artigos prontos da tua loja aparecem aqui.",
   "webText1692": "As stories dos estilistas que segues aparecem aqui",
-  "webText1693": "Nada de novo dos estilistas que segues"
+  "webText1693": "Nada de novo dos estilistas que segues",
+  "signInCodesRateLimited": "Pediste demasiados códigos. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+  "signInCodeResendWait": "Aguarda {seconds, plural, one{{seconds} segundo} other{{seconds} segundos}} antes de pedir outro código.",
+  "signInAttemptsRateLimited": "Demasiadas tentativas de início de sessão. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}."
 }
