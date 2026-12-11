@@ -102,16 +102,22 @@ func (d *Double) Count(call string) int {
 
 func (d *Double) shipment(n int) string {
 	list := d.Rates[min(n, len(d.Rates))-1]
-	rates := make([]string, len(list))
+	rates := make([]json.RawMessage, len(list))
 	for i, r := range list {
-		rates[i] = r.JSON()
+		rates[i] = json.RawMessage(r.JSON())
 	}
-	return fmt.Sprintf(`{"id":"shp_%d","rates":[%s],"messages":[]}`, n, strings.Join(rates, ","))
+	out, _ := json.Marshal(struct {
+		ID       string            `json:"id"`
+		Rates    []json.RawMessage `json:"rates"`
+		Messages []string          `json:"messages"`
+	}{fmt.Sprintf("shp_%d", n), rates, []string{}})
+	return string(out)
 }
 
 func (d *Double) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
 	key := r.Method + " " + r.URL.Path
 	d.Calls = append(d.Calls, key)
 	if u, p, ok := r.BasicAuth(); !ok || u != Key || p != "" {
