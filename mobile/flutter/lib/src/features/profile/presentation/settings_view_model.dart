@@ -1,4 +1,6 @@
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/presentation/your_body_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
@@ -30,6 +32,26 @@ class SettingsViewModel extends _$SettingsViewModel {
     } catch (_) {
       state = AsyncData(current);
       rethrow;
+    }
+  }
+
+  /// R118: the body the 3D models show — optimistic like the toggles (MI-18);
+  /// the 3D body is read again so Measure, Try On and the Vault draw it.
+  Future<void> setBodyChoice(BodyChoice choice) async {
+    final current = state.value;
+    if (current == null || current.bodyChoice == choice) return;
+    state = AsyncData(current.copyWith(bodyChoice: choice));
+    try {
+      state = AsyncData(
+        await ref.read(profileRepositoryProvider).setBodyChoice(choice),
+      );
+    } catch (_) {
+      state = AsyncData(current);
+      rethrow;
+    } finally {
+      ref
+        ..invalidate(body3dProvider)
+        ..invalidate(yourBodyViewModelProvider);
     }
   }
 

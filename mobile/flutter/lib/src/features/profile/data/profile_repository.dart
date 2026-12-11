@@ -23,6 +23,10 @@ abstract class ProfileRepository {
   /// sheet's chooser, editable in Settings; never clearable back to null.
   Future<Profile> setMeasurementTemplate(MeasurementTemplate template);
 
+  /// R118: the body the 3D models show (Woman, Man or Unisex), asked once in
+  /// onboarding and changeable in Settings.
+  Future<Profile> setBodyChoice(BodyChoice choice);
+
   /// B7 Notifications sub-screen — persists the per-event toggle set
   /// (MI-18 optimistic at the ViewModel; the PATCH /me analogue).
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs);

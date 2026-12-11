@@ -6298,5 +6298,19 @@
   "adsRejectProhibitedProduct": "The ad is for a product we do not allow",
   "adsRejectTextPolicy": "The words in the ad break our text policy",
   "adsRejectLowQuality": "The picture is too low quality",
-  "adsRejectReviewFailed": "The ad did not pass review"
+  "adsRejectReviewFailed": "The ad did not pass review",
+  "bodyChoiceEyebrow": "Your Body",
+  "bodyChoiceHeading": "Which Body Should We Show You?",
+  "bodyChoiceSubtitle": "Your 3D body, its default hair and your measurement set follow this. You can change it later in Settings.",
+  "bodyChoiceWomen": "Woman",
+  "bodyChoiceWomenDetail": "A woman’s body, with hair to match",
+  "bodyChoiceMen": "Man",
+  "bodyChoiceMenDetail": "A man’s body, with hair to match",
+  "bodyChoiceNeutral": "Unisex Body",
+  "bodyChoiceNeutralDetail": "Not male or female; what you get if you skip",
+  "bodyChoiceContinue": "Continue",
+  "bodyChoiceSkip": "Skip",
+  "settingsBodyRow": "Body",
+  "settingsBodyMeta": "The body your 3D models show",
+  "settingsBodyTitle": "Body"
 }

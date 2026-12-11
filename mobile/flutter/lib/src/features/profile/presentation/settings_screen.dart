@@ -241,6 +241,18 @@ class _SettingsBody extends ConsumerWidget {
           onPressed: () =>
               open(SettingsPage.appearance, const AppearanceRoute()),
         ),
+        AppFlatRow(
+          icon: AppIcons.user,
+          title: l10n.settingsBodyRow,
+          detail: l10n.settingsBodyMeta,
+          value: switch (profile.bodyChoice) {
+            BodyChoice.women => l10n.bodyChoiceWomen,
+            BodyChoice.men => l10n.bodyChoiceMen,
+            BodyChoice.neutral => l10n.bodyChoiceNeutral,
+          },
+          open: shown == SettingsPage.body,
+          onPressed: () => open(SettingsPage.body, const BodySettingsRoute()),
+        ),
         AppFlatRow.trailing(
           icon: AppIcons.ruler,
           title: l10n.settingsHeightUnitRow,

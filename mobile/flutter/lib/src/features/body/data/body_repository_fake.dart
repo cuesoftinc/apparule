@@ -1,6 +1,7 @@
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 
 /// The dev bundle's stand-in views, drawn over the sample vault (C35).
 const BodyRenders kSampleBodyRenders = BodyRenders(
@@ -15,18 +16,42 @@ const Body3DModel kSampleBody3D = Body3DModel(
   key: 'sample',
 );
 
+/// The dev bundle's sample body of each choice (R118): the chosen woman, the
+/// same look on a man, and on the unisex body.
+const Map<BodyChoice, Body3DModel> kSampleBodies = <BodyChoice, Body3DModel>{
+  BodyChoice.women: Body3DModel(
+    url: 'assets/seed/dev/demo/body-sample.glb',
+    key: 'sample',
+    sex: 'women',
+  ),
+  BodyChoice.men: Body3DModel(
+    url: 'assets/seed/dev/demo/body-sample-men.glb',
+    key: 'sample-men',
+    sex: 'men',
+  ),
+  BodyChoice.neutral: Body3DModel(
+    url: 'assets/seed/dev/demo/body-sample-neutral.glb',
+    key: 'sample-neutral',
+  ),
+};
+
 /// Reads the vault through [MeasurementRepository], the same source the
 /// vault screen uses, on the dev set (no `API_URL`): the sample vault drawn
 /// with the dev bundle's stand-in views.
 class BodyRepositoryVault implements BodyRepository {
-  const BodyRepositoryVault(this._measurements);
+  const BodyRepositoryVault(this._measurements, [this._choice]);
 
   final MeasurementRepository _measurements;
+
+  /// The account's body choice; null draws the chosen woman.
+  final Future<BodyChoice?> Function()? _choice;
 
   @override
   Future<Body3DModel?> body3d() async {
     final body = await currentBody();
-    return body == null ? null : kSampleBody3D;
+    if (body == null) return null;
+    final choice = await _choice?.call();
+    return choice == null ? kSampleBody3D : kSampleBodies[choice];
   }
 
   @override

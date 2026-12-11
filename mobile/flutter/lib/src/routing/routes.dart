@@ -66,6 +66,7 @@ import 'package:apparule/src/features/press/presentation/press_kit_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_replays_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/body_choice_screen.dart';
 import 'package:apparule/src/features/profile/presentation/designer_studio_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
@@ -686,6 +687,27 @@ class AppearanceRoute extends GoRouteData with $AppearanceRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SettingsEntry(page: SettingsPage.appearance);
+}
+
+/// B7 sub-screen — Body: the body the 3D models show (R118).
+@TypedGoRoute<BodySettingsRoute>(path: '/settings/body')
+class BodySettingsRoute extends GoRouteData with $BodySettingsRoute {
+  const BodySettingsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SettingsEntry(page: SettingsPage.body);
+}
+
+/// The optional step after the age step: which body the 3D models show
+/// (R118). Leaves for the feed.
+@TypedGoRoute<BodyChoiceRoute>(path: '/onboarding/body')
+class BodyChoiceRoute extends GoRouteData with $BodyChoiceRoute {
+  const BodyChoiceRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BodyChoiceScreen();
 }
 
 /// B7 sub-screen — Parent Approval: a 13 to 17 account's approval, once a

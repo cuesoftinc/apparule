@@ -58,6 +58,10 @@ class ProfileRepositoryApi implements ProfileRepository {
       _patch(<String, Object?>{'measurement_template': template.name});
 
   @override
+  Future<Profile> setBodyChoice(BodyChoice choice) =>
+      _patch(<String, Object?>{'body_choice': choice.name});
+
+  @override
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs) =>
       _patch(<String, Object?>{
         'notification_prefs': <String, bool>{
@@ -165,6 +169,7 @@ class ProfileRepositoryApi implements ProfileRepository {
       ],
       deletionPending: json['deletion_state'] == 'deletion_pending',
       signInMethod: SignInMethod.fromWire(json['sign_in_method']),
+      bodyChoice: BodyChoice.fromWire(json['body_choice']),
       measurementTemplate: template == null
           ? null
           : MeasurementTemplate.values.asNameMap()[template],

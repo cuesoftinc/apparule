@@ -2793,5 +2793,19 @@
   "adsRejectProhibitedProduct": "O anúncio é de um produto que não permitimos",
   "adsRejectTextPolicy": "As palavras do anúncio violam nossa política de texto",
   "adsRejectLowQuality": "A imagem tem qualidade muito baixa",
-  "adsRejectReviewFailed": "O anúncio não passou na revisão"
+  "adsRejectReviewFailed": "O anúncio não passou na revisão",
+  "bodyChoiceEyebrow": "O teu corpo",
+  "bodyChoiceHeading": "Que corpo devemos mostrar-te?",
+  "bodyChoiceSubtitle": "O teu corpo 3D, o cabelo padrão e as tuas medidas seguem esta escolha. Podes mudar mais tarde nas definições.",
+  "bodyChoiceWomen": "Mulher",
+  "bodyChoiceWomenDetail": "Um corpo de mulher, com cabelo combinando",
+  "bodyChoiceMen": "Homem",
+  "bodyChoiceMenDetail": "Um corpo de homem, com cabelo combinando",
+  "bodyChoiceNeutral": "Corpo unissex",
+  "bodyChoiceNeutralDetail": "Nem masculino nem feminino; o que recebes se saltares",
+  "bodyChoiceContinue": "Continuar",
+  "bodyChoiceSkip": "Saltar",
+  "settingsBodyRow": "Corpo",
+  "settingsBodyMeta": "O corpo que os teus modelos 3D mostram",
+  "settingsBodyTitle": "Corpo"
 }
