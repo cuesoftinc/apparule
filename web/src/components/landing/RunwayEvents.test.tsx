@@ -44,10 +44,10 @@ describe("RunwayEvents", () => {
     const months = RUNWAY_EVENTS.map((e) => MONTHS.indexOf(e.month));
     expect(months.every((m) => m >= 0)).toBe(true);
     expect(months).toEqual([...months].sort((x, y) => x - y));
-    // 30svh of scroll per show and 60svh more
+    // 60svh of scroll per show and 60svh more
     const track = container.querySelector<HTMLElement>("[data-track]")!;
     expect(track.style.height).toBe(
-      `calc(${RUNWAY_EVENTS.length * 30 + 60}svh)`,
+      `calc(${RUNWAY_EVENTS.length * 60 + 60}svh)`,
     );
   });
 
@@ -114,8 +114,8 @@ describe("RunwayEvents", () => {
           eventPictureFull(event.art, kind.kind),
         ]),
         ...[true, false].flatMap((webm) => [
-          ...[true, false].map((small) => scrubSrc(event.clip, small, webm)),
-          ...[true, false].map((big) => wideSrc(event.wide, big, webm)),
+          ...[400, 700, 1000].map((px) => scrubSrc(event.clip, px, webm)),
+          ...[1000, 2000].map((px) => wideSrc(event.wide, px, webm)),
         ]),
       ];
       for (const url of urls)
@@ -143,14 +143,14 @@ describe("RunwayEvents", () => {
       expect(licence).toContain(`${event.art}-wide-still.avif`);
       expect(licence).toContain(`${event.art}-wide-first.avif`);
       for (const webm of [true, false]) {
-        for (const big of [true, false])
+        for (const px of [1000, 2000])
           expect(licence).toContain(
-            wideSrc(event.wide, big, webm).split("/").pop(),
+            wideSrc(event.wide, px, webm).split("/").pop(),
           );
         if (event.clip.dir === "/landing/events")
-          for (const small of [true, false])
+          for (const px of [400, 700, 1000])
             expect(licence).toContain(
-              scrubSrc(event.clip, small, webm).split("/").pop(),
+              scrubSrc(event.clip, px, webm).split("/").pop(),
             );
       }
     }

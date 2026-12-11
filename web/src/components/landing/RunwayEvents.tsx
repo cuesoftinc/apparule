@@ -24,12 +24,7 @@ import {
   eventWideStill,
   type RunwayEvent,
 } from "./runway-events";
-import {
-  SCRUB_SMALL_PX,
-  WIDE_SMALL_PX,
-  scrubSrc,
-  wideSrc,
-} from "./runway-clips";
+import { scrubSrc, wideSrc } from "./runway-clips";
 import { damp, sceneProgress } from "./scenes/sceneManager";
 import { CONTROL, INK, ty } from "./landing-type";
 
@@ -40,21 +35,25 @@ import { CONTROL, INK, ty } from "./landing-type";
 // 16:9 where the screen is wider than tall and portrait on phones and portrait
 // tablets (each show has a wide walk and a portrait walk of the same look).
 // The name, city and month sit bottom left with the streaming line and Remind
-// Me, the counter bottom right. The track is 30svh of scroll per show plus
-// 60svh; everything the scroll drives is an opacity or a transform, so the page
+// Me, the counter bottom right. The track is 60svh of scroll per show plus
+// 60svh; the move between two shows is one smootherstep over 0.3 of a show,
+// followed by a short critically damped glide so a wheel notch eases too.
+// Everything the scroll drives is an opacity or a transform, so the page
 // never shifts. Only the active show and its neighbours load a walk. The
 // server renders the pinned stage and a swipeable gallery of stills, and a
 // Reduce Motion media query shows the gallery, so the first paint is right.
 
 /** Scroll per show and the track's extra, in svh (the slideshow's track rule). */
-const PER_EVENT_SVH = 30;
+const PER_EVENT_SVH = 60;
 const TRACK_EXTRA_SVH = 60;
-/** A caption is fully shown within 0.34 of a show of its own and gone from 0.46. */
-const TEXT_START = 0.46;
-const TEXT_SPAN = 0.12;
-/** The cross-fade runs between 0.42 and 0.58 of the way from one show to the next. */
-const CROSSFADE_START = 0.42;
-const CROSSFADE_SPAN = 0.16;
+/** A caption is fully shown within 0.34 of a show of its own and gone from 0.5, the middle of the cross-fade. */
+const TEXT_START = 0.5;
+const TEXT_SPAN = 0.16;
+/** The cross-fade runs between 0.35 and 0.65 of the way from one show to the next. */
+const CROSSFADE_START = 0.35;
+const CROSSFADE_SPAN = 0.3;
+/** Time constant of the glide that carries the cross-fade between scroll steps, in seconds. */
+const GLIDE_S = 0.12;
 /** The walk's time moves this far (seconds) before a new seek is asked for. */
 const SEEK_EPSILON = 1 / 60;
 /** Time constant of the follow, in seconds: the picture trails the scroll a little, never jumps. */
@@ -68,9 +67,10 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/** One ease in and out (smootherstep) for the whole move between two shows. */
 function crossfade(frac: number): number {
   const u = clamp((frac - CROSSFADE_START) / CROSSFADE_SPAN, 0, 1);
-  return u * u * (3 - 2 * u);
+  return u * u * u * (u * (u * 6 - 15) + 10);
 }
 
 /** The pair of neighbouring shows at position `t` (in shows) and how far the second has taken over. */
@@ -89,7 +89,7 @@ type Walker = (frac: number, shown: boolean) => void;
 
 /**
  * The walk of one show, scrubbed: the file is fetched whole and played from
- * memory, every frame a keyframe, so a seek decodes one picture. Seeks run in
+ * memory, a keyframe every 6th frame, so a seek decodes at most six pictures. Seeks run in
  * one requestAnimationFrame loop, one at a time. `onFrame` fires when the video
  * holds a frame to show, `onFail` when the file cannot be played.
  */
@@ -287,6 +287,51 @@ function Stage() {
     };
   }, []);
 
+  const glide = useRef({
+    t: Number.NaN,
+    velocity: 0,
+    target: 0,
+    last: 0,
+    raf: 0,
+  });
+
+  // the layers, captions and counter at position `t` (in shows, 0 is the first show's middle)
+  const draw = useCallback(
+    (t: number) => {
+      const tc = clamp(t, 0, total - 1);
+      const pair = crossfadePair(t, total);
+      RUNWAY_EVENTS.forEach((_, i) => {
+        const layer = layers.current[i];
+        // the show coming in fades up over the one leaving, which stays whole until it is covered, so the stage never dips dark mid cross-fade
+        const weight =
+          i === pair.from
+            ? pair.weight >= 0.999
+              ? 0
+              : 1
+            : i === pair.to
+              ? pair.weight
+              : 0;
+        if (layer) {
+          layer.style.opacity = weight.toFixed(3);
+          layer.style.visibility = weight > 0.001 ? "visible" : "hidden";
+        }
+        const caption = captions.current[i];
+        if (caption) {
+          const distance = Math.abs(tc - i);
+          const shown = clamp((TEXT_START - distance) / TEXT_SPAN, 0, 1);
+          caption.style.opacity = shown.toFixed(3);
+          caption.style.transform = `translate3d(0, ${((1 - shown) * 12).toFixed(1)}px, 0)`;
+          caption.style.pointerEvents = shown > 0.9 ? "auto" : "none";
+        }
+      });
+      const now = Math.round(tc);
+      if (counter.current)
+        counter.current.textContent = `${now + 1} / ${total}`;
+      setActive((previous) => (previous === now ? previous : now));
+    },
+    [total],
+  );
+
   const apply = useCallback(() => {
     const trackEl = track.current;
     const stageEl = stage.current;
@@ -294,38 +339,42 @@ function Stage() {
     const p = sceneProgress(trackEl, stageEl);
     // the walks play one after another: show i's walk is the scroll from i to i + 1 (in shows)
     const u = p * total;
-    const t = u - 0.5;
-    const tc = clamp(t, 0, total - 1);
-    const pair = crossfadePair(t, total);
+    const g = glide.current;
+    g.target = u - 0.5;
     RUNWAY_EVENTS.forEach((_, i) => {
-      const layer = layers.current[i];
-      // the show coming in fades up over the one leaving, which stays whole until it is covered, so the stage never dips dark mid cross-fade
-      const weight =
-        i === pair.from
-          ? pair.weight >= 0.999
-            ? 0
-            : 1
-          : i === pair.to
-            ? pair.weight
-            : 0;
-      if (layer) {
-        layer.style.opacity = weight.toFixed(3);
-        layer.style.visibility = weight > 0.001 ? "visible" : "hidden";
-      }
-      const caption = captions.current[i];
-      if (caption) {
-        const distance = Math.abs(tc - i);
-        const shown = clamp((TEXT_START - distance) / TEXT_SPAN, 0, 1);
-        caption.style.opacity = shown.toFixed(3);
-        caption.style.transform = `translate3d(0, ${((1 - shown) * 12).toFixed(1)}px, 0)`;
-        caption.style.pointerEvents = shown > 0.9 ? "auto" : "none";
-      }
-      walkers.current.get(i)?.(clamp(u - i, 0, 1), weight > 0.001);
+      walkers.current.get(i)?.(clamp(u - i, 0, 1), true);
     });
-    const now = Math.round(tc);
-    if (counter.current) counter.current.textContent = `${now + 1} / ${total}`;
-    setActive((previous) => (previous === now ? previous : now));
-  }, [total]);
+    if (Number.isNaN(g.t) || prefersReducedMotion()) {
+      g.t = g.target;
+      g.velocity = 0;
+      draw(g.t);
+      return;
+    }
+    if (g.raf) return;
+    g.last = performance.now();
+    const step = (now: number) => {
+      g.raf = 0;
+      const dt = Math.min(0.1, (now - g.last) / 1000 || 0.016);
+      g.last = now;
+      const next = damp(g.t, g.velocity, g.target, dt, GLIDE_S);
+      g.t = next.current;
+      g.velocity = next.velocity;
+      const settled =
+        Math.abs(g.target - g.t) < 0.0005 && Math.abs(g.velocity) < 0.001;
+      if (settled) {
+        g.t = g.target;
+        g.velocity = 0;
+      }
+      draw(g.t);
+      if (!settled) g.raf = requestAnimationFrame(step);
+    };
+    g.raf = requestAnimationFrame(step);
+  }, [total, draw]);
+
+  useEffect(() => {
+    const g = glide.current;
+    return () => cancelAnimationFrame(g.raf);
+  }, []);
 
   useEffect(() => {
     const trackEl = track.current;
@@ -371,11 +420,11 @@ function Stage() {
   const source = (event: RunwayEvent): { src: string; seconds: number } =>
     portrait
       ? {
-          src: scrubSrc(event.clip, sizes.width <= SCRUB_SMALL_PX, webm),
+          src: scrubSrc(event.clip, sizes.width, webm),
           seconds: event.clip.seconds,
         }
       : {
-          src: wideSrc(event.wide, sizes.width > WIDE_SMALL_PX, webm),
+          src: wideSrc(event.wide, sizes.width, webm),
           seconds: event.wide.seconds,
         };
 
