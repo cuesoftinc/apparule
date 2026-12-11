@@ -263,7 +263,8 @@ class StoryLoadingView extends StatelessWidget {
 }
 
 /// The iPad State Card: a 409 wide surface card, every corner 20, 24 around
-/// the message, centred on the story card's slate.
+/// the message, centred on the story card's slate; a message taller than the
+/// card (large text) scrolls inside it.
 class StoryStateCard extends StatelessWidget {
   const StoryStateCard({
     required this.child,
@@ -287,7 +288,9 @@ class StoryStateCard extends StatelessWidget {
       color: context.appColors.bgSurface,
       borderRadius: BorderRadius.circular(StoryCard.radius),
     ),
-    child: Center(widthFactor: 1, heightFactor: 1, child: child),
+    child: SingleChildScrollView(
+      child: Center(widthFactor: 1, heightFactor: 1, child: child),
+    ),
   );
 }
 

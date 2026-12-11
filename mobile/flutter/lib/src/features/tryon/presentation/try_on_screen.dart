@@ -389,9 +389,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
             child: _photoStage(state),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s20,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             child: _photoNote(state),
           ),
         ] else if (threeDMessage != null)
@@ -984,9 +982,7 @@ class _FitSummary extends StatelessWidget {
                     look.sizeLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: typography.label.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                    style: typography.label.copyWith(color: colors.textPrimary),
                   ),
                 ),
               ),
@@ -1025,39 +1021,54 @@ class _OrderBar extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final l10n = context.l10n;
-    return Row(
-      children: <Widget>[
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (look.leadDays > 0)
-              Text(
-                l10n.tryOnReadyIn(look.leadDays),
-                maxLines: 1,
-                style: typography.caption.copyWith(color: colors.textSecondary),
-              ),
-            if ((look.priceCents, look.currency) case (
-              final int cents,
-              final String currency,
-            ))
-              Text(
-                formatMoney(cents, currency: currency),
-                maxLines: 1,
-                style: typography.heading.copyWith(color: colors.textPrimary),
-              ),
-          ],
-        ),
-        const SizedBox(width: AppSpaceTokens.s16),
-        Expanded(
-          child: Button(
-            label: l10n.tryOnOrder,
-            expand: true,
-            onPressed: onOrder,
-            platform: platform,
+    // The lead time and price take at most half the bar, so a large text
+    // scale ellipsises them before it pushes the order button out.
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: <Widget>[
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: (box.maxWidth - AppSpaceTokens.s16) / 2,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (look.leadDays > 0)
+                  Text(
+                    l10n.tryOnReadyIn(look.leadDays),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                if ((look.priceCents, look.currency) case (
+                  final int cents,
+                  final String currency,
+                ))
+                  Text(
+                    formatMoney(cents, currency: currency),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: typography.heading.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: AppSpaceTokens.s16),
+          Expanded(
+            child: Button(
+              label: l10n.tryOnOrder,
+              expand: true,
+              onPressed: onOrder,
+              platform: platform,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
