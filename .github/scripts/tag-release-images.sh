@@ -7,6 +7,7 @@ set -euo pipefail
 tag=${1:-}
 shift || true
 source_prefix=${SOURCE_PREFIX:-docker.io/cuesoft}
+TAG_RETRY_DELAY=${TAG_RETRY_DELAY:-30}
 fail() { echo "::error::$*" >&2; exit 1; }
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "release tag '$tag' is not vX.Y.Z"
 [ "$#" -gt 0 ] || fail "no service digests given"
@@ -27,7 +28,12 @@ for pair in "$@"; do
     fail "${repo}:${version} already holds ${held}, not ${digest}"
   fi
   if [ -z "$held" ]; then
-    docker buildx imagetools create --tag "${repo}:${version}" "${repo}@${digest}" || fail "tagging ${repo}:${version} failed"
+    for attempt in 1 2 3 4 5; do
+      docker buildx imagetools create --tag "${repo}:${version}" "${repo}@${digest}" && break
+      [ "$attempt" -lt 5 ] || fail "tagging ${repo}:${version} failed"
+      echo "Tagging ${repo}:${version} failed, retrying (attempt ${attempt})" >&2
+      sleep $((TAG_RETRY_DELAY * attempt))
+    done
   fi
   [ "$(resolve "${repo}:${version}")" = "$digest" ] || fail "${repo}:${version} does not resolve to ${digest} after tagging"
   echo "${repo}:${version} is ${digest}"
