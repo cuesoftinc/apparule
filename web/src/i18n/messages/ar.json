@@ -5097,5 +5097,6 @@
   "webCopyStopSharingTitle": "إيقاف مشاركة نسخته؟",
   "webCopyStopSharingBody": "الروابط المرسلة سابقًا إلى {name} لن تعرض قياساته بعد الآن. يمكنك إرسال نسخة جديدة في أي وقت.",
   "webCopyStopSharingFailed": "تعذّر إيقاف المشاركة — حاول مرة أخرى.",
-  "webCopySharingStopped": "تم إيقاف المشاركة"
+  "webCopySharingStopped": "تم إيقاف المشاركة",
+  "webCopyManualSharedOnly": "لا تُشارك مقاساتك إلا مع هذا المصمم، لهذا الطلب."
 }

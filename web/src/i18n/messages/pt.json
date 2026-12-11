@@ -5097,5 +5097,6 @@
   "webCopyStopSharingTitle": "Parar de partilhar a cópia?",
   "webCopyStopSharingBody": "As ligações já enviadas a {name} deixam de mostrar as medidas. Podes enviar uma nova cópia a qualquer momento.",
   "webCopyStopSharingFailed": "Não foi possível parar a partilha — tenta novamente.",
-  "webCopySharingStopped": "Partilha parada"
+  "webCopySharingStopped": "Partilha parada",
+  "webCopyManualSharedOnly": "As tuas medidas só são partilhadas com este estilista, para esta encomenda."
 }

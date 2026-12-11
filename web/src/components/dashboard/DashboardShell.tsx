@@ -136,7 +136,7 @@ function ShellGate({ children }: { children: ReactNode }) {
   const { status, account } = useAuth();
   const router = useRouter();
   useParentConsentRefusals();
-  const bodyStepPending = useBodyStepPending(account?.id);
+  const bodyStepPending = useBodyStepPending(account);
 
   // Auth guard: the dashboard is the authenticated app (web-implementation
   // §4) — signed-out visitors land on /signin.

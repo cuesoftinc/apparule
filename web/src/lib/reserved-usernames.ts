@@ -15,6 +15,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "designer",
   "designers",
   "dev",
+  "discover",
   "docs",
   "earnings",
   "events",

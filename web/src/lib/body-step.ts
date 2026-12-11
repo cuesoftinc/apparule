@@ -1,14 +1,17 @@
-// Whether the body step (R118) is still to be shown to the account that just
-// answered the age step: kept for the tab, so a reload goes on to the app and
-// the question stays one for Settings.
+// Whether the body step (R118) is still owed to an adult account: until the
+// API says the account chose a body (`body_chosen`), or the step ended in
+// this tab. Answering the age step marks it at once, before the account is
+// read again.
 import { useSyncExternalStore } from "react";
+import type { Account } from "@/models/entities/account";
 
 const KEY = "apparule.body-step";
+const ENDED_KEY = "apparule.body-step-ended";
 const EVENT = "apparule:body-step";
 
-function read(): string | null {
+function read(key: string): string | null {
   try {
-    return window.sessionStorage.getItem(KEY);
+    return window.sessionStorage.getItem(key);
   } catch {
     return null;
   }
@@ -23,9 +26,11 @@ export function markBodyStepPending(accountId: string) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-export function clearBodyStepPending() {
+/** Ends the step for this account in this tab. */
+export function clearBodyStepPending(accountId: string) {
   try {
     window.sessionStorage.removeItem(KEY);
+    window.sessionStorage.setItem(ENDED_KEY, accountId);
   } catch {
     return;
   }
@@ -37,8 +42,19 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener(EVENT, onChange);
 }
 
+const marked = () => read(KEY);
+const ended = () => read(ENDED_KEY);
+const none = () => null;
+
 /** True while the body step is owed to this account. */
-export function useBodyStepPending(accountId: string | undefined): boolean {
-  const marked = useSyncExternalStore(subscribe, read, () => null);
-  return Boolean(accountId) && marked === accountId;
+export function useBodyStepPending(
+  account: Pick<Account, "id" | "age_band" | "body_chosen"> | null | undefined,
+): boolean {
+  const mark = useSyncExternalStore(subscribe, marked, none);
+  const over = useSyncExternalStore(subscribe, ended, none);
+  if (!account || over === account.id) return false;
+  return (
+    mark === account.id ||
+    (account.age_band === "18_plus" && account.body_chosen === false)
+  );
 }

@@ -67,6 +67,16 @@ describe("DashboardShell body step", () => {
     expect(screen.queryByText("the feed")).toBeNull();
   });
 
+  it("asks an adult account that never chose a body, however it reached the app", () => {
+    account = baseAccount({ age_band: "18_plus", body_chosen: false });
+    render(
+      <DashboardShell>
+        <p>the feed</p>
+      </DashboardShell>,
+    );
+    expect(screen.getByTestId("body-step")).toBeInTheDocument();
+  });
+
   it("goes straight to the app when the step is not owed", () => {
     account = baseAccount({ age_band: "18_plus" });
     render(

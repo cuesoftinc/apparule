@@ -378,7 +378,10 @@ export function VaultView({
                 : undefined
             }
             refreshKey={bodySession?.id}
-            portrait
+            // The portrait needs a front photo: a tape entry has none.
+            portrait={
+              complete[0] !== undefined && complete[0].method !== "manual"
+            }
             actions={
               swavesText ? (
                 <>

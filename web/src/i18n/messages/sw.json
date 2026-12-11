@@ -5097,5 +5097,6 @@
   "webCopyStopSharingTitle": "Acha Kushiriki Nakala Yake?",
   "webCopyStopSharingBody": "Viungo vilivyotumwa kwa {name} havionyeshi tena vipimo vyake. Unaweza kutuma nakala mpya wakati wowote.",
   "webCopyStopSharingFailed": "Imeshindwa kuacha kushiriki — jaribu tena.",
-  "webCopySharingStopped": "Kushiriki kumesimama"
+  "webCopySharingStopped": "Kushiriki kumesimama",
+  "webCopyManualSharedOnly": "Vipimo vyako hushirikiwa tu na mbunifu huyu, kwa oda hii."
 }

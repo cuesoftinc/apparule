@@ -11,6 +11,10 @@ abstract class AgeConsentRepository {
   /// when that cannot be read, so a failed read is never taken as no answer.
   Future<bool> isDone();
 
+  /// Whether the signed-in adult account has yet to choose the body its 3D
+  /// models show (R118); a failed read counts as nothing owed.
+  Future<bool> bodyOwed();
+
   /// 18 or older: records the answer and ends the step.
   Future<void> confirmAdult();
 

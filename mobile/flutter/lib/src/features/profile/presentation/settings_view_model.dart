@@ -37,10 +37,12 @@ class SettingsViewModel extends _$SettingsViewModel {
 
   /// R118: the body the 3D models show — optimistic like the toggles (MI-18);
   /// the 3D body is read again so Measure, Try On and the Vault draw it.
-  Future<void> setBodyChoice(BodyChoice choice) async {
+  /// [record] writes the choice even when it is the body already read, so the
+  /// account is no longer asked.
+  Future<void> setBodyChoice(BodyChoice choice, {bool record = false}) async {
     // The onboarding step saves before anything has read the account.
     final current = state.value ?? await future;
-    if (current == null || current.bodyChoice == choice) return;
+    if (current == null || (!record && current.bodyChoice == choice)) return;
     state = AsyncData(current.copyWith(bodyChoice: choice));
     try {
       state = AsyncData(

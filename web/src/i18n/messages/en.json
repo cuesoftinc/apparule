@@ -5097,5 +5097,6 @@
   "webCopyStopSharingTitle": "Stop Sharing Their Copy?",
   "webCopyStopSharingBody": "Links already sent to {name} stop showing their measurements. You can send a new copy any time.",
   "webCopyStopSharingFailed": "Couldn’t stop sharing — try again.",
-  "webCopySharingStopped": "Sharing stopped"
+  "webCopySharingStopped": "Sharing stopped",
+  "webCopyManualSharedOnly": "Your measurements are shared only with this designer, for this order."
 }

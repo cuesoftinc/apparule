@@ -61,6 +61,7 @@ vi.mock("@/components/body-viewer/Body3D", () => ({
 vi.mock("@/config/env", () => ({ env: { testMode: true } }));
 
 import { VaultView } from "./VaultView";
+import { portraitRepo } from "@/models/repositories/portrait-repo";
 
 const daysAgo = (n: number) =>
   new Date(Date.now() - n * 86_400_000).toISOString();
@@ -398,8 +399,9 @@ describe("VaultView manual entry", () => {
     expect(localStorage.getItem("apparule.height_cm")).not.toBeNull();
   });
 
-  it("a tape entry with a height builds the body panel without photos (R130)", () => {
+  it("a tape entry with a height builds the body panel without photos (R130), and asks for no portrait", () => {
     localStorage.clear();
+    vi.mocked(portraitRepo.latest).mockClear();
     const typed: MeasurementSession = {
       ...old,
       id: "typed",
@@ -414,6 +416,7 @@ describe("VaultView manual entry", () => {
     renderView();
     expect(screen.getByTestId("height-stat")).toHaveTextContent("5 ft 8 in");
     expect(screen.queryByText(/Photos/)).toBeNull();
+    expect(portraitRepo.latest).not.toHaveBeenCalled();
   });
 });
 

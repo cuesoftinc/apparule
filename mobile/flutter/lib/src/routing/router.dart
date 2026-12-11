@@ -56,6 +56,10 @@ GoRouter router(Ref ref) {
       if (next.hasValue && !next.isLoading) ageRead = true;
       sessionRefresh.value++;
     })
+    // The body step is owed until the account has chosen a body.
+    ..listen(bodyGateProvider, (previous, next) {
+      sessionRefresh.value++;
+    })
     // The hold follows the account's approval as it is read again, and the
     // device remembers an account it read as needing no approval, so a cold
     // start that cannot read it yet lets in only that account.
@@ -92,6 +96,7 @@ GoRouter router(Ref ref) {
     const EmailCodeRoute().location,
   };
   final ageLocation = const AgeConsentRoute().location;
+  final bodyLocation = const BodyChoiceRoute().location;
   final homeLocation = const HomeRoute().location;
   final onboardingLocation = const OnboardingRoute().location;
   final holdLocation = const ParentHoldRoute().location;
@@ -144,6 +149,10 @@ GoRouter router(Ref ref) {
       final ageDone = age.isLoading || (age.value ?? true);
       if (!ageDone) {
         return state.matchedLocation == ageLocation ? null : ageLocation;
+      }
+      // An adult account that has not chosen a body is asked before the app.
+      if (ref.read(bodyGateProvider).value ?? false) {
+        return state.matchedLocation == bodyLocation ? null : bodyLocation;
       }
       if (signingIn || state.matchedLocation == holdLocation) {
         // A sign-in waits while this account's answer loads (a previous

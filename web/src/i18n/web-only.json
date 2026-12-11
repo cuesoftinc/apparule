@@ -14460,5 +14460,12 @@
     "pt": "Partilha parada",
     "sw": "Kushiriki kumesimama",
     "ar": "تم إيقاف المشاركة"
+  },
+  "webCopyManualSharedOnly": {
+    "en": "Your measurements are shared only with this designer, for this order.",
+    "fr": "Vos mesures ne sont partagées qu’avec ce styliste, pour cette commande.",
+    "pt": "As tuas medidas só são partilhadas com este estilista, para esta encomenda.",
+    "sw": "Vipimo vyako hushirikiwa tu na mbunifu huyu, kwa oda hii.",
+    "ar": "لا تُشارك مقاساتك إلا مع هذا المصمم، لهذا الطلب."
   }
 }
