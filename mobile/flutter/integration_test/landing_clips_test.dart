@@ -10,6 +10,8 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +33,7 @@ const String _goFile = String.fromEnvironment(
 /// The sample camera behind a wrapper, so the capture screen shows no dev
 /// QC selector.
 class _RecordCamera implements CameraService {
-  final CameraServiceFake _inner = CameraServiceFake();
+  final CameraServiceFake _inner = CameraServiceFake()..body = BodyChoice.women;
   @override
   bool get isReady => _inner.isReady;
   @override
@@ -58,13 +60,7 @@ void _send(PointerEvent event) => _binding.handlePointerEventForSource(event);
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   final at = tester.getCenter(finder.first);
   final id = ++_pointers;
-  _send(
-    PointerDownEvent(
-      pointer: id,
-      position: at,
-      timeStamp: _clock.elapsed,
-    ),
-  );
+  _send(PointerDownEvent(pointer: id, position: at, timeStamp: _clock.elapsed));
   await _wait(tester, 70);
   _send(PointerUpEvent(pointer: id, position: at, timeStamp: _clock.elapsed));
   await _wait(tester, 16);
@@ -139,6 +135,10 @@ Future<void> _boot(WidgetTester tester, {required bool dark}) async {
   await container
       .read(themeModeControllerProvider.notifier)
       .set(dark ? ThemeMode.dark : ThemeMode.light);
+  // The landing shows the chosen woman: her guide, her photographs.
+  await container
+      .read(profileRepositoryProvider)
+      .setBodyChoice(BodyChoice.women);
   await _waitFor(tester, find.text('Maison Adaora'));
   await _wait(tester, 800);
 }

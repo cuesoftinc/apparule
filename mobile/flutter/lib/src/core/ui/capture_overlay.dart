@@ -25,13 +25,14 @@ enum CaptureGuide { searching, ready, aligned, countdown, qcHint }
 /// drop the pill); aligned turns the outline solid green and the countdown
 /// shows the ring.
 /// `pose` swaps the silhouette and the pill copy (side: the right-profile
-/// outline, "Turn your right side to the camera"). The silhouette is the
-/// Figma `Capture Guide` full-body outline (head to feet), placed by
-/// fractions of the viewport so it scales with it.
+/// outline, "Turn your right side to the camera"). The silhouette is traced
+/// from the model of the person's body choice (head to feet, a constant gap
+/// outside it), placed by fractions of the viewport so it scales with it.
 class CaptureOverlay extends StatelessWidget {
   const CaptureOverlay({
     required this.guide,
     this.pose = CapturePose.front,
+    this.body = CaptureBody.neutral,
     this.countdown = CountdownCount.three,
     this.qcCode,
     this.child,
@@ -45,6 +46,9 @@ class CaptureOverlay extends StatelessWidget {
   /// Picks the silhouette and the pill copy (and the QC chip's
   /// pose-contextual `arms_position` copy).
   final CapturePose pose;
+
+  /// Whose silhouette the guide traces: the person's body choice.
+  final CaptureBody body;
 
   /// Full-bleed screen use: fills the parent instead of the 9:16 card and
   /// drops the corner radius and border — the screen IS the viewport.
@@ -92,6 +96,7 @@ class CaptureOverlay extends StatelessWidget {
         Positioned.fill(
           child: _PulsingSilhouette(
             pose: pose,
+            body: body,
             pulsing: guide == CaptureGuide.searching,
             color: aligned ? colors.stateFits : colors.accentDefault,
             dashed: !aligned,
@@ -164,12 +169,14 @@ class CaptureOverlay extends StatelessWidget {
 class _PulsingSilhouette extends StatefulWidget {
   const _PulsingSilhouette({
     required this.pose,
+    required this.body,
     required this.pulsing,
     required this.color,
     required this.dashed,
   });
 
   final CapturePose pose;
+  final CaptureBody body;
   final bool pulsing;
   final Color color;
   final bool dashed;
@@ -229,6 +236,7 @@ class _PulsingSilhouetteState extends State<_PulsingSilhouette>
       builder: (context, _) => CustomPaint(
         painter: _SilhouettePainter(
           pose: widget.pose,
+          body: widget.body,
           color: widget.color.withValues(
             alpha: widget.pulsing ? 0.7 + 0.3 * _controller.value : 0.8,
           ),
@@ -239,37 +247,39 @@ class _PulsingSilhouetteState extends State<_PulsingSilhouette>
   }
 }
 
-/// The Figma Capture Guide outline: a full-body silhouette, 2 px stroke,
-/// 6/5 dash when not aligned, sized by the viewport's height fractions and
-/// centred across it.
+/// The capture guide outline: the traced silhouette of the person's body,
+/// 2 px stroke, 6/5 dash when not aligned, sized by the viewport's height
+/// fractions and centred across it.
 class _SilhouettePainter extends CustomPainter {
   const _SilhouettePainter({
     required this.pose,
+    required this.body,
     required this.color,
     required this.dashed,
   });
 
   final CapturePose pose;
+  final CaptureBody body;
   final Color color;
   final bool dashed;
 
-  static final Path _front = captureOutlinePath(captureOutlineFront);
-  static final Path _side = captureOutlinePath(captureOutlineSide);
+  static final Map<(CaptureBody, CapturePose), Path> _paths =
+      <(CaptureBody, CapturePose), Path>{};
 
   @override
   void paint(Canvas canvas, Size size) {
-    final front = pose == CapturePose.front;
-    final box = front ? captureOutlineFrontBox : captureOutlineSideBox;
-    final rect = captureOutlineRect(size, pose);
-    final scale = rect.height / box.height;
+    final outline = captureOutlineOf(body, pose);
+    final rect = captureOutlineRect(size, outline);
+    final scale = rect.height / outline.box.height;
 
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
-      ..strokeJoin = StrokeJoin.miter;
+      ..strokeJoin = StrokeJoin.round;
 
-    final path = (front ? _front : _side)
+    final path = _paths
+        .putIfAbsent((body, pose), () => captureOutlinePath(outline.data))
         .transform(Matrix4.diagonal3Values(scale, scale, 1).storage)
         .shift(rect.topLeft);
     canvas.drawPath(dashed ? _dashPath(path) : path, paint);
@@ -294,6 +304,7 @@ class _SilhouettePainter extends CustomPainter {
   @override
   bool shouldRepaint(_SilhouettePainter oldDelegate) =>
       oldDelegate.pose != pose ||
+      oldDelegate.body != body ||
       oldDelegate.color != color ||
       oldDelegate.dashed != dashed;
 }
