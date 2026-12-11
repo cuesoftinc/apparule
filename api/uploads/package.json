@@ -57,12 +57,31 @@
       "<rootDir>/src"
     ],
     "transform": {
-      "^.+\\.ts$": "ts-jest"
+      "^.+\\.ts$": "ts-jest",
+      "^.+\\.m?js$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true,
+            "module": "commonjs"
+          }
+        }
+      ]
     },
     "moduleFileExtensions": [
       "ts",
       "js",
-      "json"
+      "json",
+      "mjs"
+    ],
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(decode-uri-component|stream-json|stream-chain)/)"
     ]
+  },
+  "overrides": {
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.10",
+    "decode-uri-component": "^0.5.1",
+    "stream-json": "^3.6.0"
   }
 }
