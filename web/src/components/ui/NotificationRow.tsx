@@ -70,7 +70,7 @@ export function NotificationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "relative flex w-full items-center gap-3 rounded-card px-4 py-3",
+        "relative flex w-full items-center gap-3 rounded-card px-page py-3",
         selected && "bg-accent-tint",
         onOpen &&
           "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",

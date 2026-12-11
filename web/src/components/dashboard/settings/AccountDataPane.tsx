@@ -57,7 +57,7 @@ export function AccountDataPane() {
       ) : (
         <div className="flex flex-col">
           {account.deletion_state === "deletion_pending" ? (
-            <div className="px-4 pb-2">
+            <div className="px-page pb-2">
               <Banner tone="warn">
                 {t(
                   "Account deletion requested. Your data is removed after 30 days, and signing in before then cancels it.",

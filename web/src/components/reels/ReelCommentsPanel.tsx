@@ -83,7 +83,7 @@ function Row({
       data-testid="reel-comment"
       data-posting={posting || undefined}
       className={clsx(
-        "flex items-start gap-3 px-4 py-3",
+        "flex items-start gap-3 px-page py-3",
         reply && "ps-15",
         posting && "opacity-50",
       )}
@@ -159,7 +159,7 @@ function Skeleton() {
       role="status"
       aria-busy="true"
       aria-label={t("Loading comments")}
-      className="flex min-h-full flex-col justify-center gap-5 px-4"
+      className="flex min-h-full flex-col justify-center gap-5 px-page"
     >
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex items-start gap-3">

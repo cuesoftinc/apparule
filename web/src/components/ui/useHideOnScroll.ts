@@ -14,6 +14,8 @@ export interface UseHideOnScrollOptions {
   scrollRef?: RefObject<HTMLElement | null>;
   /** Keep the bar shown (a menu is open, say). */
   disabled?: boolean;
+  /** Hide only under this viewport width in px (a phone bar that is a plain header on wide screens). */
+  below?: number;
 }
 
 export interface UseHideOnScroll {
@@ -35,6 +37,7 @@ export function useHideOnScroll({
   edge = "top",
   scrollRef,
   disabled = false,
+  below,
 }: UseHideOnScrollOptions = {}): UseHideOnScroll {
   const [hidden, setHidden] = useState(false);
 
@@ -48,6 +51,11 @@ export function useHideOnScroll({
     let run = 0;
 
     const onScroll = () => {
+      if (below !== undefined && window.innerWidth >= below) {
+        run = 0;
+        setHidden(false);
+        return;
+      }
       const y = read();
       const delta = y - last;
       last = y;
@@ -69,7 +77,7 @@ export function useHideOnScroll({
       target.removeEventListener("scroll", onScroll);
       setHidden(false);
     };
-  }, [disabled, scrollRef]);
+  }, [disabled, scrollRef, below]);
 
   return {
     hidden: hidden && !disabled,

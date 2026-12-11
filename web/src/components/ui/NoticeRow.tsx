@@ -44,12 +44,12 @@ export function NoticeRow({
   const Icon = ICON[icon];
   const colour = tone ?? DEFAULT_TONE[icon];
   return (
-    <div className={clsx("px-4 py-1", flush && "md:px-0", className)}>
+    <div className={clsx("px-page py-1", flush && "md:px-0", className)}>
       <div
         role={role}
         data-testid={testId}
         className={clsx(
-          "flex items-center gap-3 border-b border-border px-4 py-2.5",
+          "flex items-center gap-3 border-b border-border px-page py-2.5",
           flush && "md:px-0",
         )}
       >

@@ -82,7 +82,7 @@ export function InviteInboxScreen() {
           title={t("Event Invites")}
           back={{ label: N_("Back to events"), href: HOME }}
         />
-        <div className="px-4 pb-10 md:mt-2 md:px-0 md:pb-0">
+        <div className="px-page pb-10 md:mt-2 md:px-0 md:pb-0">
           {status === "loading" ? (
             <div data-testid="invites-skeleton">
               <TileGrid label={t("Loading invites")}>

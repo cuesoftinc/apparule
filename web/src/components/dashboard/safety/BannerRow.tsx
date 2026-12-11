@@ -28,7 +28,7 @@ export function BannerRow({
       data-testid={testId}
       data-tone={tone}
       className={clsx(
-        "flex items-center gap-3 border-b border-border px-4 py-3",
+        "flex items-center gap-3 border-b border-border px-page py-3",
         className,
       )}
     >

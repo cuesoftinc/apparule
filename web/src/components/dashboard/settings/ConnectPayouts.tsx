@@ -133,7 +133,7 @@ export function ConnectPayouts({ country }: { country: string }) {
     <div
       data-testid="connect-payouts"
       className={clsx(
-        "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+        "flex flex-1 flex-col gap-3 px-page pb-8 pt-2 md:pt-6",
         PANE_FORM,
       )}
     >

@@ -121,7 +121,7 @@ export function ReelCard({
         aria-label={t("Loading Reel")}
         className={clsx("w-full bg-bg-elev", className)}
       >
-        <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex items-center gap-3 px-page py-3">
           <Skeleton kind="avatar" className="size-14" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-3 w-40" />
@@ -129,12 +129,12 @@ export function ReelCard({
           </div>
         </div>
         <SkeletonBlock className="aspect-[4/5] w-full" />
-        <div className="flex gap-4 px-4 py-3">
+        <div className="flex gap-4 px-page py-3">
           <Skeleton kind="avatar" className="size-9" />
           <Skeleton kind="avatar" className="size-9" />
           <Skeleton kind="avatar" className="size-9" />
         </div>
-        <div className="flex flex-col gap-2 px-4 pb-4">
+        <div className="flex flex-col gap-2 px-page pb-4">
           <Skeleton className="h-4 w-[300px] max-w-full" />
           <Skeleton className="h-4 w-[210px] max-w-full" />
         </div>
@@ -178,7 +178,7 @@ export function ReelCard({
       data-sponsored={sponsored || undefined}
       className={clsx("w-full bg-bg-elev", className)}
     >
-      <header className="flex items-center gap-3 px-4 py-3">
+      <header className="flex items-center gap-3 px-page py-3">
         <Link
           href={`/dashboard/${designer.username}`}
           aria-label={t("{displayName}’s profile", {
@@ -264,7 +264,7 @@ export function ReelCard({
         </Pressable>
       </div>
 
-      <div className="flex items-center gap-3 px-4 pt-1">
+      <div className="flex items-center gap-3 px-page pt-1">
         <CountButton
           label={reel.liked ? t("Unlike") : t("Like")}
           pressed={reel.liked}
@@ -316,7 +316,7 @@ export function ReelCard({
         </Pressable>
       </div>
 
-      <div className="px-4 pb-4">
+      <div className="px-page pb-4">
         {price ? <p className="text-title font-semibold">{price}</p> : null}
         {reel.caption ? (
           <p className="mt-1 text-body-lg">

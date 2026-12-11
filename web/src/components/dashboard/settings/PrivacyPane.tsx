@@ -153,7 +153,7 @@ export function PrivacyPane() {
           <BlockedAccountsSection />
           <GroupTitle>{t("Consent History")}</GroupTitle>
           {history.length === 0 ? (
-            <p className="px-4 py-2 text-body text-text-2">
+            <p className="px-page py-2 text-body text-text-2">
               {t("No consent records yet.")}
             </p>
           ) : (
@@ -172,7 +172,7 @@ export function PrivacyPane() {
               ))}
             </ul>
           )}
-          <p className="px-4 pt-3 text-caption text-text-2">
+          <p className="px-page pt-3 text-caption text-text-2">
             {CAPTURE_PHOTOS_NOTE}{" "}
             {t("Measurements stay in your vault until you delete them.")}
           </p>

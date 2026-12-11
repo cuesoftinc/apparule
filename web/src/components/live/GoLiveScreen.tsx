@@ -301,7 +301,7 @@ export function GoLiveScreen() {
       state={busy ? "starting" : "ready"}
       title={t("Go Live")}
     >
-      <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
+      <PageBody className="px-page pb-10 md:px-0 md:pb-0">
         {busy ? (
           <PaneFormSkeleton />
         ) : (

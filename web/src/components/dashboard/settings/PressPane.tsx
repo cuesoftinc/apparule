@@ -35,9 +35,9 @@ function PressForm({ initial }: { initial: PressProfile | null }) {
   const profile = press.profile ?? initial;
   return (
     <div className="flex flex-col pb-6">
-      <p className="px-4 pt-2 text-body text-text-2">{t("pressIntro")}</p>
+      <p className="px-page pt-2 text-body text-text-2">{t("pressIntro")}</p>
       {press.failure ? (
-        <div className="px-4 pt-2">
+        <div className="px-page pt-2">
           <Banner tone="warn">
             {press.failure === "age"
               ? t("rolesAdultOnly")
@@ -45,7 +45,7 @@ function PressForm({ initial }: { initial: PressProfile | null }) {
           </Banner>
         </div>
       ) : null}
-      <div className="flex flex-col gap-3 px-4 pt-3">
+      <div className="flex flex-col gap-3 px-page pt-3">
         <TextLine
           label={t("pressOutlet")}
           value={outlet}
@@ -106,7 +106,7 @@ function PressForm({ initial }: { initial: PressProfile | null }) {
           />
           <GroupTitle>{t("pressPassesSection")}</GroupTitle>
           {press.passes.length === 0 ? (
-            <p className="px-4 text-body text-text-2">
+            <p className="px-page text-body text-text-2">
               {t("pressPassesEmpty")}
             </p>
           ) : (

@@ -97,7 +97,7 @@ export function MeasurementSharingPane() {
         />
       ) : (
         <div className="flex flex-col">
-          <p className="px-4 pt-2 text-body text-text-2">
+          <p className="px-page pt-2 text-body text-text-2">
             {t(
               "A designer you share with sees your newest saved measurements and keeps up with them when you measure again. They never see your photos. Stop sharing and they lose them at once.",
             )}
@@ -144,7 +144,7 @@ export function MeasurementSharingPane() {
           ))}
           <GroupTitle>{t("Sharing With")}</GroupTitle>
           {active.length === 0 ? (
-            <p className="px-4 pb-2 text-body text-text-2">
+            <p className="px-page pb-2 text-body text-text-2">
               {t("No designer can see your measurements.")}
             </p>
           ) : (
@@ -176,7 +176,7 @@ export function MeasurementSharingPane() {
           )}
           <GroupTitle>{t("Share With a Designer")}</GroupTitle>
           <form
-            className="flex flex-col gap-2 px-4 pb-4"
+            className="flex flex-col gap-2 px-page pb-4"
             onSubmit={(e) => {
               e.preventDefault();
               void shareFirst();

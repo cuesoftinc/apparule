@@ -219,7 +219,7 @@ export function ClientDetailSkeleton() {
     <div
       aria-busy="true"
       data-testid="client-loading"
-      className="grid gap-x-9 gap-y-6 px-4 md:px-0 min-[900px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)]"
+      className="grid gap-x-9 gap-y-6 px-page md:px-0 min-[900px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)]"
     >
       <span className="sr-only">{t("Loading the client")}</span>
       <div aria-hidden className="flex flex-col gap-6">
@@ -288,7 +288,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
   }
   if (client.error || !detail) {
     return (
-      <AppPage className="px-4">
+      <AppPage className="px-page">
         <PageHeader title={t("Client")} back={back} />
         <PageState>
           <ErrorState
@@ -372,7 +372,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           size="sm"
           testId="client-capture-review"
         >
-          <ul className="flex max-h-[min(420px,calc(100dvh-280px))] flex-col overflow-y-auto px-4">
+          <ul className="flex max-h-[min(420px,calc(100dvh-280px))] flex-col overflow-y-auto px-page">
             {pending.measurements.map((m) => (
               <li
                 key={m.id}
@@ -488,7 +488,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           </Button>
         }
       />
-      <PageBody className="px-4 pb-32 md:px-0">
+      <PageBody className="px-page pb-32 md:px-0">
         <div className="grid gap-x-9 gap-y-8 min-[900px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-8 max-[899px]:contents">
             <div

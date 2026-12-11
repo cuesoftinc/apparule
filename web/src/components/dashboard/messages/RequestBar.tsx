@@ -26,7 +26,7 @@ export function RequestBar({
     <section
       aria-label={t("Message request")}
       data-testid="request-bar"
-      className="@container flex shrink-0 flex-col border-t border-border bg-bg px-4 pb-7 pt-4"
+      className="@container flex shrink-0 flex-col border-t border-border bg-bg px-page pb-7 pt-4"
     >
       <div className="flex flex-col gap-3 @[560px]:flex-row @[560px]:items-center @[560px]:gap-6">
         <div className="flex min-w-0 flex-col gap-3 @[560px]:flex-1">

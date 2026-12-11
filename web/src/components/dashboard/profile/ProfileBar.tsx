@@ -10,7 +10,9 @@
 // carries one h1 and one of each control.
 import clsx from "clsx";
 import { ChevronDown, ChevronLeft, Ellipsis, Plus } from "@/components/icons";
+import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
 import { IconButton } from "@/components/ui/IconButton";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface ProfileBarProps {
@@ -29,10 +31,15 @@ export function ProfileBar({
   onMore,
 }: ProfileBarProps) {
   const t = useT();
+  const { barProps } = useHideOnScroll({ below: 744 });
   return (
     <header
+      {...barProps}
       data-page-header=""
-      className="flex h-[52px] shrink-0 items-center justify-between px-2 py-1 md:h-auto md:min-h-10 md:justify-start md:gap-3 md:p-0"
+      className={clsx(
+        PHONE_TOP_BAR,
+        "flex h-top-bar shrink-0 items-center justify-between px-3 md:h-auto md:min-h-10 md:justify-start md:gap-3 md:p-0",
+      )}
     >
       <div
         className={clsx(
@@ -51,7 +58,7 @@ export function ProfileBar({
           </IconButton>
         )}
       </div>
-      <h1 className="flex min-w-0 items-center gap-1 font-display text-body-lg font-bold leading-[22px] text-text md:order-2 md:flex-1 md:text-title-lg md:font-semibold md:leading-[30px]">
+      <h1 className="flex min-w-0 items-center gap-1 font-display text-body-lg font-semibold leading-[22px] text-text md:order-2 md:flex-1 md:text-title-lg md:font-semibold md:leading-[30px]">
         <span className="truncate">@{handle}</span>
         {own ? (
           <ChevronDown size={16} aria-hidden className="shrink-0 md:hidden" />

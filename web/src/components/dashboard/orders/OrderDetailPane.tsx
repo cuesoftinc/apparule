@@ -218,7 +218,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         ) : undefined
       }
     >
-      <div className="px-4 py-2 md:-mx-4 md:px-0">
+      <div className="px-page py-2 md:-mx-4 md:px-0">
         <RequestCard
           order={order}
           role={role}
@@ -265,7 +265,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       ) : null}
       <PaneSection>{tNow("Progress")}</PaneSection>
       <ol
-        className="px-4 md:px-0"
+        className="px-page md:px-0"
         aria-label={t("Progress")}
         data-testid="order-timeline"
       >
@@ -295,7 +295,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       {order.review ? (
         <>
           <PaneSection>{t("Your Review")}</PaneSection>
-          <div className="px-4 md:px-0" data-testid="order-review">
+          <div className="px-page md:px-0" data-testid="order-review">
             <ReviewCard
               review={order.review}
               designerName={order.designer.username}

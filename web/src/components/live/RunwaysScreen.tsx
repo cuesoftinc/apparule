@@ -85,7 +85,7 @@ function Chips({
 
 /** The page body, loaded or loading: the first section head sits on the toolbar from 744. */
 const BODY =
-  "px-4 pb-10 md:px-0 md:pb-0 md:[&>section:first-of-type>div:first-child]:mt-0 md:[&>[data-testid=runways-skeleton]>div:first-child]:mt-0";
+  "px-page pb-10 md:px-0 md:pb-0 md:[&>section:first-of-type>div:first-child]:mt-0 md:[&>[data-testid=runways-skeleton]>div:first-child]:mt-0";
 
 /** The Fashion Weeks row: a phone shows the next week; wider screens a row of them. */
 const WEEKS_ROW = "mt-3 grid gap-4 md:mt-4 md:grid-cols-2 lg:grid-cols-3";
@@ -165,7 +165,7 @@ function Loaded({
   ];
   return (
     <>
-      <PageToolbar label={t("Runways filters")} className="max-md:px-4">
+      <PageToolbar label={t("Runways filters")} className="max-md:px-page">
         <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
       </PageToolbar>
       <PageBody className={BODY}>
@@ -251,7 +251,10 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
         />
         {state.status === "loading" ? (
           <>
-            <PageToolbar label={t("Runways filters")} className="max-md:px-4">
+            <PageToolbar
+              label={t("Runways filters")}
+              className="max-md:px-page"
+            >
               <Chips filter="all" onChange={() => undefined} disabled />
             </PageToolbar>
             <PageBody className={BODY}>

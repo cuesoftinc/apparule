@@ -65,6 +65,18 @@
   --color-warn-text: var(--ap-warn-text);
   --color-text-2-text: var(--ap-text-2-text);
 
+  /* The room (apparule.tokens.json layout group): px-page, gap-stack,
+     min-h-control and the rest read the one token source. */
+  --spacing-page: var(--page-inset, var(--ap-layout-page-margin));
+  --spacing-section: var(--ap-layout-section-gap);
+  --spacing-stack: var(--ap-layout-block-gap);
+  --spacing-item: var(--ap-layout-item-gap);
+  --spacing-card: var(--ap-layout-card-padding);
+  --spacing-row: var(--ap-layout-row-height);
+  --spacing-control: var(--ap-layout-control-height);
+  --spacing-control-sm: var(--ap-layout-control-height-sm);
+  --spacing-top-bar: var(--ap-layout-top-bar-height);
+
   /* Radii — 8px cards/sheets, full-round avatars/pills */
   --radius-card: var(--ap-radius-card);
   --radius-pill: var(--ap-radius-pill);
@@ -142,6 +154,14 @@
    @layer rule and have caused production breakage before (W2.1 live-QA,
    CSS-hygiene rule). */
 @layer base {
+  /* Phone: the page margin is the layout token (20). From 744 the desktop
+     page frames (rail, scaffold, bled list rows) keep their 16 px row inset. */
+  @media (min-width: 744px) {
+    :root {
+      --page-inset: var(--ap-space-16);
+    }
+  }
+
   /* Half the nav rail's width where the rail is drawn (744 and up, on the
      dashboard): dialogs centre in the dimmed room beside the rail with
      left: calc(50% + var(--rail-half)). Everywhere else it is 0. */
@@ -172,7 +192,7 @@
      outline-color; accent-start is the ring hue. */
   :focus-visible {
     outline: 2px solid var(--ap-accent-start); /* focus/ring */
-    outline-offset: 2px;
+    outline-offset: 3px;
   }
 
   /* Cursor affordance [Specified 2026-07-19] — Tailwind v4 defaults buttons
@@ -228,6 +248,12 @@
   .ap-glass-flat {
     box-shadow: none;
   }
+  /* A bar at the top edge: the same glass as the floating bars, edge to edge
+     with a hairline under it and no shadow; content scrolls through it. */
+  .ap-glass-top {
+    border-bottom: var(--ap-glass-rim-width) solid var(--ap-border);
+    background: var(--ap-glass-bar);
+  }
   .ap-glass-media {
     border-color: var(--ap-glass-rim);
     background: var(--ap-glass-pill);
@@ -247,6 +273,13 @@
       backdrop-filter: blur(var(--ap-glass-blur-media))
         saturate(var(--ap-glass-saturation));
     }
+    .ap-glass-top {
+      background: var(--ap-glass-tint);
+      -webkit-backdrop-filter: blur(var(--ap-glass-blur))
+        saturate(var(--ap-glass-saturation));
+      backdrop-filter: blur(var(--ap-glass-blur))
+        saturate(var(--ap-glass-saturation));
+    }
   }
   @media (prefers-reduced-transparency: reduce) {
     .ap-glass,
@@ -255,6 +288,11 @@
       backdrop-filter: none;
     }
     .ap-glass {
+      background: var(--ap-glass-bar);
+    }
+    .ap-glass-top {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
       background: var(--ap-glass-bar);
     }
   }

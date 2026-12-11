@@ -123,7 +123,7 @@ function DayPicker({
         <Pressable
           type="button"
           onClick={onCancel}
-          className="h-10 cursor-pointer rounded-card px-4 text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="h-10 cursor-pointer rounded-card px-page text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           {t("Cancel")}
         </Pressable>

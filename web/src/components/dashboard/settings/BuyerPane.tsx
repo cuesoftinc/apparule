@@ -32,9 +32,9 @@ function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
   const profile = buyer.profile ?? initial;
   return (
     <div className="flex flex-col pb-6">
-      <p className="px-4 pt-2 text-body text-text-2">{t("buyerIntro")}</p>
+      <p className="px-page pt-2 text-body text-text-2">{t("buyerIntro")}</p>
       {buyer.failure ? (
-        <div className="px-4 pt-2">
+        <div className="px-page pt-2">
           <Banner tone="warn">
             {buyer.failure === "age"
               ? t("rolesAdultOnly")
@@ -42,7 +42,7 @@ function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
           </Banner>
         </div>
       ) : null}
-      <div className="flex flex-col gap-3 px-4 pt-3">
+      <div className="flex flex-col gap-3 px-page pt-3">
         <TextLine
           label={t("buyerStoreName")}
           value={name}
@@ -65,7 +65,7 @@ function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
               aria-checked={type === value}
               onClick={() => setType(value)}
               className={clsx(
-                "h-10 cursor-pointer rounded-pill border px-4 text-body transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                "h-10 cursor-pointer rounded-pill border px-page text-body transition-colors duration-120 ease-standard motion-reduce:transition-none",
                 type === value
                   ? "border-accent-start text-text"
                   : "border-border text-text-2 hover:bg-hover",

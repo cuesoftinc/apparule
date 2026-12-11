@@ -149,7 +149,7 @@ export function ProfilePhotoField({ account, save }: ProfilePhotoFieldProps) {
         onOpenChange={setMenuOpen}
         title={t("Change Photo")}
       >
-        <div role="menu" className="-mx-4 divide-y divide-border">
+        <div role="menu" className="-mx-page divide-y divide-border">
           <MenuItem
             label={t("Choose from Library")}
             icon={Images}

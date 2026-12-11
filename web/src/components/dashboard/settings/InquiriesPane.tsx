@@ -58,7 +58,7 @@ function Thread({
   return (
     <div className="flex flex-col" data-testid="inquiry-thread">
       <PaneHeader title={inquiry.subject} onBack={onBack} />
-      <div className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex flex-col gap-2 px-page py-3">
         {inquiry.as === "designer" && inquiry.buyer_status !== "verified" ? (
           <p className="text-caption text-text-2">
             {t("inquiryUnverifiedBuyer", { store: inquiry.store_name })}
@@ -97,7 +97,7 @@ function Thread({
         })}
       </div>
       {open ? (
-        <div className="flex flex-col gap-2 px-4 pb-6">
+        <div className="flex flex-col gap-2 px-page pb-6">
           {quoting ? (
             <>
               <TextLine
@@ -156,7 +156,7 @@ function Thread({
           </div>
         </div>
       ) : (
-        <p className="px-4 pb-6 text-caption text-text-2">
+        <p className="px-page pb-6 text-caption text-text-2">
           {t("inquiryClosed")}
         </p>
       )}
@@ -198,7 +198,7 @@ export function InquiriesPane() {
               onRetry={inquiries.reload}
             />
           ) : inquiries.state.data.length === 0 ? (
-            <p className="px-4 pt-3 text-body text-text-2">
+            <p className="px-page pt-3 text-body text-text-2">
               {t("inquiriesEmpty")}
             </p>
           ) : (

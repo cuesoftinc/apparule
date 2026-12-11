@@ -39,7 +39,7 @@ export function ShippingSkeleton() {
       aria-busy="true"
       aria-label={tNow("Loading shipping options")}
       data-testid="shipping-skeleton"
-      className="flex flex-col gap-3 px-4 md:px-0"
+      className="flex flex-col gap-3 px-page md:px-0"
     >
       {[0, 1].map((i) => (
         <div
@@ -151,7 +151,7 @@ export function ShippingSection({
             testId="shipping-address-problem"
             flush
           />
-          <div className="px-4 md:px-0">
+          <div className="px-page md:px-0">
             <Button
               kind="secondary"
               className="self-start"
@@ -163,7 +163,7 @@ export function ShippingSection({
         </div>
       ) : null}
       {!asking && problem?.kind === "again" ? (
-        <div className="flex flex-col gap-3 px-4 md:px-0">
+        <div className="flex flex-col gap-3 px-page md:px-0">
           <p className="text-body text-text-2">{problem.message}</p>
           <Button kind="secondary" className="self-start" onClick={ask}>
             {tNow("Try Again")}
@@ -171,7 +171,7 @@ export function ShippingSection({
         </div>
       ) : null}
       {!asking && !problem && shipping ? (
-        <div className="flex flex-col gap-3 px-4 md:px-0">
+        <div className="flex flex-col gap-3 px-page md:px-0">
           <div
             role="radiogroup"
             aria-label={tNow("Shipping options")}

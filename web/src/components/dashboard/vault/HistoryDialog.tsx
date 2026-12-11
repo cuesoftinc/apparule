@@ -100,7 +100,7 @@ export function HistoryDialog({
           {t("No sessions yet.")}
         </p>
       ) : (
-        <div className="flex flex-col px-4 pb-3 pt-2">
+        <div className="flex flex-col px-page pb-3 pt-2">
           <ul
             role="radiogroup"
             aria-label={t("Measurement sessions")}

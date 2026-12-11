@@ -58,7 +58,7 @@ export function MessagesHome() {
       >
         <header
           aria-hidden="true"
-          className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4"
+          className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-page"
         >
           <span className="size-8 rounded-pill bg-border" />
           <span className="flex flex-col gap-1.5">

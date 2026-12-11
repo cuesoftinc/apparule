@@ -166,7 +166,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
   const detailId = selectedId ?? visible[0]?.id;
 
   return (
-    <AppPage fill className="max-md:px-4">
+    <AppPage fill className="max-md:px-page">
       <div
         data-testid="ads-manager"
         data-state={ready ? "ready" : "loading"}

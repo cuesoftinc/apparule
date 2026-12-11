@@ -79,7 +79,7 @@ export function ClientFormDialog({
           void save();
         }}
       >
-        <div className="flex max-h-[min(560px,calc(100dvh-220px))] flex-col gap-4 overflow-y-auto px-4 py-4">
+        <div className="flex max-h-[min(560px,calc(100dvh-220px))] flex-col gap-4 overflow-y-auto px-page py-4">
           {error ? <Banner tone="error">{error}</Banner> : null}
           <FormRow label={t("Name")} htmlFor="client-name">
             <Input

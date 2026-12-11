@@ -324,7 +324,7 @@ export function InstanceRequestsView() {
       ) : (
         <>
           <PageToolbar label={t("Request lists")}>
-            <div className="flex flex-wrap gap-2 px-4 pt-3 md:px-0 md:pt-0">
+            <div className="flex flex-wrap gap-2 px-page pt-3 md:px-0 md:pt-0">
               {FILTERS.map((item) => (
                 <Chip
                   key={item.key}
@@ -343,12 +343,15 @@ export function InstanceRequestsView() {
               <p
                 role="status"
                 data-state="empty"
-                className="px-4 py-4 text-body text-text-2 md:px-0"
+                className="px-page py-4 text-body text-text-2 md:px-0"
               >
                 {t("Nothing in this list.")}
               </p>
             ) : (
-              <ul aria-label={t("Instance Requests")} className="px-4 md:px-0">
+              <ul
+                aria-label={t("Instance Requests")}
+                className="px-page md:px-0"
+              >
                 {shown.map((request) => (
                   <QueueRow
                     key={request.id}
@@ -359,7 +362,7 @@ export function InstanceRequestsView() {
               </ul>
             )}
             {queue.hasMore && !queue.loading ? (
-              <div className="flex justify-center px-4 py-4 md:px-0">
+              <div className="flex justify-center px-page py-4 md:px-0">
                 <Button
                   kind="secondary"
                   loading={queue.loadingMore}
