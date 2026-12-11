@@ -264,7 +264,23 @@ function Stage() {
   const counter = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState(0);
   // the shows whose walks are loaded: the active show and its neighbours, kept until they are two shows away so a scroll back and forth never fetches a file again
-  const [kept, setKept] = useState<ReadonlySet<number>>(() => new Set());
+  const [keptAt, setKeptAt] = useState<{
+    active: number;
+    shows: ReadonlySet<number>;
+  }>({ active: 0, shows: new Set([0, 1]) });
+  let kept = keptAt;
+  if (keptAt.active !== active) {
+    const shows = new Set<number>();
+    for (let i = active - 2; i <= active + 2; i++)
+      if (
+        i >= 0 &&
+        i < RUNWAY_EVENTS.length &&
+        (Math.abs(i - active) <= 1 || keptAt.shows.has(i))
+      )
+        shows.add(i);
+    kept = { active, shows };
+    setKeptAt(kept);
+  }
   const [live, setLive] = useState(false);
   const [inView, setInView] = useState(false);
   // far ahead of the pin: the pictures of the first shows start loading while the visitor is still several screens away
@@ -414,23 +430,6 @@ function Stage() {
     };
   }, [apply]);
 
-  useEffect(() => {
-    setKept((previous) => {
-      const next = new Set<number>();
-      for (let i = active - 2; i <= active + 2; i++)
-        if (
-          i >= 0 &&
-          i < total &&
-          (Math.abs(i - active) <= 1 || previous.has(i))
-        )
-          next.add(i);
-      return next.size === previous.size &&
-        [...next].every((i) => previous.has(i))
-        ? previous
-        : next;
-    });
-  }, [active, total]);
-
   // walks that mount while the page sits still are told where they stand
   useEffect(() => {
     if (live && inView) apply();
@@ -472,7 +471,7 @@ function Stage() {
         style={{ height: STAGE_HEIGHT }}
       >
         {RUNWAY_EVENTS.map((event, i) => {
-          const near = live && inView && kept.has(i);
+          const near = live && inView && kept.shows.has(i);
           const file = source(event);
           return (
             <div

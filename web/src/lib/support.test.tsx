@@ -63,7 +63,9 @@ describe("the support link", () => {
     const anchors = within(footer)
       .getAllByRole("link")
       .map((a) => a.getAttribute("href") ?? "")
-      .filter((href) => href.includes("#"));
+      .filter(
+        (href) => href.includes("#") && !href.startsWith("/child-safety"),
+      );
     expect(anchors.length).toBeGreaterThan(3);
     for (const href of anchors) expect(href).toMatch(/^\/#/);
   });

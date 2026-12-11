@@ -99,12 +99,12 @@ export function useScrub(
       const vh = window.innerHeight;
       const scrollY = window.scrollY;
       // where the box comes to rest when the page is scrolled to its end: an element near the foot cannot rise as far as a full arrival asks, so its arrival completes there
-      const rest =
-        box.top + scrollY - (document.documentElement.scrollHeight - vh);
-      const span = Math.max(
-        1,
-        Math.min(vh * ENTER_SPAN, vh * ENTER_FROM - rest),
-      );
+      const pageHeight = document.documentElement.scrollHeight;
+      const rest = box.top + scrollY - (pageHeight - vh);
+      const span =
+        pageHeight > 0
+          ? Math.max(1, Math.min(vh * ENTER_SPAN, vh * ENTER_FROM - rest))
+          : vh * ENTER_SPAN;
       return () => {
         if (leaveOnly) {
           // already on screen at the top of the page: it holds through the first 0.12 of a screen of scroll, then leaves by the time its foot reaches the top
