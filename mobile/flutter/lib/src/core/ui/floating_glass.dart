@@ -25,6 +25,7 @@ class FloatingGlass extends StatelessWidget {
     this.media = false,
     this.native = false,
     this.shadow = true,
+    this.fill,
     this.platform,
     super.key,
   });
@@ -43,7 +44,14 @@ class FloatingGlass extends StatelessWidget {
 
   /// The soft float shadow; off for glass that already sits on a shadowed bar.
   final bool shadow;
+
+  /// A solid grey for a field-like pill (the composers): the fill on Android,
+  /// the glass tint on iOS, with no rim.
+  final Color? fill;
   final AppPlatform? platform;
+
+  /// How much of a [fill] shows over the blur on iOS.
+  static const double _fillGlass = 0.78;
 
   @override
   Widget build(BuildContext context) {
@@ -63,9 +71,11 @@ class FloatingGlass extends StatelessWidget {
     if (!ios) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: media ? colors.bgImmersive : colors.bgSurface,
+          color: media ? colors.bgImmersive : (fill ?? colors.bgSurface),
           borderRadius: shape,
-          border: Border.all(color: colors.lineHairline),
+          border: fill == null || media
+              ? Border.all(color: colors.lineHairline)
+              : null,
           boxShadow: shadows,
         ),
         child: child,
@@ -92,11 +102,15 @@ class FloatingGlass extends StatelessWidget {
           ),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: media ? colors.mediaPill : colors.glassTint,
+              color: media
+                  ? colors.mediaPill
+                  : (fill?.withValues(alpha: _fillGlass) ?? colors.glassTint),
               borderRadius: shape,
-              border: Border.all(
-                color: media ? colors.glassRim : colors.glassEdge,
-              ),
+              border: fill != null && !media
+                  ? null
+                  : Border.all(
+                      color: media ? colors.glassRim : colors.glassEdge,
+                    ),
             ),
             child: child,
           ),

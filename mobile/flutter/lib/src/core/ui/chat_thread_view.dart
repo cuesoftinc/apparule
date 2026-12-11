@@ -329,17 +329,20 @@ class _ChatThreadViewState extends State<ChatThreadView> {
             focusNode: widget.composerFocus,
             platform: widget.platform,
             leading: <Widget>[
+              if (widget.showCamera)
+                AppComposerAction(
+                  icon: AppIcons.camera,
+                  label: l10n.chatAttachCamera,
+                  style: AppComposerActionStyle.disc,
+                  onPressed: off ? null : widget.onCamera,
+                ),
+            ],
+            trailing: <Widget>[
               if (widget.onLibrary != null)
                 AppComposerAction(
                   icon: AppIcons.image,
                   label: l10n.chatAttachLibrary,
                   onPressed: off ? null : widget.onLibrary,
-                ),
-              if (widget.showCamera)
-                AppComposerAction(
-                  icon: AppIcons.camera,
-                  label: l10n.chatAttachCamera,
-                  onPressed: off ? null : widget.onCamera,
                 ),
             ],
           ),

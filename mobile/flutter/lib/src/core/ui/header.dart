@@ -18,7 +18,8 @@ enum AppHeaderStyle {
   largeTitle,
   inline,
 
-  /// Home: a plus, the wordmark centred, the bell with its unread dot.
+  /// Home: the wordmark at the left, then the plus, the bell with its unread
+  /// dot and Messages at the right.
   home,
 
   /// Reels: a plus, the Reels / Following tabs, a filter; on media.
@@ -229,21 +230,36 @@ class AppHeader extends StatelessWidget {
     // 44 px (iOS) or 48 px (Android) row.
     final profile = style == AppHeaderStyle.profile;
     const rowHeight = AppLayoutTokens.topBarHeight;
+    // Home: the logo at the left, every action grouped at the right.
     final bar = SizedBox(
       height: rowHeight,
-      child: Row(
-        children: <Widget>[
-          SizedBox(width: sideSlot, child: lead),
-          Expanded(child: Center(child: mid)),
-          SizedBox(
-            width: sideSlot,
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: trailing,
+      child: style == AppHeaderStyle.home
+          ? Row(
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s12,
+                  ),
+                  child: mid,
+                ),
+                const Spacer(),
+                ?lead,
+                ?trailing,
+              ],
+            )
+          : Row(
+              children: <Widget>[
+                SizedBox(width: sideSlot, child: lead),
+                Expanded(child: Center(child: mid)),
+                SizedBox(
+                  width: sideSlot,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: trailing,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
     return Padding(
       padding: EdgeInsets.symmetric(

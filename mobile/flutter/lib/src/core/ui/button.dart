@@ -28,6 +28,10 @@ enum ButtonKind {
   /// Glass pill with the on-media label and a rim, over media (Figma On
   /// Media).
   onMedia,
+
+  /// Instagram's grey button: the field grey, no border, primary-text label
+  /// (Edit Profile, Share Profile, Following, Message).
+  tonal,
 }
 
 /// The size axis: [md] is the one standard control height, 48 on every
@@ -147,6 +151,11 @@ class Button extends StatelessWidget {
       case ButtonKind.onMedia:
         fill = colors.glassPill;
         foreground = colors.textOnMedia;
+      case ButtonKind.tonal:
+        fill = theme.brightness == Brightness.dark
+            ? colors.bgRaised
+            : colors.bgGround;
+        foreground = colors.textPrimary;
     }
     final worded = loading && loadingLabel != null;
     final dark = theme.brightness == Brightness.dark;

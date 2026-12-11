@@ -2,9 +2,9 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
@@ -22,14 +22,15 @@ enum AppComposerState { empty, typing, sending, disabled, sent }
 enum AppComposerVariant { surface, onMedia }
 
 /// AppComposer — the one floating composer every message, comment and reply
-/// bar draws: a pill on [FloatingGlass] at least [AppLayoutTokens
-/// .composerHeight] tall that grows to [AppLayoutTokens.composerMaxLines]
-/// lines, with the [leading] slot (the camera and library buttons of a chat,
-/// the viewer's avatar of a comment), the field, the [trailing] actions (a
-/// heart, a like and share) and an accent Send that shows once there is text
-/// or an attachment. Place it in a `FloatingBarHost` (or `AppScreen.bottomBar`)
-/// so it floats above the keyboard and the bottom edge with the list's last
-/// item clear of it.
+/// bar draws, as Instagram's: a large field-grey pill (glass on iOS) at least
+/// [AppLayoutTokens.composerHeight] tall that grows to [AppLayoutTokens
+/// .composerMaxLines] lines, with the [leading] slot (a chat's solid camera
+/// disc), the field, the [trailing] actions (plain 24 glyphs: photos, a heart)
+/// and a Send that shows once there is text or an attachment: an accent disc,
+/// or the word [sendText] ("Post") in a comment, whose [outside] slot holds the
+/// viewer's avatar. Place it in a `FloatingBarHost` (or
+/// `AppScreen.bottomBar`) so it floats above the keyboard and the bottom edge
+/// with the list's last item clear of it.
 class AppComposer extends StatefulWidget {
   const AppComposer({
     required this.controller,
@@ -42,6 +43,8 @@ class AppComposer extends StatefulWidget {
     this.sendLabel,
     this.leading = const <Widget>[],
     this.trailing = const <Widget>[],
+    this.outside = const <Widget>[],
+    this.sendText,
     this.hasAttachment = false,
     this.focusNode,
     this.onChanged,
@@ -73,6 +76,12 @@ class AppComposer extends StatefulWidget {
   /// Between the field and Send.
   final List<Widget> trailing;
 
+  /// Left of the pill, outside it: the viewer's avatar of a comment.
+  final List<Widget> outside;
+
+  /// Send as this word in the accent colour ("Post") instead of the disc.
+  final String? sendText;
+
   /// Photos are waiting to be sent: Send shows without text.
   final bool hasAttachment;
   final FocusNode? focusNode;
@@ -80,6 +89,9 @@ class AppComposer extends StatefulWidget {
   final AppPlatform? platform;
 
   static const double _ringWidth = 2;
+
+  /// The camera disc and the Send disc.
+  static const double discSize = 36;
 
   @override
   State<AppComposer> createState() => _AppComposerState();
@@ -101,7 +113,6 @@ class _AppComposerState extends State<AppComposer> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final type = context.appType;
     final media = widget.variant == AppComposerVariant.onMedia;
     final disabled = widget.state == AppComposerState.disabled;
     final sending = widget.state == AppComposerState.sending;
@@ -109,6 +120,7 @@ class _AppComposerState extends State<AppComposer> {
     final text = media ? colors.textOnMedia : colors.textPrimary;
     final soft = media ? colors.textOnMediaSoft : colors.textSecondary;
     final pill = BorderRadius.circular(context.appRadii.full);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return _ComposerScope(
       media: media,
       disabled: disabled || sent,
@@ -116,125 +128,174 @@ class _AppComposerState extends State<AppComposer> {
         canRequestFocus: false,
         skipTraversal: true,
         onFocusChange: (focused) => setState(() => _focused = focused),
-        child: FloatingGlass(
-          media: media,
-          platform: widget.platform,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: pill,
-              border: _focused && !disabled
-                  ? Border.all(
-                      color: media ? colors.textOnMedia : colors.focusRing,
-                      width: AppComposer._ringWidth,
-                    )
-                  : null,
-            ),
-            child: ListenableBuilder(
-              listenable: widget.controller,
-              builder: (context, _) {
-                final showSend = !sent && !disabled && (_canSend || sending);
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    if (widget.leading.isEmpty)
-                      const SizedBox(width: AppSpaceTokens.s8)
-                    else
-                      for (final item in widget.leading) _Slot(child: item),
-                    Expanded(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: AppLayoutTokens.composerHeight,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpaceTokens.s8,
-                            vertical: AppSpaceTokens.s14,
-                          ),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            heightFactor: 1,
-                            child: sent
-                                ? Text(
-                                    widget.sentLabel ?? '',
-                                    style: type.body.copyWith(color: soft),
-                                  )
-                                : TextField(
-                                    controller: widget.controller,
-                                    focusNode: widget.focusNode,
-                                    enabled: !disabled,
-                                    onChanged: widget.onChanged,
-                                    minLines: 1,
-                                    maxLines: AppLayoutTokens.composerMaxLines,
-                                    textInputAction: TextInputAction.send,
-                                    onSubmitted: (_) => _send(),
-                                    style: type.body.copyWith(color: text),
-                                    cursorColor: media
-                                        ? colors.textOnMedia
-                                        : colors.accentDefault,
-                                    decoration: InputDecoration(
-                                      isCollapsed: true,
-                                      border: InputBorder.none,
-                                      hintText: disabled
-                                          ? (widget.disabledHint ?? widget.hint)
-                                          : widget.hint,
-                                      hintStyle: type.body.copyWith(
-                                        color: soft,
-                                      ),
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    for (final item in widget.trailing) _Slot(child: item),
-                    if (showSend)
-                      _Slot(
-                        child: AppTapArea(
-                          onPressed: sending ? null : _send,
-                          radius: pill,
-                          semanticLabel:
-                              widget.sendLabel ?? context.l10n.sendToSend,
-                          builder: (context, s) => SizedBox.square(
-                            dimension: AppLayoutTokens.touchTarget,
-                            child: Center(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: colors.accentDefault,
-                                  shape: BoxShape.circle,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            for (final item in widget.outside)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: AppSpaceTokens.s12,
+                  bottom: AppSpaceTokens.s6,
+                ),
+                child: item,
+              ),
+            Expanded(
+              child: FloatingGlass(
+                media: media,
+                platform: widget.platform,
+                shadow: media,
+                fill: media ? null : (dark ? colors.bgRaised : colors.bgGround),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: pill,
+                    border: _focused && !disabled
+                        ? Border.all(
+                            color: media
+                                ? colors.textOnMedia
+                                : colors.focusRing,
+                            width: AppComposer._ringWidth,
+                          )
+                        : null,
+                  ),
+                  child: ListenableBuilder(
+                    listenable: widget.controller,
+                    builder: (context, _) {
+                      final showSend =
+                          !sent && !disabled && (_canSend || sending);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          if (widget.leading.isEmpty)
+                            const SizedBox(width: AppSpaceTokens.s12)
+                          else
+                            for (final item in widget.leading)
+                              _Slot(child: item),
+                          Expanded(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: AppLayoutTokens.composerHeight,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpaceTokens.s8,
+                                  vertical: AppSpaceTokens.s14,
                                 ),
-                                child: SizedBox.square(
-                                  dimension: AppLayoutTokens.controlHeightSm,
-                                  child: Center(
-                                    child: sending
-                                        ? SizedBox.square(
-                                            dimension: AppIconTokens.sm,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: colors.textOnAccent,
-                                            ),
-                                          )
-                                        : Icon(
-                                            AppIcons.arrowUp,
-                                            size: AppIconTokens.md,
-                                            color: colors.textOnAccent,
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  heightFactor: 1,
+                                  child: sent
+                                      ? Text(
+                                          widget.sentLabel ?? '',
+                                          style: AppTypeTokens.bodyLg.copyWith(
+                                            color: soft,
                                           ),
-                                  ),
+                                        )
+                                      : TextField(
+                                          controller: widget.controller,
+                                          focusNode: widget.focusNode,
+                                          enabled: !disabled,
+                                          onChanged: widget.onChanged,
+                                          minLines: 1,
+                                          maxLines:
+                                              AppLayoutTokens.composerMaxLines,
+                                          textInputAction: TextInputAction.send,
+                                          onSubmitted: (_) => _send(),
+                                          style: AppTypeTokens.bodyLg.copyWith(
+                                            color: text,
+                                          ),
+                                          cursorColor: media
+                                              ? colors.textOnMedia
+                                              : colors.accentDefault,
+                                          decoration: InputDecoration(
+                                            isCollapsed: true,
+                                            border: InputBorder.none,
+                                            hintText: disabled
+                                                ? (widget.disabledHint ??
+                                                      widget.hint)
+                                                : widget.hint,
+                                            hintStyle: AppTypeTokens.bodyLg
+                                                .copyWith(color: soft),
+                                          ),
+                                        ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      )
-                    else
-                      const SizedBox(width: AppSpaceTokens.s8),
-                  ],
-                );
-              },
+                          for (final item in widget.trailing)
+                            _Slot(child: item),
+                          if (showSend)
+                            _Slot(child: _sendButton(context, pill, sending))
+                          else
+                            const SizedBox(width: AppSpaceTokens.s8),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+  }
+
+  /// Send: the word [AppComposer.sendText] in the accent colour, or an accent
+  /// disc with an up arrow, drawn at the camera disc's size.
+  Widget _sendButton(BuildContext context, BorderRadius pill, bool sending) {
+    final colors = context.appColors;
+    final label = widget.sendLabel ?? context.l10n.sendToSend;
+    final word = widget.sendText;
+    return AppTapArea(
+      onPressed: sending ? null : _send,
+      radius: pill,
+      semanticLabel: label,
+      builder: (context, s) {
+        if (word != null && !sending) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s16,
+              vertical: AppSpaceTokens.s12,
+            ),
+            child: Text(
+              word,
+              style: context.appType.button.copyWith(
+                color: colors.accentDefault,
+              ),
+            ),
+          );
+        }
+        return SizedBox.square(
+          dimension: AppLayoutTokens.touchTarget,
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.accentDefault,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox.square(
+                dimension: AppComposer.discSize,
+                child: Center(
+                  child: sending
+                      ? SizedBox.square(
+                          dimension: AppIconTokens.sm,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.textOnAccent,
+                          ),
+                        )
+                      : Icon(
+                          AppIcons.arrowUp,
+                          size: AppIconTokens.sm,
+                          color: colors.textOnAccent,
+                        ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -271,85 +332,104 @@ class _ComposerScope extends InheritedWidget {
       old.media != media || old.disabled != disabled;
 }
 
-/// AppComposerAction — a 48 dp button in the composer's leading or trailing
-/// slot (camera, library, heart): a tinted disc on the page, a bare glyph
-/// over media.
+/// How an [AppComposerAction] draws: a plain glyph (photos, mic, plus) or a
+/// solid accent disc (the chat's camera).
+enum AppComposerActionStyle { glyph, disc }
+
+/// AppComposerAction — a button in the composer's leading or trailing slot:
+/// by default a plain 24 glyph on a 48 target (Instagram's mic, photo and
+/// plus), or with [AppComposerActionStyle.disc] the solid 36 accent disc with
+/// a white glyph (its camera).
 class AppComposerAction extends StatelessWidget {
   const AppComposerAction({
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.style = AppComposerActionStyle.glyph,
     super.key,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final AppComposerActionStyle style;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final scope = _ComposerScope.of(context);
     final media = scope?.media ?? false;
+    final disc = style == AppComposerActionStyle.disc;
     return AppTapArea(
       onPressed: scope?.disabled ?? false ? null : onPressed,
       radius: BorderRadius.circular(context.appRadii.full),
       semanticLabel: label,
-      builder: (context, s) => SizedBox.square(
-        dimension: AppLayoutTokens.touchTarget,
+      builder: (context, s) => SizedBox(
+        width: AppLayoutTokens.touchTarget,
+        height: AppLayoutTokens.touchTarget,
         child: Center(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: media ? null : colors.accentTint,
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox.square(
-              dimension: AppLayoutTokens.controlHeightSm,
-              child: Icon(
-                icon,
-                size: AppIconTokens.sm,
-                color: media ? colors.textOnMedia : colors.accentPressed,
-              ),
-            ),
-          ),
+          child: disc
+              ? DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: media
+                        ? colors.textOnMedia.withValues(alpha: 0.2)
+                        : colors.accentDefault,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox.square(
+                    dimension: AppComposer.discSize,
+                    child: Icon(
+                      icon,
+                      size: AppIconTokens.sm,
+                      color: media ? colors.textOnMedia : colors.textOnAccent,
+                    ),
+                  ),
+                )
+              : Icon(
+                  icon,
+                  size: AppIconTokens.md,
+                  color: media ? colors.textOnMedia : colors.textPrimary,
+                ),
         ),
       ),
     );
   }
 }
 
-/// AppComposerAvatar — the viewer's avatar at the start of a comment
-/// composer.
+/// AppComposerAvatar — the viewer's avatar left of a comment composer, 40
+/// across: their photo, or the silhouette when none is known.
 class AppComposerAvatar extends StatelessWidget {
-  const AppComposerAvatar({super.key});
+  const AppComposerAvatar({this.image, this.name, super.key});
+
+  final ImageProvider<Object>? image;
+  final String? name;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final media = _ComposerScope.of(context)?.media ?? false;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: AppSpaceTokens.s8,
-        end: AppSpaceTokens.s4,
+    final photo = image;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: media
+            ? colors.textOnMedia.withValues(alpha: 0.16)
+            : colors.bgRaised,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: media ? colors.glassRim : colors.lineHairline,
+        ),
       ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: media
-              ? colors.textOnMedia.withValues(alpha: 0.16)
-              : colors.bgRaised,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: media ? colors.glassRim : colors.lineHairline,
-          ),
-        ),
-        child: SizedBox.square(
-          dimension: AvatarSize.s32.dimension,
-          child: Icon(
-            AppIcons.user,
-            size: AppIconTokens.sm,
-            color: media ? colors.textOnMedia : colors.textSecondary,
-          ),
-        ),
+      child: SizedBox.square(
+        dimension: AppSpaceTokens.s40,
+        child: photo != null
+            ? ClipOval(
+                child: Image(image: photo, fit: BoxFit.cover),
+              )
+            : Icon(
+                AppIcons.user,
+                size: AppIconTokens.md,
+                color: media ? colors.textOnMedia : colors.textSecondary,
+              ),
       ),
     );
   }
@@ -516,8 +596,9 @@ class AppComposerPhotos extends StatelessWidget {
   );
 }
 
-/// AppComposerReactions — the quick reaction emoji above a comment composer,
-/// on a glass pill of the composer's variant.
+/// AppComposerReactions — the quick reaction emoji above a comment composer
+/// (Instagram's row of seven or eight, spread across the full width), on a
+/// glass pill of the composer's variant.
 class AppComposerReactions extends StatelessWidget {
   const AppComposerReactions({
     required this.reactions,
@@ -531,17 +612,18 @@ class AppComposerReactions extends StatelessWidget {
   final AppComposerVariant variant;
 
   @override
-  Widget build(BuildContext context) => Align(
-    child: FloatingGlass(
-      media: variant == AppComposerVariant.onMedia,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
-        child: QuickReactions(
-          reactions: reactions,
-          emojiSize: 20,
-          packed: true,
-          onReact: onReact,
-        ),
+  Widget build(BuildContext context) => FloatingGlass(
+    media: variant == AppComposerVariant.onMedia,
+    shadow: false,
+    fill: variant == AppComposerVariant.onMedia
+        ? null
+        : context.appColors.bgSurface,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
+      child: QuickReactions(
+        reactions: reactions,
+        emojiSize: 26,
+        onReact: onReact,
       ),
     ),
   );

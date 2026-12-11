@@ -94,7 +94,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           hides: context.windowClass.isCompact,
           bar: AppHeader(
             style: AppHeaderStyle.home,
-            sideSlot: 2 * AppLayoutTokens.touchTarget,
             leading: context.windowClass.hasRail
                 ? null
                 : AppIconButton(
@@ -104,7 +103,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     semanticLabel: l10n.homeCreateLabel,
                     onPressed: () => unawaited(showCreateChooser(context)),
                   ),
-            center: const BrandWordmark(height: 20),
+            center: const BrandWordmark(height: 24),
             trailing: context.windowClass.hasRail
                 ? null
                 : Row(
@@ -588,6 +587,9 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       liked: reel.liked,
       reposted: reel.reposted,
       likeCount: formatCount(reel.likes),
+      likedLine: reel.likes > 0
+          ? l10n.uiBLikeCount(formatCount(reel.likes))
+          : null,
       commentCount: formatCount(reel.comments),
       repostCount: formatCount(reel.reposts),
       shareCount: formatCount(reel.shares),

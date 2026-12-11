@@ -51,6 +51,21 @@ void main() {
     expect(edit.height, share.height);
   });
 
+  testWidgets('the buttons are equal grey 40 buttons, the bio runs to 3', (
+    tester,
+  ) async {
+    await pumpHeader(tester);
+
+    for (final label in <String>['Edit Profile', 'Share Profile']) {
+      final button = tester.widget<Button>(find.widgetWithText(Button, label));
+      expect(button.kind, ButtonKind.tonal, reason: label);
+      expect(button.size, ButtonSize.sm, reason: label);
+      expect(tester.getSize(find.widgetWithText(Button, label)).height, 40);
+    }
+    final bio = tester.widget<Text>(find.text('Lagos'));
+    expect(bio.maxLines, 3);
+  });
+
   testWidgets('every stat is a 44 target', (tester) async {
     await pumpHeader(tester);
 

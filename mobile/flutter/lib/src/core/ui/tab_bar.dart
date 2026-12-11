@@ -190,7 +190,7 @@ class _TabItem extends StatelessWidget {
             ),
             child: Avatar(
               name: bar.youName ?? context.l10n.uiANavYou,
-              size: AvatarSize.xs,
+              size: AvatarSize.s32,
               image: bar.youImage,
             ),
           )

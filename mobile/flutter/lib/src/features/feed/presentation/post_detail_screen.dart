@@ -32,6 +32,7 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
 import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:apparule/src/features/reviews/presentation/review_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -281,7 +282,8 @@ class _PostDetailFrameState extends ConsumerState<_PostDetailFrame> {
               controller: _composer,
               hint: l10n.postAddComment,
               sendLabel: l10n.commentsSendLabel,
-              leading: const <Widget>[AppComposerAvatar()],
+              outside: const <Widget>[ViewerComposerAvatar()],
+              sendText: l10n.composerPost,
               onSend: (_) => unawaited(_send()),
             )
           : null,
