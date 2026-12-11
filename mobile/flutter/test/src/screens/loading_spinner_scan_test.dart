@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// on any `CircularProgressIndicator` or `LoadingState` outside those files.
 const _spinnerFiles = <String, String>{
   'core/ui/button.dart': 'button busy state',
-  'core/ui/chat_composer.dart': 'send in flight',
+  'core/ui/app_composer.dart': 'send in flight',
   'core/ui/provider_auth_button.dart': 'sign-in button busy state',
   'core/ui/broadcast_parts.dart': 'broadcast starting',
   'core/ui/loading_state.dart': 'the Loading State part itself',

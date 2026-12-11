@@ -4,8 +4,10 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
+import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
@@ -14,7 +16,6 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
-import 'package:apparule/src/core/ui/story_reply_bar.dart';
 import 'package:apparule/src/core/ui/story_viewer_header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -430,23 +431,34 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                   item: item,
                   onPressed: () => unawaited(_openViewers()),
                 )
-              : StoryReplyBar(
+              : AppComposer(
+                  variant: AppComposerVariant.onMedia,
                   controller: _reply,
                   focusNode: _focus,
-                  state: _sent
-                      ? StoryReplyState.sent
-                      : (_replying
-                            ? StoryReplyState.focus
-                            : StoryReplyState.defaultState),
+                  state: _sent ? AppComposerState.sent : AppComposerState.empty,
                   hint: l10n.storyReplyHint,
                   sentLabel: l10n.storyReplySent,
-                  liked: _liked,
                   onSend: (text) => unawaited(_send(body: text)),
-                  onLike: () {
-                    setState(() => _liked = !_liked);
-                    if (_liked) unawaited(_send(reaction: '❤️'));
-                  },
-                  onShare: (button) => unawaited(_share(button)),
+                  trailing: <Widget>[
+                    MediaAction(
+                      kind: MediaActionKind.like,
+                      layout: MediaActionLayout.rail,
+                      active: _liked,
+                      semanticLabel: l10n.storyLikeLabel,
+                      onPressed: () {
+                        setState(() => _liked = !_liked);
+                        if (_liked) unawaited(_send(reaction: '❤️'));
+                      },
+                    ),
+                    Builder(
+                      builder: (button) => MediaAction(
+                        kind: MediaActionKind.share,
+                        layout: MediaActionLayout.rail,
+                        semanticLabel: l10n.storyShareLabel,
+                        onPressed: () => unawaited(_share(button)),
+                      ),
+                    ),
+                  ],
                 ),
         ),
       ],

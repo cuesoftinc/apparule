@@ -1,4 +1,5 @@
-import 'package:apparule/src/core/ui/chat_composer.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chat_thread_view.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
@@ -110,19 +111,28 @@ void main() {
     'Chat Composer, banner and rows',
     fileName: 'chat_chrome',
     scenarios: <String, Widget Function()>{
-      for (final state in ChatComposerState.values)
-        'composer ${state.name}': () => ChatComposer(
-          controller: TextEditingController(
-            text:
-                state == ChatComposerState.typing ||
-                    state == ChatComposerState.sending
-                ? 'Hello there'
-                : '',
+      for (final state in AppComposerState.values)
+        if (state != AppComposerState.sent)
+          'composer ${state.name}': () => AppComposer(
+            controller: TextEditingController(
+              text:
+                  state == AppComposerState.typing ||
+                      state == AppComposerState.sending
+                  ? 'Hello there'
+                  : '',
+            ),
+            state: state,
+            hint: 'Message',
+            disabledHint: 'You can’t message this account',
+            onSend: (_) {},
+            leading: <Widget>[
+              AppComposerAction(
+                icon: AppIcons.camera,
+                label: 'Camera',
+                onPressed: () {},
+              ),
+            ],
           ),
-          state: state,
-          onSend: (_) {},
-          onCamera: () {},
-        ),
       'date divider': () => const DateDivider(label: 'Today'),
       'request banner': () => RequestBanner(
         title: 'Akosua Boateng wants to message you',

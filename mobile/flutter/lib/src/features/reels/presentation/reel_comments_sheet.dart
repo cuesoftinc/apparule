@@ -4,15 +4,18 @@ import 'dart:math' as math;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
-import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -194,7 +197,6 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     final height = media.size.height * 0.85 < 605
         ? media.size.height * 0.85
         : 605.0;
-    final bottomPad = media.padding.bottom > 24 ? media.padding.bottom : 24.0;
     // From medium windows up the sheet is a centred card with every corner
     // round and no handle, its title on a 38 high head; on an expanded
     // window the panel beside the player.
@@ -277,86 +279,98 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                 ),
               ],
               Expanded(
-                child: switch (state) {
-                  AsyncValue(hasValue: true) when comments.isEmpty => Center(
-                    child: StateMessage(
-                      kind: StateMessageKind.empty,
-                      icon: EmptyStateKind.comments.icon,
-                      title: EmptyStateKind.comments.title(context.l10n),
-                      body: EmptyStateKind.comments.body(context.l10n),
-                    ),
-                  ),
-                  AsyncValue(hasValue: true) => _list(
-                    context,
-                    comments,
-                    author,
-                  ),
-                  AsyncError() => Center(
-                    child: StateMessage(
-                      kind: StateMessageKind.error,
-                      icon: AppIcons.alertCircle,
-                      title: l10n.reelsCommentsError,
-                      body: l10n.reelsErrorBody,
-                      actionLabel: l10n.homeTryAgain,
-                      onAction: () => ref.invalidate(
-                        commentsViewModelProvider(widget.reelId),
-                      ),
-                    ),
-                  ),
-                  _ => const _CommentsLoading(),
-                },
-              ),
-              if (state.hasValue && comments.isNotEmpty)
-                SizedBox(
-                  height: 52,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpaceTokens.s16,
-                    ),
-                    child: QuickReactions(
-                      reactions: _reactions,
-                      emojiSize: 20,
-                      onReact: (emoji) {
-                        _text.text = '${_text.text}$emoji';
-                        _text.selection = TextSelection.collapsed(
-                          offset: _text.text.length,
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              if (_replyTo case final replyTo?)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpaceTokens.s16,
-                    end: AppSpaceTokens.s4,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          l10n.commentsReplyingTo(replyTo.author.username),
-                          style: type.caption.copyWith(
-                            color: colors.textOnMediaSoft,
+                child: MediaQuery(
+                  // A card and the beside-the-player panel already ride above
+                  // the keyboard and stop short of the system inset.
+                  data: card || widget.panel
+                      ? media.copyWith(
+                          viewInsets: media.viewInsets.copyWith(bottom: 0),
+                          viewPadding: media.viewPadding.copyWith(bottom: 0),
+                        )
+                      : media,
+                  child: FloatingBarHost(
+                    body: Builder(
+                      builder: (context) => switch (state) {
+                        AsyncValue(hasValue: true) when comments.isEmpty =>
+                          Center(
+                            child: StateMessage(
+                              kind: StateMessageKind.empty,
+                              icon: EmptyStateKind.comments.icon,
+                              title: EmptyStateKind.comments.title(
+                                context.l10n,
+                              ),
+                              body: EmptyStateKind.comments.body(context.l10n),
+                            ),
+                          ),
+                        AsyncValue(hasValue: true) => _list(
+                          context,
+                          comments,
+                          author,
+                        ),
+                        AsyncError() => Center(
+                          child: StateMessage(
+                            kind: StateMessageKind.error,
+                            icon: AppIcons.alertCircle,
+                            title: l10n.reelsCommentsError,
+                            body: l10n.reelsErrorBody,
+                            actionLabel: l10n.homeTryAgain,
+                            onAction: () => ref.invalidate(
+                              commentsViewModelProvider(widget.reelId),
+                            ),
                           ),
                         ),
-                      ),
-                      AppIconButton(
-                        icon: AppIcons.close,
-                        plain: true,
-                        size: AppIconButtonSize.s,
-                        semanticLabel: l10n.commentsCancelReply,
-                        onPressed: () => setState(() => _replyTo = null),
-                      ),
-                    ],
+                        _ => const _CommentsLoading(),
+                      },
+                    ),
+                    bar: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        if (_replyTo case final replyTo?)
+                          AppComposerReplyChip(
+                            variant: AppComposerVariant.onMedia,
+                            label: l10n.commentsReplyingTo(
+                              replyTo.author.username,
+                            ),
+                            cancelLabel: l10n.commentsCancelReply,
+                            onCancel: () => setState(() => _replyTo = null),
+                          ),
+                        if (state.hasValue && comments.isNotEmpty)
+                          Align(
+                            child: FloatingGlass(
+                              media: true,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpaceTokens.s8,
+                                ),
+                                child: QuickReactions(
+                                  reactions: _reactions,
+                                  emojiSize: AppIconTokens.sm,
+                                  onReact: (emoji) {
+                                    _text.text = '${_text.text}$emoji';
+                                    _text.selection = TextSelection.collapsed(
+                                      offset: _text.text.length,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        AppComposer(
+                          variant: AppComposerVariant.onMedia,
+                          controller: _text,
+                          focusNode: _focus,
+                          hint: l10n.reelsCommentsPlaceholder,
+                          sendLabel: l10n.reelsCommentsSend,
+                          leading: const <Widget>[AppComposerAvatar()],
+                          onSend: (_) => unawaited(_send()),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              _Composer(
-                controller: _text,
-                focusNode: _focus,
-                onSend: () => unawaited(_send()),
               ),
-              SizedBox(height: headless ? 0 : bottomPad),
             ],
           ),
         ),
@@ -371,7 +385,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
   ) {
     final l10n = context.l10n;
     return ListView.builder(
-      padding: EdgeInsets.zero,
+      padding: appScrollPadding(context, EdgeInsets.zero),
       itemCount: comments.length,
       itemBuilder: (context, i) {
         final comment = comments[i];
@@ -486,91 +500,6 @@ class _LoadingRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The composer: the viewer's avatar, a 44 dp pill field and Send.
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.controller,
-    required this.focusNode,
-    required this.onSend,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final VoidCallback onSend;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return SizedBox(
-      height: 64,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(
-          start: AppSpaceTokens.s16,
-          end: AppSpaceTokens.s8,
-        ),
-        child: Row(
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: colors.textOnMedia.withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.lineHairline),
-              ),
-              child: Icon(AppIcons.user, size: 19, color: colors.textOnMedia),
-            ),
-            Expanded(
-              child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
-                ),
-                alignment: AlignmentDirectional.centerStart,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadiusTokens.full),
-                  border: Border.all(color: colors.glassRim),
-                ),
-                child: TextField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => onSend(),
-                  cursorColor: colors.accentDefault,
-                  style: type.body.copyWith(color: colors.textOnMedia),
-                  decoration: InputDecoration.collapsed(
-                    hintText: context.l10n.reelsCommentsPlaceholder,
-                    hintStyle: type.body.copyWith(
-                      color: colors.textOnMediaSoft,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            AppTapArea(
-              onPressed: onSend,
-              radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: context.l10n.reelsCommentsSend,
-              builder: (context, state) => SizedBox.square(
-                dimension: 44,
-                child: Center(
-                  child: Icon(
-                    AppIcons.messages,
-                    size: 24,
-                    color: colors.textOnMedia,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

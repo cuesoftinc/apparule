@@ -9,8 +9,8 @@
 //   T2 15, 18, 19, 22, 35, 47, 58, 62: camera and side-rail glyph boxes.
 //   T3 6 to 32 left: the reel comments panel card (32) and the campaign
 //     skeleton block (8 after mapping).
-//   F1: raw fields that are not boxed fields (a pill composer over media,
-//     text drawn on the story canvas, the expanding caption box).
+//   F1: raw fields that are not boxed fields (text drawn on the story
+//     canvas, the expanding caption box).
 //   T1 has no entries: colours come from AppColors or AppFixedColors.
 const Map<String, int> uiStandardBaseline = <String, int>{
   'core/ui/app_divider.dart|T2-spacing-literal': 1,
@@ -36,7 +36,6 @@ const Map<String, int> uiStandardBaseline = <String, int>{
   'features/orders/presentation/order_thread_screen.dart|T2-spacing-literal': 1,
   'features/profile/presentation/notifications_split.dart|T2-spacing-literal':
       1,
-  'features/reels/presentation/reel_comments_sheet.dart|F1-raw-field': 1,
   'features/reels/presentation/reel_comments_sheet.dart|T3-radius-literal': 2,
   'features/reels/presentation/reel_details_screen.dart|T2-spacing-literal': 2,
   'features/reels/presentation/reel_posting_screen.dart|T2-spacing-literal': 1,
