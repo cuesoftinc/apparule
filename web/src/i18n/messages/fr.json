@@ -3773,7 +3773,6 @@
   "webText0799": "Ajouter un texte alternatif",
   "webText0800": "Mesure impossible — reprenez la photo",
   "webText0801": "Client",
-  "webText0802": "Commande {orderNumber}, {caption}",
   "webText0803": "Nous avons envoyé par SMS un code à six chiffres au",
   "webText0804": "Nous avons envoyé un code à six chiffres à",
   "webText0805": "{gone} ne sont pas disponibles",
@@ -3809,7 +3808,6 @@
   "webText0825": "{count} mesure · {percent} % de confiance moyenne",
   "webText0826": "{count} mesures · {percent} % de confiance moyenne",
   "webText0827": "essayages et discussions de développeurs, chaque jour",
-  "webText0828": "{kind} : {title} par {host}",
   "webText0829": "et 1 autre",
   "webText0830": "et {count} autres",
   "webText0831": "Republications",
@@ -5000,5 +4998,6 @@
   "webAcc089": "Cette demande a déjà évolué, elle a donc été actualisée.",
   "webText1673": "Le traitement des photos est désactivé",
   "webText1674": "Activez le traitement des photos dans Confidentialité et consentement pour mesurer par caméra, ou saisissez vos mesures manuellement.",
-  "webText1675": "you@example.com"
+  "webText1675": "you@example.com",
+  "webText1676": "nouvelle story"
 }

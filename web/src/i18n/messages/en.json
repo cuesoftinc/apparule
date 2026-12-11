@@ -3773,7 +3773,6 @@
   "webText0799": "Add alt text",
   "webText0800": "Couldn't measure — retake",
   "webText0801": "Customer",
-  "webText0802": "Order {orderNumber}, {caption}",
   "webText0803": "We texted a six-digit code to",
   "webText0804": "We sent a six-digit code to",
   "webText0805": "{gone} are not available",
@@ -3809,7 +3808,6 @@
   "webText0825": "{count} measurement · {percent}% average confidence",
   "webText0826": "{count} measurements · {percent}% average confidence",
   "webText0827": "fit checks & dev chat, daily",
-  "webText0828": "{kind}: {title} by {host}",
   "webText0829": "and 1 other",
   "webText0830": "and {count} others",
   "webText0831": "Reposts",
@@ -5000,5 +4998,6 @@
   "webAcc089": "This request has already moved on, so it was refreshed.",
   "webText1673": "Photo processing is off",
   "webText1674": "Turn on photo processing in Privacy and Consent to measure by camera, or enter your measurements by hand.",
-  "webText1675": "you@example.com"
+  "webText1675": "you@example.com",
+  "webText1676": "new story"
 }

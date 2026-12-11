@@ -221,7 +221,7 @@ test.describe("desktop 1440", () => {
       dialog.getByRole("heading", { name: "Post", exact: true }),
     ).toBeVisible();
     await expect(dialog.getByTestId("post-comment").first()).toBeVisible();
-    const like = dialog.getByRole("button", { name: "Like", exact: true });
+    const like = dialog.getByRole("button", { name: /^Like(,|$)/ });
     await like.click();
     await expect(
       dialog.getByRole("button", { name: "Unlike" }),

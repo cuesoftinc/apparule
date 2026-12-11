@@ -66,7 +66,7 @@ test.describe("desktop 1440", () => {
     );
     const tray = page.getByRole("region", { name: "Stories" });
     await expect(tray.getByRole("button").first()).toHaveAccessibleName(
-      /Maison Bisi, live/,
+      /LIVE\s*Maison Bisi/,
     );
     await expect(
       tray.getByRole("button", { name: "Add to your story" }),
@@ -171,7 +171,7 @@ test.describe("desktop 1440", () => {
   }) => {
     await signIn(page);
     await page
-      .getByRole("button", { name: /Amara Designs, new story/ })
+      .getByRole("button", { name: /Amara Designs.*new story/ })
       .click();
     const viewer = page.getByTestId("story-viewer");
     await expect(viewer.getByTestId("story-card")).toBeVisible();
@@ -204,7 +204,7 @@ test.describe("desktop 1440", () => {
   test("story look tag opens that post", async ({ page }) => {
     await signIn(page);
     await page
-      .getByRole("button", { name: /Amara Designs, new story/ })
+      .getByRole("button", { name: /Amara Designs.*new story/ })
       .click();
     await page.getByRole("button", { name: /Ankara Maxi Skirt/ }).click();
     await expect(page.getByTestId("story-viewer")).toHaveCount(0);
@@ -222,7 +222,7 @@ test.describe("desktop 1440", () => {
         body: JSON.stringify({ error: { code: "not_found", message: "x" } }),
       }),
     );
-    await page.getByRole("button", { name: /Maison Bisi, live/ }).click();
+    await page.getByRole("button", { name: /LIVE\s*Maison Bisi/ }).click();
     await expect(page.getByText("This story isn't available")).toBeVisible();
   });
 
@@ -235,7 +235,7 @@ test.describe("desktop 1440", () => {
         body: JSON.stringify({ error: { code: "internal", message: "x" } }),
       }),
     );
-    await page.getByRole("button", { name: /Maison Bisi, live/ }).click();
+    await page.getByRole("button", { name: /LIVE\s*Maison Bisi/ }).click();
     await expect(page.getByText("Couldn't load this story")).toBeVisible();
     await page.unroute("**/api/mock/v1/profiles/*/stories");
     await page.getByRole("button", { name: "Try Again" }).click();
@@ -302,7 +302,7 @@ test.describe("desktop 1440", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);
     await page
-      .getByRole("button", { name: /Amara Designs, new story/ })
+      .getByRole("button", { name: /Amara Designs.*new story/ })
       .click();
     const fill = page.getByTestId("segment-current");
     const gap = () =>

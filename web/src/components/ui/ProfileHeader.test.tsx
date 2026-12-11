@@ -26,9 +26,9 @@ describe("ProfileHeader (Figma Profile Header)", () => {
     expect(
       screen.getByText("Abuja · Made to Measure · Ready in 10 days"),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("stat-looks")).toHaveTextContent("126Looks");
+    expect(screen.getByTestId("stat-looks")).toHaveTextContent("126 Looks");
     expect(screen.getByTestId("stat-followers")).toHaveTextContent(
-      "18.6kFollowers",
+      "18.6k Followers",
     );
   });
 

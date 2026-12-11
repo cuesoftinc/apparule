@@ -40,7 +40,6 @@ export function ModelTile({ model }: { model: ModelSummary }) {
     <Link
       href={modelHref(person.username)}
       data-testid="model-tile"
-      aria-label={`${person.display_name}${model.headline ? `, ${model.headline}` : ""}`}
       className={clsx(
         "group relative block w-full cursor-pointer overflow-hidden bg-border/30",
         "transition-opacity duration-120 ease-standard hover:opacity-95 active:opacity-90 motion-reduce:transition-none",

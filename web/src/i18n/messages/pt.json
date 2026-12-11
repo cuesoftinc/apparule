@@ -3773,7 +3773,6 @@
   "webText0799": "Adicionar texto alternativo",
   "webText0800": "Não foi possível medir — tira outra foto",
   "webText0801": "Cliente",
-  "webText0802": "Encomenda {orderNumber}, {caption}",
   "webText0803": "Enviámos por SMS um código de seis dígitos para",
   "webText0804": "Enviámos um código de seis dígitos para",
   "webText0805": "{gone} não estão disponíveis",
@@ -3809,7 +3808,6 @@
   "webText0825": "{count} medida · {percent}% de confiança média",
   "webText0826": "{count} medidas · {percent}% de confiança média",
   "webText0827": "provas de ajuste e conversa de programadores, todos os dias",
-  "webText0828": "{kind}: {title} por {host}",
   "webText0829": "e mais 1",
   "webText0830": "e mais {count}",
   "webText0831": "Republicações",
@@ -5000,5 +4998,6 @@
   "webAcc089": "Este pedido já avançou, por isso foi atualizado.",
   "webText1673": "O processamento de fotos está desativado",
   "webText1674": "Ative o processamento de fotos em Privacidade e consentimento para medir pela câmara, ou introduza as suas medidas manualmente.",
-  "webText1675": "you@example.com"
+  "webText1675": "you@example.com",
+  "webText1676": "novo story"
 }

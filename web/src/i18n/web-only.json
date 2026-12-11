@@ -5704,13 +5704,6 @@
     "sw": "Mteja",
     "ar": "العميل"
   },
-  "webText0802": {
-    "en": "Order {orderNumber}, {caption}",
-    "fr": "Commande {orderNumber}, {caption}",
-    "pt": "Encomenda {orderNumber}, {caption}",
-    "sw": "Oda {orderNumber}, {caption}",
-    "ar": "الطلب {orderNumber}، {caption}"
-  },
   "webText0803": {
     "en": "We texted a six-digit code to",
     "fr": "Nous avons envoyé par SMS un code à six chiffres au",
@@ -5955,13 +5948,6 @@
     "pt": "provas de ajuste e conversa de programadores, todos os dias",
     "sw": "ukaguzi wa ufaafu na mazungumzo ya wasanidi, kila siku",
     "ar": "فحوصات الملاءمة ونقاشات المطورين يوميًا"
-  },
-  "webText0828": {
-    "en": "{kind}: {title} by {host}",
-    "fr": "{kind} : {title} par {host}",
-    "pt": "{kind}: {title} por {host}",
-    "sw": "{kind}: {title} na {host}",
-    "ar": "{kind}: {title} من {host}"
   },
   "webText0829": {
     "en": "and 1 other",
@@ -14299,5 +14285,12 @@
     "pt": "you@example.com",
     "sw": "you@example.com",
     "ar": "you@example.com"
+  },
+  "webText1676": {
+    "en": "new story",
+    "fr": "nouvelle story",
+    "pt": "novo story",
+    "sw": "hadithi mpya",
+    "ar": "قصة جديدة"
   }
 }
