@@ -62,9 +62,15 @@ class BlockingPosts extends PostRepositoryFake {
   Future<ExploreResults> explore({
     String query = '',
     String? tag,
+    String? category,
     bool nearMe = false,
   }) async {
-    final all = await super.explore(query: query, tag: tag, nearMe: nearMe);
+    final all = await super.explore(
+      query: query,
+      tag: tag,
+      category: category,
+      nearMe: nearMe,
+    );
     return all.copyWith(posts: all.posts.where(_shown).toList());
   }
 

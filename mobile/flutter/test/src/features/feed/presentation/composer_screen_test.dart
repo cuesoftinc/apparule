@@ -626,6 +626,7 @@ class _UnindexedRefusal extends PostRepositoryFake {
     required String caption,
     required List<PostMedia> media,
     String? snapshotSessionId,
+    List<String> styleTags = const <String>[],
   }) async => throw MediaRefusedException(index: null, refusal: refusal);
 }
 

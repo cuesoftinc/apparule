@@ -90,6 +90,7 @@ class EngagementActions extends _$EngagementActions {
     required String caption,
     required List<PostMedia> media,
     String? snapshotSessionId,
+    List<String> styleTags = const <String>[],
   }) async {
     final post = await ref
         .read(postRepositoryProvider)
@@ -97,6 +98,7 @@ class EngagementActions extends _$EngagementActions {
           caption: caption,
           media: media,
           snapshotSessionId: snapshotSessionId,
+          styleTags: styleTags,
         );
     ref
       ..invalidate(homeFeedListProvider)
