@@ -83,8 +83,5 @@ jobs:
           TRYON_DIGEST: ${{ steps.tested.outputs.tryon }}
           WEB_DIGEST: ${{ steps.web.outputs.digest }}
         run: |
-          pairs=("common=$COMMON_DIGEST" "moderation=$MODERATION_DIGEST" "uploads=$UPLOADS_DIGEST" "segmentation=$SEGMENTATION_DIGEST" "commerce=$COMMERCE_DIGEST" "web=$WEB_DIGEST")
-          [ -z "$MEDIA_DIGEST" ] || pairs+=("media=$MEDIA_DIGEST")
-          [ -z "$REALTIME_DIGEST" ] || pairs+=("realtime=$REALTIME_DIGEST")
-          [ -z "$TRYON_DIGEST" ] || pairs+=("tryon=$TRYON_DIGEST")
+          pairs=("common=$COMMON_DIGEST" "moderation=$MODERATION_DIGEST" "uploads=$UPLOADS_DIGEST" "segmentation=$SEGMENTATION_DIGEST" "commerce=$COMMERCE_DIGEST" "media=$MEDIA_DIGEST" "realtime=$REALTIME_DIGEST" "tryon=$TRYON_DIGEST" "web=$WEB_DIGEST")
           .github/scripts/tag-release-images.sh "$RELEASE_TAG" "${pairs[@]}"
