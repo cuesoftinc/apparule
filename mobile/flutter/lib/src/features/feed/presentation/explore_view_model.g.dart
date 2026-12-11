@@ -32,7 +32,8 @@ final class ExploreViewModelProvider
   /// repository, so mutations elsewhere re-rank honestly on invalidate).
   ExploreViewModelProvider._({
     required ExploreViewModelFamily super.from,
-    required ({String query, String? tag, bool nearMe}) super.argument,
+    required ({String query, String? tag, String? category, bool nearMe})
+    super.argument,
   }) : super(
          retry: null,
          name: r'exploreViewModelProvider',
@@ -60,11 +61,13 @@ final class ExploreViewModelProvider
   @override
   FutureOr<ExploreResults> create(Ref ref) {
     final argument =
-        this.argument as ({String query, String? tag, bool nearMe});
+        this.argument
+            as ({String query, String? tag, String? category, bool nearMe});
     return exploreViewModel(
       ref,
       query: argument.query,
       tag: argument.tag,
+      category: argument.category,
       nearMe: argument.nearMe,
     );
   }
@@ -80,7 +83,7 @@ final class ExploreViewModelProvider
   }
 }
 
-String _$exploreViewModelHash() => r'75e321d2954437ae2a1cd198033aba8a605f4a77';
+String _$exploreViewModelHash() => r'6a20374f23fc4630beff1481738fd4195da9ff2f';
 
 /// C3's ViewModel — a family over the search/filter tuple (the screen
 /// owns the controls; each combination is one derivation off the post
@@ -90,7 +93,7 @@ final class ExploreViewModelFamily extends $Family
     with
         $FunctionalFamilyOverride<
           FutureOr<ExploreResults>,
-          ({String query, String? tag, bool nearMe})
+          ({String query, String? tag, String? category, bool nearMe})
         > {
   ExploreViewModelFamily._()
     : super(
@@ -108,9 +111,10 @@ final class ExploreViewModelFamily extends $Family
   ExploreViewModelProvider call({
     String query = '',
     String? tag,
+    String? category,
     bool nearMe = true,
   }) => ExploreViewModelProvider._(
-    argument: (query: query, tag: tag, nearMe: nearMe),
+    argument: (query: query, tag: tag, category: category, nearMe: nearMe),
     from: this,
   );
 

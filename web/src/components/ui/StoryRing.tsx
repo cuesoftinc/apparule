@@ -107,13 +107,12 @@ export function StoryRing({
           />
         ) : (
           <span
+            data-initials={initials(name)}
             className={clsx(
-              "select-none text-micro font-semibold text-text-2",
+              "select-none text-micro font-semibold text-text-2 before:content-[attr(data-initials)]",
               wide && "md:text-title",
             )}
-          >
-            {initials(name)}
-          </span>
+          />
         )}
       </span>
       {kind === "live" ? (

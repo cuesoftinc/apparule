@@ -93,6 +93,8 @@ func assembleSettle(in settleParts) *settleWiring {
 			return cfg.Wake.TryOn
 		case kafka.EventMediaTranscodeRequested:
 			return cfg.Wake.Media
+		case kafka.EventSocialPostTagRequested:
+			return "" // common's own consumer drains it in the same settle
 		}
 		return cfg.Wake.Commerce // every other request goes to commerce
 	}

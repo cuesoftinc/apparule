@@ -164,7 +164,6 @@ export function LiveEventTile({ source }: { source: TileSource }) {
       href={href}
       data-testid="live-tile"
       data-kind={source.kind}
-      aria-label={`${host.display_name}, ${title}`}
       className={clsx(
         TILE_ASPECT,
         "group relative isolate block min-w-0 cursor-pointer overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
@@ -352,7 +351,8 @@ export function EventCard({
           TILE_ASPECT,
           "group relative block w-full cursor-pointer overflow-hidden rounded-2xl bg-raised transition-opacity duration-120 ease-standard active:opacity-90 motion-reduce:transition-none",
         )}
-        aria-label={`${event.title}, ${eventCardLine(event)}`}
+        aria-hidden
+        tabIndex={-1}
       >
         {event.cover_url ? (
           <Image

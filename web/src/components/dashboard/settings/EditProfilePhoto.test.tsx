@@ -116,7 +116,7 @@ describe("the photo on Edit Profile", () => {
   it("shows the initials and a Change Photo action when there is no photo", () => {
     const { container } = render(<EditProfilePane />);
     expect(screen.getByRole("button", { name: "Change Photo" })).toBeEnabled();
-    expect(screen.getByText("KA")).toBeInTheDocument();
+    expect(container.querySelector('[data-initials="KA"]')).not.toBeNull();
     expect(hasPictureAvatar(container)).toBe(false);
   });
 
@@ -317,7 +317,7 @@ describe("the photo on Edit Profile", () => {
     data = settingsData({ account: baseAccount({ avatar_url: null }) });
     rerender(<EditProfilePane />);
     expect(hasPictureAvatar(container)).toBe(false);
-    expect(screen.getByText("KA")).toBeInTheDocument();
+    expect(container.querySelector('[data-initials="KA"]')).not.toBeNull();
   });
 
   it("reports a photo that could not be removed and tries again on Retry", async () => {

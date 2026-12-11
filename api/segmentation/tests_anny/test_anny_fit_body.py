@@ -127,6 +127,7 @@ def _arrays(n: int) -> Arrays:
         rng.uniform(20, 100, (n, len(ALL_NAMES))),
         rng.uniform(0, 1, (n, len(PARAMS))),
         rng.uniform(30, 60, (n, 2)),
+        rng.uniform(45, 110, n),
     )
 
 
@@ -155,9 +156,18 @@ def test_every_training_capture_is_shown_at_its_exact_and_at_typed_heights():
     a = _arrays(20)
     x, y = augmented(a, 2, 5)
     assert len(x) == len(y) == 60
-    heights = x[:, -2]  # the height is the last feature before the sex flag
+    heights = x[:, -4]  # the height is the last feature before the sex flag and the two weight inputs
     assert np.allclose(heights[:20], a.height_cm) and (heights[20:40] != a.height_cm).any() and np.abs(heights[20:] - np.tile(a.height_cm, 2)).max() <= 2.0 + 1.3
     assert np.allclose(y[:20], y[20:40])  # the targets stay the truth
+
+
+def test_a_weight_is_typed_on_every_second_typed_draw_and_the_exact_copy():
+    a = _arrays(20)
+    x, _ = augmented(a, 4, 5)
+    typed = x[:, -1].reshape(5, 20)  # the flag: the exact copy, then four typed-height draws
+    assert typed.tolist() == [[1.0] * 20, [0.0] * 20, [1.0] * 20, [0.0] * 20, [1.0] * 20]
+    weights = x[:, -2].reshape(5, 20)
+    assert (np.abs(weights[0] - a.masses) <= 2.5 + 1.5 + 1.3).all() and (weights[1] == 70.0).all()
 
 
 def test_the_skinning_kernel_cache_key_does_not_depend_on_the_hosts_cpu_features():

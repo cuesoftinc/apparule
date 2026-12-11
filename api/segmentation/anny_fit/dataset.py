@@ -34,31 +34,39 @@ class Arrays:
     measures: np.ndarray  # (n, len(ALL_NAMES)) in cm, NaN where the sex's template has no such measure
     params: np.ndarray  # (n, len(PARAMS))
     arm_deg: np.ndarray  # (n, 2) front, side abduction
+    weight_kg: np.ndarray | None = None  # (n,) the body's mass, NaN or None where a set did not record it
 
     def save(self, path: Path) -> None:
-        np.savez_compressed(path, ids=np.array(self.ids), sex=self.sex, height_cm=self.height_cm, raw=self.raw, measures=self.measures, params=self.params, arm_deg=self.arm_deg)
+        np.savez_compressed(
+            path, ids=np.array(self.ids), sex=self.sex, height_cm=self.height_cm, raw=self.raw, measures=self.measures, params=self.params, arm_deg=self.arm_deg, weight_kg=self.masses
+        )
+
+    @property
+    def masses(self) -> np.ndarray:
+        return np.full(len(self), np.nan) if self.weight_kg is None else self.weight_kg
 
     @classmethod
     def load(cls, path: Path) -> "Arrays":
         z = np.load(path, allow_pickle=False)
-        return cls([str(i) for i in z["ids"]], z["sex"], z["height_cm"], z["raw"], z["measures"], z["params"], z["arm_deg"])
+        return cls([str(i) for i in z["ids"]], z["sex"], z["height_cm"], z["raw"], z["measures"], z["params"], z["arm_deg"], z["weight_kg"] if "weight_kg" in z else None)
 
     def tagged(self, tag: str) -> "Arrays":
         """The same arrays with every id prefixed `tag/`, so sets drawn with the same folder names can be joined."""
-        return Arrays([f"{tag}/{i}" for i in self.ids], self.sex, self.height_cm, self.raw, self.measures, self.params, self.arm_deg)
+        return Arrays([f"{tag}/{i}" for i in self.ids], self.sex, self.height_cm, self.raw, self.measures, self.params, self.arm_deg, self.weight_kg)
 
     @classmethod
     def join(cls, parts: list["Arrays"]) -> "Arrays":
         return cls(
             [i for p in parts for i in p.ids],
             *(np.concatenate([getattr(p, f) for p in parts]) for f in ("sex", "height_cm", "raw", "measures", "params", "arm_deg")),
+            np.concatenate([p.masses for p in parts]),
         )
 
     def __len__(self) -> int:
         return len(self.ids)
 
     def take(self, idx: np.ndarray) -> "Arrays":
-        return Arrays([self.ids[i] for i in idx], self.sex[idx], self.height_cm[idx], self.raw[idx], self.measures[idx], self.params[idx], self.arm_deg[idx])
+        return Arrays([self.ids[i] for i in idx], self.sex[idx], self.height_cm[idx], self.raw[idx], self.measures[idx], self.params[idx], self.arm_deg[idx], None if self.weight_kg is None else self.weight_kg[idx])
 
 
 def read_truth(folder: Path) -> dict:
@@ -77,10 +85,26 @@ def read_truth(folder: Path) -> dict:
     )
 
 
+def saved_detections(folder: Path):
+    """The two Detections a synthetic silhouette set saved (benchmark/synth/realistic.py): the masks and the landmarks beside them."""
+    import cv2
+
+    from pose.detector import Detection, Landmark
+
+    z = np.load(folder / "landmarks.npz")
+    out = []
+    for view in ("front", "side"):
+        mask = cv2.imread(str(folder / f"{view}.png"), 0) > 0
+        out.append(Detection(mask.shape[1], mask.shape[0], 1, [Landmark(*map(float, p)) for p in z[view]], mask))
+    return out
+
+
 def detect_subject(analyzer, folder: Path):
     """The two Detections of a subject's photos, decoded as the service decodes them; None when either has no person."""
     import cv2
 
+    if (folder / "landmarks.npz").is_file():
+        return saved_detections(folder)
     out = []
     for view in ("front", "side"):
         image = cv2.imdecode(np.frombuffer((folder / f"{view}.jpg").read_bytes(), np.uint8), cv2.IMREAD_COLOR)

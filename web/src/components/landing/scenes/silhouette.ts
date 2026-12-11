@@ -101,6 +101,137 @@ function largestBlob(mask: Uint8Array, w: number, h: number): Uint8Array {
   return out;
 }
 
+/** One 3 x 3 step of growing (`set` true) or shrinking the mask. */
+function morph(mask: Uint8Array, w: number, h: number, grow: boolean) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let any = false;
+      let all = true;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          const on =
+            nx >= 0 && ny >= 0 && nx < w && ny < h && mask[ny * w + nx] === 1;
+          if (on) any = true;
+          else all = false;
+        }
+      out[y * w + x] = (grow ? any : all) ? 1 : 0;
+    }
+  return out;
+}
+
+/** Sets every pixel the mask encloses: what the border cannot reach through unset pixels. */
+function fillHoles(mask: Uint8Array, w: number, h: number): Uint8Array {
+  const outside = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const seed = (x: number, y: number) => {
+    const i = y * w + x;
+    if (mask[i] === 0 && !outside[i]) {
+      outside[i] = 1;
+      stack.push(i);
+    }
+  };
+  for (let x = 0; x < w; x++) {
+    seed(x, 0);
+    seed(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    seed(0, y);
+    seed(w - 1, y);
+  }
+  while (stack.length) {
+    const p = stack.pop() as number;
+    const px = p % w;
+    const py = (p - px) / w;
+    if (px > 0) seed(px - 1, py);
+    if (px < w - 1) seed(px + 1, py);
+    if (py > 0) seed(px, py - 1);
+    if (py < h - 1) seed(px, py + 1);
+  }
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) out[i] = outside[i] ? 0 : 1;
+  return out;
+}
+
+/**
+ * The person against the backdrop. Skin and anything darker than the backdrop
+ * show by colour and level; clothes the colour of the backdrop show by their
+ * edges, filled in above the feet (below them the floor shadow would close the
+ * gap between the legs).
+ */
+export function personMask(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+): Uint8Array {
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++)
+    lum[i] =
+      0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  // Backdrop level from the top corners.
+  let bg = 0;
+  let n = 0;
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      bg += lum[y * w + x] + lum[y * w + (w - 1 - x)];
+      n += 2;
+    }
+  bg /= n;
+  const chroma = (i: number) =>
+    Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) -
+    Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+  // Binomial blur, then the edge strength.
+  const blur = new Float32Array(w * h);
+  const at = (x: number, y: number) =>
+    lum[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      blur[y * w + x] =
+        (at(x - 1, y - 1) +
+          2 * at(x, y - 1) +
+          at(x + 1, y - 1) +
+          2 * at(x - 1, y) +
+          4 * at(x, y) +
+          2 * at(x + 1, y) +
+          at(x - 1, y + 1) +
+          2 * at(x, y + 1) +
+          at(x + 1, y + 1)) /
+        16;
+  const b = (x: number, y: number) =>
+    blur[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
+  const feet = Math.floor(h * 0.93);
+  const direct = new Uint8Array(w * h);
+  let edges: Uint8Array = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const colour = chroma(i) > 26;
+      direct[i] = bg - lum[i] > 38 || colour ? 1 : 0;
+      if (y >= feet) continue;
+      const gx =
+        b(x + 1, y - 1) +
+        2 * b(x + 1, y) +
+        b(x + 1, y + 1) -
+        b(x - 1, y - 1) -
+        2 * b(x - 1, y) -
+        b(x - 1, y + 1);
+      const gy =
+        b(x - 1, y + 1) +
+        2 * b(x, y + 1) +
+        b(x + 1, y + 1) -
+        b(x - 1, y - 1) -
+        2 * b(x, y - 1) -
+        b(x + 1, y - 1);
+      edges[i] = Math.hypot(gx, gy) / 8 > 1.6 || colour ? 1 : 0;
+    }
+  edges = morph(fillHoles(morph(edges, w, h, true), w, h), w, h, false);
+  const mask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) mask[i] = direct[i] | edges[i];
+  return mask;
+}
+
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -125,25 +256,7 @@ export async function photoOutline(
   if (!ctx) throw new Error("No 2D canvas for the photo outline.");
   ctx.drawImage(image, 0, 0, w, h);
   const data = ctx.getImageData(0, 0, w, h).data;
-  const lum = (i: number) =>
-    0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
-  // Backdrop level from the top corners.
-  let bg = 0;
-  let n = 0;
-  for (let y = 0; y < 8; y++)
-    for (let x = 0; x < 8; x++) {
-      bg += lum(y * w + x) + lum(y * w + (w - 1 - x));
-      n += 2;
-    }
-  bg /= n;
-  let mask: Uint8Array = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) {
-    const r = data[i * 4];
-    const g = data[i * 4 + 1];
-    const b = data[i * 4 + 2];
-    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-    mask[i] = bg - lum(i) > 38 || chroma > 26 ? 1 : 0;
-  }
+  let mask = personMask(data, w, h);
   mask = largestBlob(mask, w, h);
   let x0 = w;
   let y0 = h;

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/social.post_tag_requested.schema.json",
+  "title": "apparule.social.post_tag_requested",
+  "description": "common (outbox) -> common, on cuelabs.requests. Read a published post's pictures and caption into its audience, garment, occasion and fabric tags and merge them into the tags the poster typed. Carries storage keys in common's bucket, never bytes: a post's first pictures, or a Reel's poster. Key: post id.",
+  "type": "object",
+  "required": ["post_id", "images", "caption"],
+  "additionalProperties": false,
+  "properties": {
+    "post_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "images": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "caption": { "type": "string", "maxLength": 500 }
+  }
+}

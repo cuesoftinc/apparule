@@ -25,6 +25,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/composer_tags_step.dart';
 import 'package:apparule/src/features/feed/presentation/composer_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
@@ -48,8 +49,11 @@ import 'package:material_ui/material_ui.dart';
 /// in flight, every input locked behind null handlers).
 ///
 /// The ratified v1 contract mirrors web B5's media picker (≤10,
-/// JPEG/PNG/WebP, ≤10 MB) + caption; style tags / base price /
-/// turnaround stay web-B5-only. Publish routes through
+/// JPEG/PNG/WebP, ≤10 MB) + caption; base price / turnaround stay
+/// web-B5-only. Under the caption sits Category and Tags (R120): the
+/// audience and tags suggested from the photos, which the poster edits
+/// before publishing; they go out as `style_tags`, the audience first, and a
+/// suggestion that fails never holds the post back. Publish routes through
 /// `EngagementActions.createPost` (CLASS 1) inside `runAction`
 /// (CLASS 4): a failed publish toasts and KEEPS the draft — media,
 /// caption and toggle all survive for the retry.
@@ -119,6 +123,11 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     _media.addAll(widget.initialMedia);
     _caption.text = widget.initialCaption;
     _posting = widget.debugUploading;
+    if (_media.isNotEmpty) {
+      // Reads the draft's tags once the first frame is up: a provider is not
+      // changed while the tree builds.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _suggestTags());
+    }
     // The Post gate re-evaluates per keystroke (caption required —
     // the D54 idiom; nothing writes the controller during build, so
     // no deferral is needed).
@@ -129,6 +138,22 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   void dispose() {
     _caption.dispose();
     super.dispose();
+  }
+
+  /// Reads the suggested audience and tags for the picked photos: once each
+  /// time the set changes, never on a caption keystroke.
+  void _suggestTags() {
+    if (!mounted) return;
+    unawaited(
+      ref
+          .read(composerTagsProvider.notifier)
+          .suggest(
+            media: <PostMedia>[
+              for (final item in _media) PostMedia(url: item.url, altText: ''),
+            ],
+            caption: _caption.text.trim(),
+          ),
+    );
   }
 
   /// Web `useComposer.addFiles` parity, over the picker seam: fill the
@@ -159,6 +184,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     if (picked.length > room) rejection = l10n.composerRejectedCount;
 
     setState(() => _media.addAll(accepted));
+    if (accepted.isNotEmpty) _suggestTags();
     if (rejection != null) {
       showAppToast(context, rejection, kind: ToastKind.error);
     }
@@ -194,6 +220,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               snapshotSessionId: snapshotOffered && _attachSnapshot
                   ? composerContext.latestSnapshotSessionId
                   : null,
+              styleTags: ref.read(composerTagsProvider).styleTags,
             );
         await _tagModels(created.id);
       } on MediaRefusedException catch (error) {
@@ -266,6 +293,11 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
+    // The draft's tags live as long as the screen does: a suggestion that
+    // lands before the Category and Tags step is drawn must not be dropped
+    // with the provider.
+    ref.watch(composerTagsProvider.select((_) => null));
+
     // The snapshot toggle waits on the server (docs/pages.md C15).
     final snapshotOffered = ref.watch(
       capabilitiesProvider.select((report) => report.allowsPostsSnapshot),
@@ -318,10 +350,13 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
             // painted (frame parity), taps are ignored.
             onRemove: _posting
                 ? null
-                : () => setState(() {
-                    _refusals.remove(item);
-                    _media.removeAt(index);
-                  }),
+                : () {
+                    setState(() {
+                      _refusals.remove(item);
+                      _media.removeAt(index);
+                    });
+                    _suggestTags();
+                  },
           ),
         if (_media.length < ComposerScreen.maxPhotos)
           _AddTile(
@@ -382,6 +417,9 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         counterText: '',
       ),
     );
+    final tagsStep = _media.isEmpty
+        ? null
+        : ComposerTagsStep(enabled: !_posting);
     final modelTags = ModelTagStep(
       tagged: _taggedModels,
       enabled: !_posting,
@@ -470,6 +508,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                 captionField(minLines: 6, maxLines: 10),
               ],
             ),
+          ?tagsStep,
           modelTags,
         ],
         secondary: <Widget>[if (snapshotOffered) snapshot],
@@ -518,6 +557,10 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                 if (snapshotOffered) ...<Widget>[
                   const SizedBox(height: AppSpaceTokens.s24),
                   snapshot,
+                ],
+                if (tagsStep != null) ...<Widget>[
+                  const SizedBox(height: AppSpaceTokens.s24),
+                  tagsStep,
                 ],
                 const SizedBox(height: AppSpaceTokens.s24),
                 modelTags,

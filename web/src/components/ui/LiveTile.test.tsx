@@ -18,7 +18,7 @@ describe("LiveTile", () => {
     const tile = screen.getByTestId("live-tile");
     expect(tile).toHaveAttribute("href", "/dashboard/live/1");
     expect(tile).toHaveAccessibleName(
-      "Live now: Ankara Fittings Live by Atelier Zainab",
+      /^LIVE.*Atelier Zainab.*Ankara Fittings Live$/,
     );
     expect(screen.getByText("LIVE")).toBeInTheDocument();
     expect(screen.getByText("1.2k")).toBeInTheDocument();

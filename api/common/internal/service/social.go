@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -84,7 +85,7 @@ func (s *Services) Explore(ctx context.Context, p *Principal, f repository.Explo
 	if f.MaxTurnaroundDays > 0 {
 		turnaround = strconv.Itoa(f.MaxTurnaroundDays)
 	}
-	fingerprint := strings.Join([]string{"explore", f.Q, strings.Join(f.Tags, ","), f.PriceBand, turnaround, near}, "|")
+	fingerprint := strings.Join([]string{"explore", f.Q, strings.Join(f.Tags, ","), f.Category, f.PriceBand, turnaround, near}, "|")
 	return s.rankedPage(ctx, p, fingerprint, cursor, limit, func(tx pgx.Tx) ([]string, error) {
 		var home *model.Location
 		if f.NearMe {
@@ -251,17 +252,25 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 		for i := range items {
 			items[i].Key = moves[i][1]
 		}
-		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{
-			ID: postID, DesignerID: designerID, Caption: in.Caption, StyleTags: tags, BasePriceCents: in.BasePriceCents, Currency: priceCurrency, TurnaroundDays: turnaround,
-		}, items); err != nil {
-			return err
-		}
 		keys := make([]string, len(items))
 		for i := range items {
 			keys[i] = items[i].Key
 		}
+		needTags := s.wantsTags(tags, keys)
+		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{
+			ID: postID, DesignerID: designerID, Caption: in.Caption, StyleTags: tags, BasePriceCents: in.BasePriceCents, Currency: priceCurrency, TurnaroundDays: turnaround,
+			TagRequested: needTags,
+		}, items); err != nil {
+			return err
+		}
 		if err := queueGarment3D(ctx, tx, postID, in.Caption, keys); err != nil {
 			return err
+		}
+		if needTags {
+			// A post the app already gave a category is not read again.
+			if err := repository.Enqueue(ctx, tx, kafka.EventSocialPostTagRequested, postID, postTagRequest(postID, in.Caption, keys)); err != nil {
+				return err
+			}
 		}
 		for i, id := range ids {
 			if err := repository.ConfirmMedia(ctx, tx, id, moves[i][1]); err != nil {

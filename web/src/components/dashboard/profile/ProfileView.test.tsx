@@ -274,7 +274,7 @@ describe("your own profile", () => {
   it("a shopper's Looks count is what they saved and the menu has no Earnings", async () => {
     setup(shopper(true), { saved: [post("s1"), post("s2"), post("s3")] });
     renderView("kiki.adeyemi");
-    expect(screen.getByTestId("stat-looks")).toHaveTextContent("3Looks");
+    expect(screen.getByTestId("stat-looks")).toHaveTextContent("3 Looks");
     expect(screen.getByTestId("stat-following")).toHaveTextContent("2");
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.queryByRole("menuitem", { name: "Earnings" })).toBeNull();
