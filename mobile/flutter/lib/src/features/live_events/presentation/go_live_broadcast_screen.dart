@@ -15,8 +15,10 @@ import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
+import 'package:apparule/src/features/live_events/presentation/host_live_tools.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_scale_widgets.dart';
@@ -63,6 +65,8 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
   bool _microphone = true;
   bool _camera = true;
   bool _polling = false;
+  final Set<String> _hidden = <String>{};
+  final Set<String> _muted = <String>{};
   Map<String, int> _seen = const <String, int>{};
   final List<_Floating> _floating = <_Floating>[];
   int _floatId = 0;
@@ -169,6 +173,35 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
     });
   }
 
+  /// Asks the host what to do to [comment]; hides it or mutes its author.
+  Future<void> _moderate(LiveComment comment) async {
+    final action = await showCommentActions(context, comment: comment);
+    if (action == null || !mounted) return;
+    final l10n = context.l10n;
+    final repo = ref.read(liveScaleRepositoryProvider);
+    final note = ref.read(hostChatNoteProvider(widget.id).notifier);
+    try {
+      switch (action) {
+        case CommentAction.hide:
+          await repo.hideComment(widget.id, comment.id);
+          if (mounted) setState(() => _hidden.add(comment.id));
+          note.say(l10n.liveHostCommentHidden);
+        case CommentAction.mute:
+          await repo.muteViewer(widget.id, comment.authorId);
+          if (mounted) setState(() => _muted.add(comment.authorId));
+          note.say(l10n.liveHostViewerMuted);
+      }
+    } on Object {
+      note.say(l10n.liveHostFailed);
+    }
+  }
+
+  /// The chat the host sees: what they hid or muted is gone at once.
+  List<LiveComment> get _visible => <LiveComment>[
+    for (final c in _comments)
+      if (!_hidden.contains(c.id) && !_muted.contains(c.authorId)) c,
+  ];
+
   Future<void> _end() async {
     if (_ending) return;
     setState(() => _ending = true);
@@ -202,9 +235,10 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
         : connecting
         ? (StreamStatusKind.connecting, l10n.broadcastConnecting)
         : null;
-    final shown = _comments.length > _shown
-        ? _comments.sublist(_comments.length - _shown)
-        : _comments;
+    final visible = _visible;
+    final shown = visible.length > _shown
+        ? visible.sublist(visible.length - _shown)
+        : visible;
     if (LiveLayout.wide(context)) {
       return _wide(
         context,
@@ -290,6 +324,12 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
                           for (final c in shown)
                             LiveCommentRow(
                               key: ValueKey<String>(c.id),
+                              onPressed: c.isHost
+                                  ? null
+                                  : () => unawaited(_moderate(c)),
+                              actionLabel: l10n.liveHostCommentActions(
+                                c.author,
+                              ),
                               name: c.author,
                               image: livePicture(c.avatarAsset),
                               text: c.text,
@@ -387,13 +427,15 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
       buyerVerified: c.buyerVerified,
       onPressVerified: () =>
           unawaited(PressProfileRoute(username: c.author).push<void>(context)),
+      onPressed: c.isHost ? null : () => unawaited(_moderate(c)),
+      actionLabel: l10n.liveHostCommentActions(c.author),
       kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
     );
     final empty = Text(
       l10n.broadcastEmpty,
       style: context.appType.body.copyWith(color: colors.textOnMedia),
     );
-    final newest = _comments.reversed.toList();
+    final newest = _visible.reversed.toList();
     return LiveStage(
       media: !_denied && _camera
           ? _broadcast.buildPreview()

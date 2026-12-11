@@ -9,6 +9,7 @@ import clsx from "clsx";
 import {
   Check,
   Clapperboard,
+  Menu,
   Scissors,
   Shirt,
   Ticket,
@@ -221,11 +222,13 @@ export function TicketGate({
   );
 }
 
-/** The host's runway controls over the broadcast: the next look, a clip. */
+/** The host's runway controls over the broadcast: the next look, the running order, a clip. */
 export function RunwayControls({
   runway,
+  onOpenOrder,
 }: {
   runway: ReturnType<typeof useHostRunway>;
+  onOpenOrder: () => void;
 }) {
   const { looks, showNext, clipLast } = runway;
   return (
@@ -238,6 +241,14 @@ export function RunwayControls({
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
       >
         <Shirt size={22} aria-hidden />
+      </Pressable>
+      <Pressable
+        type="button"
+        aria-label={tNow("Running Order")}
+        onClick={onOpenOrder}
+        className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+      >
+        <Menu size={22} aria-hidden />
       </Pressable>
       <Pressable
         type="button"
@@ -262,13 +273,19 @@ export function RunwayNote({
   const text =
     note === "look"
       ? tNow("Look shown to viewers")
-      : note === "clip"
-        ? tNow("Clipping the last 30 seconds")
-        : note === "failed"
-          ? tNow("That didn’t work. Try again")
-          : current
-            ? tNow("On the runway: {look}", { look: current.caption })
-            : "";
+      : note === "order"
+        ? tNow("Running order saved")
+        : note === "hidden"
+          ? tNow("Comment hidden")
+          : note === "muted"
+            ? tNow("Viewer muted")
+            : note === "clip"
+              ? tNow("Clipping the last 30 seconds")
+              : note === "failed"
+                ? tNow("That didn’t work. Try again")
+                : current
+                  ? tNow("On the runway: {look}", { look: current.caption })
+                  : "";
   return (
     <p
       role="status"

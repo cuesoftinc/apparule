@@ -37,7 +37,9 @@ import { Avatar } from "@/components/ui/Avatar";
 import { formatMoney } from "@/lib/format";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
 import styles from "./reels.module.css";
-import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
+import { HlsVideo } from "@/components/media/HlsVideo";
+import { useHlsSupported } from "@/components/media/use-hls";
+import { usePrefersReducedMotion } from "./use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -212,8 +214,8 @@ export function ReelPlayer({
   const wantsPlay = manual ?? !reduced;
   const playing = wantsPlay && !failed && !processing;
 
-  const native = useNativeHls();
-  const useVideo = Boolean(manifest) && native;
+  const supported = useHlsSupported();
+  const useVideo = Boolean(manifest) && supported;
 
   useEffect(() => {
     const el = videoRef.current;
@@ -316,10 +318,10 @@ export function ReelPlayer({
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
-          {useVideo ? (
-            <video
-              ref={videoRef}
-              src={manifest}
+          {useVideo && manifest ? (
+            <HlsVideo
+              videoRef={videoRef}
+              manifest={manifest}
               poster={poster || undefined}
               loop
               muted={muted}
@@ -331,7 +333,7 @@ export function ReelPlayer({
                 if (el.duration > 0) setProgress(el.currentTime / el.duration);
                 onWatched(el.currentTime * 1000);
               }}
-              onError={() => setPlayError(true)}
+              onFail={() => setPlayError(true)}
               className="absolute inset-0 size-full object-cover"
             />
           ) : poster ? (
