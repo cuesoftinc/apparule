@@ -12,7 +12,7 @@ from kafka import topics
 from storage import ObjectMissing
 from tests.conftest import MemoryStore, example
 from transcode.events import router
-from transcode.ffmpeg import TranscodeError
+from transcode.ffmpeg import Prepared, TranscodeError
 from transcode.gcp import GcpTranscoder, job_id_of
 from transcode.worker import Worker
 
@@ -84,9 +84,9 @@ def request() -> dict:
     return example("media.transcode_requested")["data"]
 
 
-def build(api=None, blobs=None, store=None):
+def build(api=None, blobs=None, store=None, **extra):
     api, blobs, store, sent = api or Api(), blobs or Blobs(), store or Store(), Sent()
-    gcp = GcpTranscoder(settings(), api, blobs, store, sent)
+    gcp = GcpTranscoder(settings(**extra), api, blobs, store, sent)
     return gcp, api, blobs, store, sent
 
 
@@ -101,12 +101,12 @@ def finished_ladder(blobs: Blobs, job_id: str, master=True):
 
 @pytest.fixture(autouse=True)
 def still(monkeypatch):
-    """The poster and duration ffmpeg reads from the clip."""
+    """What ffmpeg reads from the clip: the poster, the duration, the clip with sound and its orientation."""
 
-    async def fake(_settings, _clip, _purpose):
-        return b"\xff\xd8\xff-still", 3250
+    async def fake(_settings, clip, _purpose):
+        return Prepared(b"\xff\xd8\xff-still", 3250, clip, None, False)
 
-    monkeypatch.setattr(gcp_module, "make_poster", fake)
+    monkeypatch.setattr(gcp_module, "prepare_clip", fake)
 
 
 def test_a_push_body_names_its_job():
@@ -153,7 +153,7 @@ async def test_an_unreadable_clip_answers_failed_and_starts_no_job(store, monkey
     async def broken(*_):
         raise TranscodeError("unsupported_codec", "no video stream")
 
-    monkeypatch.setattr(gcp_module, "make_poster", broken)
+    monkeypatch.setattr(gcp_module, "prepare_clip", broken)
     msg = request()
     store.objects[msg["source"]["object"]["key"]] = b"clip"
     gcp, api, _, _, _ = build()
@@ -259,3 +259,39 @@ async def test_the_route_is_absent_without_the_gcp_adapter():
     app = FastAPI()
     app.include_router(router)
     assert (await push(app, "good", body())).status_code == 404
+
+
+async def test_a_portrait_clip_starts_its_job_from_the_portrait_template(store, monkeypatch):
+    async def portrait(_settings, clip, _purpose):
+        return Prepared(b"\xff\xd8\xff-still", 3250, clip, None, True)
+
+    monkeypatch.setattr(gcp_module, "prepare_clip", portrait)
+    msg = request()
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    gcp, api, *_ = build(store=store, transcoder_template_portrait="apparule-hls-portrait")
+    await Worker(settings(transcoder_template_portrait="apparule-hls-portrait"), store, Sent(), gcp=gcp).on_request(msg, None)
+    assert api.created[0][0] == "apparule-hls-portrait"
+
+
+async def test_a_portrait_clip_keeps_the_landscape_template_until_a_portrait_one_is_named(store, monkeypatch):
+    async def portrait(_settings, clip, _purpose):
+        return Prepared(b"\xff\xd8\xff-still", 3250, clip, None, True)
+
+    monkeypatch.setattr(gcp_module, "prepare_clip", portrait)
+    msg = request()
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    gcp, api, *_ = build(store=store)
+    await Worker(settings(), store, Sent(), gcp=gcp).on_request(msg, None)
+    assert api.created[0][0] == "apparule-hls"
+
+
+async def test_the_clip_with_a_silent_track_is_the_one_copied_to_raw(store, monkeypatch):
+    async def silent(_settings, _clip, _purpose):
+        return Prepared(b"\xff\xd8\xff-still", 3250, b"clip-with-silence", "video/mp4", False)
+
+    monkeypatch.setattr(gcp_module, "prepare_clip", silent)
+    msg = request()
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    gcp, api, blobs, *_ = build(store=store)
+    await Worker(settings(), store, Sent(), gcp=gcp).on_request(msg, None)
+    assert blobs.objects[(RAW, f"apparule/local/{msg['job_id']}/source")] == b"clip-with-silence"

@@ -1,8 +1,9 @@
 """The Google Transcoder adapter (TRANSCODER=gcp). A request copies the clip to the raw bucket and starts a job from the
 template, writing to the HLS bucket; the job's Pub/Sub notification reaches `on_job`, which copies the ladder to
 `<output prefix>` in the main bucket, where common reads `master.m3u8` and `poster.jpg`, and answers
-media.transcode_result. The Pulumi job template cannot carry sprite sheets, so the poster and the duration come from one
-ffmpeg read of the clip at submit. The job's labels carry what the answer needs, so no state is kept here."""
+media.transcode_result. The Pulumi job templates cannot carry sprite sheets, so the poster and the duration come from one
+ffmpeg read of the clip at submit, which also adds a silent audio track to a clip without one and picks the portrait template
+for a portrait clip. The job's labels carry what the answer needs, so no state is kept here."""
 
 import asyncio
 import base64
@@ -16,7 +17,7 @@ from app.config import Settings
 from kafka import topics
 from kafka.producer import Producer
 from storage import ObjectStore
-from transcode.ffmpeg import FAILED, UNSUPPORTED, make_poster
+from transcode.ffmpeg import FAILED, UNSUPPORTED, prepare_clip
 
 log = logging.getLogger("media")
 
@@ -123,16 +124,20 @@ class GcpTranscoder:
         starts the job; the answer is sent when the job reports. Raises TranscodeError for a clip that cannot be read."""
         job = msg["job_id"]
         raw, hls = self._settings.transcoder_raw_bucket, self._settings.transcoder_hls_bucket
-        still, duration = await make_poster(self._settings, clip, msg["purpose"])
+        prepared = await prepare_clip(self._settings, clip, msg["purpose"])
+        still, duration, clip = prepared.poster, prepared.duration_ms, prepared.clip
         out = f"{self._prefix}/media/video/{msg['post_id']}/"
         # The template makes the ladder only: the poster is written now, the ladder is copied beside it when the job ends.
         await self._store.put(out + "poster.jpg", cover or still, "image/jpeg")
         source = f"{self._work_prefix(job)}source"
-        await self._blobs.put(raw, source, clip, msg["source"]["object"].get("content_type") or "video/mp4")
+        await self._blobs.put(raw, source, clip, prepared.content_type or msg["source"]["object"].get("content_type") or "video/mp4")
         labels = {"job_id": job, "post_id": msg["post_id"], "purpose": msg["purpose"], "duration_ms": str(duration)}
         if request_id:
             labels["request_id"] = request_id
-        name = await self._api.create_job(self._settings.transcoder_template, f"gs://{raw}/{source}", f"gs://{hls}/{self._work_prefix(job)}", labels)
+        template = self._settings.transcoder_template
+        if prepared.portrait and self._settings.transcoder_template_portrait:
+            template = self._settings.transcoder_template_portrait
+        name = await self._api.create_job(template, f"gs://{raw}/{source}", f"gs://{hls}/{self._work_prefix(job)}", labels)
         log.info("transcode submitted", extra={"step": "transcode", "job_id": job, "provider_job": name})
         return name
 
