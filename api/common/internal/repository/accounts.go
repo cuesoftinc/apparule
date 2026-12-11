@@ -153,14 +153,46 @@ type SessionState struct {
 // account (seed_set) always reads as suspended, so no session is ever issued
 // or accepted for it.
 func GetSessionState(ctx context.Context, tx pgx.Tx, accountID string) (SessionState, error) {
+	return scanSessionState(tx.QueryRow(ctx, sessionStateSQL, accountID))
+}
+
+const sessionStateSQL = `SELECT session_epoch, suspended_at, deletion_state, seed_set IS NOT NULL FROM account WHERE id = $1`
+
+func scanSessionState(row pgx.Row) (SessionState, error) {
 	var s SessionState
 	var suspended *time.Time
 	var deletion string
 	var seeded bool
-	err := tx.QueryRow(ctx, `SELECT session_epoch, suspended_at, deletion_state, seed_set IS NOT NULL FROM account WHERE id = $1`, accountID).Scan(&s.Epoch, &suspended, &deletion, &seeded)
+	err := row.Scan(&s.Epoch, &suspended, &deletion, &seeded)
 	s.Suspended = suspended != nil || seeded
 	s.DeletionPending = deletion == "deletion_pending"
 	return s, translate(err)
+}
+
+// ReadSession is GetSessionState and LoadPrincipal in one round trip, for the check every request makes: the account's session
+// state and the principal it signs in as; ErrNotFound when the account is gone.
+func ReadSession(ctx context.Context, db *DB, accountID string) (SessionState, *Principal, error) {
+	var state SessionState
+	var p *Principal
+	err := db.AsSystemPipelined(ctx, func(b *pgx.Batch) {
+		b.Queue(sessionStateSQL, accountID)
+		b.Queue(principalSQL, accountID)
+		b.Queue(rolesSQL, accountID)
+	}, func(br pgx.BatchResults) (err error) {
+		if state, err = scanSessionState(br.QueryRow()); err != nil {
+			return err
+		}
+		if p, err = scanPrincipal(br.QueryRow(), accountID); err != nil {
+			return err
+		}
+		rows, err := br.Query()
+		if err != nil {
+			return err
+		}
+		p.Roles, err = scanIDs(rows)
+		return err
+	})
+	return state, p, err
 }
 
 // BumpSessionEpoch invalidates every session token issued for the account.
@@ -225,32 +257,50 @@ func UsernameTaken(ctx context.Context, tx pgx.Tx, username string) (bool, error
 
 // LoadPrincipal reads the caller's authorization facts.
 func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal, error) {
-	p := &Principal{AccountID: accountID}
-	var suspended *time.Time
-	var deletion string
-	err := tx.QueryRow(ctx, `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
-			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
-			coalesce(a.age_band, ''), coalesce(a.parent_consent_state, ''), a.messaging_restricted_until, a.live_suspended_until, a.review_account
-		FROM account a
-		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
-		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
-		WHERE a.id = $1`, accountID).
-		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
-			&p.AgeBand, &p.ParentConsent, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil, &p.ReviewAccount)
+	p, err := scanPrincipal(tx.QueryRow(ctx, principalSQL, accountID), accountID)
 	if err != nil {
-		return nil, translate(err)
+		return nil, err
 	}
-	p.Suspended = suspended != nil
-	p.DeletionPending = deletion == "deletion_pending"
 	if p.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
 		return nil, err
 	}
 	return p, nil
 }
 
+const principalSQL = `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
+			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
+			coalesce(a.age_band, ''), coalesce(a.parent_consent_state, ''), a.messaging_restricted_until, a.live_suspended_until, a.review_account
+		FROM account a
+		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
+		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
+		WHERE a.id = $1`
+
+func scanPrincipal(row pgx.Row, accountID string) (*Principal, error) {
+	p := &Principal{AccountID: accountID}
+	var suspended *time.Time
+	var deletion string
+	err := row.Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
+		&p.AgeBand, &p.ParentConsent, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil, &p.ReviewAccount)
+	if err != nil {
+		return nil, translate(err)
+	}
+	p.Suspended = suspended != nil
+	p.DeletionPending = deletion == "deletion_pending"
+	return p, nil
+}
+
 // RolesOf lists the account's organiser and model roles, sorted.
 func RolesOf(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
-	return ids(ctx, tx, `SELECT role FROM account_role WHERE account_id = $1 ORDER BY role`, accountID)
+	return ids(ctx, tx, rolesSQL, accountID)
+}
+
+const rolesSQL = `SELECT role FROM account_role WHERE account_id = $1 ORDER BY role`
+
+func scanIDs(rows pgx.Rows) ([]string, error) {
+	return collect(rows, func(r pgx.Row) (*string, error) {
+		var s string
+		return &s, r.Scan(&s)
+	})
 }
 
 // SetRole adds or removes a role; adding one the account holds is fine.
@@ -265,22 +315,97 @@ func SetRole(ctx context.Context, tx pgx.Tx, accountID, role string, on bool) er
 
 // GetAccount reads the caller's own account (GET /me).
 func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Account, error) {
-	var a model.Account
-	var location, prefs, privacy []byte
-	var designerID *string
-	var kyc *string
-	var hasApple, review bool
-	// A designer's name and bio are the designer profile's: the ones their profile, posts and search show.
-	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
+	a, err := scanAccount(tx.QueryRow(ctx, accountSQL, accountID))
+	if err != nil {
+		return nil, err
+	}
+	if a.designerID != nil {
+		if a.Designer.PausedAt, err = DesignerPausedAt(ctx, tx, *a.designerID); err != nil {
+			return nil, err
+		}
+	}
+	if a.Consent, err = ListConsent(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	if a.PrivacyPrefs.ModelTraining, err = ModelTrainingConsented(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	if a.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	if err := a.finish(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	return &a.Account, nil
+}
+
+// ReadAccount is GetAccount in one round trip (two for a 13 to 17 account, whose parent's consent is read after): the answer
+// to GET /me.
+func ReadAccount(ctx context.Context, db *DB, accountID string) (*model.Account, error) {
+	var a *readAccount
+	err := db.AsAccountPipelined(ctx, accountID, func(b *pgx.Batch) {
+		b.Queue(accountSQL, accountID)
+		b.Queue(designerPausedByAccountSQL, accountID)
+		b.Queue(consentListSQL, accountID)
+		b.Queue(modelTrainingSQL, accountID, ModelTrainingDocument, AgeBand18Plus)
+		b.Queue(rolesSQL, accountID)
+	}, func(br pgx.BatchResults) (err error) {
+		if a, err = scanAccount(br.QueryRow()); err != nil {
+			return err
+		}
+		if err = br.QueryRow().Scan(&a.Designer.PausedAt); err != nil {
+			return err
+		}
+		rows, err := br.Query()
+		if err != nil {
+			return err
+		}
+		if a.Consent, err = scanConsents(rows); err != nil {
+			return err
+		}
+		if err = br.QueryRow().Scan(&a.PrivacyPrefs.ModelTraining); err != nil {
+			return err
+		}
+		if rows, err = br.Query(); err != nil {
+			return err
+		}
+		a.Roles, err = scanIDs(rows)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
+		if err := db.AsAccount(ctx, accountID, func(tx pgx.Tx) error { return a.finish(ctx, tx, accountID) }); err != nil {
+			return nil, err
+		}
+	}
+	return &a.Account, nil
+}
+
+// A designer's name and bio are the designer profile's: the ones their profile, posts and search show.
+const accountSQL = `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
 			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.language
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
-		WHERE a.id = $1`, accountID).
-		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.Language)
+		WHERE a.id = $1`
+
+// readAccount is an account read in two steps: its own row first, the rows of other tables next, and finish for the teen's parent consent.
+type readAccount struct {
+	model.Account
+	designerID *string
+}
+
+func scanAccount(row pgx.Row) (*readAccount, error) {
+	var a readAccount
+	var location, prefs, privacy []byte
+	var kyc *string
+	var hasApple, review bool
+	err := row.Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
+		&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &a.designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.Language)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -291,29 +416,16 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	}
 	_ = json.Unmarshal(prefs, &a.NotificationPrefs)
 	_ = json.Unmarshal(privacy, &a.PrivacyPrefs)
-	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified", PayoutsAvailable: !review}
-	if designerID != nil {
-		if a.Designer.PausedAt, err = DesignerPausedAt(ctx, tx, *designerID); err != nil {
-			return nil, err
-		}
-	}
-	consent, err := ListConsent(ctx, tx, accountID)
-	if err != nil {
-		return nil, err
-	}
-	a.Consent = consent
-	if a.PrivacyPrefs.ModelTraining, err = ModelTrainingConsented(ctx, tx, accountID); err != nil {
-		return nil, err
-	}
-	if a.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
-		return nil, err
-	}
-	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
-		if a.ParentConsent, err = parentConsentOf(ctx, tx, accountID); err != nil {
-			return nil, err
-		}
-	}
+	a.Designer = model.DesignerFlags{Enabled: a.designerID != nil, KYCComplete: kyc != nil && *kyc == "verified", PayoutsAvailable: !review}
 	return &a, nil
+}
+
+// finish reads what only a 13 to 17 account has: the parent's consent.
+func (a *readAccount) finish(ctx context.Context, tx pgx.Tx, accountID string) (err error) {
+	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
+		a.ParentConsent, err = parentConsentOf(ctx, tx, accountID)
+	}
+	return err
 }
 
 // parentConsentOf is GET /me's parent_consent for a 13 to 17 account. It
@@ -359,11 +471,17 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 
 // ListConsent returns the latest record per document.
 func ListConsent(ctx context.Context, tx pgx.Tx, accountID string) ([]model.Consent, error) {
-	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (document) document, version, granted, accepted_at FROM consent_record
-		WHERE account_id = $1 ORDER BY document, seq DESC`, accountID)
+	rows, err := tx.Query(ctx, consentListSQL, accountID)
 	if err != nil {
 		return nil, err
 	}
+	return scanConsents(rows)
+}
+
+const consentListSQL = `SELECT DISTINCT ON (document) document, version, granted, accepted_at FROM consent_record
+		WHERE account_id = $1 ORDER BY document, seq DESC`
+
+func scanConsents(rows pgx.Rows) ([]model.Consent, error) {
 	return collect(rows, func(r pgx.Row) (*model.Consent, error) {
 		var c model.Consent
 		return &c, r.Scan(&c.Document, &c.Version, &c.Granted, &c.AcceptedAt)
@@ -386,11 +504,13 @@ const ModelTrainingDocument = "model_training"
 // record is a grant; no record is no consent.
 func ModelTrainingConsented(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
 	var granted bool
-	err := tx.QueryRow(ctx, `SELECT coalesce((SELECT c.granted FROM consent_record c JOIN account a ON a.id = c.account_id
-		WHERE c.account_id = $1 AND c.document = $2 AND a.age_band = $3
-		ORDER BY c.seq DESC LIMIT 1), false)`, accountID, ModelTrainingDocument, AgeBand18Plus).Scan(&granted)
+	err := tx.QueryRow(ctx, modelTrainingSQL, accountID, ModelTrainingDocument, AgeBand18Plus).Scan(&granted)
 	return granted, err
 }
+
+const modelTrainingSQL = `SELECT coalesce((SELECT c.granted FROM consent_record c JOIN account a ON a.id = c.account_id
+		WHERE c.account_id = $1 AND c.document = $2 AND a.age_band = $3
+		ORDER BY c.seq DESC LIMIT 1), false)`
 
 // SessionSubject is the account a session is about: the owner of a personal
 // vault, or the account a shared client entry points at. A client with no
