@@ -72,7 +72,7 @@ void main() {
         await _pumpShell(tester, brightness);
         final pill = _pill(tester, brightness);
         expect(pill.width, 336);
-        expect(pill.height, 64);
+        expect(pill.height, AppLayoutTokens.barHeight);
         expect(pill.left, (_phone.width - 336) / 2);
         expect(pill.right, _phone.width - pill.left);
         // The gesture bar's top less the dip into it, never under 16.

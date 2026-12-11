@@ -107,10 +107,14 @@ void main() {
           final ios = platform == TargetPlatform.iOS;
           expect(find.byType(FloatingGlass), findsOneWidget);
           final pill = find.byType(FloatingGlass);
-          final natural =
+          final android =
               2 * AppLayoutTokens.barInset +
               AppLayoutTokens.barItemWidth * AppTab.values.length;
-          expect(tester.getSize(pill).width, natural);
+          // iOS spans the window less 22 each side (Instagram iOS, 358 on 402).
+          final expected = ios
+              ? 393 - 2 * AppLayoutTokens.barMarginIos
+              : android;
+          expect(tester.getSize(pill).width, expected);
           expect(tester.getSize(pill).height, AppLayoutTokens.barHeight);
           if (ios) {
             expect(find.byType(BackdropFilter), findsOneWidget);

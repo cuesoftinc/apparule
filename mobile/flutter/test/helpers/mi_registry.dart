@@ -241,6 +241,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
     pump: (tester) async {
       await _bootToOrderDetail(tester, 'req-apr-1031');
       await tester.enterText(find.byType(TextField), 'Do you ship to Ibadan?');
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send message'));
       // Optimistic frame → server echo → the MI-17 hold-back begins:
       // the TypingBubble is on stage while the scripted reply hides.
