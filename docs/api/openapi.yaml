@@ -238,6 +238,19 @@ paths:
       security: []
       responses:
         "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email, phone], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean }, phone: { type: boolean, description: "true only when a text-message provider is wired" } } } } } }
+  /api/v1/hls/{post}/{token}/{file}:
+    get:
+      tags: [reels]
+      summary: Serve a Reel's playlist with each segment and variant line signed, the token in the path so a player's relative URLs stay authorised
+      security: []
+      parameters:
+        - { name: post, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: token, in: path, required: true, schema: { type: string }, description: "the playback token the Reel's media answer carried" }
+        - { name: file, in: path, required: true, schema: { type: string }, description: "a playlist name, master.m3u8 or a variant's" }
+      responses:
+        "200": { description: "The playlist, application/vnd.apple.mpegurl", content: { application/vnd.apple.mpegurl: { schema: { type: string } } } }
+        "403": { description: "The token is not valid for this post" }
+        "404": { description: "The playlist does not exist" }
   /api/v1/capabilities:
     get:
       tags: [system]
