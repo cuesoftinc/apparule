@@ -65,6 +65,7 @@ dependencies:
   # ledger. model-viewer (three.js PBR: clearcoat, sheen, HDRI lighting, ACES)
   # in a web view; maintained, renders the exact .glb the web viewer shows.
   model_viewer_plus: ^1.10.0
+  # Icon fonts only (app_icons.dart); its Dart classes do not compile on 3.44.
   phosphor_flutter: ^2.1.0
   riverpod: any
   riverpod_annotation: ^4.0.3

@@ -487,7 +487,7 @@ const iconVocabularyFile = 'core/ui/app_icons.dart';
 final _iconImportRe = RegExp(
   r'''^\s*(?:import|export)\s+['"]package:(?:phosphor_flutter|'''
   r'lucide_icons_flutter|lucide_icons|font_awesome_flutter|iconsax\w*|'
-  r'heroicons|material_symbols_icons|flutter_lucide)/',
+  'heroicons|material_symbols_icons|flutter_lucide)/',
   multiLine: true,
 );
 
