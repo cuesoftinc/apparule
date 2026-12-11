@@ -877,27 +877,3 @@ func (s *Services) releaseCheckout(ctx context.Context, reference string) {
 		slog.WarnContext(ctx, "checkout release failed", "step", "payment.abandoned", "reference", reference, "error", err)
 	}
 }
-
-// USDPerUnit reads how many US dollars one whole unit of a currency is worth,
-// from the stored indicative exchange rates (naira per unit); the aggregator
-// insures in dollars.
-func (s *Services) USDPerUnit(ctx context.Context, currency string) (float64, bool) {
-	var rates []model.FxRate
-	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		rates, err = repository.FxRates(ctx, tx)
-		return err
-	}); err != nil {
-		slog.WarnContext(ctx, "exchange rates unreadable", "step", "shipping.fx", "error", err)
-		return 0, false
-	}
-	perUnit := map[string]float64{"NGN": 1}
-	for _, r := range rates {
-		perUnit[r.Currency] = r.PerUnit
-	}
-	usd, ok := perUnit["USD"]
-	c, found := perUnit[strings.ToUpper(currency)]
-	if !ok || !found || usd <= 0 {
-		return 0, false
-	}
-	return c / usd, true
-}

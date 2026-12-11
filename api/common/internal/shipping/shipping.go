@@ -319,7 +319,7 @@ type Credentials struct {
 // have only been run against fixtures written from the carrier's published
 // documentation, never against the live service.
 type Config struct {
-	// Carrier is one adapter name or a comma list: "fake", "dhl", "terminal" or "easypost".
+	// Carrier is one adapter name or a comma list: "fake", "dhl" or "terminal".
 	Carrier string
 	// The flat fields are the settings of a deployment with one carrier; With holds
 	// the settings of each adapter by name and wins over them.
@@ -329,9 +329,6 @@ type Config struct {
 	BaseURL       string
 	WebhookSecret string
 	With          map[string]Credentials
-	// USDPer reads how many US dollars one whole unit of a currency is worth; the EasyPost
-	// adapter insures in dollars. Nil means no currency but USD can be insured.
-	USDPer func(ctx context.Context, currency string) (float64, bool)
 }
 
 // Names lists the adapters a deployment runs, in the order named, without repeats.
@@ -347,22 +344,10 @@ func (c Config) Names() []string {
 	return out
 }
 
-// flatOwner is the carrier the flat SHIPPING_API_KEY and its companions belong to: the only carrier, else the
-// first one listed that is not EasyPost (EasyPost reads EASYPOST_API_KEY and EASYPOST_WEBHOOK_SECRET, so a
-// deployment adds it beside its current carrier without renaming that carrier's settings).
-func (c Config) flatOwner() string {
-	for _, n := range c.Names() {
-		if n != "easypost" {
-			return n
-		}
-	}
-	return ""
-}
-
-// credentials is an adapter's settings: its own, else the flat ones when it is the only carrier or owns them.
+// credentials is an adapter's settings: its own, else the flat ones when it is the only carrier.
 func (c Config) credentials(name string, only bool) Credentials {
 	cr := Credentials{}
-	if only || name == c.flatOwner() {
+	if only {
 		cr = Credentials{APIKey: c.APIKey, APISecret: c.APISecret, AccountNumber: c.AccountNumber, BaseURL: c.BaseURL, WebhookSecret: c.WebhookSecret}
 	}
 	w := c.With[name]
@@ -383,7 +368,7 @@ func (c Config) credentials(name string, only bool) Credentials {
 type Unverified interface{ Unverified() bool }
 
 // Known lists the adapter names Open accepts.
-var Known = []string{"dhl", "easypost", "fake", "terminal"}
+var Known = []string{"dhl", "fake", "terminal"}
 
 // Open builds the carrier a deployment runs: "" is off; a name or a comma list
 // picks adapters, put behind a router. An unknown name, or a live adapter with
@@ -438,13 +423,6 @@ func openAdapter(name string, cr Credentials, c Config) (Carrier, error) {
 			return nil, err
 		}
 		return NewTerminal(Config{Carrier: name, APIKey: cr.APIKey, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil), nil
-	case "easypost":
-		if err := need(envKey, flat); err != nil {
-			return nil, err
-		}
-		e := NewEasyPost(Config{Carrier: name, APIKey: cr.APIKey, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil)
-		e.USDPer = c.USDPer
-		return e, nil
 	}
 	known := append([]string(nil), Known...)
 	sort.Strings(known)
