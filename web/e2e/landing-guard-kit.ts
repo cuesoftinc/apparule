@@ -12,20 +12,17 @@ export const EDITION =
     ? "open-source"
     : "commercial";
 
-export const THEMES = ["light"] as const;
-export type Theme = (typeof THEMES)[number];
+export type Theme = "light";
 
 export interface View {
   name: string;
   width: number;
   height: number;
-  touch: boolean;
-  userAgent?: string;
 }
 
 /** The one view the guards run: the desktop. */
 export const VIEWS: Record<number, View> = {
-  1440: { name: "desktop 1440", width: 1440, height: 900, touch: false },
+  1440: { name: "desktop 1440", width: 1440, height: 900 },
 };
 
 export const PENDING: Record<string, string> = {
@@ -100,12 +97,9 @@ export function deviceMin(
  */
 export const LENGTH_BUDGET = {
   locked: true,
-  commercial: { 1440: 22489, 834: 23792, 393: 23670 } as Record<number, number>,
+  commercial: { 1440: 22489 } as Record<number, number>,
   // measured on the merged page: the open-source page less the commercial one
-  openSourceChapter: { 1440: 4728, 834: 4913, 393: 5413 } as Record<
-    number,
-    number
-  >,
+  openSourceChapter: { 1440: 4728 } as Record<number, number>,
   tolerance: 0.05,
 };
 
@@ -133,9 +127,6 @@ export async function newView(
   const context = await browser.newContext({
     viewport: { width: view.width, height: view.height },
     deviceScaleFactor: 1,
-    hasTouch: view.touch,
-    isMobile: view.touch,
-    userAgent: view.userAgent,
     reducedMotion: options.reducedMotion ?? "no-preference",
   });
   await context.addInitScript((t) => {

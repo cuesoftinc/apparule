@@ -1,4 +1,4 @@
-// Trust (spec C85 P8): at 1440, 1180, 834, 744 and 393, Light and Dark, in
+// Trust (spec C85 P8): at 1440, Light, in
 // the edition the server was built for. The checks list has no border, fill
 // or radius; its rows are equal in height (±0.5), at least 72 tall at
 // desktop and 64 below, with a hairline between rows and none above the
@@ -23,7 +23,6 @@
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
-  THEMES,
   VIEWS,
   band,
   deviceMin,
@@ -33,7 +32,8 @@ import {
 import { noWebGL } from "./slideshow-helpers";
 import { CLIPS } from "../src/components/landing/landing-clips";
 
-const WIDTHS = [1440] as const;
+const width = 1440;
+const theme = "light";
 
 interface Args {
   width: number;
@@ -416,39 +416,37 @@ function measure(args: Args) {
   return { counts, out };
 }
 
-for (const width of WIDTHS)
-  for (const theme of THEMES)
-    test(`P8 ${EDITION} ${VIEWS[width].name} ${theme}: Trust copy, checks and the vault on the spec geometry`, async ({
-      browser,
-    }) => {
-      const view = VIEWS[width];
-      const { context, page } = await newView(browser, view, theme, {
-        motionOff: true,
-      });
-      await noWebGL(page);
-      await openLanding(page);
-      await page.locator("#trust").scrollIntoViewIfNeeded();
-      await page.waitForTimeout(300);
-      const b = band(width);
-      const result = await page.evaluate(measure, {
-        width,
-        cols: b.cols,
-        gutter: b.gutter,
-        minSingle: deviceMin("single", width, view.height),
-        vault: {
-          stage: CLIPS.vault.stage,
-          picture: CLIPS.vault.picture,
-          alt: CLIPS.vault.alt,
-        },
-      });
-      const empty = Object.entries(result.counts)
-        // the centring rule is from 744 up; phones stack instead
-        .filter(([rule, n]) => n === 0 && !(rule === "centres" && width < 744))
-        .map(([rule]) => `p8.${rule} read 0 items`);
-      console.info(
-        `P8 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
-      );
-      expect(result.counts.rows, "check rows read").toBe(3);
-      expect([...empty, ...result.out]).toEqual([]);
-      await context.close();
-    });
+test(`P8 ${EDITION} ${VIEWS[width].name} ${theme}: Trust copy, checks and the vault on the spec geometry`, async ({
+  browser,
+}) => {
+  const view = VIEWS[width];
+  const { context, page } = await newView(browser, view, theme, {
+    motionOff: true,
+  });
+  await noWebGL(page);
+  await openLanding(page);
+  await page.locator("#trust").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const b = band(width);
+  const result = await page.evaluate(measure, {
+    width,
+    cols: b.cols,
+    gutter: b.gutter,
+    minSingle: deviceMin("single", width, view.height),
+    vault: {
+      stage: CLIPS.vault.stage,
+      picture: CLIPS.vault.picture,
+      alt: CLIPS.vault.alt,
+    },
+  });
+  const empty = Object.entries(result.counts)
+    // the centring rule is from 744 up; phones stack instead
+    .filter(([rule, n]) => n === 0 && !(rule === "centres" && width < 744))
+    .map(([rule]) => `p8.${rule} read 0 items`);
+  console.info(
+    `P8 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
+  );
+  expect(result.counts.rows, "check rows read").toBe(3);
+  expect([...empty, ...result.out]).toEqual([]);
+  await context.close();
+});

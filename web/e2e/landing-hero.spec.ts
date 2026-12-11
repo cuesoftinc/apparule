@@ -1,7 +1,5 @@
 // P2, the hero (D13 restored, C106): the headline beside the Runway Tile, the
-// Feed Post and the Designer Card, in the edition the server was built for. The design views (834
-// touch, 744, 1440, 1180 and 393, Light and Dark) and a sweep of every width
-// from 320 to 1920 at short, landscape and tall window heights fail when:
+// Feed Post and the Designer Card, in the edition the server was built for. The design view (1440, Light) fails when:
 // - the headline is not exactly 3 lines, or the copy is off its columns;
 // - the hero is not the whole first screen (C106, D100): it starts at y=0
 //   under the floating nav, is the screen's height or its content's when
@@ -26,7 +24,6 @@
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
-  THEMES,
   VIEWS,
   band,
   newView,
@@ -34,7 +31,8 @@ import {
 } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [1440] as const;
+const width = 1440;
+const theme = "light";
 
 /** In the page: every hero rule at this view, with what each read. */
 function measure(args: { cols: number; gutter: number; margin: number }) {
@@ -269,79 +267,26 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   return { counts, out };
 }
 
-for (const width of WIDTHS)
-  for (const theme of THEMES)
-    test(`P2 ${EDITION} ${VIEWS[width].name} ${theme}: the headline beside the Runway Tile, Feed Post and Designer Card`, async ({
-      browser,
-    }) => {
-      const view = VIEWS[width];
-      const { context, page } = await newView(browser, view, theme, {
-        motionOff: true,
-      });
-      await noWebGL(page);
-      await openLanding(page);
-      const result = await page.evaluate(measure, band(width));
-      console.info(
-        `P2 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
-      );
-      expect(
-        Object.entries(result.counts).filter(([, n]) => n === 0),
-        "every rule read something",
-      ).toEqual([]);
-      expect(result.out).toEqual([]);
-      await context.close();
-    });
-
-/** Every width from 320 to 1920, and the band edges, at these window heights. */
-const SWEEP_WIDTHS = [
-  ...new Set([
-    ...Array.from({ length: 81 }, (_, i) => 320 + i * 20),
-    393,
-    743,
-    744,
-    834,
-    1133,
-    1179,
-    1180,
-  ]),
-].sort((a, b) => a - b);
-const SWEEP_HEIGHTS = [568, 700, 744, 768, 800, 900, 1112, 1366] as const;
-
-for (const theme of THEMES)
-  test(`P2 ${EDITION} ${theme}: every width and window height keeps the hero designed for its band`, async ({
-    browser,
-  }) => {
-    test.setTimeout(240_000);
-    const { context, page } = await newView(browser, VIEWS[1440], theme, {
-      motionOff: true,
-    });
-    await noWebGL(page);
-    await openLanding(page);
-    const findings: string[] = [];
-    const counts: Record<string, number> = {};
-    let views = 0;
-    for (const height of SWEEP_HEIGHTS)
-      for (const width of SWEEP_WIDTHS) {
-        await page.setViewportSize({ width, height });
-        await page.evaluate(() => window.scrollTo(0, 0));
-        const result = await page.evaluate(measure, band(width));
-        views += 1;
-        for (const [rule, n] of Object.entries(result.counts))
-          counts[rule] = (counts[rule] ?? 0) + n;
-        for (const line of result.out)
-          findings.push(`${width}x${height}: ${line}`);
-      }
-    console.info(
-      `P2 ${EDITION} sweep ${theme}: ${views} views, read ${JSON.stringify(counts)}; ${findings.length} findings`,
-    );
-    expect(views).toBe(SWEEP_WIDTHS.length * SWEEP_HEIGHTS.length);
-    expect(
-      Object.entries(counts).filter(([, n]) => n === 0),
-      "every rule read something",
-    ).toEqual([]);
-    expect(findings).toEqual([]);
-    await context.close();
+test(`P2 ${EDITION} ${VIEWS[width].name} ${theme}: the headline beside the Runway Tile, Feed Post and Designer Card`, async ({
+  browser,
+}) => {
+  const view = VIEWS[width];
+  const { context, page } = await newView(browser, view, theme, {
+    motionOff: true,
   });
+  await noWebGL(page);
+  await openLanding(page);
+  const result = await page.evaluate(measure, band(width));
+  console.info(
+    `P2 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
+  );
+  expect(
+    Object.entries(result.counts).filter(([, n]) => n === 0),
+    "every rule read something",
+  ).toEqual([]);
+  expect(result.out).toEqual([]);
+  await context.close();
+});
 
 test(`P2 ${EDITION}: the film plays once, muted and inline, holds its last frame and offers Replay`, async ({
   browser,

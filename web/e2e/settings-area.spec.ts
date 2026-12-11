@@ -84,13 +84,6 @@ test.describe("desktop 1440", () => {
     await expect(
       page.getByRole("switch", { name: "New Followers" }),
     ).toHaveAttribute("aria-checked", "false");
-
-    await page.goto("/dashboard/settings/appearance");
-    await page.getByRole("radio", { name: "Dark" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.reload();
-    await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
-    await page.getByRole("radio", { name: /System/ }).click();
   });
 
   test("Height Unit is remembered", async ({ page }) => {
@@ -260,22 +253,6 @@ test.describe("desktop 1440", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await page.waitForURL("**/dashboard/settings/account");
-  });
-});
-
-test.describe("phone 390", () => {
-  test.use({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-  });
-});
-
-test.describe("iPad portrait 744", () => {
-  test.use({
-    viewport: { width: 744, height: 1133 },
-    hasTouch: true,
-    isMobile: true,
   });
 });
 

@@ -1,6 +1,6 @@
 // Web area 3: Profiles (Figma Web 03), run in TEST_MODE against the in-app
 // mock server: your own profile, another designer's, the four tabs, the
-// followers and following dialog, and the tab states at 1440, 1024 and 390.
+// followers and following dialog, and the tab states at 1440.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { holdMockStore } from "./store-lock";
@@ -364,46 +364,33 @@ test.describe("desktop 1440", () => {
   });
 });
 
-test.describe("accessibility, both themes", () => {
+test.describe("accessibility", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  for (const theme of ["light"] as const) {
-    test(`${theme}: the profile, its tabs and the followers dialog have no serious axe violations`, async ({
-      page,
-    }) => {
-      await page.addInitScript((mode) => {
-        window.localStorage.setItem("apparule.theme", mode);
-      }, theme);
-      await signIn(page, "amara.designs");
-      await page.goto("/dashboard/amara.designs");
-      await page.getByRole("tab", { name: "Reels" }).click();
-      await expect(page.getByTestId("views-chip").first()).toBeVisible();
+  const theme = "light";
+  test(`${theme}: the profile, its tabs and the followers dialog have no serious axe violations`, async ({
+    page,
+  }) => {
+    await page.addInitScript((mode) => {
+      window.localStorage.setItem("apparule.theme", mode);
+    }, theme);
+    await signIn(page, "amara.designs");
+    await page.goto("/dashboard/amara.designs");
+    await page.getByRole("tab", { name: "Reels" }).click();
+    await expect(page.getByTestId("views-chip").first()).toBeVisible();
 
-      const scan = async () => {
-        const results = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa"])
-          .analyze();
-        return results.violations
-          .filter((v) => v.impact === "serious" || v.impact === "critical")
-          .map((v) => `${v.id} ×${v.nodes.length}`);
-      };
-      expect(await scan()).toEqual([]);
+    const scan = async () => {
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      return results.violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => `${v.id} ×${v.nodes.length}`);
+    };
+    expect(await scan()).toEqual([]);
 
-      await page.getByTestId("stat-followers").click();
-      await expect(page.getByTestId("followers-list")).toBeVisible();
-      expect(await scan()).toEqual([]);
-    });
-  }
-});
-
-test.describe("tablet 1024", () => {
-  test.use({ viewport: { width: 1024, height: 768 } });
-});
-
-test.describe("phone 390", () => {
-  test.use({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
+    await page.getByTestId("stat-followers").click();
+    await expect(page.getByTestId("followers-list")).toBeVisible();
+    expect(await scan()).toEqual([]);
   });
 });

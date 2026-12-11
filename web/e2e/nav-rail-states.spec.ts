@@ -4,15 +4,14 @@
 // pointer is on it or keyboard focus is inside it, as an overlay: the content
 // never moves. Duties:
 //
-// 1. Phone (<744): no rail at all (the tab bar takes over).
-// 2. Tablet 744 to 1263 (touch, the iPad portrait included): the 72px rail;
-//    a tap never opens it.
-// 3. Desktop ≥1264: rest 72, hover and focus open 244 over the content,
+// Desktop ≥1264: rest 72, hover and focus open 244 over the content,
 //    leaving closes it, <main> keeps its box in every state; every
 //    dashboard route reflows cleanly (no document side-scroll, no element
 //    escaping the viewport outside a fitting scroll container).
 import { expect, test, type Page } from "@playwright/test";
 import { answerPhotoConsent } from "./photo-consent";
+
+const width = 1440;
 
 const DASHBOARD_ROUTES = [
   "/dashboard",
@@ -96,72 +95,69 @@ const contentColumnViolations = (page: Page) =>
     return violations;
   });
 
-for (const width of [1440]) {
-  test(`desktop ${width}: rest 72, hover and focus open 244 over the content, <main> never moves`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await signIn(page);
-    await settle(page, "/dashboard");
-    const rail = visibleRail(page);
-    const mainBox = async () => {
-      const box = (await page.locator("main").boundingBox())!;
-      return { x: box.x, width: box.width };
-    };
-    const rest = await mainBox();
+test(`desktop ${width}: rest 72, hover and focus open 244 over the content, <main> never moves`, async ({
+  page,
+}) => {
+  await page.setViewportSize({ width, height: 900 });
+  await signIn(page);
+  await settle(page, "/dashboard");
+  const rail = visibleRail(page);
+  const mainBox = async () => {
+    const box = (await page.locator("main").boundingBox())!;
+    return { x: box.x, width: box.width };
+  };
+  const rest = await mainBox();
 
-    await expect(rail).toHaveAttribute("data-expanded", "false");
-    expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
-    expect(rest.x).toBeCloseTo(72, 0);
-    await expect(rail.getByText("Reels", { exact: true })).toHaveCount(0);
+  await expect(rail).toHaveAttribute("data-expanded", "false");
+  expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
+  expect(rest.x).toBeCloseTo(72, 0);
+  await expect(rail.getByText("Reels", { exact: true })).toHaveCount(0);
 
-    await rail.hover();
-    await expect(rail).toHaveAttribute("data-expanded", "true");
-    await expect(rail.getByText("Reels", { exact: true })).toBeVisible();
-    await page.waitForTimeout(300);
-    expect((await rail.boundingBox())!.width).toBeCloseTo(244, 0);
-    expect(await mainBox(), "hover: <main> keeps its box").toEqual(rest);
+  await rail.hover();
+  await expect(rail).toHaveAttribute("data-expanded", "true");
+  await expect(rail.getByText("Reels", { exact: true })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect((await rail.boundingBox())!.width).toBeCloseTo(244, 0);
+  expect(await mainBox(), "hover: <main> keeps its box").toEqual(rest);
 
-    await page.mouse.move(width - 40, 400);
-    await expect(rail).toHaveAttribute("data-expanded", "false");
-    await page.waitForTimeout(300);
-    expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
+  await page.mouse.move(width - 40, 400);
+  await expect(rail).toHaveAttribute("data-expanded", "false");
+  await page.waitForTimeout(300);
+  expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
 
-    await page.locator("main").click({ position: { x: 400, y: 5 } });
+  await page.locator("main").click({ position: { x: 400, y: 5 } });
+  await page.keyboard.press("Shift+Tab");
+  for (let i = 0; i < 40; i++) {
+    if (await rail.evaluate((el) => el.contains(document.activeElement))) break;
     await page.keyboard.press("Shift+Tab");
-    for (let i = 0; i < 40; i++) {
-      if (await rail.evaluate((el) => el.contains(document.activeElement)))
-        break;
-      await page.keyboard.press("Shift+Tab");
-    }
-    await expect(rail).toHaveAttribute("data-expanded", "true");
-    expect(await mainBox(), "focus: <main> keeps its box").toEqual(rest);
-    await page.keyboard.press("Escape");
-    await expect(rail).toHaveAttribute("data-expanded", "false");
-  });
+  }
+  await expect(rail).toHaveAttribute("data-expanded", "true");
+  expect(await mainBox(), "focus: <main> keeps its box").toEqual(rest);
+  await page.keyboard.press("Escape");
+  await expect(rail).toHaveAttribute("data-expanded", "false");
+});
 
-  test(`desktop ${width}: every dashboard route reflows beside the 72px rail`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await signIn(page);
-    for (const route of DASHBOARD_ROUTES) {
-      await settle(page, route);
-      const rail = visibleRail(page);
-      await expect(rail, `${route}: one visible rail`).toHaveCount(1);
-      await expect(rail).toHaveAttribute("data-expanded", "false");
-      expect(
-        (await rail.boundingBox())!.width,
-        `${route}: rest rail width`,
-      ).toBeCloseTo(72, 0);
-      expect(
-        await docOverflow(page),
-        `${route}: no horizontal document scroll at ${width}`,
-      ).toBeLessThanOrEqual(2);
-      expect(
-        await contentColumnViolations(page),
-        `${route}: content containment at ${width}`,
-      ).toEqual([]);
-    }
-  });
-}
+test(`desktop ${width}: every dashboard route reflows beside the 72px rail`, async ({
+  page,
+}) => {
+  await page.setViewportSize({ width, height: 900 });
+  await signIn(page);
+  for (const route of DASHBOARD_ROUTES) {
+    await settle(page, route);
+    const rail = visibleRail(page);
+    await expect(rail, `${route}: one visible rail`).toHaveCount(1);
+    await expect(rail).toHaveAttribute("data-expanded", "false");
+    expect(
+      (await rail.boundingBox())!.width,
+      `${route}: rest rail width`,
+    ).toBeCloseTo(72, 0);
+    expect(
+      await docOverflow(page),
+      `${route}: no horizontal document scroll at ${width}`,
+    ).toBeLessThanOrEqual(2);
+    expect(
+      await contentColumnViolations(page),
+      `${route}: content containment at ${width}`,
+    ).toEqual([]);
+  }
+});

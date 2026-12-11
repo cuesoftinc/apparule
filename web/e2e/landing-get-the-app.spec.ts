@@ -1,5 +1,5 @@
-// P9 Get the App (spec C85 §2 P9): at 1440, 1180, 834, 744 and 393, Light
-// and Dark, in the edition the server was built for, the section is the
+// P9 Get the App (spec C85 §2 P9): at 1440, Light,
+// in the edition the server was built for, the section is the
 // tint band; it reads header, badges, devices from the top, the lead at most
 // 640 wide, the badges centred one lead gap (32, 32, 24) under the lead and
 // the devices one header gap (64, 48, 40) under the badges; the iPhone is
@@ -12,16 +12,11 @@
 // clip on its screen, and the lead's last line holds at least three words.
 // Each rule counts what it read and fails at 0.
 import { expect, test } from "@playwright/test";
-import {
-  EDITION,
-  THEMES,
-  VIEWS,
-  newView,
-  openLanding,
-} from "./landing-guard-kit";
+import { EDITION, VIEWS, newView, openLanding } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [1440] as const;
+const width = 1440;
+const theme = "light";
 
 function bandValues(width: number) {
   if (width < 744) return { leadGap: 24, headerGap: 40, gap: 16, pair: 260 };
@@ -238,46 +233,46 @@ function measure(args: {
   return { counts, out };
 }
 
-for (const width of WIDTHS)
-  for (const theme of THEMES)
-    test(`P9 ${EDITION} ${VIEWS[width].name} ${theme}: Get the App reads header, badges, devices on the spec geometry`, async ({
-      browser,
-    }) => {
-      const view = VIEWS[width];
-      const { context, page } = await newView(browser, view, theme, {
-        motionOff: true,
-      });
-      await noWebGL(page);
-      await openLanding(page);
-      await page.locator("#get-the-app").scrollIntoViewIfNeeded();
-      const phone = width < 744;
-      const result = await page.evaluate(measure, {
-        ...bandValues(width),
-        phone,
-      });
-      const empty = Object.entries(result.counts)
-        .filter(
-          ([rule, n]) =>
-            n === 0 && !(phone ? ["centred"] : ["snap"]).includes(rule),
-        )
-        .map(([rule]) => `p9.${rule} read 0 items`);
-      console.info(
-        `P9 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
-      );
-      expect([...empty, ...result.out]).toEqual([]);
+test(`P9 ${EDITION} ${VIEWS[width].name} ${theme}: Get the App reads header, badges, devices on the spec geometry`, async ({
+  browser,
+}) => {
+  const view = VIEWS[width];
+  const { context, page } = await newView(browser, view, theme, {
+    motionOff: true,
+  });
+  await noWebGL(page);
+  await openLanding(page);
+  await page.locator("#get-the-app").scrollIntoViewIfNeeded();
+  const phone = width < 744;
+  const result = await page.evaluate(measure, {
+    ...bandValues(width),
+    phone,
+  });
+  const empty = Object.entries(result.counts)
+    .filter(
+      ([rule, n]) =>
+        n === 0 && !(phone ? ["centred"] : ["snap"]).includes(rule),
+    )
+    .map(([rule]) => `p9.${rule} read 0 items`);
+  console.info(
+    `P9 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
+  );
+  expect([...empty, ...result.out]).toEqual([]);
 
-      if (phone) {
-        // the arrow key moves the row one device and the second dot lights
-        const row = page.locator("#get-the-app [data-snap-row]");
-        await row.focus();
-        await page.keyboard.press("ArrowRight");
-        await expect(
-          page.locator("#get-the-app [data-page-dots]"),
-        ).toHaveAttribute("data-page-dots", "2");
-        await page.keyboard.press("ArrowLeft");
-        await expect(
-          page.locator("#get-the-app [data-page-dots]"),
-        ).toHaveAttribute("data-page-dots", "1");
-      }
-      await context.close();
-    });
+  if (phone) {
+    // the arrow key moves the row one device and the second dot lights
+    const row = page.locator("#get-the-app [data-snap-row]");
+    await row.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#get-the-app [data-page-dots]")).toHaveAttribute(
+      "data-page-dots",
+      "2",
+    );
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("#get-the-app [data-page-dots]")).toHaveAttribute(
+      "data-page-dots",
+      "1",
+    );
+  }
+  await context.close();
+});

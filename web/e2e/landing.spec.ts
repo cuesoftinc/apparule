@@ -287,124 +287,124 @@ test.describe("Landing — states", () => {
     );
   });
 
-  for (const view of [{ name: "desktop", width: 1280, height: 800 }]) {
-    test(`${view.name}: the first card starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
-      page,
-    }) => {
-      await open(page, view.width, view.height);
-      await page.waitForSelector("[data-scene]");
-      const gap = await page.evaluate(() => {
-        const sub = document
-          .getElementById("scenes-heading")!
-          .nextElementSibling!.getBoundingClientRect();
-        const first = document.querySelector("[data-scene]")!;
-        const track = first.getBoundingClientRect();
-        const stage = first
-          .querySelector("[data-stage]")!
+  const view = { name: "desktop", width: 1280, height: 800 };
+  test(`${view.name}: the first card starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
+    page,
+  }) => {
+    await open(page, view.width, view.height);
+    await page.waitForSelector("[data-scene]");
+    const gap = await page.evaluate(() => {
+      const sub = document
+        .getElementById("scenes-heading")!
+        .nextElementSibling!.getBoundingClientRect();
+      const first = document.querySelector("[data-scene]")!;
+      const track = first.getBoundingClientRect();
+      const stage = first
+        .querySelector("[data-stage]")!
+        .getBoundingClientRect();
+      const box = first.querySelector("[data-grid]")!.getBoundingClientRect();
+      // the card where it starts: its place in the stage, from the track's top
+      return track.top + (box.top - stage.top) - sub.bottom;
+    });
+    // the header-to-content gap of the band: 64 from 1180, 48 from 744, 40 below
+    const want = view.width >= 1180 ? 64 : view.width >= 744 ? 48 : 40;
+    expect(Math.abs(gap - want)).toBeLessThanOrEqual(1);
+    for (const id of ["garment", "body"]) {
+      await page.evaluate((scene) => {
+        const track = document.querySelector<HTMLElement>(
+          `[data-scene="${scene}"]`,
+        )!;
+        const stage = track.querySelector<HTMLElement>("[data-stage]")!;
+        const travel = track.offsetHeight - stage.offsetHeight;
+        window.scrollTo(
+          0,
+          track.getBoundingClientRect().top +
+            scrollY -
+            parseFloat(getComputedStyle(stage).top) +
+            travel / 2,
+        );
+      }, id);
+      const state = await page.evaluate((scene) => {
+        const track = document.querySelector<HTMLElement>(
+          `[data-scene="${scene}"]`,
+        )!;
+        const nav = document
+          .querySelector("nav[aria-label='Home']")!
+          .getBoundingClientRect().bottom;
+        const stage = track
+          .querySelector<HTMLElement>("[data-stage]")!
           .getBoundingClientRect();
-        const box = first.querySelector("[data-grid]")!.getBoundingClientRect();
-        // the card where it starts: its place in the stage, from the track's top
-        return track.top + (box.top - stage.top) - sub.bottom;
-      });
-      // the header-to-content gap of the band: 64 from 1180, 48 from 744, 40 below
-      const want = view.width >= 1180 ? 64 : view.width >= 744 ? 48 : 40;
-      expect(Math.abs(gap - want)).toBeLessThanOrEqual(1);
-      for (const id of ["garment", "body"]) {
-        await page.evaluate((scene) => {
-          const track = document.querySelector<HTMLElement>(
-            `[data-scene="${scene}"]`,
-          )!;
-          const stage = track.querySelector<HTMLElement>("[data-stage]")!;
-          const travel = track.offsetHeight - stage.offsetHeight;
-          window.scrollTo(
-            0,
-            track.getBoundingClientRect().top +
-              scrollY -
-              parseFloat(getComputedStyle(stage).top) +
-              travel / 2,
-          );
-        }, id);
-        const state = await page.evaluate((scene) => {
-          const track = document.querySelector<HTMLElement>(
-            `[data-scene="${scene}"]`,
-          )!;
-          const nav = document
-            .querySelector("nav[aria-label='Home']")!
-            .getBoundingClientRect().bottom;
-          const stage = track
-            .querySelector<HTMLElement>("[data-stage]")!
-            .getBoundingClientRect();
-          const box = track
-            .querySelector("[data-scene-canvas]")!
-            .getBoundingClientRect();
-          const text = track
-            .querySelector("[data-scene-text]")!
-            .getBoundingClientRect();
-          return {
-            nav,
-            stageTop: stage.top,
-            stageBottom: stage.bottom,
-            top: Math.min(box.top, text.top),
-            bottom: Math.max(box.bottom, text.bottom),
-            left: Math.min(box.left, text.left),
-            right: Math.max(box.right, text.right),
-            overflowX: document.documentElement.scrollWidth - window.innerWidth,
-            innerWidth: window.innerWidth,
-            innerHeight: window.innerHeight,
-          };
-        }, id);
-        // pinned under the nav, the canvas and its text fully inside the window, never wider than it
-        // the stage is the card's height and pinned under the nav, inside the window
-        expect(state.stageTop, `${id} pinned top`).toBeGreaterThanOrEqual(
-          state.nav - 1,
-        );
-        expect(state.stageBottom, `${id} pinned bottom`).toBeLessThanOrEqual(
-          state.innerHeight + 1,
-        );
-        expect(state.top, `${id} top`).toBeGreaterThanOrEqual(state.nav);
-        expect(state.bottom, `${id} bottom`).toBeLessThanOrEqual(
-          state.innerHeight,
-        );
-        expect(state.left).toBeGreaterThanOrEqual(0);
-        expect(state.right).toBeLessThanOrEqual(state.innerWidth);
-        expect(state.overflowX).toBeLessThanOrEqual(0);
-      }
-    });
-  }
+        const box = track
+          .querySelector("[data-scene-canvas]")!
+          .getBoundingClientRect();
+        const text = track
+          .querySelector("[data-scene-text]")!
+          .getBoundingClientRect();
+        return {
+          nav,
+          stageTop: stage.top,
+          stageBottom: stage.bottom,
+          top: Math.min(box.top, text.top),
+          bottom: Math.max(box.bottom, text.bottom),
+          left: Math.min(box.left, text.left),
+          right: Math.max(box.right, text.right),
+          overflowX: document.documentElement.scrollWidth - window.innerWidth,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+        };
+      }, id);
+      // pinned under the nav, the canvas and its text fully inside the window, never wider than it
+      // the stage is the card's height and pinned under the nav, inside the window
+      expect(state.stageTop, `${id} pinned top`).toBeGreaterThanOrEqual(
+        state.nav - 1,
+      );
+      expect(state.stageBottom, `${id} pinned bottom`).toBeLessThanOrEqual(
+        state.innerHeight + 1,
+      );
+      expect(state.top, `${id} top`).toBeGreaterThanOrEqual(state.nav);
+      expect(state.bottom, `${id} bottom`).toBeLessThanOrEqual(
+        state.innerHeight,
+      );
+      expect(state.left).toBeGreaterThanOrEqual(0);
+      expect(state.right).toBeLessThanOrEqual(state.innerWidth);
+      expect(state.overflowX).toBeLessThanOrEqual(0);
+    }
+  });
 
-  for (const theme of ["light"] as const) {
-    test(`${theme}: the ground, surface and text are the Figma variables`, async ({
-      page,
-    }) => {
-      await page.addInitScript(
-        (t) => localStorage.setItem("apparule.theme", t),
-        theme,
-      );
-      await open(page);
-      const read = await page.evaluate(() => {
-        const root = document.querySelector<HTMLElement>(".landing")!;
-        const style = getComputedStyle(root);
-        return [
-          "--ln-ground",
-          "--ln-surface",
-          "--ln-text",
-          "--ln-accent",
-          "--ln-line",
-        ].map((v) => {
-          const hex = style.getPropertyValue(v).trim().toLowerCase();
-          // the stylesheet may minify #ffffff to #fff
-          return hex.length === 4
-            ? `#${[...hex.slice(1)].map((c) => c + c).join("")}`
-            : hex;
-        });
+  const theme = "light";
+  test(`${theme}: the ground, surface and text are the Figma variables`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (t) => localStorage.setItem("apparule.theme", t),
+      theme,
+    );
+    await open(page);
+    const read = await page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>(".landing")!;
+      const style = getComputedStyle(root);
+      return [
+        "--ln-ground",
+        "--ln-surface",
+        "--ln-text",
+        "--ln-accent",
+        "--ln-line",
+      ].map((v) => {
+        const hex = style.getPropertyValue(v).trim().toLowerCase();
+        // the stylesheet may minify #ffffff to #fff
+        return hex.length === 4
+          ? `#${[...hex.slice(1)].map((c) => c + c).join("")}`
+          : hex;
       });
-      expect(read).toEqual(
-        theme === "light"
-          ? ["#eef1f6", "#ffffff", "#1e2433", "#6d5be8", "#dde2eb"]
-          : ["#1b2130", "#242b3b", "#eef1f6", "#a296f4", "#3a4358"],
-      );
     });
-  }
+    expect(read).toEqual([
+      "#eef1f6",
+      "#ffffff",
+      "#1e2433",
+      "#6d5be8",
+      "#dde2eb",
+    ]);
+  });
 });
 
 test.describe("Landing — cards match the in-app redesigns", () => {
@@ -564,22 +564,21 @@ test.describe("Landing — pictures and performance budget", () => {
   test("first load at 1440 stays within the picture budget before any scroll", async ({
     page,
   }) => {
-    for (const [width, height, budget] of [[1440, 900, 700_000]] as const) {
-      const bytes: number[] = [];
-      page.removeAllListeners("response");
-      page.on("response", async (response) => {
-        if (/\.(webp|avif|png|svg)(\?|$)/.test(response.url())) {
-          const body = await response.body().catch(() => null);
-          if (body) bytes.push(body.length);
-        }
-      });
-      await page.setViewportSize({ width, height });
-      await page.goto("/", { waitUntil: "networkidle" });
-      const total = bytes.reduce((sum, n) => sum + n, 0);
-      expect(total, `${width}px: picture bytes before scrolling`).toBeLessThan(
-        budget,
-      );
-    }
+    const [width, height, budget] = [1440, 900, 700_000] as const;
+    const bytes: number[] = [];
+    page.removeAllListeners("response");
+    page.on("response", async (response) => {
+      if (/\.(webp|avif|png|svg)(\?|$)/.test(response.url())) {
+        const body = await response.body().catch(() => null);
+        if (body) bytes.push(body.length);
+      }
+    });
+    await page.setViewportSize({ width, height });
+    await page.goto("/", { waitUntil: "networkidle" });
+    const total = bytes.reduce((sum, n) => sum + n, 0);
+    expect(total, `${width}px: picture bytes before scrolling`).toBeLessThan(
+      budget,
+    );
   });
 
   test("no long task while scrolling the top of the page, and the only canvases are the garment and body scenes (and the open-source edition's architecture map)", async ({

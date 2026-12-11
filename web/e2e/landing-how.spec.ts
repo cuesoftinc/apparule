@@ -255,232 +255,219 @@ function readEdges(margin: number): { read: number; out: string[] } {
   return { read, out };
 }
 
-for (const width of [1440] as const)
-  test(`P4 ${EDITION} ${VIEWS[width].name}: one sticky device shows the active step alone, inside the viewport, at its band size`, async ({
-    browser,
-  }) => {
-    test.setTimeout(3 * 60_000);
-    const view = VIEWS[width];
-    const { context, page } = await newView(browser, view, "light");
-    await noWebGL(page);
-    await openLanding(page);
-    const out: string[] = [];
-    const steps = await page.locator("#how-it-works [data-step]").count();
-    expect(steps, "step blocks").toBe(5);
-    const min = deviceMin("single", width, view.height);
-    let read = 0;
-    let played = 0;
-    let bezels = 0;
-    for (let i = 0; i < steps; i += 1) {
-      await centreStep(page, i);
-      const r = await page.evaluate(readStep);
-      read += 1;
-      const n = i + 1;
-      const own = r.clips[i];
-      if (i === 0) {
-        // five steps, five screens: each step's own, none shared
-        if (r.layers.length !== steps)
-          out.push(`the device holds ${r.layers.length} screens, not ${steps}`);
-        const clips = r.layers.map((l) => l.clip).join();
-        if (clips !== r.clips.join())
-          out.push(
-            `the device holds ${clips}, not the steps' ${r.clips.join()}`,
-          );
-        if (new Set(r.clips).size !== steps)
-          out.push(`the steps' clips repeat: ${r.clips.join()}`);
-      }
-      if (r.active.join() !== String(n))
-        out.push(
-          `step ${n} centred, but the active step is ${r.active.join() || "none"}`,
-        );
-      if (r.accent.join() !== String(n))
-        out.push(
-          `step ${n} centred, but the accent rule is on ${r.accent.join() || "none"}`,
-        );
-      out.push(...r.dimmed);
-      if (!r.device) {
-        out.push(`step ${n}: no sticky device shown`);
-        continue;
-      }
-      if (r.device.width < min - 0.5)
-        out.push(
-          `step ${n}: the device is ${r.device.width.toFixed(1)} wide, under ${min.toFixed(1)}`,
-        );
-      if (r.device.top < r.nav - 0.5 || r.device.bottom > r.view + 0.5)
-        out.push(
-          `step ${n}: the device runs ${r.device.top.toFixed(1)} to ${r.device.bottom.toFixed(1)}, outside the viewport below the nav (${r.nav} to ${r.view})`,
-        );
-      const shown = r.layers.filter((l) => l.opacity > 0.01);
-      if (
-        shown.length !== 1 ||
-        shown[0].clip !== own ||
-        shown[0].opacity < 0.99
-      )
-        out.push(
-          `step ${n}: the screen shows ${shown.map((l) => `${l.clip} at ${l.opacity.toFixed(2)}`).join(", ") || "nothing"}, not its own ${own} alone`,
-        );
-      const mine = r.layers.find((l) => l.clip === own);
-      if (!mine || mine.stage === "pending" || !mine.drawn)
-        out.push(
-          `step ${n}: its own screen ${own} draws nothing (stage ${mine?.stage || "none"})`,
-        );
-      for (const l of r.layers)
-        if (l.playing && l.clip !== own)
-          out.push(`step ${n}: the hidden ${l.clip} recording plays`);
-      if (r.layers.some((l) => l.playing)) played += 1;
-      const top = await page.evaluate(bezelOnTop);
-      bezels += top.read;
-      out.push(...top.under.map((u) => `step ${n}: ${u}`));
-      if (mine?.stage === "recording" && !r.control)
-        out.push(`step ${n}: its recording has no control`);
-      if (mine && mine.stage !== "recording" && r.control)
-        out.push(`step ${n}: its still offers ${r.control}`);
+const width = 1440;
+
+test(`P4 ${EDITION} ${VIEWS[width].name}: one sticky device shows the active step alone, inside the viewport, at its band size`, async ({
+  browser,
+}) => {
+  test.setTimeout(3 * 60_000);
+  const view = VIEWS[width];
+  const { context, page } = await newView(browser, view, "light");
+  await noWebGL(page);
+  await openLanding(page);
+  const out: string[] = [];
+  const steps = await page.locator("#how-it-works [data-step]").count();
+  expect(steps, "step blocks").toBe(5);
+  const min = deviceMin("single", width, view.height);
+  let read = 0;
+  let played = 0;
+  let bezels = 0;
+  for (let i = 0; i < steps; i += 1) {
+    await centreStep(page, i);
+    const r = await page.evaluate(readStep);
+    read += 1;
+    const n = i + 1;
+    const own = r.clips[i];
+    if (i === 0) {
+      // five steps, five screens: each step's own, none shared
+      if (r.layers.length !== steps)
+        out.push(`the device holds ${r.layers.length} screens, not ${steps}`);
+      const clips = r.layers.map((l) => l.clip).join();
+      if (clips !== r.clips.join())
+        out.push(`the device holds ${clips}, not the steps' ${r.clips.join()}`);
+      if (new Set(r.clips).size !== steps)
+        out.push(`the steps' clips repeat: ${r.clips.join()}`);
     }
-    // a step change: the incoming screen fades in over the outgoing one,
-    // which stays opaque, so at no frame does the black behind them show
-    // (cover = 1 - the product of each layer's transparency)
-    let fades = 0;
-    let frames = 0;
-    for (const [from, to] of [
-      [0, 1],
-      [1, 2],
-      [3, 2],
-    ] as const) {
-      await centreStep(page, from);
-      const r = await page.evaluate(sampleFade, to);
-      fades += 1;
-      frames += r.frames;
-      if (r.worst < 0.99)
-        out.push(
-          `step ${from + 1} to ${to + 1}: the screen is ${(r.worst * 100).toFixed(0)}% covered mid-fade (${r.at})`,
-        );
-      if (!r.faded)
-        out.push(
-          `step ${from + 1} to ${to + 1}: no frame of the 300 ms fade was seen`,
-        );
+    if (r.active.join() !== String(n))
+      out.push(
+        `step ${n} centred, but the active step is ${r.active.join() || "none"}`,
+      );
+    if (r.accent.join() !== String(n))
+      out.push(
+        `step ${n} centred, but the accent rule is on ${r.accent.join() || "none"}`,
+      );
+    out.push(...r.dimmed);
+    if (!r.device) {
+      out.push(`step ${n}: no sticky device shown`);
+      continue;
     }
-    // the first steps of a clip that are reached play it (motion on, no Save-Data)
-    const edges = await page.evaluate(readEdges, band(width).margin);
-    out.push(...edges.out);
-    console.info(
-      `P4 ${EDITION} ${view.name}: read ${steps} steps, ${read} active positions, ${played} with the shown screen playing, ${fades} step changes over ${frames} frames, ${bezels} bezels on top, ${edges.read} text edges; ${out.length} findings`,
-    );
-    expect(read).toBe(5);
-    expect(bezels, "bezels read").toBe(5);
-    expect(frames, "fade frames read").toBeGreaterThan(fades * 5);
-    expect(edges.read, "text edges read").toBe(10);
-    expect(played, "positions where the shown recording plays").toBeGreaterThan(
-      0,
-    );
-    expect(out).toEqual([]);
-    await context.close();
-  });
+    if (r.device.width < min - 0.5)
+      out.push(
+        `step ${n}: the device is ${r.device.width.toFixed(1)} wide, under ${min.toFixed(1)}`,
+      );
+    if (r.device.top < r.nav - 0.5 || r.device.bottom > r.view + 0.5)
+      out.push(
+        `step ${n}: the device runs ${r.device.top.toFixed(1)} to ${r.device.bottom.toFixed(1)}, outside the viewport below the nav (${r.nav} to ${r.view})`,
+      );
+    const shown = r.layers.filter((l) => l.opacity > 0.01);
+    if (shown.length !== 1 || shown[0].clip !== own || shown[0].opacity < 0.99)
+      out.push(
+        `step ${n}: the screen shows ${shown.map((l) => `${l.clip} at ${l.opacity.toFixed(2)}`).join(", ") || "nothing"}, not its own ${own} alone`,
+      );
+    const mine = r.layers.find((l) => l.clip === own);
+    if (!mine || mine.stage === "pending" || !mine.drawn)
+      out.push(
+        `step ${n}: its own screen ${own} draws nothing (stage ${mine?.stage || "none"})`,
+      );
+    for (const l of r.layers)
+      if (l.playing && l.clip !== own)
+        out.push(`step ${n}: the hidden ${l.clip} recording plays`);
+    if (r.layers.some((l) => l.playing)) played += 1;
+    const top = await page.evaluate(bezelOnTop);
+    bezels += top.read;
+    out.push(...top.under.map((u) => `step ${n}: ${u}`));
+    if (mine?.stage === "recording" && !r.control)
+      out.push(`step ${n}: its recording has no control`);
+    if (mine && mine.stage !== "recording" && r.control)
+      out.push(`step ${n}: its still offers ${r.control}`);
+  }
+  // a step change: the incoming screen fades in over the outgoing one,
+  // which stays opaque, so at no frame does the black behind them show
+  // (cover = 1 - the product of each layer's transparency)
+  let fades = 0;
+  let frames = 0;
+  for (const [from, to] of [
+    [0, 1],
+    [1, 2],
+    [3, 2],
+  ] as const) {
+    await centreStep(page, from);
+    const r = await page.evaluate(sampleFade, to);
+    fades += 1;
+    frames += r.frames;
+    if (r.worst < 0.99)
+      out.push(
+        `step ${from + 1} to ${to + 1}: the screen is ${(r.worst * 100).toFixed(0)}% covered mid-fade (${r.at})`,
+      );
+    if (!r.faded)
+      out.push(
+        `step ${from + 1} to ${to + 1}: no frame of the 300 ms fade was seen`,
+      );
+  }
+  // the first steps of a clip that are reached play it (motion on, no Save-Data)
+  const edges = await page.evaluate(readEdges, band(width).margin);
+  out.push(...edges.out);
+  console.info(
+    `P4 ${EDITION} ${view.name}: read ${steps} steps, ${read} active positions, ${played} with the shown screen playing, ${fades} step changes over ${frames} frames, ${bezels} bezels on top, ${edges.read} text edges; ${out.length} findings`,
+  );
+  expect(read).toBe(5);
+  expect(bezels, "bezels read").toBe(5);
+  expect(frames, "fade frames read").toBeGreaterThan(fades * 5);
+  expect(edges.read, "text edges read").toBe(10);
+  expect(played, "positions where the shown recording plays").toBeGreaterThan(
+    0,
+  );
+  expect(out).toEqual([]);
+  await context.close();
+});
 
 // Entering the section (P4 check, "from 744 up, the device sits fully inside
 // the viewport below the nav whenever a step is active"): walking down from a
 // screen above How It Works to step 1, at every stop where a step is active
 // (its rule accent, a screen playing), the whole sticky device, control row
 // included, is inside the viewport under the nav. Once inside, step 1 plays.
-for (const width of [1440] as const)
-  test(`P4 ${EDITION} ${VIEWS[width].name}: nothing plays or marks a step while the device is partly off screen`, async ({
-    browser,
-  }) => {
-    test.setTimeout(2 * 60_000);
-    const view = VIEWS[width];
-    const { context, page } = await newView(browser, view, "light");
-    await noWebGL(page);
-    await openLanding(page);
-    // from a screen above the section, an eighth of a screen at a time, to
-    // where step 1 is centred (read at each stop: the page above may settle)
-    const step1 = () =>
-      page.evaluate(() => {
-        const how = document.querySelector<HTMLElement>("#how-it-works")!;
-        const first = how.querySelector<HTMLElement>("[data-step]")!;
-        const nav =
-          parseFloat(
-            getComputedStyle(how).getPropertyValue("--landing-nav-h"),
-          ) || 0;
-        const r = first.getBoundingClientRect();
-        return r.top + r.height / 2 - (nav + (innerHeight - nav) / 2);
-      });
-    await page.evaluate(() => {
+test(`P4 ${EDITION} ${VIEWS[width].name}: nothing plays or marks a step while the device is partly off screen`, async ({
+  browser,
+}) => {
+  test.setTimeout(2 * 60_000);
+  const view = VIEWS[width];
+  const { context, page } = await newView(browser, view, "light");
+  await noWebGL(page);
+  await openLanding(page);
+  // from a screen above the section, an eighth of a screen at a time, to
+  // where step 1 is centred (read at each stop: the page above may settle)
+  const step1 = () =>
+    page.evaluate(() => {
       const how = document.querySelector<HTMLElement>("#how-it-works")!;
-      window.scrollTo({
-        top: Math.max(
-          0,
-          scrollY + how.getBoundingClientRect().top - innerHeight,
-        ),
-        behavior: "instant",
-      });
+      const first = how.querySelector<HTMLElement>("[data-step]")!;
+      const nav =
+        parseFloat(getComputedStyle(how).getPropertyValue("--landing-nav-h")) ||
+        0;
+      const r = first.getBoundingClientRect();
+      return r.top + r.height / 2 - (nav + (innerHeight - nav) / 2);
     });
-    const out: string[] = [];
-    let stops = 0;
-    let active = 0;
-    let playedInside = false;
-    for (let left = await step1(); stops < 80; left = await step1()) {
-      const by = Math.min(Math.round(view.height / 8), Math.max(0, left));
-      await page.evaluate(
-        (v) => window.scrollBy({ top: v, behavior: "instant" }),
-        by,
-      );
-      await page.waitForTimeout(450);
-      const r = await page.evaluate(() => {
-        const how = document.querySelector<HTMLElement>("#how-it-works")!;
-        const nav =
-          parseFloat(
-            getComputedStyle(how).getPropertyValue("--landing-nav-h"),
-          ) || 0;
-        const device = [
-          ...how.querySelectorAll<HTMLElement>("[data-device]"),
-        ].find(
-          (d) =>
-            d.getClientRects().length && d.querySelector("[data-step-screens]"),
-        );
-        const b = device?.getBoundingClientRect();
-        const playing = [
-          ...how.querySelectorAll<HTMLVideoElement>(
-            "[data-step-screens] video",
-          ),
-        ].some((v) => !v.paused && !v.ended);
-        const marked = how.querySelector("[data-step][data-active]") !== null;
-        return {
-          y: scrollY,
-          playing,
-          marked,
-          inside: !!b && b.top >= nav - 0.5 && b.bottom <= innerHeight + 0.5,
-          box: b ? `${b.top.toFixed(1)} to ${b.bottom.toFixed(1)}` : "none",
-          nav,
-          view: innerHeight,
-        };
-      });
-      stops += 1;
-      if (r.playing || r.marked) {
-        active += 1;
-        if (!r.inside)
-          out.push(
-            `at ${Math.round(r.y)}: a step is ${r.playing ? "playing" : "marked"} while the device runs ${r.box}, outside ${r.nav} to ${r.view}`,
-          );
-        else if (r.playing) playedInside = true;
-      }
-      if (by === 0) break;
-    }
-    // step 1 centred: the device is in and its recording plays
-    await page.waitForTimeout(1200);
-    if (!playedInside) {
-      const playing = await page.evaluate(() =>
-        [
-          ...document.querySelectorAll<HTMLVideoElement>(
-            "#how-it-works [data-step-screens] video",
-          ),
-        ].some((v) => !v.paused && !v.ended),
-      );
-      if (!playing) out.push("step 1 centred, but its recording never plays");
-    }
-    console.info(
-      `P4 ${EDITION} ${view.name} entering: read ${stops} stops, ${active} with a step active; ${out.length} findings`,
-    );
-    expect(stops, "stops read").toBeGreaterThan(5);
-    expect(active, "stops with a step active").toBeGreaterThan(0);
-    expect(out).toEqual([]);
-    await context.close();
+  await page.evaluate(() => {
+    const how = document.querySelector<HTMLElement>("#how-it-works")!;
+    window.scrollTo({
+      top: Math.max(0, scrollY + how.getBoundingClientRect().top - innerHeight),
+      behavior: "instant",
+    });
   });
+  const out: string[] = [];
+  let stops = 0;
+  let active = 0;
+  let playedInside = false;
+  for (let left = await step1(); stops < 80; left = await step1()) {
+    const by = Math.min(Math.round(view.height / 8), Math.max(0, left));
+    await page.evaluate(
+      (v) => window.scrollBy({ top: v, behavior: "instant" }),
+      by,
+    );
+    await page.waitForTimeout(450);
+    const r = await page.evaluate(() => {
+      const how = document.querySelector<HTMLElement>("#how-it-works")!;
+      const nav =
+        parseFloat(getComputedStyle(how).getPropertyValue("--landing-nav-h")) ||
+        0;
+      const device = [
+        ...how.querySelectorAll<HTMLElement>("[data-device]"),
+      ].find(
+        (d) =>
+          d.getClientRects().length && d.querySelector("[data-step-screens]"),
+      );
+      const b = device?.getBoundingClientRect();
+      const playing = [
+        ...how.querySelectorAll<HTMLVideoElement>("[data-step-screens] video"),
+      ].some((v) => !v.paused && !v.ended);
+      const marked = how.querySelector("[data-step][data-active]") !== null;
+      return {
+        y: scrollY,
+        playing,
+        marked,
+        inside: !!b && b.top >= nav - 0.5 && b.bottom <= innerHeight + 0.5,
+        box: b ? `${b.top.toFixed(1)} to ${b.bottom.toFixed(1)}` : "none",
+        nav,
+        view: innerHeight,
+      };
+    });
+    stops += 1;
+    if (r.playing || r.marked) {
+      active += 1;
+      if (!r.inside)
+        out.push(
+          `at ${Math.round(r.y)}: a step is ${r.playing ? "playing" : "marked"} while the device runs ${r.box}, outside ${r.nav} to ${r.view}`,
+        );
+      else if (r.playing) playedInside = true;
+    }
+    if (by === 0) break;
+  }
+  // step 1 centred: the device is in and its recording plays
+  await page.waitForTimeout(1200);
+  if (!playedInside) {
+    const playing = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll<HTMLVideoElement>(
+          "#how-it-works [data-step-screens] video",
+        ),
+      ].some((v) => !v.paused && !v.ended),
+    );
+    if (!playing) out.push("step 1 centred, but its recording never plays");
+  }
+  console.info(
+    `P4 ${EDITION} ${view.name} entering: read ${stops} stops, ${active} with a step active; ${out.length} findings`,
+  );
+  expect(stops, "stops read").toBeGreaterThan(5);
+  expect(active, "stops with a step active").toBeGreaterThan(0);
+  expect(out).toEqual([]);
+  await context.close();
+});

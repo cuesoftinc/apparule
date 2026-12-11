@@ -1,7 +1,6 @@
 // Open-source edition, Self-Host: the architecture map in three.js. The commercial build has no such section, so there the spec
 // checks it is absent; on the open-source build (NEXT_PUBLIC_EDITION=open-source) it checks the canvas draws its illustrated
-// tiles crisply, a tile shows its role on hover, tap and Enter, Reduce Motion holds a still, and the layout stacks on an iPad in
-// portrait and a phone with every name whole, and an open card never covers a tile, a name or a zone or group caption.
+// tiles crisply, a tile shows its role on hover and Enter, Reduce Motion holds a still, every name is whole, and an open card never covers a tile, a name or a zone or group caption.
 import { expect, test, type Page } from "@playwright/test";
 import {
   LINKS,

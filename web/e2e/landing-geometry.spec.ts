@@ -1,5 +1,5 @@
-// G3, geometry (spec C85 §1.9, extends landing-grid.spec.ts): at 1440, 1180,
-// 834, 744 and 393, Light and Dark, in the edition the server was built for:
+// G3, geometry (spec C85 §1.9, extends landing-grid.spec.ts): at 1440, Light,
+// in the edition the server was built for:
 // every content column sits on its band's margins; the items of a
 // `[data-row]` share one width, height and picture height, the items on
 // one line share one top (±0.5), and their pictures keep a portrait slot
@@ -23,7 +23,6 @@
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
-  THEMES,
   VIEWS,
   band,
   deviceMin,
@@ -34,7 +33,8 @@ import {
 } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [1440] as const;
+const width = 1440;
+const theme = "light";
 
 interface Measures {
   counts: Record<string, number>;
@@ -465,32 +465,30 @@ function measure(args: {
   return { counts, out };
 }
 
-for (const width of WIDTHS)
-  for (const theme of THEMES)
-    test(`G3 ${EDITION} ${VIEWS[width].name} ${theme}: columns, rows, devices and grids on the spec geometry`, async ({
-      browser,
-    }) => {
-      const view = VIEWS[width];
-      const { context, page } = await newView(browser, view, theme, {
-        motionOff: true,
-      });
-      await noWebGL(page);
-      await openLanding(page);
-      const b = band(width);
-      const result = await page.evaluate(measure, {
-        ...b,
-        minSingle: deviceMin("single", width, view.height),
-        minPair: deviceMin("pair", width, view.height),
-      });
-      const { empty, stale } = floors("g3", result.counts);
-      console.info(
-        `G3 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings; ${pendingLine("g3")}`,
-      );
-      expect(result.counts.containers, "containers read").toBeGreaterThan(5);
-      // every rule reads items, and what it read is on the spec geometry
-      expect([...empty, ...stale, ...result.out]).toEqual([]);
-      await context.close();
-    });
+test(`G3 ${EDITION} ${VIEWS[width].name} ${theme}: columns, rows, devices and grids on the spec geometry`, async ({
+  browser,
+}) => {
+  const view = VIEWS[width];
+  const { context, page } = await newView(browser, view, theme, {
+    motionOff: true,
+  });
+  await noWebGL(page);
+  await openLanding(page);
+  const b = band(width);
+  const result = await page.evaluate(measure, {
+    ...b,
+    minSingle: deviceMin("single", width, view.height),
+    minPair: deviceMin("pair", width, view.height),
+  });
+  const { empty, stale } = floors("g3", result.counts);
+  console.info(
+    `G3 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings; ${pendingLine("g3")}`,
+  );
+  expect(result.counts.containers, "containers read").toBeGreaterThan(5);
+  // every rule reads items, and what it read is on the spec geometry
+  expect([...empty, ...stale, ...result.out]).toEqual([]);
+  await context.close();
+});
 
 // P10, the footer (spec C85 P10), Light and Dark: the brand block and every
 // link column start and end where the spec places them for the band and
@@ -819,31 +817,27 @@ function measureFooter(args: {
   return { counts, out, height: footer.getBoundingClientRect().height };
 }
 
-const FOOTER_VIEWS = [VIEWS[1440]];
-
-for (const view of FOOTER_VIEWS)
-  for (const theme of THEMES)
-    test(`P10 ${EDITION} ${view.name} ${theme}: the footer on its columns, rows, lines, type and rhythm, the C39 line, colour-only`, async ({
-      browser,
-    }) => {
-      const width = view.width;
-      const { context, page } = await newView(browser, view, theme);
-      await noWebGL(page);
-      await openLanding(page);
-      await page.locator("footer").scrollIntoViewIfNeeded();
-      await page.waitForTimeout(800);
-      const result = await page.evaluate(measureFooter, {
-        ...band(width),
-        layout: footerLayout(width),
-        type: footerType(width),
-        c39: C39,
-      });
-      console.info(
-        `P10 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; footer ${result.height.toFixed(0)} tall; ${result.out.length} findings`,
-      );
-      const empty = Object.entries(result.counts)
-        .filter(([, n]) => n === 0)
-        .map(([rule]) => `footer.${rule} read 0 items`);
-      expect([...empty, ...result.out]).toEqual([]);
-      await context.close();
-    });
+test(`P10 ${EDITION} ${VIEWS[width].name} ${theme}: the footer on its columns, rows, lines, type and rhythm, the C39 line, colour-only`, async ({
+  browser,
+}) => {
+  const view = VIEWS[1440];
+  const { context, page } = await newView(browser, view, theme);
+  await noWebGL(page);
+  await openLanding(page);
+  await page.locator("footer").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  const result = await page.evaluate(measureFooter, {
+    ...band(width),
+    layout: footerLayout(width),
+    type: footerType(width),
+    c39: C39,
+  });
+  console.info(
+    `P10 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; footer ${result.height.toFixed(0)} tall; ${result.out.length} findings`,
+  );
+  const empty = Object.entries(result.counts)
+    .filter(([, n]) => n === 0)
+    .map(([rule]) => `footer.${rule} read 0 items`);
+  expect([...empty, ...result.out]).toEqual([]);
+  await context.close();
+});
