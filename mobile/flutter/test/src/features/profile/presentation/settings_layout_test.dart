@@ -137,7 +137,7 @@ void main() {
         closeTo(rowRect.center.dy, 1),
       );
 
-      // Appearance: the value ends 14 px before the chevron.
+      // Appearance: the value ends 16 px before the chevron.
       final appearance = find.widgetWithText(AppFlatRow, 'Appearance');
       final value = tester.getRect(
         find.descendant(of: appearance, matching: find.text('System')),
@@ -146,7 +146,7 @@ void main() {
         find.descendant(of: appearance, matching: find.byType(Icon)).last,
       );
       expect(appearanceChevron.right, size.width - 20);
-      expect(value.right, closeTo(appearanceChevron.left - 14, 0.6));
+      expect(value.right, closeTo(appearanceChevron.left - 16, 0.6));
 
       // The bar title is centred on the screen.
       expect(
