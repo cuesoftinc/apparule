@@ -26,6 +26,7 @@ import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
 import { ChildSafetyPage } from "./ChildSafetyPage";
 import { DeleteAccountPage } from "./DeleteAccountPage";
+import { PrivacyPage } from "./PrivacyPage";
 import { PublicPage } from "./PublicPage";
 import {
   FactList,
@@ -376,6 +377,7 @@ const PARTS: Record<string, ReactElement> = {
   ChildSafetyPage: <ChildSafetyPage />,
   DeleteAccountPage: <DeleteAccountPage />,
   SupportPage: <SupportPage />,
+  PrivacyPage: <PrivacyPage />,
 };
 
 // Drawn inside Device or the events' stage, never on their own (RunwayScrub is

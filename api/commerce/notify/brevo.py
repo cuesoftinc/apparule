@@ -1,6 +1,6 @@
-"""Brevo transactional email, for money events only (§6.5)."""
+"""Brevo transactional email, for money events only (§6.5). The caller draws the message in the Apparule email layout
+(notify/emails.py); nothing is sent as bare text."""
 
-import html
 import logging
 
 import httpx
@@ -23,7 +23,7 @@ class Brevo:
         self._headers = {"api-key": api_key, "Content-Type": "application/json", "Accept": "application/json"}
         self._sender = {"email": from_email, "name": from_name}
 
-    async def send(self, to_email: str, to_name: str, subject: str, text: str) -> bool:
+    async def send(self, to_email: str, to_name: str, subject: str, text: str, html: str) -> bool:
         if reserved(to_email):
             log.info("email not sent: reserved address", extra={"step": "brevo"})
             return False
@@ -32,7 +32,7 @@ class Brevo:
             "to": [{"email": to_email, "name": to_name or to_email}],
             "subject": subject,
             "textContent": text,
-            "htmlContent": f"<p>{html.escape(text)}</p><p>— Apparule</p>",
+            "htmlContent": html,
         }
         try:
             response = await self._client.post("https://api.brevo.com/v3/smtp/email", headers=self._headers, json=body)

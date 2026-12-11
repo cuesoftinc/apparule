@@ -187,6 +187,12 @@ runs after a response: no background publisher, consumer loop or timer
   4 s backoff about 30 such ports are held at once per host.
   `uploads` (kafkajs) has no gate: its client waits 10 s per connect (the
   library default is 1 s) and logs `kafka connected` with the time taken.
+- `realtime` (ioredis) probes Redis with 1 s TCP connects before it connects (`src/startup.ts`), waiting 0.5, 1, 2,
+  then 4 s after each failed probe for up to 150 s, and only then connects both clients (10 s connect timeout,
+  the same backoff between retries; the old 5 s ended a connect before the SYN retransmit at 7 s). A lost connect
+  before the first `ready` and inside those 150 s logs `redis connecting` at info; `redis error` at warn is for
+  anything later or any error from Redis itself. It logs `redis network ready` and `redis connected` with the time
+  taken. `common` (go-redis) connects on first use and showed no cold-start connect error in the logs of 3 to 10 Dec.
 - A probe that answered does not carry the next connect: on 26 of 54
   commerce cold starts (5 to 7 Dec 2026) the first connect after it lost its
   first packets for 1.3 to 31.4 s, and 5 connects waited out the whole 40 s

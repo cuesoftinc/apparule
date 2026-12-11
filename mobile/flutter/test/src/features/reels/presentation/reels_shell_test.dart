@@ -9,10 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../helpers/boot_app.dart';
 
 /// The Figma `Reels` frames: the Reel runs from the very top of the screen,
-/// under the status bar, to the bar. iOS 393 x 852: under the floating pill
-/// (top 775) down to the bottom edge. Android 412 x 915: down to the docked
-/// bar's top (835), the bar closing the screen, so no empty band shows at
-/// the bottom.
+/// under the status bar, to the bottom edge, under the floating pill on both
+/// platforms: iOS 393 x 852 (pill top 775), Android 412 x 915 (pill top 838).
 void main() {
   for (final android in <bool>[false, true]) {
     final name = android ? 'Android' : 'iOS';
@@ -58,10 +56,9 @@ void main() {
         expect(player, pager);
         expect(pager.width, size.width);
         expect(bar.bottom, size.height);
-        // iOS: the Reel runs under the pill to the screen's bottom edge.
-        // Android: it ends where the docked bar starts, the bar closing it.
-        expect(bar.top, android ? 835 : 775);
-        expect(pager.bottom, android ? bar.top : size.height);
+        // The Reel runs under the pill to the screen's bottom edge.
+        expect(bar.top, android ? 838 : 775);
+        expect(pager.bottom, size.height);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

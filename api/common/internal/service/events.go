@@ -28,7 +28,9 @@ var eventKinds = map[string]bool{"runway_show": true, "fashion_week": true, "lau
 // coverMove is an uploaded cover on its way from tmp/ to media/. The object
 // copy holds no connection; the media row is confirmed in the transaction
 // that saves the row pointing at it.
-type coverMove struct{ mediaID, src, dst string }
+type coverMove struct{ mediaID, src, dst, refused string }
+
+const coverRefused = "cover_media_id must be an image you uploaded for this"
 
 // prepareCover checks the media is the caller's, of the right kind and still
 // in tmp/, then copies the object.
@@ -37,7 +39,7 @@ func (s *Services) prepareCover(ctx context.Context, p *Principal, mediaID, kind
 	if err := s.as(ctx, p, func(tx pgx.Tx) (err error) { m, err = coverMedia(ctx, tx, p, mediaID, kind); return err }); err != nil {
 		return nil, err
 	}
-	c := &coverMove{mediaID: mediaID, src: m.Key, dst: fmt.Sprintf("%s/media/covers/%s.jpg", s.Store.Prefix(), mediaID)}
+	c := &coverMove{mediaID: mediaID, src: m.Key, dst: fmt.Sprintf("%s/media/covers/%s.jpg", s.Store.Prefix(), mediaID), refused: coverRefused}
 	if err := s.Store.Copy(ctx, c.src, c.dst); err != nil {
 		return nil, err
 	}
@@ -50,7 +52,7 @@ func coverMedia(ctx context.Context, tx pgx.Tx, p *Principal, mediaID, kind stri
 		return nil, err
 	}
 	if len(rows) != 1 || rows[0].AccountID != p.AccountID || rows[0].Kind != kind || rows[0].Stage != "tmp" {
-		return nil, invalid("cover_media_id must be an image you uploaded for this")
+		return nil, invalid(coverRefused)
 	}
 	return &rows[0], nil
 }
@@ -62,7 +64,7 @@ func (c *coverMove) confirm(ctx context.Context, tx pgx.Tx) error {
 		return err
 	}
 	if stage != "tmp" {
-		return invalid("cover_media_id must be an image you uploaded for this")
+		return invalid(c.refused)
 	}
 	return repository.ConfirmMedia(ctx, tx, c.mediaID, c.dst)
 }

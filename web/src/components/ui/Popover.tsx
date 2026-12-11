@@ -74,7 +74,7 @@ export function MenuItem({
       data-destructive={destructive || undefined}
       className={clsx(
         "flex w-full items-center gap-3 px-4 py-2.5 text-start text-body",
-        "hover:bg-border/30 disabled:opacity-50",
+        "transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-pressed disabled:opacity-50",
         destructive ? "text-error" : "text-text",
       )}
     >

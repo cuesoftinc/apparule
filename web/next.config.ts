@@ -27,19 +27,7 @@ const contentSecurityPolicy = (development: boolean): string => {
   const ddSite = process.env.NEXT_PUBLIC_DD_SITE?.trim() || "datadoghq.com";
   // The browser SDKs post to browser-intake-<site with its dots but the last dashed>.
   const ddIntake = `browser-intake-${ddSite.replace(/\.(?=.*\.)/g, "-")}`;
-  const connect = [
-    "'self'",
-    // The landing scenes and the body viewer fetch a file, then hand the loaders its blob.
-    "blob:",
-    "https://*.run.app",
-    "wss://*.run.app",
-    "https://api.paystack.co",
-    "https://checkout.paystack.com",
-    // The open-source edition's star count.
-    "https://api.github.com",
-    // The show media's hosts (src/components/landing/media.ts), beside the build's own NEXT_PUBLIC_MEDIA_URL.
-    "https://media.apparule.com",
-    "https://staging-media.apparule.com",
+  const extra = [
     `https://${ddIntake}`,
     `https://*.${ddSite}`,
     ...origin(process.env.NEXT_PUBLIC_API_URL),
@@ -48,48 +36,47 @@ const contentSecurityPolicy = (development: boolean): string => {
       ? ["http://localhost:*", "ws://localhost:*", "ws://127.0.0.1:*"]
       : []),
   ];
-  const directives: Record<string, string[]> = {
-    "default-src": ["'self'"],
-    "base-uri": ["'self'"],
-    "object-src": ["'none'"],
-    "form-action": ["'self'"],
-    "frame-ancestors": ["'none'"],
-    "script-src": [
+  const more = (sources: string[]) => sources.join(" ");
+  const list = (name: string, sources: string[]) =>
+    `${name} ${sources.join(" ")}`;
+  // Whole directives are literals so the observability check reads them.
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    list("script-src", [
       "'self'",
       "'unsafe-inline'",
       "https://js.paystack.co",
       "https://challenges.cloudflare.com",
       // React's dev tooling evaluates code; a production build never does.
       ...(development ? ["'unsafe-eval'"] : []),
-    ],
-    "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": [
+    ]),
+    "style-src 'self' 'unsafe-inline'",
+    list("img-src", [
       "'self'",
       "data:",
       "blob:",
       "https:",
       ...(development ? ["http:"] : []),
-    ],
-    "media-src": [
+    ]),
+    list("media-src", [
       "'self'",
       "blob:",
       "https:",
       ...(development ? ["http:"] : []),
-    ],
-    "font-src": ["'self'", "data:"],
-    "connect-src": [...new Set(connect)],
-    "frame-src": [
-      "https://checkout.paystack.com",
-      "https://standard.paystack.co",
-      "https://challenges.cloudflare.com",
-    ],
+    ]),
+    "font-src 'self' data:",
+    // The landing scenes and the body viewer fetch a file, then hand the loaders its blob. The open-source
+    // edition reads its star count from GitHub; the show media hosts sit beside the build's own NEXT_PUBLIC_MEDIA_URL.
+    `connect-src 'self' blob: https://*.run.app wss://*.run.app https://api.paystack.co https://checkout.paystack.com https://api.github.com https://media.apparule.com https://staging-media.apparule.com https://*.browser-intake-datadoghq.com ${more(extra)}`,
+    "frame-src https://checkout.paystack.com https://standard.paystack.co https://challenges.cloudflare.com",
     // Datadog session replay compresses in a blob worker.
-    "worker-src": ["'self'", "blob:"],
-    "manifest-src": ["'self'"],
-  };
-  return Object.entries(directives)
-    .map(([name, sources]) => `${name} ${sources.join(" ")}`)
-    .join("; ");
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+  ].join("; ");
 };
 
 // Payment stays with the page and Paystack's checkout frame; capture and location are never used on the web.

@@ -20,7 +20,9 @@ const olderApi = {
   },
 };
 
-beforeEach(() => apiFetch.mockReset());
+beforeEach(() => {
+  apiFetch.mockReset();
+});
 
 describe("accountRepo", () => {
   it.each([
@@ -33,12 +35,28 @@ describe("accountRepo", () => {
       apiFetch.mockResolvedValue(olderApi);
       const account = await call();
       expect(account.privacy_prefs).toEqual({
+        ai_processing: true,
+        nearby_recommendations: true,
         model_training: false,
         share_links: false,
       });
       expect(account.notification_prefs.likes).toBe(true);
       expect(account.notification_prefs.ads_and_offers).toBe(false);
       expect(account.notification_prefs.order_status).toBe(false);
+    },
+  );
+});
+
+describe("accountRepo profile photo", () => {
+  it.each([["med_1"], [null]])(
+    "PATCHes avatar_media_id %s as given",
+    async (mediaId) => {
+      apiFetch.mockResolvedValue(olderApi);
+      await accountRepo.updateMe({ avatar_media_id: mediaId });
+      expect(apiFetch).toHaveBeenCalledWith("/v1/me", {
+        method: "PATCH",
+        json: { avatar_media_id: mediaId },
+      });
     },
   );
 });

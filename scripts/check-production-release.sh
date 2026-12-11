@@ -174,6 +174,25 @@ ready_at=$(awk -F'\t' '$1 == "deploy" && $3 ~ /A/ { print $2; exit }' <<<"$stagi
 { grep -qF 'record-staging-digests.sh' "$staging" && grep -qE '^          name: staging-digests$' "$staging"; } ||
   problem_in "$staging" "does not upload record-staging-digests.sh's lines as the artifact staging-digests"
 
+# Every service staging builds is deployed to production: none is left out, skipped for a missing digest, or optional.
+# live-provider is the common image's second binary, so staging builds no image of its own for it.
+built=$(grep -oE '"service":"[a-z-]+"' "$staging" | cut -d'"' -f4 | grep -vx web)
+[ -n "$built" ] || problem_in "$staging" "lists no services in SERVICES"
+services_checked=0
+for svc in $built live-provider; do
+  services_checked=$((services_checked + 1))
+  grep -qE "gcloud run services update apparule-api-${svc}( |\$)" "$prod" || problem "does not deploy apparule-api-${svc}, which staging builds"
+  grep -qE "(^|[ (])\"${svc}=\\\$[A-Z_]+_DIGEST\"" "$prod" || problem "does not confirm the digest of ${svc} against the staging tag"
+  # shellcheck disable=SC2016 # literal text of the script's default list
+  grep -qE "(^|[[:space:]])${svc}( |\$)" <(sed -n 's/^services=\${SERVICES:-\(.*\)}$/\1/p' "$images") || problem_in "$images" "does not require a recorded digest for ${svc}"
+done
+grep -qE 'optional=\$\{OPTIONAL_SERVICES' "$images" && problem_in "$images" "still treats a service as optional, so a missing digest would skip it"
+grep -nE '\[ -z "\$[A-Z_]+_DIGEST" \]|!= \*@ \]\]' "$prod" > /dev/null && problem "skips a service that has no digest: $(grep -nE '\[ -z "\$[A-Z_]+_DIGEST" \]|!= \*@ \]\]' "$prod" | head -n 1)"
+grep -qE '^      REQUIRE_DECLARED: "1"$' "$prod" || problem "does not set REQUIRE_DECLARED, so a service the stack does not declare would be skipped"
+for svc in media realtime tryon live-provider; do
+  grep -qE "deploy-if-exists\.sh apparule-api-${svc} " "$prod" || problem "does not deploy apparule-api-${svc} through deploy-if-exists.sh, which fails a service with no digest"
+done
+
 # Prints line:value for every environment a workflow declares, in scalar, flow or block form; a block with no name prints "".
 environments_of() {
   awk '
@@ -225,6 +244,6 @@ for file in .github/workflows/*.yml .github/workflows/*.yaml; do
   done < <(environments_of "$file")
 done
 
-echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production, $(wc -l <<<"$steps" | tr -d ' ') steps, $from_main of $checkouts checkouts from main, $critical gate, deploy and read-back steps held to no if: or continue-on-error:) and $others other workflows ($other_environments environments), $bad problems"
+echo "checked $prod ($jobs jobs, $guarded guarded, $environments in Production, $(wc -l <<<"$steps" | tr -d ' ') steps, $from_main of $checkouts checkouts from main, $critical gate, deploy and read-back steps held to no if: or continue-on-error:) and $others other workflows ($other_environments environments), $bad problems; $services_checked services held to a deploy, a staging-tag digest check and a required record"
 [ "$jobs" -gt 0 ] && [ "$others" -gt 0 ] || { echo "read no production jobs or no other workflows" >&2; exit 1; }
 [ "$bad" -eq 0 ] || exit 3

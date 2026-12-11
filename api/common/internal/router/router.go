@@ -84,10 +84,13 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		root.HandleFunc("POST /api/v1/auth/sso/exchange", sso.ExchangeSSOHandoff)
 		root.HandleFunc("POST /api/v1/auth/logout", sso.Logout)
 	}
+	// A Reel's playlists carry their own signed token in the path, so a player's relative variant URL stays authorised.
+	root.HandleFunc("GET /api/v1/hls/{post}/{token}/{file}", h.HLSPlaylist)
 	// Paystack signs its webhooks; no user token (S-12).
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
 	// The carrier signs its tracking events; no user token.
 	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
+	root.HandleFunc("POST /webhooks/shipping/{carrier}", h.ShippingWebhook)
 	// Cloudflare Stream signs its live webhooks; the live provider checks the signature.
 	root.HandleFunc("POST /webhooks/live", h.LiveWebhook)
 	// Cloud Scheduler signs an OIDC token; no user token.

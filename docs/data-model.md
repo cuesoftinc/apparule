@@ -33,6 +33,7 @@ erDiagram
         string username "unique (case-insensitive), 3-30 chars [a-z0-9._]; claimable on demand, required to enable a designer profile; rename max 1x/30d"
         json profile_location "optional, self-attested {city, state, country}, X-10 tier 1; powers near-me designer ranking + delivery pre-fill; sensitive PII (see section 4)"
         string deletion_state "active | deletion_pending"
+        string body_choice "women | men | neutral, nullable until chosen; the body the 3D models show, then the template's, else neutral (0114)"
         boolean is_private "default false; a private account's posts are not readable without signing in"
         datetime created_at
     }

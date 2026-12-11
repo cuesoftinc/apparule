@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"slices"
@@ -28,6 +29,10 @@ type Config struct {
 	Redis   Redis
 	Storage Storage
 	Wake    Wake
+	// Playback serves Reel playlists from this API with signed segments.
+	Playback Playback
+	// LiveSigning is the Cloudflare Stream signing key common signs playback tokens with.
+	LiveSigning LiveSigning
 
 	// WebURL is where the browser lands after Google sign-in (the web app).
 	WebURL string
@@ -130,6 +135,13 @@ type Auth struct {
 	// guess yet still gets its first). Another client's guesses never count.
 	EmailCodeMaxAttempts   int
 	EmailCodeDailyFailures int
+	// The review address (REVIEW_SIGNIN_EMAIL) has its own request caps, an hour and a day, applied per address and per
+	// requester in place of the ordinary ones; zero takes the defaults (10 and 30). ReviewSignInFailureLimit is how many wrong
+	// guesses at the review address, over all client bindings in 24 hours, switch the fixed code off for the rest of the
+	// window; zero takes the default (10).
+	EmailCodeReviewHour      int
+	EmailCodeReviewDay       int
+	ReviewSignInFailureLimit int
 	// Verify calls per hour: a source with EmailVerifySourceHour calls that did
 	// not redeem a code (counted when each call arrives) is refused until the
 	// hour ends (a right code from any other source still redeems), and every
@@ -184,6 +196,13 @@ type Kafka struct {
 	SSLCA    string
 }
 
+// LiveSigning is CLOUDFLARE_STREAM_SIGNING_KEY_ID and CLOUDFLARE_STREAM_SIGNING_KEY_PEM
+// (the key Stream's POST /stream/keys returns: its id and its base64 PEM); both empty leaves live playback unsigned.
+type LiveSigning struct {
+	KeyID string
+	PEM   string
+}
+
 // Wake holds the base URLs of the services to settle after publishing for
 // them (scale to zero, shared-messaging.md). Empty where every service
 // always runs (compose, Helm).
@@ -220,6 +239,15 @@ type Storage struct {
 	UseSSL    bool
 }
 
+// Playback: API_PUBLIC_URL (https://api.apparule.com) turns on API-served playlists; CDN_HOST, CDN_KEY_NAME and
+// CDN_SIGNING_KEY (base64url, 128 bit) then sign their segments for Cloud CDN, else the store signs each one.
+type Playback struct {
+	APIURL     string
+	CDNHost    string
+	CDNKeyName string
+	CDNKey     []byte
+}
+
 type Ticket struct {
 	KeyID      string
 	PrivateKey ed25519.PrivateKey
@@ -228,13 +256,22 @@ type Ticket struct {
 
 // Shipping: SHIPPING_CARRIER is fake or a live carrier's name; the webhook secret signs its tracking events.
 type Shipping struct {
+	// Carrier is one adapter name or a comma list; the settings below are the single carrier's,
+	// and With holds each named adapter's own (SHIPPING_<NAME>_API_KEY and the rest).
 	Carrier       string
+	With          map[string]ShippingCarrier
 	WebhookSecret string
 	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's; BaseURL points an adapter at a sandbox.
 	APIKey        string
 	APISecret     string
 	AccountNumber string
 	BaseURL       string
+}
+
+// ShippingCarrier is one named adapter's settings; Origins is a comma list of origin countries.
+type ShippingCarrier struct {
+	APIKey, APISecret, AccountNumber, BaseURL, WebhookSecret string
+	Origins                                                  []string
 }
 
 // Paystack: common verifies webhook signatures with the secret key and
@@ -384,6 +421,11 @@ func Load() (*Config, error) {
 			SecretKey: os.Getenv("STORAGE_SECRET_KEY"),
 			UseSSL:    os.Getenv("STORAGE_USE_SSL") != "false",
 		},
+		Playback: playbackFromEnv(),
+		LiveSigning: LiveSigning{
+			KeyID: strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_ID")),
+			PEM:   strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM")),
+		},
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
@@ -398,6 +440,7 @@ func Load() (*Config, error) {
 			APISecret:     strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
 			AccountNumber: strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
 			BaseURL:       strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
+			With:          shippingCarriers(os.Getenv("SHIPPING_CARRIER")),
 		},
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
@@ -493,6 +536,9 @@ func Load() (*Config, error) {
 		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
 		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
 		EmailCodeDailyFailures:    atoi(os.Getenv("EMAIL_CODE_DAILY_FAILURE_LIMIT"), 20),
+		EmailCodeReviewHour:       atoi(os.Getenv("EMAIL_CODE_REVIEW_HOURLY_LIMIT"), 10),
+		EmailCodeReviewDay:        atoi(os.Getenv("EMAIL_CODE_REVIEW_DAILY_LIMIT"), 30),
+		ReviewSignInFailureLimit:  atoi(os.Getenv("REVIEW_SIGNIN_FAILURE_LIMIT"), 10),
 		EmailVerifySourceHour:     atoi(os.Getenv("EMAIL_VERIFY_SOURCE_HOURLY_LIMIT"), 60),
 		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 30000),
 		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),
@@ -723,4 +769,46 @@ func atoi(v string, fallback int) int {
 		return n
 	}
 	return fallback
+}
+
+func playbackFromEnv() Playback {
+	p := Playback{
+		APIURL:     strings.TrimRight(strings.TrimSpace(os.Getenv("API_PUBLIC_URL")), "/"),
+		CDNHost:    strings.TrimSpace(os.Getenv("CDN_HOST")),
+		CDNKeyName: strings.TrimSpace(os.Getenv("CDN_KEY_NAME")),
+	}
+	if raw := strings.TrimSpace(os.Getenv("CDN_SIGNING_KEY")); raw != "" {
+		key, err := base64.URLEncoding.DecodeString(raw)
+		if err != nil {
+			key, err = base64.RawURLEncoding.DecodeString(raw)
+		}
+		if err != nil || len(key) != 16 {
+			slog.Warn("CDN_SIGNING_KEY is not a base64url 128 bit key; segments are signed by the store", "step", "startup")
+		} else {
+			p.CDNKey = key
+		}
+	}
+	return p
+}
+
+// shippingCarriers reads each named carrier's own settings: SHIPPING_<NAME>_API_KEY,
+// _API_SECRET, _ACCOUNT_NUMBER, _BASE_URL, _WEBHOOK_SECRET and _ORIGINS (country codes, comma separated).
+func shippingCarriers(list string) map[string]ShippingCarrier {
+	out := map[string]ShippingCarrier{}
+	for _, name := range strings.Split(strings.ToLower(list), ",") {
+		if name = strings.TrimSpace(name); name == "" {
+			continue
+		}
+		get := func(suffix string) string {
+			return strings.TrimSpace(os.Getenv("SHIPPING_" + strings.ToUpper(name) + "_" + suffix))
+		}
+		c := ShippingCarrier{APIKey: get("API_KEY"), APISecret: get("API_SECRET"), AccountNumber: get("ACCOUNT_NUMBER"), BaseURL: get("BASE_URL"), WebhookSecret: get("WEBHOOK_SECRET")}
+		for _, o := range strings.Split(get("ORIGINS"), ",") {
+			if o = strings.ToUpper(strings.TrimSpace(o)); o != "" {
+				c.Origins = append(c.Origins, o)
+			}
+		}
+		out[name] = c
+	}
+	return out
 }

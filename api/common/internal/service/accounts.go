@@ -164,16 +164,43 @@ type MePatch struct {
 	PrivacyPrefs        *map[string]bool `json:"privacy_prefs"`
 	MeasurementTemplate *string          `json:"measurement_template"`
 	TemplateSet         bool             `json:"-"`
+	BodyChoice          *string          `json:"body_choice"`
+	// AvatarMediaID is an avatar upload of the caller's; AvatarSet with it nil removes the photo.
+	AvatarMediaID *string `json:"avatar_media_id"`
+	AvatarSet     bool    `json:"-"`
 }
 
 func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*model.Account, error) {
+	var photo *coverMove
+	if in.AvatarSet && in.AvatarMediaID != nil {
+		var unchanged bool
+		var err error
+		if photo, unchanged, err = s.prepareAvatar(ctx, p, *in.AvatarMediaID); err != nil {
+			return nil, err
+		}
+		if unchanged {
+			in.AvatarSet = false
+		}
+	}
 	var out *model.Account
+	var wore, wears *string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		current, err := repository.GetAccount(ctx, tx, p.AccountID)
 		if err != nil {
 			return err
 		}
+		wore = current.AvatarURL
 		var patch repository.AccountPatch
+		if in.AvatarSet {
+			var key *string
+			if photo != nil {
+				if err := photo.confirm(ctx, tx); err != nil {
+					return err
+				}
+				key = &photo.dst
+			}
+			patch.AvatarKey = &key
+		}
 		if in.Username != nil && *in.Username != current.Username {
 			name := *in.Username
 			if !usernameRe.MatchString(name) {
@@ -295,16 +322,40 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 			}
 			patch.MeasurementTemplate = in.MeasurementTemplate
 		}
+		if in.BodyChoice != nil {
+			if !validBodyChoice(*in.BodyChoice) {
+				return invalid("body_choice must be women, men or neutral")
+			}
+			patch.BodyChoice = in.BodyChoice
+		}
 		if err := repository.UpdateAccount(ctx, tx, p.AccountID, patch); err != nil {
 			if errors.Is(err, repository.ErrConflict) {
 				return conflict("name_taken", "That username is taken")
 			}
 			return err
 		}
+		if in.AvatarSet && s.ownAvatarKey(wore) && !sameKey(wore, *patch.AvatarKey) {
+			if err := repository.RetireAvatarMedia(ctx, tx, p.AccountID, *wore); err != nil {
+				return err
+			}
+		}
 		out, err = repository.GetAccount(ctx, tx, p.AccountID)
+		if err == nil {
+			wears = out.AvatarURL
+		}
 		return err
 	})
-	return out, err
+	if err != nil {
+		if photo != nil {
+			s.dropUnreferenced(ctx, photo.dst)
+		}
+		return out, err
+	}
+	if photo != nil {
+		photo.finish(ctx, s)
+	}
+	s.afterAvatarChange(ctx, p.AccountID, wears, wore)
+	return out, nil
 }
 
 func (s *Services) Consent(ctx context.Context, p *Principal) ([]model.Consent, error) {

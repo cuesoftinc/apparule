@@ -121,8 +121,6 @@ void main() {
     final repository = NotificationRepositoryFake(now: fixedNow);
     await boot(tester, notificationRepository: repository);
     await openNotifications(tester);
-    // Opening the sheet already marked everything read; the next mutation
-    // is the clear.
     repository.failNext = Exception('server 500');
 
     final row = find.textContaining('liked your comment on Night set');

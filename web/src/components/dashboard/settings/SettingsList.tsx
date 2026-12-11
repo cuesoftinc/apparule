@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
+import { bodyChoiceOf } from "@/models/entities/account";
 import { useUnits } from "@/controllers/use-units";
 import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
@@ -22,6 +23,7 @@ import { GroupTitle, SettingsRow } from "./SettingsRow";
 import {
   ACCOUNT_SECTION,
   APPEARANCE_ITEM,
+  BODY_ITEM,
   DESIGNER_SECTION,
   HEIGHT_ICON,
   HELP_ICON,
@@ -31,6 +33,12 @@ import {
   type SettingsPane,
 } from "./settings-nav";
 import { N_ } from "@/i18n/marker";
+
+const BODY_LABEL = {
+  women: N_("Woman"),
+  men: N_("Man"),
+  neutral: N_("Unisex Body"),
+} as const;
 
 const THEME_LABEL = {
   system: N_("System"),
@@ -138,6 +146,15 @@ export function SettingsList({
           href={APPEARANCE_ITEM.href}
           selected={active === "appearance"}
           testId="settings-row-appearance"
+        />
+        <SettingsRow
+          icon={BODY_ITEM.icon}
+          title={t(BODY_ITEM.title)}
+          subtitle={BODY_ITEM.subtitle ? t(BODY_ITEM.subtitle) : undefined}
+          value={t(BODY_LABEL[bodyChoiceOf(auth.account)])}
+          href={BODY_ITEM.href}
+          selected={active === "body"}
+          testId="settings-row-body"
         />
         <SettingsRow
           icon={HEIGHT_ICON}

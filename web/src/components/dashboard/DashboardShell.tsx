@@ -19,6 +19,8 @@ import { useNotifications } from "@/controllers/use-notifications";
 import { NavRail, DEFAULT_NAV_ITEMS } from "@/components/ui/NavRail";
 import { Spinner } from "@/components/ui/Spinner";
 import { AgeStep } from "@/components/parent-consent/AgeStep";
+import { BodyStep } from "@/components/body-choice/BodyStep";
+import { useBodyStepPending } from "@/lib/body-step";
 import { ParentHold } from "@/components/parent-consent/ParentHold";
 import { waitingForParent } from "@/components/parent-consent/parent-consent-copy";
 import { CreatorsProvider } from "@/components/create/CreatorsProvider";
@@ -133,6 +135,7 @@ function ShellGate({ children }: { children: ReactNode }) {
   const { status, account } = useAuth();
   const router = useRouter();
   useParentConsentRefusals();
+  const bodyStepPending = useBodyStepPending(account?.id);
 
   // Auth guard: the dashboard is the authenticated app (web-implementation
   // §4) — signed-out visitors land on /signin.
@@ -168,6 +171,11 @@ function ShellGate({ children }: { children: ReactNode }) {
     waitingForParent(account.parent_consent)
   ) {
     return <ParentHold />;
+  }
+
+  // The body question follows the age step for an adult account (R118).
+  if (bodyStepPending) {
+    return <BodyStep />;
   }
 
   return (

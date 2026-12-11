@@ -12,7 +12,7 @@ import 'package:apparule/src/routing/share_link_routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show NavigatorObserver, WidgetsBinding;
+import 'package:flutter/widgets.dart' show NavigatorObserver;
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -41,14 +41,19 @@ part 'router.g.dart';
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final sessionRefresh = ValueNotifier<int>(0);
+  // The age answer read for the account that is signed in now; it is false from
+  // the moment the session changes until the gate has read again.
+  var ageRead = false;
   ref
     ..onDispose(sessionRefresh.dispose)
     ..listen(authSessionProvider, (previous, next) {
+      ageRead = false;
       sessionRefresh.value++;
     })
     // The age answer is read for each account that signs in; the sign-in
     // redirect waits for it, so its landing re-evaluates the redirect.
     ..listen(ageGateProvider, (previous, next) {
+      if (next.hasValue && !next.isLoading) ageRead = true;
       sessionRefresh.value++;
     })
     // The hold follows the account's approval as it is read again, and the
@@ -93,16 +98,9 @@ GoRouter router(Ref ref) {
   final holdLocation = const ParentHoldRoute().location;
   // A shared link opened while signed out, kept until the visitor is in.
   String? pendingLink;
-  // The link the visitor was just sent to; refreshes of the same sign-in that
-  // start before it lands are sent there too.
-  String? sentLink;
-  String? takePendingLink() {
-    if (pendingLink != null) sentLink = pendingLink;
-    pendingLink = null;
-    return sentLink;
-  }
+  late final GoRouter goRouter;
 
-  final goRouter = GoRouter(
+  goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
@@ -119,7 +117,6 @@ GoRouter router(Ref ref) {
       final signedIn = ref.read(authSessionProvider).value != null;
       final signingIn = signInLocations.contains(state.matchedLocation);
       if (!signedIn) {
-        sentLink = null;
         if (isShareLinkPath(state.matchedLocation)) {
           pendingLink = state.uri.toString();
         }
@@ -146,48 +143,29 @@ GoRouter router(Ref ref) {
       final age = ref.read(ageGateProvider);
       final ageDone = age.isLoading || (age.value ?? true);
       if (!ageDone) {
-        // The link waits for the age step, then opens in place of the feed.
-        if (sentLink != null) {
-          pendingLink = sentLink;
-          sentLink = null;
-        }
         return state.matchedLocation == ageLocation ? null : ageLocation;
       }
       if (signingIn || state.matchedLocation == holdLocation) {
         // A sign-in waits while this account's answer loads (a previous
         // account's answer may still be held).
         if (age.isLoading) return null;
-        // A shopper lands on the feed after sign-up (R3), or on the shared
-        // link they opened while signed out.
-        return takePendingLink() ?? homeLocation;
+        // A shopper lands on the feed after sign-up (R3), or on the link
+        // they opened while signed out.
+        return pendingLink ?? homeLocation;
       }
-      // Past sign-in and the age step, a link opened while signed out is
-      // the first place the visitor lands.
-      if (state.matchedLocation == homeLocation) return takePendingLink();
+      // The link is reached: from here the router's own location is the link,
+      // since a redirect leaves it at the sign-in and every refresh reads that.
+      final link = pendingLink;
+      if (link != null &&
+          ageRead &&
+          (state.uri.toString() == link ||
+              state.matchedLocation == homeLocation)) {
+        pendingLink = null;
+        scheduleMicrotask(() => goRouter.go(link));
+        return null;
+      }
       return null;
     },
   );
-  final settled = <String>{
-    ...signInLocations,
-    ageLocation,
-    holdLocation,
-    onboardingLocation,
-    homeLocation,
-  };
-  // The router re-reads the location it last reported until the frame after
-  // a landing, so a refresh of the same sign-in sends the visitor to the link
-  // again; it is forgotten two frames after the visitor has landed.
-  void forgetSentLink() {
-    final path = goRouter.routerDelegate.currentConfiguration.uri.path;
-    if (sentLink == null || path.isEmpty || settled.contains(path)) return;
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => sentLink = null);
-      })
-      ..scheduleFrame();
-  }
-
-  goRouter.routerDelegate.addListener(forgetSentLink);
-  ref.onDispose(() => goRouter.routerDelegate.removeListener(forgetSentLink));
   return goRouter;
 }

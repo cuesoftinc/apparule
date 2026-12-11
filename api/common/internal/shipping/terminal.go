@@ -6,9 +6,12 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -43,6 +46,9 @@ func NewTerminal(c Config, client *http.Client) *Terminal {
 
 func (*Terminal) Name() string     { return "terminal" }
 func (*Terminal) Unverified() bool { return true }
+
+// SignatureHeader is the header Terminal signs webhooks in.
+func (*Terminal) SignatureHeader() string { return "X-Terminal-Signature" }
 
 func (t *Terminal) headers() map[string]string {
 	return map[string]string{"Authorization": "Bearer " + t.cfg.APIKey}
@@ -86,7 +92,8 @@ func (t *Terminal) address(ctx context.Context, a Address) (string, error) {
 
 // Quote creates the addresses, the packaging, the parcel with its customs
 // items and a draft shipment, then asks for its rates. The rate id carries the
-// shipment id, since the label is bought against the same draft.
+// shipment id, since the label is bought against the same draft, and a
+// fingerprint of the parcel and customs it was quoted for.
 func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 	if q.Parcel.WeightG <= 0 || !terminalCurrencies[q.Currency] {
 		return nil, ErrNoRates
@@ -156,16 +163,18 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 	if err := t.call(ctx, http.MethodGet, path, nil, &rates); err != nil {
 		return nil, err
 	}
-	expires := t.Now().Add(15 * time.Minute) // Terminal's quotes last about 15 minutes
+	expires := t.Now().Add(terminalDraftLife)
+	fp := fingerprint(q.Parcel, q.Customs)
 	var out []Rate
 	for _, r := range rates.Data {
 		if r.Currency != q.Currency {
 			continue
 		}
 		rate := Rate{
-			ID: "terminal:" + ship.Data.ID + ":" + r.ID, Carrier: strings.ToLower(r.CarrierName), Service: r.Description, Currency: q.Currency,
+			ID: "terminal:" + ship.Data.ID + ":" + r.ID + ":" + fp, Carrier: strings.ToLower(r.CarrierName), Service: r.Description, Currency: q.Currency,
 			AmountCents: minor(r.Amount, q.Currency), InsuranceCents: minor(r.InsuranceFee, q.Currency), ExpiresAt: expires,
 		}
+		rate.EtaMinDays, rate.EtaMaxDays = parseEta(r.DeliveryTime)
 		if rate.Service == "" {
 			rate.Service = r.CarrierName
 		}
@@ -181,42 +190,152 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 	return out, nil
 }
 
-func splitTerminalRate(id string) (shipment, rate string, ok bool) {
-	parts := strings.SplitN(id, ":", 3)
-	if len(parts) != 3 || parts[0] != "terminal" {
-		return "", "", false
+// terminalDraftLife is how long Terminal keeps a draft shipment and its rates.
+const terminalDraftLife = 15 * time.Minute
+
+var etaNumber = regexp.MustCompile(`\d+`)
+
+// parseEta reads the days out of Terminal's delivery_time text: "2 - 4 days",
+// "3 days", "1-2 business days", "48 hours", "1 week"; 0, 0 when it names none.
+func parseEta(text string) (lo, hi int) {
+	nums := etaNumber.FindAllString(text, -1)
+	if len(nums) == 0 {
+		return 0, 0
 	}
-	return parts[1], parts[2], true
+	unit := 1
+	lower := strings.ToLower(text)
+	switch {
+	case strings.Contains(lower, "week"):
+		unit = 7
+	case strings.Contains(lower, "hour") || strings.Contains(lower, "hr"):
+		unit = 0 // read as hours below
+	}
+	days := func(n string) int {
+		v, _ := strconv.Atoi(n)
+		if unit == 0 {
+			return max(1, (v+23)/24)
+		}
+		return v * unit
+	}
+	lo = days(nums[0])
+	hi = lo
+	if len(nums) > 1 {
+		hi = days(nums[1])
+	}
+	if hi < lo {
+		lo, hi = hi, lo
+	}
+	return lo, hi
+}
+
+func splitTerminalRate(id string) (shipment, rate, fp string, ok bool) {
+	parts := strings.SplitN(id, ":", 4)
+	if len(parts) < 3 || parts[0] != "terminal" {
+		return "", "", "", false
+	}
+	if len(parts) == 4 {
+		fp = parts[3]
+	}
+	return parts[1], parts[2], fp, true
 }
 
 // BuyLabel arranges pickup and delivery for the quoted rate, with insurance,
 // the receiver paying duties on delivery, then reads the label and tracking.
+// Terminal keeps a draft for 15 minutes and the label is bought days later, and
+// the designer may have corrected the parcel since: so a draft that has expired
+// or been quoted for another parcel is quoted again, and the rate of the same
+// carrier and service is bought if it costs no more than the one paid.
 func (t *Terminal) BuyLabel(ctx context.Context, l LabelRequest) (Label, error) {
-	shipment, rate, ok := splitTerminalRate(l.Rate.ID)
+	shipment, rate, fp, ok := splitTerminalRate(l.Rate.ID)
 	if !ok {
 		return Label{}, fmt.Errorf("%w: not a Terminal rate", ErrUnavailable)
 	}
-	duty := "receiver"
-	if !l.International {
-		duty = "sender"
+	requoted := false
+	requote := func() error {
+		var err error
+		if shipment, rate, err = t.requote(ctx, l); err != nil {
+			return err
+		}
+		requoted = true
+		return nil
 	}
-	var booked terminalData[terminalShipment]
-	if err := t.call(ctx, http.MethodPost, "/shipments/pickup", map[string]any{
-		"rate_id": rate, "shipment_id": shipment, "purchase_insurance": l.Rate.InsuranceCents > 0 || l.Rate.InsuredCents > 0, "duty_payer": duty,
-	}, &booked); err != nil {
+	if (fp != "" && fp != fingerprint(l.Parcel, l.Customs)) || (!l.Rate.ExpiresAt.IsZero() && !t.Now().Before(l.Rate.ExpiresAt)) {
+		if err := requote(); err != nil {
+			return Label{}, err
+		}
+	}
+	booked, err := t.book(ctx, shipment, rate, l)
+	if err != nil && gone(err) && !requoted {
+		if err := requote(); err != nil {
+			return Label{}, err
+		}
+		booked, err = t.book(ctx, shipment, rate, l)
+	}
+	if err != nil {
 		return Label{}, err
 	}
 	extras := booked.Data.Extras
 	if extras.ShippingLabelURL == "" {
 		var got terminalData[terminalShipment]
 		if err := t.call(ctx, http.MethodGet, "/shipments/"+url.PathEscape(shipment), nil, &got); err == nil {
-			extras = got.Data.Extras
+			extras.ShippingLabelURL = got.Data.Extras.ShippingLabelURL
+			if extras.TrackingNumber == "" {
+				extras.TrackingNumber = got.Data.Extras.TrackingNumber
+			}
+			if extras.TrackingURL == "" {
+				extras.TrackingURL = got.Data.Extras.TrackingURL
+			}
 		}
 	}
 	if extras.TrackingNumber == "" {
 		return Label{}, fmt.Errorf("%w: Terminal returned no tracking number", ErrUnavailable)
 	}
-	return Label{Carrier: "terminal", CarrierRef: shipment, TrackingNumber: extras.TrackingNumber, LabelURL: extras.ShippingLabelURL, CostCents: l.Rate.Total()}, nil
+	courier := l.Rate.Carrier
+	if courier == "" {
+		courier = "terminal"
+	}
+	return Label{Carrier: courier, CarrierRef: shipment, TrackingNumber: extras.TrackingNumber, LabelURL: extras.ShippingLabelURL, TrackingURL: extras.TrackingURL, CostCents: l.Rate.Total()}, nil
+}
+
+func (t *Terminal) book(ctx context.Context, shipment, rate string, l LabelRequest) (terminalData[terminalShipment], error) {
+	duty := "receiver"
+	if !l.International {
+		duty = "sender"
+	}
+	var booked terminalData[terminalShipment]
+	err := t.call(ctx, http.MethodPost, "/shipments/pickup", map[string]any{
+		"rate_id": rate, "shipment_id": shipment, "purchase_insurance": l.Rate.InsuranceCents > 0 || l.Rate.InsuredCents > 0, "duty_payer": duty,
+	}, &booked)
+	return booked, err
+}
+
+// requote makes a new draft for the parcel now to be shipped and picks the rate
+// of the same carrier and service that costs no more than the rate paid.
+func (t *Terminal) requote(ctx context.Context, l LabelRequest) (shipment, rate string, err error) {
+	fresh, err := t.Quote(ctx, QuoteRequest{From: l.From, To: l.To, Parcel: l.Parcel, Customs: l.Customs, Currency: l.Rate.Currency, International: l.International, InsuredCents: l.Rate.InsuredCents})
+	if err != nil {
+		if errors.Is(err, ErrNoRates) {
+			return "", "", ErrRateGone
+		}
+		return "", "", err
+	}
+	var best *Rate
+	for i, r := range fresh {
+		if !strings.EqualFold(r.Carrier, l.Rate.Carrier) || !strings.EqualFold(r.Service, l.Rate.Service) || r.Total() > l.Rate.Total() {
+			continue
+		}
+		if l.Rate.InsuredCents > 0 && r.InsuredCents != l.Rate.InsuredCents {
+			continue
+		}
+		if best == nil || r.Total() < best.Total() {
+			best = &fresh[i]
+		}
+	}
+	if best == nil {
+		return "", "", ErrRateGone
+	}
+	shipment, rate, _, _ = splitTerminalRate(best.ID)
+	return shipment, rate, nil
 }
 
 type terminalShipment struct {
@@ -224,6 +343,7 @@ type terminalShipment struct {
 	Status     string `json:"status"`
 	Extras     struct {
 		TrackingNumber   string `json:"tracking_number"`
+		TrackingURL      string `json:"tracking_url"`
 		ShippingLabelURL string `json:"shipping_label_url"`
 	} `json:"extras"`
 	Events []terminalEvent `json:"events"`

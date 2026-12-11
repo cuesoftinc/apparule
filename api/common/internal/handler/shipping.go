@@ -62,23 +62,27 @@ func (h *Handlers) SetShippingParcel(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) SetShippingCustoms(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Items []shipping.Item `json:"items"`
+		Items        []shipping.Item `json:"items"`
+		ContentsType string          `json:"contents_type"`
+		Incoterm     string          `json:"incoterm"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	o, err := h.S.SetShippingCustoms(r.Context(), principal(r), r.PathValue("id"), in.Items)
+	o, err := h.S.SetShippingDeclaration(r.Context(), principal(r), r.PathValue("id"), in.Items, in.ContentsType, in.Incoterm)
 	h.respond(w, r, http.StatusOK, o, err)
 }
 
-// ShippingWebhook takes a carrier's tracking events; the carrier signs them.
+// ShippingWebhook takes a carrier's tracking events; the carrier signs them in
+// its own header. POST /webhooks/shipping/{carrier} names the adapter; the bare
+// route reads the default adapter's header or X-Shipping-Signature.
 func (h *Handlers) ShippingWebhook(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", "Body too large", nil)
 		return
 	}
-	err = h.S.ReceiveShippingWebhook(r.Context(), body, r.Header.Get("X-Shipping-Signature"))
+	err = h.S.ReceiveShippingWebhookFor(r.Context(), r.PathValue("carrier"), body, r.Header)
 	if errors.Is(err, service.ErrBadSignature) {
 		slog.Warn("webhook rejected", "step", "webhook.shipping", "reason", "signature")
 		writeError(w, http.StatusUnauthorized, "invalid_signature", "Signature mismatch", nil)

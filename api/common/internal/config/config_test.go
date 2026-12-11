@@ -264,3 +264,49 @@ func TestTrustedProxyHopsSetIsFalseWhenUnsetOrBlank(t *testing.T) {
 		})
 	}
 }
+
+func TestPlaybackFromEnv(t *testing.T) {
+	t.Setenv("API_PUBLIC_URL", "https://api.example.com/")
+	t.Setenv("CDN_HOST", "video.example.com")
+	t.Setenv("CDN_KEY_NAME", "k1")
+	t.Setenv("CDN_SIGNING_KEY", "AAECAwQFBgcICQoLDA0ODw==")
+	p := playbackFromEnv()
+	if p.APIURL != "https://api.example.com" || p.CDNHost != "video.example.com" || p.CDNKeyName != "k1" || len(p.CDNKey) != 16 {
+		t.Fatalf("playback = %+v", p)
+	}
+	t.Setenv("CDN_SIGNING_KEY", "not a key")
+	if p := playbackFromEnv(); p.CDNKey != nil {
+		t.Fatalf("a bad key must leave the CDN off, got %d bytes", len(p.CDNKey))
+	}
+	t.Setenv("API_PUBLIC_URL", "")
+	if p := playbackFromEnv(); p.APIURL != "" {
+		t.Fatalf("api url = %q", p.APIURL)
+	}
+}
+
+func TestReviewSignInCapsTakeTheirDefaultsWhenUnset(t *testing.T) {
+	var a Auth
+	if hour, day := a.ReviewRequestCaps(); hour != 10 || day != 30 || a.ReviewFailureLimit() != 10 {
+		t.Fatalf("defaults = %d %d %d", hour, day, a.ReviewFailureLimit())
+	}
+	a = Auth{EmailCodeReviewHour: 3, EmailCodeReviewDay: 7, ReviewSignInFailureLimit: 4}
+	if hour, day := a.ReviewRequestCaps(); hour != 3 || day != 7 || a.ReviewFailureLimit() != 4 {
+		t.Fatalf("set = %d %d %d", hour, day, a.ReviewFailureLimit())
+	}
+}
+
+func TestShippingCarriersReadEachNamedAdaptersOwnSettings(t *testing.T) {
+	t.Setenv("SHIPPING_EASYPOST_API_KEY", " EZAKkey ")
+	t.Setenv("SHIPPING_EASYPOST_WEBHOOK_SECRET", "whsec")
+	t.Setenv("SHIPPING_EASYPOST_ORIGINS", "ng, gh,,KE")
+	t.Setenv("SHIPPING_TERMINAL_API_KEY", "tk")
+	t.Setenv("SHIPPING_DHL_API_KEY", "must not be read")
+	got := shippingCarriers("EasyPost, terminal ,easypost")
+	ep := got["easypost"]
+	if ep.APIKey != "EZAKkey" || ep.WebhookSecret != "whsec" || strings.Join(ep.Origins, ",") != "NG,GH,KE" {
+		t.Fatalf("easypost: %+v", ep)
+	}
+	if got["terminal"].APIKey != "tk" || len(got["terminal"].Origins) != 0 || len(got) != 2 {
+		t.Fatalf("terminal: %+v of %d", got["terminal"], len(got))
+	}
+}

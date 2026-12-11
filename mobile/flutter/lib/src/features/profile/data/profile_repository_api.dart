@@ -1,5 +1,7 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
 /// The real account repository over `/api/v1`:
@@ -8,14 +10,20 @@ import 'package:dio/dio.dart';
 ///   flags),
 ///   `GET /me/export`, `POST /me/deletion`.
 ///
+/// The photo goes up as an `avatar` ticket (`POST /media/tickets`), and
+/// `PATCH /me` with its `avatar_media_id` (null removes it) answers the
+/// account with the new signed `avatar_url`.
+///
 /// Every switch of Settings is saved on the account: `notification_prefs`
 /// carries the seven notification switches (quotes and order_status follow
 /// quotesOrderStatus, social follows likesComments, payouts is kept as read)
 /// and `privacy_prefs` the three privacy switches.
 class ProfileRepositoryApi implements ProfileRepository {
-  ProfileRepositoryApi({required this._dio});
+  ProfileRepositoryApi({required this._dio, MediaUploader? uploader})
+    : _uploader = uploader ?? MediaUploader(_dio);
 
   final Dio _dio;
+  final MediaUploader _uploader;
 
   bool _payouts = true;
 
@@ -54,8 +62,31 @@ class ProfileRepositoryApi implements ProfileRepository {
   }
 
   @override
+  Future<Profile> setAvatar(
+    UploadSource photo, {
+    void Function(double fraction)? onProgress,
+  }) async {
+    final mediaId = await _uploader.upload(
+      photo,
+      kind: 'avatar',
+      onProgress: onProgress,
+    );
+    return mapApiErrors(
+      () => _patch(<String, Object?>{'avatar_media_id': mediaId}),
+    );
+  }
+
+  @override
+  Future<Profile> removeAvatar() =>
+      mapApiErrors(() => _patch(<String, Object?>{'avatar_media_id': null}));
+
+  @override
   Future<Profile> setMeasurementTemplate(MeasurementTemplate template) =>
       _patch(<String, Object?>{'measurement_template': template.name});
+
+  @override
+  Future<Profile> setBodyChoice(BodyChoice choice) =>
+      _patch(<String, Object?>{'body_choice': choice.name});
 
   @override
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs) =>
@@ -165,6 +196,7 @@ class ProfileRepositoryApi implements ProfileRepository {
       ],
       deletionPending: json['deletion_state'] == 'deletion_pending',
       signInMethod: SignInMethod.fromWire(json['sign_in_method']),
+      bodyChoice: BodyChoice.fromWire(json['body_choice']),
       measurementTemplate: template == null
           ? null
           : MeasurementTemplate.values.asNameMap()[template],

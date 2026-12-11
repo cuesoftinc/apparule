@@ -266,14 +266,12 @@ export function VaultView({
         onExport={(session, format) => void exportSession(session, format)}
         template={template}
         onCorrect={(session, correction) =>
-          vault
-            .correctMeasurement(session.id, [correction])
-            .then(() =>
-              showToast({
-                kind: "success",
-                message: N_("Measurement corrected"),
-              }),
-            )
+          vault.correctMeasurement(session.id, [correction]).then(() =>
+            showToast({
+              kind: "success",
+              message: N_("Measurement corrected"),
+            }),
+          )
         }
       />
       {card === "edit-height" ? (

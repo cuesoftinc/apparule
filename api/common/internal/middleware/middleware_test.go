@@ -26,7 +26,7 @@ func TestRequestLineLevelFollowsTheStatus(t *testing.T) {
 		{http.MethodOptions, http.StatusNoContent, "DEBUG"},
 		{http.MethodOptions, http.StatusForbidden, "WARN"},
 		{http.MethodGet, http.StatusUnauthorized, "WARN"},
-		{http.MethodGet, http.StatusNotFound, "WARN"},
+		{http.MethodGet, http.StatusNotFound, "INFO"},
 		{http.MethodPost, http.StatusInternalServerError, "ERROR"},
 		{http.MethodGet, http.StatusBadGateway, "ERROR"},
 	}

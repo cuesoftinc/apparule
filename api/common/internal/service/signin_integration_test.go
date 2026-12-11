@@ -54,7 +54,7 @@ func (i *inbox) lastCode(t *testing.T) string {
 	if len(i.sent) == 0 {
 		t.Fatal("no email was sent")
 	}
-	m := regexp.MustCompile(`code is (\d{6})\.`).FindStringSubmatch(i.sent[len(i.sent)-1].Text)
+	m := regexp.MustCompile(`Code: (\d{6})\n`).FindStringSubmatch(i.sent[len(i.sent)-1].Text)
 	if m == nil {
 		t.Fatalf("no code in %q", i.sent[len(i.sent)-1].Text)
 	}
@@ -109,6 +109,7 @@ func signinSetup(t *testing.T) *signinEnv {
 		EmailCodeMaxAttempts: 5, EmailCodeDailyFailures: 20,
 		EmailVerifySourceHour: 60, EmailVerifyGlobalHour: 30000,
 	}
+	e.s.Config.WebURL = "https://apparule.test" // an emailed link is absolute, as the config makes it
 	e.s.Now = clk.now
 	e.s.Mailer = in
 	e.s.Apple = apple

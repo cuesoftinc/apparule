@@ -66,8 +66,13 @@ class _AgeConsentScreenState extends ConsumerState<AgeConsentScreen> {
         .read(ageConsentViewModelProvider.notifier)
         .submit(band, parentEmail: _address);
     if (!done || !mounted) return;
-    // A shopper lands on the feed after sign-up (R3).
-    const HomeRoute().go(context);
+    // The body question follows the age step; it leaves for the feed (R3).
+    // A 13 to 17 account is held on Parent Approval and answers it in Settings.
+    if (band == AgeBand.adult) {
+      const BodyChoiceRoute().go(context);
+    } else {
+      const HomeRoute().go(context);
+    }
   }
 
   @override

@@ -21,7 +21,8 @@ enum Capability {
 
   /// Buying a boost or a campaign. An app store requires its own billing for
   /// a digital feature bought in an app, so a store build sends its store
-  /// ([storeHeader]) and the server says whether that store may sell it.
+  /// ([storeHeader]) and the server says whether that store may sell it. On
+  /// iPhone and iPad it is off whatever the server says ([promoPaymentHidden]).
   buyPromotion('buy_promotion'),
 
   /// A look's draped render on Try On.
@@ -39,6 +40,12 @@ enum Capability {
   /// offered on a cached, missing or unread answer.
   bool get failsClosed => this == Capability.buyPromotion;
 }
+
+/// Whether this run is an iPhone or iPad app, where buying a promotion is
+/// never offered whatever the server says. Not the web, even on iOS Safari.
+/// Tests set `debugDefaultTargetPlatformOverride`.
+bool get promoPaymentHidden =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 /// The header a store build names its store in on `GET /api/v1/capabilities`.
 const String storeHeader = 'X-Apparule-Store';
@@ -218,7 +225,9 @@ class CapabilityReport {
   /// Whether a screen offers to make something new with [capability]
   /// (fails closed).
   bool allows(Capability capability) =>
-      confirmed && (known?.has(capability) ?? false);
+      !_hiddenHere(capability) &&
+      confirmed &&
+      (known?.has(capability) ?? false);
 
   /// Whether the composer offers, and sends, the measurement snapshot
   /// (fails closed, as [allows]).
@@ -226,6 +235,7 @@ class CapabilityReport {
 
   /// What a screen that makes something new with [capability] may say.
   CapabilityAnswer answer(Capability capability) {
+    if (_hiddenHere(capability)) return CapabilityAnswer.off;
     if (confirmed) {
       return (known?.has(capability) ?? false)
           ? CapabilityAnswer.on
@@ -233,6 +243,9 @@ class CapabilityReport {
     }
     return answering ? CapabilityAnswer.pending : CapabilityAnswer.unreachable;
   }
+
+  static bool _hiddenHere(Capability capability) =>
+      capability == Capability.buyPromotion && promoPaymentHidden;
 
   CapabilityReport copyWith({
     Capabilities? known,

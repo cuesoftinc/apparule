@@ -19,6 +19,8 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/hls"
+	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -68,6 +70,8 @@ type Principal = repository.Principal
 type Services struct {
 	DB    *repository.DB
 	Store storage.Store
+	// HLS serves Reel playlists with signed segments; nil keeps a single signed URL of the master.
+	HLS *hls.Gateway
 	// Mesher fits the 3D body (GET /me/body); nil where segmentation is not reachable.
 	Mesher  BodyMesher
 	Tickets *ticket.Signer
@@ -115,7 +119,9 @@ type Services struct {
 
 	// LiveWebhook passes the channel provider's webhook (raw body and signature) to the live provider service;
 	// nil where there is none.
-	LiveWebhook func(ctx context.Context, body []byte, signature string) (*wake.Answer, error)
+	LiveWebhook func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error)
+	// LiveSigner signs Cloudflare Stream playback tokens; nil leaves live playback unsigned.
+	LiveSigner *liveprovider.Signer
 	// LiveTickets decides who enters a ticketed live room; nil reads the ticket table.
 	LiveTickets TicketGate
 	// LiveLoad sets where a live room starts to degrade; zero values use the defaults.
@@ -200,6 +206,9 @@ func (s *Services) orderOut(ctx context.Context, o *repository.OrderRow) *model.
 		o.Post.ThumbURL = s.mediaURL(ctx)(o.PostThumbKey)
 	}
 	o.RefundOpen = refundOpen(o)
+	if sh := o.Shipping; sh != nil {
+		sh.LabelURL, sh.InvoiceURL = s.documentLink(ctx, sh.LabelURL), s.documentLink(ctx, sh.InvoiceURL)
+	}
 	if o.Status == "shipped" {
 		if start := ReleaseClockStart(o.ShippedAt, o.CarrierDeliveredAt); start != nil {
 			at := start.Add(AutoReleaseAfter)

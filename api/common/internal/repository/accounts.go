@@ -274,13 +274,13 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral')
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
 		WHERE a.id = $1`, accountID).
 		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review)
+			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -474,6 +474,9 @@ type AccountPatch struct {
 	NotificationPrefs   *model.NotificationPrefs
 	PrivacyPrefs        *model.PrivacyPrefs
 	MeasurementTemplate *string
+	BodyChoice          *string
+	// AvatarKey is the stored photo's object key; a pointer to nil clears it.
+	AvatarKey **string
 }
 
 func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPatch) error {
@@ -517,13 +520,46 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 			return err
 		}
 	}
+	if p.AvatarKey != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET avatar_url = $2 WHERE id = $1`, accountID, *p.AvatarKey); err != nil {
+			return err
+		}
+	}
 	if p.MeasurementTemplate != nil {
 		if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE account_id = $1 AND kind = 'self'`,
 			accountID, *p.MeasurementTemplate); err != nil {
 			return err
 		}
 	}
+	if p.BodyChoice != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET body_choice = $2 WHERE id = $1`, accountID, *p.BodyChoice); err != nil {
+			return err
+		}
+		// The measurement set starts from the body chosen; one already set stays.
+		if *p.BodyChoice != "neutral" {
+			if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE account_id = $1 AND kind = 'self' AND measurement_template IS NULL`,
+				accountID, *p.BodyChoice); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
+}
+
+// RetireAvatarMedia drops the upload rows of a profile photo the account no
+// longer wears; their batch goes with them.
+func RetireAvatarMedia(ctx context.Context, tx pgx.Tx, accountID, key string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM media_batch WHERE id IN (
+		SELECT batch_id FROM media WHERE account_id = $1 AND kind = 'avatar' AND object_key = $2)`, accountID, key)
+	return err
+}
+
+// RewriteActorAvatar points the picture copied into the account's
+// notifications at its current photo; nil is none.
+func RewriteActorAvatar(ctx context.Context, tx pgx.Tx, accountID string, key *string) error {
+	_, err := tx.Exec(ctx, `UPDATE notification SET actor = jsonb_set(actor, '{avatar_url}', coalesce(to_jsonb($2::text), 'null'::jsonb))
+		WHERE actor_account_id = $1 AND actor IS NOT NULL`, accountID, key)
+	return err
 }
 
 // UsernameChangedAt is when the caller last renamed (max once per 30 days).
@@ -595,11 +631,16 @@ func AccountByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	return id, translate(err)
 }
 
+// SetDeviceToken gives the phone's token to accountID. A token held by another
+// account (the last person on this phone never signed out) moves over, which
+// the owner's row policy alone would refuse.
 func SetDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token, platform string) error {
-	_, err := tx.Exec(ctx, `INSERT INTO device_token (token, account_id, platform) VALUES ($1, $2, $3)
-		ON CONFLICT (token) DO UPDATE SET account_id = EXCLUDED.account_id, platform = EXCLUDED.platform, updated_at = now()`,
-		token, accountID, platform)
-	return err
+	return Bypass(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `INSERT INTO device_token (token, account_id, platform) VALUES ($1, $2, $3)
+			ON CONFLICT (token) DO UPDATE SET account_id = EXCLUDED.account_id, platform = EXCLUDED.platform, updated_at = now()`,
+			token, accountID, platform)
+		return err
+	})
 }
 
 func DeleteDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token string) error {

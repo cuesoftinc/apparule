@@ -3,6 +3,8 @@ import 'package:apparule/src/core/data/seed_json.dart';
 import 'package:apparule/src/core/sample/sample_people.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart'
+    show UploadSource;
 import 'package:flutter/services.dart';
 
 /// Seed-backed fake (mobile-implementation.md §6): the me.json account
@@ -109,6 +111,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
         ],
         deletionPending: me['deletion_state'] == 'deletion_pending',
         signInMethod: SignInMethod.fromWire(me['sign_in_method']),
+        bodyChoice: BodyChoice.fromWire(me['body_choice']),
       );
       final seeded = _me!;
       final viewer = this.viewer;
@@ -160,11 +163,48 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     return _loadedMe;
   }
 
+  /// Whether the person has set or removed the photo since the seed: the
+  /// signed-in viewer follows the account only from then on.
+  bool avatarChanged = false;
+
+  /// The photo is the picked file itself: the fake has no upload service, so
+  /// the account's `avatarUrl` is the file's path, which `seedMediaImage`
+  /// draws like any device file.
+  @override
+  Future<Profile> setAvatar(
+    UploadSource photo, {
+    void Function(double fraction)? onProgress,
+  }) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    onProgress?.call(1);
+    avatarChanged = true;
+    _me = _loadedMe.copyWith(avatarUrl: photo.path);
+    return _loadedMe;
+  }
+
+  @override
+  Future<Profile> removeAvatar() async {
+    await _ensureLoaded();
+    maybeFailNext();
+    avatarChanged = true;
+    _me = _loadedMe.copyWith(avatarUrl: null);
+    return _loadedMe;
+  }
+
   @override
   Future<Profile> setMeasurementTemplate(MeasurementTemplate template) async {
     await _ensureLoaded();
     maybeFailNext();
     _me = _loadedMe.copyWith(measurementTemplate: template);
+    return _loadedMe;
+  }
+
+  @override
+  Future<Profile> setBodyChoice(BodyChoice choice) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    _me = _loadedMe.copyWith(bodyChoice: choice);
     return _loadedMe;
   }
 

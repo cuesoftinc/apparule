@@ -68,6 +68,8 @@ void main() {
       'App',
       'Appearance',
       'System',
+      'Body',
+      'The body your 3D models show',
       'Height Unit',
       'Enter and show your height',
       'Help and Support',
@@ -82,7 +84,7 @@ void main() {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.byType(AppSectionHead), findsNWidgets(3));
-    expect(find.byType(AppFlatRow), findsNWidgets(9));
+    expect(find.byType(AppFlatRow), findsNWidgets(10));
     // Cards, the identity block and the legal footer are gone from the root.
     expect(find.text('Privacy and Consent'), findsNothing);
     expect(find.text('Terms of service'), findsNothing);
