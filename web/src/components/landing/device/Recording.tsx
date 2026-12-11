@@ -285,7 +285,7 @@ export function useRecording(
 // ---- the screen ------------------------------------------------------------
 
 /** Today's picture holds the bezel too: it is laid out at the frame's size, so only its screen shows. */
-const PICTURE_CROP: CSSProperties = {
+export const PICTURE_CROP: CSSProperties = {
   position: "absolute",
   left: `${(-SCREEN.x / SCREEN.width) * 100}%`,
   top: `${(-SCREEN.y / SCREEN.height) * 100}%`,

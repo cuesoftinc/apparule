@@ -1,0 +1,169 @@
+/*
+ * How It Works, pinned: one sticky stage of 100svh in a long track. Landscape
+ * desktop lays the steps on the left, the 3D body in the middle and the phone
+ * on the right; everywhere else the step sits on top and the phone and the
+ * body stand under it. Positions only; the scroll writes opacity and transform.
+ */
+.landing .hw-track {
+  position: relative;
+}
+.landing .hw-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+.landing .hw-head {
+  position: absolute;
+  inset-inline: 0;
+  top: 22svh;
+  padding-inline: 8vw;
+  text-align: center;
+}
+.landing .hw-head > * {
+  margin-inline: auto;
+}
+.landing .hw-rail {
+  display: none;
+}
+.landing .hw-steps {
+  position: absolute;
+  inset-inline: 6vw;
+  top: 0;
+  bottom: 0;
+}
+.landing .hw-step {
+  position: absolute;
+  inset-inline: 0;
+  top: 11svh;
+  opacity: 0;
+}
+.landing .hw-step[data-i="0"] {
+  opacity: 1;
+}
+.landing .hw-phone {
+  position: absolute;
+  --hw-w: calc(50svh * 411 / 869);
+  width: var(--hw-w);
+  left: calc(50% - var(--hw-w) / 2 + 14vw);
+  top: 42svh;
+  opacity: 0;
+}
+.landing .hw-body {
+  position: absolute;
+  left: 7vw;
+  top: 46svh;
+  width: 34vw;
+  height: 44svh;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #d8d9dc;
+  opacity: 0;
+}
+.landing .hw-shots {
+  position: absolute;
+  inset: 0;
+}
+.landing .hw-shots > *,
+.landing .hw-body > img {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.landing .hw-shots > :first-child,
+.landing .hw-body > img:first-child {
+  opacity: 1;
+}
+.landing .hw-obj {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.landing .hw-obj[data-i="0"] {
+  left: 80vw;
+  top: 5svh;
+  width: 16vw;
+}
+.landing .hw-obj[data-i="1"] {
+  left: 3vw;
+  top: 30svh;
+  width: 20vw;
+}
+.landing .hw-obj[data-i="2"],
+.landing .hw-obj[data-i="3"],
+.landing .hw-obj[data-i="4"] {
+  display: none;
+}
+
+@media (min-width: 1024px) and (orientation: landscape) {
+  .landing .hw-head {
+    top: 27svh;
+  }
+  .landing .hw-rail {
+    display: block;
+    position: absolute;
+    left: 3.2vw;
+    top: 30svh;
+    height: 40svh;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--ln-line);
+  }
+  .landing .hw-rail > i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--ln-accent);
+    transform-origin: top;
+    transform: scaleY(0);
+  }
+  .landing .hw-steps {
+    inset-inline: auto;
+    left: 7vw;
+    width: 30vw;
+  }
+  .landing .hw-step {
+    top: 31svh;
+  }
+  .landing .hw-phone {
+    --hw-w: calc(78svh * 411 / 869);
+    left: 63vw;
+    top: 11svh;
+  }
+  .landing .hw-body {
+    left: 41.5vw;
+    top: 13svh;
+    width: 19.5vw;
+    height: 74svh;
+    border-radius: 28px;
+  }
+  .landing .hw-obj[data-i="0"] {
+    left: 84vw;
+    top: 9svh;
+    width: 12vw;
+  }
+  .landing .hw-obj[data-i="1"] {
+    left: 3vw;
+    top: 68svh;
+    width: 12vw;
+  }
+  .landing .hw-obj[data-i="2"] {
+    display: block;
+    left: 29vw;
+    top: 76svh;
+    width: 7vw;
+  }
+  .landing .hw-obj[data-i="3"] {
+    display: block;
+    left: 85vw;
+    top: 62svh;
+    width: 13vw;
+  }
+  .landing .hw-obj[data-i="4"] {
+    display: block;
+    left: 88vw;
+    top: 76svh;
+    width: 9vw;
+  }
+}
