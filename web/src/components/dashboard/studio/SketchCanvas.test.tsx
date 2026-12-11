@@ -57,6 +57,15 @@ describe("SketchCanvas pointer drawing", () => {
     });
   });
 
+  it("hints at drawing or uploading while empty and steps aside once drawn on", () => {
+    const { canvas } = pad();
+    expect(screen.getByTestId("sketch-hint")).toHaveTextContent(
+      "Draw here, or upload a sketch",
+    );
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 0, clientY: 0 });
+    expect(screen.queryByTestId("sketch-hint")).toBeNull();
+  });
+
   it("ignores moves with no press and a second finger", () => {
     const { canvas, onStroke } = pad();
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 10, clientY: 10 });

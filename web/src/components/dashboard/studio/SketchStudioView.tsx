@@ -13,15 +13,18 @@ import { blobSrc } from "@/lib/blob-url";
 import clsx from "clsx";
 import { Undo2 } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
+import { useSafetyCheckLine } from "@/controllers/use-safety-check-line";
 import { useSketches } from "@/controllers/use-sketches";
 import { useOwnLooks } from "@/controllers/use-own-looks";
 import { ApiError } from "@/lib/api";
 import type { GarmentSketch } from "@/models";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { tryOnRepo } from "@/models/repositories/try-on-repo";
+import { uploadProblem } from "@/models/repositories/upload";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { SafetyStartingLine } from "@/components/ui/SafetyStartingLine";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
@@ -178,7 +181,7 @@ function SketchPreview({ sketch }: { sketch: GarmentSketch }) {
         }}
         fallbackSrc={sketch.preview_url ?? undefined}
       />
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 px-page md:px-0">
         <h2 className="font-display text-title font-bold text-text">
           {sketch.title}
         </h2>
@@ -228,6 +231,8 @@ export function SketchStudioView() {
   const [title, setTitle] = useState("");
   const [wearer, setWearer] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const safety = useSafetyCheckLine();
   const [previewId, setPreviewId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -252,9 +257,17 @@ export function SketchStudioView() {
 
   const submit = async () => {
     setSubmitting(true);
+    setFailure(null);
+    safety.clear();
+    let step: "upload" | "create" = "upload";
     try {
       const file = upload?.file ?? (await strokesToPng(strokes));
-      const stored = await postsRepo.uploadMedia(file, { kind: "sketch" });
+      const stored = await postsRepo.uploadMedia(file, {
+        kind: "sketch",
+        onSafetyCheckStarting: safety.onStarting,
+        onChecking: safety.clear,
+      });
+      step = "create";
       await tryOnRepo.createSketch({
         image_key: stored.id,
         title: title.trim(),
@@ -269,14 +282,16 @@ export function SketchStudioView() {
       setTitle("");
       sketches.reload();
     } catch (e) {
-      showToast({
-        kind: "error",
-        message:
-          e instanceof ApiError ? e.message : tNow("Couldn't send the sketch"),
-        onRetry: () => void submit(),
-      });
+      setFailure(
+        step === "upload"
+          ? uploadProblem(e)
+          : e instanceof ApiError
+            ? e.message
+            : tNow("Couldn't send the sketch"),
+      );
     } finally {
       setSubmitting(false);
+      safety.clear();
     }
   };
 
@@ -316,51 +331,39 @@ export function SketchStudioView() {
     <AppPage>
       <PageHeader title={tNow("Sketch to 3D")} />
       <PageBody className="gap-10">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-          <div className="flex min-w-0 flex-col gap-3">
-            {upload ? (
-              <div className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file */}
-                <img
-                  src={blobSrc(upload.url)}
-                  alt={tNow("Your uploaded sketch")}
-                  data-testid="sketch-upload-preview"
-                  className="aspect-[4/5] w-full rounded-card border border-border bg-white object-contain"
+        {/* Tools, pad, then the form on a phone and a tablet; from 1024 the
+            pad sits centred in the room left of a 380 px column, as tall as
+            the screen leaves room for, with the tools and the form stacked
+            beside it, so every control is in view. */}
+        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-6">
+          <div
+            data-testid="sketch-tools"
+            className="flex min-w-0 flex-col gap-3 px-page pt-3 md:px-0 md:pt-0 lg:col-start-2 lg:row-start-1"
+          >
+            <div
+              role="radiogroup"
+              aria-label={tNow("Ink colour")}
+              className="flex items-center justify-between gap-2 md:justify-start md:gap-4 lg:justify-between lg:gap-2"
+            >
+              {SKETCH_COLOURS.map((c) => (
+                <Pressable
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={colour === c}
+                  aria-label={tNow("Ink {c}", { c: c })}
+                  disabled={upload !== null}
+                  onClick={() => setColour(c)}
+                  style={{ backgroundColor: c }}
+                  className={clsx(
+                    "size-8 cursor-pointer rounded-pill border border-border transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none motion-reduce:hover:scale-100",
+                    colour === c &&
+                      "ring-2 ring-accent ring-offset-2 ring-offset-bg",
+                  )}
                 />
-              </div>
-            ) : (
-              <SketchCanvas
-                strokes={strokes}
-                colour={colour}
-                width={width}
-                disabled={submitting}
-                onStroke={(s) => setStrokes((all) => [...all, s])}
-              />
-            )}
-            <div className="flex flex-wrap items-center gap-3">
-              <div
-                role="radiogroup"
-                aria-label={tNow("Ink colour")}
-                className="flex items-center gap-2"
-              >
-                {SKETCH_COLOURS.map((c) => (
-                  <Pressable
-                    key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={colour === c}
-                    aria-label={tNow("Ink {c}", { c: c })}
-                    disabled={upload !== null}
-                    onClick={() => setColour(c)}
-                    style={{ backgroundColor: c }}
-                    className={clsx(
-                      "size-8 cursor-pointer rounded-pill border border-border transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none motion-reduce:hover:scale-100",
-                      colour === c &&
-                        "ring-2 ring-accent ring-offset-2 ring-offset-bg",
-                    )}
-                  />
-                ))}
-              </div>
+              ))}
+            </div>
+            <div className="flex items-center justify-between gap-3">
               <div
                 className="flex items-center gap-2"
                 role="group"
@@ -377,7 +380,7 @@ export function SketchStudioView() {
                   />
                 ))}
               </div>
-              <div className="ms-auto flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <Button
                   kind="secondary"
                   size="sm"
@@ -403,7 +406,27 @@ export function SketchStudioView() {
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="mx-auto w-[min(100%,max(20rem,calc((100dvh-11rem)*0.8)))] min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+            {upload ? (
+              // eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file
+              <img
+                src={blobSrc(upload.url)}
+                alt={tNow("Your uploaded sketch")}
+                data-testid="sketch-upload-preview"
+                className="block aspect-[4/5] w-full border-y border-border bg-white object-contain md:rounded-card md:border"
+              />
+            ) : (
+              <SketchCanvas
+                strokes={strokes}
+                colour={colour}
+                width={width}
+                disabled={submitting}
+                onStroke={(s) => setStrokes((all) => [...all, s])}
+              />
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4 px-page md:px-0 lg:col-start-2 lg:row-start-2">
             <div className="flex flex-col gap-1">
               <span className="text-micro font-semibold text-text-2">
                 {tNow("Title")}
@@ -438,9 +461,20 @@ export function SketchStudioView() {
                 e.target.value = "";
               }}
             />
+            {failure ? (
+              <p
+                role="alert"
+                data-testid="sketch-failure"
+                className="text-caption text-error"
+              >
+                {failure}
+              </p>
+            ) : null}
+            {safety.starting ? <SafetyStartingLine /> : null}
             <ButtonGroup fill>
               <Button
                 kind="secondary"
+                disabled={submitting}
                 onClick={() => fileInput.current?.click()}
               >
                 {tNow("Upload Sketch")}
@@ -450,7 +484,7 @@ export function SketchStudioView() {
                 loading={submitting}
                 onClick={() => void submit()}
               >
-                {tNow("Submit")}
+                {failure ? tNow("Try Again") : tNow("Submit")}
               </Button>
             </ButtonGroup>
           </div>
@@ -462,7 +496,7 @@ export function SketchStudioView() {
 
         <section
           aria-label={tNow("Your sketches")}
-          className="flex max-w-xl flex-col gap-4"
+          className="flex max-w-xl flex-col gap-4 px-page md:px-0"
         >
           <h2 className="font-display text-body-lg font-bold text-text">
             {tNow("Your Sketches")}
