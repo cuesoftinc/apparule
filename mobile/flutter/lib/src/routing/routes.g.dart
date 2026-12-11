@@ -34,6 +34,8 @@ List<RouteBase> get $appRoutes => [
   $blockedAccountsRoute,
   $accountDataRoute,
   $appearanceRoute,
+  $bodySettingsRoute,
+  $bodyChoiceRoute,
   $parentApprovalRoute,
   $parentHoldRoute,
   $helpSupportRoute,
@@ -1201,6 +1203,60 @@ mixin $AppearanceRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/settings/appearance');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $bodySettingsRoute => GoRouteData.$route(
+  path: '/settings/body',
+  hasOverriddenOnExit: false,
+  factory: $BodySettingsRoute._fromState,
+);
+
+mixin $BodySettingsRoute on GoRouteData {
+  static BodySettingsRoute _fromState(GoRouterState state) =>
+      const BodySettingsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/body');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $bodyChoiceRoute => GoRouteData.$route(
+  path: '/onboarding/body',
+  hasOverriddenOnExit: false,
+  factory: $BodyChoiceRoute._fromState,
+);
+
+mixin $BodyChoiceRoute on GoRouteData {
+  static BodyChoiceRoute _fromState(GoRouterState state) =>
+      const BodyChoiceRoute();
+
+  @override
+  String get location => GoRouteData.$location('/onboarding/body');
 
   @override
   void go(BuildContext context) => context.go(location);

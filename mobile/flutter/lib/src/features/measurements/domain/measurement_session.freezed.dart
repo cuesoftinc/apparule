@@ -307,8 +307,9 @@ mixin _$MeasurementSession {
 /// was measured without one.
  double? get inputWeightKg;/// The result's own flag (`meta.weight_missing`) when the API sends one;
 /// it wins over the echoed weight.
- bool? get weightMissingFlag;/// The result's own height flag (`pipeline_meta.qc.height_suspect`, capture-qc.md
-/// §3) when the API sends one: the scan does not fit the typed height.
+ bool? get weightMissingFlag;/// The result's own height flag (`pipeline_meta.qc.height_suspect`,
+/// capture-qc.md §3) when the API sends one: the scan does not fit the
+/// typed height.
  bool? get heightSuspectFlag;
 /// Create a copy of MeasurementSession
 /// with the given fields replaced by the non-null parameter values.
@@ -537,8 +538,9 @@ class _MeasurementSession extends MeasurementSession {
 /// The result's own flag (`meta.weight_missing`) when the API sends one;
 /// it wins over the echoed weight.
 @override final  bool? weightMissingFlag;
-/// The result's own height flag (`pipeline_meta.qc.height_suspect`, capture-qc.md
-/// §3) when the API sends one: the scan does not fit the typed height.
+/// The result's own height flag (`pipeline_meta.qc.height_suspect`,
+/// capture-qc.md §3) when the API sends one: the scan does not fit the
+/// typed height.
 @override final  bool? heightSuspectFlag;
 
 /// Create a copy of MeasurementSession

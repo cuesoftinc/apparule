@@ -15,7 +15,9 @@ part of 'api_client.dart';
 /// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
 /// `Authorization: Bearer <token>` while a session token is at rest. A 403
 /// for an account that waits for its parent's approval is counted in
-/// [parentConsentRefusalsProvider], so the app can say why.
+/// [parentConsentRefusalsProvider], so the app can say why. A 401 that ends
+/// the session of the token the request carried clears that token and is
+/// counted in [sessionEndedProvider], which signs the app out.
 
 @ProviderFor(apiClient)
 final apiClientProvider = ApiClientProvider._();
@@ -27,7 +29,9 @@ final apiClientProvider = ApiClientProvider._();
 /// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
 /// `Authorization: Bearer <token>` while a session token is at rest. A 403
 /// for an account that waits for its parent's approval is counted in
-/// [parentConsentRefusalsProvider], so the app can say why.
+/// [parentConsentRefusalsProvider], so the app can say why. A 401 that ends
+/// the session of the token the request carried clears that token and is
+/// counted in [sessionEndedProvider], which signs the app out.
 
 final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
     with $Provider<Dio> {
@@ -38,7 +42,9 @@ final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
   /// `--dart-define-from-file=env/<flavor>.json` (§2). Every request carries
   /// `Authorization: Bearer <token>` while a session token is at rest. A 403
   /// for an account that waits for its parent's approval is counted in
-  /// [parentConsentRefusalsProvider], so the app can say why.
+  /// [parentConsentRefusalsProvider], so the app can say why. A 401 that ends
+  /// the session of the token the request carried clears that token and is
+  /// counted in [sessionEndedProvider], which signs the app out.
   ApiClientProvider._()
     : super(
         from: null,
@@ -72,4 +78,4 @@ final class ApiClientProvider extends $FunctionalProvider<Dio, Dio, Dio>
   }
 }
 
-String _$apiClientHash() => r'c978ada798b8c2e4494d0a6343f31ff3dff2851b';
+String _$apiClientHash() => r'6e18bd6f79652484d3105141b575ff03c81ec14d';
