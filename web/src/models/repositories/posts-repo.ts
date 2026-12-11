@@ -3,6 +3,7 @@
 // semantics (MI-18) — controllers flip UI state first, then call these.
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
+import type { PostAudience, TagVocabulary } from "@/lib/post-tags";
 import type { Comment, Post } from "../entities/post";
 import {
   pollUntil,
@@ -44,6 +45,14 @@ export interface PostCreate {
   turnaround_days: number;
   /** `media_id` names an uploaded image on the real backend (§6.1). */
   media: { url: string; alt_text: string; media_id?: string }[];
+}
+
+/** POST /v1/posts/tag-suggestions: the suggested audience and tags for a post's pictures (R120). */
+export interface TagSuggestion {
+  /** Null when the server could not tell. */
+  audience: PostAudience | null;
+  tags: string[];
+  vocabulary: TagVocabulary;
 }
 
 export const postsRepo = {
@@ -138,6 +147,21 @@ export const postsRepo = {
   /** POST /api/v1/posts (designer, KYC-gated). */
   create: (input: PostCreate) =>
     apiFetch<Post>("/v1/posts", { method: "POST", json: input }),
+
+  /**
+   * POST /api/v1/posts/tag-suggestions: the audience and tags the server reads
+   * from [mediaIds] (1 to 4 pictures already uploaded for the post) and the
+   * [caption]. It answers audience null and no tags, never an error, when the
+   * model is off.
+   */
+  tagSuggestions: (mediaIds: string[], caption: string) =>
+    apiFetch<TagSuggestion>("/v1/posts/tag-suggestions", {
+      method: "POST",
+      json: {
+        media: mediaIds.map((media_id) => ({ media_id })),
+        caption: caption.trim() || undefined,
+      },
+    }),
 
   /** DELETE /api/v1/posts/{id} */
   remove: (id: string) =>
