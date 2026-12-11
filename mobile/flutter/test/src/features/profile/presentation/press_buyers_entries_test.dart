@@ -41,9 +41,7 @@ Future<void> _roles(
     reducedMotion: true,
     rolesRepository: RolesRepositoryFake(roles: const <String>{'buyer'}),
     signedInViewer: viewer,
-    overrides: <Override>[
-      capabilitiesAre(Capabilities(pressBuyers: on)),
-    ],
+    overrides: <Override>[capabilitiesAre(Capabilities(pressBuyers: on))],
   );
   await tester.pumpAndSettle();
 }
@@ -62,22 +60,21 @@ Future<void> _settings(
     const SettingsScreen(),
     signedInViewer: viewer,
     viewerPersona: ViewerPersona.staff,
-    overrides: <Override>[
-      capabilitiesAre(Capabilities(pressBuyers: on)),
-    ],
+    overrides: <Override>[capabilitiesAre(Capabilities(pressBuyers: on))],
   );
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('the press, buyer and orders rows show where the server says so', (
-    tester,
-  ) async {
-    await _roles(tester, on: true);
-    expect(find.text('Press'), findsOneWidget);
-    expect(find.text('Buyer'), findsOneWidget);
-    expect(find.text('Orders and Samples'), findsOneWidget);
-  });
+  testWidgets(
+    'the press, buyer and orders rows show where the server says so',
+    (tester) async {
+      await _roles(tester, on: true);
+      expect(find.text('Press'), findsOneWidget);
+      expect(find.text('Buyer'), findsOneWidget);
+      expect(find.text('Orders and Samples'), findsOneWidget);
+    },
+  );
 
   testWidgets('an older server shows none of them', (tester) async {
     await _roles(tester, on: false);
