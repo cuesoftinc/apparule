@@ -2,5 +2,5 @@ apiVersion: v2
 name: apparule
 description: Deploys the Apparule stack — common (Go), uploads (Node), segmentation, moderation and commerce (Python), web (Next.js), and the scheduled sweeps.
 type: application
-version: 1.1.6
-appVersion: "1.1.6"
+version: 1.1.7
+appVersion: "1.1.7"
