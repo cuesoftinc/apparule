@@ -31,9 +31,9 @@ class ProfileStat {
 /// it, name, one-line bio, a meta line (city, Made to Measure, lead time) and
 /// two 44 px buttons, all on the 20 page margin. Own: Edit Profile and Share
 /// Profile, the avatar with the add badge. Designer: Follow (or Following)
-/// and Message, the avatar ringed when a story is live. A null [primaryLabel] draws the second
-/// button alone (a shopper has nothing to follow). Platform changes the
-/// button radius (iOS 12, Android pill).
+/// and Message, the avatar ringed when a story is live. A null
+/// [primaryLabel] draws the second button alone (a shopper has nothing to
+/// follow). Platform changes the button radius (iOS 12, Android pill).
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     required this.kind,
