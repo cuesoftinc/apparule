@@ -280,7 +280,8 @@ func (e *EasyPost) convert(ctx context.Context, cents int64, from, to string) (i
 	if !ok1 || !ok2 {
 		return 0, false
 	}
-	return int64(math.Ceil(major(cents, from) * f / t * math.Pow10(currency.Exponent(to)))), true
+	// Rounded up to the minor unit; the epsilon keeps float noise from adding a unit to an exact figure.
+	return int64(math.Ceil(major(cents, from)*f/t*math.Pow10(currency.Exponent(to)) - 1e-6)), true
 }
 
 // insuredUSD is the dollar amount a parcel insured at insured minor units of cur is insured for, rounded up to the cent.
