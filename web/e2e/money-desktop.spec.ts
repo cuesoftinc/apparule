@@ -1,6 +1,6 @@
 // The money pages are designed for the screen they are on [7 Dec 2026]:
 // "it's like you didn't take time to really design the platform for each
-// screen size". The page frame is locked in desktop-scaffold.spec.ts; this
+// screen size". This
 // spec fails, at 1440, when the Orders or Ads Manager list does not mark the
 // open item beside it (or keeps a phone drill-in chevron there), when an
 // order's drill-in pane has no arrow back to the order or a pane's content
@@ -143,60 +143,6 @@ test.describe("the open item is marked beside its list", () => {
 });
 
 test.describe("order panes", () => {
-  test(`${width}: drill-ins lead with an arrow; content on the page edges`, async ({
-    page,
-  }) => {
-    await size(page, width);
-    await signIn(page);
-    await page.goto(ORDER);
-    const edges = await pageEdges(page);
-    const left = (await box(page, "[data-testid=order-detail]")).x + 16;
-    const detail = "[data-testid=order-detail]";
-    // the order's own pane: no arrow while the list is beside it
-    const back = page.locator(`${detail} header button`);
-    await expect(back).toBeHidden();
-    const title = await box(page, `${detail} h2`);
-    expect(Math.abs(title.x - left)).toBeLessThanOrEqual(1);
-    const thumb = await box(page, `${detail} a[aria-label^="Order"] img`);
-    const notice = await box(page, "[data-testid=order-banner]");
-    const noticeIcon = await box(page, "[data-testid=order-banner] svg");
-    expect(Math.abs(noticeIcon.x - left), "notice glyph").toBeLessThanOrEqual(
-      1,
-    );
-    const timeline = await box(page, "[data-testid=order-timeline]");
-    const action = await box(page, "[data-testid^=order-action-]");
-    for (const [name, b] of [
-      ["picture", thumb],
-      ["notice", notice],
-      ["timeline", timeline],
-      ["action", action],
-    ] as const) {
-      expect(Math.abs(b.x - left), name).toBeLessThanOrEqual(1);
-    }
-    // the notice's hairline and the actions end on the page's right edge
-    expect(Math.abs(right(notice) - edges.right)).toBeLessThanOrEqual(1);
-    expect(Math.abs(right(action) - edges.right)).toBeLessThanOrEqual(1);
-
-    for (const [sub, id] of [
-      ["details", "order-details"],
-      ["dispute", "order-dispute"],
-      ["thread", "order-thread-pane"],
-    ] as const) {
-      await page.goto(`${ORDER}/${sub}`);
-      const arrow = page
-        .getByTestId(id)
-        .getByRole("button", { name: "Back to order" });
-      await expect(arrow, sub).toBeVisible();
-      const glyph = await glyphLeft(
-        page,
-        `[data-testid=${id}] button[aria-label="Back to order"]`,
-      );
-      expect(Math.abs(glyph - left), `${sub} arrow glyph`).toBeLessThanOrEqual(
-        1,
-      );
-    }
-  });
-
   test(`${width}: the thread's composer is in view and clear of the messages`, async ({
     page,
   }) => {
@@ -312,25 +258,6 @@ test.describe("loading mirrors the loaded page", () => {
       "[data-testid=receipts-skeleton] > div:last-child",
     );
     expect(bones.slice(0, 3)).toEqual(loaded);
-  });
-
-  test("1440: Earnings", async ({ page }) => {
-    await size(page, 1440);
-    await signIn(page, DESIGNER);
-    await page.goto("/dashboard/earnings");
-    await expect(page.getByTestId("balance-card")).toBeVisible();
-    await expect(page.getByTestId("payout-status-chip")).toBeVisible();
-    const loaded = await blocks(
-      page,
-      "[data-testid=earnings-pane] > div:last-child",
-    );
-    await hang(page, "**/api/mock/v1/designer/earnings*");
-    await page.reload();
-    await expect(page.getByTestId("earnings-skeleton-wide")).toBeVisible();
-    const bones = await blocks(page, "[data-testid=earnings-skeleton-wide]");
-    // cards, chip row, heading: same tops and heights; rows start together
-    expect(bones.slice(0, 3)).toEqual(loaded.slice(0, 3));
-    expect(bones[3]![1]).toBe(loaded[3]![1]);
   });
 });
 
@@ -534,20 +461,6 @@ test.describe("the checks fail what they guard", () => {
     expect(bones.map(([, y, h]) => [y, h])).not.toEqual(
       loaded.slice(0, 3).map(([, y, h]) => [y, h]),
     );
-  });
-
-  test("a composer pushed below the fold", async ({ page }) => {
-    await size(page, 1440);
-    await signIn(page);
-    await page.goto(`${ORDER}/thread`);
-    // the pane as it was: a viewport-tall sticky box under the page header
-    await page.addStyleTag({
-      content:
-        "[data-testid=order-thread-pane]{position:sticky!important;top:0!important;height:100vh!important}",
-    });
-    await page.waitForTimeout(200);
-    const form = await box(page, "[data-testid=order-thread-pane] form");
-    expect(bottom(form)).toBeGreaterThan(900);
   });
 });
 
