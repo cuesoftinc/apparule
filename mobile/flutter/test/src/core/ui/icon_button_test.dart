@@ -18,7 +18,7 @@ void main() {
   );
 
   group('AppIconButton variants', () {
-    testWidgets('sizes are 32, 40 and 44 with 16, 20 and 22 glyphs', (
+    testWidgets('faces are 32, 40 and 44 with 16, 20 and 22 glyphs in a 44 tap area', (
       tester,
     ) async {
       for (final size in AppIconButtonSize.values) {
@@ -33,7 +33,18 @@ void main() {
         );
         expect(
           tester.getSize(find.byType(AppIconButton)),
-          Size.square(size.box),
+          const Size.square(AppIconButton.touchTarget),
+        );
+        expect(
+          tester
+              .getSize(
+                find.descendant(
+                  of: find.byType(AppIconButton),
+                  matching: find.byType(DecoratedBox),
+                ),
+              )
+              .width,
+          size.box,
         );
         expect(
           tester.widget<Icon>(find.byIcon(AppIcons.heart)).size,

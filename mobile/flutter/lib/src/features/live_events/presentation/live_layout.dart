@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -62,7 +63,7 @@ abstract final class LiveLayout {
   static const double paneMargin = 20;
 
   /// The phone parts' own side inset (headers, chips, section heads).
-  static const double partInset = AppSpaceTokens.s16;
+  static const double partInset = AppLayoutTokens.pageMargin;
 
   /// The gap between two cards of a grid.
   static const double gridGap = AppSpaceTokens.s24;

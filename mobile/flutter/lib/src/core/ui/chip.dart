@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,47 +59,54 @@ class AppChip extends StatelessWidget {
       selected: selected,
       semanticLabel: label,
       excludeSemantics: true,
-      builder: (context, state) => appDim(
-        state,
-        Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Container(
-              height: 32,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s12,
-              ),
-              decoration: BoxDecoration(
-                color: fill,
-                borderRadius: radius,
-                border: selected
-                    ? null
-                    : Border.all(color: colors.lineHairline),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  if (showCheck) ...<Widget>[
-                    Icon(AppIcons.check, size: 16, color: ink),
-                    const SizedBox(width: AppSpaceTokens.s6),
-                  ],
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: typography.label.copyWith(color: ink),
+      builder: (context, state) => ConstrainedBox(
+        // The face is 32; the tap area is 44.
+        constraints: const BoxConstraints(minHeight: AppIconButton.touchTarget),
+        child: Align(
+          widthFactor: 1,
+          child: appDim(
+            state,
+            Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s12,
                   ),
-                ],
-              ),
+                  decoration: BoxDecoration(
+                    color: fill,
+                    borderRadius: radius,
+                    border: selected
+                        ? null
+                        : Border.all(color: colors.lineHairline),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      if (showCheck) ...<Widget>[
+                        Icon(AppIcons.check, size: 16, color: ink),
+                        const SizedBox(width: AppSpaceTokens.s6),
+                      ],
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.label.copyWith(color: ink),
+                      ),
+                    ],
+                  ),
+                ),
+                ...appControlOverlays(
+                  context,
+                  state,
+                  radius: radius,
+                  layerInset: selected ? 0 : 1,
+                ),
+              ],
             ),
-            ...appControlOverlays(
-              context,
-              state,
-              radius: radius,
-              layerInset: selected ? 0 : 1,
-            ),
-          ],
+          ),
         ),
       ),
     );

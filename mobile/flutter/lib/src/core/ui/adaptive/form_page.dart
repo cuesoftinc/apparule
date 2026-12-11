@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -42,7 +43,7 @@ class AdaptiveFormPage extends StatelessWidget {
   final Color? ground;
 
   /// The phone parts' own side inset.
-  static const double partInset = AppSpaceTokens.s16;
+  static const double partInset = AppLayoutTokens.pageMargin;
 
   /// The least room under the pinned actions of the landscape pane: the
   /// phone step's Actions floor.

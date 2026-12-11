@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
@@ -6,7 +7,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppSectionHead — the Figma `Section Head` (527:3538): a 48 px row with the
-/// Body Strong [title], 16 px sides, centred in its height. With
+/// Body Strong [title], 20 px sides, centred in its height. With
 /// [actionLabel] and [onAction] it ends in the action variant (527:3544):
 /// the Label text then a 16 px chevron, such as See All.
 class AppSectionHead extends StatelessWidget {
@@ -32,8 +33,8 @@ class AppSectionHead extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
           padding: EdgeInsetsDirectional.only(
-            start: AppSpaceTokens.s16,
-            end: action ? 0 : AppSpaceTokens.s16,
+            start: AppLayoutTokens.pageMargin,
+            end: action ? 0 : AppLayoutTokens.pageMargin,
             top: action ? 0 : AppSpaceTokens.s8,
             bottom: action ? 0 : AppSpaceTokens.s8,
           ),
@@ -61,7 +62,7 @@ class AppSectionHead extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(
                         start: AppSpaceTokens.s8,
-                        end: AppSpaceTokens.s16,
+                        end: AppLayoutTokens.pageMargin,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -93,9 +94,9 @@ class AppSectionHead extends StatelessWidget {
   }
 }
 
-/// AppFlatRow — the Figma `List Row` (527:3552): a flat 56 px row with a 24 px
+/// AppFlatRow — the Figma `List Row` (527:3552): a flat 60 px row with a 24 px
 /// [icon], a Body [title] over an optional Caption [detail], an optional
-/// secondary [value], and a 20 px chevron, 16 px sides and 14 px between the
+/// secondary [value], and a 20 px chevron, 20 px sides and 16 px between the
 /// parts. No card, no fill. [AppFlatRow.toggle] ends in a switch,
 /// [AppFlatRow.choice] in a check when [selected]; [destructive] draws the
 /// danger ink.
@@ -211,17 +212,15 @@ class AppFlatRow extends StatelessWidget {
     Widget content(Widget? end) => DecoratedBox(
       decoration: BoxDecoration(color: open ? colors.accentTint : null),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
         child: Padding(
-          // A row ending in a 44 px control keeps the 56 px row (6 px sides).
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: _kind == _FlatRowKind.trailing
-                ? AppSpaceTokens.s6
-                : AppSpaceTokens.s8,
+          // A row ending in a 44 px control keeps the 60 px row (8 px sides).
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayoutTokens.pageMargin,
+            vertical: AppSpaceTokens.s8,
           ),
           child: Row(
-            spacing: AppSpaceTokens.s14,
+            spacing: AppSpaceTokens.s16,
             children: <Widget>[
               if (icon != null)
                 Icon(

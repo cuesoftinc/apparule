@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -65,16 +66,16 @@ class ConversationRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(context.appRadii.md),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 72),
+          constraints: const BoxConstraints(minHeight: 80),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s16,
-              vertical: AppSpaceTokens.s8,
+              horizontal: AppLayoutTokens.pageMargin,
+              vertical: AppSpaceTokens.s12,
             ),
             child: Row(
               children: <Widget>[
                 _lead(context),
-                const SizedBox(width: AppSpaceTokens.s12),
+                const SizedBox(width: AppSpaceTokens.s16),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
