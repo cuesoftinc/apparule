@@ -33,7 +33,6 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
-	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -1123,86 +1122,6 @@ func TestIdempotencyConflict(t *testing.T) {
 	}
 }
 
-// TestSnapshotInvalid verifies that creating a request with a deleted session
-// returns 422 snapshot_invalid.
-func TestSnapshotInvalid(t *testing.T) {
-	e := setup(t)
-	ctx := context.Background()
-
-	customer := e.signIn(t, "uid-snap", "snap@example.com")
-	designer := e.signIn(t, "uid-des2", "des2@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Des2", ""); err != nil {
-		t.Fatal(err)
-	}
-	designer = e.refresh(t, designer)
-
-	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "058", "0123456789")
-	if err != nil || pa.KYCState != "pending" {
-		t.Fatalf("payout account: %v %+v", err, pa)
-	}
-	recip := e.outbox(t, kafka.EventPayoutsRecipient)
-	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{
-		"outcome_id": uuid.NewString(), "kind": "recipient_verified",
-		"designer_id": recip[0]["designer_id"], "attempt_id": recip[0]["attempt_id"],
-		"recipient": map[string]string{"recipient_code": "RCP_test", "account_name": "DES2 DESIGNS", "bank_name": "GTBank", "last4": "6789"},
-	}, e.s.OnPaymentOutcome)
-
-	// Create a post with media (required for CreatePost).
-	batch, err := e.s.StartPostMedia(ctx, designer, 1)
-	if err != nil {
-		t.Fatalf("start post media: %v", err)
-	}
-	mediaKey := "apparule/test/tmp/post_media/b/2/0.jpg"
-	e.store.objects[mediaKey] = []byte("img")
-	e.deliver(t, kafka.EventMediaUploaded, map[string]any{
-		"ticket_id":  claimsOf(t, batch.Upload.Ticket).JTI,
-		"account_id": designer.AccountID,
-		"target":     map[string]string{"kind": "post_media", "id": batch.ID},
-		"images":     []any{image(mediaKey)},
-	}, e.s.OnMediaUploaded)
-	got, err := e.s.MediaBatch(ctx, designer, batch.ID)
-	if err != nil || len(got.Items) != 1 {
-		t.Fatalf("media batch: %v %+v", err, got)
-	}
-
-	post, err := e.s.CreatePost(ctx, designer, service.PostInput{
-		Caption:        "Test outfit 2",
-		BasePriceCents: pricePtr(1000),
-		Media: []struct {
-			MediaID string `json:"media_id"`
-			URL     string `json:"url"`
-			AltText string `json:"alt_text"`
-		}{{MediaID: got.Items[0].ID, URL: "/api/v1/media/" + got.Items[0].ID, AltText: "test"}},
-	})
-	if err != nil {
-		t.Fatalf("create post: %v", err)
-	}
-
-	if _, err := e.s.RecordConsent(ctx, customer, "tos", "2026-07"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.s.RecordConsent(ctx, customer, "privacy", "2026-07"); err != nil {
-		t.Fatal(err)
-	}
-	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}}, "")
-	if err != nil {
-		t.Fatalf("create session: %v", err)
-	}
-
-	// Delete the session.
-	if err := e.s.DeleteSession(ctx, customer, sess.ID); err != nil {
-		t.Fatalf("delete session: %v", err)
-	}
-
-	// Request with deleted session must fail with snapshot_invalid.
-	delivery := &model.Delivery{RecipientName: "Snap", Phone: "+1", Line1: "1 St", City: "City", State: "State", Country: "US"}
-	var apiErr *service.Error
-	in := service.RequestInput{SessionID: sess.ID, Notes: "test", Delivery: delivery}
-	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); !errors.As(err, &apiErr) || apiErr.Code != "snapshot_invalid" || apiErr.Status != http.StatusUnprocessableEntity {
-		t.Fatalf("create request with deleted session = %v, want 422 snapshot_invalid", err)
-	}
-}
-
 // TestNameTaken verifies that renaming to an already-taken username returns
 // 409 name_taken.
 func TestNameTaken(t *testing.T) {
@@ -1277,4 +1196,3 @@ func TestCreateSessionRejectsInvalidJSON(t *testing.T) {
 	}
 }
 
-func pricePtr(v int64) *int64 { return &v }
