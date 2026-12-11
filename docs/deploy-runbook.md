@@ -707,6 +707,9 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
    service's cutover list, and the database belongs to the `apparule` user (cuesoft-iac `docs/apparule.md`). A
    release cut earlier fails at the first deploy (common refuses to start without its settings) and the running
    revisions keep serving.
+   cuesoft-iac's Doppler Sync run for the apparule stack runs `.github/scripts/check-prod-settings.sh` from this repo's main and
+   fails when `prd` lacks a name `stg` holds and the code reads (names only), unless
+   `.github/scripts/prod-settings-staging-only.txt` lists it with a reason; `make check-prod-settings` runs it locally.
 2. Publish the release (§8.1). The run must end green; check `apparule-api-common`'s logs for `migration applied` and
    `listening`, then read the new version in Datadog.
 3. The web rolls in the same run, after the five services: the release is green only once the backend

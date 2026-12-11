@@ -1,0 +1,2 @@
+# Names Doppler apparule/stg holds that apparule/prd must not: NAME # one-line reason. A line with no reason fails the gate.
+NEXT_PUBLIC_TEST_MODE # staging serves the web in TEST_MODE with mock APIs; production never does
