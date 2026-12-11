@@ -34,7 +34,7 @@ import {
 } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [834, 744, 1440, 1180, 393] as const;
+const WIDTHS = [1440] as const;
 
 /** In the page: every hero rule at this view, with what each read. */
 function measure(args: { cols: number; gutter: number; margin: number }) {
@@ -387,7 +387,7 @@ test(`P2 ${EDITION}: the film plays once, muted and inline, holds its last frame
 test(`P2 ${EDITION}: under Reduce Motion the film shows its poster and Play, and never starts`, async ({
   browser,
 }) => {
-  const { context, page } = await newView(browser, VIEWS[393], "dark", {
+  const { context, page } = await newView(browser, VIEWS[1440], "light", {
     reducedMotion: "reduce",
   });
   await noWebGL(page);

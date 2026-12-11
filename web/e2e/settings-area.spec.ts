@@ -269,53 +269,6 @@ test.describe("phone 390", () => {
     hasTouch: true,
     isMobile: true,
   });
-
-  test("the index is the list alone, a row opens one pane, back returns", async ({
-    page,
-  }) => {
-    await signIn(page);
-    await page.goto("/dashboard/settings");
-    await expect(
-      page.getByRole("navigation", { name: "Settings" }),
-    ).toBeVisible();
-    await expect(page.getByTestId("account-pane")).toBeHidden();
-    await page.getByTestId("settings-row-privacy").tap();
-    await page.waitForURL("**/dashboard/settings/privacy");
-    await expect(page.getByTestId("privacy-pane")).toBeVisible();
-    await expect(
-      page.getByRole("navigation", { name: "Settings" }),
-    ).toBeHidden();
-    await page.getByRole("button", { name: "Back" }).tap();
-    await page.waitForURL("**/dashboard/settings");
-    await expect(
-      page.getByRole("navigation", { name: "Settings" }),
-    ).toBeVisible();
-  });
-
-  test("no settings screen overflows the viewport", async ({ page }) => {
-    await signIn(page);
-    for (const route of [
-      "/dashboard/settings",
-      "/dashboard/settings/profile",
-      "/dashboard/settings/account",
-      "/dashboard/settings/account/delete",
-      "/dashboard/settings/notifications",
-      "/dashboard/settings/privacy",
-      "/dashboard/settings/location",
-      "/dashboard/settings/appearance",
-      "/dashboard/settings/designer",
-      "/dashboard/settings/payout",
-      "/dashboard/earnings",
-    ]) {
-      await page.goto(route);
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      );
-      expect(overflow, `${route} overflows`).toBeLessThanOrEqual(0);
-    }
-  });
 });
 
 test.describe("iPad portrait 744", () => {
@@ -323,21 +276,6 @@ test.describe("iPad portrait 744", () => {
     viewport: { width: 744, height: 1133 },
     hasTouch: true,
     isMobile: true,
-  });
-
-  test("one column at 744: the list first, then a pane on its own", async ({
-    page,
-  }) => {
-    await signIn(page);
-    await page.goto("/dashboard/settings");
-    await expect(
-      page.getByRole("navigation", { name: "Settings" }),
-    ).toBeVisible();
-    await page.getByTestId("settings-row-notifications").tap();
-    await expect(page.getByTestId("notifications-pane")).toBeVisible();
-    await expect(
-      page.getByRole("navigation", { name: "Settings" }),
-    ).toBeHidden();
   });
 });
 

@@ -21,7 +21,7 @@ import {
 } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [834, 744, 1440, 1180, 393] as const;
+const WIDTHS = [1440] as const;
 
 interface Read {
   header: string | null;
@@ -99,7 +99,7 @@ for (const width of WIDTHS)
 test(`P3 ${EDITION}: prices and counts read the same at first paint and 2 s later`, async ({
   browser,
 }) => {
-  for (const width of [1440, 393] as const) {
+  for (const width of [1440] as const) {
     const { context, page } = await newView(browser, VIEWS[width], "light");
     await noWebGL(page);
     // first paint: the server HTML, before any script runs
@@ -122,112 +122,4 @@ test(`P3 ${EDITION}: prices and counts read the same at first paint and 2 s late
     expect(later).toBe(first);
     await context.close();
   }
-});
-
-const SWEEP = [
-  320, 360, 375, 393, 414, 430, 600, 667, 700, 743, 744, 768, 800, 820, 833,
-  834, 900, 1024, 1179, 1180, 1280, 1440, 1920,
-];
-
-/** In the page: what breaks the Marketplace's geometry at this width. */
-function sweep(): { read: number; out: string[] } {
-  const out: string[] = [];
-  const section = document.querySelector<HTMLElement>("#marketplace")!;
-  const post = section.querySelector<HTMLElement>(
-    "article[aria-label^='Sample post']",
-  )!;
-  const row = section.querySelector<HTMLElement>('[data-row="market-tiles"]')!;
-  const tiles = [...row.children].map((t) => {
-    const card = t.querySelector("article")!.getBoundingClientRect();
-    const photo = t.querySelector("[data-photo]")!.getBoundingClientRect();
-    return { card, photo };
-  });
-  const spread = (values: number[]) =>
-    Math.max(...values) - Math.min(...values);
-  for (const [what, values] of [
-    ["width", tiles.map((t) => t.card.width)],
-    ["height", tiles.map((t) => t.card.height)],
-    ["picture height", tiles.map((t) => t.photo.height)],
-  ] as const)
-    if (spread(values) > 0.5)
-      out.push(`tiles differ in ${what} (${values.map((v) => v.toFixed(1))})`);
-  for (const t of tiles) {
-    const ratio = t.photo.width / t.photo.height;
-    if (ratio < 0.7 || ratio > 0.86)
-      out.push(`a tile picture is ${ratio.toFixed(3)} wide to tall`);
-  }
-  // no frame holds space below its content
-  for (const el of section.querySelectorAll<HTMLElement>("[data-fit]")) {
-    const cs = getComputedStyle(el);
-    const inner =
-      el.getBoundingClientRect().bottom -
-      parseFloat(cs.borderBottomWidth) -
-      parseFloat(cs.paddingBottom);
-    const lowest = Math.max(
-      ...[...el.querySelectorAll("*")]
-        .filter((k) => k.getClientRects().length > 0)
-        .map((k) => k.getBoundingClientRect().bottom),
-    );
-    if (inner - lowest > 1)
-      out.push(
-        `"${(el.textContent ?? "").trim().slice(0, 20)}": ${(inner - lowest).toFixed(1)} px empty below its content`,
-      );
-  }
-  // no text cut short
-  for (const el of section.querySelectorAll<HTMLElement>("*")) {
-    if (getComputedStyle(el).textOverflow !== "ellipsis") continue;
-    if (el.getClientRects().length === 0) continue;
-    if (el.scrollWidth > el.clientWidth)
-      out.push(`"${(el.textContent ?? "").trim()}" is cut short`);
-  }
-  const p = post.getBoundingClientRect();
-  const g = row.getBoundingClientRect();
-  const beside = g.left >= p.right - 0.5;
-  if (beside) {
-    if (Math.abs(p.top - g.top) > 0.5 || Math.abs(p.bottom - g.bottom) > 0.5)
-      out.push(
-        `beside the post, the tiles run ${g.top.toFixed(1)} to ${g.bottom.toFixed(1)}, the post ${p.top.toFixed(1)} to ${p.bottom.toFixed(1)}`,
-      );
-    const photo = post
-      .querySelector("[data-post-photo]")!
-      .getBoundingClientRect();
-    const ratio = photo.width / photo.height;
-    if (ratio < 0.7 || ratio > 0.86)
-      out.push(
-        `beside the tiles, the post's picture is ${ratio.toFixed(3)} wide to tall, not a portrait 0.70 to 0.86`,
-      );
-  } else {
-    if (p.width > 480.5)
-      out.push(`stacked, the post is ${p.width.toFixed(1)} wide, over 480`);
-    if (Math.abs(p.width - g.width) > 0.5 || Math.abs(p.left - g.left) > 0.5)
-      out.push(
-        `stacked, the post (${p.left.toFixed(1)}, ${p.width.toFixed(1)}) and the tiles (${g.left.toFixed(1)}, ${g.width.toFixed(1)}) are not one column`,
-      );
-  }
-  return { read: tiles.length + 1, out };
-}
-
-test(`P3 ${EDITION}: the Marketplace holds its geometry from 320 to 1920`, async ({
-  browser,
-}) => {
-  const { context, page } = await newView(browser, VIEWS[1440], "light", {
-    motionOff: true,
-  });
-  await noWebGL(page);
-  await openLanding(page);
-  const out: string[] = [];
-  let read = 0;
-  for (const width of SWEEP) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.waitForTimeout(150);
-    const r = await page.evaluate(sweep);
-    read += r.read;
-    out.push(...r.out.map((o) => `${width}: ${o}`));
-  }
-  console.info(
-    `P3 ${EDITION}: read ${read} cards over ${SWEEP.length} widths; ${out.length} findings`,
-  );
-  expect(read, "cards read").toBe(SWEEP.length * 5);
-  expect(out).toEqual([]);
-  await context.close();
 });

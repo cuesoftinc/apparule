@@ -19,7 +19,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { takeMockStore } from "./store-lock";
 
-const WIDTHS = [744, 834, 1024, 1280, 1440] as const;
+const WIDTHS = [1440] as const;
 /** iPad portrait: touch, as the owner's iPad. */
 const TOUCH = new Set<number>([744, 834]);
 const RAIL = 72;

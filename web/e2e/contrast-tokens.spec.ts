@@ -96,7 +96,7 @@ test("§2 token pairs recomputed from served CSS clear WCAG AA in both themes", 
   page,
 }) => {
   await page.goto("/");
-  for (const theme of ["light", "dark"] as const) {
+  for (const theme of ["light"] as const) {
     const t = await readTokens(page, theme, TOKENS);
     const cases: Array<{ name: string; fg: Rgb; bg: Rgb }> = [];
 

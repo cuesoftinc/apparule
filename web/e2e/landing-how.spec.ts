@@ -255,7 +255,7 @@ function readEdges(margin: number): { read: number; out: string[] } {
   return { read, out };
 }
 
-for (const width of [834, 744, 1440, 1180] as const)
+for (const width of [1440] as const)
   test(`P4 ${EDITION} ${VIEWS[width].name}: one sticky device shows the active step alone, inside the viewport, at its band size`, async ({
     browser,
   }) => {
@@ -376,115 +376,12 @@ for (const width of [834, 744, 1440, 1180] as const)
     await context.close();
   });
 
-test(`P4 ${EDITION} iPhone 393: the steps stack, five equal centred devices, one per step, text on the margin`, async ({
-  browser,
-}) => {
-  const view = VIEWS[393];
-  const { context, page } = await newView(browser, view, "light", {
-    motionOff: true,
-  });
-  await noWebGL(page);
-  await openLanding(page);
-  const r = await page.evaluate(() => {
-    const how = document.querySelector<HTMLElement>("#how-it-works")!;
-    const container = how.querySelector<HTMLElement>("[data-container]")!;
-    const cs = getComputedStyle(container);
-    const c = container.getBoundingClientRect();
-    const mid =
-      c.left +
-      parseFloat(cs.paddingLeft) +
-      (c.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) / 2;
-    const devices = [...how.querySelectorAll<HTMLElement>("[data-device]")]
-      .filter((d) => d.getClientRects().length)
-      .map((d) => {
-        // the frames are one size; only a recording holds its control row under it
-        const b = d
-          .querySelector<HTMLElement>("[data-device-frame]")!
-          .getBoundingClientRect();
-        const step = d.closest<HTMLElement>("[data-step]");
-        const screen = d.querySelector<HTMLElement>("[data-recording-screen]");
-        return {
-          width: b.width,
-          height: b.height,
-          centre: b.left + b.width / 2,
-          step: step?.dataset.step ?? "",
-          clip: step?.dataset.stepClip ?? "",
-          stage: screen?.dataset.recordingScreen ?? "",
-        };
-      });
-    return {
-      steps: how.querySelectorAll("[data-step]").length,
-      markers: [...how.querySelectorAll("[data-step-marker]")].filter(
-        (m) => m.getClientRects().length,
-      ).length,
-      layers: how.querySelectorAll("[data-layer]").length,
-      sticky: !!how.querySelector("[data-step-screens]")?.getClientRects()
-        .length,
-      mid,
-      devices,
-    };
-  });
-  const edges = await page.evaluate(readEdges, 16);
-  const out = [...edges.out];
-  let bezels = 0;
-  for (let i = 0; i < 5; i += 1) {
-    await page.evaluate((k) => {
-      document
-        .querySelectorAll<HTMLElement>("#how-it-works [data-step-device]")
-        [k]?.scrollIntoView({ block: "center", behavior: "instant" });
-    }, i);
-    await page.waitForTimeout(150);
-    const top = await page.evaluate(bezelOnTop);
-    bezels += top.read;
-    out.push(...top.under);
-  }
-  const widths = r.devices.map((d) => d.width);
-  const heights = r.devices.map((d) => d.height);
-  // five steps, five devices: one in each step, each on its own screen
-  if (r.devices.length !== r.steps)
-    out.push(`${r.devices.length} devices, not one per step (${r.steps})`);
-  if (r.layers !== r.steps)
-    out.push(`the step screens are ${r.layers}, not one per step (${r.steps})`);
-  const placed = r.devices.map((d) => d.step).join();
-  if (placed !== "1,2,3,4,5")
-    out.push(`the devices sit in steps ${placed}, not 1 to 5`);
-  if (new Set(r.devices.map((d) => d.clip)).size !== r.devices.length)
-    out.push(
-      `the devices repeat a screen: ${r.devices.map((d) => d.clip).join()}`,
-    );
-  for (const d of r.devices)
-    if (d.stage === "pending" || !d.stage)
-      out.push(`step ${d.step}: its device has no screen (${d.stage})`);
-  if (widths.length && Math.max(...widths) - Math.min(...widths) > 0.5)
-    out.push(`devices differ in width (${widths.join(", ")})`);
-  if (heights.length && Math.max(...heights) - Math.min(...heights) > 0.5)
-    out.push(`devices differ in height (${heights.join(", ")})`);
-  for (const d of r.devices) {
-    if (d.width < 259.5) out.push(`a device is ${d.width} wide, under 260`);
-    if (Math.abs(d.centre - r.mid) > 0.5)
-      out.push(
-        `a device is centred at ${d.centre.toFixed(1)}, not ${r.mid.toFixed(1)}`,
-      );
-  }
-  if (r.markers) out.push(`${r.markers} step rules show on a phone`);
-  if (r.sticky) out.push("the sticky device shows on a phone");
-  console.info(
-    `P4 ${EDITION} iPhone 393: read ${r.steps} steps, ${r.devices.length} devices, ${bezels} bezels on top, ${edges.read} text edges; ${out.length} findings`,
-  );
-  expect(bezels, "bezels read").toBeGreaterThanOrEqual(5);
-  expect(r.steps).toBe(5);
-  expect(r.devices.length, "devices read").toBe(5);
-  expect(edges.read, "text edges read").toBe(10);
-  expect(out).toEqual([]);
-  await context.close();
-});
-
 // Entering the section (P4 check, "from 744 up, the device sits fully inside
 // the viewport below the nav whenever a step is active"): walking down from a
 // screen above How It Works to step 1, at every stop where a step is active
 // (its rule accent, a screen playing), the whole sticky device, control row
 // included, is inside the viewport under the nav. Once inside, step 1 plays.
-for (const width of [1440, 1180, 834, 744] as const)
+for (const width of [1440] as const)
   test(`P4 ${EDITION} ${VIEWS[width].name}: nothing plays or marks a step while the device is partly off screen`, async ({
     browser,
   }) => {

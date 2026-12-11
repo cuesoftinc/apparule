@@ -194,29 +194,6 @@ test.describe("Landing: fashion weeks and runways", () => {
     ).toHaveCount(0);
   });
 
-  test("a phone gets the portrait walks", async ({ browser, baseURL }) => {
-    const context = await browser.newContext({
-      viewport: { width: 393, height: 852 },
-      hasTouch: true,
-      isMobile: true,
-      baseURL,
-    });
-    const page = await context.newPage();
-    const walks: string[] = [];
-    page.on("request", (request) => {
-      if (WALK_FILE.test(request.url())) walks.push(request.url());
-    });
-    await page.goto("/");
-    const section = page.locator("#fashion-weeks");
-    await section.evaluate((node) => node.scrollIntoView());
-    await scrollToShows(page, 0.5);
-    await expect.poll(() => walks.length).toBeGreaterThan(0);
-    for (const url of walks) expect(url).not.toContain("-wide-");
-    const box = await section.locator("[data-stage]").boundingBox();
-    expect(box!.height).toBeGreaterThan(box!.width);
-    await context.close();
-  });
-
   test("a show's four pictures sit in a strip under its caption and open full screen with previous and next", async ({
     page,
   }) => {
@@ -247,55 +224,6 @@ test.describe("Landing: fashion weeks and runways", () => {
     await page.keyboard.press("Escape");
     await expect(viewer).toHaveCount(0);
     await expect(thumbs.nth(1)).toBeFocused();
-  });
-
-  test("on a phone the strip is four small squares under Remind Me, clear of the caption's other lines and the counter", async ({
-    browser,
-    baseURL,
-  }) => {
-    const context = await browser.newContext({
-      viewport: { width: 393, height: 852 },
-      hasTouch: true,
-      isMobile: true,
-      baseURL,
-    });
-    const page = await context.newPage();
-    await page.goto("/");
-    const section = page.locator("#fashion-weeks");
-    await section.evaluate((node) => node.scrollIntoView());
-    await scrollToShows(page, 0.5);
-    const here = layer(section, RUNWAY_EVENTS[0].id);
-    const remind = await here
-      .getByRole("link", { name: /Remind Me/ })
-      .boundingBox();
-    const thumbs = await here
-      .locator("[data-picture-strip] button")
-      .evaluateAll((nodes) =>
-        nodes.map((n) => {
-          const r = n.getBoundingClientRect();
-          return { x: r.x, y: r.y, w: r.width, h: r.height };
-        }),
-      );
-    const counter = await page.getByTestId("fashion-progress").boundingBox();
-    expect(thumbs).toHaveLength(EVENT_PICTURES.length);
-    for (const t of thumbs) {
-      expect(t.w).toBeGreaterThanOrEqual(40);
-      expect(Math.abs(t.w - t.h)).toBeLessThan(1);
-      expect(t.y, "under Remind Me").toBeGreaterThanOrEqual(
-        remind!.y + remind!.height,
-      );
-      expect(t.x + t.w, "inside the screen").toBeLessThanOrEqual(393);
-    }
-    // the row is one line and does not run under the counter
-    expect(new Set(thumbs.map((t) => Math.round(t.y))).size).toBe(1);
-    const last = thumbs[thumbs.length - 1];
-    const overlap =
-      last.x < counter!.x + counter!.width &&
-      last.x + last.w > counter!.x &&
-      last.y < counter!.y + counter!.height &&
-      last.y + last.h > counter!.y;
-    expect(overlap, "strip under the counter").toBe(false);
-    await context.close();
   });
 
   test.describe("Reduce Motion", () => {

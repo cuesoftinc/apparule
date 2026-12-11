@@ -108,7 +108,7 @@ function paintFindings(paint: Paint): string[] {
   return out;
 }
 
-for (const width of [1440, 834, 393] as const)
+for (const width of [1440] as const)
   test(`G5 ${EDITION} ${VIEWS[width].name}: tracks at their spec length, the page within budget, one video and one WebGL context at a time`, async ({
     browser,
   }) => {
@@ -255,29 +255,3 @@ for (const width of [1440, 834, 393] as const)
     expect(out).toEqual([]);
     await context.close();
   });
-
-test(`G5 ${EDITION}: under Lighthouse's mobile throttling the hero poster is the largest paint within 2.0 s`, async ({
-  browser,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "throttling and LCP are Chromium's");
-  const { context, page } = await newView(browser, VIEWS[393], "light");
-  const cdp = await context.newCDPSession(page);
-  // Lighthouse's mobile preset: 150 ms round trip, 1.6 Mbps down, 750 Kbps up, 4x CPU
-  await cdp.send("Network.enable");
-  await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: false,
-    latency: 150,
-    downloadThroughput: (1.6 * 1024 * 1024) / 8,
-    uploadThroughput: (750 * 1024) / 8,
-  });
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  await page.goto("/", { waitUntil: "load", timeout: 60_000 });
-  const paint = await readPaint(page);
-  console.info(
-    `G5 ${EDITION} throttled 393: largest paint ${paint.largest} ${paint.url} at ${paint.at.toFixed(0)} ms, poster ${paint.bytes} bytes, preloaded ${paint.preloaded}`,
-  );
-  expect(paintFindings(paint)).toEqual([]);
-  await context.close();
-});

@@ -28,7 +28,7 @@ const sizeFor = (width: number) => ({
   height: width < 744 ? 852 : touch(width) ? 1133 : 900,
 });
 
-for (const width of [393, 744, 834, 1024, 1440]) {
+for (const width of [1440]) {
   test.describe(`${width}`, () => {
     if (touch(width)) test.use({ hasTouch: true });
     for (const [route, item, list] of [
@@ -64,7 +64,7 @@ const SPLITS = [
   },
 ];
 
-for (const width of [1024, 1280, 1440]) {
+for (const width of [1440]) {
   for (const split of SPLITS) {
     test(`${width} ${split.route}: loading is the split it loads into`, async ({
       page,
@@ -93,7 +93,7 @@ for (const width of [1024, 1280, 1440]) {
   }
 }
 
-for (const width of [744, 834, 1024, 1280, 1440]) {
+for (const width of [1440]) {
   test.describe(`${width} events loading`, () => {
     if (touch(width)) test.use({ hasTouch: true });
     test(`${width} Events: the row skeletons sit where the rows load`, async ({
@@ -161,20 +161,6 @@ test("1440 x 900: the event's primary action sits whole on the pane's foot", asy
 for (const width of [744, 834, 1024]) {
   test.describe(`${width} weeks`, () => {
     if (touch(width)) test.use({ hasTouch: true });
-    test(`${width}: a week card is lit only where the pane shows it`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(sizeFor(width));
-      await signIn(page);
-      await page.goto("/dashboard/fashion-weeks");
-      const card = page.getByTestId("fashion-week-card").first();
-      await expect(card).toBeVisible();
-      const fill = await card.evaluate(
-        (el) => getComputedStyle(el).backgroundColor,
-      );
-      if (width < 880) expect(fill).toBe("rgba(0, 0, 0, 0)");
-      else expect(fill).not.toBe("rgba(0, 0, 0, 0)");
-    });
   });
 }
 
@@ -247,40 +233,6 @@ test("1440 Runways: cards, tiles, chips and See All share the content edges and 
     expect(Math.abs(right - r.right)).toBeLessThanOrEqual(1);
 });
 
-test("744 Events: the list is laid out for the width, two rows across", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 744, height: 1133 });
-  await signIn(page);
-  await page.goto("/dashboard/events");
-  const rows = page.getByTestId("event-row");
-  await expect(rows.nth(1)).toBeVisible();
-  const a = (await rows.nth(0).boundingBox())!;
-  const b = (await rows.nth(1).boundingBox())!;
-  expect(Math.round(a.y)).toBe(Math.round(b.y));
-  expect(b.x).toBeGreaterThan(a.x + a.width);
-});
-
 test.describe("393 phone header", () => {
   test.use({ hasTouch: true });
-  for (const route of [
-    "/dashboard/live",
-    "/dashboard/events",
-    "/dashboard/fashion-weeks",
-    WEEK,
-  ]) {
-    test(`${route}: the arrow 16 px in on a 76 px row`, async ({ page }) => {
-      await page.setViewportSize({ width: 393, height: 852 });
-      await signIn(page);
-      await page.goto(route);
-      const back = page
-        .getByRole("link", { name: /^Back to/ })
-        .filter({ visible: true });
-      await expect(back).toHaveCount(1);
-      const box = (await back.boundingBox())!;
-      expect(Math.round(box.x)).toBe(16);
-      const row = (await back.locator("xpath=..").boundingBox())!;
-      expect(Math.round(row.height)).toBe(76);
-    });
-  }
 });

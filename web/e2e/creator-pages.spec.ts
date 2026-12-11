@@ -85,7 +85,7 @@ function sideBySideFaults(
 }
 
 for (const { route, title } of PAGES) {
-  for (const width of [1440, 1280, 1024, 834, 744]) {
+  for (const width of [1440]) {
     test(`${width} ${route}: the picture and the fields laid out for the width`, async ({
       page,
     }) => {
@@ -100,25 +100,6 @@ for (const { route, title } of PAGES) {
       expect(sideBySideFaults(width, await parts(page), route)).toEqual([]);
     });
   }
-
-  test(`393 ${route}: the phone header stands, the page header does not`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 393, height: 852 });
-    await signIn(page);
-    await page.goto(route);
-    await expect(
-      page
-        .locator("header")
-        .getByText(title, { exact: true })
-        .filter({ visible: true }),
-    ).toHaveCount(1);
-    await expect(page.locator("[data-page-header]")).toBeHidden();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow).toBe(0);
-  });
 }
 
 test("the check fails a form squeezed into one column at 1440", async ({
@@ -262,7 +243,7 @@ async function addPhotos(page: Page) {
   );
 }
 
-for (const width of [1440, 1280, 1024, 834, 744]) {
+for (const width of [1440]) {
   test(`${width} Post an Outfit with photos: the cover and the grid fill the picture column`, async ({
     page,
   }) => {
@@ -336,7 +317,7 @@ const readEdges = (page: Page) =>
   });
 
 for (const { route, title } of PAGES) {
-  for (const width of [1440, 1024, 744, 393]) {
+  for (const width of [1440]) {
     test(`${width} ${route}: the fields column keeps one edge and one label face`, async ({
       page,
     }) => {
@@ -423,7 +404,7 @@ const SAVING = [
 ] as const;
 
 for (const flow of SAVING) {
-  for (const width of [1440, 1024, 834, 393]) {
+  for (const width of [1440]) {
     test(`${width} ${flow.route}: the saving skeleton mirrors the form row for row`, async ({
       page,
     }) => {

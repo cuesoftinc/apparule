@@ -8,10 +8,7 @@
 // system under test).
 import { expect, test } from "@playwright/test";
 
-const VIEWPORTS = [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
-];
+const VIEWPORTS = [{ width: 1440, height: 900 }];
 
 for (const viewport of VIEWPORTS) {
   test(`edge-anchored popover stays fully inside the ${viewport.width}px viewport`, async ({

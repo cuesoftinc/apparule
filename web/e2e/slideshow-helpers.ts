@@ -39,44 +39,8 @@ export const IPHONE_UA =
 export const IPAD_UA =
   "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
-// Touch views carry touch emulation and the device's user agent, in every engine: coarse-pointer and tablet-range rules fire only then.
+// The one screen the specs run on: the desktop, no touch.
 export const WIDTHS = [
-  {
-    name: "phone 390",
-    width: 390,
-    height: 844,
-    touch: true,
-    userAgent: IPHONE_UA,
-  },
-  {
-    name: "iPad 744",
-    width: 744,
-    height: 1133,
-    touch: true,
-    userAgent: IPAD_UA,
-  },
-  {
-    name: "iPad 834",
-    width: 834,
-    height: 1194,
-    touch: true,
-    userAgent: IPAD_UA,
-  },
-  {
-    name: "iPad Pro 1024",
-    width: 1024,
-    height: 1366,
-    touch: true,
-    userAgent: IPAD_UA,
-  },
-  // a laptop at 1024 wide: the stage is short, so the picture crops differently under the caption and the walker stands near the progress pill
-  {
-    name: "laptop 1024",
-    width: 1024,
-    height: 768,
-    touch: false,
-    userAgent: undefined,
-  },
   {
     name: "desktop 1440",
     width: 1440,

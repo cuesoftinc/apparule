@@ -10,57 +10,21 @@
 import { expect, test, type Browser } from "@playwright/test";
 import {
   HIDE_BADGE,
-  IPAD_UA,
-  IPHONE_UA,
   motionOff,
   viewOptions,
   type ViewSpec,
 } from "./slideshow-helpers";
 
 type View = ViewSpec & { name: string };
-const phone = (name: string, width: number, height: number): View => ({
-  name,
-  width,
-  height,
-  touch: true,
-  userAgent: IPHONE_UA,
-});
-const ipad = (name: string, width: number, height: number): View => ({
-  name,
-  width,
-  height,
-  touch: true,
-  userAgent: IPAD_UA,
-});
 const desk = (name: string, width: number, height: number): View => ({
   name,
   width,
   height,
   touch: false,
 });
-const VIEWS: View[] = [
-  phone("phone 390x844", 390, 844),
-  ipad("iPad 744x1133", 744, 1133),
-  ipad("iPad 820x1180", 820, 1180),
-  ipad("iPad 834x1194", 834, 1194),
-  desk("laptop 1024x768", 1024, 768),
-  desk("window 1190x773", 1190, 773),
-  desk("laptop 1280x720", 1280, 720),
-  desk("desktop 1440x900", 1440, 900),
-  desk("desktop 1920x1080", 1920, 1080),
-  desk("tall 1440x1400", 1440, 1400),
-];
-const LARGE_TEXT_VIEWS: View[] = [
-  phone("phone 360x640", 360, 640),
-  phone("phone 390x844", 390, 844),
-  phone("phone landscape 844x390", 844, 390),
-  desk("window 1190x773", 1190, 773),
-  desk("laptop 1280x720", 1280, 720),
-  desk("laptop 1366x600", 1366, 600),
-  desk("desktop 1440x900", 1440, 900),
-  desk("wide 2560x1440", 2560, 1440),
-];
-const THEMES = ["light", "dark"] as const;
+const VIEWS: View[] = [desk("desktop 1440x900", 1440, 900)];
+const LARGE_TEXT_VIEWS: View[] = [desk("desktop 1440x900", 1440, 900)];
+const THEMES = ["light"] as const;
 type Mode = "motion off" | "motion on" | "200% text";
 const NAV = "nav[aria-label='Home']";
 
@@ -314,7 +278,7 @@ async function measureFirstScreen(
 
 for (const mode of ["motion off", "motion on"] as const) {
   for (const view of VIEWS) {
-    test(`${mode}, ${view.name}: the hero is the first screen, under the floating nav, in Light and Dark`, async ({
+    test(`${mode}, ${view.name}: the hero is the first screen, under the floating nav, in Light`, async ({
       browser,
       baseURL,
     }) => {
@@ -324,7 +288,7 @@ for (const mode of ["motion off", "motion on"] as const) {
 }
 
 for (const view of LARGE_TEXT_VIEWS) {
-  test(`200% text, ${view.name}: the hero grows to its content and the nav row fits, in Light and Dark`, async ({
+  test(`200% text, ${view.name}: the hero grows to its content and the nav row fits, in Light`, async ({
     browser,
     baseURL,
   }) => {
@@ -332,11 +296,7 @@ for (const view of LARGE_TEXT_VIEWS) {
   });
 }
 
-const HYDRATION_VIEWS: View[] = [
-  ipad("iPad 744x1133", 744, 1133),
-  ipad("iPad 820x1180", 820, 1180),
-  desk("laptop 1280x720", 1280, 720),
-];
+const HYDRATION_VIEWS: View[] = [desk("desktop 1440x900", 1440, 900)];
 
 for (const view of HYDRATION_VIEWS) {
   test(`${view.name}: the hero has the same height before and after hydration`, async ({

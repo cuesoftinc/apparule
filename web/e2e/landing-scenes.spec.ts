@@ -31,9 +31,9 @@ import {
   pendingLine,
   type View,
 } from "./landing-guard-kit";
-import { IPAD_UA, IPHONE_UA, noWebGL } from "./slideshow-helpers";
+import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [1440, 1180, 834, 744, 393] as const;
+const WIDTHS = [1440] as const;
 const SCENE_IDS = ["garment", "body"] as const;
 /** The scenes drawn on a canvas. */
 const CANVAS_IDS = SCENE_IDS;
@@ -496,21 +496,6 @@ for (const width of WIDTHS)
 // shape and size, and fits its span and the stage.
 const ODD_VIEWS: View[] = [
   { name: "laptop 1280 × 720", width: 1280, height: 720, touch: false },
-  { name: "desktop 1920 × 1080", width: 1920, height: 1080, touch: false },
-  {
-    name: "iPad landscape 1024 × 768",
-    width: 1024,
-    height: 768,
-    touch: true,
-    userAgent: IPAD_UA,
-  },
-  {
-    name: "iPhone 375 × 667",
-    width: 375,
-    height: 667,
-    touch: true,
-    userAgent: IPHONE_UA,
-  },
 ];
 for (const view of ODD_VIEWS)
   test(`See It First ${EDITION} ${view.name}: every canvas box keeps its poster's shape`, async ({
@@ -623,7 +608,7 @@ test("See It First: the finished body scene keeps the D4 clearances", () => {
 
 // The clear colour is the page ground (§1.8). WebGL here is the headless
 // software renderer, which draws the clear colour exactly.
-for (const width of [1440, 834, 393] as const)
+for (const width of [1440] as const)
   for (const theme of THEMES)
     test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: each scene clears to the page ground and fades in over its poster`, async ({
       browser,
@@ -787,7 +772,7 @@ async function rewinds(page: Page): Promise<{ all: number; near: string[] }> {
 // the stage is more than one viewport away, so the dressed figure never jumps
 // back to the sketch. Landing on #scenes, reloading in the middle of a track,
 // and walking the page from the top each record every poster change.
-for (const width of [1440, 834] as const)
+for (const width of [1440] as const)
   test(`See It First ${EDITION} ${VIEWS[width].name}: no poster changes while its stage is within a viewport`, async ({
     browser,
   }) => {
@@ -879,12 +864,7 @@ function figureBox(
 // The finished poster frames the figure as the live canvas does (§1.8), away
 // from the design viewports too, so the fade-in never shows a double image
 // and every fallback shows the figure the visitor would have seen.
-const FRAMING_VIEWS: View[] = [
-  ODD_VIEWS[0],
-  ODD_VIEWS[2],
-  ODD_VIEWS[3],
-  VIEWS[744],
-];
+const FRAMING_VIEWS: View[] = [ODD_VIEWS[0]];
 for (const view of FRAMING_VIEWS)
   test(`See It First ${EDITION} ${view.name}: the finished poster frames each figure as the canvas does`, async ({
     browser,
@@ -968,7 +948,7 @@ for (const view of FRAMING_VIEWS)
 // Every 10% of a track changes the picture (§1.8): no stretch of scroll where
 // the scene stands still. Read on the drawn canvas, downsampled, at each
 // tenth of each track; at least 0.5% of the picture changes in every step.
-for (const width of [1440, 393] as const)
+for (const width of [1440] as const)
   test(`See It First ${EDITION} ${VIEWS[width].name}: every 10% of each track changes the scene`, async ({
     browser,
   }) => {

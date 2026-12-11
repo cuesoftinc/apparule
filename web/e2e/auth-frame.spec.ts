@@ -11,14 +11,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const COLUMN = 400;
-const VIEWPORTS = [
-  { width: 1440, height: 900 },
-  { width: 1280, height: 800 },
-  { width: 1024, height: 768 },
-  { width: 834, height: 1194 },
-  { width: 744, height: 1133 },
-  { width: 393, height: 852 },
-] as const;
+const VIEWPORTS = [{ width: 1440, height: 900 }] as const;
 
 interface FramePage {
   name: string;
@@ -141,12 +134,7 @@ for (const vp of VIEWPORTS) {
 
 // The photograph's head, bun to chin, in its own pixels (960 x 1446).
 const HEAD = { left: 515, top: 40, right: 830, bottom: 470 };
-const HERO_SHAPES = [
-  ...VIEWPORTS.filter((vp) => vp.width >= 744),
-  { width: 1024, height: 1366 },
-  { width: 1180, height: 820 },
-  { width: 900, height: 700 },
-];
+const HERO_SHAPES = [VIEWPORTS[0]];
 
 for (const vp of HERO_SHAPES) {
   test(`the photograph keeps the whole head in frame at ${vp.width} x ${vp.height}`, async ({

@@ -1,4 +1,4 @@
-# CI — build & test on every push to main and manual run; a PR runs only the jobs whose inputs it changes. Required check: "CI done".
+# CI — build & test on every push to main and manual run (the web browser suites only when their inputs changed); a PR runs only the jobs whose inputs it changes. Required check: "CI done".
 name: build-and-test
 
 on:
@@ -38,12 +38,20 @@ jobs:
       mobile: ${{ steps.scope.outputs.mobile }}
       terraform: ${{ steps.scope.outputs.terraform }}
     steps:
+      # A push to main compares with the commit before it, which needs the repository; a pull request reads the file list from the API.
+      - name: Checkout
+        if: github.event_name == 'push'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
       # Each filter lists the job's own folder, what its tests and scripts read outside it, and this workflow.
       - name: Detect changes
         id: filter
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: dorny/paths-filter@v4
         with:
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}
           filters: |
             workflow: &workflow
               - '.github/workflows/build-and-test.yml'
@@ -118,7 +126,7 @@ jobs:
               - *workflow
               - 'deploy/terraform/**'
 
-      # A push to main and a manual run leave the filter out and run every job.
+      # A manual run runs every job. A push to main runs every job but the web browser suites, which run when web_e2e changed (a server-only hotfix skips them).
       # A pull request whose file count is 3000 or more, or unreadable, may have a truncated file list: every output is true.
       - name: Resolve what runs
         id: scope
@@ -135,7 +143,7 @@ jobs:
             all=true
           fi
           for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform; do
-            if [ "$all" = true ]; then
+            if [ "$all" = true ] && ! { [ "$EVENT" = push ] && [ "$name" = web_e2e ]; }; then
               value=true
             else
               value=$(echo "$FILTER" | jq -r --arg name "$name" '.[$name] // "true"')

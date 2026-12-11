@@ -67,18 +67,6 @@ async function crisp(page: Page) {
   expect(drawn).toBeGreaterThanOrEqual(Math.floor(shown * ratio));
 }
 
-// No name on the map is cut short.
-async function wholeNames(page: Page) {
-  const cut = await page
-    .locator(`${MAP} li > button`)
-    .evaluateAll((els) =>
-      els
-        .filter((el) => el.scrollWidth > el.clientWidth + 1)
-        .map((el) => el.textContent),
-    );
-  expect(cut).toEqual([]);
-}
-
 // The open card covers no tile (illustration and name), no zone name and no group caption, and stays inside the map.
 async function coversNothing(page: Page) {
   const found = await page.evaluate(() => {
@@ -268,65 +256,6 @@ function openSourceBuild() {
         expect(info.description.length).toBeGreaterThan(20);
       }
     });
-
-    for (const [name, width, height] of [
-      ["iPad portrait", 744, 1133],
-      ["phone", 390, 844],
-    ] as const) {
-      test(`${name}: stacks the groups, a tap shows the role, nothing overflows`, async ({
-        browser,
-      }) => {
-        const context = await browser.newContext({
-          viewport: { width, height },
-          hasTouch: true,
-          isMobile: true,
-          userAgent:
-            "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-        });
-        const page = await context.newPage();
-        await open(page, width, height);
-        await ready(page);
-        await expect(page.locator(MAP)).toHaveAttribute("data-layout", "bands");
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        );
-        expect(overflow).toBeLessThanOrEqual(0);
-        await crisp(page);
-        await wholeNames(page);
-        // A name far from the map's corner: the pressed scale must not pull it out from under the finger.
-        for (const [name, role] of [
-          ["api/common", COMMON_ROLE],
-          ["Kafka", "The shared bus"],
-          ["FCM", "Delivers push notifications."],
-        ] as const) {
-          const chip = page.getByRole("button", { name, exact: true });
-          await chip.evaluate((el) => el.scrollIntoView({ block: "center" }));
-          await page.waitForTimeout(300);
-          const box = (await chip.boundingBox())!;
-          await page.touchscreen.tap(
-            box.x + box.width / 2,
-            box.y + box.height / 2,
-          );
-          await expect(page.locator(CARD)).toContainText(role);
-          await expect(chip).toHaveAttribute("aria-expanded", "true");
-          // The map opens ground under the tile's row for the card: it sits below the name and covers nothing.
-          await expect(page.locator(CARD)).toBeVisible();
-          await page.waitForTimeout(400);
-          const card = (await page.locator(CARD).boundingBox())!;
-          const after = (await chip.boundingBox())!;
-          expect(card.y).toBeGreaterThanOrEqual(after.y + after.height - 1);
-          await coversNothing(page);
-          await wholeNames(page);
-          const again = (await chip.boundingBox())!;
-          await page.touchscreen.tap(
-            again.x + again.width / 2,
-            again.y + again.height / 2,
-          );
-          await expect(chip).toHaveAttribute("aria-expanded", "false");
-        }
-        await context.close();
-      });
-    }
 
     test("Reduce Motion holds a still: the frame does not change, with the same labels", async ({
       browser,

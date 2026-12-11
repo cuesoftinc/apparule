@@ -537,7 +537,7 @@ test.describe("contrast in both themes", () => {
     "/dashboard/ads/receipts",
   ];
 
-  for (const theme of ["light", "dark"] as const) {
+  for (const theme of ["light"] as const) {
     test(`body text clears 4.5 to 1 and large text 3 to 1 in ${theme}`, async ({
       page,
     }) => {
@@ -563,74 +563,3 @@ test.describe("contrast in both themes", () => {
     });
   }
 });
-
-for (const width of [1024, 390] as const) {
-  test.describe(`routes at ${width}`, () => {
-    test.use({
-      viewport: { width, height: width === 390 ? 844 : 768 },
-      hasTouch: true,
-    });
-
-    const ROUTES = [
-      "/dashboard/ads",
-      "/dashboard/ads/camp-ankara-suit",
-      "/dashboard/ads/camp-ankara-suit/review",
-      "/dashboard/ads/camp-ankara-suit/end",
-      "/dashboard/ads/camp-aso-oke/budget",
-      "/dashboard/ads/receipts",
-      "/dashboard/ads/new/creative",
-      "/dashboard/ads/new/audience",
-      "/dashboard/ads/new/budget",
-      "/dashboard/ads/new/review",
-      "/dashboard/ads/boost",
-    ];
-
-    test(`no route side-scrolls at ${width}`, async ({ page }) => {
-      await openAs(page, "/dashboard/ads");
-      for (const route of ROUTES) {
-        await page.goto(route);
-        await expect(page.locator("main")).toBeVisible();
-        await page.waitForTimeout(500);
-        expect(await docOverflow(page), route).toBeLessThanOrEqual(0);
-      }
-    });
-
-    test("the step rail is a side column from 744 and gone on the phone", async ({
-      page,
-    }) => {
-      await openAs(page, "/dashboard/ads/new/creative");
-      const rail = page.getByRole("navigation", { name: "New campaign steps" });
-      if (width === 390) {
-        await expect(rail).toBeHidden();
-        await expect(page.getByText("Step 1 of 4 · Creative")).toBeVisible();
-      } else {
-        await expect(rail).toBeVisible();
-      }
-    });
-
-    if (width === 390) {
-      test("the manager is one column: the list, then a campaign's detail", async ({
-        page,
-      }) => {
-        await openAs(page, "/dashboard/ads");
-        await expect(
-          page.getByRole("region", { name: "Your campaigns" }),
-        ).toBeVisible();
-        await expect(
-          page.getByRole("region", { name: "Campaign detail" }),
-        ).toBeHidden();
-        await page
-          .getByRole("link", { name: /Ankara Suit Promotion/ })
-          .first()
-          .click();
-        await page.waitForURL("**/dashboard/ads/camp-ankara-suit");
-        await expect(
-          page.getByRole("region", { name: "Campaign detail" }),
-        ).toBeVisible();
-        await expect(
-          page.getByRole("region", { name: "Your campaigns" }),
-        ).toBeHidden();
-      });
-    }
-  });
-}

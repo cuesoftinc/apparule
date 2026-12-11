@@ -221,13 +221,14 @@ function CardPhoto({
  * (the price over Fits You, or the followers over Follow), with one padding
  * all round. The card's own width sets the rest (a container query): from
  * 175 the caption is one line, under it its two parts take a line each;
- * under 162 the padding is 8, not 12; under 153 a title may take two lines
- * and every title keeps room for two. Nothing is cut short.
+ * under 162 the padding is 8, not 12; under 170 a title may take two lines
+ * and every title keeps room for two (the longest title, 146 wide, needs a
+ * card 170 wide at padding 12). Nothing is cut short.
  */
 const CARD_BODY = "flex w-full flex-col items-start gap-1 p-3 @max-[162px]:p-2";
 
 const CARD_TITLE =
-  "w-full truncate @max-[153px]:min-h-10 @max-[153px]:whitespace-normal @max-[153px]:text-balance";
+  "w-full truncate @max-[169px]:min-h-10 @max-[169px]:whitespace-normal @max-[169px]:text-balance";
 
 /** The caption: its two parts on one line, or on a line each where the card is narrow. */
 function CardCaption({ parts }: { parts: readonly [string, string] }) {

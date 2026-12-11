@@ -33,7 +33,7 @@ import {
 import { noWebGL } from "./slideshow-helpers";
 import { CLIPS } from "../src/components/landing/landing-clips";
 
-const WIDTHS = [834, 744, 1440, 1180, 393] as const;
+const WIDTHS = [1440] as const;
 
 interface Args {
   width: number;

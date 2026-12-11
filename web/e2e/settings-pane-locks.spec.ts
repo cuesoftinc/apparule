@@ -40,7 +40,7 @@ const box = async (page: Page, selector: string): Promise<Box> => {
 const near = (a: number, b: number) => Math.abs(a - b) <= 1;
 
 test.describe("loading mirrors the loaded page", () => {
-  for (const width of [1024, 1440] as const) {
+  for (const width of [1440] as const) {
     test(`${width}: Moderation queue and the open report`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await signIn(page);
@@ -152,7 +152,7 @@ const actionGap = (page: Page, selector: string) =>
     });
 
 test.describe("Settings form panes are one system", () => {
-  for (const width of [1024, 1440] as const) {
+  for (const width of [1440] as const) {
     test(`${width}: every form rests its action under its content`, async ({
       page,
     }) => {

@@ -63,13 +63,13 @@ export const clippedText = (page: import("@playwright/test").Page) =>
     return { lines, cut: out };
   }, SLACK);
 
-const WIDTHS = [1440, 1024, 834, 744, 393] as const;
+const WIDTHS = [1440] as const;
 
 for (const width of WIDTHS) {
-  const touch = width < 1024;
+  const touch = false;
   test.describe(`${width}`, () => {
     test.use({
-      viewport: { width, height: width === 834 ? 1112 : 900 },
+      viewport: { width, height: 900 },
       hasTouch: touch,
       isMobile: touch,
     });

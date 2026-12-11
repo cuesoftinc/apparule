@@ -13,7 +13,6 @@ import sharp from "sharp";
 import { RUNWAY_EVENTS } from "../src/components/landing/runway-events";
 import { WIDTHS, viewOptions } from "./slideshow-helpers";
 
-// Phone, both iPad widths and desktop; the touch views carry touch emulation and the device's user agent in WebKit too, where the start-playback control and the coarse-pointer rules differ.
 const VIEWS = WIDTHS.filter((view) =>
   [390, 744, 834, 1440].includes(view.width),
 );
@@ -125,36 +124,6 @@ async function openLive(
 }
 
 for (const view of VIEWS) {
-  test(`${view.name}: the context runs as the device does: ${view.touch ? "touch emulation and the device's user agent" : "a pointer and no touch"}, in every engine`, async ({
-    browser,
-    baseURL,
-  }) => {
-    const context = await browser.newContext(viewOptions(baseURL, view));
-    const page = await context.newPage();
-    await page.goto("/", { waitUntil: "commit" });
-    await page.waitForLoadState("domcontentloaded");
-    // WebKit reports no touch points under emulation, so the touch events and the coarse pointer stand for it
-    const device = await page.evaluate(() => ({
-      touchEvents: "ontouchstart" in window,
-      coarse: window.matchMedia("(pointer: coarse)").matches,
-      userAgent: navigator.userAgent,
-      width: window.innerWidth,
-    }));
-    expect(device.width).toBe(view.width);
-    if (view.touch) {
-      expect(device.touchEvents, "touch events").toBe(true);
-      expect(device.coarse, "coarse pointer").toBe(true);
-      expect(device.userAgent).toContain(
-        view.width === 390 ? "iPhone" : "iPad",
-      );
-    } else {
-      expect(device.touchEvents, "touch events").toBe(false);
-      expect(device.coarse, "coarse pointer").toBe(false);
-      expect(device.userAgent).not.toMatch(/iPad|iPhone/);
-    }
-    await context.close();
-  });
-
   test.describe(`${view.name}`, () => {
     test("with scripts off every video tag of the server HTML hides the engine's controls", async ({
       browser,

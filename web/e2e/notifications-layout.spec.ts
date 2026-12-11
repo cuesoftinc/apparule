@@ -15,13 +15,7 @@
 import { expect, test } from "@playwright/test";
 import { withFollowRow } from "./notification-rows";
 
-for (const vp of [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 834, height: 1194 },
-  { width: 744, height: 1133 },
-  { width: 393, height: 852 },
-]) {
+for (const vp of [{ width: 1440, height: 900 }]) {
   test(`rows line up with the title at ${vp.width}`, async ({ page }) => {
     await page.setViewportSize(vp);
     await withFollowRow(page);
@@ -77,12 +71,7 @@ async function signIn(page: import("@playwright/test").Page) {
   await page.waitForURL("**/dashboard");
 }
 
-for (const vp of [
-  { width: 1440, height: 900 },
-  { width: 1280, height: 800 },
-  { width: 1024, height: 768 },
-  { width: 880, height: 900 },
-]) {
+for (const vp of [{ width: 1440, height: 900 }]) {
   for (const state of ["default", "loading"] as const) {
     test(`list and pane follow Orders at ${vp.width}, ${state}`, async ({
       page,

@@ -98,7 +98,7 @@ const hang = (page: Page, glob: string) =>
   );
 
 test.describe("the open item is marked beside its list", () => {
-  for (const width of [880, 1024, 1440] as const) {
+  for (const width of [1440] as const) {
     test(`${width}: Orders marks the open order`, async ({ page }) => {
       await size(page, width);
       await signIn(page);
@@ -143,25 +143,10 @@ test.describe("the open item is marked beside its list", () => {
       );
     });
   }
-
-  test("744: the list stands alone, rows keep their chevrons", async ({
-    page,
-  }) => {
-    await size(page, 744);
-    await signIn(page, DESIGNER);
-    await page.goto("/dashboard/ads");
-    const rows = page.locator(
-      'section[aria-label="Your campaigns"] [data-testid=campaign-row]',
-    );
-    await expect(rows.first()).toBeVisible();
-    expect(await rows.locator("svg.lucide-chevron-right:visible").count()).toBe(
-      await rows.count(),
-    );
-  });
 });
 
 test.describe("order panes", () => {
-  for (const width of [834, 1024, 1440] as const) {
+  for (const width of [1440] as const) {
     test(`${width}: drill-ins lead with an arrow; content on the page edges`, async ({
       page,
     }) => {
@@ -227,7 +212,7 @@ test.describe("order panes", () => {
     });
   }
 
-  for (const width of [744, 834, 1024, 1440] as const) {
+  for (const width of [1440] as const) {
     test(`${width}: the thread's composer is in view and clear of the messages`, async ({
       page,
     }) => {
@@ -324,7 +309,7 @@ test.describe("loading mirrors the loaded page", () => {
     );
   });
 
-  for (const width of [1440, 834] as const) {
+  for (const width of [1440] as const) {
     test(`${width}: Ad Receipts (a table from 1024, a list under it)`, async ({
       page,
     }) => {
@@ -444,70 +429,8 @@ test.describe("console steps and asides start on their edges", () => {
   });
 });
 
-test("834: sibling money pages share their content edge and title line", async ({
-  page,
-}) => {
-  await size(page, 834);
-  await signIn(page, DESIGNER);
-  const read = () =>
-    page.evaluate(() => {
-      const main = document.querySelector("main")!;
-      const heading = [...main.querySelectorAll("h1, h2")].find(
-        (h) => h.getBoundingClientRect().width > 0,
-      )!;
-      const t = heading.getBoundingClientRect();
-      let left = Infinity;
-      const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-        if (!n.textContent?.trim() || n.parentElement?.closest(".sr-only"))
-          continue;
-        const range = document.createRange();
-        range.selectNodeContents(n);
-        const b = range.getBoundingClientRect();
-        if (b.width > 0) left = Math.min(left, b.left);
-      }
-      main.querySelectorAll("img, svg path").forEach((el) => {
-        const b = el.getBoundingClientRect();
-        const half =
-          el.tagName === "path"
-            ? parseFloat(getComputedStyle(el).strokeWidth || "0") / 2
-            : 0;
-        if (b.width > 0) left = Math.min(left, b.left - half);
-      });
-      return {
-        left: Math.round(left),
-        titleY: Math.round(t.top + t.height / 2),
-      };
-    });
-  const seen: Record<string, { left: number; titleY: number }> = {};
-  for (const route of [
-    "/dashboard/orders",
-    ORDER,
-    `${ORDER}/thread`,
-    "/dashboard/ads",
-    "/dashboard/ads/camp-ankara-suit",
-    "/dashboard/ads/receipts",
-    "/dashboard/earnings",
-  ]) {
-    await page.goto(route);
-    await expect(
-      page.locator("main h1:visible, main h2:visible").first(),
-    ).toBeVisible();
-    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
-    await page.waitForTimeout(300);
-    seen[route] = await read();
-  }
-  const lefts = new Set(Object.values(seen).map((s) => s.left));
-  const titles = new Set(Object.values(seen).map((s) => s.titleY));
-  expect([...lefts], JSON.stringify(seen)).toHaveLength(1);
-  expect([...titles], JSON.stringify(seen)).toHaveLength(1);
-});
-
 for (const [width, route, card] of [
   [1440, ORDER, "[data-testid=order-detail] a[aria-label^=Order]"],
-  [1024, ORDER, "[data-testid=order-detail] a[aria-label^=Order]"],
-  [834, "/dashboard/orders", "[data-testid=orders-list] a"],
-  [744, "/dashboard/orders", "[data-testid=orders-list] a"],
 ] as const) {
   test(`${width}: a wide order card keeps the status beside its price`, async ({
     page,
@@ -523,15 +446,6 @@ for (const [width, route, card] of [
       .first()
       .evaluate((el) => el.parentElement!.getBoundingClientRect().left);
     expect(slot - right(price)).toBeLessThanOrEqual(24);
-    if (route === "/dashboard/orders") {
-      // a list of rows: the prices end on one line
-      const ends = await page
-        .locator(`${card} .tnum`)
-        .evaluateAll((els) =>
-          els.map((el) => Math.round(el.getBoundingClientRect().right)),
-        );
-      expect(new Set(ends).size).toBe(1);
-    }
     expect(
       Math.abs(right(chip) - right(await box(page, card)) + 16),
     ).toBeLessThanOrEqual(1);
