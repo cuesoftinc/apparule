@@ -23,6 +23,7 @@ from PIL import Image
 CATEGORIES = ("auto", "tops", "bottoms", "one-pieces")
 FASHN_URL = "https://api.fashn.ai/v1"
 FASHN_COST_USD = 0.075  # one credit per output image
+USER_AGENT = "apparule-tryon/1"
 
 
 class RenderError(RuntimeError):
@@ -92,7 +93,8 @@ class FashnProvider:
     def _download(url: str) -> bytes:
         if not url.startswith("https://"):
             raise RenderError("provider answered with a non-https picture url")
-        with urllib.request.urlopen(url, timeout=60) as r:  # noqa: S310
+        # The output host (a Cloudflare edge) refuses urllib's default agent with 403 (error 1010), which failed every render.
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=60) as r:  # noqa: S310
             return r.read(20 << 20)
 
     def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:

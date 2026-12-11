@@ -88,3 +88,25 @@ def test_body_portrait_is_a_picture_of_the_body():
     v, f = tube(15, rows=60, h=170)
     im = Image.open(io.BytesIO(render.body_portrait(v, f, (192, 288))))
     assert im.size == (192, 288) and np.asarray(im).std() > 5
+
+
+def test_the_picture_download_names_itself_so_the_provider_edge_does_not_refuse_it(monkeypatch):
+    seen = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, n=-1):
+            return b"PICTURE"
+
+    def fake_urlopen(req, timeout=None):
+        seen["agent"] = req.get_header("User-agent")
+        return Reply()
+
+    monkeypatch.setattr(render.urllib.request, "urlopen", fake_urlopen)
+    assert render.FashnProvider._download("https://media.example.com/x.png") == b"PICTURE"
+    assert seen["agent"] == render.USER_AGENT and "urllib" not in seen["agent"].lower()
