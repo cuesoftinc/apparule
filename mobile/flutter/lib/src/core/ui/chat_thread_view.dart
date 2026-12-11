@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -190,8 +191,8 @@ class _ChatThreadViewState extends State<ChatThreadView> {
         rows.add(
           Padding(
             padding: const EdgeInsets.only(
-              top: AppSpaceTokens.s8,
-              bottom: AppSpaceTokens.s4,
+              top: AppLayoutTokens.itemGap,
+              bottom: AppSpaceTokens.s8,
             ),
             child: DateDivider(label: _day(item.at)),
           ),
@@ -244,12 +245,17 @@ class _ChatThreadViewState extends State<ChatThreadView> {
           ),
         ),
       );
+      // A run of one sender stays tight; a change of sender gets room.
+      final changes = next != null && next.side != item.side;
+      if (changes || (next == null && widget.typing)) {
+        rows.add(const SizedBox(height: AppLayoutTokens.itemGap));
+      }
     }
     if (widget.typing) {
       rows.add(
         const Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16 + AppSpaceTokens.s32,
+            horizontal: AppLayoutTokens.pageMargin + AppSpaceTokens.s32,
             vertical: AppSpaceTokens.s4,
           ),
           child: Align(
@@ -280,7 +286,6 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: AppSpaceTokens.s4,
                         children: rows,
                       ),
                     ),
@@ -307,7 +312,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
       bar: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s8,
+        spacing: AppLayoutTokens.itemGap,
         children: <Widget>[
           ?widget.aboveComposer,
           AppComposer(
