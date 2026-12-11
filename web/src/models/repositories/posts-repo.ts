@@ -155,9 +155,10 @@ export const postsRepo = {
    * [caption]. It answers audience null and no tags, never an error, when the
    * model is off.
    */
-  tagSuggestions: (mediaIds: string[], caption: string) =>
+  tagSuggestions: (mediaIds: string[], caption: string, signal?: AbortSignal) =>
     apiFetch<TagSuggestion>("/v1/posts/tag-suggestions", {
       method: "POST",
+      signal,
       json: {
         media: mediaIds.map((media_id) => ({ media_id })),
         caption: caption.trim() || undefined,

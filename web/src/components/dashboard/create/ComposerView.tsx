@@ -11,7 +11,6 @@ import { Chip } from "@/components/ui/Chip";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { CircleAlert, User } from "@/components/icons";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
@@ -19,6 +18,7 @@ import { AppBar } from "@/components/ui/AppBar";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import {
   ComposerMedia,
@@ -36,13 +36,15 @@ import { TextAreaField, TextField } from "@/components/ui/FormFields";
 import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
   CAPTION_MAX,
+  DEFAULT_TURNAROUND_DAYS,
   FABRIC_MAX,
   useComposer,
 } from "@/controllers/use-composer";
 import { useCountries } from "@/controllers/use-countries";
+import { useProfileCountry } from "@/controllers/use-profile-country";
 import { currencySymbol } from "@/lib/format";
 import { tagLabel, vocabularyTags, type PostAudience } from "@/lib/post-tags";
-import { currencyOfCountry } from "@/models/entities/reference";
+import { countryOptions, currencyOfCountry } from "@/models/entities/reference";
 import {
   AppPage,
   PageBody,
@@ -142,12 +144,15 @@ export function ComposerView() {
       showToast({ kind: "error", message: N_("Couldn't tag the models") }),
   });
   const [tagging, setTagging] = useState(false);
+  const profileCountry = useProfileCountry();
   const { details, update, suggestion } = composer;
   // The words the poster can still add: the server's vocabulary, less what they have.
   const addable = vocabularyTags(suggestion.vocabulary).filter(
     (tag) => !details.styleTags.includes(tag),
   );
   const media = useRef<ComposerMediaHandle>(null);
+  // No country on the profile, so no currency: it is picked here, not in Settings.
+  const needsCountry = !currency && !(ownCountry && countries === null);
   const paid = payoutsAvailable(account);
   // A look on an account never paid takes no requests, so none is quoted.
   useEffect(() => {
@@ -297,28 +302,11 @@ export function ComposerView() {
                   </li>
                 ))}
               </ul>
-              {suggestion.loading ? (
+              {details.styleTags.length > 0 || suggestion.loading ? (
                 <ul
-                  aria-busy="true"
-                  aria-label={t("Style Tags")}
-                  data-testid="tags-loading"
-                  className="flex flex-wrap gap-2"
-                >
-                  {["w-14", "w-[72px]", "w-12", "w-16"].map((width) => (
-                    <li
-                      key={width}
-                      className="flex h-11 items-center pointer-fine:h-8"
-                    >
-                      <SkeletonBlock
-                        className={clsx("h-8 rounded-pill", width)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              ) : details.styleTags.length > 0 ? (
-                <ul
-                  className="flex flex-wrap gap-2"
+                  className="flex min-h-11 flex-wrap items-center gap-2 pointer-fine:min-h-8"
                   aria-labelledby="style-tags-title"
+                  aria-busy={suggestion.loading}
                   data-testid="chosen-tags"
                 >
                   {details.styleTags.map((tag) => (
@@ -334,6 +322,22 @@ export function ComposerView() {
                       />
                     </li>
                   ))}
+                  {suggestion.loading ? (
+                    <li
+                      data-testid="tags-loading"
+                      className="flex h-11 items-center gap-2 pointer-fine:h-8"
+                    >
+                      {["w-14", "w-[72px]"].map((width) => (
+                        <SkeletonBlock
+                          key={width}
+                          className={clsx("h-8 rounded-pill", width)}
+                        />
+                      ))}
+                      <span className="text-micro text-text-2">
+                        {t("Reading your photos…")}
+                      </span>
+                    </li>
+                  ) : null}
                 </ul>
               ) : null}
               {addable.length > 0 ? (
@@ -374,7 +378,7 @@ export function ComposerView() {
               disabled={details.quote || !currency}
               onChange={(event) => update({ price: event.target.value })}
               helper={
-                currency || (ownCountry && countries === null) ? (
+                !needsCountry ? (
                   paid ? (
                     t("Customers see this as the starting price.")
                   ) : (
@@ -382,14 +386,9 @@ export function ComposerView() {
                   )
                 ) : (
                   <span data-testid="price-needs-country">
-                    {t("Add your country in")}{" "}
-                    <Link
-                      href="/dashboard/settings/location"
-                      className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"
-                    >
-                      {t("Profile Location")}
-                    </Link>{" "}
-                    {t("to price a look in your own currency.")}
+                    {t(
+                      "Pick your country to price a look in your own currency.",
+                    )}
                     {paid
                       ? ` ${t("Until then, each request is quoted.")}`
                       : null}
@@ -397,6 +396,23 @@ export function ComposerView() {
                 )
               }
             />
+            {needsCountry ? (
+              <div className="flex flex-col gap-1">
+                <Select
+                  aria-label={t("Country")}
+                  options={countryOptions(countries, ownCountry)}
+                  value={ownCountry || undefined}
+                  placeholder={t("Select your country")}
+                  disabled={profileCountry.saving || countries === null}
+                  onValueChange={(country) => void profileCountry.save(country)}
+                />
+                {profileCountry.failed ? (
+                  <p role="alert" className="text-caption text-error">
+                    {t("Couldn't save your country. Try again.")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             {paid ? (
               <div
@@ -431,6 +447,8 @@ export function ComposerView() {
               label={t("Turnaround")}
               suffix="days"
               inputMode="numeric"
+              placeholder={String(DEFAULT_TURNAROUND_DAYS)}
+              helper={t("Left blank, a look is made in 14 days.")}
               value={details.turnaround}
               onChange={(event) =>
                 update({ turnaround: event.target.value.replace(/\D/g, "") })
@@ -452,7 +470,18 @@ export function ComposerView() {
               )}
             />
 
-            <div className="flex gap-3 pb-6 pt-1">
+            {composer.blockers.length > 0 ? (
+              <ul
+                id="publish-blockers"
+                data-testid="publish-blockers"
+                className="flex flex-col gap-1 pt-1 text-caption text-text-2"
+              >
+                {composer.blockers.map((reason) => (
+                  <li key={reason}>{t(reason)}</li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="flex gap-3 pb-6 pt-2">
               <Button
                 kind="secondary"
                 size="sm"
@@ -475,6 +504,9 @@ export function ComposerView() {
                 size="sm"
                 className="flex-1"
                 disabled={!composer.canPublish || uploading}
+                aria-describedby={
+                  composer.blockers.length > 0 ? "publish-blockers" : undefined
+                }
                 data-testid="composer-publish"
               >
                 {t("Publish")}

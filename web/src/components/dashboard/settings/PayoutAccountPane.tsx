@@ -238,7 +238,10 @@ export function PayoutAccountPane() {
           body={t("Payouts go to a bank in the country on your profile.")}
           action={{
             label: N_("Edit Location"),
-            onClick: () => router.push("/dashboard/settings/location"),
+            onClick: () =>
+              router.push(
+                "/dashboard/settings/location?next=/dashboard/designer/onboarding",
+              ),
           }}
         />
       ) : !where.banks.available ? (

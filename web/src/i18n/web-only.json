@@ -1308,20 +1308,6 @@
     "sw": "Bei ya msingi",
     "ar": "السعر الأساسي"
   },
-  "webText0178": {
-    "en": "Add your country in",
-    "fr": "Ajoutez votre pays dans",
-    "pt": "Adiciona o teu país em",
-    "sw": "Ongeza nchi yako kwenye",
-    "ar": "أضف بلدك في"
-  },
-  "webText0179": {
-    "en": "to price a look in your own currency.",
-    "fr": "pour fixer le prix d’une tenue dans votre devise.",
-    "pt": "para dar preço a um look na tua moeda.",
-    "sw": "ili kuweka bei ya vazi kwa sarafu yako.",
-    "ar": "لتسعير إطلالة بعملتك."
-  },
   "webText0180": {
     "en": "Quote on Request",
     "fr": "Devis sur demande",
@@ -2448,20 +2434,6 @@
     "pt": "Voltar às definições",
     "sw": "Rudi kwenye mipangilio",
     "ar": "العودة إلى الإعدادات"
-  },
-  "webText0341": {
-    "en": "Application sent",
-    "fr": "Candidature envoyée",
-    "pt": "Candidatura enviada",
-    "sw": "Maombi yametumwa",
-    "ar": "تم إرسال الطلب"
-  },
-  "webText0342": {
-    "en": "Tell us about your brand. We review applications in 2 business days.",
-    "fr": "Parlez-nous de votre marque. Nous examinons les candidatures sous 2 jours ouvrés.",
-    "pt": "Fala-nos da tua marca. Analisamos as candidaturas em 2 dias úteis.",
-    "sw": "Tuambie kuhusu chapa yako. Tunakagua maombi ndani ya siku 2 za kazi.",
-    "ar": "حدّثنا عن علامتك التجارية. نراجع الطلبات خلال يومي عمل."
   },
   "webText0343": {
     "en": "Couldn't send your application",
@@ -6438,13 +6410,6 @@
     "pt": "Ainda sem avaliações",
     "sw": "Bado hakuna maoni",
     "ar": "لا توجد مراجعات بعد"
-  },
-  "webText0898": {
-    "en": "We will email you in 2 business days with a decision.",
-    "fr": "Nous vous écrirons sous 2 jours ouvrés avec une décision.",
-    "pt": "Enviamos-te um e-mail em 2 dias úteis com uma decisão.",
-    "sw": "Tutakutumia barua pepe ndani ya siku 2 za kazi na uamuzi.",
-    "ar": "سنراسلك بالبريد الإلكتروني خلال يومي عمل بالقرار."
   },
   "webText0899": {
     "en": "Your designer profile is active. Add a payout account to accept requests.",
@@ -14544,5 +14509,75 @@
     "pt": "A câmara precisa de uma página segura. Abre esta página por https.",
     "sw": "Kamera inahitaji ukurasa salama. Fungua ukurasa huu kupitia https.",
     "ar": "تحتاج الكاميرا إلى صفحة آمنة. افتح هذه الصفحة عبر https."
+  },
+  "webText1680": {
+    "en": "Add at least one photo.",
+    "fr": "Ajoutez au moins une photo.",
+    "pt": "Adiciona pelo menos uma foto.",
+    "sw": "Ongeza angalau picha moja.",
+    "ar": "أضف صورة واحدة على الأقل."
+  },
+  "webText1681": {
+    "en": "Write a caption.",
+    "fr": "Rédigez une légende.",
+    "pt": "Escreve uma legenda.",
+    "sw": "Andika maelezo ya picha.",
+    "ar": "اكتب وصفًا."
+  },
+  "webText1682": {
+    "en": "Turnaround must be 1 to 365 days.",
+    "fr": "Le délai doit être de 1 à 365 jours.",
+    "pt": "O prazo deve ser de 1 a 365 dias.",
+    "sw": "Muda wa kutengeneza lazima uwe siku 1 hadi 365.",
+    "ar": "يجب أن تكون مدة التنفيذ من 1 إلى 365 يومًا."
+  },
+  "webText1683": {
+    "en": "Reading your photos…",
+    "fr": "Lecture de vos photos…",
+    "pt": "A ler as tuas fotos…",
+    "sw": "Inasoma picha zako…",
+    "ar": "جارٍ قراءة صورك…"
+  },
+  "webText1684": {
+    "en": "Pick your country to price a look in your own currency.",
+    "fr": "Choisissez votre pays pour fixer le prix d’une tenue dans votre devise.",
+    "pt": "Escolhe o teu país para dar preço a um look na tua moeda.",
+    "sw": "Chagua nchi yako ili kupanga bei ya vazi kwa sarafu yako.",
+    "ar": "اختر بلدك لتسعير الإطلالة بعملتك."
+  },
+  "webText1685": {
+    "en": "Couldn't save your country. Try again.",
+    "fr": "Impossible d’enregistrer votre pays. Réessayez.",
+    "pt": "Não foi possível guardar o teu país. Tenta novamente.",
+    "sw": "Imeshindwa kuhifadhi nchi yako. Jaribu tena.",
+    "ar": "تعذّر حفظ بلدك. حاول مرة أخرى."
+  },
+  "webText1686": {
+    "en": "Left blank, a look is made in 14 days.",
+    "fr": "Si vide, la tenue est réalisée en 14 jours.",
+    "pt": "Se ficar em branco, o look é feito em 14 dias.",
+    "sw": "Ukiacha wazi, vazi hutengenezwa kwa siku 14.",
+    "ar": "إذا تُرك فارغًا، تُنجز الإطلالة خلال 14 يومًا."
+  },
+  "webText1687": {
+    "en": "Welcome, designer",
+    "fr": "Bienvenue, créateur",
+    "pt": "Bem-vindo, designer",
+    "sw": "Karibu, mbunifu",
+    "ar": "مرحبًا بك أيها المصمم"
+  },
+  "webText1688": {
+    "en": "Your designer profile is active. Add a payout account to accept requests, then post your first look.",
+    "fr": "Votre profil de créateur est actif. Ajoutez un compte de paiement pour accepter des demandes, puis publiez votre première tenue.",
+    "pt": "O teu perfil de designer está ativo. Adiciona uma conta de pagamento para aceitar pedidos e depois publica o teu primeiro look.",
+    "sw": "Wasifu wako wa mbunifu umewashwa. Ongeza akaunti ya malipo ili kupokea maombi, kisha chapisha vazi lako la kwanza.",
+    "ar": "ملفك كمصمم نشط. أضف حساب دفع لقبول الطلبات، ثم انشر أول إطلالة لك."
+  },
+  "webText1689": {
+    "en": "Tell us about your brand. Your designer profile is active as soon as you submit.",
+    "fr": "Parlez-nous de votre marque. Votre profil de créateur est actif dès l’envoi.",
+    "pt": "Fala-nos da tua marca. O teu perfil de designer fica ativo assim que enviares.",
+    "sw": "Tuambie kuhusu chapa yako. Wasifu wako wa mbunifu unawashwa mara tu unapotuma.",
+    "ar": "أخبرنا عن علامتك. يصبح ملفك كمصمم نشطًا فور الإرسال."
   }
 }

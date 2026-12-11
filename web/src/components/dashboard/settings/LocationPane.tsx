@@ -10,6 +10,7 @@ import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProfileLocation } from "@/models";
+import { safeReturnPath } from "@/lib/return-path";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
@@ -61,6 +62,8 @@ export function LocationPane() {
       });
       setDraft(null);
       showToast({ kind: "success", message: N_("Location saved") });
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next && value.country) router.push(safeReturnPath(next));
     } catch {
       setSaveError(true);
     } finally {

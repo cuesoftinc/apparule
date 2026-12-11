@@ -136,15 +136,29 @@ describe("useComposer", () => {
     expect(result.current.details.styleTags).toEqual([]);
   });
 
-  it("publishes only with a photo, a caption and a turnaround", () => {
+  it("publishes with a photo and a caption, a blank turnaround is 14 days, and what blocks is named", async () => {
     const { result } = setup();
     expect(result.current.canPublish).toBe(false);
+    expect(result.current.blockers).toEqual([
+      "Add at least one photo.",
+      "Write a caption.",
+    ]);
     act(() => result.current.addFiles([imageFile("look.jpg")]));
-    expect(result.current.canPublish).toBe(false);
     act(() => result.current.update({ caption: "Gown" }));
-    expect(result.current.canPublish).toBe(false);
-    act(() => result.current.update({ turnaround: "14" }));
     expect(result.current.canPublish).toBe(true);
+    expect(result.current.blockers).toEqual([]);
+    act(() => result.current.update({ turnaround: "400" }));
+    expect(result.current.canPublish).toBe(false);
+    expect(result.current.blockers).toEqual([
+      "Turnaround must be 1 to 365 days.",
+    ]);
+    act(() => result.current.update({ turnaround: "" }));
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/m1" });
+    create.mockResolvedValue({ id: "p1" });
+    await act(async () => {
+      await result.current.publish();
+    });
+    expect(create.mock.calls[0]![0].turnaround_days).toBe(14);
   });
 
   it("Save Draft keeps the details and a reload brings them back", async () => {
@@ -350,7 +364,11 @@ describe("useComposer tag suggestions", () => {
     act(() => result.current.update({ caption: "Lace gown" }));
     expect(result.current.suggestion.loading).toBe(true);
     await waitFor(() => expect(result.current.details.audience).toBe("women"));
-    expect(tagSuggestions).toHaveBeenCalledWith(["m1"], "Lace gown");
+    expect(tagSuggestions).toHaveBeenCalledWith(
+      ["m1"],
+      "Lace gown",
+      expect.any(AbortSignal),
+    );
     expect(result.current.details.styleTags).toEqual(["gown", "wedding"]);
     expect(result.current.suggestion.loading).toBe(false);
     expect(result.current.suggestion.vocabulary.fabric).toEqual(["lace"]);
