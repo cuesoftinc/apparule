@@ -1,14 +1,35 @@
+import 'dart:ui' show Offset;
+
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 
 /// The dev bundle's stand-in views, drawn over the sample vault (C35): the
-/// chosen woman.
+/// chosen woman. The anchors say where each ring meets the body in the
+/// picture, so a leader line ends on its ring.
 const BodyRenders kSampleBodyRenders = BodyRenders(
   front: '/demo/body-render-front.jpg',
   side: '/demo/body-render-side.jpg',
   back: '/demo/body-render-back.jpg',
+  frontAnchors: BodyRingAnchors(
+    aspect: 0.6119,
+    torso: Offset(0.638, 0.2926),
+    waist: Offset(0.6253, 0.3709),
+    hips: Offset(0.6764, 0.5145),
+  ),
+  sideAnchors: BodyRingAnchors(
+    aspect: 0.7015,
+    torso: Offset(0.5484, 0.2924),
+    waist: Offset(0.5267, 0.3703),
+    hips: Offset(0.5724, 0.5153),
+  ),
+  backAnchors: BodyRingAnchors(
+    aspect: 0.7015,
+    torso: Offset(0.6185, 0.2928),
+    waist: Offset(0.6069, 0.3697),
+    hips: Offset(0.6514, 0.512),
+  ),
 );
 
 /// The stand-in views of each choice (R118): the chosen woman, and the same
@@ -20,11 +41,47 @@ const Map<BodyChoice, BodyRenders> kSampleBodyRendersByChoice =
         front: '/demo/body-render-front-men.jpg',
         side: '/demo/body-render-side-men.jpg',
         back: '/demo/body-render-back-men.jpg',
+        frontAnchors: BodyRingAnchors(
+          aspect: 0.6119,
+          torso: Offset(0.6506, 0.2771),
+          waist: Offset(0.6283, 0.373),
+          hips: Offset(0.6555, 0.4895),
+        ),
+        sideAnchors: BodyRingAnchors(
+          aspect: 0.6119,
+          torso: Offset(0.5702, 0.2758),
+          waist: Offset(0.5539, 0.3728),
+          hips: Offset(0.5792, 0.4907),
+        ),
+        backAnchors: BodyRingAnchors(
+          aspect: 0.6119,
+          torso: Offset(0.6503, 0.2772),
+          waist: Offset(0.625, 0.3725),
+          hips: Offset(0.6528, 0.4871),
+        ),
       ),
       BodyChoice.neutral: BodyRenders(
         front: '/demo/body-render-front-neutral.jpg',
         side: '/demo/body-render-side-neutral.jpg',
         back: '/demo/body-render-back-neutral.jpg',
+        frontAnchors: BodyRingAnchors(
+          aspect: 0.6119,
+          torso: Offset(0.6504, 0.2681),
+          waist: Offset(0.6232, 0.3662),
+          hips: Offset(0.6587, 0.4938),
+        ),
+        sideAnchors: BodyRingAnchors(
+          aspect: 0.6119,
+          torso: Offset(0.5657, 0.2674),
+          waist: Offset(0.542, 0.3659),
+          hips: Offset(0.5788, 0.4956),
+        ),
+        backAnchors: BodyRingAnchors(
+          aspect: 0.6119,
+          torso: Offset(0.6498, 0.2714),
+          waist: Offset(0.6203, 0.3657),
+          hips: Offset(0.6569, 0.4921),
+        ),
       ),
     };
 
