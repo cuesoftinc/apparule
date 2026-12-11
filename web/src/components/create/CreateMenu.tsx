@@ -91,7 +91,7 @@ export function CreateMenu({
         <RadixPopover.Content
           side={header ? "bottom" : "right"}
           align="start"
-          sideOffset={header ? 4 : 10}
+          sideOffset={header ? 4 : 16}
           alignOffset={header ? 4 : -8}
           collisionPadding={12}
           onCloseAutoFocus={(event) => {

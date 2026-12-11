@@ -151,13 +151,24 @@ describe("NavRail (§8.2b)", () => {
     });
 
     it("hold keeps it open without the pointer (Create menu up)", () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...original(query),
+        matches: query === "(hover: hover)",
+      })) as typeof window.matchMedia;
       const { rerender } = renderHoverRail({ hold: true });
       expect(nav()).toHaveAttribute("data-expanded", "true");
+      window.matchMedia = original;
       rerender(
         <ThemeProvider>
           <NavRail activeKey="home" hoverExpand hold={false} />
         </ThemeProvider>,
       );
+      expect(nav()).toHaveAttribute("data-expanded", "false");
+    });
+
+    it("hold never opens it on a touch screen", () => {
+      renderHoverRail({ hold: true });
       expect(nav()).toHaveAttribute("data-expanded", "false");
     });
   });

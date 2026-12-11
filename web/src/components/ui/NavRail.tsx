@@ -42,6 +42,7 @@ import {
   themeToggleLabel,
 } from "@/components/ui/ThemeToggle";
 import { useTheme } from "@/design/ThemeProvider";
+import { useMediaQuery } from "@/components/reels/use-media-query";
 import { BrandLetters, BrandMark } from "@/components/ui/BrandWordmark";
 import { HomeFilled } from "@/components/icons/HomeFilled";
 import { SUPPORT_PATH } from "@/lib/support";
@@ -156,8 +157,11 @@ export function NavRail({
   const [dismissed, setDismissed] = useState(false);
   const panelBox = useRef<DOMRect | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  // A touch screen has no pointer to leave, so the rail never opens for the menu there.
+  const hovers = useMediaQuery("(hover: hover)");
   const expanded =
-    pinned || (hoverExpand && (pointerInside || focusInside || hold));
+    pinned ||
+    (hoverExpand && (pointerInside || focusInside || (hold && hovers)));
   // Escape dismisses the open panel (WCAG 1.4.13), hovered or focused.
   const open = hoverExpand && (pointerInside || focusInside);
   useEffect(() => {
