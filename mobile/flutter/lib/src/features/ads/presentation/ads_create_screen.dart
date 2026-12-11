@@ -680,61 +680,63 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       onBack: _back,
       backLabel: context.l10n.screenBackLabel,
       actions: denied || noPosts ? const <Widget>[] : <Widget>[next],
-      body: denied
-          ? (minor
-                ? const EmptyStateBody(kind: EmptyStateKind.adsMinor)
-                : EmptyStateBody(
-                    kind: EmptyStateKind.adsDesignerOnly,
-                    onCta: () =>
-                        const DesignerOnboardingRoute().push<void>(context),
-                  ))
-          : _editFailed
-          ? AppLoadFailed(
-              message: context.l10n.copy022,
-              retryLabel: context.l10n.screenRetry,
-              onRetry: () => context.pop(),
-            )
-          : _loadingEdit
-          ? ListView(
-              physics: const NeverScrollableScrollPhysics(),
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s20,
-                  AppSpaceTokens.s12,
-                  AppSpaceTokens.s20,
-                  AppSpaceTokens.s24,
+      body: Builder(
+        builder: (context) => denied
+            ? (minor
+                  ? const EmptyStateBody(kind: EmptyStateKind.adsMinor)
+                  : EmptyStateBody(
+                      kind: EmptyStateKind.adsDesignerOnly,
+                      onCta: () =>
+                          const DesignerOnboardingRoute().push<void>(context),
+                    ))
+            : _editFailed
+            ? AppLoadFailed(
+                message: context.l10n.copy022,
+                retryLabel: context.l10n.screenRetry,
+                onRetry: () => context.pop(),
+              )
+            : _loadingEdit
+            ? ListView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s12,
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s24,
+                  ),
                 ),
-              ),
-              children: const <Widget>[
-                AppBone(height: 24, width: 200),
-                SizedBox(height: AppSpaceTokens.s16),
-                AppBone(height: 160),
-                SizedBox(height: AppSpaceTokens.s16),
-                AppBone(height: 48),
-              ],
-            )
-          : noPosts
-          ? EmptyStateBody(
-              kind: EmptyStateKind.adsNoPosts,
-              onCta: () => const ComposerRoute().push<void>(context),
-            )
-          : ListView(
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s20,
-                  0,
-                  AppSpaceTokens.s20,
-                  AppSpaceTokens.s24,
+                children: const <Widget>[
+                  AppBone(height: 24, width: 200),
+                  SizedBox(height: AppSpaceTokens.s16),
+                  AppBone(height: 160),
+                  SizedBox(height: AppSpaceTokens.s16),
+                  AppBone(height: 48),
+                ],
+              )
+            : noPosts
+            ? EmptyStateBody(
+                kind: EmptyStateKind.adsNoPosts,
+                onCta: () => const ComposerRoute().push<void>(context),
+              )
+            : ListView(
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    0,
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s24,
+                  ),
                 ),
+                children: <Widget>[
+                  indicator,
+                  const SizedBox(height: AppSpaceTokens.s16),
+                  ..._stepBody(context, posts),
+                ],
               ),
-              children: <Widget>[
-                indicator,
-                const SizedBox(height: AppSpaceTokens.s16),
-                ..._stepBody(context, posts),
-              ],
-            ),
+      ),
     );
   }
 

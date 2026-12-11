@@ -268,26 +268,28 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     }
     return LivePage(
       title: l10n.goLiveTitle,
-      body: ListView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            0,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s24,
-          ),
-        ),
-        children: <Widget>[
-          if (notice != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-              child: notice,
+      body: Builder(
+        builder: (context) => ListView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              0,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s24,
             ),
-          preview,
-          const SizedBox(height: AppSpaceTokens.s12),
-          ...fields,
-        ],
+          ),
+          children: <Widget>[
+            if (notice != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+                child: notice,
+              ),
+            preview,
+            const SizedBox(height: AppSpaceTokens.s12),
+            ...fields,
+          ],
+        ),
       ),
       actions: <Widget>[start],
     );

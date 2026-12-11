@@ -207,48 +207,50 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           const ProfileRoute().go(context);
         }
       },
-      body: switch (state) {
-        AsyncData(:final value?) => _EditForm(
-          profile: value,
-          displayName: _displayName,
-          bio: _bio,
-          city: _city,
-          state: _state,
-          countryName: country == null
-              ? null
-              : countryByCode(
-                      ref.watch(countriesProvider).value,
+      body: Builder(
+        builder: (context) => switch (state) {
+          AsyncData(:final value?) => _EditForm(
+            profile: value,
+            displayName: _displayName,
+            bio: _bio,
+            city: _city,
+            state: _state,
+            countryName: country == null
+                ? null
+                : countryByCode(
+                        ref.watch(countriesProvider).value,
+                        country,
+                      )?.name ??
                       country,
-                    )?.name ??
-                    country,
-          onCountry: () => unawaited(_pickCountry()),
-          showBio: isDesigner,
-          onHydrate: _hydrate,
-          wide: wide,
-          save: inline && save != null
-              ? youInlineActions(<Widget>[save])
-              : null,
-        ),
-        AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError() => YouLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(editProfileViewModelProvider),
-        ),
-        _ => ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s24,
-            ),
+            onCountry: () => unawaited(_pickCountry()),
+            showBio: isDesigner,
+            onHydrate: _hydrate,
+            wide: wide,
+            save: inline && save != null
+                ? youInlineActions(<Widget>[save])
+                : null,
           ),
-          children: const <Widget>[SkeletonForm()],
-        ),
-      },
+          AsyncData() => Center(child: Text(l10n.profileSignedOut)),
+          AsyncError() => YouLoadFailed(
+            message: l10n.screenLoadFailed,
+            retryLabel: l10n.screenRetry,
+            onRetry: () => ref.invalidate(editProfileViewModelProvider),
+          ),
+          _ => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s8,
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s24,
+              ),
+            ),
+            children: const <Widget>[SkeletonForm()],
+          ),
+        },
+      ),
       // An iPad window: Save directly under the fields at its designed size
       // (pinned only while the form loads); a phone pins it at the foot.
       actions: youActions(context, <Widget>[

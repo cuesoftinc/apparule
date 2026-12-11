@@ -72,67 +72,72 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
             const ProfileRoute().go(context);
           }
         },
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AppTabs(
-              first: AppTabItem.text(
-                l10n.followListFollowersTab(
-                  formatCount(followers.value?.length ?? 0),
-                ),
-              ),
-              second: AppTabItem.text(
-                l10n.followListFollowingTab(
-                  formatCount(following.value?.length ?? 0),
-                ),
-              ),
-              active: _kind == FollowListKind.followers
-                  ? AppTabsActive.first
-                  : AppTabsActive.second,
-              onSelect: (tab) => setState(
-                () => _kind = tab == AppTabsActive.first
-                    ? FollowListKind.followers
-                    : FollowListKind.following,
-              ),
-            ),
-            Expanded(
-              // Value-preserving switch (CLASS 2): the follow fan-out
-              // re-derives the whole family — the rendered rows must
-              // survive it instead of dropping to the skeleton per tap
-              // (D19).
-              child: switch (active) {
-                AsyncValue(:final value?) => _FollowList(
-                  rows: value,
-                  kind: _kind,
-                ),
-                AsyncError(:final error)
-                    when isNotFound(error) || isNoAccess(error) =>
-                  NotFoundState(
-                    kind: EmptyStateKind.profileUnavailable,
-                    onBack: () => leaveScreen(context),
-                  ),
-                AsyncError() => YouLoadFailed(
-                  message: l10n.screenLoadFailed,
-                  retryLabel: l10n.screenRetry,
-                  onRetry: () => ref.invalidate(
-                    followListProvider(username: widget.username, kind: _kind),
+        body: Builder(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              AppTabs(
+                first: AppTabItem.text(
+                  l10n.followListFollowersTab(
+                    formatCount(followers.value?.length ?? 0),
                   ),
                 ),
-                _ => ListView(
-                  padding: appScrollPadding(
-                    context,
-                    const EdgeInsets.all(AppSpaceTokens.s16),
+                second: AppTabItem.text(
+                  l10n.followListFollowingTab(
+                    formatCount(following.value?.length ?? 0),
                   ),
-                  children: const <Widget>[
-                    _RowSkeleton(),
-                    _RowSkeleton(),
-                    _RowSkeleton(),
-                    _RowSkeleton(),
-                  ],
                 ),
-              },
-            ),
-          ],
+                active: _kind == FollowListKind.followers
+                    ? AppTabsActive.first
+                    : AppTabsActive.second,
+                onSelect: (tab) => setState(
+                  () => _kind = tab == AppTabsActive.first
+                      ? FollowListKind.followers
+                      : FollowListKind.following,
+                ),
+              ),
+              Expanded(
+                // Value-preserving switch (CLASS 2): the follow fan-out
+                // re-derives the whole family — the rendered rows must
+                // survive it instead of dropping to the skeleton per tap
+                // (D19).
+                child: switch (active) {
+                  AsyncValue(:final value?) => _FollowList(
+                    rows: value,
+                    kind: _kind,
+                  ),
+                  AsyncError(:final error)
+                      when isNotFound(error) || isNoAccess(error) =>
+                    NotFoundState(
+                      kind: EmptyStateKind.profileUnavailable,
+                      onBack: () => leaveScreen(context),
+                    ),
+                  AsyncError() => YouLoadFailed(
+                    message: l10n.screenLoadFailed,
+                    retryLabel: l10n.screenRetry,
+                    onRetry: () => ref.invalidate(
+                      followListProvider(
+                        username: widget.username,
+                        kind: _kind,
+                      ),
+                    ),
+                  ),
+                  _ => ListView(
+                    padding: appScrollPadding(
+                      context,
+                      const EdgeInsets.all(AppSpaceTokens.s16),
+                    ),
+                    children: const <Widget>[
+                      _RowSkeleton(),
+                      _RowSkeleton(),
+                      _RowSkeleton(),
+                      _RowSkeleton(),
+                    ],
+                  ),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

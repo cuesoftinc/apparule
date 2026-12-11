@@ -23,8 +23,10 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// [actions] become a `FloatingActionBar` and [bottomBar] (a composer) is
 /// drawn as given; both float over the bottom edge through a
-/// `FloatingBarHost`, so the body runs the full height under them and its
-/// scrollers stop their last row clear with `appScrollPadding`.
+/// `FloatingBarHost`. A body whose scrollers pad with `appScrollPadding`
+/// read inside the body (a `Builder` under [body]) runs the full height
+/// under the bar and stops its last row clear of it; any other body ends
+/// above the bar.
 ///
 /// When the body is one vertical scroller that pads for the header
 /// (`appScrollPadding`), starts at its edge and has more to show than fits,
@@ -108,8 +110,9 @@ class _AppScreenState extends State<AppScreen>
   /// the header's edge); otherwise it is docked above the body.
   bool _floating = false;
 
-  /// A scroller in the body pads for the header (it read `AppScreenInset`).
-  bool _padsForHeader = false;
+  /// A scroller in the body pads for the header and the bars (it read
+  /// `AppScreenInset`).
+  bool _scrollerPads = false;
 
   @override
   void didUpdateWidget(AppScreen oldWidget) {
@@ -117,7 +120,7 @@ class _AppScreenState extends State<AppScreen>
     final changed =
         oldWidget.body.runtimeType != widget.body.runtimeType ||
         oldWidget.body.key != widget.body.key;
-    if (changed) _padsForHeader = false;
+    if (changed) _scrollerPads = false;
     if (changed || !widget.hideHeaderOnScroll) _floating = false;
   }
 
@@ -133,7 +136,11 @@ class _AppScreenState extends State<AppScreen>
     _later(() {});
   }
 
-  void _readByScroller() => _padsForHeader = true;
+  void _readByScroller() {
+    if (_scrollerPads) return;
+    _scrollerPads = true;
+    _later(() {});
+  }
 
   void _later(VoidCallback change) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -151,7 +158,7 @@ class _AppScreenState extends State<AppScreen>
     final scroller = n.context.findRenderObject();
     final position = Scrollable.maybeOf(n.context)?.position;
     final moves =
-        _padsForHeader &&
+        _scrollerPads &&
         n.metrics.maxScrollExtent > 0 &&
         position != null &&
         position.physics.shouldAcceptUserOffset(position);
@@ -211,7 +218,10 @@ class _AppScreenState extends State<AppScreen>
     Widget body = AppScreenInset(
       top: top,
       onRead: _readByScroller,
-      child: _TopInset(top: top, child: widget.body),
+      child: _TopInset(
+        top: top,
+        child: _BottomDock(docked: bars && !_scrollerPads, child: widget.body),
+      ),
     );
     if (bars) body = KeyboardFit(child: body);
     body = KeyedSubtree(
@@ -273,6 +283,30 @@ class _FrameLayout extends MultiChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_FrameLayout oldDelegate) => oldDelegate.docked != docked;
+}
+
+/// A body whose scrollers do not pad for the floating bar (they read no
+/// `AppScreenInset`) ends above the bar, as a pinned bar would; one that pads
+/// runs under it.
+class _BottomDock extends StatelessWidget {
+  const _BottomDock({required this.docked, required this.child});
+
+  final bool docked;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: docked ? media.padding.bottom : 0),
+      child: MediaQuery(
+        data: docked
+            ? media.copyWith(padding: media.padding.copyWith(bottom: 0))
+            : media,
+        child: child,
+      ),
+    );
+  }
 }
 
 /// Hands the body the header's height as its top padding while the header

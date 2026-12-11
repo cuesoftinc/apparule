@@ -130,52 +130,54 @@ class DeleteAccountScreen extends ConsumerWidget {
       heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
       onBack: () => Navigator.of(context).pop(false),
-      body: failed
-          ? Center(
-              child: StateMessage(
-                kind: StateMessageKind.error,
-                icon: AppIcons.alertCircle,
-                title: l10n.deleteAccountLoadFailedTitle,
-                body: l10n.deleteAccountLoadFailedBody,
-                actionLabel: l10n.settingsLoadFailedRetry,
-                onAction: () => ref.invalidate(settingsViewModelProvider),
-              ),
-            )
-          : SingleChildScrollView(
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s8,
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s12,
+      body: Builder(
+        builder: (context) => failed
+            ? Center(
+                child: StateMessage(
+                  kind: StateMessageKind.error,
+                  icon: AppIcons.alertCircle,
+                  title: l10n.deleteAccountLoadFailedTitle,
+                  body: l10n.deleteAccountLoadFailedBody,
+                  actionLabel: l10n.settingsLoadFailedRetry,
+                  onAction: () => ref.invalidate(settingsViewModelProvider),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AdaptiveMetrics.readableWidth,
-                      ),
-                      child: Text(
-                        l10n.deleteAccountSubtitle,
-                        style: typography.body.copyWith(
-                          color: colors.textSecondary,
+              )
+            : SingleChildScrollView(
+                padding: appScrollPadding(
+                  context,
+                  const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s16,
+                    AppSpaceTokens.s8,
+                    AppSpaceTokens.s16,
+                    AppSpaceTokens.s12,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AdaptiveMetrics.readableWidth,
+                        ),
+                        child: Text(
+                          l10n.deleteAccountSubtitle,
+                          style: typography.body.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  ...list,
-                  // An iPad window: the buttons directly under the list,
-                  // Delete My Account first (Figma 1005:15781).
-                  if (wide) youInlineActions(actions),
-                ],
+                    ...list,
+                    // An iPad window: the buttons directly under the list,
+                    // Delete My Account first (Figma 1005:15781).
+                    if (wide) youInlineActions(actions),
+                  ],
+                ),
               ),
-            ),
+      ),
       actions: wide && !failed
           ? const <Widget>[]
           : youActions(context, actions),

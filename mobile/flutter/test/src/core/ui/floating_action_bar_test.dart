@@ -58,6 +58,7 @@ void main() {
           size: _phone,
           platform: platform,
         );
+        await tester.pumpAndSettle();
         final list = tester.getRect(find.byKey(_rows));
         final bar = _bar(tester);
         expect(list.bottom, _phone.height, reason: 'body runs to the edge');
@@ -137,6 +138,35 @@ void main() {
       });
     });
   }
+
+  testWidgets('a list that does not pad for the bar ends above it', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      AppScreen(
+        title: 'Order',
+        backLabel: 'Back',
+        onBack: () {},
+        actions: <Widget>[
+          Button(label: 'Save', expand: true, onPressed: () {}),
+        ],
+        body: ListView.builder(
+          key: _rows,
+          padding: EdgeInsets.zero,
+          itemCount: 40,
+          itemBuilder: (context, i) =>
+              SizedBox(height: 80, child: Text('row $i')),
+        ),
+      ),
+      size: _phone,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byKey(_rows)).bottom,
+      lessThanOrEqualTo(_bar(tester).top),
+    );
+  });
 
   testWidgets('the group puts the primary over the outline secondaries', (
     tester,

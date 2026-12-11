@@ -44,45 +44,47 @@ class BlockedAccountsScreen extends ConsumerWidget {
           const PrivacySettingsRoute().go(context);
         }
       },
-      body: switch (state) {
-        AsyncData(:final value) when value.isEmpty => Center(
-          child: StateMessage(
-            kind: StateMessageKind.empty,
-            icon: AppIcons.block,
-            title: l10n.blockedAccountsEmptyTitle,
-            body: l10n.blockedAccountsEmptyBody,
+      body: Builder(
+        builder: (context) => switch (state) {
+          AsyncData(:final value) when value.isEmpty => Center(
+            child: StateMessage(
+              kind: StateMessageKind.empty,
+              icon: AppIcons.block,
+              title: l10n.blockedAccountsEmptyTitle,
+              body: l10n.blockedAccountsEmptyBody,
+            ),
           ),
-        ),
-        AsyncData(:final value) => ListView(
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-          ),
-          children: <Widget>[
-            for (final account in value)
-              _BlockedRow(key: ValueKey(account.username), account: account),
-          ],
-        ),
-        AsyncError() => Center(
-          child: StateMessage(
-            kind: StateMessageKind.error,
-            icon: AppIcons.alertCircle,
-            title: l10n.blockedAccountsErrorTitle,
-            body: l10n.reportSheetErrorBody,
-            actionLabel: l10n.reportSheetTryAgain,
-            onAction: () => ref.invalidate(blockedAccountsProvider),
-          ),
-        ),
-        _ => SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          child: Column(
+          AsyncData(:final value) => ListView(
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            ),
             children: <Widget>[
-              for (var i = 0; i < 6; i++)
-                const SkeletonRow(kind: SkeletonRowKind.person),
+              for (final account in value)
+                _BlockedRow(key: ValueKey(account.username), account: account),
             ],
           ),
-        ),
-      },
+          AsyncError() => Center(
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: AppIcons.alertCircle,
+              title: l10n.blockedAccountsErrorTitle,
+              body: l10n.reportSheetErrorBody,
+              actionLabel: l10n.reportSheetTryAgain,
+              onAction: () => ref.invalidate(blockedAccountsProvider),
+            ),
+          ),
+          _ => SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            child: Column(
+              children: <Widget>[
+                for (var i = 0; i < 6; i++)
+                  const SkeletonRow(kind: SkeletonRowKind.person),
+              ],
+            ),
+          ),
+        },
+      ),
     );
   }
 }

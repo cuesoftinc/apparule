@@ -189,68 +189,72 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
       heading: l10n.parentConsentRow,
       backLabel: l10n.settingsBack,
       onBack: widget.held ? null : _back,
-      body: switch (status) {
-        AsyncData(value: final status?) => RefreshIndicator(
-          onRefresh: _refresh,
-          child: _ParentConsentBody(
-            status: status,
-            notices: notices,
-            email: _email,
-            error: _error,
-            held: widget.held,
-            onChanged: () => setState(() => _error = null),
-            onSubmit: _sending ? null : _send,
-            onDelete: _delete,
-            onSignOut: () =>
-                ref.read(settingsViewModelProvider.notifier).signOut(),
-          ),
-        ),
-        AsyncData() => Center(
-          child: StateMessage(
-            kind: StateMessageKind.empty,
-            icon: AppIcons.shieldCheck,
-            title: l10n.parentConsentRow,
-            body: l10n.parentConsentBannerApproved,
-          ),
-        ),
-        AsyncError() when widget.held => ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: appScrollPadding(context, EdgeInsets.zero),
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s24),
-              child: StateMessage(
-                kind: StateMessageKind.error,
-                icon: AppIcons.alertCircle,
-                title: l10n.settingsLoadFailedTitle,
-                body: l10n.settingsLoadFailedBody,
-                actionLabel: l10n.settingsLoadFailedRetry,
-                onAction: () => ref.invalidate(parentConsentStatusProvider),
-              ),
-            ),
-            ...heldRows(
-              context,
+      body: Builder(
+        builder: (context) => switch (status) {
+          AsyncData(value: final status?) => RefreshIndicator(
+            onRefresh: _refresh,
+            child: _ParentConsentBody(
+              status: status,
+              notices: notices,
+              email: _email,
+              error: _error,
+              held: widget.held,
+              onChanged: () => setState(() => _error = null),
+              onSubmit: _sending ? null : _send,
+              onDelete: _delete,
               onSignOut: () =>
                   ref.read(settingsViewModelProvider.notifier).signOut(),
-              onDelete: _delete,
             ),
-          ],
-        ),
-        AsyncError() => Center(
-          child: StateMessage(
-            kind: StateMessageKind.error,
-            icon: AppIcons.alertCircle,
-            title: l10n.settingsLoadFailedTitle,
-            body: l10n.settingsLoadFailedBody,
-            actionLabel: l10n.settingsLoadFailedRetry,
-            onAction: () => ref.invalidate(parentConsentStatusProvider),
           ),
-        ),
-        _ => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: AppFlatSkeleton(),
-        ),
-      },
+          AsyncData() => Center(
+            child: StateMessage(
+              kind: StateMessageKind.empty,
+              icon: AppIcons.shieldCheck,
+              title: l10n.parentConsentRow,
+              body: l10n.parentConsentBannerApproved,
+            ),
+          ),
+          AsyncError() when widget.held => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: appScrollPadding(context, EdgeInsets.zero),
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpaceTokens.s24,
+                ),
+                child: StateMessage(
+                  kind: StateMessageKind.error,
+                  icon: AppIcons.alertCircle,
+                  title: l10n.settingsLoadFailedTitle,
+                  body: l10n.settingsLoadFailedBody,
+                  actionLabel: l10n.settingsLoadFailedRetry,
+                  onAction: () => ref.invalidate(parentConsentStatusProvider),
+                ),
+              ),
+              ...heldRows(
+                context,
+                onSignOut: () =>
+                    ref.read(settingsViewModelProvider.notifier).signOut(),
+                onDelete: _delete,
+              ),
+            ],
+          ),
+          AsyncError() => Center(
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: AppIcons.alertCircle,
+              title: l10n.settingsLoadFailedTitle,
+              body: l10n.settingsLoadFailedBody,
+              actionLabel: l10n.settingsLoadFailedRetry,
+              onAction: () => ref.invalidate(parentConsentStatusProvider),
+            ),
+          ),
+          _ => const SingleChildScrollView(
+            physics: NeverScrollableScrollPhysics(),
+            child: AppFlatSkeleton(),
+          ),
+        },
+      ),
       actions: <Widget>[
         if (canSend)
           Button(
