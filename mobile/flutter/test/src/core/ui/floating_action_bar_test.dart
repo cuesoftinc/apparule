@@ -58,6 +58,7 @@ void main() {
           size: _phone,
           platform: platform,
         );
+        await tester.pumpAndSettle();
         final list = tester.getRect(find.byKey(_rows));
         final bar = _bar(tester);
         expect(list.bottom, _phone.height, reason: 'body runs to the edge');
