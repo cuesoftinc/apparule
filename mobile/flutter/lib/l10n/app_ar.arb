@@ -3006,5 +3006,12 @@
   "sampleShipNote": "ملاحظة الشحن أو رقم التتبّع",
   "sampleApprovedToast": "تمت الموافقة على العيّنة",
   "sampleDeclinedToast": "تم رفض العيّنة",
-  "sampleShippedToast": "تم وضع علامة تم الشحن على العيّنة"
+  "sampleShippedToast": "تم وضع علامة تم الشحن على العيّنة",
+  "clientCopySend": "إرسال نسخته",
+  "clientCopySent": "تم إرسال النسخة",
+  "clientCopyFailed": "تعذّر إرسال النسخة — حاول مرة أخرى.",
+  "clientCopyEmailBody": "نرسل إلى {name} أحدث قياساته عبر {contact}، مع رابط يُفتح دون حساب لمدة 14 يومًا.",
+  "clientCopyTextBody": "نرسل إلى {name} رسالة نصية برابط لأحدث قياساته على {contact}. يُفتح الرابط دون حساب لمدة 14 يومًا.",
+  "clientCopyNoContact": "عدّل هذا العميل أولًا لحفظ عنوان بريد إلكتروني أو رقم هاتف مع رمز بلده.",
+  "clientCopyAgreed": "وافق {name} على استلام قياساته هنا"
 }

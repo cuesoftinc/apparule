@@ -3006,5 +3006,12 @@
   "sampleShipNote": "Ujumbe wa Usafirishaji au Ufuatiliaji",
   "sampleApprovedToast": "Sampuli imeidhinishwa",
   "sampleDeclinedToast": "Sampuli imekataliwa",
-  "sampleShippedToast": "Sampuli imewekwa alama imetumwa"
+  "sampleShippedToast": "Sampuli imewekwa alama imetumwa",
+  "clientCopySend": "Tuma Nakala Yake",
+  "clientCopySent": "Nakala imetumwa",
+  "clientCopyFailed": "Imeshindwa kutuma nakala — jaribu tena.",
+  "clientCopyEmailBody": "Tunamtumia {name} vipimo vyake vya karibuni kwa {contact}, pamoja na kiungo kinachofunguka bila akaunti kwa siku 14.",
+  "clientCopyTextBody": "Tunamtumia {name} ujumbe wenye kiungo cha vipimo vyake vya karibuni kwa {contact}. Kinafunguka bila akaunti kwa siku 14.",
+  "clientCopyNoContact": "Hariri mteja huyu kwanza ili kuhifadhi anwani ya barua pepe au nambari ya simu pamoja na msimbo wa nchi.",
+  "clientCopyAgreed": "{name} amekubali kupokea vipimo vyake hapa"
 }

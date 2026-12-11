@@ -3006,5 +3006,12 @@
   "sampleShipNote": "Nota de envio ou rastreio",
   "sampleApprovedToast": "Amostra aprovada",
   "sampleDeclinedToast": "Amostra recusada",
-  "sampleShippedToast": "Amostra marcada como enviada"
+  "sampleShippedToast": "Amostra marcada como enviada",
+  "clientCopySend": "Enviar a cópia",
+  "clientCopySent": "Cópia enviada",
+  "clientCopyFailed": "Não foi possível enviar a cópia — tenta novamente.",
+  "clientCopyEmailBody": "Enviamos a {name} as medidas mais recentes para {contact}, com uma ligação que abre sem conta durante 14 dias.",
+  "clientCopyTextBody": "Enviamos a {name} por SMS uma ligação para as medidas mais recentes em {contact}. Abre sem conta durante 14 dias.",
+  "clientCopyNoContact": "Edita primeiro este cliente para guardar um e-mail ou um número de telefone com o indicativo do país.",
+  "clientCopyAgreed": "{name} aceitou receber as medidas aqui"
 }
