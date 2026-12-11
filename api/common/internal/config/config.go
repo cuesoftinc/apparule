@@ -28,6 +28,8 @@ type Config struct {
 	Redis   Redis
 	Storage Storage
 	Wake    Wake
+	// LiveSigning is the Cloudflare Stream signing key common signs playback tokens with.
+	LiveSigning LiveSigning
 
 	// WebURL is where the browser lands after Google sign-in (the web app).
 	WebURL string
@@ -182,6 +184,13 @@ type Kafka struct {
 	Username string
 	Password string
 	SSLCA    string
+}
+
+// LiveSigning is CLOUDFLARE_STREAM_SIGNING_KEY_ID and CLOUDFLARE_STREAM_SIGNING_KEY_PEM
+// (the key Stream's POST /stream/keys returns: its id and its base64 PEM); both empty leaves live playback unsigned.
+type LiveSigning struct {
+	KeyID string
+	PEM   string
 }
 
 // Wake holds the base URLs of the services to settle after publishing for
@@ -383,6 +392,10 @@ func Load() (*Config, error) {
 			AccessKey: os.Getenv("STORAGE_ACCESS_KEY"),
 			SecretKey: os.Getenv("STORAGE_SECRET_KEY"),
 			UseSSL:    os.Getenv("STORAGE_USE_SSL") != "false",
+		},
+		LiveSigning: LiveSigning{
+			KeyID: strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_ID")),
+			PEM:   strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM")),
 		},
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),

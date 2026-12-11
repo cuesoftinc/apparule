@@ -143,7 +143,18 @@ func (s *Services) playbackOf(ctx context.Context, r *repository.LiveRow) *model
 	if r.Status != "live" || r.Manifest == nil || *r.Manifest == "" {
 		return nil
 	}
-	return &model.LivePlayback{ManifestURL: s.manifestURL(ctx, *r.Manifest)}
+	return &model.LivePlayback{ManifestURL: s.signedLiveManifest(s.manifestURL(ctx, *r.Manifest))}
+}
+
+// liveTokenTTL outlives the longest show (the 4 hour cap) so a viewer who joined late keeps playing.
+const liveTokenTTL = 5 * time.Hour
+
+// signedLiveManifest gives a viewer's manifest a playback token where Cloudflare signed playback is set up.
+func (s *Services) signedLiveManifest(manifest string) string {
+	if s.LiveSigner == nil {
+		return manifest
+	}
+	return s.LiveSigner.SignManifest(manifest, s.Now(), liveTokenTTL)
 }
 
 func (s *Services) liveOne(ctx context.Context, p *Principal, r *repository.LiveRow) *model.LiveStream {

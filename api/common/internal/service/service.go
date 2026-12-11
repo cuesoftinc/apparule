@@ -19,6 +19,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -115,7 +116,9 @@ type Services struct {
 
 	// LiveWebhook passes the channel provider's webhook (raw body and signature) to the live provider service;
 	// nil where there is none.
-	LiveWebhook func(ctx context.Context, body []byte, signature string) (*wake.Answer, error)
+	LiveWebhook func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error)
+	// LiveSigner signs Cloudflare Stream playback tokens; nil leaves live playback unsigned.
+	LiveSigner *liveprovider.Signer
 	// LiveTickets decides who enters a ticketed live room; nil reads the ticket table.
 	LiveTickets TicketGate
 	// LiveLoad sets where a live room starts to degrade; zero values use the defaults.
