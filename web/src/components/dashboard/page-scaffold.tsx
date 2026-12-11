@@ -26,8 +26,7 @@
 // 880 px, as Orders, Settings and Moderation do; `fill` makes the page
 // exactly the viewport tall from there, 24 px clear of the bottom, so both
 // panes scroll inside themselves and a pane's actions sit at its foot.
-// Lock tests: e2e/desktop-scaffold.spec.ts (PAGES lists every converted
-// route and its states) and e2e/nav-rail-centre.spec.ts.
+// Lock test: e2e/nav-rail-centre.spec.ts.
 import { Pressable } from "@/components/ui/Pressable";
 import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
 import { useHideOnScroll } from "@/components/ui/useHideOnScroll";

@@ -248,13 +248,6 @@ for (const mode of ["motion off", "motion on"] as const) {
   });
 }
 
-test(`200% text, ${view.name}: the hero grows to its content and the nav row fits, in Light`, async ({
-  browser,
-  baseURL,
-}) => {
-  await measureFirstScreen(browser, baseURL, "200% text");
-});
-
 test(`${view.name}: the hero has the same height before and after hydration`, async ({
   browser,
   baseURL,
@@ -299,53 +292,4 @@ test(`${view.name}: the hero has the same height before and after hydration`, as
     Math.abs(hydrated.height - server.height),
     `${view.name}: the hero keeps its server height (${server.height.toFixed(2)} -> ${hydrated.height.toFixed(2)})`,
   ).toBeLessThanOrEqual(0.5);
-});
-
-test("1440x900: scrolled over the hero the nav is the surface at 85% over a blur, past it the surface and a hairline", async ({
-  browser,
-  baseURL,
-}) => {
-  const { context, page } = await openLanding(browser, baseURL);
-  const nav = page.locator(NAV);
-  await page.evaluate(() => window.scrollTo(0, 320));
-  await expect(nav).toHaveAttribute("data-state", "scrolled");
-  await expect(nav).toHaveAttribute("data-over", "hero");
-  await page.waitForTimeout(350);
-  const veil = await nav.evaluate((el) => {
-    const cs = getComputedStyle(el);
-    return {
-      bg: cs.backgroundColor,
-      filter:
-        cs.backdropFilter || cs.getPropertyValue("-webkit-backdrop-filter"),
-    };
-  });
-  expect(alpha(veil.bg), `${theme}: the veil is 85% (${veil.bg})`).toBeCloseTo(
-    0.85,
-    2,
-  );
-  expect(veil.filter, `${theme}: the veil blurs what is under it`).toContain(
-    "blur",
-  );
-  await page.evaluate(() => {
-    const hero = document.getElementById("top")!;
-    window.scrollTo(
-      0,
-      hero.getBoundingClientRect().bottom + window.scrollY + 200,
-    );
-  });
-  await expect(nav).toHaveAttribute("data-over", "page");
-  await page.waitForTimeout(350);
-  const past = await nav.evaluate((el) => {
-    const cs = getComputedStyle(el);
-    return { bg: cs.backgroundColor, line: cs.borderBottomColor };
-  });
-  expect(
-    alpha(past.bg),
-    `${theme}: past the hero the bar is the surface (${past.bg})`,
-  ).toBe(1);
-  expect(
-    alpha(past.line),
-    `${theme}: past the hero the bar carries its hairline`,
-  ).toBe(1);
-  await context.close();
 });

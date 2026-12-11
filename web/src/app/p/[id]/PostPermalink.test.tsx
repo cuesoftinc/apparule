@@ -145,8 +145,8 @@ describe("the permalink for a visitor with no session", () => {
     await screen.findByText("This colour on Ankara is stunning");
     const row = screen.getByTestId("post-comment");
     const actions = [
-      screen.getByRole("button", { name: "Like" }),
-      screen.getByRole("button", { name: "Repost" }),
+      screen.getByRole("button", { name: /^Like(,|$)/ }),
+      screen.getByRole("button", { name: /^Repost(,|$)/ }),
       screen.getByRole("button", { name: "Save" }),
       within(row).getByRole("button", { name: "Like comment" }),
       within(row).getByRole("button", { name: /Reply to/ }),
@@ -163,7 +163,7 @@ describe("the permalink for a visitor with no session", () => {
   it("Share copies the link and counts nothing", async () => {
     render(<PostPermalink postId="post-1" />);
     await screen.findByTestId("post-detail");
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Share(,|$)/ }));
     expect(await screen.findByText("Link copied")).toBeInTheDocument();
     expect(postsShare).not.toHaveBeenCalled();
   });
@@ -188,7 +188,7 @@ describe("the permalink for a visitor with no session", () => {
     expect(
       screen.queryByRole("link", { name: "Sign In to Request" }),
     ).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Like" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Like(,|$)/ }));
     await waitFor(() => expect(postsLike).toHaveBeenCalledWith("post-1"));
     expect(push).not.toHaveBeenCalled();
   });

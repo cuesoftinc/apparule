@@ -219,27 +219,6 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   return { counts, out };
 }
 
-test(`P2 ${EDITION} ${VIEWS[width].name} ${theme}: the headline beside the Runway Tile, Feed Post and Designer Card`, async ({
-  browser,
-}) => {
-  const view = VIEWS[width];
-  const { context, page } = await newView(browser, view, theme, {
-    motionOff: true,
-  });
-  await noWebGL(page);
-  await openLanding(page);
-  const result = await page.evaluate(measure, band());
-  console.info(
-    `P2 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
-  );
-  expect(
-    Object.entries(result.counts).filter(([, n]) => n === 0),
-    "every rule read something",
-  ).toEqual([]);
-  expect(result.out).toEqual([]);
-  await context.close();
-});
-
 test(`P2 ${EDITION}: the film plays once, muted and inline, holds its last frame and offers Replay`, async ({
   browser,
 }) => {

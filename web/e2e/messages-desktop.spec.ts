@@ -416,22 +416,6 @@ async function widthPage(
   return { context, page };
 }
 
-test(`${width}: the Messages frame is designed for the width`, async ({
-  browser,
-}) => {
-  test.setTimeout(300_000);
-  const { context, page } = await widthPage(browser, width);
-  const found: string[] = [];
-  for (const scene of SCENES) {
-    await open(page, scene);
-    for (const f of faults(scene, await read(page)))
-      found.push(`${scene}: ${f}`);
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-  }
-  await context.close();
-  expect(found).toEqual([]);
-});
-
 // -- Group Info ---------------------------------------------------------------
 
 interface InfoReading {

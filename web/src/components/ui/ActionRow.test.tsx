@@ -30,7 +30,7 @@ describe("ActionRow (§8.2 as built, MI-1/2/3)", () => {
         onToggleSave={() => {}}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Like" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Like(,|$)/ }));
     expect(onToggleLike).toHaveBeenCalledOnce();
     expect(screen.getByText("214 likes")).toBeInTheDocument();
   });
@@ -64,8 +64,10 @@ describe("ActionRow (§8.2 as built, MI-1/2/3)", () => {
         onShare={onShare}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Comments" }));
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Comments(,|$)/ }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Share(,|$)/ }));
     expect(onComment).toHaveBeenCalledOnce();
     expect(onShare).toHaveBeenCalledOnce();
   });

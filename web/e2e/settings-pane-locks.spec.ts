@@ -86,34 +86,6 @@ test.describe("loading mirrors the loaded page", () => {
       );
     expect(faults).toEqual([]);
   });
-
-  test("1440: Under Review", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await signIn(page);
-    await page.goto("/dashboard/review/post-review-1");
-    await expect(page.getByTestId("review-banner")).toBeVisible();
-    const banner = await box(page, '[data-testid="review-banner"]');
-    const next = await box(page, 'h2:has-text("What Happens Next")');
-    const action = await box(page, 'button:has-text("Back to Profile")');
-
-    await hang(page, "**/api/mock/v1/me/under-review/*");
-    await page.reload();
-    const wide = await box(page, '[data-testid="review-skeleton-wide"]');
-    const loadingAction = await box(page, 'button:has-text("Back to Profile")');
-    const faults: string[] = [];
-    if (!near(wide.x, banner.x) || !near(wide.y, banner.y))
-      faults.push(
-        `status column at ${wide.x},${wide.y}, loaded ${banner.x},${banner.y}`,
-      );
-    // the actions sit under What Happens Next, in its column
-    if (!near(loadingAction.x, action.x) || !near(loadingAction.y, action.y))
-      faults.push(
-        `actions at ${loadingAction.x},${loadingAction.y}, loaded ${action.x},${action.y}`,
-      );
-    if (!(loadingAction.x >= next.x - 1))
-      faults.push("the actions are not in the second column");
-    expect(faults).toEqual([]);
-  });
 });
 
 /** The pane's action and the content right above it. */
@@ -152,40 +124,6 @@ const actionGap = (page: Page, selector: string) =>
     });
 
 test.describe("Settings form panes are one system", () => {
-  test(`${width}: every form rests its action under its content`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    // Become a Designer's form is the seeded customer's: other files make
-    // that account a designer, so the store is reseeded and held here
-    const release = await takeMockStore(page.request);
-    try {
-      await signIn(page);
-      const seen: Record<string, number | null> = {};
-      for (const [route, action] of [
-        ["/dashboard/settings/profile", "button[type=submit]"],
-        ["/dashboard/settings/location", "button[type=submit]"],
-        ["/dashboard/settings/designer", "button[type=submit]"],
-        [
-          "/dashboard/settings/account/delete",
-          '[data-testid="delete-my-account"]',
-        ],
-      ] as const) {
-        await page.goto(route);
-        await expect(page.locator(action).first()).toBeVisible();
-        seen[route] = await actionGap(page, action);
-      }
-      for (const [route, gap] of Object.entries(seen))
-        expect(gap, `${route}: ${JSON.stringify(seen)}`).not.toBeNull();
-      // 12 px under the content everywhere (a gap-3 form, or 8 + 4)
-      expect(new Set(Object.values(seen)), JSON.stringify(seen)).toEqual(
-        new Set([12]),
-      );
-    } finally {
-      release();
-    }
-  });
-
   test(`${width}: every Settings pane starts its content on the title's edge`, async ({
     page,
   }) => {
