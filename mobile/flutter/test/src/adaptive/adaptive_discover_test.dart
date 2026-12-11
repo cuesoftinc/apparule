@@ -68,6 +68,22 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
+/// The first picture tile. Where the rows above the grid end under the fold
+/// (the rail, two 60 high rows and the Near You list fill 744 px of
+/// landscape height), the page scrolls the tile into view as a person does.
+Future<Finder> _firstTile(WidgetTester tester) async {
+  final tiles = find.byType(ReelGridTile);
+  if (tiles.evaluate().isEmpty) {
+    await tester.dragUntilVisible(
+      tiles,
+      find.byType(CustomScrollView),
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+  }
+  return tiles.first;
+}
+
 void main() {
   for (final window in _windows) {
     // The test platform draws the docked Android rail.
@@ -86,14 +102,15 @@ void main() {
         final field = tester.getRect(find.byType(SearchField));
         expect(field.width, closeTo(frame.page.content, 0.5));
         expect(field.left, closeTo(frame.page.left, 1));
-        final tile = tester.getRect(find.byType(ReelGridTile).first);
+        final first = await _firstTile(tester);
+        final tile = tester.getRect(first);
         expect(tile.left, closeTo(frame.page.left, 0.5));
         expect(tile.width, closeTo(frame.page.tileW, 0.5));
         expect(tile.height, closeTo(frame.page.tileH, 0.5));
         final photo = tester.getSize(
           find
               .descendant(
-                of: find.byType(ReelGridTile).first,
+                of: first,
                 matching: find.byType(AppPhoto),
               )
               .first,
@@ -169,11 +186,12 @@ void main() {
       testWidgets('a pull from the top refreshes and settles', (tester) async {
         await _open(tester, frame.window);
         await tester.fling(
-          find.byType(ReelGridTile).first,
+          find.byType(CustomScrollView),
           const Offset(0, 400),
           1000,
         );
         await tester.pumpAndSettle();
+        await _firstTile(tester);
         expect(find.byType(ReelGridTile), findsWidgets);
         expect(tester.takeException(), isNull);
       });
@@ -182,19 +200,21 @@ void main() {
         tester,
       ) async {
         await _open(tester, frame.window);
-        await tester.ensureVisible(find.byType(ReelGridTile).first);
+        final first = await _firstTile(tester);
+        await tester.ensureVisible(first);
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(ReelGridTile).first);
+        await tester.tap(first);
         await tester.pumpAndSettle();
         expect(find.byType(PostDetailScreen), findsOneWidget);
         routerOf(tester).pop();
         await tester.pumpAndSettle();
+        await _firstTile(tester);
         expect(find.byType(ReelGridTile), findsWidgets);
       });
 
       testWidgets('a long press peeks and lets go', (tester) async {
         await _open(tester, frame.window);
-        final tile = find.byType(ReelGridTile).first;
+        final tile = await _firstTile(tester);
         final gesture = await tester.startGesture(tester.getCenter(tile));
         await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
         await tester.pump(const Duration(milliseconds: 200));
