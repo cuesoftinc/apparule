@@ -54,7 +54,7 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
     <header
       data-messages-bar=""
       className={clsx(
-        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-page",
+        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-8 min-[880px]:px-page",
         MESSAGES_FRAME.bar,
       )}
     >
@@ -187,7 +187,7 @@ export function InboxPane({
         />
       ) : (
         <>
-          <div className="flex shrink-0 flex-col gap-3 px-page py-2">
+          <div className="flex shrink-0 flex-col gap-3 px-page py-2 md:px-8 min-[880px]:px-page">
             <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
               <Search size={20} aria-hidden className="shrink-0 text-text-2" />
               <BareInput
@@ -221,7 +221,7 @@ export function InboxPane({
             <div
               role="tablist"
               aria-label={t("Folder")}
-              className="flex h-11 items-center"
+              className="-ms-1 flex h-11 items-center"
             >
               {(["primary", "requests"] as const).map((f) => (
                 <span key={f} className="flex h-11 items-center px-1">
@@ -293,7 +293,7 @@ export function InboxPane({
             ) : (
               <>
                 {folder === "requests" ? (
-                  <div className="px-page py-1">
+                  <div className="px-page py-1 md:px-8 min-[880px]:px-page">
                     <div className="flex items-center gap-3 border-b border-border px-page py-2.5">
                       <Bell
                         size={24}
