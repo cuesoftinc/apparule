@@ -106,7 +106,6 @@ export const GLYPHS = {
     },
   ],
   pause: [{ x: 8.5, y: 6, d: "M0 0V12M7 0V12" }],
-  replay: [{ x: 0, y: 0, d: "M4.5 12A7.5 7.5 0 1 0 6.7 6.7M6.7 3.1V6.7H10.3" }],
   mail: [
     {
       x: 3.5,
@@ -230,25 +229,6 @@ export function PauseMark({ className }: { className?: string }) {
       className={clsx("size-4 shrink-0", className)}
     >
       <path d="M5.5 4V12M10.5 4V12" />
-    </svg>
-  );
-}
-
-/** The 16 px replay glyph of the Motion Cue. */
-export function ReplayMark({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      data-glyph="replay-16"
-      className={clsx("size-4 shrink-0", className)}
-    >
-      <path d="M3 8A5 5 0 1 0 4.46 4.46M4.46 2.06V4.46H6.86" />
     </svg>
   );
 }

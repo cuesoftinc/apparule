@@ -38,7 +38,6 @@ export function Trust() {
                 clip={clip}
                 index={index}
                 group="trust"
-                order={index}
                 sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
               />
             </Reveal>

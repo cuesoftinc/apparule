@@ -142,7 +142,7 @@ describe("Device with a recording", () => {
       expect(video.muted).toBe(true);
       expect(video).toHaveAttribute("playsinline");
       expect(video).toHaveAttribute("preload", "none");
-      expect(video).not.toHaveAttribute("loop");
+      expect(video).toHaveAttribute("loop");
       expect(video).not.toHaveAttribute("autoplay");
       expect(video.querySelectorAll("source")).toHaveLength(0);
       expect(video).toHaveAttribute("aria-label", RECORDED.alt);
@@ -171,7 +171,7 @@ describe("Device with a recording", () => {
     expect(dark.querySelectorAll("source")).toHaveLength(0);
   });
 
-  it("plays at 60% visible, pauses below 20%, resumes, ends on Replay and replays on press", () => {
+  it("plays at 60% visible, pauses below 20% and resumes, and has no Replay", () => {
     const { container } = render(<Device clip={RECORDED} size="single" />);
     const device = container.querySelector("[data-device]")!;
     const [video] = container.querySelectorAll("video");
@@ -185,24 +185,7 @@ describe("Device with a recording", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
     seen(device, 0.7);
     expect(plays).toHaveLength(2);
-    act(() => {
-      Object.defineProperty(video, "ended", {
-        value: true,
-        configurable: true,
-      });
-      video.dispatchEvent(new Event("pause"));
-      video.dispatchEvent(new Event("ended"));
-    });
-    expect(screen.getByRole("button", { name: "Replay" })).toBeTruthy();
-    expect(playingNow()).toBe(false);
-    // scrolling away and back never restarts an ended clip
-    seen(device, 0.1);
-    seen(device, 0.8);
-    expect(plays).toHaveLength(2);
-    Object.defineProperty(video, "ended", { value: false, configurable: true });
-    fireEvent.click(screen.getByRole("button", { name: "Replay" }));
-    expect(plays).toHaveLength(3);
-    expect(video.currentTime).toBe(0);
+    expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
   });
 
   it("a viewer's Pause holds, even when the device comes back into view", () => {
@@ -230,27 +213,42 @@ describe("Device with a recording", () => {
     expect(videos[2].paused).toBe(false);
   });
 
-  it("a pair plays left, then right", () => {
+  it("the devices of a group play together, and another group takes the page's one turn", () => {
     const { container } = render(
       <>
-        <Device clip={RECORDED} size="pair" group="pair" order={0} />
-        <Device clip={SECOND} size="pair" group="pair" order={1} />
+        <Device clip={RECORDED} size="pair" group="pair" />
+        <Device clip={SECOND} size="pair" group="pair" />
+        <Device clip={RECORDED} size="pair" group="other" />
       </>,
     );
-    const [left, right] = container.querySelectorAll("[data-device]");
+    const [left, right, other] = container.querySelectorAll("[data-device]");
     seen(left, 0.9);
     seen(right, 0.9);
-    expect(plays.map((v) => v.closest("[data-device]"))).toEqual([left]);
-    const leftVideo = left.querySelector("video")!;
-    act(() => {
-      Object.defineProperty(leftVideo, "ended", {
-        value: true,
-        configurable: true,
-      });
-      leftVideo.dispatchEvent(new Event("pause"));
-      leftVideo.dispatchEvent(new Event("ended"));
-    });
     expect(plays.map((v) => v.closest("[data-device]"))).toEqual([left, right]);
+    expect(playingNow()).toBe(true);
+    seen(other, 0.9);
+    expect(plays.map((v) => v.closest("[data-device]"))).toEqual([
+      left,
+      right,
+      other,
+    ]);
+    expect(left.querySelector("video")!.paused).toBe(true);
+    expect(right.querySelector("video")!.paused).toBe(true);
+  });
+
+  it("shows the control on hover and focus only, and keeps it shown once the viewer paused", () => {
+    const { container } = render(<Device clip={RECORDED} size="single" />);
+    const device = container.querySelector("[data-device]")!;
+    seen(device, 0.9);
+    const control = screen.getByRole("button", { name: "Pause" });
+    expect(control.className).toContain("opacity-0");
+    expect(control.className).toContain("group-hover/device:opacity-100");
+    expect(control.className).toContain("focus-visible:opacity-100");
+    expect(control).not.toHaveAttribute("data-device-control-shown");
+    fireEvent.click(control);
+    expect(screen.getByRole("button", { name: "Play" })).toHaveAttribute(
+      "data-device-control-shown",
+    );
   });
 
   it("never autoplays under Reduce Motion, and plays on Play", () => {
@@ -260,6 +258,9 @@ describe("Device with a recording", () => {
     seen(device, 1);
     expect(plays).toHaveLength(0);
     expect(container.querySelector("video source")).toBeNull();
+    expect(screen.getByRole("button", { name: "Play" })).toHaveAttribute(
+      "data-device-control-shown",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     expect(plays).toHaveLength(1);
     expect(container.querySelector("video source")).not.toBeNull();

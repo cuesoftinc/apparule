@@ -109,7 +109,7 @@ test.describe(`${theme} ${width}`, () => {
     const marked = await page.evaluate(markTextOverPictures);
     const bad: string[] = [];
     let read = 0;
-    // walk the page a step at a time, so sections that change with the scroll (the fashion weeks slideshow) show each of their lines: a caption is at full strength for 0.68 of its 30svh step (C85 P7, about 180 px at 900 tall), so the walk steps 120 px to land in every caption's window
+    // walk the page a step at a time, so sections that change with the scroll (the fashion weeks slideshow) show each of their lines: a caption is at full strength for 0.68 of its 60svh step (about 370 px at 900 tall), so the walk steps 120 px to land in every caption window
     const left = new Map(marked.map((m) => [m.i, m]));
     const height = await page.evaluate(
       () => document.documentElement.scrollHeight,

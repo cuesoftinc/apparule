@@ -54,7 +54,6 @@ export function ForDesigners() {
                   index={index}
                   sizes="(min-width: 744px) 183px, 162px"
                   group="designers"
-                  order={index}
                 />
               </Reveal>
             ))}

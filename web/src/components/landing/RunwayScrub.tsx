@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import clsx from "clsx";
-import { SCRUB_SMALL_PX, scrubSrc, type RunwayClip } from "./runway-clips";
+import { scrubSrc, type RunwayClip } from "./runway-clips";
 import { damp, sceneProgress } from "./scenes/sceneManager";
 
 /** The video's time moves this far (in frames' worth of seconds) before a new seek is asked for. */
@@ -13,7 +13,7 @@ const FOLLOW_S = 0.12;
 /**
  * Scrolls the runway clip: the scene track's progress is the video's current
  * time, so scrolling down walks her forward and up walks her back. Every frame
- * of the scrub files is a keyframe, so a seek decodes one picture. The file
+ * of the scrub files is a keyframe, so a seek decodes a few pictures. The file
  * is fetched whole and played from memory, with the first seek after its
  * first frame loads; seeks run in one requestAnimationFrame loop, one at a time (a new
  * target waits for the last seek to land), only while the track is within a
@@ -47,8 +47,7 @@ export function RunwayScrub({
     const trackEl = track.current;
     const stageEl = stage.current;
     if (!el || !trackEl || !stageEl) return;
-    const small =
-      el.clientWidth * (window.devicePixelRatio || 1) <= SCRUB_SMALL_PX;
+    const px = el.clientWidth * (window.devicePixelRatio || 1);
     const webm = el.canPlayType('video/webm; codecs="vp9"') !== "";
     const abort = new AbortController();
     let objectUrl = "";
@@ -65,7 +64,7 @@ export function RunwayScrub({
       if (started) return;
       started = true;
       // the whole file is fetched first and played from memory, so a seek never waits on the network
-      fetch(scrubSrc(clip, small, webm), { signal: abort.signal })
+      fetch(scrubSrc(clip, px, webm), { signal: abort.signal })
         .then((response) => {
           if (!response.ok) throw new Error(String(response.status));
           return response.blob();
