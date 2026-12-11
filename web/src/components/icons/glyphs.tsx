@@ -121,6 +121,7 @@ import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { XCircleIcon } from "@phosphor-icons/react/dist/ssr/XCircle";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr/DownloadSimple";
+import { ScanIcon } from "@phosphor-icons/react/dist/ssr/Scan";
 import { defineIcon } from "./Icon";
 
 export const AlertTriangle = defineIcon(WarningIcon, "AlertTriangle");
@@ -165,6 +166,7 @@ export const Heart = defineIcon(HeartIcon, "Heart");
 export const Home = defineIcon(HouseIcon, "Home");
 export const Image = defineIcon(ImageIcon, "Image");
 export const ImageOff = defineIcon(ImageBrokenIcon, "ImageOff");
+export const ScanEye = defineIcon(ScanIcon, "ScanEye");
 export const ImagePlus = defineIcon(ImageSquareIcon, "ImagePlus");
 export const ImageUp = defineIcon(ImageSquareIcon, "ImageUp");
 export const Info = defineIcon(InfoIcon, "Info");
