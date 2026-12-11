@@ -35,6 +35,7 @@ import { ShareSheet } from "./ShareSheet";
 import { MeasureNudge } from "./MeasureNudge";
 import { RequestStepperSheet } from "./RequestStepperSheet";
 import { useVault } from "@/controllers/use-vault";
+import { useMediaQuery } from "@/components/reels/use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -65,6 +66,8 @@ export function FeedView({
     ...suggested,
     posts: suggested.posts.filter((p) => !listed.has(p.id)),
   };
+  // The side column is not drawn under 1024, so it asks for nothing there.
+  const wide = useMediaQuery("(min-width: 1024px)");
   const tray = useStoryTray();
   const { account } = useAuth();
   const router = useRouter();
@@ -243,13 +246,18 @@ export function FeedView({
           />
         </div>
 
-        <div data-testid="feed-sidebar" className="hidden shrink-0 lg:block">
-          <FeedSidebar
-            hideFreshness={feed.error !== null}
-            onUnfollow={(username, unfollow) =>
-              setUnfollowTarget({ username, unfollow })
-            }
-          />
+        <div
+          data-testid="feed-sidebar"
+          className="hidden shrink-0 lg:block lg:w-80"
+        >
+          {wide ? (
+            <FeedSidebar
+              hideFreshness={feed.error !== null}
+              onUnfollow={(username, unfollow) =>
+                setUnfollowTarget({ username, unfollow })
+              }
+            />
+          ) : null}
         </div>
       </div>
 
