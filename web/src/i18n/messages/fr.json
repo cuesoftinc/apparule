@@ -3396,7 +3396,6 @@
   "webText0354": "Aucun gain pour l’instant",
   "webText0355": "Impossible de charger votre profil",
   "webText0356": "Impossible de charger votre localisation",
-  "webText0357": "Facultatif. Sert à recommander des stylistes près de chez vous ; jamais affiché sur votre profil.",
   "webText0358": "Impossible d’enregistrer votre localisation. Réessayez.",
   "webText0359": "Enregistrer la localisation",
   "webText0360": "Nom d’utilisateur du styliste",
@@ -5116,5 +5115,9 @@
   "webText1686": "Si vide, la tenue est réalisée en 14 jours.",
   "webText1687": "Bienvenue, créateur",
   "webText1688": "Votre profil de créateur est actif. Ajoutez un compte de paiement pour accepter des demandes, puis publiez votre première tenue.",
-  "webText1689": "Parlez-nous de votre marque. Votre profil de créateur est actif dès l’envoi."
+  "webText1689": "Parlez-nous de votre marque. Votre profil de créateur est actif dès l’envoi.",
+  "webSketchHint": "Dessinez ici ou importez un croquis",
+  "webDesignerProfile": "Profil de créateur",
+  "webDesignerProfileSubtitle": "Votre marque et vos paiements",
+  "webLocationIntro": "Votre pays est nécessaire pour les paiements et les prix. La ville et la région sont facultatives et aident à recommander des créateurs près de chez vous. Rien de cela n’apparaît sur votre profil."
 }
