@@ -19,6 +19,10 @@ const ALLOWED: [string, string][] = [];
 const TRANSLATE_X =
   /(?<![\w[\]:-])((?:[\w[\]()=%+.,*/-]+:)*)(-?)translate-x-([^\s"'`]+)/g;
 
+/** Whether `cls` is one whole class of the line, not the tail of a longer one. */
+const hasClass = (code: string, cls: string) =>
+  code.split(/[\s"'`]+/).includes(cls);
+
 /** File, the class and why it does not flip. */
 const FIXED_TRANSLATE: [string, string, string][] = [
   [
@@ -88,7 +92,7 @@ describe("logical class names", () => {
           if (variants.split(":").includes("rtl")) continue;
           const twin = `${sign ? "" : "-"}translate-x-${amount}`;
           const flipped = [`${variants}rtl:${twin}`, `rtl:${variants}${twin}`];
-          const flips = flipped.some((f) => code.includes(f));
+          const flips = flipped.some((f) => hasClass(code, f));
           const fixed = FIXED_TRANSLATE.some(
             ([f, c]) => f === rel && c === token,
           );
@@ -106,8 +110,8 @@ describe("logical class names", () => {
         const twin = `${sign ? "" : "-"}translate-x-${amount}`;
         return (
           variants.split(":").includes("rtl") ||
-          code.includes(`${variants}rtl:${twin}`) ||
-          code.includes(`rtl:${variants}${twin}`)
+          hasClass(code, `${variants}rtl:${twin}`) ||
+          hasClass(code, `rtl:${variants}${twin}`)
         );
       });
     expect(flips("start-1/2 -translate-x-1/2")).toEqual([false]);
