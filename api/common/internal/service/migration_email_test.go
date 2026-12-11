@@ -2,14 +2,14 @@ package service_test
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/testpg"
 )
 
 // The unique-email migration runs over data made before it, losing no address:
@@ -20,10 +20,8 @@ import (
 func TestEmailUniqueMigrationResolvesExistingDuplicates(t *testing.T) {
 	setup(t) // starts the shared server
 	ctx := context.Background()
-	dbName := fmt.Sprintf("apparule_mig_%d", time.Now().UnixNano())
-	if err := superExec(ctx, `CREATE DATABASE `+dbName+` OWNER apparule_app`); err != nil {
-		t.Fatal(err)
-	}
+	dbName := testpg.Name(testpg.Mig)
+	testpg.Create(t, superURL, dbName, ``)
 	conn, err := pgx.Connect(ctx, appURL(dbName))
 	if err != nil {
 		t.Fatal(err)
