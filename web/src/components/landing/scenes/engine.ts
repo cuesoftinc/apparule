@@ -29,6 +29,9 @@ export interface EngineAssets {
   modelMan: string;
   hdri: string;
   fabric: string;
+  garmentModel: string;
+  garmentMotion: string;
+  garmentSketch: string;
   photoFront: string;
   photoSide: string;
   manFront: string;
@@ -112,9 +115,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     pmrem.dispose();
     await yieldToMain();
     garment = await createGarment({
-      body,
       fabricUrl: assets.fabric,
-      lite,
+      sketchUrl: assets.garmentSketch,
+      modelUrl: assets.garmentModel,
+      motionUrl: assets.garmentMotion,
+      signal: options.signal,
     });
     const kit: SceneKit = {
       renderer,

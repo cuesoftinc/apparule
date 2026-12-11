@@ -1,8 +1,7 @@
-// Scene 1, sketch to garment: the pattern sketch fills the view, the sheet
-// bends round the body and the seam is sewn, three cloths are laid out and
-// one is picked, then the finished dress turns slowly.
+// Scene 1, sketch to garment: the pattern sheet fills the view, its pieces
+// rise off it and fall onto the body as the cloth simulation drapes them, three
+// cloths are laid out and one is picked, then the finished dress turns slowly.
 import {
-  Color,
   DoubleSide,
   Group,
   Mesh,
@@ -13,9 +12,7 @@ import {
   RingGeometry,
   Scene,
 } from "three";
-import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
-import { makeLine } from "./lines";
-import { ease, lerp, segment } from "./scene-math";
+import { ease, lerp } from "./scene-math";
 import {
   addStudio,
   fitDistance,
@@ -89,14 +86,6 @@ export function createGarmentScene(kit: SceneKit): LandingScene {
   ring.rotation.y = -0.28;
   swatches.add(ring);
 
-  const accent = new Color();
-  // The two front panel seams are sewn down the dress.
-  const SEAMS = [0.37, 0.63];
-  const stitches = SEAMS.map((f) =>
-    makeLine(garment.seam(f), accent.set(0xe5446d), 3, kit.resolution),
-  );
-  let stitchAttached = false;
-
   const pickAt = (p: number) => {
     let current = 0;
     let previous = 0;
@@ -119,42 +108,24 @@ export function createGarmentScene(kit: SceneKit): LandingScene {
       body.clothes.forEach((c) => (c.visible = true));
       pivot.add(body.root);
       pivot.add(garment.pivot);
-      stitches.forEach((st) => {
-        st.line.position.y = 0.87;
-        pivot.add(st.line);
-      });
       garment.setVariant(0, 0, 0);
-      stitchAttached = true;
       attached = true;
     },
     update(p: number, aspect: number, theme: SceneTheme) {
       if (!attached) return;
       studio.setTheme(theme);
       camera.aspect = aspect;
-      accent.set(theme.mode === "dark" ? 0xff7a9c : 0xe5446d);
-      stitches.forEach((st) => st.setColor(accent));
 
       // The body steps in from the feet up after the sketch has had the view.
       body.clip.constant = lerp(-0.2, 2.0, ease(p, 0.16, 0.34));
 
-      // The sheet comes in beside the body, bends round it and is sewn shut at the back.
-      const approach = ease(p, 0.2, 0.4);
-      const wrap = ease(p, 0.3, 0.54);
-      garment.wrap(approach, wrap);
-      // The gown replaces the tee and shorts once it has closed round the body.
-      body.clothes.forEach((c) => (c.visible = wrap < 0.8));
-      garment.setFabric(ease(p, 0.4, 0.52));
-
-      // The seam is sewn from the waist down once the sheet has closed.
-      if (stitchAttached) {
-        stitches.forEach((st, i) => {
-          (st.line.geometry as LineGeometry).setPositions(
-            garment.seam(SEAMS[i]).flatMap((v) => [v.x, v.y, v.z + 0.006]),
-          );
-          st.draw(segment(p, 0.44, 0.58));
-          st.setOpacity(1 - segment(p, 0.74, 0.8));
-        });
-      }
+      // The pieces rise off the sheet and come to the body, then fall and settle on it as the simulation ran.
+      const approach = ease(p, 0.2, 0.34);
+      const settle = ease(p, 0.28, 0.5);
+      garment.drape(approach, settle);
+      // The gown replaces the tee and shorts once its pieces are round the body.
+      body.clothes.forEach((c) => (c.visible = settle < 0.05));
+      garment.setFabric(ease(p, 0.3, 0.44));
 
       // Cloths laid out to pick from, one tried after another.
       const lay = ease(p, 0.5, 0.58);
@@ -181,11 +152,11 @@ export function createGarmentScene(kit: SceneKit): LandingScene {
       // Camera: on the sketch, back to the body, across to the cloths, in on the dress.
       const toBody = ease(p, 0.2, 0.44);
       const toCloths = ease(p, 0.5, 0.6) * (1 - ease(p, 0.76, 0.84));
-      const sketchX = -0.8;
+      const sketchX = -0.95;
       const centreX = lerp(lerp(sketchX, 0, toBody), 0.5, toCloths);
-      const halfW = lerp(lerp(1.2, 0.85, toBody), 1.5, toCloths);
+      const halfW = lerp(lerp(0.95, 0.85, toBody), 1.5, toCloths);
       const halfH = lerp(lerp(1.0, 0.98, toBody), 1.1, toCloths);
-      const cy = lerp(lerp(0.62, 0.87, toBody), 0.8, toCloths);
+      const cy = lerp(lerp(0.8, 0.87, toBody), 0.8, toCloths);
       const distance = fitDistance(FOV, aspect, halfW, halfH);
       camera.position.set(centreX, cy + 0.04, distance);
       camera.lookAt(centreX, cy, 0);
@@ -193,7 +164,6 @@ export function createGarmentScene(kit: SceneKit): LandingScene {
     },
     dispose() {
       studio.dispose();
-      stitches.forEach((st) => st.dispose());
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },
