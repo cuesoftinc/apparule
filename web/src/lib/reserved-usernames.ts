@@ -30,6 +30,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "notifications",
   "orders",
   "press",
+  "wholesale",
   "privacy",
   "profile",
   "reels",

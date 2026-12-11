@@ -46,11 +46,11 @@ function offerOf(
       min_units: priced.min_units,
     };
   }
-  if (postId === "look-1" && terms?.enabled) {
+  if (postId === "look-1" && terms?.enabled && terms.currency) {
     return {
       caption: "Ankara Wrap Dress",
       price_minor: 48_000,
-      currency: terms.currency ?? "USD",
+      currency: terms.currency,
       min_units: 6,
     };
   }

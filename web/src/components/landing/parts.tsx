@@ -130,26 +130,29 @@ export function LandingButton({
     <a
       href={href}
       data-variant={variant}
-      className={clsx(
+      className={
         variant === "link"
           ? clsx(
               "group inline-flex min-h-11 items-center gap-1 rounded-md hover:underline hover:underline-offset-4",
               ty("lead", INK.accent),
+              CONTROL,
+              className,
             )
           : clsx(
               "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button) px-5",
               size === "nav" ? "h-[40px]" : "h-[52px]",
               ty("button"),
               "active:scale-[0.98] motion-reduce:active:scale-100",
-            ),
-        CONTROL,
-        edge === true && EDGE.button,
-        edge === "stacked" && EDGE.buttonStacked,
-        variant === "primary" && STATE.primary,
-        variant === "secondary" && STATE.secondary,
-        variant === "ghost" && clsx("text-ln-accent-pressed", STATE.ghost),
-        className,
-      )}
+              CONTROL,
+              edge === true && EDGE.button,
+              edge === "stacked" && EDGE.buttonStacked,
+              variant === "primary" && STATE.primary,
+              variant === "secondary" && STATE.secondary,
+              variant === "ghost" &&
+                clsx("text-ln-accent-pressed", STATE.ghost),
+              className,
+            )
+      }
       {...rest}
     >
       {children}
