@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Try On pictures finish instead of failing at the provider download.
+
 ## [1.1.6] - 2026-12-11
 
 ### Fixed
