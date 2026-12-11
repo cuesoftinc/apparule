@@ -15,11 +15,6 @@ const manifestOf = (name: string) =>
     html: string;
   };
 
-describe.each([
-  ["commercial", "public/og-image.png"],
-  ["open-source", "public/og-image-open-source.png"],
-])("the %s link card", (name, image) => {});
-
 // The configs say their words are the landing HERO's: a HERO change must fail here, not leave a stale card.
 describe.each([
   ["commercial", ["eyebrow", "headline", "sub"]],

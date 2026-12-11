@@ -52,16 +52,6 @@ beforeEach(() => {
   setPreference.mockReset();
 });
 
-describe("shared states", () => {
-  const panes = [
-    ["Account and Data", AccountDataPane, "Couldn't load your account"],
-    ["Notifications", NotificationsPane, "Couldn't load notification settings"],
-    ["Privacy and Consent", PrivacyPane, "Couldn't load privacy settings"],
-    ["Profile Location", LocationPane, "Couldn't load your location"],
-    ["Edit Profile", EditProfilePane, "Couldn't load your profile"],
-  ] as const;
-});
-
 describe("AccountDataPane", () => {
   it("lists the data rows and the Delete Account link", () => {
     render(<AccountDataPane />);

@@ -302,32 +302,6 @@ describe("Reveal", () => {
   });
 });
 
-describe("tilt", () => {
-  function setup() {
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-      top: 0,
-      left: 0,
-      width: 200,
-      height: 100,
-      bottom: 100,
-      right: 200,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      cb(0);
-      return 1;
-    });
-    const view = render(
-      <Reveal tilt radius={20}>
-        card
-      </Reveal>,
-    );
-    return { view, el: view.container.firstElementChild as HTMLElement };
-  }
-});
-
 describe("parallax", () => {
   it("follows the scroll only while its section is on screen, then lets go", () => {
     vi.stubGlobal("requestAnimationFrame", () => 1);

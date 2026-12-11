@@ -490,15 +490,6 @@ describe("profiles & social lists", () => {
   // unit-gated invariant). Live bug 2026-07-22: enableDesigner's stored
   // zeros wiped the profile-header counts while the graph-backed sheets
   // kept the real lists.
-  describe("counts mirror the graph (derived, never stored)", () => {
-    function designerCounts(username: string) {
-      const profile = store.profileFor(username, "kiki.adeyemi");
-      if (profile.kind !== "designer") {
-        throw new Error(`${username} is not a designer`);
-      }
-      return profile.designer;
-    }
-  });
 });
 
 describe("capture path (two-photo upload, B4 — M-10/M-12)", () => {
@@ -637,22 +628,6 @@ describe("capture path (two-photo upload, B4 — M-10/M-12)", () => {
     expect(session.method).toBe("manual");
     expect(session.input_height_cm).toBeNull();
   });
-});
-
-describe("ranked pagination (api.md §5 — snapshot cursors)", () => {
-  const feedPage = (
-    cursor: string | null,
-    limit: number,
-    actor = "kiki.adeyemi",
-    fingerprint = "feed",
-  ) =>
-    store.rankedPage(
-      actor,
-      fingerprint,
-      () => store.feed(actor),
-      cursor,
-      limit,
-    );
 });
 
 describe("designer KYC gate + payout scripting", () => {

@@ -106,8 +106,4 @@ describe("MessageActionsDialog", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-
-  describe("reactionBarTop", () => {
-    const target = { left: 668, right: 1000, top: 190, bottom: 230 };
-  });
 });
