@@ -12,7 +12,7 @@ import 'package:apparule/src/routing/share_link_routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show NavigatorObserver;
+import 'package:flutter/widgets.dart' show NavigatorObserver, WidgetsBinding;
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -102,12 +102,6 @@ GoRouter router(Ref ref) {
     return sentLink;
   }
 
-  GoRouter? created;
-  String? landedLocation() {
-    final uri = created?.routerDelegate.currentConfiguration.uri;
-    return uri == null || uri.path.isEmpty ? null : uri.toString();
-  }
-
   final goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
@@ -158,18 +152,6 @@ GoRouter router(Ref ref) {
         // A sign-in waits while this account's answer loads (a previous
         // account's answer may still be held).
         if (age.isLoading) return null;
-        // A refresh re-reads the location the sign-in started from, after
-        // the visitor has already landed elsewhere: stay where they are.
-        final current = landedLocation();
-        if (current != null &&
-            !<String>{
-              ...signInLocations,
-              ageLocation,
-              holdLocation,
-              onboardingLocation,
-            }.contains(Uri.parse(current).path)) {
-          return current;
-        }
         // A shopper lands on the feed after sign-up (R3), or on the shared
         // link they opened while signed out.
         return takePendingLink() ?? homeLocation;
@@ -180,7 +162,6 @@ GoRouter router(Ref ref) {
       return null;
     },
   );
-  created = goRouter;
   final settled = <String>{
     ...signInLocations,
     ageLocation,
@@ -188,11 +169,17 @@ GoRouter router(Ref ref) {
     onboardingLocation,
     homeLocation,
   };
+  // The router re-reads the location it last reported until the frame after
+  // a landing, so a refresh of the same sign-in sends the visitor to the link
+  // again; it is forgotten two frames after the visitor has landed.
   void forgetSentLink() {
     final path = goRouter.routerDelegate.currentConfiguration.uri.path;
-    if (sentLink != null && path.isNotEmpty && !settled.contains(path)) {
-      sentLink = null;
-    }
+    if (sentLink == null || path.isEmpty || settled.contains(path)) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => sentLink = null);
+      })
+      ..scheduleFrame();
   }
 
   goRouter.routerDelegate.addListener(forgetSentLink);
