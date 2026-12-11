@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
@@ -407,11 +409,23 @@ void main() {
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    for (final row in tester.widgetList(find.byType(AppFlatRow)).indexed) {
+    // A row is the 60 row; its date and its detail line (which may wrap) are
+    // measured by type, 8 above and below with 2 between.
+    for (var i = 0; i < 3; i++) {
+      final row = find.byType(AppFlatRow).at(i);
+      final lines = <double>[
+        for (final text
+            in find.descendant(of: row, matching: find.byType(Text)).evaluate())
+          tester.getSize(find.byWidget(text.widget)).height,
+      ];
+      expect(lines, hasLength(2), reason: 'session row $i: date and detail');
       expect(
-        tester.getSize(find.byType(AppFlatRow).at(row.$1)).height,
-        AppLayoutTokens.rowHeight,
-        reason: 'session row ${row.$1}',
+        tester.getSize(row).height,
+        math.max(
+          AppLayoutTokens.rowHeight,
+          2 * AppSpaceTokens.s8 + lines.first + AppSpaceTokens.s2 + lines.last,
+        ),
+        reason: 'session row $i',
       );
     }
     expect(find.byType(AppFlatRow), findsNWidgets(3));
