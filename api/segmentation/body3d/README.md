@@ -20,12 +20,16 @@ Measurement rings (`rings.py`) are tape girths: the mesh is cut by a plane and t
 
 | Ring | Where |
 | --- | --- |
+| Chest (bust) | the fullest tape girth within 3 cm of the bust level, the height where the torso protrudes furthest to the front, below the armpits |
+| Waist | the narrowest tape girth between the seat and 3% of stature under the bust |
 | Hip | the fullest seat girth: the largest tape girth from 2 cm above the crotch up to the waist |
-| Waist | Anny's own waist loop (46 base-mesh vertices), so `waist_cm` equals Anny's `waist_circumference` |
-| Chest | the largest tape girth below the armpits |
 | Neck, ankle | the smallest tape girth in their span |
 | Thigh, knee, calf | 5 cm below the crotch, at the knee joint, the largest below the knee |
 | Upper arm, wrist | halfway down the upper arm, four fifths down the forearm |
+
+The three torso rings are drawn where the body is dressed: `worn_ring` takes the taut hull of the cut through the tee or shorts at the ring's height, so the band lies on the cloth a person sees (the measured circumference stays the skin's). Each level is found on the mesh, never taken from a template height, so a ring sits at the bust, waist and seat of any body.
+
+`render_blender.py` also writes `<prefix>_<view>.json` beside each render of a body with rings: where each ring meets the body's outline in the picture (its right-most visible point, as shares of the picture from its top left). The Your Body screen starts each leader line there and the landing phone stills draw theirs from it (`web/scripts/landing-phone-body/compose.py`), so a callout ends on its ring.
 
 A raw cut contour reads more than a tape: at 2 cm above the crotch it follows the gap between the thighs and the gluteal cleft, which adds 4 to 9 cm (amara 112.7 against the tape's 103.5, tom 112.0 against 107.8). The tape girth is what a tailor records, so the hip ring uses it.
 
@@ -79,12 +83,13 @@ The full table, hair set included, is `ASSET-LICENSES.md`.
 | `rings.py` | ring measurement and ribbon meshes |
 | `gltf.py` | minimal glTF 2.0 writer and reader |
 | `export.py`, `__main__.py` | the `.glb` export and CLI |
+| `tools/guide_fit.py` | the camera that puts a body inside the Body Capture outline guide (`render_blender.py --camera-x --camera-z --distance`), for the capture sample photos |
 | `tools/render_blender.py`, `tools/pr_scene.py`, `tools/pr_materials.py`, `tools/bake_ao.py`, `tools/review.sh` | Cycles renders for review pictures (needs `pip install bpy`, Python 3.13) |
 
 ## Tests
 
 - `api/segmentation/tests/test_body3d_pure.py` (numpy only, part of `make verify-segmentation`): glTF writer, ring slicing, proxy fitting, parameters, melanin model, asset pins
-- `api/segmentation/tests_body3d` (`make verify-body3d`, needs `requirements-body3d.txt` and the assets; CI runs it when the exporter changes): stature within 1 cm at metric scale, A-pose angle, UV range, unit normals, tangents, PBR material set, normal map statistics, rings against measurements, the hip ring against an independent tape scan of the exported mesh, the waist against Anny's waist circumference, skin-tone luminance range, UV baking and noise, per-person faces, vellus, hair shells, welded clothes that cover the trunk and thighs only, baked occlusion
+- `api/segmentation/tests_body3d` (`make verify-body3d`, needs `requirements-body3d.txt` and the assets; CI runs it when the exporter changes): stature within 1 cm at metric scale, A-pose angle, UV range, unit normals, tangents, PBR material set, normal map statistics, rings against measurements, the hip ring against an independent tape scan of the exported mesh, the waist against the narrowest independent tape scan between seat and bust, skin-tone luminance range, UV baking and noise, per-person faces, vellus, hair shells, welded clothes that cover the trunk and thighs only, baked occlusion
 
 ## Not done
 
