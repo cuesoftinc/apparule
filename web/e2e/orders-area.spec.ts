@@ -19,8 +19,6 @@ const expect = baseExpect.configure({ timeout: 15_000 });
 
 const SIZES = {
   wide: { width: 1440, height: 900 },
-  tablet: { width: 1024, height: 768 },
-  phone: { width: 390, height: 844 },
 };
 
 async function signIn(page: Page, actor?: string) {
@@ -501,7 +499,7 @@ test.describe("request an outfit", () => {
   });
 });
 
-test.describe("widths", () => {
+test.describe("reduced motion", () => {
   test("reduced motion: the timeline's current dot does not pulse", async ({
     page,
   }) => {
@@ -539,14 +537,12 @@ test("every order state paints in Light without a console error", async ({
     "req-apr-1009",
     "req-apr-1005",
   ]) {
-    for (const theme of ["light"]) {
-      await page.evaluate(
-        (t) => localStorage.setItem("apparule.theme", t),
-        theme,
-      );
-      await page.goto(`/dashboard/orders/${id}`);
-      await expect(page.getByTestId("order-banner")).toBeVisible();
-    }
+    await page.evaluate(
+      (t) => localStorage.setItem("apparule.theme", t),
+      "light",
+    );
+    await page.goto(`/dashboard/orders/${id}`);
+    await expect(page.getByTestId("order-banner")).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

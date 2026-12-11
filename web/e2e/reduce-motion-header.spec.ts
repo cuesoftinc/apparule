@@ -1,13 +1,12 @@
 // The sticky header stays above the Fashion Weeks stage scrolling under it, in
 // Reduce Motion (the gallery's cards scroll with the page) and with motion (the
-// pinned stage leaves under the header at the end of its track), in Light and
-// Dark. Nothing inside a card or the stage, picture, caption or a layer of its
+// pinned stage leaves under the header at the end of its track), in Light.
+// Nothing inside a card or the stage, picture, caption or a layer of its
 // own, paints above the header and ghosts its logo and links.
 import { expect, test, type Page } from "@playwright/test";
 
-const VIEWS = [
-  { name: "desktop 1440", width: 1440, height: 900, touch: false },
-];
+const view = { name: "desktop 1440", width: 1440, height: 900 };
+const scheme = "light";
 const MOTIONS = ["reduce", "no-preference"] as const;
 /** What scrolls under the header: the pinned stage with motion, the gallery's first card with Reduce Motion. */
 const CARDS = {
@@ -19,7 +18,7 @@ type Card = (typeof CARDS)[keyof typeof CARDS];
 async function openCards(
   page: Page,
   card: Card,
-  scheme: "light" | "dark",
+  scheme: "light",
   extraCss = "",
 ) {
   await page.addInitScript((theme) => {
@@ -85,40 +84,33 @@ async function headerTopmost(page: Page, cardTopAt: number, card: Card) {
   }, card);
 }
 
-for (const view of VIEWS) {
-  for (const scheme of ["light"] as const) {
-    for (const motion of MOTIONS) {
-      test(`the sticky header stays above the show cards scrolling under it, ${view.name}, ${scheme}, ${motion === "reduce" ? "Reduce Motion" : "motion on"}`, async ({
-        browser,
-        baseURL,
-      }) => {
-        const context = await browser.newContext({
-          baseURL,
-          viewport: { width: view.width, height: view.height },
-          deviceScaleFactor: 1,
-          hasTouch: view.touch,
-          isMobile: view.touch,
-          reducedMotion: motion,
-          colorScheme: scheme,
-        });
-        const page = await context.newPage();
-        await openCards(page, CARDS[motion], scheme);
-        for (const cardTop of [10, 24, 40]) {
-          const result = await headerTopmost(page, cardTop, CARDS[motion]);
-          expect(
-            result.points,
-            `points under the header at card top ${cardTop}`,
-          ).toBeGreaterThan(20);
-          expect(
-            result.strays,
-            `card layers above the header at card top ${cardTop}`,
-          ).toEqual([]);
-          expect(result.header).toBe(result.points);
-        }
-        await context.close();
-      });
+for (const motion of MOTIONS) {
+  test(`the sticky header stays above the show cards scrolling under it, ${view.name}, ${scheme}, ${motion === "reduce" ? "Reduce Motion" : "motion on"}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: view.width, height: view.height },
+      deviceScaleFactor: 1,
+      reducedMotion: motion,
+    });
+    const page = await context.newPage();
+    await openCards(page, CARDS[motion], scheme);
+    for (const cardTop of [10, 24, 40]) {
+      const result = await headerTopmost(page, cardTop, CARDS[motion]);
+      expect(
+        result.points,
+        `points under the header at card top ${cardTop}`,
+      ).toBeGreaterThan(20);
+      expect(
+        result.strays,
+        `card layers above the header at card top ${cardTop}`,
+      ).toEqual([]);
+      expect(result.header).toBe(result.points);
     }
-  }
+    await context.close();
+  });
 }
 
 test("the check sees a card layer above the header when a card paints above it", async ({

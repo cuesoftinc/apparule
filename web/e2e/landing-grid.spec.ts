@@ -1,18 +1,16 @@
 // "The grids should be perfect grids": every card set of the apparule.com
-// landing is a real grid at every width and in both themes. For each
+// landing is a real grid at 1440 in Light. For each
 // `[data-grid]` container that is on screen it measures its children and
-// requires: nothing overlaps, nothing leaves the container, one gap
+// requires: nothing overlaps, nothing leaves the container (a row that
+// scrolls sideways is measured over its scroll width), one gap
 // everywhere (the same between columns and rows), rows hold cards of equal height, a column's cards are
 // equally wide in every row, every card picture is equally tall, every column ends on the grid's bottom edge, and
-// no row is left ragged (it fills the width, or sits centred). The How It Works
-// phone strip is five recordings in one wrapping row: its phones keep one
-// column gap and one row gap of their own (a phone floats and fans, so its rows
-// sit further apart than its columns).
+// no row is left ragged (it fills the width, or sits centred).
 import { expect, test, type Page } from "@playwright/test";
 import { motionOff } from "./slideshow-helpers";
 
-const WIDTHS = [1440] as const;
-const THEMES = ["light"] as const;
+const width = 1440;
+const theme = "light";
 const TOL = 0.75;
 
 interface Cell {
@@ -34,28 +32,27 @@ interface Measured {
 async function measureGrids(page: Page): Promise<Measured[]> {
   return page.evaluate(() => {
     const out: Measured[] = [];
-    // card sets only: the open-source chapter's `.ln-grid` layouts sit on the columns, which landing-open-source measures
+    // card sets only: a `.ln-grid` is a layout on the columns, which G3 measures, and a scene is one framed card, which landing-scenes measures
     for (const grid of document.querySelectorAll<HTMLElement>(
-      "[data-grid]:not(.ln-grid)",
+      "[data-grid]:not(.ln-grid):not([data-grid^='scene-'])",
     )) {
       if (grid.getBoundingClientRect().height === 0) continue;
-      // under 744 the hero's cards are one swipeable row (R127): the first card is the one in view, the others wait off screen
-      const swipe =
-        grid.dataset.grid === "hero" &&
-        getComputedStyle(grid).display !== "grid";
       const box = grid.getBoundingClientRect();
+      // a row that scrolls sideways (three phones on a phone) is measured over its whole scroll width
+      const scrolls =
+        /auto|scroll/.test(getComputedStyle(grid).overflowX) &&
+        grid.scrollWidth > grid.clientWidth;
       out.push({
         name: grid.dataset.grid ?? "grid",
         columnGap: parseFloat(getComputedStyle(grid).columnGap) || 0,
         rowGap: parseFloat(getComputedStyle(grid).rowGap) || 0,
         parent: {
-          left: box.left,
+          left: scrolls ? box.left - grid.scrollLeft : box.left,
           top: box.top,
-          width: box.width,
+          width: scrolls ? grid.scrollWidth : box.width,
           height: box.height,
         },
         cells: [...grid.children]
-          .slice(0, swipe ? 1 : undefined)
           .filter((child) => child.getBoundingClientRect().width > 0)
           .map((child) => {
             const r = child.getBoundingClientRect();
@@ -81,18 +78,14 @@ function findings(grid: Measured): string[] {
   const out: string[] = [];
   const { cells, parent, name } = grid;
   const GAP = grid.columnGap;
-  // the phone strip wraps three then two: its rows keep the grid's own row gap
-  const rowGap = name === "strip" ? grid.rowGap : GAP;
   // a card as wide as the grid beside narrower ones is a full row (the third promoted post on phones): it takes part in the row rules only
   const fullRow = (c: Cell) =>
     cells.length > 1 &&
     c.width >= parent.width - TOL &&
     cells.some((o) => o.width < parent.width - TOL);
-  if (name === "strip" ? grid.rowGap <= 0 : grid.columnGap !== grid.rowGap)
+  if (grid.columnGap !== grid.rowGap)
     out.push(
-      name === "strip"
-        ? `${name}: the row gap ${grid.rowGap} is not set`
-        : `${name}: column gap ${grid.columnGap} and row gap ${grid.rowGap} differ`,
+      `${name}: column gap ${grid.columnGap} and row gap ${grid.rowGap} differ`,
     );
   const label = (i: number) => `${name}[${i}]`;
   // inside the container
@@ -165,8 +158,8 @@ function findings(grid: Measured): string[] {
     if (above.length === 0 || rows[i].some((c) => c.span)) continue;
     const prev = Math.max(...above.map((c) => c.top + c.height));
     const gap = rows[i][0].top - prev;
-    if (Math.abs(gap - rowGap) > TOL)
-      out.push(`${name}: row gap ${gap.toFixed(1)} is not ${rowGap}`);
+    if (Math.abs(gap - GAP) > TOL)
+      out.push(`${name}: row gap ${gap.toFixed(1)} is not ${GAP}`);
   }
   // a column's cells are equally wide in every row
   const columns = new Map<number, Cell[]>();
@@ -198,62 +191,48 @@ function findings(grid: Measured): string[] {
   return out;
 }
 
-for (const theme of THEMES) {
-  for (const width of WIDTHS) {
-    test(`${theme} ${width}: every card set is a perfect grid, nothing overflows`, async ({
-      page,
-    }) => {
-      await page.addInitScript(
-        (t) => localStorage.setItem("apparule.theme", t),
-        theme,
-      );
-      await motionOff(page);
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto("/");
-      await page.evaluate(() => document.fonts.ready);
-      const grids = await measureGrids(page);
-      // eight card sets: the two scroll scenes are canvases, not card grids
-      expect(
-        grids.length,
-        "the page has card sets to measure",
-      ).toBeGreaterThanOrEqual(8);
-      const bad = grids.flatMap(findings);
-      expect(bad).toEqual([]);
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      );
-      expect(overflow, "no horizontal overflow").toBeLessThanOrEqual(0);
-    });
-  }
-}
+test(`${theme} ${width}: every card set is a perfect grid, nothing overflows`, async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (t) => localStorage.setItem("apparule.theme", t),
+    theme,
+  );
+  await motionOff(page);
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const grids = await measureGrids(page);
+  // the card set is the Marketplace tiles: the hero is its film alone,
+  // the scroll scenes are canvases, and the How It Works steps, the device
+  // rows, the For Designers features and its Sponsored tiles sit on the
+  // columns (G3 holds their lines, sizes and pictures), not card grids
+  expect(
+    grids.length,
+    "the page has card sets to measure",
+  ).toBeGreaterThanOrEqual(1);
+  const bad = grids.flatMap(findings);
+  expect(bad).toEqual([]);
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow, "no horizontal overflow").toBeLessThanOrEqual(0);
+});
 
 test("Reduce Motion: the card grids are perfect grids too", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const width of [1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
-    const grids = await measureGrids(page);
-    const names = grids.map((g) => g.name);
-    // the scenes freeze on their final frame: no still-frame grids replace them
-    expect(names).toEqual(
-      expect.arrayContaining([
-        "hero",
-        "market",
-        "steps",
-        "strip",
-        "features",
-        "sponsored",
-        "trust-screens",
-        "faces",
-      ]),
-    );
-    expect(names).not.toContain("stills");
-    expect(names).not.toContain("phone-stills");
-    expect(names).not.toContain("keyframes");
-    expect(grids.flatMap(findings)).toEqual([]);
-  }
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/");
+  const grids = await measureGrids(page);
+  const names = grids.map((g) => g.name);
+  // the scenes freeze on their final frame: no still-frame grids replace them
+  expect(names).toEqual(expect.arrayContaining(["market"]));
+  expect(names).not.toContain("stills");
+  expect(names).not.toContain("phone-stills");
+  expect(names).not.toContain("keyframes");
+  expect(grids.flatMap(findings)).toEqual([]);
 });

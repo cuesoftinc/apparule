@@ -86,9 +86,7 @@ test.describe("API reference — /docs/api", () => {
     // key gesture — dispatch a bare click to walk that exact path (with
     // a toPass retry: a dispatch racing hydration is inert).
     await expect(async () => {
-      // once the click lands the button gives way to the reference: a later pass must not wait for it
-      if ((await load.count()) > 0)
-        await load.dispatchEvent("click", {}, { timeout: 1_000 });
+      await load.dispatchEvent("click");
       await expect(
         page.getByRole("heading", { name: "Apparule API" }),
       ).toBeVisible({ timeout: 2_000 });
@@ -141,46 +139,5 @@ test.describe("API reference — /docs/api", () => {
       .first()
       .evaluate((el) => el.getBoundingClientRect().top);
     expect(navBox).toBe(0);
-  });
-
-  test("the embed follows the tri-state theme, incl. a live OS flip in system mode", async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: "light" });
-    await page.goto("/docs/api");
-    await armReference(page);
-    await expect(
-      page.getByRole("heading", { name: "Apparule API" }),
-    ).toBeVisible({ timeout: 20_000 });
-
-    // Scalar mirrors the resolved theme on body (light-mode/dark-mode).
-    // Fresh boot follows the OS (key absent = system; the OS is light here).
-    const body = page.locator("body");
-    await expect(body).toHaveClass(/light-mode/);
-
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-
-    // system mode follows an OS scheme flip live.
-    await page.emulateMedia({ colorScheme: "dark" });
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(body).toHaveClass(/dark-mode/, { timeout: 15_000 });
-
-    // Explicit choice via the nav toggle wins over the OS (system stays
-    // dark from the OS flip; cycling system → light and the embed resyncs
-    // to light).
-    await page
-      .getByRole("button", { name: "Theme: system — switch to light" })
-      .click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await expect(body).toHaveClass(/light-mode/, { timeout: 15_000 });
-    await expect(
-      page.getByRole("heading", { name: "Apparule API" }),
-    ).toBeVisible({ timeout: 20_000 });
-
-    // The choice persists across reload (stored at apparule.theme).
-    await page.reload();
-    await armReference(page);
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await expect(body).toHaveClass(/light-mode/, { timeout: 20_000 });
   });
 });

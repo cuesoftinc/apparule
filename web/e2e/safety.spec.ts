@@ -192,10 +192,6 @@ test.describe("report and block, desktop", () => {
   });
 });
 
-test.describe("report dialog, phone", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-});
-
 test.describe("moderation queue, desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -307,10 +303,6 @@ test.describe("moderation queue, desktop", () => {
     ).toBeVisible();
     await expect(page.getByTestId("queue-row")).toHaveCount(0);
   });
-});
-
-test.describe("moderation queue, phone", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
 });
 
 test.describe("under review", () => {

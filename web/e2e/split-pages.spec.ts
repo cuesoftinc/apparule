@@ -1,16 +1,13 @@
 // The split pages of the live area (Events, Fashion Weeks) and their
 // siblings [7 Dec 2026, review of the desktop pass]. Fails when:
-// - an item's own route has no h1, or more than one, at any width (393 to
-//   1440): under 880 the item's title row is the page's, from 880 the list's;
-// - a loading page is not the split it loads into (list beside the pane from
-//   880, both drawn as skeletons, at the loaded page's places);
+// - an item's own route has no h1, or more than one, at 1440 (the list's);
+// - a loading page is not the split it loads into (list beside the pane,
+//   both drawn as skeletons, at the loaded page's places);
 // - the event pane's primary action is cut by the pane's bottom edge;
-// - a week card is lit at 744 to 879, where no pane shows it;
 // - a week card's counts disagree with its page, or the week's empty state
 //   leads back to the page the person is on;
 // - a card, a tile, a chip row or a ghost link leaves the content edge, or
-//   week cards and tiles are a different gap apart;
-// - the phone header moves: the back arrow 16 px in, the row 76 tall.
+//   week cards and tiles are a different gap apart.
 import { expect, test, type Page } from "@playwright/test";
 
 const EVENT = "/dashboard/events/evt-ankara-night-market";
@@ -22,30 +19,22 @@ async function signIn(page: Page) {
   await page.waitForURL("**/dashboard");
 }
 
-const touch = (width: number) => width < 1024;
-const sizeFor = (width: number) => ({
-  width,
-  height: width < 744 ? 852 : touch(width) ? 1133 : 900,
+const width = 1440;
+test.describe(`${width}`, () => {
+  for (const [route, list] of [
+    [EVENT, "Events"],
+    [WEEK, "Fashion Weeks"],
+  ] as const) {
+    test(`${width} ${route}: one h1`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page);
+      await page.goto(route);
+      const h1 = page.getByRole("heading", { level: 1 });
+      await expect(h1).toHaveCount(1);
+      await expect(h1).toHaveText(list);
+    });
+  }
 });
-
-for (const width of [1440]) {
-  test.describe(`${width}`, () => {
-    if (touch(width)) test.use({ hasTouch: true });
-    for (const [route, item, list] of [
-      [EVENT, "Event", "Events"],
-      [WEEK, "Fashion Week", "Fashion Weeks"],
-    ] as const) {
-      test(`${width} ${route}: one h1`, async ({ page }) => {
-        await page.setViewportSize(sizeFor(width));
-        await signIn(page);
-        await page.goto(route);
-        const h1 = page.getByRole("heading", { level: 1 });
-        await expect(h1).toHaveCount(1);
-        await expect(h1).toHaveText(width < 880 ? item : list);
-      });
-    }
-  });
-}
 
 const SPLITS = [
   {
@@ -64,84 +53,79 @@ const SPLITS = [
   },
 ];
 
-for (const width of [1440]) {
-  for (const split of SPLITS) {
-    test(`${width} ${split.route}: loading is the split it loads into`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await signIn(page);
-      const boxes = async () => {
-        const list = (await page.getByTestId(split.list).boundingBox())!;
-        const pane = (await page.getByTestId(split.pane).boundingBox())!;
-        return [list.x, list.width, pane.x, pane.width].map(Math.round);
-      };
-      await page.route(split.api, () => undefined);
-      await page.goto(split.route);
-      for (const id of split.skeletons) {
-        await expect(page.getByTestId(id)).toBeVisible();
-      }
-      const loading = await boxes();
-      await page.unroute(split.api);
-      await page.reload();
-      await expect(page.getByTestId(split.skeletons[0]!)).toBeHidden();
-      await expect(
-        page.getByTestId(split.pane).locator("h2, img").first(),
-      ).toBeVisible();
-      expect(loading).toEqual(await boxes());
-    });
-  }
-}
-
-for (const width of [1440]) {
-  test.describe(`${width} events loading`, () => {
-    if (touch(width)) test.use({ hasTouch: true });
-    test(`${width} Events: the row skeletons sit where the rows load`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(sizeFor(width));
-      await signIn(page);
-      const rows = (id: string) =>
-        page.evaluate((testId) => {
-          const pane = document.querySelector(
-            '[data-testid="events-list-pane"]',
-          )!;
-          return [...pane.querySelectorAll(`[data-testid="${testId}"]`)].map(
-            (el) => {
-              const r = el.getBoundingClientRect();
-              return { top: Math.round(r.top), height: Math.round(r.height) };
-            },
-          );
-        }, id);
-      const api = (u: URL) => u.pathname === "/api/mock/v1/events";
-      await page.route(api, () => undefined);
-      await page.goto("/dashboard/events");
-      await expect(page.getByTestId("events-skeleton")).toBeVisible();
-      const bones = await rows("event-row-skeleton");
-      await page.unroute(api);
-      await page.reload();
-      await expect(page.getByTestId("event-row").first()).toBeVisible();
-      const loaded = await rows("event-row");
-      expect(bones.length).toBeGreaterThan(1);
-      expect(loaded.length).toBeGreaterThan(1);
-      // the first row, its height and the pitch to the next line of rows
-      expect(Math.abs(bones[0]!.top - loaded[0]!.top)).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(bones[0]!.height - loaded[0]!.height),
-      ).toBeLessThanOrEqual(1);
-      const across = width < 880 ? 2 : 1;
-      if (bones.length > across && loaded.length > across) {
-        expect(
-          Math.abs(
-            bones[across]!.top -
-              bones[0]!.top -
-              (loaded[across]!.top - loaded[0]!.top),
-          ),
-        ).toBeLessThanOrEqual(1);
-      }
-    });
+for (const split of SPLITS) {
+  test(`${width} ${split.route}: loading is the split it loads into`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    const boxes = async () => {
+      const list = (await page.getByTestId(split.list).boundingBox())!;
+      const pane = (await page.getByTestId(split.pane).boundingBox())!;
+      return [list.x, list.width, pane.x, pane.width].map(Math.round);
+    };
+    await page.route(split.api, () => undefined);
+    await page.goto(split.route);
+    for (const id of split.skeletons) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
+    const loading = await boxes();
+    await page.unroute(split.api);
+    await page.reload();
+    await expect(page.getByTestId(split.skeletons[0]!)).toBeHidden();
+    await expect(
+      page.getByTestId(split.pane).locator("h2, img").first(),
+    ).toBeVisible();
+    expect(loading).toEqual(await boxes());
   });
 }
+
+test.describe(`${width} events loading`, () => {
+  test(`${width} Events: the row skeletons sit where the rows load`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    const rows = (id: string) =>
+      page.evaluate((testId) => {
+        const pane = document.querySelector(
+          '[data-testid="events-list-pane"]',
+        )!;
+        return [...pane.querySelectorAll(`[data-testid="${testId}"]`)].map(
+          (el) => {
+            const r = el.getBoundingClientRect();
+            return { top: Math.round(r.top), height: Math.round(r.height) };
+          },
+        );
+      }, id);
+    const api = (u: URL) => u.pathname === "/api/mock/v1/events";
+    await page.route(api, () => undefined);
+    await page.goto("/dashboard/events");
+    await expect(page.getByTestId("events-skeleton")).toBeVisible();
+    const bones = await rows("event-row-skeleton");
+    await page.unroute(api);
+    await page.reload();
+    await expect(page.getByTestId("event-row").first()).toBeVisible();
+    const loaded = await rows("event-row");
+    expect(bones.length).toBeGreaterThan(1);
+    expect(loaded.length).toBeGreaterThan(1);
+    // the first row, its height and the pitch to the next line of rows
+    expect(Math.abs(bones[0]!.top - loaded[0]!.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bones[0]!.height - loaded[0]!.height)).toBeLessThanOrEqual(
+      1,
+    );
+    const across = 1;
+    if (bones.length > across && loaded.length > across) {
+      expect(
+        Math.abs(
+          bones[across]!.top -
+            bones[0]!.top -
+            (loaded[across]!.top - loaded[0]!.top),
+        ),
+      ).toBeLessThanOrEqual(1);
+    }
+  });
+});
 
 test("1440 x 900: the event's primary action sits whole on the pane's foot", async ({
   page,
@@ -157,12 +141,6 @@ test("1440 x 900: the event's primary action sits whole on the pane's foot", asy
   expect(f.y).toBeGreaterThanOrEqual(p.y);
   expect(f.y + f.height).toBeLessThanOrEqual(p.y + p.height + 1);
 });
-
-for (const width of [744, 834, 1024]) {
-  test.describe(`${width} weeks`, () => {
-    if (touch(width)) test.use({ hasTouch: true });
-  });
-}
 
 test("1440: a filtered week's counts match its pane, and its empty state leads on", async ({
   page,
@@ -231,8 +209,4 @@ test("1440 Runways: cards, tiles, chips and See All share the content edges and 
   expect(r.seeAll.length).toBeGreaterThan(0);
   for (const right of r.seeAll)
     expect(Math.abs(right - r.right)).toBeLessThanOrEqual(1);
-});
-
-test.describe("393 phone header", () => {
-  test.use({ hasTouch: true });
 });

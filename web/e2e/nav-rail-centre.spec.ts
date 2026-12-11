@@ -3,11 +3,11 @@
 // collapsed". As on Instagram the logo sits at the top, the nav group is
 // centred between the logo and the footer group, and the footer sits at the
 // bottom; opening the rail (72 to 244) moves no icon and not the mark, at
-// every rail width and with Reduce Motion. Escape closes the panel and a
+// every rail state and with Reduce Motion. Escape closes the panel and a
 // pointer still over the rail does not reopen it until it leaves.
 import { expect, test, type Page } from "@playwright/test";
 
-const WIDTHS = [1440] as const;
+const width = 1440;
 const TOL = 0.5;
 
 interface Box {
@@ -102,40 +102,38 @@ function moved(rest: Box[], open: Box[]): string[] {
 }
 
 for (const reduce of [false, true]) {
-  for (const width of WIDTHS) {
-    test(`${width}${reduce ? " Reduce Motion" : ""}: opening the rail moves nothing and the group is centred`, async ({
-      browser,
-    }) => {
-      const context = await browser.newContext({
-        viewport: { width, height: width >= 1024 ? 900 : 1133 },
-        reducedMotion: reduce ? "reduce" : "no-preference",
-      });
-      const page = await context.newPage();
-      await signIn(page);
-      await expect(rail(page)).toHaveAttribute("data-expanded", "false");
-      await page.mouse.move(width - 20, 450);
-      await page.waitForTimeout(300);
-      const rest = await boxes(page);
-      const restGaps = await groupGaps(page);
-      expect(
-        centred(restGaps),
-        `collapsed: the group is centred (${JSON.stringify(restGaps)})`,
-      ).toBe(true);
-
-      await page.mouse.move(36, 450);
-      await expect(rail(page)).toHaveAttribute("data-expanded", "true");
-      await page.waitForTimeout(300);
-      expect((await rail(page).boundingBox())!.width).toBeCloseTo(244, 0);
-      const open = await boxes(page);
-      expect(moved(rest, open)).toEqual([]);
-      const openGaps = await groupGaps(page);
-      expect(
-        centred(openGaps),
-        `open: the group is centred (${JSON.stringify(openGaps)})`,
-      ).toBe(true);
-      await context.close();
+  test(`${width}${reduce ? " Reduce Motion" : ""}: opening the rail moves nothing and the group is centred`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      reducedMotion: reduce ? "reduce" : "no-preference",
     });
-  }
+    const page = await context.newPage();
+    await signIn(page);
+    await expect(rail(page)).toHaveAttribute("data-expanded", "false");
+    await page.mouse.move(width - 20, 450);
+    await page.waitForTimeout(300);
+    const rest = await boxes(page);
+    const restGaps = await groupGaps(page);
+    expect(
+      centred(restGaps),
+      `collapsed: the group is centred (${JSON.stringify(restGaps)})`,
+    ).toBe(true);
+
+    await page.mouse.move(36, 450);
+    await expect(rail(page)).toHaveAttribute("data-expanded", "true");
+    await page.waitForTimeout(300);
+    expect((await rail(page).boundingBox())!.width).toBeCloseTo(244, 0);
+    const open = await boxes(page);
+    expect(moved(rest, open)).toEqual([]);
+    const openGaps = await groupGaps(page);
+    expect(
+      centred(openGaps),
+      `open: the group is centred (${JSON.stringify(openGaps)})`,
+    ).toBe(true);
+    await context.close();
+  });
 }
 
 test("Escape closes the open rail and a pointer still on it does not reopen it", async ({

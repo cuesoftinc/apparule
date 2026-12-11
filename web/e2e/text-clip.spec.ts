@@ -63,23 +63,16 @@ export const clippedText = (page: import("@playwright/test").Page) =>
     return { lines, cut: out };
   }, SLACK);
 
-const WIDTHS = [1440] as const;
+const width = 1440;
 
-for (const width of WIDTHS) {
-  const touch = false;
-  test.describe(`${width}`, () => {
-    test.use({
-      viewport: { width, height: 900 },
-      hasTouch: touch,
-      isMobile: touch,
+test.describe(`${width}`, () => {
+  test.use({ viewport: { width, height: 900 } });
+  for (const s of SCENARIOS) {
+    test(`${width} ${s.name}: no text cut by its box`, async ({ page }) => {
+      await openScenario(page, s);
+      const { lines, cut } = await clippedText(page);
+      expect(lines, "read no lines of text").toBeGreaterThan(0);
+      expect(cut).toEqual([]);
     });
-    for (const s of SCENARIOS) {
-      test(`${width} ${s.name}: no text cut by its box`, async ({ page }) => {
-        await openScenario(page, s);
-        const { lines, cut } = await clippedText(page);
-        expect(lines, "read no lines of text").toBeGreaterThan(0);
-        expect(cut).toEqual([]);
-      });
-    }
-  });
-}
+  }
+});

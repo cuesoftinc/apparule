@@ -1,4 +1,4 @@
-// Shared by the landing's rendered specs: the five widths, the iPhone and iPad user agents, and the motion and WebGL switches.
+// Shared by the landing's rendered specs: the desktop view, and the motion and WebGL switches.
 import type {
   BrowserContext,
   BrowserContextOptions,
@@ -34,33 +34,22 @@ export async function noWebGL(target: Page | BrowserContext) {
   });
 }
 
-export const IPHONE_UA =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
-export const IPAD_UA =
-  "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+// The one screen the specs run on: the desktop.
+export const DESKTOP = {
+  name: "desktop 1440",
+  width: 1440,
+  height: 900,
+} as const;
 
-// The one screen the specs run on: the desktop, no touch.
-export const WIDTHS = [
-  {
-    name: "desktop 1440",
-    width: 1440,
-    height: 900,
-    touch: false,
-    userAgent: undefined,
-  },
-] as const;
-
-export type View = (typeof WIDTHS)[number];
+export type View = typeof DESKTOP;
 
 /** The shape every view in these specs needs for a context. */
 export interface ViewSpec {
   width: number;
   height: number;
-  touch: boolean;
-  userAgent?: string;
 }
 
-/** Context options of a view: its size, touch emulation (`hasTouch` and `isMobile`) and, on touch views, the user agent of the device. */
+/** Context options of a view: its size. */
 export function viewOptions(
   baseURL: string | undefined,
   view: ViewSpec,
@@ -70,9 +59,6 @@ export function viewOptions(
     baseURL,
     viewport: { width: view.width, height: view.height },
     deviceScaleFactor: 1,
-    hasTouch: view.touch,
-    isMobile: view.touch,
-    ...(view.userAgent ? { userAgent: view.userAgent } : {}),
     ...extra,
   };
 }

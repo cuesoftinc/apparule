@@ -1,9 +1,9 @@
-// Notifications on every width (Figma Notifications 958:24881): the avatars
+// Notifications at 1440 (Figma Notifications 958:24881): the avatars
 // line up with the section heads and the page title, because the unread dot
 // sits in the row's left inset; an unread row is the dot, never a tinted
 // card; only the row open in the pane is tinted; the thumb opens the row.
 // This fails when the dot pushes the avatars off the title edge or when the
-// unread rows turn back into a stack of tinted cards. From 880 the list and
+// unread rows turn back into a stack of tinted cards. The list and
 // the post pane follow Orders' recipe, measured against Orders itself at the
 // same width: each keeps the 16 px inset it bleeds past the content edge, so
 // the list's content ends as far from the pane's content as in Orders (64)
@@ -15,55 +15,54 @@
 import { expect, test } from "@playwright/test";
 import { withFollowRow } from "./notification-rows";
 
-for (const vp of [{ width: 1440, height: 900 }]) {
-  test(`rows line up with the title at ${vp.width}`, async ({ page }) => {
-    await page.setViewportSize(vp);
-    await withFollowRow(page);
-    await page.goto("/signin");
-    await page.getByRole("button", { name: /continue with google/i }).click();
-    await page.waitForURL("**/dashboard");
-    await page.goto("/dashboard/notifications");
-    const list = page.getByTestId("notifications-list");
-    await list.locator("li > [data-kind]").first().waitFor();
-    const m = await page.evaluate(() => {
-      const left = (el: Element | null) =>
-        el ? el.getBoundingClientRect().left : NaN;
-      const rows = [
-        ...document.querySelectorAll(
-          '[data-testid="notifications-list"] li > [data-kind]',
-        ),
-      ];
-      const avatars = rows.map((r) => left(r.querySelector("[data-size]")));
-      const textLeft = (el: Element) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getBoundingClientRect().left;
-      };
-      const heads = [
-        ...document.querySelectorAll('[data-testid="notifications-list"] h2'),
-      ].map(textLeft);
-      const unread = rows.filter((r) => r.hasAttribute("data-unread"));
-      return {
-        title: textLeft(document.querySelector("[data-page-header] h1")!),
-        avatars,
-        heads,
-        unreadTinted: unread.filter(
-          (r) =>
-            !r.hasAttribute("data-selected") &&
-            getComputedStyle(r).backgroundColor !== "rgba(0, 0, 0, 0)",
-        ).length,
-        unread: unread.length,
-      };
-    });
-    expect(m.avatars.length).toBeGreaterThan(3);
-    expect(m.unread).toBeGreaterThan(0);
-    expect(m.unreadTinted).toBe(0);
-    const edge = vp.width >= 744 ? m.title : 16;
-    for (const x of [...m.avatars, ...m.heads]) {
-      expect(Math.abs(x - edge)).toBeLessThanOrEqual(1);
-    }
+const vp = { width: 1440, height: 900 };
+test(`rows line up with the title at ${vp.width}`, async ({ page }) => {
+  await page.setViewportSize(vp);
+  await withFollowRow(page);
+  await page.goto("/signin");
+  await page.getByRole("button", { name: /continue with google/i }).click();
+  await page.waitForURL("**/dashboard");
+  await page.goto("/dashboard/notifications");
+  const list = page.getByTestId("notifications-list");
+  await list.locator("li > [data-kind]").first().waitFor();
+  const m = await page.evaluate(() => {
+    const left = (el: Element | null) =>
+      el ? el.getBoundingClientRect().left : NaN;
+    const rows = [
+      ...document.querySelectorAll(
+        '[data-testid="notifications-list"] li > [data-kind]',
+      ),
+    ];
+    const avatars = rows.map((r) => left(r.querySelector("[data-size]")));
+    const textLeft = (el: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().left;
+    };
+    const heads = [
+      ...document.querySelectorAll('[data-testid="notifications-list"] h2'),
+    ].map(textLeft);
+    const unread = rows.filter((r) => r.hasAttribute("data-unread"));
+    return {
+      title: textLeft(document.querySelector("[data-page-header] h1")!),
+      avatars,
+      heads,
+      unreadTinted: unread.filter(
+        (r) =>
+          !r.hasAttribute("data-selected") &&
+          getComputedStyle(r).backgroundColor !== "rgba(0, 0, 0, 0)",
+      ).length,
+      unread: unread.length,
+    };
   });
-}
+  expect(m.avatars.length).toBeGreaterThan(3);
+  expect(m.unread).toBeGreaterThan(0);
+  expect(m.unreadTinted).toBe(0);
+  const edge = m.title;
+  for (const x of [...m.avatars, ...m.heads]) {
+    expect(Math.abs(x - edge)).toBeLessThanOrEqual(1);
+  }
+});
 
 async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/signin");
@@ -71,136 +70,134 @@ async function signIn(page: import("@playwright/test").Page) {
   await page.waitForURL("**/dashboard");
 }
 
-for (const vp of [{ width: 1440, height: 900 }]) {
-  for (const state of ["default", "loading"] as const) {
-    test(`list and pane follow Orders at ${vp.width}, ${state}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(vp);
-      await withFollowRow(page);
-      await signIn(page);
-      // Orders at the same width: the sibling list-and-detail page
-      await page.goto("/dashboard/orders");
+for (const state of ["default", "loading"] as const) {
+  test(`list and pane follow Orders at ${vp.width}, ${state}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(vp);
+    await withFollowRow(page);
+    await signIn(page);
+    // Orders at the same width: the sibling list-and-detail page
+    await page.goto("/dashboard/orders");
+    await page
+      .getByTestId("orders-pane-slot")
+      .locator("[data-pane-header] + div")
+      .first()
+      .waitFor();
+    const orders = await page.evaluate(() => {
+      // an element's box less its padding
+      const contentBox = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return {
+          left: r.left + parseFloat(cs.paddingLeft),
+          right: r.right - parseFloat(cs.paddingRight),
+        };
+      };
+      const list = document
+        .querySelector('[data-testid="orders-list-pane"]')!
+        .getBoundingClientRect();
+      const pane = contentBox(
+        document.querySelector(
+          '[data-testid="orders-pane-slot"] [data-pane-header] + div',
+        )!,
+      );
+      return { listContentRight: list.right - 16, pane };
+    });
+    if (state === "loading") {
+      await page.route("**/api/mock/v1/notifications", () => {});
+    }
+    await page.goto("/dashboard/notifications");
+    if (state === "loading") {
       await page
-        .getByTestId("orders-pane-slot")
-        .locator("[data-pane-header] + div")
+        .getByTestId("notifications-list")
+        .locator('[aria-busy="true"]')
         .first()
         .waitFor();
-      const orders = await page.evaluate(() => {
-        // an element's box less its padding
-        const contentBox = (el: Element) => {
-          const r = el.getBoundingClientRect();
-          const cs = getComputedStyle(el);
-          return {
-            left: r.left + parseFloat(cs.paddingLeft),
-            right: r.right - parseFloat(cs.paddingRight),
-          };
-        };
-        const list = document
-          .querySelector('[data-testid="orders-list-pane"]')!
-          .getBoundingClientRect();
-        const pane = contentBox(
-          document.querySelector(
-            '[data-testid="orders-pane-slot"] [data-pane-header] + div',
-          )!,
-        );
-        return { listContentRight: list.right - 16, pane };
-      });
-      if (state === "loading") {
-        await page.route("**/api/mock/v1/notifications", () => {});
-      }
-      await page.goto("/dashboard/notifications");
-      if (state === "loading") {
-        await page
-          .getByTestId("notifications-list")
-          .locator('[aria-busy="true"]')
-          .first()
-          .waitFor();
-      } else {
-        await page
-          .getByTestId("notifications-list")
-          .locator("li > [data-kind]")
-          .first()
-          .waitFor();
-        await page
-          .getByTestId("notifications-pane")
-          .locator("article[data-testid=post-card]")
-          .first()
-          .waitFor();
-      }
-      const m = await page.evaluate(() => {
-        const contentBox = (el: Element) => {
-          const r = el.getBoundingClientRect();
-          const cs = getComputedStyle(el);
-          return {
-            left: r.left + parseFloat(cs.paddingLeft),
-            right: r.right - parseFloat(cs.paddingRight),
-          };
-        };
-        const follow = document.querySelector(
-          '[data-testid="notifications-list"] [data-kind="follow"] button span.block',
-        );
-        let lines = 0;
-        if (follow) {
-          const lh = parseFloat(getComputedStyle(follow).lineHeight);
-          lines = Math.round(follow.getBoundingClientRect().height / lh);
-        }
-        const content = document
-          .querySelector("[data-page-content]")!
-          .getBoundingClientRect();
-        const list = document
-          .querySelector('[data-testid="notifications-list"]')!
-          .getBoundingClientRect();
-        const pane = document.querySelector(
-          '[data-testid="notifications-pane"]',
-        )!;
-        // the post, or its skeleton while loading
-        const post = pane.firstElementChild!.getBoundingClientRect();
-        // the right end of the rows' visible content (thumbs, Follow Back)
-        const ends = [
-          ...document.querySelectorAll(
-            '[data-testid="notifications-list"] li > [data-kind] > *',
-          ),
-        ].map((el) => el.getBoundingClientRect().right);
+    } else {
+      await page
+        .getByTestId("notifications-list")
+        .locator("li > [data-kind]")
+        .first()
+        .waitFor();
+      await page
+        .getByTestId("notifications-pane")
+        .locator("article[data-testid=post-card]")
+        .first()
+        .waitFor();
+    }
+    const m = await page.evaluate(() => {
+      const contentBox = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
         return {
-          content: { left: content.left, right: content.right },
-          list: { left: list.left, right: list.right },
-          pane: contentBox(pane),
-          post: { left: post.left, right: post.right, width: post.width },
-          rowEnd: ends.length ? Math.max(...ends) : null,
-          lines,
+          left: r.left + parseFloat(cs.paddingLeft),
+          right: r.right - parseFloat(cs.paddingRight),
         };
-      });
-      const listContentRight = m.list.right - 16;
-      expect(Math.abs(m.list.left - (m.content.left - 16))).toBeLessThanOrEqual(
-        1,
+      };
+      const follow = document.querySelector(
+        '[data-testid="notifications-list"] [data-kind="follow"] button span.block',
       );
-      // the same gap between the two panes' content as Orders (64)
-      const gap = m.pane.left - listContentRight;
-      const ordersGap = orders.pane.left - orders.listContentRight;
-      expect(Math.abs(ordersGap - 64), "Orders' gap").toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(gap - ordersGap),
-        "the gap Orders keeps",
-      ).toBeLessThanOrEqual(1);
-      // the pane's content ends where Orders' does: on the content edge
-      expect(Math.abs(m.pane.right - orders.pane.right)).toBeLessThanOrEqual(1);
-      expect(Math.abs(m.pane.right - m.content.right)).toBeLessThanOrEqual(1);
-      // the post sits inside the pane's inset, its own width
-      expect(m.post.left).toBeGreaterThanOrEqual(m.pane.left - 1);
-      expect(m.post.right).toBeLessThanOrEqual(m.pane.right + 1);
-      const room = m.content.right - m.content.left;
-      expect(
-        Math.abs(m.post.width - Math.min(470, room - 64 - 320 + 16)),
-      ).toBeLessThanOrEqual(1);
-      if (m.rowEnd !== null) {
-        expect(m.rowEnd).toBeLessThanOrEqual(listContentRight + 1);
+      let lines = 0;
+      if (follow) {
+        const lh = parseFloat(getComputedStyle(follow).lineHeight);
+        lines = Math.round(follow.getBoundingClientRect().height / lh);
       }
-      if (state === "default" && vp.width >= 1280) {
-        expect(m.lines, "the follow row reads on one line").toBe(1);
-      }
+      const content = document
+        .querySelector("[data-page-content]")!
+        .getBoundingClientRect();
+      const list = document
+        .querySelector('[data-testid="notifications-list"]')!
+        .getBoundingClientRect();
+      const pane = document.querySelector(
+        '[data-testid="notifications-pane"]',
+      )!;
+      // the post, or its skeleton while loading
+      const post = pane.firstElementChild!.getBoundingClientRect();
+      // the right end of the rows' visible content (thumbs, Follow Back)
+      const ends = [
+        ...document.querySelectorAll(
+          '[data-testid="notifications-list"] li > [data-kind] > *',
+        ),
+      ].map((el) => el.getBoundingClientRect().right);
+      return {
+        content: { left: content.left, right: content.right },
+        list: { left: list.left, right: list.right },
+        pane: contentBox(pane),
+        post: { left: post.left, right: post.right, width: post.width },
+        rowEnd: ends.length ? Math.max(...ends) : null,
+        lines,
+      };
     });
-  }
+    const listContentRight = m.list.right - 16;
+    expect(Math.abs(m.list.left - (m.content.left - 16))).toBeLessThanOrEqual(
+      1,
+    );
+    // the same gap between the two panes' content as Orders (64)
+    const gap = m.pane.left - listContentRight;
+    const ordersGap = orders.pane.left - orders.listContentRight;
+    expect(Math.abs(ordersGap - 64), "Orders' gap").toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(gap - ordersGap),
+      "the gap Orders keeps",
+    ).toBeLessThanOrEqual(1);
+    // the pane's content ends where Orders' does: on the content edge
+    expect(Math.abs(m.pane.right - orders.pane.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.pane.right - m.content.right)).toBeLessThanOrEqual(1);
+    // the post sits inside the pane's inset, its own width
+    expect(m.post.left).toBeGreaterThanOrEqual(m.pane.left - 1);
+    expect(m.post.right).toBeLessThanOrEqual(m.pane.right + 1);
+    const room = m.content.right - m.content.left;
+    expect(
+      Math.abs(m.post.width - Math.min(470, room - 64 - 320 + 16)),
+    ).toBeLessThanOrEqual(1);
+    if (m.rowEnd !== null) {
+      expect(m.rowEnd).toBeLessThanOrEqual(listContentRight + 1);
+    }
+    if (state === "default") {
+      expect(m.lines, "the follow row reads on one line").toBe(1);
+    }
+  });
 }
 
 test("with no row that opens a post there is no pane, and the list fills the column", async ({

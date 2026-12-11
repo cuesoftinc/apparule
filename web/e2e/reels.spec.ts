@@ -326,25 +326,3 @@ test.describe("reduced motion", () => {
     await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   });
 });
-
-test.describe("tablet 1024", () => {
-  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
-});
-
-test.describe("ipad portrait 744", () => {
-  test.use({
-    viewport: { width: 744, height: 1133 },
-    hasTouch: true,
-    isMobile: true,
-    userAgent:
-      "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
-  });
-});
-
-test.describe("phone 390", () => {
-  test.use({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-  });
-});

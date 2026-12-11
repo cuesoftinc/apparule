@@ -1,6 +1,9 @@
-// Shared by the landing's browser guards (G3 geometry, G4 fallbacks, G5
-// lengths, P1 nav, P11 open-source chapter): the views they open, the band
-// values they hold the page to, and the page opener.
+// Shared by the landing's browser guards G2 to G5 (spec C85 §1.9): the views
+// they open, the band values they hold the page to, the length budget, and
+// the PENDING list: the checks a section's piece switches on when it lands.
+// A piece adds itself to the guards by deleting its lines from PENDING (and,
+// for G5, by giving its track its `data-track` id); a guard prints what is
+// still pending on every run, so nothing is skipped silently.
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 /** The edition the served build was made for (NEXT_PUBLIC_EDITION is build-time). */
@@ -9,37 +12,108 @@ export const EDITION =
     ? "open-source"
     : "commercial";
 
-export const THEMES = ["light"] as const;
-export type Theme = (typeof THEMES)[number];
+export type Theme = "light";
 
 export interface View {
   name: string;
   width: number;
   height: number;
-  touch: boolean;
-  userAgent?: string;
 }
 
 /** The one view the guards run: the desktop. */
 export const VIEWS: Record<number, View> = {
-  1440: { name: "desktop 1440", width: 1440, height: 900, touch: false },
+  1440: { name: "desktop 1440", width: 1440, height: 900 },
 };
+
+export const PENDING: Record<string, string> = {
+  // See It First D4: the finished body scene's figure boxes come from A3's
+  // bounding-box file, rendered with candidate B's scene.
+  "scenes.d4": "P5b",
+};
+
+export function pending(id: string): boolean {
+  return id in PENDING;
+}
+
+/**
+ * Every rule of a guard reads at least one item (§1.9): the rules that read
+ * none and are not PENDING, as findings. A PENDING rule that reads items is
+ * named too, so its line is deleted when its piece lands.
+ */
+export function floors(
+  prefix: string,
+  counts: Record<string, number>,
+): { empty: string[]; stale: string[] } {
+  const empty: string[] = [];
+  const stale: string[] = [];
+  for (const [rule, n] of Object.entries(counts)) {
+    const id = `${prefix}.${rule}`;
+    if (n === 0 && !pending(id)) empty.push(`${id} read 0 items`);
+    if (n > 0 && pending(id))
+      stale.push(`${id} reads ${n} items: delete its PENDING line`);
+  }
+  return { empty, stale };
+}
+
+/** One line naming what a guard still leaves to later pieces. */
+export function pendingLine(prefix: string): string {
+  const left = Object.entries(PENDING).filter(([id]) => id.startsWith(prefix));
+  return left.length === 0
+    ? `${prefix}: nothing pending`
+    : `${prefix}: pending ${left.map(([id, piece]) => `${id} (${piece})`).join(", ")}`;
+}
 
 /** The band of a viewport width (§1.1). */
 export function band(width: number) {
-  if (width < 744) return { cols: 4, gutter: 16, margin: 20 };
+  if (width < 744) return { cols: 4, gutter: 16, margin: 16 };
   if (width < 1180) return { cols: 8, gutter: 20, margin: 40 };
   return { cols: 12, gutter: 24, margin: 40 };
 }
 
-/**
- * The side margin of the content column on the page's own sections: the
- * Container's gutter, 16 px on phones and 32 px from 744 (parts.tsx). The nav
- * sheet's rows sit on the band margin instead (`band().margin`, 40 from 744).
- */
-export function containerMargin(width: number): number {
-  return width < 744 ? 20 : 32;
+/** The narrowest a device may be in its band (§1.7). */
+export function deviceMin(
+  size: "single" | "pair",
+  width: number,
+  height: number,
+): number {
+  if (width < 744) return 260;
+  if (width < 1180) return size === "single" ? 300 : 280;
+  // single: 340, or what the viewport under the 64 px nav holds with the
+  // frame's 56 px control row and 16 px above and below (frame 411 by 869)
+  return size === "single"
+    ? Math.min(340, ((height - 64 - 56 - 32) * 411) / 869)
+    : 300;
 }
+
+/**
+ * The length budget (§1.11, L74), px of the commercial edition: the heights
+ * measured on the merged redesign (9 Dec 2026, check/redesign-web: Fashion
+ * Weeks at 30svh per event, decision 2, and the hero one screen tall, C106),
+ * against the spec's estimates of 22,050, 24,480 and 23,840. G5 fails on more
+ * than 5% over. The open-source edition's lock adds the chapter's measured
+ * height (Developers to the end of the Final call): the open-source page less
+ * the commercial one, with the architecture map under the code card at every
+ * width.
+ */
+export const LENGTH_BUDGET = {
+  locked: true,
+  commercial: { 1440: 22489 } as Record<number, number>,
+  // measured on the merged page: the open-source page less the commercial one
+  openSourceChapter: { 1440: 4728 } as Record<number, number>,
+  tolerance: 0.05,
+};
+
+/** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh at a viewport width; a scene or show track is its stage (the card's own height) plus 70svh of scrub. */
+export const TRACKS: Record<
+  string,
+  (width: number, events: number) => number | null
+> = {
+  "how-it-works": (w) => (w >= 1180 ? 5 * 55 : w >= 744 ? 5 * 50 : null),
+  "scene-garment": () => 70,
+  "scene-body": () => 70,
+  // Fashion Weeks: one pinned stage, 30svh of scroll per show plus 60svh (the stage's own height is in the 60)
+  "fashion-weeks": (_w, events) => events * 30 + 60,
+};
 
 export async function newView(
   browser: Browser,
@@ -53,9 +127,6 @@ export async function newView(
   const context = await browser.newContext({
     viewport: { width: view.width, height: view.height },
     deviceScaleFactor: 1,
-    hasTouch: view.touch,
-    isMobile: view.touch,
-    userAgent: view.userAgent,
     reducedMotion: options.reducedMotion ?? "no-preference",
   });
   await context.addInitScript((t) => {

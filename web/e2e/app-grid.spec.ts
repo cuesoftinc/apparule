@@ -1,6 +1,6 @@
 // "The grids should be perfect grids", and one standard everywhere: every
 // picture grid in the app has the one 2 px gap between columns and rows and
-// the one tile shape (129.667 wide to 172 tall), at every width. The painted
+// the one tile shape (129.667 wide to 172 tall), at 1440. The painted
 // tile is measured, not its list item, so space under a tile counts as gap.
 import { expect, test, type Page } from "@playwright/test";
 import { holdMockStore } from "./store-lock";
@@ -8,8 +8,8 @@ import { holdMockStore } from "./store-lock";
 holdMockStore();
 test.describe.configure({ mode: "serial" });
 
-const WIDTHS = [1440] as const;
-const THEMES = ["light"] as const;
+const width = 1440;
+const theme = "light";
 const TOL = 0.75;
 const GAP = 2;
 const RATIO = 129.667 / 172;
@@ -100,21 +100,17 @@ function findings(name: string, grid: Measured): string[] {
   return [...new Set(out)];
 }
 
-for (const theme of THEMES) {
-  for (const width of WIDTHS) {
-    test(`${theme} ${width}: Discover and profile tile grids are perfect grids`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await signIn(page, theme);
-      await page.goto("/dashboard/explore");
-      const looks = await measure(page, "looks-grid");
-      await page.goto("/dashboard/profile");
-      const profile = await measure(page, "profile-grid");
-      expect([
-        ...findings("looks-grid", looks),
-        ...findings("profile-grid", profile),
-      ]).toEqual([]);
-    });
-  }
-}
+test(`${theme} ${width}: Discover and profile tile grids are perfect grids`, async ({
+  page,
+}) => {
+  await page.setViewportSize({ width, height: 900 });
+  await signIn(page, theme);
+  await page.goto("/dashboard/explore");
+  const looks = await measure(page, "looks-grid");
+  await page.goto("/dashboard/profile");
+  const profile = await measure(page, "profile-grid");
+  expect([
+    ...findings("looks-grid", looks),
+    ...findings("profile-grid", profile),
+  ]).toEqual([]);
+});

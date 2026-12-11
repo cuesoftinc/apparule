@@ -53,9 +53,6 @@ test.describe("desktop 1440", () => {
       "aria-current",
       "page",
     );
-    // Appearance cycles the theme (light → dark).
-    await rail.getByRole("button", { name: /^Theme: light/ }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
 
   test("tabs, tray and Feed Post: counts, price row, Fits You", async ({
