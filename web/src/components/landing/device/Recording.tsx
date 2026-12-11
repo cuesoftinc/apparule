@@ -20,7 +20,7 @@ import {
 import { Glyph } from "../landing-glyphs";
 import { PHONE_WIDTHS } from "../landing-pictures";
 import { CONTROL, STATE } from "../landing-type";
-import { motionMode, slowConnection } from "../motion/env";
+import { motionMode, slowConnection, watchReducedMotion } from "../motion/env";
 import {
   DEVICE_SIZES,
   DeviceFrame,
@@ -30,15 +30,16 @@ import {
 } from "./DeviceFrame";
 
 // The recording player of the landing (spec C85 §1.7, §1.5). A recording
-// plays once, muted and inline, when its device is at least 60% visible;
-// pauses below 20%; resumes and never restarts; holds its last frame and
-// offers Replay. One recording plays at a time on the whole page, a pair
-// plays left then right, and Reduce Motion or a slow connection shows the
-// poster and Play. Before a clip exists the screen is its still: A1's last
-// frame, or today's Figma picture of the screen cropped to the screen; a
-// still is never animated or overlaid.
+// loops, muted and inline, while its device is at least 60% visible; pauses
+// below 20% and resumes. One recording plays at a time on the whole page,
+// except that the devices of one group play together. The control under the
+// device is Pause or Play (WCAG 2.2.2): it shows on hover and keyboard focus,
+// stays shown on a touch screen, after the viewer paused and while Reduce
+// Motion or a slow connection holds the clip on its poster. Before a clip
+// exists the screen is its still: A1's last frame, or today's Figma picture
+// of the screen cropped to the screen; a still is never animated or overlaid.
 
-export type Phase = "idle" | "playing" | "paused" | "ended";
+export type Phase = "idle" | "playing" | "paused";
 
 const PLAY_RATIO = 0.6;
 const PAUSE_RATIO = 0.2;
@@ -47,58 +48,41 @@ const SMALL_PX = 520;
 const WEBM = 'video/webm; codecs="av01.0.05M.08"';
 const MP4 = 'video/mp4; codecs="avc1.640028"';
 
-// ---- one recording at a time, and pairs in order --------------------------
+// ---- one recording at a time, a group together ----------------------------
 
 interface Member {
+  /** Devices that share a group play together. */
   group: string | undefined;
-  order: number;
-  /** Done for the next in its group: no recording, ended, out of view or paused by the viewer. */
-  settled(): boolean;
   pause(): void;
   sync(): void;
 }
 
-let current: Member | null = null;
-const members = new Set<Member>();
+const playing = new Set<Member>();
 
 function claim(member: Member) {
-  if (current && current !== member) current.pause();
-  current = member;
+  for (const other of playing)
+    if (
+      other !== member &&
+      (member.group === undefined || other.group !== member.group)
+    )
+      other.pause();
+  playing.add(member);
 }
 
 function release(member: Member) {
-  if (current === member) current = null;
+  playing.delete(member);
 }
 
-function turn(member: Member): boolean {
-  if (member.group === undefined) return true;
-  for (const other of members)
-    if (
-      other !== member &&
-      other.group === member.group &&
-      other.order < member.order &&
-      !other.settled()
-    )
-      return false;
-  return true;
-}
-
-function wakeGroup(group: string | undefined) {
-  if (group === undefined) return;
-  for (const other of members) if (other.group === group) other.sync();
-}
-
-/** The recording playing now, for tests. */
+/** A recording is playing now, for tests. */
 export function playingNow(): boolean {
-  return current !== null;
+  return playing.size > 0;
 }
 
 // ---- the player ------------------------------------------------------------
 
 export interface RecordingOptions {
-  /** Devices that play one after another share a group; `order` is their place (left first). */
+  /** Devices that share a group play together. */
   group?: string;
-  order?: number;
   /** False holds the recording (How It Works plays only its active step). */
   active?: boolean;
 }
@@ -109,8 +93,12 @@ export interface Player {
   phase: Phase;
   /** The screen element the recording draws into. */
   screenRef: RefObject<HTMLDivElement | null>;
-  /** The control's action: Pause, Replay or Play. */
+  /** The control's action: Pause or Play. */
   press(): void;
+  /** The viewer paused it: the control stays shown. */
+  viewerPaused: boolean;
+  /** Reduce Motion or a slow connection holds it on its poster: the control stays shown. */
+  held: boolean;
   /** The video showed a frame: it covers the poster from then on. */
   shown: boolean;
 }
@@ -144,17 +132,18 @@ function attach(video: HTMLVideoElement, id: ClipId) {
 
 export function useRecording(
   clip: Clip,
-  { group, order = 0, active = true }: RecordingOptions = {},
+  { group, active = true }: RecordingOptions = {},
 ): Player {
   const recorded = clip.stage === "recording" && clip.id !== null;
   const screenRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [shown, setShown] = useState(false);
+  const [viewerPaused, setViewerPaused] = useState(false);
+  const [held, setHeld] = useState(false);
   const state = useRef({
     visible: 0,
     near: false,
     userPaused: false,
-    ended: false,
     active,
   });
   const memberRef = useRef<Member | null>(null);
@@ -185,12 +174,7 @@ export function useRecording(
     const member = memberRef.current;
     if (!recorded || !member) return;
     const allowed =
-      motionMode() === "on" &&
-      !slowConnection() &&
-      s.active &&
-      !s.userPaused &&
-      !s.ended &&
-      turn(member);
+      motionMode() === "on" && !slowConnection() && s.active && !s.userPaused;
     if (allowed && s.visible >= PLAY_RATIO) play();
     else if (s.visible < PAUSE_RATIO || !s.active) pause();
   }, [recorded, play, pause]);
@@ -205,18 +189,8 @@ export function useRecording(
     const device = screen?.closest<HTMLElement>("[data-device]");
     if (!recorded || !screen || !device || !clip.id) return;
     const id = clip.id;
-    const member: Member = {
-      group,
-      order,
-      settled: () =>
-        state.current.ended ||
-        state.current.userPaused ||
-        state.current.visible < PAUSE_RATIO,
-      pause,
-      sync: () => sync(),
-    };
+    const member: Member = { group, pause, sync: () => sync() };
     memberRef.current = member;
-    members.add(member);
 
     const videos = [
       ...screen.querySelectorAll<HTMLVideoElement>("video[data-clip-video]"),
@@ -226,22 +200,13 @@ export function useRecording(
       setShown(true);
       setPhase("playing");
     };
-    const onPause = (event: Event) => {
-      if ((event.currentTarget as HTMLVideoElement).ended) return;
+    const onPause = () => {
       setPhase("paused");
       release(member);
-      wakeGroup(group);
-    };
-    const onEnded = () => {
-      state.current.ended = true;
-      setPhase("ended");
-      release(member);
-      wakeGroup(group);
     };
     for (const video of videos) {
       video.addEventListener("playing", onPlaying);
       video.addEventListener("pause", onPause);
-      video.addEventListener("ended", onEnded);
     }
 
     const seen =
@@ -250,7 +215,6 @@ export function useRecording(
             ([entry]) => {
               state.current.visible = entry.intersectionRatio;
               sync();
-              wakeGroup(group);
             },
             { threshold: [0, PAUSE_RATIO, PLAY_RATIO] },
           )
@@ -279,34 +243,43 @@ export function useRecording(
       for (const video of videos) {
         video.removeEventListener("playing", onPlaying);
         video.removeEventListener("pause", onPause);
-        video.removeEventListener("ended", onEnded);
       }
       pause();
       release(member);
-      members.delete(member);
       memberRef.current = null;
     };
-  }, [recorded, clip.id, group, order, pause, sync]);
+  }, [recorded, clip.id, group, pause, sync]);
 
   const press = useCallback(() => {
     const s = state.current;
     if (phase === "playing") {
       s.userPaused = true;
+      setViewerPaused(true);
       pause();
       return;
     }
-    if (phase === "ended") {
-      for (const video of screenRef.current?.querySelectorAll<HTMLVideoElement>(
-        "video[data-clip-video]",
-      ) ?? [])
-        video.currentTime = 0;
-      s.ended = false;
-    }
     s.userPaused = false;
+    setViewerPaused(false);
     play();
   }, [phase, pause, play]);
 
-  return { clip, recorded, phase, screenRef, press, shown };
+  // Reduce Motion and a slow connection hold the clip on its poster, so the control stays shown
+  useEffect(() => {
+    const decide = () => setHeld(motionMode() !== "on" || slowConnection());
+    decide();
+    return watchReducedMotion(decide);
+  }, []);
+
+  return {
+    clip,
+    recorded,
+    phase,
+    screenRef,
+    press,
+    shown,
+    viewerPaused,
+    held,
+  };
 }
 
 // ---- the screen ------------------------------------------------------------
@@ -409,6 +382,7 @@ export function Recording({
                 data-clip-theme={theme}
                 aria-label={clip.alt}
                 muted
+                loop
                 playsInline
                 preload="none"
                 disablePictureInPicture
@@ -430,28 +404,27 @@ export function Recording({
 
 // ---- the control -----------------------------------------------------------
 
-const LABEL: Record<Phase, "Play" | "Pause" | "Replay"> = {
-  idle: "Play",
-  paused: "Play",
-  playing: "Pause",
-  ended: "Replay",
-};
-const GLYPH = { Play: "play", Pause: "pause", Replay: "replay" } as const;
+const GLYPH = { Play: "play", Pause: "pause" } as const;
 
-/** The 44 px circle under the device: Pause while playing, Replay when ended, Play otherwise. */
+/** The 44 px circle under the device: Pause while playing, else Play; shown on hover and focus of the device, and always where hover cannot reach it. */
 export function RecordingControl({ player }: { player: Player }) {
   const describedBy = useId();
-  const label = LABEL[player.phase];
+  const label = player.phase === "playing" ? "Pause" : "Play";
+  const stay = player.held || player.viewerPaused;
   return (
     <>
       <Pressable
         type="button"
         data-device-control=""
+        data-device-control-shown={stay ? "" : undefined}
         aria-label={label}
         aria-describedby={describedBy}
         onClick={player.press}
         className={clsx(
-          "grid size-11 place-items-center rounded-full text-ln-text",
+          "grid size-11 place-items-center rounded-full text-ln-text transition-opacity duration-200 ease-standard motion-reduce:transition-none",
+          stay
+            ? "opacity-100"
+            : "opacity-0 group-hover/device:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
           STATE.control,
           CONTROL,
         )}
@@ -470,7 +443,6 @@ export function Device({
   clip,
   size,
   group,
-  order,
   active,
   sizes,
   className,
@@ -481,7 +453,7 @@ export function Device({
   sizes?: string;
   className?: string;
 } & RecordingOptions) {
-  const player = useRecording(clip, { group, order, active });
+  const player = useRecording(clip, { group, active });
   return (
     <DeviceFrame
       kind={clip.device}

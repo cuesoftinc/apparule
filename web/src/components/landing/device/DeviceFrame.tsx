@@ -114,7 +114,7 @@ export function DeviceFrame({
       data-device-kind={kind}
       data-device-size={size}
       className={clsx(
-        "relative flex flex-col",
+        "group/device relative flex flex-col",
         size === "fluid" ? "w-full min-w-0" : "shrink-0",
         className,
       )}
