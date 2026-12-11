@@ -1,19 +1,23 @@
 "use client";
 
-// EmailCodeForm — sign in with a six-digit code sent by email. Two steps on
-// one surface: the address, then the code. The API answers the same for any
-// address, so the second step never says whether an account exists.
+// IdentifierCodeForm — sign in with a six-digit code sent by email or by text
+// message. Two steps on one surface: one field for an email or a phone number
+// (the kind is read from what is typed), then the code. The API answers the
+// same for any address, so the second step never says whether an account
+// exists.
 import { Pressable } from "./Pressable";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useAuth } from "@/auth/AuthContext";
 import { safeReturnPath } from "@/lib/return-path";
+import { EMAIL_CODE_PATTERN } from "@/auth/email-code";
 import {
-  EMAIL_CODE_PATTERN,
-  looksLikeEmail,
-  looksLikePhone,
-} from "@/auth/email-code";
+  browserRegion,
+  identifierKind,
+  resolveIdentifier,
+  type IdentifierProblem,
+} from "@/auth/identifier";
 import { env } from "@/config/env";
 import { Button } from "@/components/ui/Button";
 import { HumanCheck } from "@/components/ui/HumanCheck";
@@ -23,21 +27,26 @@ import { useT } from "@/i18n/I18nProvider";
 // How long a request waits for the human check before it goes without a proof.
 const CHECK_WAIT_MS = 20_000;
 
-export interface EmailCodeFormProps {
+export interface IdentifierCodeFormProps {
   /** Route pushed after a successful sign-in. */
   redirectTo?: string;
   className?: string;
-  /** The code goes by email (default) or by text message. */
-  channel?: "email" | "phone";
+  /** The deployment can text a code; without it the field takes an email only. */
+  phoneEnabled?: boolean;
 }
 
-export function EmailCodeForm({
+/** Where a code went: the kind of address and the address itself (a phone number as E.164). */
+interface Target {
+  kind: "email" | "phone";
+  value: string;
+}
+
+export function IdentifierCodeForm({
   redirectTo = "/dashboard",
   className,
-  channel = "email",
-}: EmailCodeFormProps) {
+  phoneEnabled = false,
+}: IdentifierCodeFormProps) {
   const t = useT();
-  const phone = channel === "phone";
   const router = useRouter();
   const {
     requestEmailCode,
@@ -45,8 +54,12 @@ export function EmailCodeForm({
     requestPhoneCode,
     verifyPhoneCode,
   } = useAuth();
-  const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<"identifier" | "code">("identifier");
+  const [typed, setTyped] = useState("");
+  const [target, setTarget] = useState<Target | null>(null);
+  const targetRef = useRef<Target | null>(null);
+  const kind = identifierKind(typed);
+  const phone = target?.kind === "phone";
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,12 +85,13 @@ export function EmailCodeForm({
   }, [resendIn]);
 
   async function dispatchCode(token: string | null) {
+    const to = targetRef.current;
+    if (!to) return;
     setBusy(true);
     setError(null);
-    const result = await (phone ? requestPhoneCode : requestEmailCode)(
-      email.trim(),
-      token ? { platform: "web", token } : undefined,
-    );
+    const result = await (
+      to.kind === "phone" ? requestPhoneCode : requestEmailCode
+    )(to.value, token ? { platform: "web", token } : undefined);
     setBusy(false);
     if (token) {
       // a Turnstile token is good for one request: run the check again
@@ -88,6 +102,7 @@ export function EmailCodeForm({
       setError(result.message);
       return;
     }
+    setTarget(to);
     setCode("");
     setResendIn(result.resendAfter);
     setStep("code");
@@ -95,14 +110,16 @@ export function EmailCodeForm({
 
   async function sendCode() {
     if (busy) return;
-    if (!(phone ? looksLikePhone(email) : looksLikeEmail(email))) {
-      setError(
-        phone
-          ? "Enter your number with its country code, like +2348012345678."
-          : "Enter a valid email address.",
-      );
+    // a resend goes to the address the code step names, never to a re-read field
+    const resolved =
+      step === "code" && target
+        ? ({ ok: true, ...target } as const)
+        : resolveIdentifier(typed, { region: browserRegion(), phoneEnabled });
+    if (!resolved.ok) {
+      setError(problemCopy(resolved.problem));
       return;
     }
+    targetRef.current = { kind: resolved.kind, value: resolved.value };
     if (siteKey && !proofToken && !checkFailed) {
       // the check is still running: send as soon as it hands over its token
       waitingForToken.current = true;
@@ -149,7 +166,7 @@ export function EmailCodeForm({
     setBusy(true);
     setError(null);
     const result = await (phone ? verifyPhoneCode : verifyEmailCode)(
-      email.trim(),
+      target?.value ?? "",
       code,
     );
     if (result.ok) {
@@ -162,8 +179,20 @@ export function EmailCodeForm({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void (step === "email" ? sendCode() : submitCode());
+    void (step === "identifier" ? sendCode() : submitCode());
   }
+
+  function problemCopy(problem: IdentifierProblem): string {
+    if (problem === "email") return t("Enter a valid email address.");
+    if (problem === "phone") {
+      return t("Enter your number with its country code, starting with +.");
+    }
+    return t("Enter an email or a phone number.");
+  }
+
+  const fieldLabel = phoneEnabled
+    ? t("Email or phone number")
+    : t("Email address");
 
   return (
     <form
@@ -171,15 +200,19 @@ export function EmailCodeForm({
       noValidate
       className={clsx("flex flex-col items-stretch gap-3", className)}
     >
-      {step === "email" ? (
+      {step === "identifier" ? (
         <Input
-          type={phone ? "tel" : "email"}
-          autoComplete={phone ? "tel" : "email"}
-          inputMode={phone ? "tel" : "email"}
-          aria-label={phone ? t("Phone number") : t("Email address")}
-          placeholder={phone ? "+234 801 234 5678" : t("you@example.com")}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          type="text"
+          autoComplete="username"
+          inputMode="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          data-kind={kind}
+          aria-label={fieldLabel}
+          placeholder={fieldLabel}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
           disabled={busy}
         />
       ) : (
@@ -188,7 +221,7 @@ export function EmailCodeForm({
             {phone
               ? t("We texted a six-digit code to")
               : t("We sent a six-digit code to")}{" "}
-            <span className="font-semibold text-text">{email.trim()}</span>.
+            <span className="font-semibold text-text">{target?.value}</span>.
           </p>
           <Input
             inputMode="numeric"
@@ -218,12 +251,8 @@ export function EmailCodeForm({
         </p>
       ) : null}
 
-      <Button type="submit" kind="secondary" loading={busy} className="w-full">
-        {step === "email"
-          ? phone
-            ? t("Continue with Phone")
-            : t("Continue with Email")
-          : t("Sign In")}
+      <Button type="submit" loading={busy} className="w-full">
+        {step === "identifier" ? t("Continue") : t("Sign In")}
       </Button>
 
       {step === "code" ? (
@@ -231,7 +260,8 @@ export function EmailCodeForm({
           <Pressable
             type="button"
             onClick={() => {
-              setStep("email");
+              setStep("identifier");
+              setTarget(null);
               setCode("");
               setError(null);
             }}

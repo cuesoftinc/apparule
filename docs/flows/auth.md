@@ -16,7 +16,11 @@
      signs in keyed on its Apple ID, with no email stored, and Apple's
      private-relay address is never stored or used to link);
   2. UI: three ways in: "Continue with Google", "Continue with Apple" (iOS
-     and web) and "Continue with Email" (all clients).
+     and web) and one field labelled "Email or phone number" with one
+     "Continue" button (all clients; R115). The kind is read from what is
+     typed: an "@" is an email; digits, spaces, "+", "(", ")" and "-" with 7 or
+     more digits are a phone number, written as E.164 with the device's or
+     browser's country when it has no "+".
 - Consequences embraced: no password storage, no reset flow, and no credential
   enumeration surface (the code request answers the same for any address).
   `email_verified` is provider-asserted, or proven by the code.
@@ -653,7 +657,7 @@ sequenceDiagram
     participant C as api/common
     participant M as Brevo
 
-    U->>W: Continue with Email (address)
+    U->>W: Continue (email or phone number)
     W->>C: POST /api/v1/auth/email/code {email, binding, proof}
     C->>C: check the proof for the platform (off, monitor or enforce)
     C->>M: send six-digit code

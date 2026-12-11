@@ -4,8 +4,11 @@ Apparule has no passwords. You sign in one of three ways:
 
 - **Continue with Google.**
 - **Continue with Apple**, on iOS and on the web.
-- **Continue with Email.** Apparule emails you a six digit code. It works for 10
-  minutes. Type it in to sign in.
+- **Email or phone number.** Type either into the one field and choose
+  **Continue**. Apparule emails you a six digit code, or texts it where texted
+  codes are on. It works for 10 minutes. Type it in to sign in. A number written
+  the local way uses your device's country; add the country code, starting with
+  +, when it has none.
 
 The first time you sign in, an account is made for you. Signing in again by any
 method with the same email address reaches the same account.

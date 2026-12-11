@@ -5,7 +5,8 @@ test.describe("TEST_MODE auth smoke", () => {
   test("signin → dashboard redirect", async ({ page }) => {
     await page.goto("/signin");
 
-    // Four ways in (flows/auth.md): Google, Apple, the emailed code and the texted code —
+    // Three ways in (flows/auth.md): Google, Apple, and one field for an email
+    // or a phone number with one Continue button (R115) —
     // scoped to the screen content (the Next dev-tools overlay adds its own
     // button in dev). No password field anywhere (X-1).
     const cta = page.getByRole("button", { name: /continue with google/i });
@@ -14,12 +15,10 @@ test.describe("TEST_MODE auth smoke", () => {
       page.getByRole("button", { name: /continue with apple/i }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /continue with email/i }),
+      page.getByRole("button", { name: "Continue", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /continue with phone/i }),
-    ).toBeVisible();
-    expect(await page.locator("main").getByRole("button").count()).toBe(4);
+    await expect(page.getByLabel("Email or phone number")).toBeVisible();
+    expect(await page.locator("main").getByRole("button").count()).toBe(3);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
     await cta.click();
@@ -35,8 +34,26 @@ test.describe("TEST_MODE auth smoke", () => {
 
   test("emailed code → dashboard", async ({ page }) => {
     await page.goto("/signin");
-    await page.getByLabel("Email address").fill("kiki.adeyemi@example.com");
-    await page.getByRole("button", { name: /continue with email/i }).click();
+    await page
+      .getByLabel("Email or phone number")
+      .fill("kiki.adeyemi@example.com");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    // TEST_MODE accepts 123456 for any address.
+    await page.getByLabel("Six-digit code").fill("000000");
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /wrong or has expired/ }),
+    ).toBeVisible();
+    await page.getByLabel("Six-digit code").fill("123456");
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.waitForURL("**/dashboard");
+  });
+
+  test("texted code → dashboard", async ({ page }) => {
+    await page.goto("/signin");
+    await page.getByLabel("Email or phone number").fill("+2348012345678");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByText("+2348012345678")).toBeVisible();
     // TEST_MODE accepts 123456 for any address.
     await page.getByLabel("Six-digit code").fill("000000");
     await page.getByRole("button", { name: "Sign In" }).click();

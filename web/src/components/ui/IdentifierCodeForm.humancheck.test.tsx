@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { EmailCodeForm } from "./EmailCodeForm";
+import { IdentifierCodeForm } from "./IdentifierCodeForm";
 import type { EmailCodeRequestResult, HumanProof } from "@/auth/types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -9,8 +9,15 @@ vi.mock("@/config/env", () => ({ env: { turnstileSiteKey: "site-key" } }));
 
 const requestEmailCode =
   vi.fn<(e: string, p?: HumanProof) => Promise<EmailCodeRequestResult>>();
+const requestPhoneCode =
+  vi.fn<(p: string, h?: HumanProof) => Promise<EmailCodeRequestResult>>();
 vi.mock("@/auth/AuthContext", () => ({
-  useAuth: () => ({ requestEmailCode, verifyEmailCode: vi.fn() }),
+  useAuth: () => ({
+    requestEmailCode,
+    verifyEmailCode: vi.fn(),
+    requestPhoneCode,
+    verifyPhoneCode: vi.fn(),
+  }),
 }));
 
 // The widget is stubbed: the buttons play what Cloudflare would do.
@@ -50,19 +57,20 @@ const sent: EmailCodeRequestResult = {
 
 beforeEach(() => {
   requestEmailCode.mockReset().mockResolvedValue(sent);
+  requestPhoneCode.mockReset().mockResolvedValue(sent);
   resetSignals = [];
 });
 afterEach(() => vi.useRealTimers());
 
 async function enter(email = "grace@example.com") {
-  await userEvent.type(screen.getByLabelText("Email address"), email);
+  await userEvent.type(screen.getByLabelText("Email or phone number"), email);
 }
 const submit = () =>
-  userEvent.click(screen.getByRole("button", { name: "Continue with Email" }));
+  userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-describe("EmailCodeForm with the human check", () => {
+describe("IdentifierCodeForm with the human check", () => {
   it("renders the check for the site key", () => {
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     expect(screen.getByTestId("widget")).toHaveAttribute(
       "data-key",
       "site-key",
@@ -70,7 +78,7 @@ describe("EmailCodeForm with the human check", () => {
   });
 
   it("sends the token the check already produced", async () => {
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     await userEvent.click(screen.getByRole("button", { name: "solve one" }));
     await enter();
     await submit();
@@ -82,11 +90,11 @@ describe("EmailCodeForm with the human check", () => {
   });
 
   it("waits for the token and sends it as soon as it arrives", async () => {
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     await enter();
     await submit();
     expect(requestEmailCode).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Email address")).toBeDisabled();
+    expect(screen.getByLabelText("Email or phone number")).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "solve one" }));
     await waitFor(() =>
       expect(requestEmailCode).toHaveBeenCalledWith("grace@example.com", {
@@ -97,7 +105,7 @@ describe("EmailCodeForm with the human check", () => {
   });
 
   it("uses a token once: the check runs again after every request", async () => {
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     await userEvent.click(screen.getByRole("button", { name: "solve one" }));
     await enter();
     await submit();
@@ -110,7 +118,7 @@ describe("EmailCodeForm with the human check", () => {
   });
 
   it("does not send a token that expired", async () => {
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     await userEvent.click(screen.getByRole("button", { name: "solve one" }));
     await userEvent.click(screen.getByRole("button", { name: "expire" }));
     await enter();
@@ -126,7 +134,7 @@ describe("EmailCodeForm with the human check", () => {
   });
 
   it("sends without a proof when the check cannot run, and lets the API decide", async () => {
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     await userEvent.click(screen.getByRole("button", { name: "break" }));
     await enter();
     await submit();
@@ -137,7 +145,7 @@ describe("EmailCodeForm with the human check", () => {
   });
 
   it("sends without a proof when the check breaks while the request waits", async () => {
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     await enter();
     await submit();
     await userEvent.click(screen.getByRole("button", { name: "break" }));
@@ -151,7 +159,7 @@ describe("EmailCodeForm with the human check", () => {
 
   it("stops waiting for a check that never answers", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     await enter();
     await submit();
     expect(requestEmailCode).not.toHaveBeenCalled();
@@ -170,20 +178,37 @@ describe("EmailCodeForm with the human check", () => {
       code: "human_proof_required",
       message: "We couldn't confirm this request comes from a person.",
     });
-    render(<EmailCodeForm />);
+    render(<IdentifierCodeForm phoneEnabled />);
     await userEvent.click(screen.getByRole("button", { name: "solve one" }));
     await enter();
     await submit();
     expect(await screen.findByRole("alert")).toHaveTextContent(/from a person/);
     expect(Math.max(...resetSignals)).toBe(1);
-    expect(screen.getByLabelText("Email address")).toBeEnabled();
+    expect(screen.getByLabelText("Email or phone number")).toBeEnabled();
   });
 
   it("does not ask the check about a malformed address", async () => {
-    render(<EmailCodeForm />);
-    await userEvent.type(screen.getByLabelText("Email address"), "nope");
+    render(<IdentifierCodeForm phoneEnabled />);
+    await userEvent.type(
+      screen.getByLabelText("Email or phone number"),
+      "nope@",
+    );
     await submit();
     expect(await screen.findByRole("alert")).toHaveTextContent(/valid email/);
+    expect(requestEmailCode).not.toHaveBeenCalled();
+  });
+
+  it("sends the proof with a texted code too", async () => {
+    render(<IdentifierCodeForm phoneEnabled />);
+    await userEvent.click(screen.getByText("solve one"));
+    await enter("+2348012345678");
+    await submit();
+    await waitFor(() =>
+      expect(requestPhoneCode).toHaveBeenCalledWith("+2348012345678", {
+        platform: "web",
+        token: "tok-1",
+      }),
+    );
     expect(requestEmailCode).not.toHaveBeenCalled();
   });
 });

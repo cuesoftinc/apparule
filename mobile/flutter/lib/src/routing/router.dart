@@ -86,10 +86,9 @@ GoRouter router(Ref ref) {
       sessionRefresh.value++;
     });
   final signInLocation = const SignInRoute().location;
-  // The sign-in steps (Welcome, address, code) are one flow for the redirect.
+  // The sign-in steps (Welcome, code) are one flow for the redirect.
   final signInLocations = <String>{
     signInLocation,
-    const EmailRequestRoute().location,
     const EmailCodeRoute().location,
   };
   final ageLocation = const AgeConsentRoute().location;
