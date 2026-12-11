@@ -35,6 +35,9 @@ export function KitForm({
   const [published, setPublished] = useState(initial.published);
   const [imageFailed, setImageFailed] = useState(false);
   const images = kit.kit?.images ?? initial.images;
+  const pages = kit.kit?.lookbook ?? initial.lookbook ?? [];
+  const lookbookFiles = useRef<HTMLInputElement>(null);
+  const [pageFailed, setPageFailed] = useState(false);
   return (
     <div className="flex flex-col pb-6">
       <p className="px-4 pt-2 text-body text-text-2">
@@ -138,6 +141,49 @@ export function KitForm({
           onClick={() => files.current?.click()}
         >
           {t("webKitAddImage")}
+        </Button>
+      </div>
+      <GroupTitle>{t("Lookbook")}</GroupTitle>
+      {pageFailed ? (
+        <div className="px-4 pb-2">
+          <Banner tone="warn">{t("webKitImageFailed")}</Banner>
+        </div>
+      ) : null}
+      {pages.length === 0 ? (
+        <p className="px-4 text-body text-text-2">
+          {t("No lookbook pages yet")}
+        </p>
+      ) : (
+        pages.map((page) => (
+          <SettingsRow
+            key={page.id}
+            icon={X}
+            title={page.caption || t("Lookbook page")}
+            subtitle={t("pressKitRemoveImage")}
+            chevron={false}
+            onClick={() => void kit.removeImage(page.id)}
+          />
+        ))
+      )}
+      <FileInput
+        ref={lookbookFiles}
+        accept="image/*"
+        hidden
+        data-testid="kit-lookbook-input"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setPageFailed(!(await kit.addImage(file, "", "lookbook")));
+        }}
+      />
+      <div className="px-4 pt-3">
+        <Button
+          kind="secondary"
+          loading={kit.busy}
+          onClick={() => lookbookFiles.current?.click()}
+        >
+          {t("Add Lookbook Page")}
         </Button>
       </div>
     </div>

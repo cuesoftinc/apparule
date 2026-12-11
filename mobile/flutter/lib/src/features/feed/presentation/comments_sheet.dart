@@ -46,6 +46,8 @@ class CommentLine {
     required this.likes,
     this.parentId,
     this.isAuthor = false,
+    this.pressVerified = false,
+    this.buyerVerified = false,
   });
 
   final String id;
@@ -59,6 +61,8 @@ class CommentLine {
   final int likes;
   final String? parentId;
   final bool isAuthor;
+  final bool pressVerified;
+  final bool buyerVerified;
 }
 
 /// The comments of a subject over `PostRepository.comments`: a Reel is a
@@ -84,6 +88,8 @@ final commentsForProvider = FutureProvider.autoDispose
             likes: c.likeCount,
             parentId: c.parentId,
             isAuthor: c.author.username == designer,
+            pressVerified: c.author.pressVerified,
+            buyerVerified: c.author.buyerVerified,
           ),
       ];
     });
@@ -147,6 +153,17 @@ class CommentsBody extends ConsumerWidget {
                       reportComment(context, id: row.id, author: row.username),
                     ),
                     text: row.text,
+                    pressVerified: row.pressVerified,
+                    buyerVerified: row.buyerVerified,
+                    onPressVerified: () {
+                      final router = GoRouter.of(context);
+                      Navigator.of(context).pop();
+                      unawaited(
+                        router.push<void>(
+                          PressProfileRoute(username: row.username).location,
+                        ),
+                      );
+                    },
                     age: formatAgo(row.at, now: now),
                     surface: surface,
                     kind: row.isAuthor

@@ -39,7 +39,7 @@ func wantUnavailable(t *testing.T, err error, name capability.Name) {
 func TestEveryPartIsOnWithoutAReport(t *testing.T) {
 	s := &Services{}
 	for _, n := range []capability.Name{capability.UploadsImages, capability.UploadsVideo, capability.Reels,
-		capability.Live, capability.AdsMedia, capability.Realtime, capability.TryOnRender, capability.BodyViews, capability.TryOn3D} {
+		capability.Live, capability.AdsMedia, capability.Realtime, capability.TryOnRender, capability.BodyViews, capability.TryOn3D, capability.PressBuyers} {
 		if err := s.require(n); err != nil {
 			t.Fatalf("require(%s) = %v with no report", n, err)
 		}

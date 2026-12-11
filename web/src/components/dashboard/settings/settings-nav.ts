@@ -10,6 +10,7 @@ import {
   MapPin,
   MessageSquare,
   Newspaper,
+  Package,
   Ruler,
   ShoppingBag,
   Sparkles,
@@ -38,6 +39,7 @@ export type SettingsPane =
   | "wholesale"
   | "press-kit"
   | "inquiries"
+  | "orders"
   | "appearance"
   | "body"
   | "designer"
@@ -61,6 +63,13 @@ export interface SettingsNavSection {
 export const PARENT_APPROVAL_HREF = "/dashboard/settings/parent-approval";
 export const SETTINGS_HOME = "/dashboard/settings";
 export const SUPPORT_HREF = SUPPORT_PATH;
+
+/** The rows that need the deployment's press and buyer accounts (capability press_buyers). */
+export const PRESS_BUYER_PANES: readonly SettingsPane[] = [
+  "press",
+  "buyer",
+  "orders",
+];
 
 export const ACCOUNT_SECTION: SettingsNavSection = {
   title: N_("Account"),
@@ -208,6 +217,13 @@ export const DESIGNER_SECTION: SettingsNavSection = {
       href: "/dashboard/settings/inquiries",
       icon: MessageSquare,
     },
+    {
+      pane: "orders",
+      title: N_("Wholesale Orders"),
+      subtitle: N_("Orders and sample requests from buyers"),
+      href: "/dashboard/wholesale",
+      icon: Package,
+    },
   ],
 };
 
@@ -219,6 +235,7 @@ export const DESIGNER_SECTION: SettingsNavSection = {
 export function paneForPath(pathname: string, designer = false): SettingsPane {
   if (pathname.startsWith("/dashboard/earnings")) return "earnings";
   if (pathname.startsWith(CLOUD_PATH)) return "cloud";
+  if (pathname.startsWith("/dashboard/wholesale")) return "orders";
   if (pathname.startsWith("/dashboard/designer/onboarding")) {
     return designer ? "payout" : "designer";
   }

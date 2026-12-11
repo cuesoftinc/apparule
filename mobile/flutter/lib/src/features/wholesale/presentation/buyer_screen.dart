@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/press/presentation/verification_card.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
@@ -232,6 +233,14 @@ class _BuyerBodyState extends ConsumerState<_BuyerBody> {
             onPressed: () =>
                 unawaited(const InquiriesRoute().push<void>(context)),
           ),
+          if (ref.capabilityOn(Capability.pressBuyers))
+            AppFlatRow(
+              icon: AppIcons.receipt,
+              title: l10n.wholesaleOrdersTitle,
+              detail: l10n.wholesaleOrdersMeta,
+              onPressed: () =>
+                  unawaited(const WholesaleOrdersRoute().push<void>(context)),
+            ),
           AppFlatRow(
             icon: AppIcons.close,
             title: l10n.buyerLeave,

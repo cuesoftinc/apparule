@@ -18,6 +18,7 @@ import {
 } from "@/components/dashboard/settings/SettingsRow";
 import { TextLine } from "@/components/dashboard/settings/TradeParts";
 import { useCollection } from "@/controllers/use-trade";
+import { OrderBuilder } from "./OrderBuilder";
 import { formatMoney } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleCollection } from "@/models/entities/trade";
@@ -74,9 +75,11 @@ function InquiryForm({
 function Looks({
   data,
   collection,
+  username,
 }: {
   data: WholesaleCollection;
   collection: ReturnType<typeof useCollection>;
+  username: string;
 }) {
   const t = useT();
   return (
@@ -113,6 +116,7 @@ function Looks({
           />
         ))
       )}
+      <OrderBuilder username={username} data={data} />
       <GroupTitle>{t("wholesaleAsk")}</GroupTitle>
       <InquiryForm collection={collection} />
     </div>
@@ -153,7 +157,7 @@ export function CollectionScreen({ username }: { username: string }) {
           onRetry={collection.reload}
         />
       ) : (
-        <Looks data={state.data} collection={collection} />
+        <Looks data={state.data} collection={collection} username={username} />
       )}
     </section>
   );

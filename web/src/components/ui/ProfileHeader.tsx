@@ -18,6 +18,7 @@ import { MapPin, Ruler } from "lucide-react";
 import { formatCount } from "@/lib/format";
 import { SkeletonBlock } from "./Skeleton";
 import { StoryRing, type StoryRingKind } from "./StoryRing";
+import type { ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface ProfileStat {
@@ -37,6 +38,8 @@ export interface ProfileAction {
 
 export interface ProfileHeaderProps {
   name: string;
+  /** Verified badges drawn by the name (Verified Press, Verified Buyer). */
+  badges?: ReactNode;
   avatarSrc: string | null;
   ring: StoryRingKind;
   /** Own avatar: opens the story creator (the add badge). */
@@ -80,6 +83,7 @@ function StatBody({ stat }: { stat: ProfileStat }) {
 
 export function ProfileHeader({
   name,
+  badges,
   avatarSrc,
   ring,
   onAvatar,
@@ -147,9 +151,12 @@ export function ProfileHeader({
         </ul>
       </div>
       <div className="flex flex-col gap-0.5 md:col-start-2 md:row-start-2 md:max-w-[560px] md:gap-1">
-        <p className="truncate font-display text-body font-bold leading-5 text-text md:text-body-lg">
-          {name}
-        </p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p className="truncate font-display text-body font-bold leading-5 text-text md:text-body-lg">
+            {name}
+          </p>
+          {badges}
+        </div>
         {bio ? (
           <p className="truncate text-body leading-[21px] text-text md:whitespace-normal">
             {bio}

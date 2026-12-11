@@ -19,6 +19,7 @@ const ALL_ON = {
   live: true,
   ads_media: true,
   realtime: true,
+  press_buyers: true,
 };
 
 function Probe() {
