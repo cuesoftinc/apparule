@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
@@ -113,11 +113,12 @@ class _MeasureBodyPanelState extends ConsumerState<MeasureBodyPanel> {
             MeasureStage.maybeOf(context) ?? widget.heightOf(box.maxWidth);
         final photo = state.shownTab == TryOnTab.photo;
         return Padding(
-          padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+          padding: const EdgeInsets.only(top: AppLayoutTokens.itemGap),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Center(child: state.checking ? const _TabsBone() : _tabs(state)),
+              const SizedBox(height: AppLayoutTokens.itemGap),
               if (state.checking)
                 TryOnPhotoBones(height: height)
               else if (photo)
@@ -135,12 +136,17 @@ class _MeasureBodyPanelState extends ConsumerState<MeasureBodyPanel> {
               if (state.checking)
                 const TryOnPhotoNoteBones()
               else if (photo)
-                TryOnPhotoNote(
-                  onDelete:
-                      state.photo == TryOnPhotoPhase.ready &&
-                          state.photoUrl != null
-                      ? () => unawaited(_delete())
-                      : null,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppLayoutTokens.pageMargin,
+                  ),
+                  child: TryOnPhotoNote(
+                    onDelete:
+                        state.photo == TryOnPhotoPhase.ready &&
+                            state.photoUrl != null
+                        ? () => unawaited(_delete())
+                        : null,
+                  ),
                 ),
             ],
           ),

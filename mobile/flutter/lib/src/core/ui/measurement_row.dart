@@ -1,10 +1,11 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppMeasurementRow — the Figma `Measurement Row` set (16:79): a 48 px row
+/// AppMeasurementRow — the Figma `Measurement Row` set (16:79): a 60 px row
 /// on a hairline with the label, one value in the chosen unit and a chevron
 /// that opens the measure. [verify] adds the 8 px tight dot after the label.
 class AppMeasurementRow extends StatelessWidget {
@@ -41,7 +42,7 @@ class AppMeasurementRow extends StatelessWidget {
         border: Border(bottom: BorderSide(color: colors.lineHairline)),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
           child: Row(

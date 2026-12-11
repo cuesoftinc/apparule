@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -382,6 +383,9 @@ class _StageLayout extends StatelessWidget {
 
   static const double _peek = 64;
 
+  /// The room the Photo and 3D tabs and the photo note take around the stage.
+  static const double _chrome = 160;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -393,8 +397,12 @@ class _StageLayout extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               final peek = (_peek / box.maxHeight).clamp(0.05, 0.5);
-              // Tabs, the photo note and the peek stay clear of the stage.
-              final room = (box.maxHeight - _peek - 112).clamp(200.0, 560.0);
+              // The tabs (12 above, 44 high, 12 below) and the photo note
+              // stay clear of the stage and the peek.
+              final room = (box.maxHeight - _peek - _chrome).clamp(
+                200.0,
+                560.0,
+              );
               return Stack(
                 children: <Widget>[
                   Positioned.fill(
@@ -467,9 +475,9 @@ class _StageLayout extends StatelessWidget {
         if (actions != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
             ),
             child: actions,

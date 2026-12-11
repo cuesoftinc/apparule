@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
@@ -269,8 +270,10 @@ class _History extends StatelessWidget {
             onPressed: () => unawaited(showSessionsSheet(context)),
             radius: BorderRadius.circular(context.appRadii.md),
             semanticLabel: formatMonthDayYear(session.createdAt),
-            builder: (context, state) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            builder: (context, state) => ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppLayoutTokens.touchTarget,
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 spacing: AppSpaceTokens.s8,
