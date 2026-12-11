@@ -42,9 +42,8 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppToast(
 /// and on a swipe down, and replaces the toast on screen. With a screen
 /// reader on, a toast that has an action stays until it is dismissed, as the
 /// platform guidance says; reduced motion shows and hides it without the
-/// slide. A floating toast sits above the iOS floating tab bar and above the
-/// docked Android bar, because the shell scaffold lays it out above its
-/// bottom navigation bar.
+/// slide. A floating toast sits above the floating tab bar, because the shell
+/// scaffold lays it out above its bottom navigation bar.
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppToastOn(
   ScaffoldMessengerState messenger,
   String message, {

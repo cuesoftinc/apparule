@@ -21,9 +21,8 @@ import 'package:material_ui/material_ui.dart';
 /// has the look tag, the author with Follow, the caption (two lines then
 /// more) and the audio line; a 2 px track along the bottom fills as it
 /// plays. Tap toggles sound, double tap likes, holding pauses. The stack
-/// ends 112 dp above the bottom on iOS (clear of the floating glass bar)
-/// and 35 dp on Android (just above the docked bar, where the Figma
-/// Loading frame puts it), so no empty video band sits over the bar.
+/// ends 112 dp above the bottom (clear of the floating tab bar on both
+/// platforms), the video running under the bar.
 /// Counts arrive formatted.
 /// State Paused adds the centre play glyph.
 class ReelPlayer extends StatelessWidget {
@@ -126,13 +125,11 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onToggleSound;
   final AppPlatform? platform;
 
-  /// The stack's bottom edge, from the player's bottom (Figma 740 of 852
-  /// on iOS; 800 of 835 on Android, as the Loading frame draws it).
-  static double stackBottom({required bool ios}) => ios ? 112 : 35;
+  /// The stack's bottom edge, from the player's bottom (Figma 740 of 852).
+  static const double stackBottom = 112;
 
-  /// The progress track's bottom edge (iOS Figma top 748, 2 high; Android
-  /// 10 dp under the stack).
-  static double trackBottom({required bool ios}) => ios ? 102 : 25;
+  /// The progress track's bottom edge (Figma top 748, 2 high).
+  static const double trackBottom = 102;
 
   @override
   Widget build(BuildContext context) {
@@ -144,8 +141,7 @@ class ReelPlayer extends StatelessWidget {
     final tryOnLabel = this.tryOnLabel ?? l10n.tryOnPill;
     final colors = context.appColors;
     final type = context.appType;
-    final ios = AppPlatform.resolve(context, platform).isIos;
-    final bottom = stackBottom(ios: ios);
+    const bottom = stackBottom;
     final shadow = <Shadow>[
       Shadow(
         color: colors.overlayShadow,
@@ -416,7 +412,7 @@ class ReelPlayer extends StatelessWidget {
           Positioned(
             left: AppSpaceTokens.s16,
             right: AppSpaceTokens.s16,
-            bottom: trackBottom(ios: ios),
+            bottom: trackBottom,
             child: Semantics(
               label: context.l10n.reelsPlaybackPosition,
               value: context.l10n.uiBPercentValue((progress * 100).round()),
