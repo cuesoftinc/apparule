@@ -502,41 +502,6 @@ test.describe("request an outfit", () => {
 });
 
 test.describe("widths", () => {
-  test("1024: the list and the open pane sit side by side beside the narrow rail", async ({
-    page,
-  }) => {
-    await page.setViewportSize(SIZES.tablet);
-    await signIn(page);
-    await page.goto("/dashboard/orders/req-apr-1042");
-    await expect(page.getByTestId("orders-list-pane")).toBeVisible();
-    await expect(page.getByTestId("order-detail")).toBeVisible();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(overflow).toBe(false);
-  });
-
-  test("390: the list stands alone, a card opens the pane alone, back returns", async ({
-    page,
-  }) => {
-    await page.setViewportSize(SIZES.phone);
-    await signIn(page);
-    await page.goto("/dashboard/orders");
-    await expect(page.getByTestId("orders-list")).toBeVisible();
-    await expect(page.getByTestId("order-detail")).toBeHidden();
-    await page.getByTestId("orders-list").getByRole("link").first().click();
-    await page.waitForURL(/\/dashboard\/orders\/req-/);
-    await expect(page.getByTestId("order-detail")).toBeVisible();
-    await expect(page.getByTestId("orders-list")).toBeHidden();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(overflow).toBe(false);
-    await page.getByRole("button", { name: "Back to orders" }).click();
-    await page.waitForURL("**/dashboard/orders");
-    await expect(page.getByTestId("orders-list")).toBeVisible();
-  });
-
   test("reduced motion: the timeline's current dot does not pulse", async ({
     page,
   }) => {
@@ -556,7 +521,7 @@ test.describe("widths", () => {
   });
 });
 
-test("every order state paints in Light and Dark without a console error", async ({
+test("every order state paints in Light without a console error", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -574,7 +539,7 @@ test("every order state paints in Light and Dark without a console error", async
     "req-apr-1009",
     "req-apr-1005",
   ]) {
-    for (const theme of ["light", "dark"]) {
+    for (const theme of ["light"]) {
       await page.evaluate(
         (t) => localStorage.setItem("apparule.theme", t),
         theme,

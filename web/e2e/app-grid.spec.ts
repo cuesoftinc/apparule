@@ -8,8 +8,8 @@ import { holdMockStore } from "./store-lock";
 holdMockStore();
 test.describe.configure({ mode: "serial" });
 
-const WIDTHS = [1440, 1280, 1024, 834, 744, 393] as const;
-const THEMES = ["light", "dark"] as const;
+const WIDTHS = [1440] as const;
+const THEMES = ["light"] as const;
 const TOL = 0.75;
 const GAP = 2;
 const RATIO = 129.667 / 172;

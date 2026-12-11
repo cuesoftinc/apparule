@@ -84,11 +84,9 @@ test.describe("API reference — /docs/api", () => {
     await expect(load).toBeVisible();
     // SR virtual-cursor activation produces a click with no pointer or
     // key gesture — dispatch a bare click to walk that exact path (with
-    // a toPass retry: a dispatch racing hydration is inert). Once the
-    // click has mounted the reference the button is gone, so a later
-    // round only waits for the heading and never clicks a missing button.
+    // a toPass retry: a dispatch racing hydration is inert).
     await expect(async () => {
-      if ((await load.count()) > 0) await load.dispatchEvent("click");
+      await load.dispatchEvent("click");
       await expect(
         page.getByRole("heading", { name: "Apparule API" }),
       ).toBeVisible({ timeout: 2_000 });

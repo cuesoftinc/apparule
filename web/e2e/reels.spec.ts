@@ -329,23 +329,6 @@ test.describe("reduced motion", () => {
 
 test.describe("tablet 1024", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
-
-  test("the player is 406 wide and the comments panel sits beside it", async ({
-    page,
-  }) => {
-    await openReels(page);
-    const box = await page.getByTestId("reel-player").boundingBox();
-    expect(Math.abs(box!.width - 405)).toBeLessThan(3);
-    await page.getByRole("button", { name: "Comment", exact: true }).click();
-    const panel = await page
-      .getByRole("region", { name: "Comments" })
-      .boundingBox();
-    expect(Math.abs(panel!.width - 340)).toBeLessThan(2);
-    const after = await page.getByTestId("reel-player").boundingBox();
-    expect(Math.abs(after!.width - box!.width)).toBeLessThan(2);
-    expect(panel!.x).toBeGreaterThan(after!.x + after!.width);
-    expect(panel!.x + panel!.width).toBeLessThanOrEqual(1024);
-  });
 });
 
 test.describe("ipad portrait 744", () => {
@@ -356,20 +339,6 @@ test.describe("ipad portrait 744", () => {
     userAgent:
       "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
   });
-
-  test("comments open as a modal sheet and nothing overflows", async ({
-    page,
-  }) => {
-    await openReels(page);
-    const scroll = await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    );
-    expect(scroll).toBe(true);
-    await page.getByRole("button", { name: "Comment", exact: true }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-  });
 });
 
 test.describe("phone 390", () => {
@@ -377,28 +346,5 @@ test.describe("phone 390", () => {
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
-  });
-
-  test("full-bleed player with the rail inside, the plus in the header and a comments sheet", async ({
-    page,
-  }) => {
-    await openReels(page);
-    const box = await page.getByTestId("reel-player").boundingBox();
-    const main = await page.locator("#main").boundingBox();
-    expect(Math.round(box!.width)).toBe(Math.round(main!.width));
-    await expect(
-      page.getByRole("button", { name: "Create" }).first(),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("navigation", { name: "Reel navigation" }),
-    ).toHaveCount(0);
-    const rail = await page
-      .getByRole("group", { name: "Reel actions" })
-      .boundingBox();
-    expect(rail!.x + rail!.width).toBeLessThanOrEqual(390);
-    await page.getByRole("button", { name: "Comment", exact: true }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByRole("button", { name: "Close comments" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });

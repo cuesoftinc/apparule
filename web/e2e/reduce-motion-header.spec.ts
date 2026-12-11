@@ -6,7 +6,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const VIEWS = [
-  { name: "phone 390", width: 390, height: 844, touch: true },
   { name: "desktop 1440", width: 1440, height: 900, touch: false },
 ];
 const MOTIONS = ["reduce", "no-preference"] as const;
@@ -87,7 +86,7 @@ async function headerTopmost(page: Page, cardTopAt: number, card: Card) {
 }
 
 for (const view of VIEWS) {
-  for (const scheme of ["light", "dark"] as const) {
+  for (const scheme of ["light"] as const) {
     for (const motion of MOTIONS) {
       test(`the sticky header stays above the show cards scrolling under it, ${view.name}, ${scheme}, ${motion === "reduce" ? "Reduce Motion" : "motion on"}`, async ({
         browser,

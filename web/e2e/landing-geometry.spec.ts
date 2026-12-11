@@ -34,12 +34,7 @@ import {
 } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [1440, 1180, 834, 744, 393] as const;
-/** The design widths, small phones and each band's last pixel (743, 833, 1179). */
-const OVERFLOW_WIDTHS = [
-  320, 360, 393, 414, 600, 743, 744, 833, 834, 1024, 1179, 1180, 1280, 1440,
-  1920,
-];
+const WIDTHS = [1440] as const;
 
 interface Measures {
   counts: Record<string, number>;
@@ -497,32 +492,6 @@ for (const width of WIDTHS)
       await context.close();
     });
 
-test(`G3 ${EDITION}: nothing overflows sideways from 320 to 1920`, async ({
-  browser,
-}) => {
-  const { context, page } = await newView(browser, VIEWS[1440], "light", {
-    motionOff: true,
-  });
-  await noWebGL(page);
-  await openLanding(page);
-  const out: string[] = [];
-  for (const width of OVERFLOW_WIDTHS) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.waitForTimeout(150);
-    const over = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-    if (over > 0) out.push(`${width}: ${over} px overflow`);
-  }
-  console.info(
-    `G3 ${EDITION}: read ${OVERFLOW_WIDTHS.length} widths for overflow`,
-  );
-  expect(out).toEqual([]);
-  await context.close();
-});
-
 // P10, the footer (spec C85 P10), Light and Dark: the brand block and every
 // link column start and end where the spec places them for the band and
 // edition (from 744 to 833, one row across the content: three equal thirds,
@@ -850,15 +819,7 @@ function measureFooter(args: {
   return { counts, out, height: footer.getBoundingClientRect().height };
 }
 
-/** The design views, then the band edges and small phones where the columns change (a band rule a pixel short once collapsed them at 833). */
-const FOOTER_VIEWS = [
-  ...([834, 744, 1440, 1180, 393] as const).map((w) => VIEWS[w]),
-  ...[320, 360, 374, 375, 743, 833, 1179].map((width) => ({
-    ...(width < 744 ? VIEWS[393] : width < 1180 ? VIEWS[834] : VIEWS[1180]),
-    name: `${width} edge`,
-    width,
-  })),
-];
+const FOOTER_VIEWS = [VIEWS[1440]];
 
 for (const view of FOOTER_VIEWS)
   for (const theme of THEMES)

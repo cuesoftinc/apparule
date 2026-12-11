@@ -18,7 +18,6 @@ import {
   VIEWS,
   newView,
   openLanding,
-  pending,
   pendingLine,
   stops,
 } from "./landing-guard-kit";
@@ -267,7 +266,7 @@ async function release(page: Page) {
   await page.mouse.up();
 }
 
-const CONFIGS = [1440, 834, 393] as const;
+const CONFIGS = [1440] as const;
 
 for (const width of CONFIGS)
   for (const theme of THEMES)

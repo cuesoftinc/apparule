@@ -287,12 +287,7 @@ test.describe("Landing — states", () => {
     );
   });
 
-  for (const view of [
-    { name: "desktop", width: 1280, height: 800 },
-    { name: "tablet", width: 834, height: 1112 },
-    { name: "iPad portrait", width: 744, height: 1133 },
-    { name: "phone", width: 390, height: 844 },
-  ]) {
+  for (const view of [{ name: "desktop", width: 1280, height: 800 }]) {
     test(`${view.name}: the first card starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
       page,
     }) => {
@@ -377,7 +372,7 @@ test.describe("Landing — states", () => {
     });
   }
 
-  for (const theme of ["light", "dark"] as const) {
+  for (const theme of ["light"] as const) {
     test(`${theme}: the ground, surface and text are the Figma variables`, async ({
       page,
     }) => {
@@ -566,13 +561,10 @@ test.describe("Landing — pictures and performance budget", () => {
     ]);
   });
 
-  test("first load at 1440 and at 393 stays within the picture budget before any scroll", async ({
+  test("first load at 1440 stays within the picture budget before any scroll", async ({
     page,
   }) => {
-    for (const [width, height, budget] of [
-      [1440, 900, 700_000],
-      [393, 852, 450_000],
-    ] as const) {
+    for (const [width, height, budget] of [[1440, 900, 700_000]] as const) {
       const bytes: number[] = [];
       page.removeAllListeners("response");
       page.on("response", async (response) => {

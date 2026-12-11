@@ -6,7 +6,7 @@
 import { expect, test } from "@playwright/test";
 import { WIDTHS, noWebGL, viewOptions } from "./slideshow-helpers";
 
-const VIEWS = WIDTHS.filter((view) => view.width !== 1024 || view.touch);
+const VIEWS = WIDTHS;
 const HIDE_BADGE = "nextjs-portal{display:none !important}";
 
 // Top and height of every block of the page's main column and of the blocks inside each.

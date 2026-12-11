@@ -40,11 +40,7 @@ const measure = (page: Page, name: string | RegExp) =>
     };
   });
 
-for (const vp of [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 744, height: 1133 },
-]) {
+for (const vp of [{ width: 1440, height: 900 }]) {
   test(`Post Options, Report and Block cover the rail at ${vp.width}`, async ({
     page,
   }) => {

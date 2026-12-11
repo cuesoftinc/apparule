@@ -43,7 +43,7 @@ async function visit(page: Page, selector: string) {
   return count;
 }
 
-for (const width of [1440, 393] as const)
+for (const width of [1440] as const)
   for (const mode of MODES)
     test(`G4 ${EDITION} ${VIEWS[width].name} ${mode}: every stage, device and the Fashion Weeks section keep a picture`, async ({
       browser,

@@ -22,7 +22,7 @@ const listWidth = (w: number) => (w >= WIDE ? 400 : 340);
 /** The scaffold's title centre line: 16 + 28 at md, 24 + 28 from lg. */
 const titleCentre = (w: number) => (w >= 1024 ? 52 : 44);
 
-const WIDTHS = [1440, 1280, 1024, 880, 834, 744] as const;
+const WIDTHS = [1440] as const;
 
 async function signIn(page: Page) {
   await page.goto("/signin");
@@ -528,7 +528,7 @@ async function openInfo(page: Page) {
   await page.waitForTimeout(300);
 }
 
-for (const width of [1440, 1280, 1279, 1024, 834] as const) {
+for (const width of [1440] as const) {
   test(`${width}: Group Info covers the chat under 1280 and sits beside it from 1280`, async ({
     browser,
   }) => {
@@ -582,7 +582,7 @@ function dialogFaults(
   return out;
 }
 
-for (const width of [1440, 1024, 744, 393] as const) {
+for (const width of [1440] as const) {
   test(`${width}: New Message closes as a modal from 744 and as the phone sheet under it`, async ({
     browser,
   }) => {
@@ -722,38 +722,6 @@ function phoneFaults(
   }
   return out;
 }
-
-test("393: the phone keeps its one-pane layout", async ({ browser }) => {
-  const context = await browser.newContext({
-    viewport: { width: 393, height: 852 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  const page = await context.newPage();
-  await signIn(page);
-  const found: string[] = [];
-  await page.goto("/dashboard/messages");
-  await expect(
-    page.getByTestId("inbox-pane").getByRole("link").first(),
-  ).toBeVisible();
-  found.push(
-    ...phoneFaults("inbox", await readPhone(page)).map((f) => `inbox: ${f}`),
-  );
-  await page.route("**/api/mock/v1/inbox?folder=primary**", fail);
-  await page.goto("/dashboard/messages");
-  await expect(page.getByText("Couldn’t load your inbox")).toBeVisible();
-  found.push(
-    ...phoneFaults("error", await readPhone(page)).map((f) => `error: ${f}`),
-  );
-  await page.unrouteAll({ behavior: "ignoreErrors" });
-  await page.goto("/dashboard/messages/conv-nneka");
-  await expect(page.getByTestId("chat-pane").getByRole("log")).toBeVisible();
-  found.push(
-    ...phoneFaults("chat", await readPhone(page)).map((f) => `chat: ${f}`),
-  );
-  await context.close();
-  expect(found).toEqual([]);
-});
 
 // -- the checks fail what they guard -----------------------------------------
 

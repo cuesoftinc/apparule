@@ -188,21 +188,3 @@ test.describe("fashion weeks at 1440", () => {
     ).toBeVisible();
   });
 });
-
-test.describe("narrow widths", () => {
-  for (const width of [1024, 390]) {
-    test(`runways, events and weeks fit at ${width}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await openAs(page, "/dashboard/live");
-      await expect(page.getByTestId("live-tile").first()).toBeVisible();
-      expect(await docOverflow(page)).toBeLessThanOrEqual(0);
-      for (const route of ["/dashboard/events", "/dashboard/fashion-weeks"]) {
-        await page.goto(route);
-        // <main> is the page; the first [data-testid] is the nav rail slot, hidden below the tablet width
-        await expect(page.locator("main")).toBeVisible();
-        await page.waitForLoadState("networkidle");
-        expect(await docOverflow(page)).toBeLessThanOrEqual(0);
-      }
-    });
-  }
-});

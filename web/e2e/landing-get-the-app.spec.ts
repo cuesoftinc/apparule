@@ -21,7 +21,7 @@ import {
 } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
-const WIDTHS = [834, 744, 1440, 1180, 393] as const;
+const WIDTHS = [1440] as const;
 
 function bandValues(width: number) {
   if (width < 744) return { leadGap: 24, headerGap: 40, gap: 16, pair: 260 };

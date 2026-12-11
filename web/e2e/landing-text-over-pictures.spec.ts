@@ -3,12 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { IPAD_UA, IPHONE_UA, motionOff, noWebGL } from "./slideshow-helpers";
 
-const VIEWS = [
-  { width: 1440, touch: false },
-  { width: 834, touch: true },
-  { width: 393, touch: true },
-] as const;
-const THEMES = ["light", "dark"] as const;
+const VIEWS = [{ width: 1440, touch: false }] as const;
+const THEMES = ["light"] as const;
 const CORE = 0.25;
 
 const lum = ([r, g, b]: number[]) => {

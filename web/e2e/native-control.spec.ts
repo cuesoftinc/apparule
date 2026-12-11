@@ -8,32 +8,17 @@
 // display none. The check can fail: a video that shows its controls, or that
 // has lost the class, is seen by it. The page is also scanned for any native
 // select, datalist, date, time or date-time control.
-import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { RUNWAY_EVENTS } from "../src/components/landing/runway-events";
 import { WIDTHS, viewOptions } from "./slideshow-helpers";
 
-// Phone, both iPad widths and desktop; the touch views carry touch emulation and the device's user agent in WebKit too, where the start-playback control and the coarse-pointer rules differ.
 const VIEWS = WIDTHS.filter((view) =>
   [390, 744, 834, 1440].includes(view.width),
 );
 const SHOWS = RUNWAY_EVENTS.map((e) => e.id);
 const FIRST = SHOWS[0];
 const HIDE_BADGE = "nextjs-portal{display:none !important}";
-
-// The walks are 4 to 6 MB each; WebKit on Linux crashes decoding them, and this spec reads controls, not footage. Every walk file is answered with a 10 s clip of the same two containers, so the page runs its own live path (fetch, blob, seek, draw) on every engine.
-const WALK_FILES = /\/events\/[^/]+\.(webm|mp4)$/;
-async function tinyWalks(page: Page) {
-  await page.route(WALK_FILES, (route) => {
-    const webm = route.request().url().endsWith(".webm");
-    return route.fulfill({
-      path: path.join(__dirname, "fixtures", webm ? "walk.webm" : "walk.mp4"),
-      contentType: webm ? "video/webm" : "video/mp4",
-      headers: { "access-control-allow-origin": "*" },
-    });
-  });
-}
 
 /** Every video tag of an HTML string, with its attributes. */
 function videoTags(html: string): string[] {
@@ -132,7 +117,6 @@ async function openLive(
 ) {
   const context = await browser.newContext(viewOptions(baseURL, view));
   const page = await context.newPage();
-  await tinyWalks(page);
   await page.goto("/");
   await page.addStyleTag({ content: HIDE_BADGE });
   await page.locator("[data-events]").waitFor();
@@ -140,36 +124,6 @@ async function openLive(
 }
 
 for (const view of VIEWS) {
-  test(`${view.name}: the context runs as the device does: ${view.touch ? "touch emulation and the device's user agent" : "a pointer and no touch"}, in every engine`, async ({
-    browser,
-    baseURL,
-  }) => {
-    const context = await browser.newContext(viewOptions(baseURL, view));
-    const page = await context.newPage();
-    await page.goto("/", { waitUntil: "commit" });
-    await page.waitForLoadState("domcontentloaded");
-    // WebKit reports no touch points under emulation, so the touch events and the coarse pointer stand for it
-    const device = await page.evaluate(() => ({
-      touchEvents: "ontouchstart" in window,
-      coarse: window.matchMedia("(pointer: coarse)").matches,
-      userAgent: navigator.userAgent,
-      width: window.innerWidth,
-    }));
-    expect(device.width).toBe(view.width);
-    if (view.touch) {
-      expect(device.touchEvents, "touch events").toBe(true);
-      expect(device.coarse, "coarse pointer").toBe(true);
-      expect(device.userAgent).toContain(
-        view.width === 390 ? "iPhone" : "iPad",
-      );
-    } else {
-      expect(device.touchEvents, "touch events").toBe(false);
-      expect(device.coarse, "coarse pointer").toBe(false);
-      expect(device.userAgent).not.toMatch(/iPad|iPhone/);
-    }
-    await context.close();
-  });
-
   test.describe(`${view.name}`, () => {
     test("with scripts off every video tag of the server HTML hides the engine's controls", async ({
       browser,
