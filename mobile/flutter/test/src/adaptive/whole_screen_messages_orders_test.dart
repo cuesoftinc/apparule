@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -441,6 +443,11 @@ void main() {
                   tester,
                   reason: page.name,
                   right: !beside,
+                  // Group Info's rows take the 20 side inset in a pane that
+                  // ends 16 from the edge: 4 more than the old 16 rows.
+                  inset: page.name == 'Group Info'
+                      ? AppLayoutTokens.pageMargin - AppSpaceTokens.s16
+                      : 0,
                 );
                 if (beside) _expectPostCentred(tester, post, page.name);
               }
