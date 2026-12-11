@@ -112,6 +112,29 @@ func PostsWithoutGarment3D(ctx context.Context, tx pgx.Tx, limit int) ([]Unqueue
 	})
 }
 
+// PostsWithOpenGarment3D lists up to limit published photo posts whose garment has one of statuses and was last touched
+// before cutoff, oldest first.
+func PostsWithOpenGarment3D(ctx context.Context, tx pgx.Tx, statuses []string, cutoff time.Time, limit int) ([]UnqueuedPost, error) {
+	rows, err := tx.Query(ctx, `SELECT p.id, p.caption FROM post p JOIN post_garment3d g ON g.post_id = p.id
+		WHERE p.kind = 'image' AND p.hidden_at IS NULL AND p.playback_state = 'ready'
+			AND g.source = 'post' AND g.status = ANY($1) AND g.updated_at < $2
+		ORDER BY g.updated_at, p.id LIMIT $3`, statuses, cutoff, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*UnqueuedPost, error) {
+		var p UnqueuedPost
+		return &p, r.Scan(&p.ID, &p.Caption)
+	})
+}
+
+// RequeueGarment3D gives a garment row of one of statuses a new job; the old job's result then changes nothing.
+func RequeueGarment3D(ctx context.Context, tx pgx.Tx, postID, jobID string, statuses []string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE post_garment3d SET job_id = $2, status = 'queued', reason = NULL, updated_at = now()
+		WHERE post_id = $1 AND source = 'post' AND status = ANY($3)`, postID, jobID, statuses)
+	return tag.RowsAffected() == 1, err
+}
+
 // GarmentObjects lists the stored files a post's garment holds.
 func GarmentObjects(ctx context.Context, tx pgx.Tx, postID string) ([]string, error) {
 	return ids(ctx, tx, `SELECT k FROM post_garment3d g, unnest(ARRAY[g.glb_key, g.preview_key]) k

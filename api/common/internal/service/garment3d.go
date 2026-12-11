@@ -66,9 +66,30 @@ func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys
 		garmentRequest(jobID, &postID, nil, "post", keys, nil, captionTitle(caption)))
 }
 
+// requeueGarment3D gives a post whose garment request was never answered a new job and sends the request again.
+func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys, statuses []string) (bool, error) {
+	if len(keys) == 0 {
+		return false, nil
+	}
+	if len(keys) > garmentImages {
+		keys = keys[:garmentImages]
+	}
+	jobID := uuid.NewString()
+	again, err := repository.RequeueGarment3D(ctx, tx, postID, jobID, statuses)
+	if err != nil || !again {
+		return false, err
+	}
+	return true, repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID,
+		garmentRequest(jobID, &postID, nil, "post", keys, nil, captionTitle(caption)))
+}
+
 // Garment3DBackfill queues every published photo post that has no garment
 // row yet (job garment3d_backfill); a pass is bounded, so a long backlog
-// takes several passes and an empty one changes nothing.
+// takes several passes and an empty one changes nothing. With
+// GARMENT3D_BACKFILL_REQUEUE=queued it also sends again the request of every
+// post whose garment is still queued or processing, for requests the worker
+// dropped (it skips garment requests while no drape job is configured), and
+// =failed adds the posts whose garment failed.
 func (s *Services) Garment3DBackfill(ctx context.Context) error {
 	queued := 0
 	for queued < garmentBackfillMax {
@@ -98,7 +119,46 @@ func (s *Services) Garment3DBackfill(ctx context.Context) error {
 			break
 		}
 	}
-	slog.InfoContext(ctx, "garment backfill", "step", "sweep", "queued", queued)
+	requeued := 0
+	if mode := s.Config.TryOn.RequeueGarments; mode != "" {
+		statuses := []string{"queued", "processing"}
+		if mode == "failed" {
+			statuses = append(statuses, "failed")
+		}
+		// Rows touched by this run are newer than its start, so a pass never takes one twice.
+		started := time.Now()
+		for requeued < garmentBackfillMax {
+			n := 0
+			err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+				posts, err := repository.PostsWithOpenGarment3D(ctx, tx, statuses, started, garmentBackfillBatch)
+				if err != nil {
+					return err
+				}
+				for _, p := range posts {
+					keys, err := repository.PostImageKeys(ctx, tx, p.ID, garmentImages)
+					if err != nil {
+						return err
+					}
+					again, err := requeueGarment3D(ctx, tx, p.ID, p.Caption, keys, statuses)
+					if err != nil {
+						return err
+					}
+					if again {
+						n++
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				return err
+			}
+			requeued += n
+			if n < garmentBackfillBatch {
+				break
+			}
+		}
+	}
+	slog.InfoContext(ctx, "garment backfill", "step", "sweep", "queued", queued, "requeued", requeued)
 	return nil
 }
 
