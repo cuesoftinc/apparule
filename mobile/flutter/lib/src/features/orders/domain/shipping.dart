@@ -127,7 +127,7 @@ abstract class OrderShipping with _$OrderShipping {
     ShippingParcel? parcel,
     String? carrier,
     String? trackingNumber,
-    // The carrier's public tracking page; both sides get it once a label exists.
+    // The carrier's public tracking page; both sides get it with a label.
     String? trackingUrl,
     // The designer's documents: never sent to the shopper.
     String? labelUrl,

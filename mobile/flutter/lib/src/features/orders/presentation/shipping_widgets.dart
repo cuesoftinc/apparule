@@ -447,7 +447,7 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
 /// A rate's delivery time, carrier and the cost of insuring it.
 String _rateDetail(BuildContext context, ShippingRate rate) {
   final l10n = context.l10n;
-  // A carrier that gave no delivery time shows its name alone, never "0-0 days".
+  // No delivery time from the carrier: its name alone, never "0-0 days".
   final eta = rate.etaMaxDays <= 0
       ? rate.carrier
       : l10n.shippingRateDetail(rate.etaMinDays, rate.etaMaxDays, rate.carrier);
@@ -760,7 +760,8 @@ class _AddressForm extends StatefulWidget {
   final String footer;
   final ShippingAddress? initial;
 
-  /// A pickup address also takes the email, company and tax ID the customs forms print.
+  /// A pickup address also takes the email, company and tax ID the customs
+  /// forms print.
   final bool carrierDetails;
   final Future<ShippingAddress> Function(ShippingAddress address) onSave;
 
