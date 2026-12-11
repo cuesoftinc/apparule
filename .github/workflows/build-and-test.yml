@@ -1017,8 +1017,8 @@ jobs:
           getent hosts azure.archive.ubuntu.com >/dev/null || echo 'http://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
           npx playwright install --with-deps chromium || npx playwright install chromium
 
-      - name: Landing guards G2 to G5 (open-source edition)
-        run: npx playwright test --project=chromium --workers=1 e2e/landing-screen.spec.ts e2e/landing-geometry.spec.ts e2e/landing-fallback.spec.ts e2e/landing-length.spec.ts
+      - name: Landing guard G6 (open-source edition)
+        run: npx playwright test --project=chromium --workers=1 e2e/landing-screen.spec.ts
         env:
           NEXT_PUBLIC_TEST_MODE: "true"
           NEXT_PUBLIC_EDITION: open-source

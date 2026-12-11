@@ -117,7 +117,10 @@ function read(): Read {
         centred: cs.justifyContent === "center",
         left: box.left,
         right: box.right,
-        scrollOver: section.scrollWidth - section.clientWidth,
+        // A clipped section shows no sideways scroll: its glow may bleed past the edge.
+        scrollOver: ["clip", "hidden"].includes(cs.overflowX)
+          ? 0
+          : section.scrollWidth - section.clientWidth,
       };
     },
   );
