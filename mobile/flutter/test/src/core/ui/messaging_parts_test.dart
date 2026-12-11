@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/chat_thread_view.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
@@ -186,46 +185,6 @@ void main() {
           expect(find.text('Fits You'), findsOneWidget);
           await tester.tap(find.text('Ankara Suit'));
           expect(opened, 2);
-        });
-
-        testWidgets('ChatComposer sends typed text and swaps to Send', (
-          tester,
-        ) async {
-          final sent = <String>[];
-          final controller = TextEditingController();
-          addTearDown(controller.dispose);
-          await pump(
-            tester,
-            SizedBox(
-              width: 393,
-              child: ChatComposer(
-                controller: controller,
-                onSend: sent.add,
-                onCamera: () {},
-              ),
-            ),
-          );
-          expect(find.bySemanticsLabel('Send'), findsNothing);
-          await tester.enterText(find.byType(TextField), 'Hi there');
-          await tester.pump();
-          await tester.tap(find.bySemanticsLabel('Send'));
-          expect(sent, <String>['Hi there']);
-          await pump(
-            tester,
-            SizedBox(
-              width: 393,
-              child: ChatComposer(
-                controller: controller,
-                onSend: sent.add,
-                onCamera: () {},
-                state: ChatComposerState.disabled,
-              ),
-            ),
-          );
-          expect(
-            tester.widget<TextField>(find.byType(TextField)).enabled,
-            isFalse,
-          );
         });
 
         testWidgets('ChatThreadView dates, avatar runs, typing, composer', (

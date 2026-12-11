@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/duration_chip.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
@@ -8,7 +9,6 @@ import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
-import 'package:apparule/src/core/ui/story_reply_bar.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/story_tray.dart';
 import 'package:apparule/src/core/ui/story_viewer_header.dart';
@@ -186,7 +186,9 @@ void main() {
           expect(find.text('2h'), findsNothing);
         });
 
-        testWidgets('StoryReplyBar sends the typed reply', (tester) async {
+        testWidgets('the story reply composer sends the typed reply', (
+          tester,
+        ) async {
           final sent = <String>[];
           final controller = TextEditingController();
           addTearDown(controller.dispose);
@@ -194,11 +196,11 @@ void main() {
             tester,
             SizedBox(
               width: 361,
-              child: StoryReplyBar(
+              child: AppComposer(
+                variant: AppComposerVariant.onMedia,
                 controller: controller,
                 onSend: sent.add,
-                onLike: () {},
-                onShare: (_) {},
+                hint: 'Send message',
               ),
             ),
           );
@@ -209,12 +211,13 @@ void main() {
             tester,
             SizedBox(
               width: 361,
-              child: StoryReplyBar(
+              child: AppComposer(
+                variant: AppComposerVariant.onMedia,
                 controller: controller,
                 onSend: sent.add,
-                onLike: () {},
-                onShare: (_) {},
-                state: StoryReplyState.sent,
+                hint: 'Send message',
+                state: AppComposerState.sent,
+                sentLabel: 'Sent',
               ),
             ),
           );
