@@ -1,5 +1,7 @@
 // Package mail sends the transactional email api/common itself needs: the
-// sign-in code. Brevo's REST API carries it, as it does the money emails.
+// sign-in code, the deletion notice and the parent's approval link. Brevo's
+// REST API carries it, as it does the money emails. Every message is drawn in
+// the Apparule email layout (contract/email), the one api/commerce draws too.
 package mail
 
 import (
@@ -7,22 +9,22 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"html"
 	"io"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/cuesoftinc/apparule/api/common/contract/email"
 )
 
-// Message is one email: plain text, and HTML when the text alone cannot carry
-// a link.
+// Message is one email: its plain-text twin and the HTML part. Designed draws
+// both from the layout; a message with no HTML is drawn in the layout by Send.
 type Message struct {
 	To      string
 	Subject string
 	Text    string
-	// HTML replaces the escaped text as the HTML part when set; its caller
-	// escapes every value it puts in.
+	// HTML is the part drawn by the layout, whose engine escapes every value.
 	HTML string
 }
 
@@ -73,7 +75,10 @@ func (b *Brevo) Send(ctx context.Context, m Message) error {
 	}
 	htmlContent := m.HTML
 	if htmlContent == "" {
-		htmlContent = "<p>" + html.EscapeString(m.Text) + "</p>"
+		var err error
+		if htmlContent, err = plainInLayout(m); err != nil {
+			return err
+		}
 	}
 	body, err := json.Marshal(map[string]any{
 		"sender":      map[string]string{"email": b.from.Email, "name": b.from.Name},
@@ -102,6 +107,23 @@ func (b *Brevo) Send(ctx context.Context, m Message) error {
 		return fmt.Errorf("brevo: refused with status %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// plainInLayout draws a message that came with text only: the subject is the
+// headline and each blank-line paragraph of the text is a paragraph.
+func plainInLayout(m Message) (string, error) {
+	title := strings.TrimSpace(m.Subject)
+	if title == "" {
+		title = "Apparule"
+	}
+	var paragraphs []string
+	for _, p := range strings.Split(m.Text, "\n\n") {
+		if p = strings.TrimSpace(p); p != "" {
+			paragraphs = append(paragraphs, p)
+		}
+	}
+	out, _, err := email.Render(email.Slots{Title: title, Headline: title, Paragraphs: paragraphs})
+	return out, err
 }
 
 // Log is the local stub: it logs the message instead of sending it. The server
