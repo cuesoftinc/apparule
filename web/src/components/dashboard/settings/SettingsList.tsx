@@ -180,19 +180,22 @@ export function SettingsList({
           external
         />
         <GroupTitle>{t(DESIGNER_SECTION.title)}</GroupTitle>
-        {payoutsAvailable(auth.account)
-          ? designerItems.map(row)
-          : designerItems
-              .filter((item) => item.pane !== "payout")
-              .map((item) =>
-                item.pane === "designer" && auth.account?.designer.enabled
-                  ? row({
-                      ...item,
-                      title: N_("Designer profile active"),
-                      subtitle: N_("Payouts aren't available on this account"),
-                    })
-                  : row(item),
-              )}
+        {designerItems
+          .filter(
+            (item) => item.pane !== "payout" || payoutsAvailable(auth.account),
+          )
+          .map((item) =>
+            // A designer sees Designer Profile where a shopper sees Become a Designer.
+            item.pane === "designer" && auth.account?.designer.enabled
+              ? row({
+                  ...item,
+                  title: N_("Designer Profile"),
+                  subtitle: payoutsAvailable(auth.account)
+                    ? N_("Your brand details and payouts")
+                    : N_("Payouts aren't available on this account"),
+                })
+              : row(item),
+          )}
         {/* From 880 the list scrolls inside a viewport-tall column, so on a
             short window Log Out rests at the column's foot, whole and in
             view, while the rows above it scroll. */}
