@@ -11,7 +11,7 @@
 import { ButtonLink } from "./Button";
 import { Button } from "./Button";
 import { Pressable } from "./Pressable";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
@@ -92,6 +92,16 @@ export function PostCard({
   const [captionOpen, setCaptionOpen] = useState(false);
   const lastTap = useRef(0);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heartTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(
+    () => () => {
+      clearTimeout(heartTimer.current);
+      if (openTimer.current) clearTimeout(openTimer.current);
+    },
+    [],
+  );
   const viewerCurrency = useViewerCurrency();
   const rates = useFxRates();
 
@@ -123,7 +133,8 @@ export function PostCard({
     if (now - lastTap.current < 300) {
       if (!post.liked) onToggleLike?.();
       setBigHeart(true);
-      setTimeout(() => setBigHeart(false), 700);
+      clearTimeout(heartTimer.current);
+      heartTimer.current = setTimeout(() => setBigHeart(false), 700);
     } else if (onOpen) openTimer.current = setTimeout(onOpen, 300);
     lastTap.current = now;
   };
