@@ -334,7 +334,7 @@ export function ModelEditorScreen() {
         <div
           data-testid="model-editor"
           data-state="ready"
-          className="flex flex-col gap-8 px-4 pb-8 md:px-0"
+          className="flex flex-col gap-8 px-page pb-8 md:px-0"
         >
           <form
             className="flex flex-col gap-3 md:max-w-[560px]"

@@ -13,7 +13,9 @@ vi.mock("@/models/repositories/moderation-repo", () => ({
 
 import { usePost } from "./use-post";
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  get.mockReset();
+});
 
 describe("a post that cannot be read", () => {
   it("is not found when the API answers 404", async () => {

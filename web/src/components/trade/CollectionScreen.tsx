@@ -18,6 +18,7 @@ import {
 } from "@/components/dashboard/settings/SettingsRow";
 import { TextLine } from "@/components/dashboard/settings/TradeParts";
 import { useCollection } from "@/controllers/use-trade";
+import { OrderBuilder } from "./OrderBuilder";
 import { formatMoney } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleCollection } from "@/models/entities/trade";
@@ -32,7 +33,10 @@ function InquiryForm({
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
   return (
-    <div className="flex flex-col gap-3 px-4 pt-3" data-testid="inquiry-form">
+    <div
+      className="flex flex-col gap-3 px-page pt-3"
+      data-testid="inquiry-form"
+    >
       {sent ? <Banner tone="info">{t("inquirySentToast")}</Banner> : null}
       {collection.failure ? (
         <Banner tone="warn">{t("inquirySendFailed")}</Banner>
@@ -74,29 +78,33 @@ function InquiryForm({
 function Looks({
   data,
   collection,
+  username,
 }: {
   data: WholesaleCollection;
   collection: ReturnType<typeof useCollection>;
+  username: string;
 }) {
   const t = useT();
   return (
     <div className="flex flex-col pb-6">
-      <p className="px-4 pt-2 text-body text-text-2">
+      <p className="px-page pt-2 text-body text-text-2">
         {t("wholesaleMinOrder", { units: data.terms.min_order_units })}
         {" · "}
         {t("wholesaleLead", { days: data.terms.lead_time_days })}
       </p>
       {data.terms.terms ? (
-        <p className="px-4 pt-1 text-body text-text-2">{data.terms.terms}</p>
+        <p className="px-page pt-1 text-body text-text-2">{data.terms.terms}</p>
       ) : null}
       {data.prices_locked ? (
-        <div className="px-4 pt-2">
+        <div className="px-page pt-2">
           <Banner tone="info">{t("wholesalePricesLocked")}</Banner>
         </div>
       ) : null}
       <GroupTitle>{t("wholesaleLooks")}</GroupTitle>
       {data.looks.length === 0 ? (
-        <p className="px-4 text-body text-text-2">{t("wholesaleLooksEmpty")}</p>
+        <p className="px-page text-body text-text-2">
+          {t("wholesaleLooksEmpty")}
+        </p>
       ) : (
         data.looks.map((look) => (
           <SettingsRow
@@ -113,6 +121,7 @@ function Looks({
           />
         ))
       )}
+      <OrderBuilder username={username} data={data} />
       <GroupTitle>{t("wholesaleAsk")}</GroupTitle>
       <InquiryForm collection={collection} />
     </div>
@@ -142,7 +151,7 @@ export function CollectionScreen({ username }: { username: string }) {
       {state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : state.status === "denied" ? (
-        <p className="px-4 pt-2 text-body text-text-2">
+        <p className="px-page pt-2 text-body text-text-2">
           {state.reason === "not_found"
             ? t("wholesaleClosed")
             : t("wholesaleNeedsBuyer")}
@@ -153,7 +162,7 @@ export function CollectionScreen({ username }: { username: string }) {
           onRetry={collection.reload}
         />
       ) : (
-        <Looks data={state.data} collection={collection} />
+        <Looks data={state.data} collection={collection} username={username} />
       )}
     </section>
   );

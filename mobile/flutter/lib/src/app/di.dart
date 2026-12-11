@@ -400,6 +400,7 @@ List<Override> fakeRepositoryOverrides({
         (apiSocial
             ? PressRepositoryApi(dio: _socialDio(ref))
             : PressRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
                 profile: ref.watch(viewerPersonaProvider) == ViewerPersona.press
                     ? const PressProfile(
                         outlet: 'Lagos Style Weekly',

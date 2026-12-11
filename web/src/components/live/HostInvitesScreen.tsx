@@ -125,7 +125,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
         className="flex flex-1 flex-col"
       >
         <LivePageHeader title={t("Invite Designers")} back={back} />
-        <div className="grid items-start gap-x-10 gap-y-8 px-4 pb-10 pt-3 md:px-0 md:pt-6 min-[900px]:grid-cols-2">
+        <div className="grid items-start gap-x-10 gap-y-8 px-page pb-10 pt-3 md:px-0 md:pt-6 min-[900px]:grid-cols-2">
           <section aria-labelledby="invite-new-heading" className="min-w-0">
             <h2
               id="invite-new-heading"

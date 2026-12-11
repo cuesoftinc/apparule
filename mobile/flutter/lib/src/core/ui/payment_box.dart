@@ -35,6 +35,7 @@ class PaymentBox extends StatelessWidget {
     required this.quoteCents,
     required this.currency,
     this.showEscrowExplainer = false,
+    this.releaseWhen,
     this.onPay,
     this.onAction,
     super.key,
@@ -51,6 +52,10 @@ class PaymentBox extends StatelessWidget {
 
   /// MI-15: the escrow explainer expands beneath on first payment.
   final bool showEscrowExplainer;
+
+  /// When a shipped order confirms itself (`14 days after shipping`, or the
+  /// date counted from the carrier's delivery); the 14-days wording when null.
+  final String? releaseWhen;
 
   /// The `quoted` (customer) pay CTA.
   final VoidCallback? onPay;
@@ -251,8 +256,13 @@ class PaymentBox extends StatelessWidget {
               ? l10n.payBoxEscrowHeadlineCustomer
               : l10n.payBoxEscrowHeadlineDesigner(net),
           body: customer
-              ? l10n.payBoxEscrowBodyCustomer(price)
-              : l10n.payBoxEscrowBodyDesigner,
+              ? l10n.payBoxEscrowBodyCustomer(
+                  price,
+                  releaseWhen ?? l10n.releaseWhenAfterShipping,
+                )
+              : l10n.payBoxEscrowBodyDesigner(
+                  releaseWhen ?? l10n.releaseWhenAfterShipping,
+                ),
         );
       case PaymentBoxState.released:
         return customer

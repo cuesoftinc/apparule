@@ -63,6 +63,10 @@ export interface DeliveryAddress {
   /** Checked per country before shipping can be quoted (R48). */
   postal_code?: string;
   country: string;
+  /** Pickup address only: printed on the carrier's customs forms. */
+  email?: string;
+  company?: string;
+  tax_id?: string;
 }
 
 /** Frozen copy of vault values + method + measured_at (data-model §5); an erased copy has no method or date. */
@@ -126,6 +130,8 @@ export interface Payment {
   insurance_cents?: number;
   /** What a dispute settled in part gave back to the shopper. */
   refunded_cents?: number;
+  /** A card dispute with the provider: open (payout frozen), won or lost; absent when none. */
+  chargeback?: "open" | "won" | "lost";
 }
 
 /** A pickup or drop-off address as the carrier reads it (R48). */
@@ -138,6 +144,9 @@ export interface ShippingAddress {
   state: string;
   postal_code: string;
   country: string;
+  email?: string;
+  company?: string;
+  tax_id?: string;
 }
 
 export interface ShippingParcel {
@@ -239,6 +248,14 @@ export interface Shipment {
   tracking_number: string | null;
   /** The designer's label; never sent to the shopper. */
   label_url?: string | null;
+  /** The commercial invoice, where the carrier returns one; the designer's only. */
+  invoice_url?: string | null;
+  /** The label's file type: PDF, PNG or ZPL. */
+  label_format?: string | null;
+  /** The carrier's public tracking page, for both sides once a label exists. */
+  tracking_url?: string | null;
+  contents_type?: string;
+  incoterm?: string;
   /** What the label cost the platform; staff reporting only. */
   label_cents?: number;
   labelled_at?: string;

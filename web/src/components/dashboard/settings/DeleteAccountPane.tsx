@@ -101,7 +101,7 @@ export function DeleteAccountView({
             title={t("Couldn't load your account")}
             onRetry={onReload}
           />
-          <div className="px-4 pb-8">
+          <div className="px-page pb-8">
             <Button kind="secondary" className="w-full" onClick={onKeep}>
               {t("Keep My Account")}
             </Button>
@@ -110,7 +110,7 @@ export function DeleteAccountView({
       ) : step === "review" ? (
         <div
           className={clsx(
-            "flex flex-1 flex-col gap-2 px-4 pb-8 pt-2 md:pt-6",
+            "flex flex-1 flex-col gap-2 px-page pb-8 pt-2 md:pt-6",
             PANE_FORM,
           )}
         >
@@ -184,7 +184,7 @@ export function DeleteAccountView({
       ) : (
         <form
           className={clsx(
-            "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            "flex flex-1 flex-col gap-3 px-page pb-8 pt-2 md:pt-6",
             PANE_FORM,
           )}
           onSubmit={(e) => {

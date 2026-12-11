@@ -65,7 +65,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
 /** Side padding of every section: 16 on a phone; from 744 the scaffold's content column. */
-const PAD = "px-4 md:px-0";
+const PAD = "px-page md:px-0";
 const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
 const DESIGNERS_SHOWN = 3;
 

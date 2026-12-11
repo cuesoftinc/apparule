@@ -119,4 +119,10 @@ void main() {
     const SettingsEntry(page: SettingsPage.appearance),
     viewer: 'temi.adeyemi',
   );
+  _ipadGolden(
+    'BodySettingsScreen iPad',
+    'ipad_body_settings_screen',
+    const SettingsEntry(page: SettingsPage.body),
+    viewer: 'temi.adeyemi',
+  );
 }

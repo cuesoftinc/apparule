@@ -86,7 +86,7 @@ function otherMessages(anchor: Rect): Rect[] {
 }
 
 const ROW =
-  "flex h-12 w-full items-center gap-3 px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+  "flex h-12 w-full items-center gap-3 px-page text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
 export function MessageActionsDialog({
   target,
@@ -186,7 +186,7 @@ export function MessageActionsDialog({
             </>
           ) : null}
           <div className="fixed start-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl bg-bg-elev py-2 shadow-lg">
-            <RadixDialog.Title className="px-4 pb-1 pt-2 text-center font-display text-body-lg font-bold text-text">
+            <RadixDialog.Title className="px-page pb-1 pt-2 text-center font-display text-body-lg font-bold text-text">
               {t("Message")}
             </RadixDialog.Title>
             {entry ? (

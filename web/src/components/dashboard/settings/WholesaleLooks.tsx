@@ -111,7 +111,9 @@ export function WholesaleLooks() {
     <div data-testid="wholesale-looks" className="flex flex-col pb-6">
       <GroupTitle>{t("wholesaleMyLooks")}</GroupTitle>
       {items.length === 0 ? (
-        <p className="px-4 text-body text-text-2">{t("wholesaleLooksEmpty")}</p>
+        <p className="px-page text-body text-text-2">
+          {t("wholesaleLooksEmpty")}
+        </p>
       ) : (
         items.map((look) => (
           <SettingsRow

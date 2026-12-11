@@ -45,13 +45,13 @@ export function AppBar({
       {...barProps}
       data-kind={kind}
       className={clsx(
-        "flex h-14 items-center gap-2 px-4",
+        "flex h-top-bar items-center gap-2 px-page",
         kind === "over-media" ? "relative" : "sticky top-0 z-10",
         kind === "over-media"
           ? // On-media capture/photo chrome — raw white on a scrim is the
             // documented token exception (web-implementation.md §3 note).
             "bg-gradient-to-b from-black/40 to-transparent text-white"
-          : "border-b border-border bg-bg text-text",
+          : "ap-glass-top text-text",
         className,
       )}
     >

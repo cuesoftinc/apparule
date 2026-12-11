@@ -4,11 +4,14 @@
 // the list of reported subjects beside the open report at 880 px and wider;
 // below that the list alone, and a row opens the report on its own screen.
 // Loading, empty, error and no-access panels take the list's place.
+import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import clsx from "clsx";
 import { ChevronLeft, Shield } from "@/components/icons";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useCapability } from "@/controllers/use-capabilities";
 import { useModeration } from "@/controllers/use-moderation";
 import type { ModerationAction, ModerationActionInput } from "@/models";
 import {
@@ -42,15 +45,20 @@ const PHONE_PANEL = "max-md:pt-12";
  */
 function ReportPaneHeader() {
   const t = useT();
+  const { barProps } = useHideOnScroll({ below: 744 });
   return (
     <div
+      {...barProps}
       data-pane-header=""
-      className="relative flex h-[67px] shrink-0 items-end justify-center pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:px-4 md:pb-0"
+      className={clsx(
+        PHONE_TOP_BAR,
+        "flex h-top-bar shrink-0 items-center justify-center md:h-auto md:min-h-10 md:justify-start md:gap-3 md:px-page",
+      )}
     >
       <Link
         href={MODERATION_HOME}
         aria-label={t("Back to reports")}
-        className="absolute start-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill md:size-11 text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5 min-[880px]:hidden"
+        className="absolute start-3 top-2 grid size-10 cursor-pointer place-items-center rounded-pill md:size-11 text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5 min-[880px]:hidden"
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>
@@ -63,6 +71,7 @@ function ReportPaneHeader() {
 
 export function ModerationView() {
   const t = useT();
+  const pressBuyers = useCapability("press_buyers");
   const { reports, loading, error, forbidden, reload, act } = useModeration();
   const { showToast } = useToasts();
   const router = useRouter();
@@ -168,6 +177,14 @@ export function ModerationView() {
           >
             {t("Instance Requests")}
           </Link>
+          {pressBuyers ? (
+            <Link
+              href="/dashboard/admin/verifications"
+              className="w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline"
+            >
+              {t("Verifications")}
+            </Link>
+          ) : null}
         </div>
         {ready ? (
           <PageToolbar label={t("Report lists")}>

@@ -33,13 +33,10 @@ class _CapturingAdapter implements HttpClientAdapter {
 }
 
 class _FailsThenAnswers implements HttpClientAdapter {
-  _FailsThenAnswers(
-    this.failures, {
-    this.type = DioExceptionType.connectionError,
-  });
+  _FailsThenAnswers(this.failures);
 
   int failures;
-  final DioExceptionType type;
+  final DioExceptionType type = DioExceptionType.connectionError;
   int calls = 0;
 
   @override

@@ -25,6 +25,7 @@ import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
 import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
+import 'package:apparule/src/features/orders/presentation/order_settlement_copy.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
@@ -327,6 +328,7 @@ class _OrderPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final order = state.order;
     final l10n = context.l10n;
+    final colors = context.appColors;
     return _OrderColumns(
       // The measurements, delivery and notes follow across the page, so a
       // tall window shows the whole order (C84); the look still opens them
@@ -338,6 +340,15 @@ class _OrderPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _Notice(order: order),
+          if (settlementNotice(l10n, order) case final notice?) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s12),
+            PadNotice(
+              icon: AppIcons.alertCircle,
+              tone: notice.alert ? colors.stateTight : null,
+              title: notice.title,
+              body: notice.body,
+            ),
+          ],
           const SizedBox(height: AppLayoutTokens.sectionGap),
           Text(
             l10n.padProgress,
@@ -659,7 +670,9 @@ class _Notice extends StatelessWidget {
         AppIcons.bell,
         null,
         l10n.padNoticeShippedTitle,
-        customer ? l10n.padNoticeShippedBody : l10n.padNoticeDShippedBody,
+        customer
+            ? l10n.padNoticeShippedBody(releaseWhen(l10n, order))
+            : l10n.padNoticeDShippedBody(releaseWhen(l10n, order)),
       ),
       OrderStatus.delivered => (
         AppIcons.check,

@@ -92,7 +92,7 @@ mint-session: ## Print a signed-in session for a local test account: make mint-s
 	@cd api/common && MINT_SESSION_CONFIRM=local-test DATABASE_URL="$$SEED_DATABASE_URL" JWT_SECRET="$$JWT_SECRET" go run ./cmd/mintsession -email '$(EMAIL)' $(if $(DESIGNER),-designer)
 
 test-compose: ## Run the compose journey (mock against the stack) on a running stack with the Stripe emulator; needs JWT_SECRET in the environment
-	@test -n "$$JWT_SECRET" || { echo "test-compose: export JWT_SECRET (the stack's)" >&2; exit 2; }
+	@env | grep -q '^JWT_SECRET=.' || { echo "test-compose: export JWT_SECRET (the stack's)" >&2; exit 2; }
 	CUSTOMER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-customer@apparule.test | jq -r .access_token) \
 	DESIGNER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 | jq -r .access_token) \
 	sh -c 'cd web && npx playwright test -c playwright.compose.config.ts'

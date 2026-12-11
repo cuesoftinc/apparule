@@ -383,6 +383,13 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
             replyText: l10n.commentsReply,
             replyLabel: l10n.commentsReplyLabel(comment.author.username),
             profileLabel: l10n.feedViewProfile(comment.author.username),
+            pressVerified: comment.author.pressVerified,
+            buyerVerified: comment.author.buyerVerified,
+            onPressVerified: () => unawaited(
+              PressProfileRoute(
+                username: comment.author.username,
+              ).push<void>(context),
+            ),
             liked: comment.liked,
             likeCount: comment.likeCount > 0
                 ? formatCount(comment.likeCount)

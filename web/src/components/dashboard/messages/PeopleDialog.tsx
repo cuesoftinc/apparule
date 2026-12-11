@@ -230,7 +230,7 @@ export function PeopleDialog({
             returnFocus.current = null;
             if (opener?.isConnected) opener.focus();
           }}
-          className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
+          className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-bg-elev px-page pb-4 pt-4 shadow-lg"
         >
           <header className="flex h-11 shrink-0 items-center justify-between">
             {backToMessage ? (

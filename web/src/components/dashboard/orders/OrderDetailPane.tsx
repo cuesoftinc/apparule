@@ -34,11 +34,13 @@ import {
   HAPPY_PATH,
   actionsFor,
   bannerFor,
+  settlementNote,
   statusLabel,
   type OrderActionKey,
 } from "./orders-copy";
 import { PickupAddress } from "./PickupAddress";
 import { ShippingSection } from "./ShippingSection";
+import { ShippingDocuments } from "./ShippingDocuments";
 import { TrackingTimeline } from "./TrackingTimeline";
 import { uuid } from "@/lib/uuid";
 import { ReviewCard } from "../reviews/ReviewCard";
@@ -128,6 +130,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
 
   const base = `/dashboard/orders/${order.id}`;
   const banner = bannerFor(order, role);
+  const settlement = settlementNote(order, role);
   const actions = actionsFor(order, role);
   // A quoted order pays once its shipping is chosen, unless the deployment has no carrier.
   const needsShipping =
@@ -215,7 +218,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         ) : undefined
       }
     >
-      <div className="px-4 py-2 md:-mx-4 md:px-0">
+      <div className="px-page py-2 md:-mx-4 md:px-0">
         <RequestCard
           order={order}
           role={role}
@@ -224,6 +227,17 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         />
       </div>
       <NoticeRow {...banner} testId="order-banner" flush />
+      {settlement ? (
+        <NoticeRow
+          icon={
+            order.payment?.chargeback === "open" ? "alert" : "bell"
+          }
+          title={N_("Payment")}
+          line={settlement}
+          testId="order-settlement"
+          flush
+        />
+      ) : null}
       {(order.quote_cents ?? order.budget_cents) !== null ? (
         <OrderCurrencyNote
           cents={
@@ -251,7 +265,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       ) : null}
       <PaneSection>{tNow("Progress")}</PaneSection>
       <ol
-        className="px-4 md:px-0"
+        className="px-page md:px-0"
         aria-label={t("Progress")}
         data-testid="order-timeline"
       >
@@ -274,10 +288,14 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         </>
       ) : null}
 
+      {role === "designer" && order.shipping?.label_url ? (
+        <ShippingDocuments shipment={order.shipping} />
+      ) : null}
+
       {order.review ? (
         <>
           <PaneSection>{t("Your Review")}</PaneSection>
-          <div className="px-4 md:px-0" data-testid="order-review">
+          <div className="px-page md:px-0" data-testid="order-review">
             <ReviewCard
               review={order.review}
               designerName={order.designer.username}

@@ -58,6 +58,10 @@ class ProfileRepositoryStates implements ProfileRepository {
       _inner.setMeasurementTemplate(template);
 
   @override
+  Future<Profile> setBodyChoice(BodyChoice choice) =>
+      _inner.setBodyChoice(choice);
+
+  @override
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs) =>
       _inner.setNotificationPrefs(prefs);
 

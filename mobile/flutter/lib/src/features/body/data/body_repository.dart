@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -201,7 +202,11 @@ final Provider<BodyRepository> bodyRepositoryProvider =
       if (const String.fromEnvironment('API_URL').isNotEmpty) {
         return BodyRepositoryApi(ref.watch(apiClientProvider));
       }
-      return BodyRepositoryVault(ref.watch(measurementRepositoryProvider));
+      return BodyRepositoryVault(
+        ref.watch(measurementRepositoryProvider),
+        () async =>
+            (await ref.read(profileRepositoryProvider).me())?.bodyChoice,
+      );
     });
 
 /// The 3D body of the signed-in person (the `Body3D` widget reads it).

@@ -41,7 +41,7 @@ function RowsSkeleton() {
       className="flex flex-col pb-3 pt-2"
     >
       {Array.from({ length: 6 }, (_, index) => (
-        <li key={index} className="flex h-[58px] items-center gap-3 px-4">
+        <li key={index} className="flex h-[58px] items-center gap-3 px-page">
           <SkeletonBlock className="size-11 shrink-0 rounded-pill" />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <SkeletonBlock className="h-3 w-full rounded-card" />
@@ -202,7 +202,7 @@ export function FollowListDialog({
             {list.rows.map((row) => (
               <li key={row.username}>
                 <UserRow
-                  className="min-h-16 px-4"
+                  className="min-h-16 px-page"
                   username={row.username}
                   name={row.display_name}
                   meta={rowMeta(row)}

@@ -166,7 +166,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
                 </li>
               ))}
             </ul>
-            <AccuracyDisclaimer className="px-4 py-2" />
+            <AccuracyDisclaimer className="px-page py-2" />
           </>
         )}
         {order.fabric || order.colour || order.target_date ? (
@@ -278,7 +278,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
               subtitle={order.tracking}
             />
             {order.shipping?.tracking_number ? (
-              <div className="md:px-4">
+              <div className="md:px-page">
                 <TrackingTimeline shipment={order.shipping} />
               </div>
             ) : null}

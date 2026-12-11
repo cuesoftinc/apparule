@@ -36,12 +36,22 @@ type BuyerProfile struct {
 	Verification Verification `json:"verification"`
 }
 
+// VerificationDetail is what staff read beside the evidence: the outlet or the store.
+type VerificationDetail struct {
+	URL     string `json:"url"`
+	Role    string `json:"role"`
+	City    string `json:"city"`
+	Country string `json:"country"`
+	About   string `json:"about"`
+}
+
 // VerificationItem is a row of the staff queue.
 type VerificationItem struct {
-	Kind         string       `json:"kind"`
-	Person       PersonRef    `json:"person"`
-	Name         string       `json:"name"`
-	Verification Verification `json:"verification"`
+	Kind         string             `json:"kind"`
+	Person       PersonRef          `json:"person"`
+	Name         string             `json:"name"`
+	Detail       VerificationDetail `json:"detail"`
+	Verification Verification       `json:"verification"`
 }
 
 // Accreditation is a press request for an event; the pass exists once it is approved.
@@ -77,8 +87,11 @@ type PressKit struct {
 	Contact     *PressContact   `json:"contact"`
 	ContactHeld bool            `json:"contact_held"`
 	Images      []PressKitImage `json:"images"`
-	CanEdit     bool            `json:"can_edit"`
-	UpdatedAt   *time.Time      `json:"updated_at"`
+	Lookbook    []PressKitImage `json:"lookbook"`
+	// Downloadable is true for the kit's owner, staff and verified press: they may fetch the originals.
+	Downloadable bool       `json:"downloadable"`
+	CanEdit      bool       `json:"can_edit"`
+	UpdatedAt    *time.Time `json:"updated_at"`
 }
 
 type PressContact struct {
@@ -92,6 +105,24 @@ type PressKitImage struct {
 	Caption  string  `json:"caption"`
 	URL      *string `json:"url"`
 	MediaKey *string `json:"-"`
+}
+
+// PressKitFile is one original-resolution file of a kit, signed for a short while.
+type PressKitFile struct {
+	ID        string    `json:"id"`
+	Kind      string    `json:"kind"`
+	Caption   string    `json:"caption"`
+	Filename  string    `json:"filename"`
+	URL       string    `json:"url"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// PressKitDownloads is the bundle list of a kit: the designer or event bio and every file.
+type PressKitDownloads struct {
+	KitID     string         `json:"kit_id"`
+	Bio       string         `json:"bio"`
+	ExpiresAt time.Time      `json:"expires_at"`
+	Files     []PressKitFile `json:"files"`
 }
 
 // WholesaleTerms is what a designer offers buyers.

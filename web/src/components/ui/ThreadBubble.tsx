@@ -125,7 +125,7 @@ export function ThreadBubble({
             {text ? (
               <span
                 className={clsx(
-                  "rounded-2xl px-4 py-2.5 text-body",
+                  "rounded-2xl px-page py-2.5 text-body",
                   sent ? "bg-accent text-on-accent" : "bg-border text-text",
                 )}
               >
@@ -139,7 +139,7 @@ export function ThreadBubble({
               // Figma Thread Bubble: sent = accent fill, received = hairline
               // fill; sending fades.
               "max-w-[75%] overflow-hidden rounded-2xl text-body",
-              content !== "image" && "px-4 py-2.5",
+              content !== "image" && "px-page py-2.5",
               sent ? "bg-accent text-on-accent" : "bg-border text-text",
               content === "image" &&
                 (sent ? "border-4 border-accent" : "border-4 border-border"),

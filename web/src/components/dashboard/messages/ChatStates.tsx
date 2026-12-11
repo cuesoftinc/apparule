@@ -16,7 +16,7 @@ export function ChatSkeleton() {
       role="status"
       aria-label={t("Loading messages")}
       data-testid="chat-skeleton"
-      className="flex flex-1 flex-col gap-4 overflow-hidden px-4 pt-4"
+      className="flex flex-1 flex-col gap-4 overflow-hidden px-page pt-4"
     >
       {[false, true, false, true].map((sent, i) => (
         <div
@@ -89,7 +89,7 @@ export function StaleBanner({ onRetry }: { onRetry: () => void }) {
     <div
       role="alert"
       data-testid="stale-banner"
-      className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5"
+      className="flex shrink-0 items-center gap-3 border-b border-border px-page py-2.5"
     >
       <CircleAlert size={24} aria-hidden className="shrink-0 text-error" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

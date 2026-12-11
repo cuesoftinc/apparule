@@ -54,7 +54,7 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
     <header
       data-messages-bar=""
       className={clsx(
-        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-4",
+        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-page",
         MESSAGES_FRAME.bar,
       )}
     >
@@ -100,7 +100,7 @@ export function StateBlock({
     <div
       role={role}
       data-messages-state=""
-      className="flex flex-1 flex-col items-center justify-center px-4"
+      className="flex flex-1 flex-col items-center justify-center px-page"
     >
       <div
         data-messages-block=""
@@ -187,7 +187,7 @@ export function InboxPane({
         />
       ) : (
         <>
-          <div className="flex shrink-0 flex-col gap-3 px-4 py-2">
+          <div className="flex shrink-0 flex-col gap-3 px-page py-2">
             <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
               <Search size={20} aria-hidden className="shrink-0 text-text-2" />
               <BareInput
@@ -293,8 +293,8 @@ export function InboxPane({
             ) : (
               <>
                 {folder === "requests" ? (
-                  <div className="px-4 py-1">
-                    <div className="flex items-center gap-3 border-b border-border px-4 py-2.5">
+                  <div className="px-page py-1">
+                    <div className="flex items-center gap-3 border-b border-border px-page py-2.5">
                       <Bell
                         size={24}
                         aria-hidden

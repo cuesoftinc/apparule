@@ -93,6 +93,8 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
 
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(find.byType(AgeConsentScreen), findsNothing);
@@ -156,6 +158,8 @@ void main() {
       await tester.tap(find.text('I am 18 or older'));
       await tester.pump();
       await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
       expect(find.byType(PostDetailScreen), findsOneWidget);

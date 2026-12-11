@@ -140,7 +140,7 @@ export function CloudRequestView() {
     <AppPage>
       {header}
       <PageBody>
-        <div className="flex max-w-2xl flex-col gap-6 px-4 md:px-0">
+        <div className="flex max-w-2xl flex-col gap-6 px-page md:px-0">
           <p className="text-body text-text-2">
             {t(
               "Ask for a hosted Apparule instance. We set it up by hand and tell you when it is ready.",

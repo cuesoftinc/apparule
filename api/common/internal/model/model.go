@@ -138,7 +138,9 @@ type Account struct {
 	// ParentConsent is set only for a 13_17 account: whether a parent or
 	// guardian approved it from the emailed link.
 	ParentConsent *ParentConsent `json:"parent_consent"`
-	CreatedAt     time.Time      `json:"created_at"`
+	// BodyChoice is the body the account's 3D models show: women, men or neutral (the unisex body). An account that never chose reads its measurement template's body, else neutral.
+	BodyChoice string    `json:"body_choice"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // ParentConsent is a 13 to 17 account's approval (GET /me). State is pending
@@ -333,9 +335,11 @@ type Post struct {
 }
 
 type CommentAuthor struct {
-	ID        string  `json:"id"`
-	Username  string  `json:"username"`
-	AvatarURL *string `json:"avatar_url"`
+	ID            string  `json:"id"`
+	Username      string  `json:"username"`
+	AvatarURL     *string `json:"avatar_url"`
+	PressVerified bool    `json:"press_verified,omitempty"`
+	BuyerVerified bool    `json:"buyer_verified,omitempty"`
 }
 
 type Comment struct {
@@ -427,6 +431,8 @@ type ProfileAccount struct {
 	FollowersCount int       `json:"followers_count"`
 	FollowingCount int       `json:"following_count"`
 	PostsCount     int       `json:"posts_count"`
+	PressVerified  bool      `json:"press_verified,omitempty"`
+	BuyerVerified  bool      `json:"buyer_verified,omitempty"`
 }
 
 // PublicProfile is the designer or user form of GET /profiles/{username}.
@@ -721,13 +727,22 @@ type Shipment struct {
 	Rates         []shipping.Rate  `json:"rates"`
 	Selected      *shipping.Rate   `json:"selected"`
 	// DutiesPayer is none, buyer_at_delivery or included; DutiesNote is the sentence the shopper reads before paying.
-	DutiesPayer    string           `json:"duties_payer"`
-	DutiesNote     string           `json:"duties_note"`
-	Carrier        *string          `json:"carrier"`
-	TrackingNumber *string          `json:"tracking_number"`
-	LabelURL       *string          `json:"label_url,omitempty"`
-	Status         string           `json:"status"`
-	Events         []shipping.Event `json:"events"`
+	DutiesPayer    string  `json:"duties_payer"`
+	DutiesNote     string  `json:"duties_note"`
+	Carrier        *string `json:"carrier"`
+	TrackingNumber *string `json:"tracking_number"`
+	LabelURL       *string `json:"label_url,omitempty"`
+	// InvoiceURL is the commercial invoice and LabelFormat the label's file type; the designer's view only.
+	InvoiceURL  *string `json:"invoice_url,omitempty"`
+	LabelFormat *string `json:"label_format,omitempty"`
+	// TrackingURL is the carrier's public tracking page, for both parties.
+	TrackingURL  *string `json:"tracking_url,omitempty"`
+	ContentsType string  `json:"contents_type"`
+	Incoterm     string  `json:"incoterm"`
+	// Adapter is the adapter that issued the shipment; it never leaves the server.
+	Adapter *string          `json:"-"`
+	Status  string           `json:"status"`
+	Events  []shipping.Event `json:"events"`
 }
 
 // ── Reviews (R48) ───────────────────────────────────────────────────────

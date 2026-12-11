@@ -175,7 +175,7 @@ export function MyEventsScreen() {
           back={{ label: N_("Back to events"), href: HOME }}
           action={host}
         />
-        <PageToolbar className="max-md:px-4">
+        <PageToolbar className="max-md:px-page">
           <div
             role="group"
             aria-label={t("Show events")}
@@ -196,7 +196,7 @@ export function MyEventsScreen() {
             ))}
           </div>
         </PageToolbar>
-        <div className="px-4 pb-10 md:mt-6 md:px-0 md:pb-0">
+        <div className="px-page pb-10 md:mt-6 md:px-0 md:pb-0">
           {status === "loading" ? (
             <div data-testid="my-events-skeleton">
               <TileGrid label={t("Loading events")}>

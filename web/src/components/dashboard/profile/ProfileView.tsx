@@ -30,6 +30,7 @@ import {
   usePublicProfile,
 } from "@/controllers/use-public-profile";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   ProfileHeader,
@@ -303,6 +304,7 @@ export function ProfileView({ username }: { username: string }) {
       return (
         <ProfileHeader
           name={a.display_name}
+          badges={<RoleBadges person={{ ...a }} />}
           avatarSrc={a.avatar_url}
           ring={self ? "own-add" : "seen"}
           onAvatar={self ? openCreate : undefined}
@@ -357,6 +359,7 @@ export function ProfileView({ username }: { username: string }) {
     return (
       <ProfileHeader
         name={d.display_name}
+        badges={<RoleBadges person={d} />}
         avatarSrc={d.avatar_url}
         ring={self ? "own-add" : "unseen"}
         onAvatar={self ? openCreate : undefined}

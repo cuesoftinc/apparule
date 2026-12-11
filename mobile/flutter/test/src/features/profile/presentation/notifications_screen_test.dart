@@ -121,7 +121,6 @@ void main() {
     final repository = NotificationRepositoryFake(now: fixedNow);
     await boot(tester, notificationRepository: repository);
     await openNotifications(tester);
-    // Opening marks everything read; the next write is the refused clear.
     repository.failNext = Exception('server 500');
 
     final row = find.textContaining('liked your comment on Night set');

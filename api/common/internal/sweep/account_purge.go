@@ -123,6 +123,7 @@ var AnonymousAccount = map[string]string{
 	"suspended_at":               `a.created_at`,
 	"notification_prefs":         `DEFAULT`,
 	"privacy_prefs":              `DEFAULT`,
+	"body_choice":                `NULL`,
 	"is_private":                 `DEFAULT`,
 	"age_band":                   `NULL`,
 	"age_checked_at":             `NULL`,
@@ -437,6 +438,10 @@ func anonymise(ctx context.Context, tx pgx.Tx, accountID, designerID string) err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM shipment_event WHERE request_id IN (SELECT id FROM request WHERE customer_account_id = $1::uuid)`, accountID); err != nil {
 		return fmt.Errorf("shipment events: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM shipment_label_intent WHERE request_id IN
+		(SELECT id FROM request WHERE customer_account_id = $1::uuid OR designer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("label intents: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE shipment SET ship_from = `+fmt.Sprintf(goneAddress, "ship_from")+`
 		WHERE request_id IN (SELECT id FROM request WHERE designer_account_id = $1::uuid)`, accountID); err != nil {

@@ -84,7 +84,7 @@ export function ShopConnectPane() {
           onBecome={() => router.push("/dashboard/settings/designer")}
         />
       ) : mine?.connected ? (
-        <div className={`flex flex-col gap-4 px-4 py-6 ${PANE_FORM}`}>
+        <div className={`flex flex-col gap-4 px-page py-6 ${PANE_FORM}`}>
           <p className="text-body-lg font-semibold text-text">
             {mine.store?.name}
           </p>
@@ -101,7 +101,7 @@ export function ShopConnectPane() {
         </div>
       ) : (
         <form
-          className={`flex flex-col gap-4 px-4 py-6 ${PANE_FORM}`}
+          className={`flex flex-col gap-4 px-page py-6 ${PANE_FORM}`}
           onSubmit={(e) => {
             e.preventDefault();
             void connect();

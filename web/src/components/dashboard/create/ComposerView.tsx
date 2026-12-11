@@ -96,7 +96,7 @@ export function ComposerLoading() {
     <AppPage>
       <PhoneHeader />
       <ComposerHeader />
-      <PageBody className="px-4 pt-2 md:px-0 md:pt-0">
+      <PageBody className="px-page pt-2 md:px-0 md:pt-0">
         <div
           aria-busy="true"
           data-testid="composer-loading"
@@ -183,7 +183,7 @@ export function ComposerView() {
     <AppPage>
       <PhoneHeader />
       <ComposerHeader />
-      <PageBody className="gap-4 px-4 pb-6 max-md:pt-1 md:px-0 md:pb-0">
+      <PageBody className="gap-4 px-page pb-6 max-md:pt-1 md:px-0 md:pb-0">
         {kycPending ? (
           <Banner
             tone="warn"

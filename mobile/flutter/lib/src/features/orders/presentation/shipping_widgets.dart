@@ -21,6 +21,7 @@ import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 String shippingStatusLabel(BuildContext context, ShipmentStatus status) {
   final l10n = context.l10n;
@@ -40,9 +41,12 @@ String shippingStatusLabel(BuildContext context, ShipmentStatus status) {
 /// steps done, the label first. Shown in the order thread and detail once a
 /// label exists.
 class TrackingTimeline extends StatelessWidget {
-  const TrackingTimeline({required this.shipping, super.key});
+  const TrackingTimeline({required this.shipping, this.open, super.key});
 
   final OrderShipping shipping;
+
+  /// Opens the carrier's tracking page; the system browser when null.
+  final Future<bool> Function(Uri url)? open;
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +115,20 @@ class TrackingTimeline extends StatelessWidget {
             ),
           ),
         ),
+        if (shipping.trackingUrl case final url? when url.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Button(
+                key: const ValueKey<String>('tracking-carrier-link'),
+                label: l10n.trackingCarrierLink,
+                kind: ButtonKind.ghost,
+                size: ButtonSize.sm,
+                onPressed: () => unawaited(_openLink(open, url)),
+              ),
+            ),
+          ),
         for (final (index, event) in events.indexed)
           row(
             dot: index == 0 && !delivered
@@ -133,6 +151,63 @@ class TrackingTimeline extends StatelessWidget {
           meta: null,
           last: true,
         ),
+      ],
+    );
+  }
+}
+
+Future<bool> _openExternal(Uri url) =>
+    launchUrl(url, mode: LaunchMode.externalApplication);
+
+Future<bool> _openLink(Future<bool> Function(Uri url)? open, String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) return false;
+  return (open ?? _openExternal)(uri);
+}
+
+/// The designer's shipping documents (R123): the label the carrier issued and,
+/// where it returns one, the commercial invoice. Each opens from a link the
+/// API signs; the shopper never gets them.
+class ShippingDocuments extends StatelessWidget {
+  const ShippingDocuments({required this.shipping, this.open, super.key});
+
+  final OrderShipping shipping;
+
+  /// Opens a document; the system browser when null.
+  final Future<bool> Function(Uri url)? open;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = shipping.labelUrl;
+    if (label == null || label.isEmpty) return const SizedBox.shrink();
+    final invoice = shipping.invoiceUrl;
+    final l10n = context.l10n;
+    final format = shipping.labelFormat;
+    return Column(
+      key: const ValueKey<String>('shipping-documents'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        AppSectionLabel(l10n.shippingLabelHeading),
+        const SizedBox(height: AppSpaceTokens.s12),
+        Button(
+          key: const ValueKey<String>('label-download'),
+          label: format == null || format.isEmpty
+              ? l10n.shippingLabelDownload
+              : '${l10n.shippingLabelDownload} · $format',
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: () => unawaited(_openLink(open, label)),
+        ),
+        if (invoice != null && invoice.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s8),
+          Button(
+            key: const ValueKey<String>('invoice-download'),
+            label: l10n.shippingInvoiceDownload,
+            kind: ButtonKind.secondary,
+            expand: true,
+            onPressed: () => unawaited(_openLink(open, invoice)),
+          ),
+        ],
       ],
     );
   }
@@ -375,11 +450,10 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
 /// A rate's delivery time, carrier and the cost of insuring it.
 String _rateDetail(BuildContext context, ShippingRate rate) {
   final l10n = context.l10n;
-  final eta = l10n.shippingRateDetail(
-    rate.etaMinDays,
-    rate.etaMaxDays,
-    rate.carrier,
-  );
+  // No delivery time from the carrier: its name alone, never "0-0 days".
+  final eta = rate.etaMaxDays <= 0
+      ? rate.carrier
+      : l10n.shippingRateDetail(rate.etaMinDays, rate.etaMaxDays, rate.carrier);
   final cost = formatMoney(rate.insuranceCents, currency: rate.currency);
   return '$eta · ${l10n.shippingInsuredPlus(cost)}';
 }
@@ -609,6 +683,7 @@ class _PickupAddressCardState extends ConsumerState<PickupAddressCard> {
       contactLabel: context.l10n.pickupContactName,
       footer: context.l10n.pickupFooter,
       initial: _address,
+      carrierDetails: true,
       onSave: (address) =>
           ref.read(orderRepositoryProvider).saveShipFrom(address),
     );
@@ -661,6 +736,7 @@ Future<ShippingAddress?> showAddressSheet(
   required String footer,
   required Future<ShippingAddress> Function(ShippingAddress address) onSave,
   ShippingAddress? initial,
+  bool carrierDetails = false,
 }) {
   return Sheet.show<ShippingAddress>(
     context,
@@ -669,6 +745,7 @@ Future<ShippingAddress?> showAddressSheet(
       contactLabel: contactLabel,
       footer: footer,
       initial: initial,
+      carrierDetails: carrierDetails,
       onSave: onSave,
     ),
   );
@@ -680,11 +757,16 @@ class _AddressForm extends StatefulWidget {
     required this.footer,
     required this.onSave,
     this.initial,
+    this.carrierDetails = false,
   });
 
   final String contactLabel;
   final String footer;
   final ShippingAddress? initial;
+
+  /// A pickup address also takes the email, company and tax ID the customs
+  /// forms print.
+  final bool carrierDetails;
   final Future<ShippingAddress> Function(ShippingAddress address) onSave;
 
   @override
@@ -702,6 +784,9 @@ class _AddressFormState extends State<_AddressForm> {
           ('postal_code', widget.initial?.postalCode ?? ''),
           ('country', widget.initial?.country ?? ''),
           ('phone', widget.initial?.phone ?? ''),
+          ('email', widget.initial?.email ?? ''),
+          ('company', widget.initial?.company ?? ''),
+          ('tax_id', widget.initial?.taxId ?? ''),
         ])
           key: TextEditingController(text: value),
       };
@@ -714,6 +799,11 @@ class _AddressFormState extends State<_AddressForm> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  String? _optional(String key) {
+    final text = _c[key]!.text.trim();
+    return text.isEmpty ? null : text;
   }
 
   Future<void> _save() async {
@@ -731,6 +821,9 @@ class _AddressFormState extends State<_AddressForm> {
           state: _c['state']!.text.trim(),
           postalCode: _c['postal_code']!.text.trim(),
           country: _c['country']!.text.trim().toUpperCase(),
+          email: widget.carrierDetails ? _optional('email') : null,
+          company: widget.carrierDetails ? _optional('company') : null,
+          taxId: widget.carrierDetails ? _optional('tax_id') : null,
         ),
       );
       if (mounted) Navigator.of(context).pop(saved);
@@ -752,6 +845,11 @@ class _AddressFormState extends State<_AddressForm> {
       ('postal_code', l10n.shippingPostalCode),
       ('country', l10n.requestCountry),
       ('phone', l10n.requestPhone),
+      if (widget.carrierDetails) ...<(String, String)>[
+        ('email', l10n.pickupEmail),
+        ('company', '${l10n.pickupCompany} · ${l10n.pickupOptional}'),
+        ('tax_id', '${l10n.pickupTaxId} · ${l10n.pickupOptional}'),
+      ],
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -88,7 +88,7 @@ export function PhoneHomeHeader({
   return (
     <header
       {...barProps}
-      className="sticky top-0 z-10 grid h-14 grid-cols-[88px_1fr_88px] items-center bg-bg px-2 md:hidden"
+      className="ap-glass-top sticky top-0 z-10 grid h-top-bar grid-cols-[88px_1fr_88px] items-center px-3 md:hidden"
     >
       <div className="flex">
         <Pressable

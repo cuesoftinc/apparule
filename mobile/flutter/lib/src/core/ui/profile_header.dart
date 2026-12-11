@@ -52,12 +52,16 @@ class ProfileHeader extends StatelessWidget {
     this.loading = false,
     this.onAvatar,
     this.addStory = true,
+    this.nameMarks,
     this.platform,
     super.key,
   });
 
   final ProfileHeaderKind kind;
   final String name;
+
+  /// The verified press or buyer marks that sit by the name.
+  final Widget? nameMarks;
   final ImageProvider<Object>? image;
   final List<ProfileStat> stats;
   final String? bio;
@@ -155,12 +159,28 @@ class ProfileHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppLayoutTokens.itemGap),
-          UserText(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: type.name.copyWith(color: colors.textPrimary),
-          ),
+          if (nameMarks == null)
+            UserText(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: type.name.copyWith(color: colors.textPrimary),
+            )
+          else
+            Row(
+              children: <Widget>[
+                Flexible(
+                  child: UserText(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.name.copyWith(color: colors.textPrimary),
+                  ),
+                ),
+                const SizedBox(width: AppSpaceTokens.s6),
+                nameMarks!,
+              ],
+            ),
           if (bio != null) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s4),
             UserText(

@@ -24,7 +24,7 @@ import { N_ } from "@/i18n/marker";
 
 function Section({ title }: { title: string }) {
   return (
-    <h2 className="px-4 py-3 text-body font-semibold text-text md:px-0">
+    <h2 className="px-page py-3 text-body font-semibold text-text md:px-0">
       {title}
     </h2>
   );

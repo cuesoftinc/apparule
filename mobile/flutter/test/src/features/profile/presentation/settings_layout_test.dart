@@ -64,7 +64,7 @@ void main() {
       final heads = tester.widgetList(find.byType(AppSectionHead)).toList();
       final rows = tester.widgetList(find.byType(AppFlatRow)).toList();
       expect(heads, hasLength(3));
-      expect(rows, hasLength(9));
+      expect(rows, hasLength(10));
 
       // Section heads and rows in screen order, as offsets from the content.
       final ordered = <Widget>[
@@ -76,10 +76,11 @@ void main() {
         rows[3],
         rows[4],
         rows[5],
-        heads[2],
         rows[6],
+        heads[2],
         rows[7],
         rows[8],
+        rows[9],
       ];
       final tops = <double>[
         for (final w in ordered)

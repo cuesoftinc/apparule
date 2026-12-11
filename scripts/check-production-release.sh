@@ -174,6 +174,11 @@ ready_at=$(awk -F'\t' '$1 == "deploy" && $3 ~ /A/ { print $2; exit }' <<<"$stagi
 { grep -qF 'record-staging-digests.sh' "$staging" && grep -qE '^          name: staging-digests$' "$staging"; } ||
   problem_in "$staging" "does not upload record-staging-digests.sh's lines as the artifact staging-digests"
 
+# Staging runs media (the Transcoder), so its deploy fails when the stack lacks the service rather than recording it as unstaged.
+media_step=$(awk '/^      - name: Deploy api-media$/ { inside = 1; next } inside && /^      - name:/ { exit } inside { print }' "$staging")
+grep -qE '^          REQUIRE_DECLARED: "1"$' <<<"$media_step" ||
+  problem_in "$staging" "does not require apparule-api-media to be declared (REQUIRE_DECLARED), so staging could skip video"
+
 # Every service staging builds is deployed to production: none is left out, skipped for a missing digest, or optional.
 # live-provider is the common image's second binary, so staging builds no image of its own for it.
 built=$(grep -oE '"service":"[a-z-]+"' "$staging" | cut -d'"' -f4 | grep -vx web)

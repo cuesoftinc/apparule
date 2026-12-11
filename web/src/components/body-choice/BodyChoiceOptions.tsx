@@ -1,0 +1,68 @@
+"use client";
+
+// The three bodies an account can choose (R118), as the age step's choice
+// cards with a small silhouette each: Woman, Man and the unisex body.
+import clsx from "clsx";
+import { BodySilhouette } from "./BodySilhouette";
+import { ChoiceCard } from "@/components/parent-consent/ChoiceCard";
+import type { BodyChoice } from "@/models/entities/account";
+import { useT } from "@/i18n/I18nProvider";
+
+export function BodyChoiceOptions({
+  selected,
+  onChange,
+  disabled,
+}: {
+  /** Null before anything is chosen (onboarding). */
+  selected: BodyChoice | null;
+  onChange: (choice: BodyChoice) => void;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  const options: { value: BodyChoice; title: string; detail: string }[] = [
+    {
+      value: "women",
+      title: t("bodyChoiceWomen"),
+      detail: t("bodyChoiceWomenDetail"),
+    },
+    {
+      value: "men",
+      title: t("bodyChoiceMen"),
+      detail: t("bodyChoiceMenDetail"),
+    },
+    {
+      value: "neutral",
+      title: t("bodyChoiceNeutral"),
+      detail: t("bodyChoiceNeutralDetail"),
+    },
+  ];
+  return (
+    <div
+      role="radiogroup"
+      aria-label={t("bodyChoiceEyebrow")}
+      aria-disabled={disabled || undefined}
+      className={clsx(
+        "flex flex-col gap-2",
+        disabled && "pointer-events-none opacity-60",
+      )}
+    >
+      {options.map((option) => (
+        <ChoiceCard
+          key={option.value}
+          title={option.title}
+          detail={option.detail}
+          selected={selected === option.value}
+          leading={
+            <BodySilhouette
+              choice={option.value}
+              className={
+                selected === option.value ? "text-accent" : "text-text-2"
+              }
+            />
+          }
+          onSelect={() => onChange(option.value)}
+        />
+      ))}
+    </div>
+  );
+}

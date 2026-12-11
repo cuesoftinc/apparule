@@ -1,3 +1,4 @@
+// ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
@@ -297,7 +298,7 @@ export function FeedPost({
         className,
       )}
     >
-      <header className="flex items-center gap-2 py-0.5 pr-1 pl-3">
+      <header className="flex items-center gap-2 py-0.5 pe-1 ps-3">
         <span className="grid size-11 shrink-0 place-items-center">
           <StoryRing picture="designer-red-gele" name={post.designer} />
         </span>
@@ -406,7 +407,7 @@ export function LookCard({
           position={look.position}
         />
         {sponsored ? (
-          <Pill className="absolute bottom-1.5 left-2 px-2 py-[3px]">
+          <Pill className="absolute bottom-1.5 start-2 px-2 py-[3px]">
             Sponsored
           </Pill>
         ) : null}

@@ -163,7 +163,7 @@ function WeekPane({
     <div
       data-testid="fashion-week"
       data-state={state.status === "ready" && !week ? "denied" : state.status}
-      className="flex min-h-screen flex-col px-4 md:min-h-0 md:flex-1 md:px-0 min-[880px]:shrink-0 min-[880px]:grow"
+      className="flex min-h-screen flex-col px-page md:min-h-0 md:flex-1 md:px-0 min-[880px]:shrink-0 min-[880px]:grow"
     >
       {own ? (
         <ItemTitleRow
@@ -347,7 +347,7 @@ export function FashionWeeksScreen({
             back={{ label: N_("Back to runways"), href: "/dashboard/live" }}
           />
           {chips ? (
-            <PageToolbar className="max-md:px-4">
+            <PageToolbar className="max-md:px-page">
               <Chips
                 weeks={weeks}
                 filter={weeks ? filter : "all"}
@@ -410,7 +410,7 @@ export function FashionWeeksScreen({
               aria-label={t("Fashion weeks")}
               data-testid="fashion-weeks-list-pane"
               className={clsx(
-                "w-full px-4 md:px-0",
+                "w-full px-page md:px-0",
                 SPLIT_LIST,
                 selectedSlug && "hidden min-[880px]:block",
               )}

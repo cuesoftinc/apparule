@@ -32,7 +32,7 @@ import { tNow } from "@/i18n/marker";
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="px-4 pb-2.5 pt-5 text-body font-semibold text-text">
+    <h2 className="px-page pb-2.5 pt-5 text-body font-semibold text-text">
       {children}
     </h2>
   );
@@ -40,7 +40,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
 
 function ContextRow({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex min-h-[68px] items-center gap-3.5 px-4">
+    <div className="flex min-h-[68px] items-center gap-3.5 px-page">
       <User size={24} aria-hidden className="shrink-0 text-text" />
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-body text-text">{title}</p>
@@ -112,7 +112,7 @@ function Subject({ report }: { report: Report }) {
   return (
     <blockquote
       data-testid="report-subject"
-      className="mx-4 mb-2 mt-4 max-w-[360px] rounded-card bg-raised px-4 py-3"
+      className="mx-4 mb-2 mt-4 max-w-[360px] rounded-card bg-raised px-page py-3"
     >
       <p className="text-body text-text">{p.text}</p>
       {p.author_username ? (
@@ -309,7 +309,7 @@ export function ReportDetail({
       // from 744 the section titles and rows meet the pane's content edge,
       // as the Settings panes do; from 880 the article fills the pane and
       // its actions are the pane's footer (REPORT_ACTIONS)
-      className="w-full max-w-[720px] px-4 pb-24 pt-5 md:px-0 md:pb-10 md:pt-0 min-[880px]:flex min-[880px]:max-w-none min-[880px]:flex-1 min-[880px]:flex-col min-[880px]:pb-0"
+      className="w-full max-w-[720px] px-page pb-24 pt-5 md:px-0 md:pb-10 md:pt-0 min-[880px]:flex min-[880px]:max-w-none min-[880px]:flex-1 min-[880px]:flex-col min-[880px]:pb-0"
     >
       <SectionTitle>{detailHeading(report)}</SectionTitle>
       <Subject report={report} />
@@ -374,7 +374,7 @@ export function ReportDetail({
         <div
           data-testid="report-actions"
           className={clsx(
-            "grid grid-cols-2 items-center gap-3 px-0 pb-2 pt-2 min-[560px]:grid-cols-3 md:px-4",
+            "grid grid-cols-2 items-center gap-3 px-0 pb-2 pt-2 min-[560px]:grid-cols-3 md:px-page",
             REPORT_ACTIONS,
           )}
         >
@@ -413,7 +413,7 @@ export function ReportDetail({
         <p
           role="status"
           data-testid="report-aftermath"
-          className="-mt-2 mb-2 flex min-h-[74px] items-center gap-3 border-b border-border px-4 text-body font-semibold text-text"
+          className="-mt-2 mb-2 flex min-h-[74px] items-center gap-3 border-b border-border px-page text-body font-semibold text-text"
         >
           <Check size={24} aria-hidden className="shrink-0 text-success" />
           {aftermath(report.action, report)}
@@ -425,7 +425,7 @@ export function ReportDetail({
         {trail.map((entry) => (
           <li
             key={entry.title}
-            className="flex min-h-[68px] items-center gap-3.5 px-4"
+            className="flex min-h-[68px] items-center gap-3.5 px-page"
           >
             <User size={24} aria-hidden className="shrink-0 text-text" />
             <div className="flex flex-col gap-1">
@@ -446,7 +446,7 @@ export function ReportDetail({
  */
 export function ReportSkeleton() {
   const title = (w: string) => (
-    <div className="px-4 pb-2.5 pt-5">
+    <div className="px-page pb-2.5 pt-5">
       <span className="flex h-5 items-center">
         <Bone className={`h-3.5 rounded-pill ${w}`} />
       </span>
@@ -464,7 +464,10 @@ export function ReportSkeleton() {
       {title("w-36")}
       <div className="mt-2">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="flex min-h-[68px] items-center gap-3.5 px-4">
+          <div
+            key={i}
+            className="flex min-h-[68px] items-center gap-3.5 px-page"
+          >
             <Bone className="size-6 shrink-0 rounded-md" />
             <div className="flex min-w-0 flex-col gap-1">
               <span className="flex h-5 items-center">

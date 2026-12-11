@@ -17,6 +17,9 @@ import { CalendarCheckIcon } from "@phosphor-icons/react/dist/ssr/CalendarCheck"
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { CalendarPlusIcon } from "@phosphor-icons/react/dist/ssr/CalendarPlus";
 import { CameraIcon } from "@phosphor-icons/react/dist/ssr/Camera";
+import { ImagesIcon } from "@phosphor-icons/react/dist/ssr/Images";
+import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlassMinus";
+import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlassPlus";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
@@ -116,6 +119,8 @@ import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle"
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/ssr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { XCircleIcon } from "@phosphor-icons/react/dist/ssr/XCircle";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut";
+import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr/DownloadSimple";
 import { defineIcon } from "./Icon";
 
 export const AlertTriangle = defineIcon(WarningIcon, "AlertTriangle");
@@ -128,6 +133,9 @@ export const CalendarCheck = defineIcon(CalendarCheckIcon, "CalendarCheck");
 export const CalendarDays = defineIcon(CalendarDotsIcon, "CalendarDays");
 export const CalendarPlus = defineIcon(CalendarPlusIcon, "CalendarPlus");
 export const Camera = defineIcon(CameraIcon, "Camera");
+export const Images = defineIcon(ImagesIcon, "Images");
+export const ZoomIn = defineIcon(MagnifyingGlassPlusIcon, "ZoomIn");
+export const ZoomOut = defineIcon(MagnifyingGlassMinusIcon, "ZoomOut");
 export const ChartNoAxesColumn = defineIcon(ChartBarIcon, "ChartNoAxesColumn");
 export const Check = defineIcon(CheckIcon, "Check");
 export const ChevronDown = defineIcon(CaretDownIcon, "ChevronDown");
@@ -239,3 +247,5 @@ export const Wallet = defineIcon(WalletIcon, "Wallet");
 export const WifiOff = defineIcon(WifiSlashIcon, "WifiOff");
 export const X = defineIcon(XIcon, "X");
 export const Zap = defineIcon(LightningIcon, "Zap");
+export const ExternalLink = defineIcon(ArrowSquareOutIcon, "ExternalLink");
+export const Download = defineIcon(DownloadSimpleIcon, "Download");

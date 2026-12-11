@@ -37,6 +37,7 @@ import 'package:apparule/src/features/orders/presentation/order_action_sheets.da
 import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart';
 import 'package:apparule/src/features/orders/presentation/order_currency_note.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
+import 'package:apparule/src/features/orders/presentation/order_settlement_copy.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
@@ -394,6 +395,11 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
           const SizedBox(height: AppSpaceTokens.s12),
           TrackingTimeline(shipping: order.shipping!),
         ],
+        if (order.viewerRole == OrderRole.designer &&
+            order.shipping?.labelUrl != null) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          ShippingDocuments(shipping: order.shipping!),
+        ],
         if (needsShipping) ...<Widget>[
           const SizedBox(height: AppLayoutTokens.sectionGap),
           ShippingSection(
@@ -458,6 +464,16 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 order.viewerRole == OrderRole.customer,
             // The pay action floats in the bar, with the composer.
             onAction: (_) => unawaited(_onPaymentAction(paymentState)),
+          ),
+        ],
+        if (settlementNotice(context.l10n, order)
+            case final notice?) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          AppBannerRow(
+            title: notice.title,
+            message: notice.body,
+            icon: AppIcons.alertCircle,
+            tone: notice.alert ? BannerTone.warn : BannerTone.info,
           ),
         ],
         const SizedBox(height: AppLayoutTokens.sectionGap),

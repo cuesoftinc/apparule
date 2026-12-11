@@ -41,14 +41,19 @@ part 'router.g.dart';
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final sessionRefresh = ValueNotifier<int>(0);
+  // The age answer read for the account that is signed in now; it is false from
+  // the moment the session changes until the gate has read again.
+  var ageRead = false;
   ref
     ..onDispose(sessionRefresh.dispose)
     ..listen(authSessionProvider, (previous, next) {
+      ageRead = false;
       sessionRefresh.value++;
     })
     // The age answer is read for each account that signs in; the sign-in
     // redirect waits for it, so its landing re-evaluates the redirect.
     ..listen(ageGateProvider, (previous, next) {
+      if (next.hasValue && !next.isLoading) ageRead = true;
       sessionRefresh.value++;
     })
     // The hold follows the account's approval as it is read again, and the
@@ -93,7 +98,10 @@ GoRouter router(Ref ref) {
   final holdLocation = const ParentHoldRoute().location;
   // A shared link opened while signed out, kept until the visitor is in.
   String? pendingLink;
-  return GoRouter(
+  late final GoRouter goRouter;
+  // The redirect reads the router it belongs to.
+  // ignore: join_return_with_assignment
+  goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
@@ -142,17 +150,23 @@ GoRouter router(Ref ref) {
         // A sign-in waits while this account's answer loads (a previous
         // account's answer may still be held).
         if (age.isLoading) return null;
-        // A shopper lands on the feed after sign-up (R3).
-        return homeLocation;
+        // A shopper lands on the feed after sign-up (R3), or on the link
+        // they opened while signed out.
+        return pendingLink ?? homeLocation;
       }
-      // Past sign-in and the age step, a link opened while signed out is
-      // the first place the visitor lands.
-      if (state.matchedLocation == homeLocation && pendingLink != null) {
-        final link = pendingLink!;
+      // The link is reached: from here the router's own location is the link,
+      // since a redirect leaves it at the sign-in and every refresh reads that.
+      final link = pendingLink;
+      if (link != null &&
+          ageRead &&
+          (state.uri.toString() == link ||
+              state.matchedLocation == homeLocation)) {
         pendingLink = null;
-        return link;
+        scheduleMicrotask(() => goRouter.go(link));
+        return null;
       }
       return null;
     },
   );
+  return goRouter;
 }

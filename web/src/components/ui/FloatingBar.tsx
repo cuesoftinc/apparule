@@ -53,6 +53,14 @@ export function FloatingBar({
   );
 }
 
+/**
+ * The bar at the top edge of a phone screen: glass, held at the top of the
+ * page (pair it with useHideOnScroll({ below: 744 })), and a plain row again
+ * from 744, where the rail and the page frame take over.
+ */
+export const PHONE_TOP_BAR =
+  "ap-glass-top sticky top-0 z-10 md:static md:border-0 md:bg-transparent md:backdrop-blur-none md:backdrop-saturate-100";
+
 export type FloatingBarPlacement = "fixed" | "absolute" | "sticky" | "inline";
 
 export interface FloatingBarDockProps {

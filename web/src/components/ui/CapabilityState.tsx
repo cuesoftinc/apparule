@@ -8,6 +8,7 @@ import {
   Clapperboard,
   Image as ImageIcon,
   Megaphone,
+  Newspaper,
   Radio,
   SquarePlay,
   type IconComponent,
@@ -29,6 +30,7 @@ const ICONS: Record<Shown, IconComponent> = {
   reels: SquarePlay,
   live: Radio,
   ads_media: Megaphone,
+  press_buyers: Newspaper,
 };
 
 export function CapabilityState({

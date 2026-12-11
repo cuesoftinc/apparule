@@ -4,6 +4,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/role_badge.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,9 @@ class LiveCommentRow extends StatelessWidget {
     required this.text,
     this.kind = LiveCommentKind.comment,
     this.hostLabel,
+    this.pressVerified = false,
+    this.buyerVerified = false,
+    this.onPressVerified,
     super.key,
   });
 
@@ -28,6 +32,13 @@ class LiveCommentRow extends StatelessWidget {
   final String text;
   final LiveCommentKind kind;
   final String? hostLabel;
+
+  /// The commenter is verified press or a verified buyer: a mark by the name.
+  final bool pressVerified;
+  final bool buyerVerified;
+
+  /// Opens the commenter's press profile from the press mark.
+  final VoidCallback? onPressVerified;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +65,14 @@ class LiveCommentRow extends StatelessWidget {
                         style: type.label.copyWith(color: colors.textOnMedia),
                       ),
                     ),
+                    if (pressVerified || buyerVerified) ...<Widget>[
+                      const SizedBox(width: AppSpaceTokens.s6),
+                      RoleVerifiedMarks(
+                        pressVerified: pressVerified,
+                        buyerVerified: buyerVerified,
+                        onPressedPress: onPressVerified,
+                      ),
+                    ],
                     if (kind == LiveCommentKind.host) ...<Widget>[
                       const SizedBox(width: AppSpaceTokens.s6),
                       Container(

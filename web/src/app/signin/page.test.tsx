@@ -58,7 +58,9 @@ const landings = (container: HTMLElement) =>
       `${part.getAttribute("data-part") ?? part.textContent?.trim()}: ${part.getAttribute("data-redirect-to")}`,
   );
 
-beforeEach(() => providers.mockReset());
+beforeEach(() => {
+  providers.mockReset();
+});
 
 describe("sign-in page providers", () => {
   it("shows Apple's button when the API reports Apple configured", async () => {

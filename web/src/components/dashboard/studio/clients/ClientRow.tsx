@@ -18,7 +18,7 @@ import {
 import { useT } from "@/i18n/I18nProvider";
 
 const ROW =
-  "flex min-h-[72px] w-full items-center gap-3 border-b border-border px-4 py-3 md:px-3";
+  "flex min-h-[72px] w-full items-center gap-3 border-b border-border px-page py-3 md:px-3";
 
 export function ClientRow({ client }: { client: Client }) {
   const badge = shareBadge(client);
