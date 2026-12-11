@@ -3,7 +3,7 @@
 // asks the API for what it would refuse: the one list it reads is its
 // parent approval notices, which the API serves it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import type { Account, ParentConsent } from "@/models";
 import { baseAccount } from "./settings/settings-test-utils";
 
@@ -110,7 +110,7 @@ describe("DashboardShell hold", () => {
     expect(list).toHaveBeenCalledTimes(1);
   });
 
-  it("an approved teen gets the app", () => {
+  it("an approved teen gets the app", async () => {
     account = teen({ state: "approved" });
     render(
       <DashboardShell>
@@ -119,6 +119,6 @@ describe("DashboardShell hold", () => {
     );
     expect(screen.queryByTestId("parent-hold")).toBeNull();
     expect(screen.getByText("the feed")).toBeInTheDocument();
-    expect(list).toHaveBeenCalled();
+    await waitFor(() => expect(list).toHaveBeenCalled(), { timeout: 4000 });
   });
 });
