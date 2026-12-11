@@ -140,6 +140,18 @@ def to_cm(raw: np.ndarray, height_cm: float) -> np.ndarray:
     return full[0] if np.ndim(raw) == 1 else full
 
 
+WEIGHT_DEFAULT_KG = 70.0  # what the weight input holds when none is typed, beside a flag that says so
+N_WEIGHT_INPUTS = 2  # the weight (kg) and whether it was typed
+
+
+def weight_inputs(weight_kg: np.ndarray | float | None, n: int) -> np.ndarray:
+    """The model's two weight inputs for `n` captures: each typed weight and a 1, or the default and a 0 where none was typed (NaN or None)."""
+    w = np.full(n, np.nan) if weight_kg is None else np.broadcast_to(np.asarray(weight_kg, dtype=np.float64), (n,))
+    typed = ~np.isnan(w)
+    return np.stack([np.where(typed, w, WEIGHT_DEFAULT_KG), typed.astype(np.float64)], axis=1)
+
+
 N_SCALARS = 6
 VIEW_DIM = 2 * N_LANDMARKS + N_ROWS * EDGES_PER_ROW + 2 * N_ROWS + N_SCALARS
 FEATURE_DIM = 2 * VIEW_DIM + 1
+MODEL_INPUT_DIM = FEATURE_DIM + 1 + N_WEIGHT_INPUTS  # the features and the height, the sex, then the weight inputs

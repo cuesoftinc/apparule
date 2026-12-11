@@ -26,10 +26,13 @@ import {
 
 export interface EngineAssets {
   model: string;
+  modelMan: string;
   hdri: string;
   fabric: string;
   photoFront: string;
   photoSide: string;
+  manFront: string;
+  manSide: string;
 }
 
 export interface EngineOptions {
@@ -90,13 +93,16 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   };
 
   let body: Awaited<ReturnType<typeof loadBody>> | null = null;
+  let man: Awaited<ReturnType<typeof loadBody>> | null = null;
   let garment: Awaited<ReturnType<typeof createGarment>> | null = null;
   try {
-    const [hdri, loaded] = await Promise.all([
+    const [hdri, loaded, loadedMan] = await Promise.all([
       loadHdri(assets.hdri, options.signal),
       loadBody(assets.model, options.signal),
+      loadBody(assets.modelMan, options.signal),
     ]);
     body = loaded;
+    man = loadedMan;
     await yieldToMain();
     hdri.mapping = EquirectangularReflectionMapping;
     const pmrem = new PMREMGenerator(renderer);
@@ -115,6 +121,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       resolution,
       env: envTexture,
       body,
+      man,
       garment,
       lite,
       invalidate: options.onDirty,
@@ -122,6 +129,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         fabric: assets.fabric,
         photoFront: assets.photoFront,
         photoSide: assets.photoSide,
+        manFront: assets.manFront,
+        manSide: assets.manSide,
       },
     };
     await yieldToMain();
@@ -196,6 +205,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       if (disposed) return;
       disposed = true;
       body?.dispose();
+      man?.dispose();
       garment?.dispose();
       disposeAll();
     },

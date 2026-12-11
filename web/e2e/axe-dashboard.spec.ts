@@ -123,10 +123,7 @@ for (const theme of ["light"] as const) {
       ).toBeVisible();
       // Let the screen's own data settle: loading skeletons are not the page.
       await page.waitForLoadState("networkidle");
-      const results = await new AxeBuilder({ page })
-        // label-in-name (WCAG 2.5.3) is not swept yet.
-        .disableRules(["label-content-name-mismatch"])
-        .analyze();
+      const results = await new AxeBuilder({ page }).analyze();
       swept += 1;
       for (const v of results.violations) {
         if (v.impact === "serious" || v.impact === "critical") {

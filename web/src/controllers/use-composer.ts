@@ -8,13 +8,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { inputToMinor } from "@/lib/format";
-import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
+import {
+  GATE_REFUSALS,
+  postsRepo,
+  type TagSuggestion,
+} from "@/models/repositories/posts-repo";
 import { modelTagsRepo } from "@/models/repositories/models-repo";
 import type { ModelSummary } from "@/models/entities/modelling";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
 import { composerDraftKey } from "@/lib/composer-draft";
 import { registerUnsavedWork } from "@/lib/unsaved-work";
+import {
+  isAudience,
+  normaliseTag,
+  TAG_VOCABULARY,
+  type PostAudience,
+  type TagVocabulary,
+} from "@/lib/post-tags";
 import { tNow } from "@/i18n/marker";
 
 /**
@@ -39,18 +50,14 @@ export interface ComposerPhoto {
   refusal: ComposerRefusal | null;
 }
 
-/** Style tags of the composer (Figma "Tags"). */
-export const STYLE_TAGS = [
-  "Women",
-  "Men",
-  "Ankara",
-  "Adire",
-  "Aso Oke",
-  "Occasion",
-] as const;
+/** How many of the first photos the server reads to suggest tags. */
+export const SUGGEST_PHOTOS = 2;
 
 export interface ComposerDetails {
   caption: string;
+  /** Who the look is for; sent first in `style_tags`. */
+  audience: PostAudience | null;
+  /** Garment, occasion and fabric words, in the API's form ("aso-oke"). */
   styleTags: string[];
   /** Display units, as typed. */
   price: string;
@@ -72,7 +79,26 @@ export const FABRIC_MAX = 100;
 
 const draftKey = composerDraftKey;
 
-type SavedDraft = Omit<ComposerDetails, "altText"> & { altText?: string };
+type SavedDraft = Omit<ComposerDetails, "altText" | "audience"> & {
+  altText?: string;
+  audience?: PostAudience | null;
+};
+
+/** A draft saved before the audience had its own picker kept "Women" and "Men" among its tags. */
+function draftTags(saved: SavedDraft): {
+  audience: PostAudience | null;
+  styleTags: string[];
+} {
+  const tags = (saved.styleTags ?? []).map(normaliseTag).filter(Boolean);
+  const audience =
+    saved.audience ??
+    tags.find((t): t is PostAudience => isAudience(t)) ??
+    null;
+  return {
+    audience,
+    styleTags: [...new Set(tags.filter((t) => !isAudience(t)))],
+  };
+}
 
 function readDraft(username: string): SavedDraft | null {
   try {
@@ -106,6 +132,7 @@ export function useComposer({
   const [photos, setPhotos] = useState<ComposerPhoto[]>([]);
   const [details, setDetails] = useState<ComposerDetails>({
     caption: "",
+    audience: null,
     styleTags: [],
     price: "",
     quote: false,
@@ -122,14 +149,37 @@ export function useComposer({
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const run = useRef(0);
+  // What the poster chose themselves: a later suggestion never overrides it.
+  const chosen = useRef({ audience: false, tags: false });
+  // The tags the last suggestion added, so a new one replaces only those.
+  const suggested = useRef<string[]>([]);
+  const photosRef = useRef(photos);
+  const captionRef = useRef(details.caption);
+  // The pictures that went up early to be read for tags, by local id.
+  const early = useRef(
+    new Map<string, Promise<{ id: string; url: string } | null>>(),
+  );
+  const [vocabulary, setVocabulary] = useState<{
+    key: string;
+    words: TagVocabulary;
+  } | null>(null);
+
+  useEffect(() => {
+    photosRef.current = photos;
+    captionRef.current = details.caption;
+  });
 
   // A saved draft comes back with the form; photos stay on the device only.
   useEffect(() => {
     const saved = readDraft(username);
     if (saved) {
+      const kept = draftTags(saved);
+      if (kept.audience) chosen.current.audience = true;
+      if (kept.styleTags.length > 0) chosen.current.tags = true;
       setDetails((d) => ({
         ...d,
         ...saved,
+        ...draftTags(saved),
         altText: saved.altText ?? d.altText,
       }));
     }
@@ -180,6 +230,7 @@ export function useComposer({
   }, []);
 
   const removePhoto = useCallback((localId: string) => {
+    early.current.delete(localId);
     setPhotos((prev) => prev.filter((p) => p.localId !== localId));
   }, []);
 
@@ -194,7 +245,11 @@ export function useComposer({
     });
   }, []);
 
-  const toggleTag = useCallback((tag: string) => {
+  /** Adds the tag, or removes it when the poster already has it. */
+  const toggleTag = useCallback((raw: string) => {
+    const tag = normaliseTag(raw);
+    if (!tag || isAudience(tag)) return;
+    chosen.current.tags = true;
     setDetails((d) => ({
       ...d,
       styleTags: d.styleTags.includes(tag)
@@ -202,6 +257,93 @@ export function useComposer({
         : [...d.styleTags, tag],
     }));
   }, []);
+
+  const setAudience = useCallback((audience: PostAudience | null) => {
+    chosen.current.audience = true;
+    setDetails((d) => ({ ...d, audience }));
+  }, []);
+
+  /** Sends one picture up now, once, so the server can read it for tags; Publish reuses it. */
+  const uploadEarly = useCallback((photo: ComposerPhoto) => {
+    const known = early.current.get(photo.localId);
+    if (known) return known;
+    const attempt = Promise.resolve()
+      .then(() => postsRepo.uploadMedia(photo.file))
+      .then(
+        (result) => {
+          if (!result) return null;
+          setPhotos((prev) =>
+            prev.map((p) =>
+              p.localId === photo.localId
+                ? { ...p, uploaded: result, refusal: null }
+                : p,
+            ),
+          );
+          return result;
+        },
+        // A refused or failed picture is met again, and shown, at Publish.
+        () => null,
+      );
+    early.current.set(photo.localId, attempt);
+    return attempt;
+  }, []);
+
+  // The tags the server reads from the first photos; any failure is no
+  // suggestion, never an error, and Publish is never held for it.
+  const suggestKey = photos
+    .slice(0, SUGGEST_PHOTOS)
+    .map((p) => p.localId)
+    .join(",");
+  useEffect(() => {
+    if (!suggestKey) return;
+    let cancelled = false;
+    const first = photosRef.current.slice(0, SUGGEST_PHOTOS);
+    void (async () => {
+      const sent = await Promise.all(first.map(uploadEarly));
+      const ids = sent.flatMap((r) => (r ? [r.id] : []));
+      let answer: TagSuggestion | null = null;
+      if (ids.length > 0) {
+        try {
+          answer = await postsRepo.tagSuggestions(ids, captionRef.current);
+        } catch {
+          answer = null;
+        }
+      }
+      if (cancelled) return;
+      if (answer) {
+        const previous = suggested.current;
+        const next = (answer.tags ?? [])
+          .map(normaliseTag)
+          .filter((t) => t && !isAudience(t));
+        const audience = isAudience(String(answer.audience))
+          ? answer.audience
+          : null;
+        setDetails((d) => ({
+          ...d,
+          audience: chosen.current.audience
+            ? d.audience
+            : (audience ?? d.audience),
+          styleTags: chosen.current.tags
+            ? d.styleTags
+            : [
+                ...new Set([
+                  ...d.styleTags.filter((t) => !previous.includes(t)),
+                  ...next,
+                ]),
+              ],
+        }));
+        if (!chosen.current.tags) suggested.current = next;
+      }
+      setVocabulary({
+        key: suggestKey,
+        words: answer?.vocabulary?.garment ? answer.vocabulary : TAG_VOCABULARY,
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [suggestKey, uploadEarly]);
+  const suggesting = suggestKey !== "" && vocabulary?.key !== suggestKey;
 
   const turnaroundDays = Math.floor(Number(details.turnaround));
   const canPublish =
@@ -242,6 +384,14 @@ export function useComposer({
     const uploaded = new Map(photos.map((p) => [p.localId, p.uploaded]));
     for (const photo of photos) {
       if (uploaded.get(photo.localId)) continue;
+      const sentEarly = await early.current.get(photo.localId);
+      if (!live()) return null;
+      if (sentEarly) {
+        uploaded.set(photo.localId, sentEarly);
+        done += photo.file.size;
+        setFraction(done / total);
+        continue;
+      }
       try {
         const result = await postsRepo
           .uploadMedia(photo.file, {
@@ -306,7 +456,13 @@ export function useComposer({
     try {
       const post = await postsRepo.create({
         caption: [details.caption.trim(), notes].filter(Boolean).join("\n"),
-        style_tags: details.styleTags.map((t) => t.toLowerCase()),
+        style_tags: [
+          ...new Set(
+            [details.audience, ...details.styleTags.map(normaliseTag)].filter(
+              (t): t is string => Boolean(t),
+            ),
+          ),
+        ],
         base_price_cents: priceMinor,
         price:
           priceMinor === null
@@ -407,6 +563,13 @@ export function useComposer({
     modelTags,
     setModelTags,
     toggleTag,
+    setAudience,
+    /** The server's suggestion is on its way; the vocabulary is the one it answers with. */
+    suggestion: {
+      loading: suggesting,
+      vocabulary:
+        vocabulary?.key === suggestKey ? vocabulary.words : TAG_VOCABULARY,
+    },
     addFiles,
     removePhoto,
     movePhoto,

@@ -88,6 +88,9 @@ export function RequestCard({
           </span>
         </span>
       </span>
+      <span className="sr-only">
+        {t("Order {orderNumber}", { orderNumber: order.order_number })}
+      </span>
     </>
   );
   return href ? (
@@ -97,10 +100,6 @@ export function RequestCard({
       data-status={order.status}
       data-selected={selected || undefined}
       aria-current={selected ? "true" : undefined}
-      aria-label={t("Order {orderNumber}, {caption}", {
-        orderNumber: order.order_number,
-        caption: order.post.caption,
-      })}
       className={classes}
     >
       {body}

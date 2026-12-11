@@ -62,6 +62,8 @@ type Config struct {
 	Capabilities Capabilities
 	// TryOn is the tryon worker (api/tryon) behind POST /posts/{id}/try-on/fit.
 	TryOn TryOn
+	// Tagging reads a post's pictures into its category tags (R120).
+	Tagging Tagging
 
 	Limits Limits
 
@@ -308,6 +310,20 @@ type Capabilities struct {
 	PromotionStores []string
 }
 
+// Tagging is the model that tags posts: APIKey is ANTHROPIC_API_KEY (empty
+// means posts are not tagged by the server and suggestions are empty) and
+// Model is TAGGER_MODEL (empty means the tagging package's default).
+type Tagging struct {
+	APIKey string
+	Model  string
+	// BackfillWrite is POST_TAGS_BACKFILL=write: the post_tags_backfill job
+	// queues posts; anything else only counts them.
+	BackfillWrite bool
+}
+
+// Enabled reports whether a model is configured.
+func (t Tagging) Enabled() bool { return t.APIKey != "" }
+
 // TryOn is the tryon worker: URL is TRYON_URL (empty means the worker is not
 // deployed and Try On in 3D is off). Render is TRYON_RENDER (on turns the
 // try_on_render capability on: the photo-realistic picture of the shopper in
@@ -467,6 +483,11 @@ func Load() (*Config, error) {
 			Transcoder:      strings.TrimSpace(os.Getenv("TRANSCODER")),
 			LiveProvider:    strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
 			PromotionStores: split(os.Getenv("PROMOTION_PURCHASE_STORES")),
+		},
+		Tagging: Tagging{
+			APIKey:        strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
+			Model:         strings.TrimSpace(os.Getenv("TAGGER_MODEL")),
+			BackfillWrite: strings.TrimSpace(os.Getenv("POST_TAGS_BACKFILL")) == "write",
 		},
 		TryOn: TryOn{
 			URL:                    strings.TrimRight(strings.TrimSpace(os.Getenv("TRYON_URL")), "/"),

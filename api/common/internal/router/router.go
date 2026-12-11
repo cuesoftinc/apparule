@@ -152,6 +152,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/feed":                          h.Feed,
 		"GET /api/v1/explore":                       h.Explore,
 		"POST /api/v1/posts":                        h.CreatePost,
+		"POST /api/v1/posts/tag-suggestions":        h.TagSuggestions,
 		"GET /api/v1/posts/{id}":                    h.Post,
 		"DELETE /api/v1/posts/{id}":                 h.DeletePost,
 		"POST /api/v1/posts/{id}/like":              h.Like(true),

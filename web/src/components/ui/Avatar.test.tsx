@@ -5,7 +5,8 @@ import { Avatar } from "./Avatar";
 describe("Avatar (§8.2)", () => {
   it("falls back to initials when there is no image", () => {
     render(<Avatar name="Kiki Adeyemi" />);
-    expect(screen.getByRole("img", { name: "Kiki Adeyemi" })).toHaveTextContent(
+    expect(screen.getByRole("img", { name: "Kiki Adeyemi" })).toHaveAttribute(
+      "data-initials",
       "KA",
     );
   });

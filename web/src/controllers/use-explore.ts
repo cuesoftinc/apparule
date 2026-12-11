@@ -11,6 +11,7 @@ import { designerRepo } from "@/models/repositories/designer-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import {
   applyFilters,
+  CATEGORY_PARAM,
   DEFAULT_FILTERS,
   wantsProximity,
   type DiscoverFilters,
@@ -77,9 +78,10 @@ function readRecent(): RecentSearch[] {
 }
 
 /**
- * GET /explore's query: the search and the proximity ranking. The price band
- * narrows the loaded grid at the API's rates, as on the phone, so it is never
- * sent with edges of its own (C72).
+ * GET /explore's query: the search, the category chip and the proximity
+ * ranking. A search is sent with no category. The price band narrows the
+ * loaded grid at the API's rates, as on the phone, so it is never sent with
+ * edges of its own (C72).
  */
 export function exploreQuery(
   submitted: string | null,
@@ -87,6 +89,10 @@ export function exploreQuery(
 ): ExploreFilters {
   return {
     q: submitted ?? undefined,
+    category:
+      submitted === null && filters.category
+        ? CATEGORY_PARAM[filters.category]
+        : undefined,
     near_me: wantsProximity(filters) || undefined,
   };
 }
@@ -114,12 +120,8 @@ export function useExplore() {
   const rates = useFxRates();
 
   const posts = useMemo(
-    () =>
-      applyFilters(feed.posts, filters, {
-        searching: submitted !== null,
-        rates,
-      }),
-    [feed.posts, filters, submitted, rates],
+    () => applyFilters(feed.posts, filters, { rates }),
+    [feed.posts, filters, rates],
   );
 
   // Designers section of the search-results state. Loading is armed in the

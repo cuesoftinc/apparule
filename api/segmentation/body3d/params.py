@@ -312,3 +312,6 @@ PRESETS: dict[str, BodyParams] = {
 
 # The one chosen model (R108): the Live tile woman, short cropped black hair and deep brown skin, shown by every sample, demo and landing scene.
 PRESETS["chosen"] = replace(PRESETS["amara"], name="chosen", hair="low_cut", hair_colour="black", skin_tone="deep")
+
+# The male model shown beside the chosen woman on the landing (R118): chidi's build and face with the chosen woman's short cropped black hair, deep brown skin.
+PRESETS["chosen_man"] = replace(PRESETS["chidi"], name="chosen_man", hair="low_cut", hair_colour="black", skin_tone="deep")

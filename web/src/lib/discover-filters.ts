@@ -1,9 +1,11 @@
 // Discover filters (pages.md B2, ruling D93): the chip row and the Filters
-// dialog share one state. Category, band, city and sort narrow the loaded
+// dialog share one state. The category goes to `GET /explore?category` and
+// the server filters in SQL (R120); band, city and sort narrow the loaded
 // grid on the client as the phone app does; Fits You and Near Me rank
 // through `GET /explore?near_me` (never a gate).
 import type { Post } from "@/models";
 import type { FxTable } from "@/models/entities/fx";
+import type { ExploreCategoryParam } from "@/models/repositories/feed-repo";
 import { currencyExponent } from "./format";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
@@ -45,36 +47,15 @@ export function chipLabel(
   return lit || !city ? tNow("Near Me") : city;
 }
 
-/** Style tags each category keeps; "all" keeps everything. */
-export const CATEGORY_TAGS: Record<
-  ExploreCategory,
-  ReadonlySet<string> | null
+/** The `category` GET /explore takes for a chip; "all" sends none. */
+export const CATEGORY_PARAM: Record<
+  Exclude<ExploreCategory, "all">,
+  ExploreCategoryParam
 > = {
-  all: null,
-  women: new Set([
-    "bridal",
-    "bridesmaids",
-    "weddingdress",
-    "gown",
-    "eveningwear",
-    "evening",
-    "ballgown",
-    "mermaid",
-    "asoebi",
-    "silkslip",
-    "redgown",
-    "dress",
-    "skirt",
-  ]),
-  men: new Set([
-    "menswear",
-    "groom",
-    "groomsmen",
-    "weddingmenswear",
-    "senator",
-  ]),
-  ankara: new Set(["ankara"]),
-  asoOke: new Set(["asooke"]),
+  women: "women",
+  men: "men",
+  ankara: "ankara",
+  asoOke: "aso_oke",
 };
 
 /**
@@ -237,18 +218,14 @@ function inBand(
 const priceKey = (post: Post, high: boolean): number =>
   post.base_price_cents ?? (high ? -1 : Number.MAX_SAFE_INTEGER);
 
-/** The posts the filters keep, ordered by sort; a search skips the category tags, and a band reads its edges at the API's rates. */
+/** The posts the city and band keep, ordered by sort; the category is the server's, and a band reads its edges at the API's rates. */
 export function applyFilters(
   posts: readonly Post[],
   f: DiscoverFilters,
-  { searching, rates }: { searching: boolean; rates: FxTable | null },
+  { rates }: { rates: FxTable | null },
 ): Post[] {
-  const tags = f.category ? CATEGORY_TAGS[f.category] : null;
   const kept = posts.filter(
     (post) =>
-      (searching ||
-        tags === null ||
-        post.style_tags.some((t) => tags.has(t))) &&
       (f.city === null || post.designer.city === f.city) &&
       (f.band === null || inBand(post, f, rates)),
   );

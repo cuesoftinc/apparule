@@ -80,7 +80,7 @@ describe("OrderThreadPane", () => {
     expect(
       screen.getByRole("heading", { name: "amara.designs" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Order APR-1042")).toBeInTheDocument();
+    expect(screen.getAllByText("Order APR-1042")[0]).toBeInTheDocument();
   });
 
   it("draws received and sent bubbles, a day mark and the status note", () => {

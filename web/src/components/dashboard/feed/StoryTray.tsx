@@ -71,11 +71,7 @@ export function StoryTray({
         onClick={() => onOpen(item)}
         data-kind={kind}
         data-sponsored={sponsored ? "" : undefined}
-        aria-label={
-          sponsored
-            ? `${label}, ${t("Sponsored")}`
-            : `${label}${item.has_live ? ", live" : ""}${item.unseen ? ", new story" : ""}`
-        }
+        aria-label={sponsored ? `${label}, ${t("Sponsored")}` : undefined}
         className={BUTTON}
       >
         <StoryRing
@@ -92,6 +88,9 @@ export function StoryTray({
         >
           {sponsored ? t("Sponsored") : label}
         </span>
+        {item.unseen && !sponsored ? (
+          <span className="sr-only">{t("new story")}</span>
+        ) : null}
       </Pressable>
     );
   };

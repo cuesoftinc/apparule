@@ -1,0 +1,14 @@
+{
+  "type": "apparule.social.post_tag_requested",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0501",
+  "request_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  "produced_at": "2026-12-11T10:00:00Z",
+  "data": {
+    "post_id": "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
+    "images": [
+      "apparule/local/media/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/0.jpg"
+    ],
+    "caption": "Ankara mermaid dress"
+  }
+}

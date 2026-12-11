@@ -48,15 +48,11 @@ function tray(over: Partial<Parameters<typeof StoryTray>[0]> = {}) {
 describe("StoryTray (Figma Story Tray: Default, Loading, Empty; error hides)", () => {
   it("leads with the live ring, then Your Story, then the rest", () => {
     tray();
-    const labels = screen
-      .getAllByRole("button")
-      .map((b) => b.getAttribute("aria-label"));
-    expect(labels).toEqual([
-      "Maison Bisi, live, new story",
-      "Add to your story",
-      "Tunde",
-      "Amara Designs, new story",
-    ]);
+    const names = screen.getAllByRole("button");
+    expect(names[0]).toHaveAccessibleName(/^LIVE\s*Maison Bisi.*new story$/);
+    expect(names[1]).toHaveAccessibleName("Add to your story");
+    expect(names[2]).toHaveAccessibleName("Tunde");
+    expect(names[3]).toHaveAccessibleName(/^Amara Designs.*new story$/);
   });
 
   it("opens a ring and reports whether the own ring has a story", async () => {

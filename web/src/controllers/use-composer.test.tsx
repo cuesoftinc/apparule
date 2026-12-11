@@ -4,12 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 
 const uploadMedia = vi.fn();
+const tagSuggestions = vi.fn();
 const create = vi.fn();
 const askForReview = vi.fn();
 const push = vi.fn();
 vi.mock("@/models/repositories/posts-repo", () => ({
   postsRepo: {
     uploadMedia: (...a: unknown[]) => uploadMedia(...a),
+    tagSuggestions: (...a: unknown[]) => tagSuggestions(...a),
     create: (...a: unknown[]) => create(...a),
     askForReview: (...a: unknown[]) => askForReview(...a),
   },
@@ -45,6 +47,7 @@ async function ready(result: ReturnType<typeof setup>["result"]) {
 
 beforeEach(() => {
   uploadMedia.mockReset();
+  tagSuggestions.mockReset();
   create.mockReset();
   askForReview.mockReset();
   push.mockReset();
@@ -128,7 +131,7 @@ describe("useComposer", () => {
     const { result } = setup();
     expect(result.current.details.altText).toBe("Outfit by Amara");
     act(() => result.current.toggleTag("Adire"));
-    expect(result.current.details.styleTags).toEqual(["Adire"]);
+    expect(result.current.details.styleTags).toEqual(["adire"]);
     act(() => result.current.toggleTag("Adire"));
     expect(result.current.details.styleTags).toEqual([]);
   });
@@ -164,7 +167,7 @@ describe("useComposer", () => {
     create.mockResolvedValue({ id: "post-new" });
     const { result } = setup();
     await ready(result);
-    act(() => result.current.update({ price: "85,000", styleTags: ["Adire"] }));
+    act(() => result.current.update({ price: "85,000", styleTags: ["adire"] }));
     await act(() => result.current.publish());
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -324,5 +327,146 @@ describe("useComposer", () => {
       );
       expect(result.current.refused?.refusal?.review).toBe("failed");
     });
+  });
+});
+
+describe("useComposer tag suggestions", () => {
+  const suggestion = {
+    audience: "women",
+    tags: ["gown", "wedding"],
+    vocabulary: {
+      audience: ["women", "men", "unisex"],
+      garment: ["gown", "dress"],
+      occasion: ["wedding"],
+      fabric: ["lace"],
+    },
+  };
+
+  it("uploads the first photos, asks for tags and fills the audience and tags", async () => {
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/m/m1" });
+    tagSuggestions.mockResolvedValue(suggestion);
+    const { result } = setup();
+    act(() => result.current.addFiles([imageFile("look.jpg")]));
+    act(() => result.current.update({ caption: "Lace gown" }));
+    expect(result.current.suggestion.loading).toBe(true);
+    await waitFor(() => expect(result.current.details.audience).toBe("women"));
+    expect(tagSuggestions).toHaveBeenCalledWith(["m1"], "Lace gown");
+    expect(result.current.details.styleTags).toEqual(["gown", "wedding"]);
+    expect(result.current.suggestion.loading).toBe(false);
+    expect(result.current.suggestion.vocabulary.fabric).toEqual(["lace"]);
+    expect(result.current.photos[0]!.uploaded).toEqual({
+      id: "m1",
+      url: "/m/m1",
+    });
+  });
+
+  it("the poster removes a tag, adds one and changes the audience, and a later answer never overrides it", async () => {
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/m/m1" });
+    tagSuggestions.mockResolvedValue(suggestion);
+    const { result } = setup();
+    act(() => result.current.addFiles([imageFile("a.jpg")]));
+    await waitFor(() => expect(result.current.details.audience).toBe("women"));
+    act(() => result.current.toggleTag("wedding"));
+    act(() => result.current.toggleTag("Lace"));
+    act(() => result.current.setAudience("unisex"));
+    expect(result.current.details.styleTags).toEqual(["gown", "lace"]);
+    expect(result.current.details.audience).toBe("unisex");
+    // A new photo and a new first photo each ask again; the poster's own choices stand.
+    uploadMedia.mockResolvedValue({ id: "m2", url: "/m/m2" });
+    tagSuggestions.mockResolvedValue({
+      ...suggestion,
+      audience: "men",
+      tags: ["dress"],
+    });
+    act(() => result.current.addFiles([imageFile("b.jpg")]));
+    act(() => result.current.movePhoto(1, 0));
+    await waitFor(() => expect(tagSuggestions).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(result.current.suggestion.loading).toBe(false));
+    expect(result.current.details.audience).toBe("unisex");
+    expect(result.current.details.styleTags).toEqual(["gown", "lace"]);
+  });
+
+  it("Publish sends the audience first, then the tags, and reuses the picture sent early", async () => {
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/m/m1" });
+    tagSuggestions.mockResolvedValue(suggestion);
+    create.mockResolvedValue({ id: "post-new" });
+    const { result } = setup();
+    await ready(result);
+    await waitFor(() => expect(result.current.details.audience).toBe("women"));
+    await act(() => result.current.publish());
+    expect(create.mock.calls[0]![0].style_tags).toEqual([
+      "women",
+      "gown",
+      "wedding",
+    ]);
+    expect(uploadMedia).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0]![0].media[0]).toEqual(
+      expect.objectContaining({ media_id: "m1" }),
+    );
+  });
+
+  it("Publish pressed while a picture is still going up waits for it and never sends it twice", async () => {
+    let finish: (v: { id: string; url: string }) => void = () => undefined;
+    uploadMedia.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    tagSuggestions.mockResolvedValue(suggestion);
+    create.mockResolvedValue({ id: "post-new" });
+    const { result } = setup();
+    await ready(result);
+    let publishing!: Promise<unknown>;
+    act(() => {
+      publishing = result.current.publish();
+    });
+    await act(async () => finish({ id: "m1", url: "/m/m1" }));
+    await act(() => publishing);
+    expect(uploadMedia).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0]![0].media[0]).toEqual(
+      expect.objectContaining({ media_id: "m1" }),
+    );
+  });
+
+  it("a suggestion that fails leaves no audience and no tags, and Publish still works", async () => {
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/m/m1" });
+    tagSuggestions.mockRejectedValue(new ApiError("rate_limited", "slow", 429));
+    create.mockResolvedValue({ id: "post-new" });
+    const { result } = setup();
+    await ready(result);
+    await waitFor(() => expect(result.current.suggestion.loading).toBe(false));
+    expect(result.current.details.audience).toBeNull();
+    expect(result.current.details.styleTags).toEqual([]);
+    expect(result.current.failure).toBeNull();
+    await act(() => result.current.publish());
+    expect(create.mock.calls[0]![0].style_tags).toEqual([]);
+    expect(push).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("a picture the gate refuses early is met again at Publish, where the refusal shows", async () => {
+    uploadMedia.mockRejectedValue(
+      new ApiError("refused_unsure", "Not sure.", 422, { appeal_token: "t" }),
+    );
+    const { result } = setup();
+    await ready(result);
+    await waitFor(() => expect(result.current.suggestion.loading).toBe(false));
+    expect(tagSuggestions).not.toHaveBeenCalled();
+    expect(result.current.photos[0]!.refusal).toBeNull();
+    await act(() => result.current.publish());
+    expect(result.current.phase).toBe("refused");
+    expect(result.current.refused?.refusal?.message).toBe("Not sure.");
+  });
+
+  it("a saved draft that kept Women among its tags comes back as the audience", async () => {
+    window.localStorage.setItem(
+      "apparule.composer.draft.amara",
+      JSON.stringify({
+        caption: "Draft",
+        styleTags: ["Women", "Aso Oke"],
+        price: "",
+        quote: false,
+        turnaround: "7",
+        fabricNotes: "",
+      }),
+    );
+    const { result } = setup();
+    await waitFor(() => expect(result.current.details.audience).toBe("women"));
+    expect(result.current.details.styleTags).toEqual(["aso-oke"]);
   });
 });
