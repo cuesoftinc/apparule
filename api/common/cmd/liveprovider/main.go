@@ -80,20 +80,24 @@ func run() error {
 	case "cloudflare", "fake":
 		var be liveprovider.Backend = liveprovider.NewFake()
 		if os.Getenv("LIVE_PROVIDER") == "cloudflare" {
-			be = liveprovider.NewCloudflare(os.Getenv("CLOUDFLARE_ACCOUNT_ID"), os.Getenv("CLOUDFLARE_STREAM_TOKEN"), os.Getenv("CLOUDFLARE_CUSTOMER_CODE"))
+			cf := liveprovider.NewCloudflare(os.Getenv("CLOUDFLARE_ACCOUNT_ID"), os.Getenv("CLOUDFLARE_STREAM_TOKEN"), os.Getenv("CLOUDFLARE_CUSTOMER_CODE"))
+			cf.SignedPlayback = os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_ID") != "" && os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM") != ""
+			be = cf
 		}
-		gw := liveprovider.NewGateway(liveprovider.GatewayConfig{}, be, store, liveprovider.KafkaEmitter{Producer: producer})
+		secret := os.Getenv("CLOUDFLARE_WEBHOOK_SECRET")
+		gw := liveprovider.NewGateway(liveprovider.GatewayConfig{RecordingsOnly: secret != ""}, be, store, liveprovider.KafkaEmitter{Producer: producer})
 		handle = func(ctx context.Context, data json.RawMessage) error {
 			return gw.OnRequest(ctx, kafka.RequestID(ctx), data)
 		}
-		// With a webhook secret the service pushes encoder and recording state; without one the
-		// route refuses everything and the gateway polls each minute instead.
-		if secret := os.Getenv("CLOUDFLARE_WEBHOOK_SECRET"); secret != "" {
+		// With a webhook secret the service pushes the encoder's state and the poller only fetches
+		// recordings that were not ready at the end; without one the route refuses everything and
+		// the gateway polls the encoder as well.
+		if secret != "" {
 			mux.Handle("POST /webhook", liveprovider.WebhookHandler(gw, secret, nil))
 		} else {
 			mux.Handle("POST /webhook", liveprovider.WebhookOff())
-			gateways = append(gateways, gw)
 		}
+		gateways = append(gateways, gw)
 	case "mediamtx":
 		mtx := os.Getenv("MEDIAMTX_API")
 		if mtx == "" {
