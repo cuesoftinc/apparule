@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/presentation/blocked_accounts_screen.dart';
@@ -35,6 +36,19 @@ void main() {
     final kente = tester.getTopLeft(find.text('@kente.house')).dy;
     expect(kente, lessThan(noor));
     expect(find.widgetWithText(Button, 'Unblock'), findsNWidgets(2));
+  });
+
+  testWidgets('a row sits on the 20 margin and Unblock is a 44 target', (
+    tester,
+  ) async {
+    await safety.block('noor');
+    await pump(tester);
+
+    final avatar = tester.getRect(find.byType(Avatar).first);
+    expect(avatar.left, 20);
+    final unblock = tester.getRect(find.widgetWithText(Button, 'Unblock'));
+    expect(393 - unblock.right, 20);
+    expect(unblock.height, greaterThanOrEqualTo(44));
   });
 
   testWidgets('Unblock unblocks the account and drops its row', (tester) async {

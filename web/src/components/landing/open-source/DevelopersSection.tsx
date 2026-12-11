@@ -45,7 +45,7 @@ export function DevelopersSection() {
   const stars = useGithubStars();
   const copy = DEVELOPERS;
   return (
-    <Section id="developers" labelledBy="developers-heading">
+    <Section id="developers" screen labelledBy="developers-heading">
       <SectionHeader
         eyebrow={copy.eyebrow}
         title={keepDash(copy.title)}
@@ -76,7 +76,7 @@ export function DevelopersSection() {
               data-topic-text=""
               className="mt-4 min-w-0 min-[744px]:max-[1180px]:col-[2/8] min-[744px]:max-[1180px]:mt-0"
             >
-              <h3 className={ty("item")}>{topic.title}</h3>
+              <h3 className={ty("heading")}>{topic.title}</h3>
               <p className={clsx(ty("body"), MEASURE.body, "mt-2")}>
                 {keepDash(topic.body)}
               </p>

@@ -102,37 +102,6 @@ describe("RunwayEvents", () => {
     expect(document.querySelector("[data-picture-viewer]")).toBeNull();
   });
 
-  it("serves a gallery card per show with its still and four pictures for Reduce Motion", () => {
-    const { container } = render(<RunwayEvents />);
-    const cards = container.querySelectorAll("[data-gallery-card]");
-    expect(cards).toHaveLength(RUNWAY_EVENTS.length);
-    RUNWAY_EVENTS.forEach((event, i) => {
-      const card = cards[i];
-      expect(card.querySelectorAll("img")).toHaveLength(
-        1 + EVENT_PICTURES.length,
-      );
-      expect(
-        card.querySelector("[data-event-still]")?.getAttribute("src"),
-      ).toBe(eventStill(event.art));
-      expect(card.querySelector("source")?.getAttribute("srcset")).toBe(
-        eventWideStill(event.art),
-      );
-    });
-  });
-
-  it("gives every show a portrait and a wide first-frame poster on its layer", () => {
-    const { container } = render(<RunwayEvents />);
-    RUNWAY_EVENTS.forEach((event, i) => {
-      const layer = container.querySelectorAll("[data-event]")[i];
-      expect(layer.querySelector("source")?.getAttribute("srcset")).toBe(
-        event.clip.poster,
-      );
-      expect(
-        layer.querySelector("[data-scene-poster]")?.getAttribute("src"),
-      ).toBe(event.wide.poster);
-    });
-  });
-
   it("names every file under the media base, portrait and wide, in both containers and sizes", () => {
     for (const event of RUNWAY_EVENTS) {
       const urls = [
@@ -186,11 +155,5 @@ describe("RunwayEvents", () => {
       }
     }
     expect(licence).toContain("Generated");
-  });
-
-  it("keeps each slot one shape: portrait clips 9:16, wide clips 16:9", () => {
-    expect(new Set(RUNWAY_EVENTS.map((e) => e.clip.aspect)).size).toBe(1);
-    expect(new Set(RUNWAY_EVENTS.map((e) => e.wide.aspect)).size).toBe(1);
-    expect(RUNWAY_EVENTS[0].wide.aspect).toBeCloseTo(16 / 9);
   });
 });

@@ -54,6 +54,39 @@ func (db *DB) AsAccount(ctx context.Context, accountID string, fn func(pgx.Tx) e
 	})
 }
 
+// Pipelined runs the statements queue adds as one round trip and one transaction, after setting the row-level-security
+// context with setup (a statement and its argument, as AsAccount and AsSystem set it); read takes each answer in the order queued.
+// A request that needs several reads pays one trip to the database instead of one for each statement and three for the transaction.
+func (db *DB) pipelined(ctx context.Context, setup string, arg any, queue func(*pgx.Batch), read func(pgx.BatchResults) error) error {
+	b := &pgx.Batch{}
+	if arg == nil {
+		b.Queue(setup)
+	} else {
+		b.Queue(setup, arg)
+	}
+	queue(b)
+	br := db.Pool.SendBatch(ctx, b)
+	if _, err := br.Exec(); err != nil {
+		_ = br.Close()
+		return err
+	}
+	err := read(br)
+	if cerr := br.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// AsAccountPipelined is AsAccount for a read that is queued whole and answered in one round trip.
+func (db *DB) AsAccountPipelined(ctx context.Context, accountID string, queue func(*pgx.Batch), read func(pgx.BatchResults) error) error {
+	return db.pipelined(ctx, `SELECT set_config('app.account_id', $1, true)`, accountID, queue, read)
+}
+
+// AsSystemPipelined is AsSystem for a read that is queued whole and answered in one round trip.
+func (db *DB) AsSystemPipelined(ctx context.Context, queue func(*pgx.Batch), read func(pgx.BatchResults) error) error {
+	return db.pipelined(ctx, `SELECT set_config('app.bypass_rls', 'on', true)`, nil, queue, read)
+}
+
 // AsAnonymous runs fn for a reader who is not signed in: no account and no
 // bypass, so row-level security hides every private row, and the transaction
 // is read-only. Only the public social tables are readable through it.

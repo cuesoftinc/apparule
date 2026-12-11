@@ -46,6 +46,7 @@ Future<bool?> _chooseTemplate(BuildContext context, WidgetRef ref) {
   return Sheet.show<bool>(
     context,
     title: context.l10n.manualTemplateTitle,
+    bodyPadding: EdgeInsets.zero,
     child: Builder(
       builder: (sheetContext) {
         final l10n = sheetContext.l10n;

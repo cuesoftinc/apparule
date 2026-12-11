@@ -74,6 +74,7 @@ class AuthRepositoryApi implements AuthRepository {
     this._webAuthenticate = _defaultWebAuthenticate,
     this._integrity = const NoAppIntegrity(),
     this._nativeApple = const NoNativeAppleSignIn(),
+    this._beforeSignOut,
     Random? random,
   }) : _random = random ?? Random.secure();
 
@@ -107,6 +108,7 @@ class AuthRepositoryApi implements AuthRepository {
   final WebAuthenticate _webAuthenticate;
   final AppIntegrity _integrity;
   final NativeAppleSignIn _nativeApple;
+  final Future<void> Function()? _beforeSignOut;
   final Random _random;
   final Map<String, String> _emailBindings = {};
   final StreamController<AuthSession?> _changes =
@@ -364,6 +366,13 @@ class AuthRepositoryApi implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    try {
+      // While the session still speaks for the account (this phone's push
+      // token goes first).
+      await _beforeSignOut?.call();
+    } on Object {
+      // Sign-out never waits on it.
+    }
     try {
       await _dio.post<void>(_logoutPath);
     } on DioException {

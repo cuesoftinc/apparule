@@ -90,14 +90,14 @@ void main() {
     expect(find.text('Your post is under review'), findsNothing);
   });
 
-  testWidgets('the avatar is a 72 px Story Ring with the add badge', (
+  testWidgets('the avatar is an 86 px Story Ring with the add badge', (
     tester,
   ) async {
     await pump(tester);
 
     final ring = tester.widget<StoryRing>(find.byType(StoryRing));
     expect(ring.kind, StoryRingKind.ownAdd);
-    expect(ring.size, StoryRingSize.l);
+    expect(ring.size, StoryRingSize.xl);
   });
 
   testWidgets('the plus and the more control ride the header; more lists '

@@ -53,7 +53,9 @@ const view = () =>
     </ToastProvider>,
   );
 
-beforeEach(() => useMyShares.mockReset().mockReturnValue(data()));
+beforeEach(() => {
+  useMyShares.mockReset().mockReturnValue(data());
+});
 
 describe("Measurement Sharing", () => {
   it("shows the skeleton, then says no designer can see anything", () => {

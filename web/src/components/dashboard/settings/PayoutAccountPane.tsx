@@ -11,7 +11,7 @@ import { activeLocale } from "@/i18n/active";
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, CreditCard } from "lucide-react";
+import { CircleAlert, Check, CreditCard } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
 import {
@@ -213,9 +213,9 @@ export function PayoutAccountPane() {
         <div
           role="status"
           data-testid="payouts-unavailable"
-          className="flex items-start gap-3 border-b border-border px-4 py-3 text-body-lg text-text"
+          className="flex items-start gap-3 border-b border-border px-page py-3 text-body-lg text-text"
         >
-          <AlertCircle
+          <CircleAlert
             size={20}
             aria-hidden
             className="mt-0.5 shrink-0 text-text-2"
@@ -251,7 +251,7 @@ export function PayoutAccountPane() {
       ) : (
         <form
           className={clsx(
-            "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            "flex flex-1 flex-col gap-3 px-page pb-8 pt-2 md:pt-6",
             PANE_FORM,
           )}
           onSubmit={(e) => {
@@ -321,7 +321,7 @@ export function PayoutAccountPane() {
                   data-testid="resolution-error"
                   className="flex items-start gap-3 border-b border-border py-3 text-body-lg text-text"
                 >
-                  <AlertCircle
+                  <CircleAlert
                     size={20}
                     aria-hidden
                     className="mt-0.5 shrink-0 text-error"

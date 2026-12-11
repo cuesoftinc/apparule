@@ -110,6 +110,11 @@ abstract class PostRepository {
     String? snapshotSessionId,
   });
 
+  /// F3-2: deletes the viewer's own post (`DELETE /posts/{id}`); it leaves
+  /// the feed, explore and every profile grid. Throws a no-access
+  /// error on someone else's post and a not-found error when it is gone.
+  Future<void> deletePost(String id);
+
   /// Ask our team to look at a photo the gate was unsure about
   /// (`POST /media/appeals`); [appealToken] is the refusal's own. Sent
   /// once: asking again for the same photo is not an error. Throws when

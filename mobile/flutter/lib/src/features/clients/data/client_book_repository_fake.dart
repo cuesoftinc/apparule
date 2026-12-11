@@ -280,8 +280,15 @@ class ClientBookRepositoryFake implements ClientBookRepository {
   }
 
   @override
-  Future<void> addManualSession(String id, Map<String, double> valuesCm) async {
-    _find(id).sessions.add(_session(valuesCm, 0));
+  Future<void> addManualSession(
+    String id,
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  }) async {
+    _find(id).sessions.add(
+      _session(valuesCm, 0, height: heightCm, weight: weightKg),
+    );
   }
 
   @override

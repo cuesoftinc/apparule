@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -105,7 +105,7 @@ class _ParcelFormState extends State<_ParcelForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppLayoutTokens.blockGap,
       children: <Widget>[
         Text(
           l10n.parcelIntro,
@@ -262,7 +262,7 @@ class _CustomsFormState extends State<_CustomsForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppLayoutTokens.blockGap,
       children: <Widget>[
         Text(
           l10n.customsIntro,

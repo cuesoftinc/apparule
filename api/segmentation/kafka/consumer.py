@@ -125,17 +125,22 @@ class Consumer:
         store: ObjectStore,
         on_failure: FailureHandler | None = None,
         background: bool = True,
+        group_id: str | None = None,
+        max_poll_interval_ms: int | None = None,
     ):
         self.group = group
         self._dispatcher = Dispatcher(handlers, contract, store, on_failure)
         self._topics = sorted({TOPIC_FOR[event] for event in handlers})
+        # A pool whose handler outlasts the default poll interval (5 minutes) says so, or the broker drops it mid-handler.
+        poll = {"max_poll_interval_ms": max_poll_interval_ms} if max_poll_interval_ms else {}
         self._consumer = AIOKafkaConsumer(
             *self._topics,
-            group_id=settings.kafka_group,
+            group_id=group_id or settings.kafka_group,
             enable_auto_commit=False,
             auto_offset_reset="earliest",
             session_timeout_ms=SESSION_TIMEOUT_MS,
             value_deserializer=_decode,
+            **poll,
             **connection_kwargs(settings),
         )
         self._background = background
@@ -217,6 +222,13 @@ class Consumer:
                             if rest:
                                 self._consumer.seek(later, rest[0].offset)  # fetched, not handled: the next drain reads them again
                         return False
+
+    async def drain_unless_busy(self, budget: float) -> bool:
+        """drain, except that a drain already running here (a long handler) is left to finish: this one answers True at once, since what
+        is waiting is in hand."""
+        if self._lock.locked():
+            return True
+        return await self.drain(budget)
 
     async def _drain_batch(self, tp: TopicPartition, records: list, deadline: float) -> bool:
         """Handles one partition's fetched records in order, committing after each of this pool's events (at-least-once) and once

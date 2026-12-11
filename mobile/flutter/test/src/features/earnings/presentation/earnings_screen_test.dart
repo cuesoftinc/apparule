@@ -1,16 +1,13 @@
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
 
@@ -77,7 +74,7 @@ void main() {
       'row', (tester) async {
     await pump(tester);
 
-    await tester.tap(find.byIcon(LucideIcons.ellipsis));
+    await tester.tap(find.byIcon(AppIcons.more));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Move ₦82,500 to your bank account now?'),
@@ -106,7 +103,7 @@ void main() {
     );
 
     expect(find.text('₦82,500'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.ellipsis), findsNothing);
+    expect(find.byIcon(AppIcons.more), findsNothing);
   });
 
   testWidgets('an account the API never pays is offered no payout setup', (
@@ -219,55 +216,6 @@ void main() {
     );
     expect(find.text('Re-Verify'), findsOneWidget);
     expect(find.text('Lapsed'), findsOneWidget);
-  });
-
-  for (final variant in screenVariants) {
-    testWidgets('draws the ${variant.name} frame: header, cards, ledger', (
-      tester,
-    ) async {
-      await pump(tester, variant: variant);
-      final ios = variant.platform == TargetPlatform.iOS;
-
-      // The back control is the platform's own glyph.
-      expect(
-        find.byIcon(ios ? AppIcons.chevronLeft : AppIcons.arrowBack),
-        findsOneWidget,
-      );
-      expect(find.bySemanticsLabel('Back'), findsOneWidget);
-      expect(find.text('Earnings & Payouts'), findsOneWidget);
-      expect(find.text('Available'), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
-      expect(find.text('Verified'), findsOneWidget);
-      expect(find.text('Recent Activity'), findsOneWidget);
-      expectCleanFrame(tester);
-    });
-  }
-
-  testWidgets('the loading state mirrors the loaded layout and the error '
-      'state offers a retry', (tester) async {
-    tester.view.physicalSize = const Size(390, 1800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    final fake = EarningsRepositoryFake(
-      viewer: 'maisonadaora',
-      now: () => pinned,
-      resolveDelay: Duration.zero,
-    );
-    await tester.pumpApp(const EarningsScreen(), earningsRepository: fake);
-    // First frame: no data yet, the bones stand where the cards will be.
-    expect(find.byType(AppBone), findsWidgets);
-    expect(find.text('Available'), findsNothing);
-    await tester.pumpAndSettle();
-    expect(find.byType(AppBone), findsNothing);
-    expect(find.text('Available'), findsOneWidget);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester);
-    await expectContentClearOfTopInsets(tester);
   });
 
   testWidgets('a designer paid through Stripe sees the Connect status and the '

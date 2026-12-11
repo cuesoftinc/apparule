@@ -1,7 +1,7 @@
 // GENERATED CODE — do not modify by hand.
 //
-// Source: design/tokens/apparule.tokens.json (space), read from the
-// Figma file A Foundations frames.
+// Source: design/tokens/apparule.tokens.json (space), the one token
+// source for Flutter and web (web: web/src/design/language.generated.css).
 // Regenerate from mobile/flutter/ with: dart tool/gen_tokens.dart
 /// Spacing scale — the Figma space/N variables, named by pixel value.
 abstract final class AppSpaceTokens {
@@ -18,4 +18,9 @@ abstract final class AppSpaceTokens {
   static const double s28 = 28;
   static const double s32 = 32;
   static const double s40 = 40;
+  static const double s48 = 48;
+  static const double s56 = 56;
+  static const double s64 = 64;
+  static const double s80 = 80;
+  static const double s96 = 96;
 }

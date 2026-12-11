@@ -12,8 +12,8 @@ import {
   Search,
   ShoppingBag,
   User,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { Button } from "./Button";
 import { N_ } from "@/i18n/marker";
 
@@ -31,7 +31,7 @@ export type EmptyStateContext =
 const CONTEXT: Record<
   EmptyStateContext,
   {
-    icon: LucideIcon;
+    icon: IconComponent;
     line: string;
     /** Absent: the context draws no button unless the screen passes one. */
     cta?: string;
@@ -97,7 +97,7 @@ export interface EmptyStateProps {
   /** camera-permission carries a quiet secondary CTA (98:1274). */
   onSecondaryCta?: () => void;
   /** Icon override (defaults to the context's glyph). */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   /** Button weight override (Figma Feed empty uses the tonal button). */
   tonal?: boolean;
   className?: string;

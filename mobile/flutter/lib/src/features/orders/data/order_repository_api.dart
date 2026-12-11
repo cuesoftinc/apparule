@@ -3,6 +3,7 @@ import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -27,7 +28,9 @@ class OrderRepositoryApi implements OrderRepository {
     Future<bool> Function(Uri url)? openCheckout,
     this._payTimeout = const Duration(minutes: 10),
     this._payInterval = const Duration(seconds: 3),
-  }) : _openCheckout = openCheckout ?? _openExternal;
+    MediaUploader? uploader,
+  }) : _openCheckout = openCheckout ?? _openExternal,
+       _uploader = uploader ?? MediaUploader(_dio);
 
   static const String _mePath = '/api/v1/me';
   static const String _requestsPath = '/api/v1/requests';
@@ -37,6 +40,7 @@ class OrderRepositoryApi implements OrderRepository {
   final Future<bool> Function(Uri url) _openCheckout;
   final Duration _payTimeout;
   final Duration _payInterval;
+  final MediaUploader _uploader;
   String? _viewerId;
 
   Future<String> _viewer() async {
@@ -148,16 +152,53 @@ class OrderRepositoryApi implements OrderRepository {
     return _message(response.data!, viewer);
   }
 
+  @override
+  Future<ThreadMessage> sendPhotos(
+    String orderId,
+    List<String> paths, {
+    String body = '',
+  }) async {
+    final viewer = await _viewer();
+    final ids = await _uploader.uploadAll(<UploadSource>[
+      for (final path in paths) UploadSource(path),
+    ], ticketPath: '$_requestsPath/$orderId/attachments/tickets');
+    final caption = body.trim();
+    final response = await _dio.post<Map<String, dynamic>>(
+      '$_requestsPath/$orderId/messages',
+      data: <String, Object?>{
+        'media_ids': ids,
+        if (caption.isNotEmpty) 'body': caption,
+      },
+    );
+    return _message(response.data!, viewer);
+  }
+
   static ThreadMessage _message(Map<String, dynamic> json, String viewer) =>
       ThreadMessage(
         id: json['id'] as String,
         orderId: json['request_id'] as String,
         authorId: json['author_id'] as String,
-        body: json['body'] as String,
-        imageUrl: json['image_url'] as String?,
+        body: json['body'] as String? ?? '',
+        imageUrls: _photos(json),
         createdAt: DateTime.parse(json['created_at'] as String),
         own: json['author_id'] == viewer,
       );
+
+  /// The message's photos in order: the attachment list, else the single
+  /// `image_url` the API keeps beside it.
+  static List<String> _photos(Map<String, dynamic> json) {
+    final attachments = json['attachments'];
+    final urls = <String>[
+      if (attachments is List<dynamic>)
+        for (final a in attachments)
+          if (a is Map<String, dynamic> && a['url'] is String)
+            a['url'] as String,
+    ];
+    if (urls.isEmpty && json['image_url'] is String) {
+      urls.add(json['image_url'] as String);
+    }
+    return urls;
+  }
 
   @override
   Future<Order> submitRequest({
@@ -173,6 +214,7 @@ class OrderRepositoryApi implements OrderRepository {
     DateTime? targetDate,
     String? fabricId,
     String? colourId,
+    String? idempotencyKey,
   }) async {
     if (sessionId == null) {
       throw const OrderException(
@@ -182,13 +224,11 @@ class OrderRepositoryApi implements OrderRepository {
     }
     final viewer = await _viewer();
     try {
+      final key = idempotencyKey ?? DateTime.now().microsecondsSinceEpoch;
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/v1/posts/${post.id}/requests',
         options: Options(
-          headers: <String, Object?>{
-            'Idempotency-Key':
-                'req-${post.id}-${DateTime.now().microsecondsSinceEpoch}',
-          },
+          headers: <String, Object?>{'Idempotency-Key': 'req-${post.id}-$key'},
         ),
         data: <String, Object?>{
           'session_id': sessionId,
@@ -319,7 +359,7 @@ class OrderRepositoryApi implements OrderRepository {
     String? detail,
   }) => _act(id, 'dispute', <String, Object?>{
     'reason': reason.wireName,
-    'detail': detail,
+    'detail': ?detail,
   });
 
   @override
@@ -465,6 +505,9 @@ class OrderRepositoryApi implements OrderRepository {
           'state': address.state,
           'postal_code': address.postalCode,
           'country': address.country,
+          'email': address.email,
+          'company': address.company,
+          'tax_id': address.taxId,
         },
       );
       return shippingAddressFromJson(
@@ -559,6 +602,9 @@ ShippingAddress shippingAddressFromJson(Map<String, dynamic> raw) =>
       state: raw['state'] as String? ?? '',
       postalCode: raw['postal_code'] as String? ?? '',
       country: raw['country'] as String? ?? '',
+      email: raw['email'] as String?,
+      company: raw['company'] as String?,
+      taxId: raw['tax_id'] as String?,
     );
 
 ShippingRate _rate(Map<String, dynamic> raw) => ShippingRate(
@@ -594,6 +640,10 @@ OrderShipping? shippingFromJson(Object? raw) {
     dutiesNote: raw['duties_note'] as String? ?? '',
     carrier: raw['carrier'] as String?,
     trackingNumber: raw['tracking_number'] as String?,
+    trackingUrl: raw['tracking_url'] as String?,
+    labelUrl: raw['label_url'] as String?,
+    labelFormat: raw['label_format'] as String?,
+    invoiceUrl: raw['invoice_url'] as String?,
     status: ShipmentStatus.fromWireName(raw['status'] as String? ?? 'quoted'),
     parcel: parcel is Map<String, dynamic>
         ? ShippingParcel(
@@ -713,6 +763,7 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
             shippingCents: (payment['shipping_cents'] as num?)?.toInt() ?? 0,
             insuranceCents: (payment['insurance_cents'] as num?)?.toInt() ?? 0,
             refundedCents: (payment['refunded_cents'] as num?)?.toInt() ?? 0,
+            chargeback: PaymentChargeback.fromWireName(payment['chargeback']),
           ),
     shipping: shippingFromJson(json['shipping']),
     autoReleaseAt: switch (json['auto_release_at']) {

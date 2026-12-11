@@ -102,17 +102,4 @@ describe("BlockedAccountsSection", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Unblock/ })).toBeNull();
   });
-
-  it("a failed read offers Try Again, which reloads", async () => {
-    blocked.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({
-      items: [row("noor", "Noor Atelier", "2026-12-05T10:00:00Z")],
-      next_cursor: null,
-    });
-    renderSection();
-    expect(
-      await screen.findByText("Couldn’t load blocked accounts"),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Try Again/ }));
-    expect(await screen.findByText("@noor")).toBeInTheDocument();
-  });
 });

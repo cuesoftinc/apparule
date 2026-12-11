@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/components/icons";
 import { expect } from "vitest";
 
 // A glyph is its svg shapes; two svgs with the same shapes draw the same icon.
@@ -15,7 +15,7 @@ const shapes = (svg: Element) =>
     )
     .join("|");
 
-export function glyphShapes(Icon: LucideIcon): string {
+export function glyphShapes(Icon: IconComponent): string {
   const { container, unmount } = render(<Icon />);
   const svg = container.querySelector("svg");
   const out = svg ? shapes(svg) : "";
@@ -24,7 +24,7 @@ export function glyphShapes(Icon: LucideIcon): string {
 }
 
 /** Fails unless some svg under `root` draws `Icon`. */
-export function expectGlyph(root: ParentNode, Icon: LucideIcon) {
+export function expectGlyph(root: ParentNode, Icon: IconComponent) {
   const want = glyphShapes(Icon);
   expect(want).not.toBe("");
   const found = Array.from(root.querySelectorAll("svg")).some(
@@ -34,7 +34,7 @@ export function expectGlyph(root: ParentNode, Icon: LucideIcon) {
 }
 
 /** Fails if an svg under `root` draws `Icon`. */
-export function expectNoGlyph(root: ParentNode, Icon: LucideIcon) {
+export function expectNoGlyph(root: ParentNode, Icon: IconComponent) {
   const want = glyphShapes(Icon);
   const found = Array.from(root.querySelectorAll("svg")).some(
     (svg) => shapes(svg) === want,

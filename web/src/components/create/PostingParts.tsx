@@ -5,7 +5,7 @@
 // refusal body with its review and replace buttons.
 import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
 import { useT } from "@/i18n/I18nProvider";

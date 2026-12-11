@@ -1,0 +1,322 @@
+"use client";
+
+// Staff money outcomes: every payment, payout or refund the money services
+// could not settle alone, with its order, amount and age, and a resolve step
+// that records what was done. Loading, empty, error and no-access states take
+// the table's place. Staff only.
+import { useState } from "react";
+import { Shield } from "@/components/icons";
+import { useRouter } from "next/navigation";
+import { useMoneyOutcomes } from "@/controllers/use-money-outcomes";
+import { ApiError } from "@/lib/api";
+import type { StaffMoneyOutcome } from "@/models";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Sheet } from "@/components/ui/Sheet";
+import { Bone } from "@/components/ui/Skeleton";
+import { formatAgoPhrase, formatMoney } from "@/lib/format";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
+import { StatePanel } from "@/components/dashboard/safety/StatePanel";
+import { useToasts } from "@/components/dashboard/toast-context";
+import { useT } from "@/i18n/I18nProvider";
+import { N_, tNow } from "@/i18n/marker";
+
+const NOTE_MAX = 500;
+
+const KINDS: Record<string, string> = {
+  mismatch: N_("Payment mismatch"),
+  charge_rejected: N_("Charge rejected"),
+  payout_failed: N_("Payout failed"),
+  refund_failed: N_("Refund failed"),
+  ad_charge_rejected: N_("Ad charge rejected"),
+  ad_refund_failed: N_("Ad refund failed"),
+};
+
+const ATTENTION: Record<string, string> = {
+  refund_needed: N_("Refund owed"),
+  not_applied: N_("Not applied"),
+};
+
+function ResolveSheet({
+  outcome,
+  onClose,
+  onResolve,
+}: {
+  outcome: StaffMoneyOutcome | null;
+  onClose: () => void;
+  onResolve: (o: StaffMoneyOutcome, note: string) => Promise<void>;
+}) {
+  const t = useT();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const valid = note.trim().length > 0 && note.length <= NOTE_MAX;
+  return (
+    <Sheet
+      open={outcome !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t("Resolve Money Outcome")}
+      centered
+      size="narrow"
+    >
+      {outcome ? (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!valid || busy) return;
+            setBusy(true);
+            onResolve(outcome, note.trim()).finally(() => setBusy(false));
+          }}
+        >
+          <p className="text-body text-text-2">
+            {outcome.order_number
+              ? t("Order {orderNumber}", { orderNumber: outcome.order_number })
+              : t("Ad campaign")}
+            {" · "}
+            {t(KINDS[outcome.kind] ?? outcome.kind)}
+          </p>
+          <Input
+            kind="textarea"
+            aria-label={t("Resolution note")}
+            placeholder={t("What did you settle with the provider?")}
+            maxLength={NOTE_MAX}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <footer className="flex gap-2">
+            <Button
+              kind="secondary"
+              type="button"
+              className="flex-1"
+              onClick={onClose}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button
+              kind="primary"
+              type="submit"
+              className="flex-1"
+              disabled={!valid}
+              loading={busy}
+            >
+              {t("Resolve")}
+            </Button>
+          </footer>
+        </form>
+      ) : null}
+    </Sheet>
+  );
+}
+
+function MoneySkeleton() {
+  const t = useT();
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label={t("Loading")}
+      data-testid="money-skeleton"
+      className="flex flex-col px-page md:px-0"
+    >
+      {[0, 1, 2].map((i) => (
+        <div
+          key={i}
+          className="flex items-center gap-4 border-b border-border py-4"
+        >
+          <div className="flex flex-1 flex-col gap-2">
+            <Bone className="h-4 w-40 rounded-pill" />
+            <Bone className="h-3 w-56 rounded-pill" />
+          </div>
+          <Bone className="h-4 w-20 rounded-pill" />
+          <Bone className="h-11 w-24 rounded-pill" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MoneyRow({
+  outcome,
+  onResolve,
+}: {
+  outcome: StaffMoneyOutcome;
+  onResolve: () => void;
+}) {
+  const t = useT();
+  const flag = outcome.attention ? ATTENTION[outcome.attention] : undefined;
+  return (
+    <tr
+      data-testid="money-row"
+      className="border-b border-border align-top last:border-b-0"
+    >
+      <td className="py-4 pe-4">
+        <span className="block text-body font-semibold text-text">
+          {t(KINDS[outcome.kind] ?? outcome.kind)}
+        </span>
+        {flag ? (
+          <span className="mt-1 inline-flex h-6 items-center rounded-pill bg-warn/15 px-2 text-micro font-semibold text-text">
+            {t(flag)}
+          </span>
+        ) : null}
+        {outcome.reason ? (
+          <span className="block text-caption text-text-2">
+            {outcome.reason}
+          </span>
+        ) : null}
+      </td>
+      <td className="py-4 pe-4 text-body text-text">
+        {outcome.order_number ?? t("Ad campaign")}
+      </td>
+      <td className="tnum py-4 pe-4 text-body text-text">
+        {outcome.amount_cents !== null && outcome.currency
+          ? formatMoney(outcome.amount_cents, outcome.currency)
+          : "—"}
+      </td>
+      <td className="py-4 pe-4 text-caption text-text-2">
+        {formatAgoPhrase(outcome.created_at)}
+      </td>
+      <td className="py-4 text-end">
+        <Button kind="secondary" onClick={onResolve}>
+          {t("Resolve")}
+        </Button>
+      </td>
+    </tr>
+  );
+}
+
+export function MoneyOutcomesView() {
+  const t = useT();
+  const { outcomes, loading, error, forbidden, reload, resolve, drop } =
+    useMoneyOutcomes();
+  const { showToast } = useToasts();
+  const router = useRouter();
+  const [resolving, setResolving] = useState<StaffMoneyOutcome | null>(null);
+
+  const onResolve = async (outcome: StaffMoneyOutcome, note: string) => {
+    try {
+      await resolve(outcome.id, note);
+      setResolving(null);
+      showToast({
+        kind: "success",
+        message: tNow("Money outcome resolved."),
+      });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "already_resolved") {
+        drop(outcome.id);
+        setResolving(null);
+        showToast({
+          kind: "error",
+          message: tNow("Someone already resolved this one."),
+        });
+        return;
+      }
+      showToast({
+        kind: "error",
+        message: tNow("Couldn’t resolve — try again."),
+      });
+    }
+  };
+
+  const state = forbidden ? (
+    <StatePanel
+      kind="denied"
+      icon={Shield}
+      title={t("Money outcomes are for Apparule staff")}
+      body={t("Sign in with a staff account to resolve money outcomes.")}
+    />
+  ) : error ? (
+    <StatePanel
+      kind="error"
+      title={t("Couldn’t load the money outcomes")}
+      body={t("Check your connection and try again.")}
+      actionLabel={t("Try Again")}
+      onAction={() => void reload()}
+    />
+  ) : !loading && outcomes.length === 0 ? (
+    <StatePanel
+      kind="empty"
+      title={t("Nothing needs a person")}
+      body={t("Money outcomes staff must settle show up here.")}
+    />
+  ) : null;
+
+  return (
+    <AppPage>
+      <PageHeader
+        title={t("Money Outcomes")}
+        back={{
+          label: N_("Back"),
+          onBack: () => router.push("/dashboard/admin/moderation"),
+        }}
+      />
+      {state && !loading ? (
+        <PageState>{state}</PageState>
+      ) : (
+        <PageBody>
+          {loading ? (
+            <MoneySkeleton />
+          ) : (
+            <div className="overflow-x-auto px-page md:px-0">
+              <table
+                aria-label={t("Money outcomes")}
+                className="w-full min-w-[34rem] border-collapse text-start"
+              >
+                <thead>
+                  <tr className="border-b border-border text-caption text-text-2">
+                    <th
+                      scope="col"
+                      className="py-2 pe-4 text-start font-normal"
+                    >
+                      {t("Kind")}
+                    </th>
+                    <th
+                      scope="col"
+                      className="py-2 pe-4 text-start font-normal"
+                    >
+                      {t("Order")}
+                    </th>
+                    <th
+                      scope="col"
+                      className="py-2 pe-4 text-start font-normal"
+                    >
+                      {t("Amount")}
+                    </th>
+                    <th
+                      scope="col"
+                      className="py-2 pe-4 text-start font-normal"
+                    >
+                      {t("Age")}
+                    </th>
+                    <th scope="col" className="py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {outcomes.map((outcome) => (
+                    <MoneyRow
+                      key={outcome.id}
+                      outcome={outcome}
+                      onResolve={() => setResolving(outcome)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </PageBody>
+      )}
+      <ResolveSheet
+        key={resolving?.id ?? "none"}
+        outcome={resolving}
+        onClose={() => setResolving(null)}
+        onResolve={onResolve}
+      />
+    </AppPage>
+  );
+}

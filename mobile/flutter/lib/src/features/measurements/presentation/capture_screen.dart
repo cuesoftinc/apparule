@@ -7,6 +7,7 @@ import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
@@ -47,6 +48,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_exception.
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/height_suspect_note.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
@@ -57,7 +59,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// C6 — measurement capture (mobile-implementation.md §10; pages.md C6;
@@ -848,9 +849,9 @@ class _HeightSheet extends StatelessWidget {
         : 0.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         below,
       ),
       child: Column(
@@ -938,9 +939,9 @@ class _HeightStep extends StatelessWidget {
         ),
         lead: Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s4,
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s16,
           ),
           child: Column(
@@ -980,9 +981,9 @@ class _HeightStep extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: _HeightEntry(viewModel: viewModel),
@@ -990,7 +991,7 @@ class _HeightStep extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
+            horizontal: AppLayoutTokens.pageMargin,
             vertical: AppSpaceTokens.s4,
           ),
           child: Button(
@@ -1254,10 +1255,18 @@ class _UnavailableStep extends StatelessWidget {
     message: state.problemMessage,
     photo: state.frontPhoto?.bytes,
     onRetry: () => unawaited(viewModel.retrySubmit()),
+    onOpenPrivacy: () => unawaited(_openPrivacy(context)),
     onEnterManually: () => _enterManually(context, viewModel),
     onBack: onBack,
     clientName: clientName,
   );
+
+  /// The Privacy switch that turned capture off; back from it the same
+  /// photos go again, and the API answers whether the switch is on now.
+  Future<void> _openPrivacy(BuildContext context) async {
+    await const PrivacySettingsRoute().push<void>(context);
+    await viewModel.retrySubmit();
+  }
 }
 
 /// Results step — Figma `Measurements`: the Women and Men and in and cm
@@ -1342,6 +1351,7 @@ class _ResultsStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
+          HeightSuspectNote(session: session),
           WeightAccuracyNote(session: session),
           Text(
             l10n.captureResultsPrivacyNote,
@@ -1377,7 +1387,7 @@ class _DevScenarioAction extends ConsumerWidget {
     final l10n = context.l10n;
 
     return AppIconButton(
-      icon: LucideIcons.flaskConical,
+      icon: AppIcons.flask,
       size: AppIconButtonSize.s,
       plain: true,
       semanticLabel: l10n.captureDevScenarioLabel,
@@ -1451,7 +1461,7 @@ class _DevScenarioList extends ConsumerWidget {
                               ? fake?.frontSampleId
                               : fake?.sideSampleId))
                         Icon(
-                          LucideIcons.check,
+                          AppIcons.check,
                           size: 16,
                           color: colors.accentStart,
                         ),

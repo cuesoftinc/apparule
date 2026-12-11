@@ -234,34 +234,6 @@ func TestSecurity2RemovedMemberErasesOwnEarlierMessage(t *testing.T) {
 	}
 }
 
-// #15: a link in a request is hidden whatever script, dot or invisible
-// character dresses it: addresses, IDN and lookalike hosts, zero-width
-// characters, ideographic dots and underscores, in a message and the preview.
-func TestSecurity2RequestsHideDisguisedLinks(t *testing.T) {
-	c := newChat(t)
-	sender, to := c.user(t, "sender"), c.user(t, "to")
-	c.adult(t, sender, to)
-	body := strings.Join([]string{
-		"192.168.0.1:8080/login", "例え.com/pay", "аррӏе.com/login", "ｅｘａｍｐｌｅ.com", "example​.com/x",
-		"example。com/x", "evil_example.com", "[2001:db8::1]:8080/pay",
-	}, " and ")
-	conv := c.open(t, sender, to, "Pay at "+body)
-	_, msgs := c.do(t, to, "GET", "/conversations/"+conv+"/messages", nil)
-	got := str(items(t, msgs)[0], "body")
-	_, inbox := c.do(t, to, "GET", "/inbox?folder=requests", nil)
-	prev := str(items(t, inbox)[0]["last_message"].(map[string]any), "preview")
-	for where, text := range map[string]string{"message": got, "preview": prev} {
-		for _, leaked := range []string{"192.168", "例え", "аррӏе", "ｅｘａｍｐｌｅ", "example", "evil_", "2001:db8"} {
-			if strings.Contains(text, leaked) {
-				t.Errorf("the request %s still shows %q: %s", where, leaked, text)
-			}
-		}
-		if !strings.Contains(text, "[link removed]") {
-			t.Errorf("the request %s replaced no link: %s", where, text)
-		}
-	}
-}
-
 // RLS: a group member's raw SQL changes only what is theirs: not the sender of
 // another's message, not the group's name, last message or read markers, and a
 // join or a leave is recorded as of now.

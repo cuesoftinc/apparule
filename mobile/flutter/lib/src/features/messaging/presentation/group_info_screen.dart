@@ -3,11 +3,13 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
+import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -24,7 +26,6 @@ import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Group Info on medium and expanded windows: the Figma `Group Info` frames.
@@ -94,7 +95,7 @@ class GroupInfoScreen extends ConsumerWidget {
                   child: SingleChildScrollView(
                     child: StateMessage(
                       kind: StateMessageKind.error,
-                      icon: LucideIcons.circleAlert,
+                      icon: AppIcons.alertCircle,
                       title: l10n.groupErrorTitle,
                       body: l10n.messagesErrorBody,
                       actionLabel: l10n.messagesErrorAction,
@@ -105,8 +106,9 @@ class GroupInfoScreen extends ConsumerWidget {
                 _ => ListView(
                   physics: const NeverScrollableScrollPhysics(),
                   children: <Widget>[
-                    for (var i = 0; i < 8; i++)
-                      const SkeletonRow(kind: SkeletonRowKind.conversation),
+                    const _InfoHeadBones(),
+                    for (var i = 0; i < 6; i++)
+                      const SkeletonRow(kind: SkeletonRowKind.person),
                   ],
                 ),
               },
@@ -116,6 +118,27 @@ class GroupInfoScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The loaded head as bones: the stacked avatars, the name and the meta line.
+class _InfoHeadBones extends StatelessWidget {
+  const _InfoHeadBones();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(
+      top: AppLayoutTokens.itemGap,
+      bottom: AppLayoutTokens.sectionGap,
+    ),
+    child: Column(
+      spacing: AppLayoutTokens.itemGap,
+      children: <Widget>[
+        AppBone(width: 98, height: 97, circle: true),
+        AppBone(width: 160, height: 14),
+        AppBone(width: 220, height: 10),
+      ],
+    ),
+  );
 }
 
 class _Body extends ConsumerStatefulWidget {
@@ -222,11 +245,15 @@ class _BodyState extends ConsumerState<_Body> {
     final info = widget.info;
     final head = <Widget>[
       Padding(
-        padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+        padding: const EdgeInsets.only(top: AppLayoutTokens.itemGap),
         child: Center(child: _AvatarStack(info: info)),
       ),
       Padding(
-        padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+        padding: const EdgeInsets.only(
+          top: AppLayoutTokens.itemGap,
+          left: AppLayoutTokens.pageMargin,
+          right: AppLayoutTokens.pageMargin,
+        ),
         child: Text(
           info.title,
           textAlign: TextAlign.center,
@@ -235,10 +262,10 @@ class _BodyState extends ConsumerState<_Body> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
+          AppLayoutTokens.pageMargin,
           AppSpaceTokens.s4,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s16,
+          AppLayoutTokens.pageMargin,
+          AppLayoutTokens.sectionGap,
         ),
         child: Text(
           l10n.groupInfoMeta(info.memberCount, info.createdBy),
@@ -248,7 +275,6 @@ class _BodyState extends ConsumerState<_Body> {
       ),
     ];
     final addPeople = MenuItem(
-      dense: true,
       icon: AppIcons.plus,
       label: l10n.groupAddPeople,
       onPressed: () async {
@@ -260,24 +286,15 @@ class _BodyState extends ConsumerState<_Body> {
         if (added ?? false) _refresh();
       },
     );
-    final mute = _MuteRow(
-      label: l10n.groupMute,
+    final mute = AppFlatRow.toggle(
+      icon: AppIcons.bell,
+      title: l10n.groupMute,
       value: _muted,
       onChanged: (value) => unawaited(_mute(value)),
     );
     final members = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s8,
-        ),
-        child: Text(
-          l10n.groupMembers,
-          style: type.bodyStrong.copyWith(color: colors.textPrimary),
-        ),
-      ),
+      const SizedBox(height: AppLayoutTokens.blockGap),
+      AppSectionHead(l10n.groupMembers),
       for (final member in info.members)
         _MemberLine(
           key: ValueKey<String>(member.username),
@@ -291,14 +308,13 @@ class _BodyState extends ConsumerState<_Body> {
         ),
     ];
     final exits = <Widget>[
+      const SizedBox(height: AppLayoutTokens.blockGap),
       MenuItem(
-        dense: true,
         icon: AppIcons.close,
         label: l10n.groupLeave,
         onPressed: () => unawaited(_leave()),
       ),
       MenuItem(
-        dense: true,
         icon: AppIcons.flag,
         label: l10n.groupReport,
         kind: MenuItemKind.destructive,
@@ -310,22 +326,14 @@ class _BodyState extends ConsumerState<_Body> {
         ),
       ),
     ];
-    const padding = EdgeInsets.only(bottom: AppSpaceTokens.s32);
+    const padding = EdgeInsets.only(bottom: AppLayoutTokens.sectionGap);
     if (context.windowClass.isCompact) {
       return ListView(
         padding: padding,
         children: <Widget>[
           ...head,
           addPeople,
-          // The Figma Mute Row is a fixed 296 wide, so the switch sits near
-          // the label rather than at the edge.
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 296),
-              child: mute,
-            ),
-          ),
+          mute,
           ...members,
           ...exits,
         ],
@@ -348,7 +356,7 @@ class _BodyState extends ConsumerState<_Body> {
             ...head,
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s24,
+              spacing: AppLayoutTokens.sectionGap,
               children: <Widget>[
                 Expanded(
                   child: Column(
@@ -419,48 +427,6 @@ class _AvatarStack extends StatelessWidget {
   }
 }
 
-class _MuteRow extends StatelessWidget {
-  const _MuteRow({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
-          vertical: AppSpaceTokens.s4,
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(AppIcons.bell, size: 20, color: colors.textPrimary),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: type.body.copyWith(color: colors.textPrimary),
-              ),
-            ),
-            AppSwitch(value: value, onChanged: onChanged, semanticLabel: label),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _MemberLine extends StatelessWidget {
   const _MemberLine({
     required this.member,
@@ -485,8 +451,8 @@ class _MemberLine extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 60),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
-          start: AppSpaceTokens.s16,
-          end: AppSpaceTokens.s8,
+          start: AppLayoutTokens.pageMargin,
+          end: AppSpaceTokens.s4,
           top: AppSpaceTokens.s8,
           bottom: AppSpaceTokens.s8,
         ),
@@ -496,7 +462,7 @@ class _MemberLine extends StatelessWidget {
               name: member.displayName,
               image: seedMediaImageOrNull(member.avatarAsset),
             ),
-            const SizedBox(width: AppSpaceTokens.s12),
+            const SizedBox(width: AppLayoutTokens.itemGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

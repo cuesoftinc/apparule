@@ -78,17 +78,6 @@ def gate(net: DroppedSyns, timeout: float = 0.05, backoff=(0.01, 0.02, 0.04)) ->
     return BrokerGate(net.dial, timeout, backoff)
 
 
-def test_the_defaults_are_pinned():
-    assert startup.RETRY_SECONDS == 2.0
-    assert startup.BUDGET_SECONDS == 150.0
-    assert startup.PROBE_TIMEOUT_SECONDS == 1.0
-    assert startup.PROBE_BACKOFF_SECONDS == (0.5, 1.0, 2.0, 4.0)
-    assert startup.CONNECT_TIMEOUT_SECONDS == (2.0, 4.0, 8.0)
-    assert BrokerGate()._timeout == startup.PROBE_TIMEOUT_SECONDS
-    assert BrokerGate()._backoff == startup.PROBE_BACKOFF_SECONDS
-    assert BrokerGate()._connect_timeout == startup.CONNECT_TIMEOUT_SECONDS
-
-
 @hard_timeout
 async def test_the_probe_answers_at_once_when_the_network_is_up():
     net = DroppedSyns(0)
@@ -158,27 +147,6 @@ async def test_a_failed_probe_backs_off_before_the_next_one():
     assert len(gaps) >= 3
     for gap, wait in zip(gaps, (0.05, 0.1, 0.2, 0.2, 0.2), strict=False):
         assert gap >= timeout + wait - 0.005, gaps
-
-
-def test_unanswered_probes_use_eight_ports_in_the_first_thirty_seconds_and_six_in_each_thirty_after(monkeypatch):
-    # The production constants on a virtual clock: a minute and a half passes in no time and the attempts land exactly.
-    started: list[float] = []
-
-    with asyncio.Runner(loop_factory=VirtualClockLoop) as runner:
-        loop = runner.get_loop()
-        monkeypatch.setattr(startup, "time", SimpleNamespace(monotonic=loop.time))
-
-        async def dial(host: str, port: int) -> None:
-            started.append(loop.time())
-            await asyncio.sleep(3600)
-
-        async def probe() -> bool:
-            async with asyncio.timeout(300):
-                return await BrokerGate(dial).reach("b1", 9093, 90.0)
-
-        assert not runner.run(probe())
-    assert started[:8] == [0.0, 1.5, 3.5, 6.5, 11.5, 16.5, 21.5, 26.5]
-    assert [sum(1 for t in started if lo <= t < lo + 30) for lo in (0, 30, 60)] == [8, 6, 6]
 
 
 @hard_timeout

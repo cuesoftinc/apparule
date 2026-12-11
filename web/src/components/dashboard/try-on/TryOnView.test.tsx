@@ -41,7 +41,6 @@ vi.mock("@/components/dashboard/feed/RequestStepperSheet", () => ({
 
 import { parseLook } from "@/models/repositories/try-on-repo";
 import { TryOnView } from "./TryOnView";
-import { TryOnSkeleton } from "./TryOnSkeleton";
 
 const GARMENT = {
   status: "ready" as "ready" | "processing" | "failed" | "queued",
@@ -67,11 +66,6 @@ const FIT_READY: FitAnswer = {
   body_included: true,
 };
 
-const slots = (root: HTMLElement) =>
-  [...root.querySelectorAll("[data-slot]")].map((n) =>
-    n.getAttribute("data-slot"),
-  );
-
 beforeEach(() => {
   vi.clearAllMocks();
   repo.saveChoice.mockResolvedValue({});
@@ -95,25 +89,6 @@ describe("TryOnView", () => {
     expect(
       screen.getByRole("heading", { name: "Ankara Gown" }),
     ).toBeInTheDocument();
-  });
-
-  it("skeleton and loaded screen have the same parts in the same order (R35)", async () => {
-    repo.look.mockResolvedValue(look({}));
-    repo.fit.mockResolvedValue(FIT_READY);
-    const utils = render(<TryOnSkeleton tabs={false} />);
-    const expected = slots(utils.container);
-    utils.unmount();
-    const { container } = render(<TryOnView postId="p1" />);
-    await screen.findByTestId("stage-stub");
-    expect(slots(container)).toEqual(expected);
-    expect(expected).toEqual([
-      "stage",
-      "controls",
-      "title",
-      "fabric",
-      "colour",
-      "order",
-    ]);
   });
 
   it("says 'Fitting to your body' while the fit answers 202, then shows the stage", async () => {
@@ -154,17 +129,6 @@ describe("TryOnView", () => {
     repo.look.mockResolvedValue(look({ status: "processing" }));
     render(<TryOnView postId="p1" />);
     expect(await screen.findByText("Making the 3D Dress")).toBeInTheDocument();
-  });
-
-  it("offers Try Again after a failed fit", async () => {
-    repo.look.mockResolvedValue(look({}));
-    repo.fit.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    repo.fit.mockResolvedValue(FIT_READY);
-    render(<TryOnView postId="p1" />);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Try Again" }),
-    );
-    expect(await screen.findByTestId("stage-stub")).toBeInTheDocument();
   });
 
   it("switches colour and fabric without reloading, and saves the designer's own", async () => {

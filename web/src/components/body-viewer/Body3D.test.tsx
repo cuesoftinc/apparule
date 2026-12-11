@@ -1,5 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 
 const body = vi.hoisted(() => vi.fn());
 const setBodyLook = vi.hoisted(() => vi.fn());
@@ -28,18 +34,13 @@ const LOOK = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  body.mockReset();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("Body3D", () => {
-  it("shows a skeleton of the stage and its four chips while it loads", () => {
-    body.mockReturnValue(new Promise(() => undefined));
-    render(<Body3D />);
-    expect(screen.getByTestId("body3d-loading")).toBeInTheDocument();
-    expect(
-      document.querySelectorAll('[data-testid="body3d-loading"] [data-kind]'),
-    ).toHaveLength(5);
-  });
-
   it("hands the fitted glb to the viewer with the drive props", async () => {
     body.mockResolvedValue({
       status: "ready",
@@ -151,5 +152,40 @@ describe("Body3D", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Locs" }));
     expect(await screen.findByText(/could not be saved/)).toBeInTheDocument();
     expect(screen.getByTestId("viewer")).toBeInTheDocument();
+  });
+
+  it("says it is building the body, asks again with a growing pause and swaps the body in when it is ready", async () => {
+    vi.useFakeTimers();
+    const building = {
+      status: "building",
+      key: "k",
+      session_id: "s",
+      measured_at: "2026-12-01T00:00:00Z",
+      sex: "women",
+      look: LOOK,
+    };
+    body.mockResolvedValueOnce(building).mockResolvedValueOnce(building);
+    body.mockResolvedValue({
+      ...building,
+      status: "ready",
+      model_url: "https://signed/body.glb",
+    });
+    render(<Body3D />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("Building your 3D body")).toBeInTheDocument();
+    expect(body).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(body).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(body).toHaveBeenCalledTimes(3);
+    expect(screen.getByTestId("viewer")).toBeInTheDocument();
+  });
+
+  it("a failed build offers Retry, which reads again", async () => {
+    body.mockResolvedValueOnce({ status: "failed", reason: "unavailable" });
+    body.mockResolvedValueOnce({ status: "no_measurements" });
+    render(<Body3D />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByTestId("body3d-empty")).toBeInTheDocument();
   });
 });

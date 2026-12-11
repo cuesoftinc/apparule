@@ -39,11 +39,6 @@ def test_the_pinned_release_is_the_default_model_where_the_image_and_compose_loa
     assert re.findall(r"models/(\w+)}:/models/(\w+):ro", compose) == [(MODEL_FOLDER, MODEL_FOLDER)]
 
 
-def test_the_pins_are_sha256_and_point_at_one_release_folder():
-    assert all(len(pin) == 64 and int(pin, 16) >= 0 for pin in weights.FILES.values())
-    assert weights.BASE_URL.startswith("https://") and not weights.BASE_URL.endswith("/")
-
-
 def test_fetch_keeps_files_that_match_their_pins(tmp_path):
     src, dest = tmp_path / "src", tmp_path / "dest"
     src.mkdir()

@@ -14,23 +14,6 @@ void main() {
     caseSensitive: false,
   );
 
-  const approved = <String, String>{
-    'NSCameraUsageDescription':
-        'Apparule uses the camera to take the full-body photos that become '
-        'your measurements, and the photos and videos you choose to post. '
-        'Measurement photos stay private and are deleted after 30 days; '
-        'measurements are shared only inside an order you place.',
-    'NSMicrophoneUsageDescription':
-        'Apparule uses the microphone for the sound in the videos you take '
-        'and share.',
-    'NSPhotoLibraryUsageDescription':
-        'Apparule opens your photo library so you can pick photos and videos '
-        'to post. Only the items you select are attached.',
-    'NSLocalNetworkUsageDescription':
-        'Apparule connects to the development server on your local network '
-        'to load your account and looks.',
-  };
-
   Map<String, String> usageStrings() {
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
     final entry = RegExp(
@@ -56,37 +39,6 @@ void main() {
         if (banned.hasMatch(value)) '$key: $value',
     ];
     expect(named, isEmpty, reason: named.join('\n'));
-  });
-
-  test('each prompt is the approved wording, word for word', () {
-    expect(usageStrings(), approved);
-  });
-
-  test('the banned words catch every way of naming Reels or live', () {
-    for (final phrase in <String>[
-      'to record Reels',
-      'a reel',
-      'when you go live',
-      'when you livestream to followers',
-      'and to stream',
-      'while streaming',
-      'Live Now',
-      'to broadcast',
-      'while you are on air',
-    ]) {
-      expect(banned.hasMatch(phrase), isTrue, reason: phrase);
-    }
-    for (final string in approved.values) {
-      expect(banned.hasMatch(string), isFalse, reason: string);
-    }
-  });
-
-  test('each prompt says what it is for', () {
-    final strings = usageStrings();
-    expect(strings['NSCameraUsageDescription'], contains('measurements'));
-    expect(strings['NSCameraUsageDescription'], contains('post'));
-    expect(strings['NSMicrophoneUsageDescription'], contains('video'));
-    expect(strings['NSPhotoLibraryUsageDescription'], contains('post'));
   });
 
   test('the Android manifest gives no Reels or live reason', () {

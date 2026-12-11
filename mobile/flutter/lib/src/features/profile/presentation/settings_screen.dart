@@ -3,14 +3,15 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -91,7 +92,7 @@ class SettingsScreen extends ConsumerWidget {
       );
     }
 
-    final page = AppHeaderPage(
+    final page = AppScreen(
       surface: true,
       heading: l10n.settingsTitle,
       backLabel: l10n.settingsBack,
@@ -182,9 +183,9 @@ class _SettingsBody extends ConsumerWidget {
         if (profile.deletionPending)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
             ),
             child: AppBanner(
@@ -228,7 +229,7 @@ class _SettingsBody extends ConsumerWidget {
             const NotificationSettingsRoute(),
           ),
         ),
-        AppSectionHead(l10n.settingsAppSection),
+        AppSectionHead(l10n.settingsAppSection, spaced: true),
         AppFlatRow(
           icon: AppIcons.eye,
           title: l10n.settingsAppearanceRow,
@@ -240,6 +241,18 @@ class _SettingsBody extends ConsumerWidget {
           open: shown == SettingsPage.appearance,
           onPressed: () =>
               open(SettingsPage.appearance, const AppearanceRoute()),
+        ),
+        AppFlatRow(
+          icon: AppIcons.user,
+          title: l10n.settingsBodyRow,
+          detail: l10n.settingsBodyMeta,
+          value: switch (profile.bodyChoice) {
+            BodyChoice.women => l10n.bodyChoiceWomen,
+            BodyChoice.men => l10n.bodyChoiceMen,
+            BodyChoice.neutral => l10n.bodyChoiceNeutral,
+          },
+          open: shown == SettingsPage.body,
+          onPressed: () => open(SettingsPage.body, const BodySettingsRoute()),
         ),
         AppFlatRow.trailing(
           icon: AppIcons.ruler,
@@ -258,7 +271,7 @@ class _SettingsBody extends ConsumerWidget {
           open: shown == SettingsPage.help,
           onPressed: () => open(SettingsPage.help, const HelpSupportRoute()),
         ),
-        AppSectionHead(l10n.settingsCreatorSection),
+        AppSectionHead(l10n.settingsCreatorSection, spaced: true),
         if (!designer)
           AppFlatRow(
             icon: AppIcons.sparkles,
@@ -323,6 +336,15 @@ class _SettingsBody extends ConsumerWidget {
                 ? context.l10n.adsSettingsRowBuy
                 : context.l10n.adsSettingsRowStore,
             onPressed: () => const AdsManagerRoute().push<void>(context),
+          ),
+        if ((ref.watch(signedInViewerProvider).value?.isStaff ?? false) &&
+            ref.capabilityOn(Capability.pressBuyers))
+          AppFlatRow(
+            icon: AppIcons.shieldCheck,
+            title: l10n.staffVerificationsTitle,
+            detail: l10n.staffVerificationsMeta,
+            onPressed: () =>
+                unawaited(const StaffVerificationsRoute().push<void>(context)),
           ),
         AppFlatRow(
           icon: AppIcons.users,

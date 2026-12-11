@@ -258,7 +258,10 @@ test.describe("desktop 1440", () => {
     await expect(page.getByTestId("chat-intro")).toContainText("Say hello");
     await page.getByRole("textbox", { name: "Message" }).fill("Hello Emeka");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Hello Emeka")).toBeVisible();
+    // the sent text sits in the thread and, once the inbox refreshes, in its row too
+    await expect(
+      page.getByTestId("message").getByText("Hello Emeka"),
+    ).toBeVisible();
     await expect(inboxRow(page, /Emeka Eze/)).toBeVisible();
   });
 

@@ -7,7 +7,8 @@ import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { type ThemePreference, useTheme } from "@/design/ThemeProvider";
-import { ENDONYMS, LOCALES, type Locale } from "@/i18n/config";
+import { ENDONYMS, LOCALES, negotiate, type Locale } from "@/i18n/config";
+import { accountRepo } from "@/models/repositories/account-repo";
 import { useI18n } from "@/i18n/I18nProvider";
 import { PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
@@ -75,6 +76,13 @@ function ChoiceRow({
 export function AppearancePane() {
   const { preference, setPreference } = useTheme();
   const { t, picked, setLocale } = useI18n();
+  // The pick is kept in this browser and saved on the account, so what the server writes is in the same language.
+  const chooseLanguage = (code: Locale | null) => {
+    setLocale(code);
+    void accountRepo
+      .setLanguage(code ?? negotiate(navigator.languages))
+      .catch(() => undefined);
+  };
   const router = useRouter();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -98,7 +106,7 @@ export function AppearancePane() {
       <div
         role="radiogroup"
         aria-label={t("webThemeSection")}
-        className="flex flex-col px-4 pt-4"
+        className="flex flex-col px-page pt-4"
       >
         {OPTIONS.map((option, index) => (
           <ChoiceRow
@@ -126,7 +134,7 @@ export function AppearancePane() {
         role="radiogroup"
         aria-label={t("webLanguageSection")}
         data-testid="language-group"
-        className="flex flex-col px-4 pt-6"
+        className="flex flex-col px-page pt-6"
       >
         <h3 className="px-3 pb-1 text-caption font-semibold text-text-2">
           {t("webLanguageSection")}
@@ -134,14 +142,14 @@ export function AppearancePane() {
         <ChoiceRow
           checked={picked === null}
           title={t("webLanguageDevice")}
-          onSelect={() => setLocale(null)}
+          onSelect={() => chooseLanguage(null)}
         />
         {LOCALES.map((code: Locale) => (
           <ChoiceRow
             key={code}
             checked={picked === code}
             title={ENDONYMS[code]}
-            onSelect={() => setLocale(code)}
+            onSelect={() => chooseLanguage(code)}
           />
         ))}
       </div>

@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -9,7 +10,6 @@ import 'package:apparule/src/core/ui/date_divider.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Message Bubble` Side axis (278:2027).
@@ -207,7 +207,7 @@ class MessageBubble extends StatelessWidget {
         : _SwipeToReply(sent: sent, onReply: onReply!, child: row);
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
+        horizontal: AppLayoutTokens.pageMargin,
         vertical: AppSpaceTokens.s2,
       ),
       child: Column(
@@ -240,14 +240,14 @@ class MessageBubble extends StatelessWidget {
               onPressed: onRetry,
               radius: BorderRadius.circular(context.appRadii.sm),
               semanticLabel: retryLabel ?? context.l10n.screenRetry,
-              builder: (context, state) => Padding(
-                padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
+              builder: (context, state) => ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: AppSpaceTokens.s4,
                   children: <Widget>[
                     Icon(
-                      LucideIcons.circleAlert,
+                      AppIcons.alertCircle,
                       size: 12,
                       color: colors.stateDanger,
                     ),

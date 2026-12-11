@@ -1,6 +1,6 @@
 // Theme provider — tri-state contract (ratified 2026-07-20): preference
-// light | dark | system persisted at apparule.theme (key absent = light,
-// the design default; "system" stored explicitly); data-theme always
+// light | dark | system persisted at apparule.theme (key absent = system,
+// so the OS theme drives a first visit; "system" stored explicitly); data-theme always
 // carries the RESOLVED theme; system tracks prefers-color-scheme live via
 // a matchMedia listener.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -66,14 +66,25 @@ describe("ThemeProvider", () => {
     expect(themeInitScript).toContain("setAttribute");
   });
 
-  it("defaults to light (the design default) when no key is stored", () => {
+  it("follows the OS (light) when no key is stored", () => {
     render(
       <ThemeProvider>
         <Probe />
       </ThemeProvider>,
     );
-    expect(screen.getByTestId("pref")).toHaveTextContent("light");
+    expect(screen.getByTestId("pref")).toHaveTextContent("system");
     expect(screen.getByTestId("resolved")).toHaveTextContent("light");
+  });
+
+  it("follows the OS (dark) when no key is stored", () => {
+    systemMatches = true;
+    render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("pref")).toHaveTextContent("system");
+    expect(screen.getByTestId("resolved")).toHaveTextContent("dark");
   });
 
   it("stored system resolves via the OS preference (both directions)", () => {
@@ -132,7 +143,7 @@ describe("ThemeProvider", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "dark" }));
     await userEvent.click(screen.getByRole("button", { name: "system" }));
-    // "system" is stored like any preference (key absent = design default).
+    // "system" is stored like any preference.
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
     // data-theme stays populated with the RESOLVED theme (light OS here).
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");

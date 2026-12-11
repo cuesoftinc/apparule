@@ -4,7 +4,7 @@
 // buttons on the right edge (wheel and arrow keys move too).
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface ReelNavigationProps {

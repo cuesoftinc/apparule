@@ -5,7 +5,7 @@
 // aging / stale) · state default / selected.
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
-import { FileDown, Trash2 } from "lucide-react";
+import { FileDown, Trash2 } from "@/components/icons";
 import type { MeasurementSession } from "@/models";
 import { freshnessOf } from "@/models";
 import { formatCm } from "@/lib/format";

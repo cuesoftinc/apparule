@@ -37,9 +37,25 @@
   "@signInContinueWithApple": {
     "description": "Welcome screen: Apple provider button, on iOS and Android."
   },
-  "signInContinueWithEmail": "Continue with Email",
-  "@signInContinueWithEmail": {
-    "description": "Welcome screen: opens the emailed-code request."
+  "signInIdentifierLabel": "Email or phone number",
+  "@signInIdentifierLabel": {
+    "description": "Welcome screen: the one sign-in field, which takes an email or a phone number."
+  },
+  "signInContinue": "Continue",
+  "@signInContinue": {
+    "description": "Welcome screen: the one Continue button; it sends the emailed or texted code for what was typed."
+  },
+  "signInErrorIdentifier": "Enter an email or a phone number.",
+  "@signInErrorIdentifier": {
+    "description": "Welcome screen: nothing typed, or something that is neither an email nor a phone number."
+  },
+  "signInEmailLabel": "Email address",
+  "@signInEmailLabel": {
+    "description": "Welcome screen: the sign-in field label where texted codes are off, so the field takes an email only."
+  },
+  "signInOr": "or",
+  "@signInOr": {
+    "description": "Welcome screen: the divider between the provider buttons and the email or phone field."
   },
   "signInUnavailable": "Sign-in is not available right now.",
   "@signInUnavailable": {
@@ -73,13 +89,6 @@
   "@signInLegalPrivacy": {
     "description": "Legal footer link text → https://privacy.cuesoft.io/apparule/."
   },
-  "emailRequestEyebrow": "Step 1 of 2",
-  "emailRequestHeading": "What’s Your Email?",
-  "emailRequestSubtitle": "We will send you a 6-digit code. No password needed.",
-  "emailRequestLabel": "Email Address",
-  "emailRequestHint": "you@example.com",
-  "emailRequestHelper": "We will email you a 6-digit code.",
-  "emailRequestSend": "Send Code",
   "emailCodeEyebrow": "Step 2 of 2",
   "emailCodeHeading": "Enter Your Code",
   "emailCodeSubtitle": "We sent a 6-digit code to {email}.",
@@ -504,6 +513,12 @@
   "@capturePausedBody": {
     "description": "Shown only when the API's own pause sentence (which names when it ends) is missing."
   },
+  "capturePhotoProcessingOffTitle": "Photo processing is off",
+  "capturePhotoProcessingOffBody": "Measuring by camera needs “Process My Photos to Estimate Measurements” in Privacy settings. Turn it on to measure by camera, or enter the measurements by hand.",
+  "@capturePhotoProcessingOffBody": {
+    "description": "Shown when the API answers 409 ai_processing_off to a camera capture; the action opens the Privacy switch."
+  },
+  "capturePhotoProcessingOffAction": "Open Privacy Settings",
   "vaultUnsavedCapture": "1 unsaved capture",
   "@vaultUnsavedCapture": {
     "description": "C7 chip for the capture kept on the phone because its photos were never measured (flows/vault.md §1); opens the capture, which sends them again."
@@ -619,6 +634,14 @@
   "measureLessAccurate": "Less accurate without weight",
   "@measureLessAccurate": {
     "description": "R38: shown on a scan result that was measured without a weight."
+  },
+  "measureHeightSuspect": "Double-check your height. These results don’t look right for the height you entered.",
+  "@measureHeightSuspect": {
+    "description": "F2-4: the hint on a result whose size does not fit the typed height (capture-qc.md section 3)."
+  },
+  "measureAccuracyDisclaimer": "Measurements are estimates, and decisions about making a garment are yours.",
+  "@measureAccuracyDisclaimer": {
+    "description": "PRD-6: the one accuracy line wherever measurements render (vault, capture results, order snapshot)."
   },
   "measureTabTitle": "Measure",
   "@measureTabTitle": {
@@ -772,6 +795,11 @@
   },
   "postOptionsTitle": "Post Options",
   "postOptionsCopyLink": "Copy Link",
+  "postDeleteAction": "Delete Post",
+  "postDeleteTitle": "Delete Post?",
+  "postDeleteBody": "It leaves your profile and every feed, and it cannot be recovered.",
+  "postDeleteDone": "Post deleted",
+  "postDeleteFailed": "Post not deleted. Try again.",
   "postOptionsReport": "Report Post",
   "reportReasonMisleadingAd": "Misleading ad",
   "discoverSearchHint": "Search designers, looks and events",
@@ -1197,6 +1225,40 @@
   "disputeReasonNotAsDescribed": "Not as described",
   "disputeReasonSizeWrong": "Size doesn’t fit",
   "disputeReasonOther": "Something else",
+  "disputeReasonOverdue": "Refund requested, order overdue",
+  "refundAvailableTitle": "Refund available",
+  "refundAvailableLine": "This order is more than 14 days past its due date. You can ask for your payment back, or keep waiting for {name}.",
+  "@refundAvailableLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refundOpenTitle": "Refund open",
+  "refundOpenLine": "This order is more than 14 days past its due date, so {customer} can ask for a refund. Ship it, or message them.",
+  "@refundOpenLine": {
+    "placeholders": {
+      "customer": {
+        "type": "String"
+      }
+    }
+  },
+  "requestRefundButton": "Request Refund",
+  "requestRefundTitle": "Request Refund?",
+  "requestRefundBody": "Support will review it and your payment stays held until they decide. {designer} is told.",
+  "@requestRefundBody": {
+    "placeholders": {
+      "designer": {
+        "type": "String"
+      }
+    }
+  },
+  "pausedBannerTitle": "Your posts are paused",
+  "pausedBannerLine": "Three orders were refunded for not starting within 90 days, so new requests are on hold. Support will review your profile.",
+  "timelineDueDateReached": "Due Date Reached",
+  "timelineOneWeekOverdue": "One Week Overdue",
+  "timelineRefundOpened": "Refund Opened",
   "declineTitle": "Decline This Request",
   "declineReasonLabel": "Reason",
   "declineNoteLabel": "Add a Note (Optional)",
@@ -1493,6 +1555,24 @@
     "description": "X-10 tier-1 explainer, pages.md B7 verbatim."
   },
   "editProfileSave": "Save Changes",
+  "editProfileChangePhoto": "Change Photo",
+  "editProfilePhotoSheetTitle": "Profile Photo",
+  "editProfilePhotoLibrary": "Choose from Library",
+  "editProfilePhotoCamera": "Take Photo",
+  "editProfilePhotoRemove": "Remove Photo",
+  "editProfilePhotoUploading": "Uploading photo…",
+  "editProfilePhotoUploadFailed": "Couldn’t upload your photo. Try again.",
+  "editProfilePhotoUnavailable": "Photo uploads are unavailable right now. Try again later.",
+  "editProfilePhotoUpdated": "Profile photo updated",
+  "editProfilePhotoRemoved": "Profile photo removed",
+  "editProfilePhotoRemoveFailed": "Couldn’t remove your photo. Try again.",
+  "editProfileCropTitle": "Move and Scale",
+  "editProfileCropChoose": "Choose",
+  "editProfileCropHint": "Drag to move and pinch to zoom.",
+  "editProfileCropLoadFailed": "Couldn’t open this photo. Choose another.",
+  "editProfileCropArea": "Photo crop area",
+  "editProfileCropZoomIn": "Zoom in",
+  "editProfileCropZoomOut": "Zoom out",
   "settingsEditProfileRow": "Edit Profile",
   "settingsEditProfileRowMeta": "Name, bio and photo",
   "settingsAppSection": "App",
@@ -1575,6 +1655,8 @@
   "privacyAiSection": "AI Processing",
   "privacyAiToggle": "Process My Photos to Estimate Measurements",
   "privacyAiHelper": "Required for camera capture. Manual entry stays available if you turn this off.",
+  "privacyTrainingToggle": "Help Improve Measurements",
+  "privacyTrainingHelper": "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
   "privacyRetentionSection": "Photo Retention",
   "privacyRetentionBody": "Capture photos are deleted automatically 30 days after a session is saved. Your measurements are kept until you delete them.",
   "@privacyRetentionBody": {
@@ -1596,6 +1678,22 @@
   },
   "privacyConsentTos": "Terms of service",
   "privacyConsentPrivacy": "Privacy policy",
+  "privacyConsentTrainingGranted": "Help Improve Measurements — granted {date}",
+  "@privacyConsentTrainingGranted": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "privacyConsentTrainingWithdrawn": "Help Improve Measurements — withdrawn {date}",
+  "@privacyConsentTrainingWithdrawn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "accountDataYourData": "Your Data",
   "accountDataDownload": "Download My Data",
   "accountDataExportQueued": "Export requested — we’ll email a link within 24 hours.",
@@ -1886,6 +1984,10 @@
     "description": "Design-silent: shown under the stage when the live 3D viewer fails; the rendered views stay."
   },
   "yourBodyViewerRetry": "Retry",
+  "yourBodyBuilding": "Building your 3D body",
+  "@yourBodyBuilding": {
+    "description": "Shown on the 3D body stage while the server fits the body to the measurements."
+  },
   "tryOnTitle": "Try On",
   "@tryOnTitle": {
     "description": "Try On (Figma file A, frame 27:295): the inline header title."
@@ -2252,13 +2354,7 @@
     }
   },
   "emailRequestSending": "Sending…",
-  "signInContinueWithPhone": "Continue with Phone",
-  "phoneRequestHeading": "What’s Your Number?",
-  "phoneRequestSubtitle": "We will text you a 6-digit code. No password needed.",
-  "phoneRequestLabel": "Phone Number",
-  "phoneRequestHint": "+234 801 234 5678",
-  "phoneRequestHelper": "Start with your country code, like +234.",
-  "signInErrorPhoneFormat": "Enter your number with its country code, like +2348012345678.",
+  "signInErrorPhoneFormat": "Enter your number with its country code, starting with +.",
   "phoneCodeSubtitle": "We texted a 6-digit code to {phone}.",
   "@phoneCodeSubtitle": {
     "placeholders": {
@@ -2489,7 +2585,7 @@
   "@chatYesterday": {
     "description": "Date divider."
   },
-  "chatComposerHint": "Message",
+  "chatComposerHint": "Message…",
   "@chatComposerHint": {
     "description": "Composer hint."
   },
@@ -3094,7 +3190,14 @@
   "padNoticePaidTitle": "Payment received",
   "padNoticeInProgressTitle": "In progress",
   "padNoticeShippedTitle": "On its way",
-  "padNoticeShippedBody": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself 14 days after shipping.",
+  "padNoticeShippedBody": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself {releaseWhen}.",
+  "@padNoticeShippedBody": {
+    "placeholders": {
+      "releaseWhen": {
+        "type": "String"
+      }
+    }
+  },
   "padNoticeDeliveredTitle": "Delivered",
   "padNoticeDeliveredBody": "Your outfit has arrived. Thank you for confirming.",
   "padNoticeDisputedTitle": "Dispute open",
@@ -3112,7 +3215,14 @@
   "padNoticeDPaidBody": "The payment is held until delivery. Start work when you are ready.",
   "padNoticeDInProgressTitle": "In progress",
   "padNoticeDInProgressBody": "Mark it shipped when it is on its way.",
-  "padNoticeDShippedBody": "The customer will confirm delivery. The held payment releases then, or 14 days after shipping.",
+  "padNoticeDShippedBody": "The customer will confirm delivery. The held payment releases then, or {releaseWhen}.",
+  "@padNoticeDShippedBody": {
+    "placeholders": {
+      "releaseWhen": {
+        "type": "String"
+      }
+    }
+  },
   "padNoticeDDeliveredBody": "Your payout has been released.",
   "padNoticeDDeclinedBody": "You declined this request.",
   "padMessageDesigner": "Message Designer",
@@ -5317,15 +5427,25 @@
       }
     }
   },
-  "payBoxEscrowBodyCustomer": "{price} is with Apparule. It goes to the designer when you confirm delivery, or 14 days after shipping",
+  "payBoxEscrowBodyCustomer": "{price} is with Apparule. It goes to the designer when you confirm delivery, or {releaseWhen}",
   "@payBoxEscrowBodyCustomer": {
     "placeholders": {
       "price": {
         "type": "String"
+      },
+      "releaseWhen": {
+        "type": "String"
       }
     }
   },
-  "payBoxEscrowBodyDesigner": "It releases to you when the customer confirms delivery, or 14 days after shipping",
+  "payBoxEscrowBodyDesigner": "It releases to you when the customer confirms delivery, or {releaseWhen}",
+  "@payBoxEscrowBodyDesigner": {
+    "placeholders": {
+      "releaseWhen": {
+        "type": "String"
+      }
+    }
+  },
   "payBoxReleasedHeadline": "Payment released",
   "payBoxReleasedBody": "You confirmed delivery — order complete",
   "payBoxReleasedDesignerHeadline": "{net} released to you",
@@ -6233,5 +6353,318 @@
   "adsRejectProhibitedProduct": "The ad is for a product we do not allow",
   "adsRejectTextPolicy": "The words in the ad break our text policy",
   "adsRejectLowQuality": "The picture is too low quality",
-  "adsRejectReviewFailed": "The ad did not pass review"
+  "adsRejectReviewFailed": "The ad did not pass review",
+  "shippingLabelHeading": "Shipping Label",
+  "shippingLabelDownload": "Download Label",
+  "shippingInvoiceDownload": "Commercial Invoice",
+  "trackingCarrierLink": "Track on Carrier Site",
+  "pickupEmail": "Email",
+  "pickupCompany": "Company",
+  "pickupTaxId": "Tax ID",
+  "pickupOptional": "Optional",
+  "bodyChoiceEyebrow": "Your Body",
+  "bodyChoiceHeading": "Which Body Should We Show You?",
+  "bodyChoiceSubtitle": "Your 3D body, its default hair and your measurement set follow this. You can change it later in Settings.",
+  "bodyChoiceWomen": "Woman",
+  "bodyChoiceWomenDetail": "A woman’s body, with hair to match",
+  "bodyChoiceMen": "Man",
+  "bodyChoiceMenDetail": "A man’s body, with hair to match",
+  "bodyChoiceNeutral": "Unisex Body",
+  "bodyChoiceNeutralDetail": "Not male or female; what you get if you skip",
+  "bodyChoiceContinue": "Continue",
+  "bodyChoiceSkip": "Skip",
+  "settingsBodyRow": "Body",
+  "settingsBodyMeta": "The body your 3D models show",
+  "settingsBodyTitle": "Body",
+  "releaseWhenAfterShipping": "14 days after shipping",
+  "releaseWhenCarrierDelivered": "on {date}, 14 days after the carrier delivered it",
+  "@releaseWhenCarrierDelivered": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settlementDisputeOpenCustomer": "Your card issuer has an open dispute on this payment. The payout stays frozen until it is settled.",
+  "settlementDisputeOpenDesigner": "The customer’s card issuer opened a dispute on this payment. The payout is frozen until it is settled.",
+  "settlementDisputeLostCustomer": "The card dispute was settled and this payment went back to you.",
+  "settlementDisputeLostDesigner": "The card dispute was settled in the customer’s favour, so this payment went back to them.",
+  "settlementDisputeWon": "The card dispute was settled and the payment stands.",
+  "settlementRefundCustomer": "{amount} of your payment was returned to you.",
+  "@settlementRefundCustomer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "settlementRefundDesigner": "{amount} of the payment was returned to {customer}.",
+  "@settlementRefundDesigner": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "customer": {
+        "type": "String"
+      }
+    }
+  },
+  "settlementTitle": "Payment",
+  "capabilityOffPressBuyersTitle": "Press and buyer accounts aren’t available yet",
+  "capabilityOffPressBuyersBody": "Everything else works as usual.",
+  "staffVerificationsTitle": "Verification Queue",
+  "staffVerificationsMeta": "Approve press and buyer accounts",
+  "staffVerificationsEmpty": "No accounts in this list",
+  "staffVerificationsLoadFailed": "Couldn’t load the queue",
+  "staffKindPress": "Press",
+  "staffKindBuyer": "Buyers",
+  "staffStatePending": "Pending",
+  "staffStateVerified": "Verified",
+  "staffStateRejected": "Rejected",
+  "staffStateUnverified": "Unverified",
+  "staffEvidenceLink": "Open Proof Link",
+  "staffEvidenceNote": "Note from the applicant: {note}",
+  "@staffEvidenceNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "staffEvidenceNone": "No proof was attached",
+  "staffDecisionNote": "Staff note: {note}",
+  "@staffDecisionNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "staffReject": "Reject",
+  "staffRejectTitle": "Reject Account",
+  "staffRejectNote": "Reason for the Applicant",
+  "staffRejectNoteHint": "Say what proof is missing",
+  "staffRejectSend": "Reject Account",
+  "staffApprovedToast": "Account approved",
+  "staffRejectedToast": "Account rejected",
+  "staffDecisionFailed": "Couldn’t save the decision — try again.",
+  "staffAlreadyDecided": "Someone already decided this one",
+  "roleVerifiedPress": "Verified Press",
+  "roleVerifiedBuyer": "Verified Buyer",
+  "pressProfileTitle": "Press Profile",
+  "pressProfileMissing": "This account has no press profile",
+  "pressProfileOutletLink": "Visit Outlet Website",
+  "pressAccessRequest": "Request Press Access",
+  "pressAccessRequested": "Press Access Requested",
+  "pressAccessApproved": "Press Access Approved",
+  "pressAccessJoin": "Join Stream",
+  "pressAccessWithdraw": "Withdraw Request",
+  "pressAccessDeclined": "The host declined your request",
+  "pressAccessDeclinedNote": "The host declined your request: {note}",
+  "@pressAccessDeclinedNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "pressAccessNeedsVerify": "Staff must verify your press account before you can ask for access.",
+  "pressAccessOpenSettings": "Open Press Settings",
+  "pressKitLookbook": "Lookbook",
+  "pressKitLookbookEmpty": "No lookbook pages",
+  "pressKitAddLookbook": "Add Lookbook Page",
+  "pressKitLookbookPage": "Lookbook page",
+  "pressKitDownload": "Download",
+  "pressKitDownloadAll": "Download All",
+  "pressKitDownloadsLocked": "Downloads open once staff verify your press account",
+  "pressKitDownloadFailed": "Couldn’t get the download — try again.",
+  "pressKitDownloadsCopied": "Download links copied",
+  "pressKitFull": "This kit is full — remove a file first",
+  "wholesaleQtyAdd": "Add one in size {size}",
+  "@wholesaleQtyAdd": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleQtyRemove": "Remove one in size {size}",
+  "@wholesaleQtyRemove": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleQtySize": "Size {size}",
+  "@wholesaleQtySize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleSummaryTitle": "Your Order",
+  "wholesaleSummaryEmpty": "Pick sizes and quantities to build an order",
+  "wholesaleSummaryUnits": "{units, plural, one{{units} piece} other{{units} pieces}}",
+  "@wholesaleSummaryUnits": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleSummaryTotal": "Total: {amount}",
+  "@wholesaleSummaryTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleShortLook": "{caption} needs at least {units, plural, one{{units} piece} other{{units} pieces}}",
+  "@wholesaleShortLook": {
+    "placeholders": {
+      "caption": {
+        "type": "String"
+      },
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleShortOrderUnits": "Add {units, plural, one{{units} more piece} other{{units} more pieces}} to reach the minimum order",
+  "@wholesaleShortOrderUnits": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleShortOrderValue": "Add {amount} more to reach the minimum order value",
+  "@wholesaleShortOrderValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleMixedCurrency": "Looks in one order must share a currency",
+  "wholesaleOrderNote": "Note for the Designer",
+  "wholesaleSendOrder": "Send Order",
+  "wholesaleOrderSentToast": "Order sent",
+  "wholesaleOrderFailed": "Couldn’t send the order — try again.",
+  "wholesaleErrOrderUnits": "The order has {total} pieces; the designer’s minimum is {min}",
+  "@wholesaleErrOrderUnits": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleErrOrderValue": "The order comes to {total}; the designer’s minimum is {min}",
+  "@wholesaleErrOrderValue": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleRequestSample": "Request Sample",
+  "wholesaleSampleTitle": "Request a Sample",
+  "wholesaleSampleSize": "Size",
+  "wholesaleSampleNote": "Note for the Designer",
+  "wholesaleSampleSentToast": "Sample requested",
+  "wholesaleSampleFailed": "Couldn’t send the request — try again.",
+  "wholesaleExportLineSheet": "Export Line Sheet",
+  "wholesaleLineSheetCopied": "Line sheet copied",
+  "wholesaleLineSheetFailed": "Couldn’t export the line sheet — try again.",
+  "wholesaleBuyerUnverified": "Orders and samples open once staff verify your buyer account",
+  "wholesaleOrdersTitle": "Orders and Samples",
+  "wholesaleOrdersMeta": "Bulk orders and sample requests",
+  "wholesaleTabOrders": "Orders",
+  "wholesaleTabSamples": "Samples",
+  "wholesaleOrdersEmpty": "No orders yet",
+  "wholesaleSamplesEmpty": "No sample requests yet",
+  "wholesaleOrdersLoadFailed": "Couldn’t load your orders",
+  "wholesaleOrderSummary": "{units, plural, one{{units} piece} other{{units} pieces}} · {amount}",
+  "@wholesaleOrderSummary": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "orderStateRequested": "Requested",
+  "orderStateAccepted": "Accepted",
+  "orderStateDeclined": "Declined",
+  "orderStateCancelled": "Cancelled",
+  "orderStateFulfilled": "Fulfilled",
+  "sampleStateApproved": "Approved",
+  "sampleStateShipped": "Shipped",
+  "orderDetailTitle": "Order",
+  "sampleDetailTitle": "Sample Request",
+  "orderMissing": "This order is not available",
+  "sampleMissing": "This sample request is not available",
+  "orderLineDetail": "{size} · {quantity} × {price}",
+  "@orderLineDetail": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "orderBuyerNote": "Buyer’s note: {note}",
+  "@orderBuyerNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "orderDecisionNote": "Designer’s note: {note}",
+  "@orderDecisionNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "orderCancel": "Cancel Order",
+  "orderFulfill": "Mark Fulfilled",
+  "orderAcceptTitle": "Accept Order",
+  "orderAcceptNote": "Note for the Buyer",
+  "orderDeclineTitle": "Decline Order",
+  "orderDeclineNote": "Reason for the Buyer",
+  "orderDeclineHint": "Say why you can’t take this order",
+  "orderInvalidAccept": "Enter a price above zero for every line and a lead time in whole days",
+  "orderAcceptedToast": "Order accepted",
+  "orderDeclinedToast": "Order declined",
+  "orderCancelledToast": "Order cancelled",
+  "orderFulfilledToast": "Order marked fulfilled",
+  "orderActionFailed": "Couldn’t update this — try again.",
+  "orderAlreadyMoved": "The other side already updated this one",
+  "sampleApproveTitle": "Approve Sample",
+  "sampleDeclineTitle": "Decline Sample",
+  "sampleDeclineHint": "Say why you can’t send this sample",
+  "sampleShipTitle": "Mark Shipped",
+  "sampleShipNote": "Shipping Note or Tracking",
+  "sampleApprovedToast": "Sample approved",
+  "sampleDeclinedToast": "Sample declined",
+  "sampleShippedToast": "Sample marked shipped"
 }

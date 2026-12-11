@@ -1,24 +1,18 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
-import { LandingMotion } from "./LandingMotion";
+import { FAST_SCROLL_SETTLE_MS, LandingMotion } from "./LandingMotion";
+import { CLIPS } from "../landing-clips";
+import { LivePhone } from "./LivePhone";
 import { Parallax } from "./Parallax";
 import { Reveal } from "./Reveal";
-import { standardEase } from "./ease";
+import { SplitWords } from "./SplitWords";
 import { motionMode, slowConnection } from "./env";
-import { REVEAL_ROOT_MARGIN, watchedCount } from "./reveal-observer";
+import { watchedCount } from "./reveal-observer";
 import { scrollSubscribers } from "./scroll-loop";
-import { COUNT_MS, formatCount, parseCount } from "./useCounter";
-import { FADE_MS, MOVE_MS, revealDelay } from "./useReveal";
-
-// The landing's one entrance (spec C85 §1.5): a fade and a rise, once, when
-// an element is reached; nothing on screen at load animates; Reduce Motion
-// and the off switch reveal nothing (everything is at rest). Two effects ride
-// on it: figures that count up once when reached, and a layer that drifts
-// against the scroll; neither runs under Reduce Motion, and nothing responds
-// to the pointer (no tilt, no pull, no shake).
+import { formatCount, parseCount } from "./useCounter";
+import { exitCount } from "./useExit";
+import { wiggle } from "./wiggle";
 
 type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
 
@@ -42,14 +36,24 @@ class FakeObserver {
     this.disconnected = true;
     this.observed.clear();
   }
-  emit(targets: Element[], isIntersecting = true) {
-    this.callback(targets.map((target) => ({ target, isIntersecting })));
+  emit(entries: { target: Element; top?: number; left?: number }[]) {
+    this.callback(
+      entries.map(({ target, top = 0, left = 0 }) => ({
+        target,
+        isIntersecting: true,
+        boundingClientRect: { top, left } as DOMRectReadOnly,
+      })),
+    );
   }
 }
 
-function setMedia({ reduced = false } = {}) {
+function setMedia({ reduced = false, hover = true } = {}) {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("reduce") ? reduced : false,
+    matches: query.includes("reduce")
+      ? reduced
+      : query.includes("hover")
+        ? hover
+        : false,
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -70,8 +74,9 @@ function belowTheFold() {
   });
 }
 
-const observer = () =>
-  FakeObserver.instances[FakeObserver.instances.length - 1];
+function observer() {
+  return FakeObserver.instances[FakeObserver.instances.length - 1];
+}
 
 beforeEach(() => {
   FakeObserver.instances = [];
@@ -84,7 +89,6 @@ afterEach(() => {
   expect(watchedCount()).toBe(0);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 describe("motion mode", () => {
@@ -119,54 +123,64 @@ describe("motion mode", () => {
   });
 });
 
-describe("reveal timing", () => {
-  it("the header goes first, media 120 ms later, siblings 80 ms each, at most 3 steps", () => {
-    expect(revealDelay(false, 0)).toBe(0);
-    expect(revealDelay(true, 0)).toBe(120);
-    expect(revealDelay(true, 1)).toBe(200);
-    expect(revealDelay(true, 3)).toBe(360);
-    expect(revealDelay(true, 9)).toBe(360);
-    expect(revealDelay(false, 2)).toBe(160);
-  });
-
-  it("fades over 600 ms and rises over 700 ms on the app's one easing, from --ln-rise", () => {
-    expect([FADE_MS, MOVE_MS]).toEqual([600, 700]);
-    const css = readFileSync(join(__dirname, "motion.css"), "utf8");
-    expect(css).toContain("opacity 600ms var(--ln-ease)");
-    expect(css).toContain("translate 700ms var(--ln-ease)");
-    expect(css).toContain("translate: 0 var(--ln-rise)");
-    expect(css).toContain("--ln-ease: var(--ap-ease-standard");
-    const tokens = readFileSync(
-      join(__dirname, "../../../design/landing-tokens.css"),
-      "utf8",
-    );
-    const rises = [...tokens.matchAll(/--ln-rise:\s*(\d+)px/g)].map((m) =>
-      Number(m[1]),
-    );
-    expect(rises).toEqual([16, 20, 24]);
-  });
-
-  it("an element is seen once its top crosses 88% of the viewport", () => {
-    expect(REVEAL_ROOT_MARGIN).toBe("0px 0px -12% 0px");
-  });
-});
-
 describe("Reveal", () => {
-  it("renders its element with its delay and children, and nothing else", () => {
+  it("renders its element with the reveal attributes and its children", () => {
     const { container, unmount } = render(
-      <Reveal as="li" media step={2}>
+      <Reveal as="li" from="fan" index={2}>
         text
       </Reveal>,
     );
     const el = container.firstElementChild as HTMLElement;
     expect(el.tagName).toBe("LI");
-    expect(el.dataset.reveal).toBe("");
-    expect(el.style.getPropertyValue("--ln-delay")).toBe("280ms");
+    expect(el.dataset.reveal).toBe("view");
+    expect(el.dataset.from).toBe("fan");
+    expect(el.style.getPropertyValue("--ln-i")).toBe("2");
     expect(el).toHaveTextContent("text");
     unmount();
   });
 
-  it("an element on screen at mount is painted in place and watches nothing", () => {
+  it("a media reveal follows the header by one slot and a step follows its siblings", () => {
+    const { container, unmount } = render(
+      <>
+        <Reveal media>m</Reveal>
+        <Reveal step={2}>s</Reveal>
+        <Reveal media step={1}>
+          ms
+        </Reveal>
+        <Reveal index={5} step={2}>
+          i
+        </Reveal>
+        <Reveal>plain</Reveal>
+      </>,
+    );
+    const slot = (i: number) =>
+      (container.children[i] as HTMLElement).style.getPropertyValue("--ln-i");
+    expect([0, 1, 2, 3, 4].map(slot)).toEqual(["1", "2", "2", "5", ""]);
+    unmount();
+  });
+
+  it("plain={false} keeps the arrival of a reveal that holds a control, plain forces a fade", () => {
+    const { container, unmount } = render(
+      <>
+        <Reveal plain={false} from="scale" tilt>
+          <button type="button">Play</button>
+        </Reveal>
+        <Reveal plain from="left" tilt>
+          <figure>a picture</figure>
+        </Reveal>
+      </>,
+    );
+    const [kept, forced] = [...container.children] as HTMLElement[];
+    expect(kept.dataset.from).toBe("scale");
+    expect(kept.dataset.plain).toBeUndefined();
+    expect(kept.dataset.tilt).toBe("true");
+    expect(forced.dataset.from).toBe("fade");
+    expect(forced.dataset.plain).toBe("true");
+    expect(forced.dataset.tilt).toBeUndefined();
+    unmount();
+  });
+
+  it("an element already on screen at mount stays as painted and watches nothing", () => {
     const { container, unmount } = render(<Reveal>x</Reveal>);
     expect((container.firstElementChild as HTMLElement).dataset.state).toBe(
       "done",
@@ -175,21 +189,33 @@ describe("Reveal", () => {
     unmount();
   });
 
-  it("waits below the fold, runs once when reached, settles and never replays", () => {
+  it("waits below the fold, then runs in reading order and settles", () => {
     belowTheFold();
     vi.useFakeTimers();
-    const { container, unmount } = render(<Reveal media>a</Reveal>);
-    const el = container.firstElementChild as HTMLElement;
-    expect(el.dataset.state).toBeUndefined();
-    expect(observer().options?.rootMargin).toBe(REVEAL_ROOT_MARGIN);
-    act(() => observer().emit([el]));
-    expect(el.dataset.state).toBe("in");
-    expect(watchedCount()).toBe(0);
+    const { container, unmount } = render(
+      <>
+        <Reveal data-testid="a">a</Reveal>
+        <Reveal data-testid="b">b</Reveal>
+      </>,
+    );
+    const [a, b] = [...container.children] as HTMLElement[];
+    expect(a.dataset.state).toBeUndefined();
+    expect(FakeObserver.instances).toHaveLength(1);
+    act(() =>
+      observer().emit([
+        { target: b, top: 300, left: 400 },
+        { target: a, top: 300, left: 0 },
+      ]),
+    );
+    expect(a.dataset.state).toBe("in");
+    expect(a.style.getPropertyValue("--ln-i")).toBe("0");
+    expect(b.style.getPropertyValue("--ln-i")).toBe("1");
     act(() => {
-      vi.advanceTimersByTime(700 + 120);
+      vi.advanceTimersByTime(3000);
     });
-    expect(el.dataset.state).toBe("done");
+    expect(a.dataset.state).toBe("done");
     unmount();
+    vi.useRealTimers();
   });
 
   it("one observer serves every reveal and disconnects with the last", () => {
@@ -203,329 +229,389 @@ describe("Reveal", () => {
     );
     expect(FakeObserver.instances).toHaveLength(1);
     expect(watchedCount()).toBe(3);
-    act(() => observer().emit([...container.children]));
+    act(() =>
+      observer().emit([...container.children].map((target) => ({ target }))),
+    );
     expect(watchedCount()).toBe(0);
     expect(observer().disconnected).toBe(true);
     unmount();
   });
 
-  it("ignores a report of an element that is not in view", () => {
+  it("ignores the first report of an element that is not in view", () => {
     belowTheFold();
     const { container, unmount } = render(<Reveal>a</Reveal>);
     const el = container.firstElementChild as HTMLElement;
-    act(() => observer().emit([el], false));
+    act(() =>
+      observer().callback([
+        {
+          target: el,
+          isIntersecting: false,
+        } as unknown as IntersectionObserverEntry,
+      ]),
+    );
     expect(el.dataset.state).toBeUndefined();
     expect(watchedCount()).toBe(1);
     unmount();
   });
 
-  it("at the end of the page every element still waiting is seen", () => {
+  it("Reduce Motion still reveals (the stylesheet turns it into a short fade)", () => {
+    setMedia({ reduced: true });
     belowTheFold();
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      cb(0);
-      return 1;
-    });
-    Object.defineProperty(document.documentElement, "scrollHeight", {
-      value: 700,
-      configurable: true,
-    });
     const { container, unmount } = render(<Reveal>a</Reveal>);
-    act(() => {
-      window.dispatchEvent(new Event("scroll"));
-    });
+    act(() =>
+      observer().emit([{ target: container.firstElementChild as Element }]),
+    );
     expect((container.firstElementChild as HTMLElement).dataset.state).toBe(
       "in",
     );
     unmount();
-    Reflect.deleteProperty(document.documentElement, "scrollHeight");
   });
 
-  it("Reduce Motion and the off switch reveal nothing: everything is at rest", () => {
-    belowTheFold();
-    setMedia({ reduced: true });
-    const view = render(<Reveal>a</Reveal>);
-    expect(
-      (view.container.firstElementChild as HTMLElement).dataset.state,
-    ).toBeUndefined();
-    expect(FakeObserver.instances).toHaveLength(0);
-    view.unmount();
-    setMedia();
+  it("the off switch watches nothing and leaves everything visible", () => {
     document.documentElement.dataset.lnMotion = "off";
-    const utils = render(<Reveal>a</Reveal>);
+    belowTheFold();
+    const { container, unmount } = render(<Reveal>a</Reveal>);
+    expect((container.firstElementChild as HTMLElement).dataset.state).toBe(
+      undefined,
+    );
     expect(FakeObserver.instances).toHaveLength(0);
-    utils.unmount();
+    unmount();
   });
 
-  it("the stylesheet hides a waiting element only once the page's mode is on", () => {
-    const css = readFileSync(join(__dirname, "motion.css"), "utf8");
-    expect(css).toMatch(
-      /\.landing\[data-motion="on"\] \[data-reveal\]:not\(\[data-state\]\)/,
+  it("a load reveal is pure CSS: no observer, no state", () => {
+    belowTheFold();
+    const { container, unmount } = render(<Reveal on="load">a</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.dataset.reveal).toBe("load");
+    expect(el.dataset.state).toBeUndefined();
+    expect(FakeObserver.instances).toHaveLength(0);
+    unmount();
+  });
+
+  it("splits a text child into masked words and keeps the text", () => {
+    const { container, unmount } = render(
+      <Reveal as="h2" words>
+        Where fashion walks
+      </Reveal>,
     );
-    expect(css).toContain("prefers-reduced-motion: no-preference");
+    expect(container.querySelectorAll(".ln-w")).toHaveLength(3);
+    expect(container.firstElementChild).toHaveTextContent(
+      "Where fashion walks",
+    );
+    unmount();
   });
 });
 
-describe("LandingMotion", () => {
-  it("sets the page's motion mode and draws nothing", () => {
+describe("parallax", () => {
+  it("follows the scroll only while its section is on screen, then lets go", () => {
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const { container, unmount } = render(
+      <div data-section="">
+        <Parallax amplitude={50} />
+      </div>,
+    );
+    const layer = container.querySelector<HTMLElement>("[data-parallax]")!;
+    expect(scrollSubscribers()).toBe(0);
+    const host = container.firstElementChild as Element;
+    act(() => observer().emit([{ target: host }]));
+    expect(scrollSubscribers()).toBe(1);
+    expect(layer.style.willChange).toBe("transform");
+    act(() =>
+      observer().callback([
+        {
+          target: host,
+          isIntersecting: false,
+        } as unknown as IntersectionObserverEntry,
+      ]),
+    );
+    expect(scrollSubscribers()).toBe(0);
+    expect(layer.style.willChange).toBe("");
+    unmount();
+    expect(observer().disconnected).toBe(true);
+  });
+});
+
+describe("counter", () => {
+  it("parses and formats the figures the landing shows", () => {
+    expect(parseCount("2.4k")).toMatchObject({
+      value: 2.4,
+      suffix: "k",
+      decimals: 1,
+    });
+    expect(parseCount("86")).toMatchObject({ value: 86, decimals: 0 });
+    expect(parseCount("₦142,000")).toMatchObject({
+      value: 142000,
+      prefix: "₦",
+      grouped: true,
+    });
+    expect(parseCount("12.4k followers")).toMatchObject({
+      suffix: "k followers",
+    });
+    expect(parseCount("Follow")).toBeNull();
+    const money = parseCount("₦142,000")!;
+    expect(formatCount(money, 142000)).toBe("₦142,000");
+    expect(formatCount(money, 0)).toBe("₦0");
+    expect(formatCount(parseCount("2.4k")!, 1.234)).toBe("1.2k");
+  });
+
+  it("is its final text before script and under Reduce Motion", () => {
+    setMedia({ reduced: true });
+    const { container, unmount } = render(<Counter text="2.4k" />);
+    expect(container.firstElementChild).toHaveTextContent("2.4k");
+    expect(FakeObserver.instances).toHaveLength(0);
+    unmount();
+  });
+
+  it("below the fold: keeps its final text until seen, then counts up from zero to it", () => {
+    belowTheFold();
+    vi.useFakeTimers({
+      toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],
+    });
+    const { container, unmount } = render(<Counter text="₦142,000" />);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.textContent).toBe("₦142,000");
+    act(() => observer().emit([{ target: el }]));
+    expect(el.textContent).toBe("₦0");
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(el.textContent).toBe("₦142,000");
+    expect(el.style.fontVariantNumeric).toBe("");
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it("already on screen at load: stays as painted, no observer", () => {
+    const { container, unmount } = render(<Counter text="12.4k followers" />);
+    expect(container.firstElementChild).toHaveTextContent("12.4k followers");
+    expect(FakeObserver.instances).toHaveLength(0);
+    unmount();
+  });
+});
+
+describe("SplitWords", () => {
+  it("keeps the text and gives each word its slot", () => {
+    const { container } = render(
+      <h2>
+        <SplitWords text="Try it on first" />
+      </h2>,
+    );
+    expect(container.firstElementChild).toHaveTextContent("Try it on first");
+    const slots = [...container.querySelectorAll<HTMLElement>("i")].map((i) =>
+      i.style.getPropertyValue("--ln-w"),
+    );
+    expect(slots).toEqual(["0", "1", "2", "3"]);
+  });
+});
+
+function stubAnimate() {
+  const animate = vi.fn(() => {
+    const listeners: Record<string, () => void> = {};
+    return {
+      addEventListener: (type: string, fn: () => void) => {
+        listeners[type] = fn;
+      },
+      finish: () => listeners.finish?.(),
+    };
+  });
+  Object.defineProperty(HTMLElement.prototype, "animate", {
+    configurable: true,
+    writable: true,
+    value: animate,
+  });
+  return animate;
+}
+
+describe("wiggle", () => {
+  afterEach(() => {
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+  });
+
+  it("does nothing under Reduce Motion, with motion off, or mid-reveal", () => {
+    const animate = stubAnimate();
+    const el = document.createElement("div");
+    setMedia({ reduced: true });
+    expect(wiggle(el)).toBe(false);
+    setMedia();
+    document.documentElement.dataset.lnMotion = "off";
+    expect(wiggle(el)).toBe(false);
+    delete document.documentElement.dataset.lnMotion;
+    el.dataset.state = "in";
+    expect(wiggle(el)).toBe(false);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("nothing shakes on its own", () => {
+    vi.useFakeTimers();
+    const animate = stubAnimate();
+    const { unmount } = render(<Reveal tilt>card</Reveal>);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(animate).not.toHaveBeenCalled();
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it("a tilt card shakes on hover and releases everything on unmount", () => {
+    const animate = stubAnimate();
+    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.dataset.leave).toBe("true");
+    expect(el.dataset.alt).toBe("true");
+    fireEvent.pointerEnter(el, { pointerType: "mouse" });
+    expect(animate).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(exitCount()).toBe(0);
+  });
+
+  it("a tap shakes a card that hover never reached (touch)", () => {
+    const animate = stubAnimate();
+    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    fireEvent.pointerEnter(el, { pointerType: "touch" });
+    expect(animate).not.toHaveBeenCalled();
+    fireEvent.pointerDown(el, { pointerType: "touch" });
+    expect(animate).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+});
+
+describe("slide out", () => {
+  it("marks a card out once it is above the line and back in when it returns", () => {
+    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    const io = FakeObserver.instances.find((o) =>
+      o.options?.rootMargin?.startsWith("-"),
+    );
+    expect(io).toBeDefined();
+    const send = (isIntersecting: boolean, bottom: number) =>
+      io!.callback([
+        {
+          target: el,
+          isIntersecting,
+          boundingClientRect: { bottom } as DOMRectReadOnly,
+          rootBounds: { top: 100 } as DOMRectReadOnly,
+        },
+      ]);
+    act(() => send(false, 40));
+    expect(el.dataset.exit).toBe("out");
+    act(() => send(true, 300));
+    expect(el.dataset.exit).toBeUndefined();
+    act(() => send(false, 900));
+    expect(el.dataset.exit).toBeUndefined();
+    unmount();
+    expect(io!.disconnected).toBe(true);
+  });
+
+  it("marks a card out even while its reveal is still running", () => {
+    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    el.dataset.state = "in";
+    const io = FakeObserver.instances.find((o) =>
+      o.options?.rootMargin?.startsWith("-"),
+    )!;
+    act(() =>
+      io.callback([
+        {
+          target: el,
+          isIntersecting: false,
+          boundingClientRect: { bottom: 0 } as DOMRectReadOnly,
+          rootBounds: { top: 100 } as DOMRectReadOnly,
+        },
+      ]),
+    );
+    expect(el.dataset.exit).toBe("out");
+    unmount();
+  });
+});
+
+describe("LivePhone", () => {
+  function phoneOf(container: HTMLElement) {
+    return container.querySelector<HTMLElement>(".ln-live")!;
+  }
+  function seenBy(phone: HTMLElement) {
+    return FakeObserver.instances.find((o) => o.observed.has(phone))!;
+  }
+
+  it("holds the clip's device in a floating wrapper that is laid out paused until seen", () => {
+    belowTheFold();
+    const { container, unmount } = render(
+      <LivePhone clip={CLIPS.capture} sizes="200px" index={2} />,
+    );
+    const phone = phoneOf(container);
+    expect(phone.dataset.screen).toBe("capture");
+    expect(phone.style.getPropertyValue("--lp-i")).toBe("2");
+    const device = phone.querySelector<HTMLElement>("[data-device]")!;
+    expect(device.dataset.deviceSize).toBe("fluid");
+    expect(phone.dataset.live).toBe("off");
+    act(() => seenBy(phone).emit([{ target: phone }]));
+    expect(phone.dataset.live).toBe("on");
+    unmount();
+    expect(phone.dataset.live).toBeUndefined();
+  });
+
+  it("shakes on hover and on a tap, never by itself", () => {
+    vi.useFakeTimers();
+    const animate = stubAnimate();
+    const { container, unmount } = render(
+      <LivePhone clip={CLIPS.capture} sizes="200px" />,
+    );
+    const phone = phoneOf(container);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(animate).not.toHaveBeenCalled();
+    fireEvent.pointerEnter(phone, { pointerType: "mouse" });
+    expect(animate).toHaveBeenCalledTimes(1);
+    unmount();
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    vi.useRealTimers();
+  });
+
+  it("holds a clip that is only a picture too: its device and the same motion", () => {
+    belowTheFold();
+    const { container, unmount } = render(
+      <LivePhone clip={CLIPS["feed-android"]} sizes="200px" />,
+    );
+    const phone = phoneOf(container);
+    expect(phone.dataset.screen).toBe("feed-android");
+    expect(phone.querySelector("[data-device-kind='android']")).not.toBeNull();
+    expect(phone.dataset.live).toBe("off");
+    unmount();
+  });
+});
+
+describe("fast scroll", () => {
+  it("marks the page while it is flicked and clears it once it settles", () => {
+    vi.useFakeTimers();
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
     const { container, unmount } = render(
       <div className="landing">
         <LandingMotion />
       </div>,
     );
     const root = container.firstElementChild as HTMLElement;
-    expect(root.dataset.motion).toBe("on");
-    expect(root.children).toHaveLength(0);
-    unmount();
-    expect(root.dataset.motion).toBeUndefined();
-  });
-});
-
-// requestAnimationFrame as a queue the test flushes by hand.
-function stubFrames() {
-  let queue: FrameRequestCallback[] = [];
-  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-    queue.push(cb);
-    return queue.length;
-  });
-  vi.stubGlobal("cancelAnimationFrame", () => {
-    queue = [];
-  });
-  return (now = 0) => {
-    const run = queue;
-    queue = [];
-    for (const cb of run) cb(now);
-  };
-}
-
-function box(top: number, height: number) {
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-    top,
-    left: 0,
-    width: 200,
-    height,
-    bottom: top + height,
-    right: 200,
-    x: 0,
-    y: top,
-    toJSON: () => ({}),
-  });
-}
-
-describe("the one easing for script", () => {
-  it("is the stylesheet's curve: starts at 0, ends at 1, never overshoots, eases out", () => {
-    expect(standardEase(0)).toBe(0);
-    expect(standardEase(1)).toBe(1);
-    let last = 0;
-    for (let i = 1; i <= 100; i += 1) {
-      const value = standardEase(i / 100);
-      expect(value).toBeGreaterThanOrEqual(last);
-      expect(value).toBeLessThanOrEqual(1);
-      last = value;
-    }
-    expect(standardEase(0.5)).toBeGreaterThan(0.8);
-  });
-});
-
-describe("counting figures", () => {
-  it("reads a figure into prefix, number and suffix and writes it back the same way", () => {
-    expect(parseCount("₦142,000")).toEqual({
-      prefix: "₦",
-      suffix: "",
-      value: 142000,
-      decimals: 0,
-      grouped: true,
-    });
-    const followers = parseCount("12.4k followers")!;
-    expect(followers).toMatchObject({ value: 12.4, decimals: 1 });
-    expect(formatCount(followers, 7.123)).toBe("7.1k followers");
-    expect(formatCount(parseCount("₦142,000")!, 98000)).toBe("₦98,000");
-    expect(parseCount("Follow")).toBeNull();
-  });
-
-  it("a figure on screen at mount keeps its text and watches nothing", () => {
-    const { container, unmount } = render(<Counter text="₦142,000" />);
-    expect(container.firstElementChild).toHaveTextContent("₦142,000");
-    expect(FakeObserver.instances).toHaveLength(0);
-    unmount();
-  });
-
-  it("below the fold it reads as its final text until reached, then counts once on the one easing and ends as it began", () => {
-    belowTheFold();
-    const flush = stubFrames();
-    vi.spyOn(performance, "now").mockReturnValue(1000);
-    const { container, unmount } = render(<Counter as="p" text="₦142,000" />);
-    const el = container.firstElementChild as HTMLElement;
-    expect(el.dataset.counter).toBe("");
-    expect(el).toHaveTextContent("₦142,000");
-    expect(watchedCount()).toBe(1);
-    act(() => observer().emit([el]));
-    expect(watchedCount()).toBe(0);
-    expect(el).toHaveTextContent("₦0");
-    expect(el.dataset.counting).toBe("");
-    expect(el.style.minWidth).toBe("200px");
-    act(() => flush(1000 + COUNT_MS / 2));
-    expect(el.textContent).not.toBe("₦0");
-    expect(el.textContent).not.toBe("₦142,000");
-    act(() => flush(1000 + COUNT_MS));
-    expect(el).toHaveTextContent("₦142,000");
-    expect(el.dataset.counting).toBeUndefined();
-    expect(el.style.minWidth).toBe("");
-    unmount();
-  });
-
-  it("leaving mid-count puts the final text back and stops", () => {
-    belowTheFold();
-    const flush = stubFrames();
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    const { container, unmount } = render(<Counter text="12.4k followers" />);
-    const el = container.firstElementChild as HTMLElement;
-    act(() => observer().emit([el]));
-    act(() => flush(100));
-    unmount();
-    expect(el.textContent).toBe("12.4k followers");
-    expect(el.dataset.counting).toBeUndefined();
-  });
-
-  it("Reduce Motion and the off switch never count: the text is the text", () => {
-    belowTheFold();
-    setMedia({ reduced: true });
-    const view = render(<Counter text="₦98,000" />);
-    expect(view.container.firstElementChild).toHaveTextContent("₦98,000");
-    expect(FakeObserver.instances).toHaveLength(0);
-    view.unmount();
-    setMedia();
-    document.documentElement.dataset.lnMotion = "off";
-    const utils = render(<Counter text="₦98,000" />);
-    expect(utils.container.firstElementChild).toHaveTextContent("₦98,000");
-    expect(FakeObserver.instances).toHaveLength(0);
-    utils.unmount();
-  });
-
-  it("counts only while counting: tabular figures and a held width, nothing at rest", () => {
-    const css = readFileSync(join(__dirname, "motion.css"), "utf8");
-    expect(css).toContain("[data-counter][data-counting]");
-    expect(css).toContain("font-variant-numeric: tabular-nums");
-    expect(css).not.toMatch(/\[data-counter\]\s*\{/);
-  });
-});
-
-describe("Parallax", () => {
-  const frame = (el: HTMLElement) => el.style.transform;
-  // the vertical drift in px; jsdom writes a bare 0 back as 0px, so both read as no sideways or depth move
-  const drift = (el: HTMLElement) =>
-    Number(
-      /^translate3d\(0(?:px)?, (-?[\d.]+)px, 0(?:px)?\)$/.exec(frame(el))![1],
-    );
-
-  function mount(origin?: "center" | "top") {
-    return render(
-      <section data-section="">
-        <Parallax amplitude={20} origin={origin} data-testid="layer">
-          text
-        </Parallax>
-      </section>,
-    );
-  }
-
-  it("renders its element with its children and sits at rest until its section is on screen", () => {
-    box(0, 1000);
-    const { unmount } = mount();
-    const el = screen.getByTestId("layer");
-    expect(el.dataset.parallax).toBe("");
-    expect(el).toHaveTextContent("text");
-    expect(frame(el)).toBe("");
-    expect(scrollSubscribers()).toBe(0);
-    unmount();
-  });
-
-  it("drifts from the section's position, a translate and nothing else, and follows the scroll while on screen only", () => {
-    box(0, 1000);
-    const flush = stubFrames();
-    const { unmount } = mount();
-    const el = screen.getByTestId("layer");
-    const host = el.closest("section") as HTMLElement;
-    act(() => observer().emit([host], true));
-    expect(scrollSubscribers()).toBe(1);
-    act(() => flush());
-    // section centre 500, viewport 768: (500 - 384) / (384 + 500) of 20 px, against the scroll
-    expect(drift(el)).toBe(-2.6);
-    expect(frame(el)).not.toMatch(/rotate|scale|perspective|skew/);
-    expect(el.style.willChange).toBe("");
-    act(() => observer().emit([host], false));
-    expect(scrollSubscribers()).toBe(0);
-    unmount();
-    expect(frame(el)).toBe("");
-  });
-
-  it("never moves further than its amplitude, whatever the scroll", () => {
-    const flush = stubFrames();
-    const { unmount } = mount();
-    const el = screen.getByTestId("layer");
-    const host = el.closest("section") as HTMLElement;
-    for (const top of [-9000, -300, 0, 400, 9000]) {
-      box(top, 1000);
-      act(() => observer().emit([host], true));
-      act(() => flush());
-      const y = drift(el);
-      expect(Math.abs(y)).toBeLessThanOrEqual(20);
-      act(() => observer().emit([host], false));
-    }
-    unmount();
-  });
-
-  it("from the top, it is exactly in place at the top of the page and lags behind as the page scrolls", () => {
-    box(0, 1000);
-    const flush = stubFrames();
-    const { unmount } = mount("top");
-    const el = screen.getByTestId("layer");
-    const host = el.closest("section") as HTMLElement;
-    act(() => observer().emit([host], true));
-    act(() => flush());
-    expect(drift(el)).toBe(0);
-    vi.stubGlobal("scrollY", 500);
+    const scroll = (y: number, t: number) => {
+      Object.defineProperty(window, "scrollY", {
+        configurable: true,
+        value: y,
+      });
+      now = t;
+      fireEvent.scroll(window);
+    };
+    scroll(10, 1016);
+    expect(root.dataset.scrolling).toBeUndefined();
+    scroll(80, 1032);
+    expect(root.dataset.scrolling).toBe("fast");
     act(() => {
-      window.dispatchEvent(new Event("scroll"));
+      vi.advanceTimersByTime(FAST_SCROLL_SETTLE_MS);
     });
-    act(() => flush());
-    expect(drift(el)).toBe(10);
+    expect(root.dataset.scrolling).toBeUndefined();
     unmount();
-  });
-
-  it("Reduce Motion and the off switch write nothing and watch nothing", () => {
-    box(0, 1000);
-    setMedia({ reduced: true });
-    const view = mount();
-    expect(FakeObserver.instances).toHaveLength(0);
-    expect(frame(screen.getByTestId("layer"))).toBe("");
-    view.unmount();
-    setMedia();
-    document.documentElement.dataset.lnMotion = "off";
-    const utils = mount();
-    expect(FakeObserver.instances).toHaveLength(0);
-    utils.unmount();
-  });
-
-  it("the stylesheet holds a layer still under Reduce Motion as well", () => {
-    const css = readFileSync(join(__dirname, "motion.css"), "utf8");
-    expect(css).toMatch(
-      /prefers-reduced-motion: reduce\)\s*\{\s*\.landing \[data-parallax\]\s*\{\s*transform: none !important/,
-    );
-  });
-});
-
-describe("nothing responds to the pointer", () => {
-  it("no landing motion module listens for a pointer, mouse or hover (no tilt, pull or shake)", () => {
-    for (const file of [
-      "Parallax.tsx",
-      "useParallax.ts",
-      "Counter.tsx",
-      "useCounter.ts",
-      "Reveal.tsx",
-      "useReveal.ts",
-      "scroll-loop.ts",
-    ]) {
-      const text = readFileSync(join(__dirname, file), "utf8");
-      expect(text, file).not.toMatch(/pointer(move|enter|leave|down)|mouse/i);
-    }
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+    vi.useRealTimers();
   });
 });

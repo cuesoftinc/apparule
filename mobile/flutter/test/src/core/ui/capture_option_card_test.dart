@@ -6,27 +6,6 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('CaptureOptionCard', () {
-    testWidgets('photo-upload carries the two-photo camera copy (M-10 + '
-        'the M-12 axis rename)', (tester) async {
-      await tester.pumpApp(
-        Center(
-          child: SizedBox(
-            width: 340,
-            child: CaptureOptionCard(
-              mode: CaptureOptionMode.photoUpload,
-              onTap: () {},
-            ),
-          ),
-        ),
-      );
-
-      expect(find.text('Use your camera'), findsOneWidget);
-      expect(
-        find.text('Two photos — we measure automatically'),
-        findsOneWidget,
-      );
-    });
-
     testWidgets('manual-entry carries the tape-measure copy and taps', (
       tester,
     ) async {

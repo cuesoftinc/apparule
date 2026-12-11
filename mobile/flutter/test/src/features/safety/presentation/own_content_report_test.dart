@@ -119,6 +119,7 @@ void main() {
       viewer: 'temi.adeyemi',
     );
     await tester.enterText(find.byType(TextField), 'my own words');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Send').last);
     await tester.pumpAndSettle();
     // The new line is the list's last row: scroll the list to its end.

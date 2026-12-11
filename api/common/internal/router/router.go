@@ -36,6 +36,9 @@ func ParentOpen(pattern string) bool { return parentOpen[pattern] }
 func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string, ready Readiness, jobs *handler.Jobs, settle *handler.Settle) http.Handler {
 	api := http.NewServeMux()
 	for pattern, fn := range apiRoutes(h) {
+		if check := refusal(pattern, CapabilityOf(pattern)); check != nil {
+			fn = h.Refusing(check, fn)
+		}
 		if !parentOpen[pattern] {
 			fn = h.AwaitingParent(fn)
 		}
@@ -87,6 +90,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
 	// The carrier signs its tracking events; no user token.
 	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
+	root.HandleFunc("POST /webhooks/shipping/{carrier}", h.ShippingWebhook)
 	// Cloudflare Stream signs its live webhooks; the live provider checks the signature.
 	root.HandleFunc("POST /webhooks/live", h.LiveWebhook)
 	// Cloud Scheduler signs an OIDC token; no user token.
@@ -103,7 +107,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	}
 	root.Handle("/api/v1/", auth(api))
 
-	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.CORS(corsOrigins))
+	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.Language, middleware.CORS(corsOrigins))
 }
 
 // routedMux records every route it serves for the request line (middleware.Route).
@@ -121,6 +125,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/v1/me":                 h.Me,
 		"PATCH /api/v1/me":               h.UpdateMe,
+		"PATCH /api/v1/me/language":      h.SetLanguage,
 		"GET /api/v1/me/export":          h.ExportData,
 		"POST /api/v1/me/deletion":       h.RequestDeletion,
 		"GET /api/v1/me/saved":           h.Saved,
@@ -270,11 +275,16 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		// Notifications, trust and safety.
 		"GET /api/v1/notifications":                     h.Notifications,
 		"POST /api/v1/notifications/read":               h.MarkRead,
+		"DELETE /api/v1/notifications/{id}":             h.DismissNotification,
 		"POST /api/v1/reports":                          h.FileReport,
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
 		"GET /api/v1/moderation/disputes":               h.Disputes,
+
+		// Designer pause (flows/designer.md §3): staff list and clear it.
+		"GET /api/v1/moderation/paused-designers":                  h.PausedDesigners,
+		"POST /api/v1/moderation/designers/{username}/clear-pause": h.ClearDesignerPause,
 
 		// Live, events and fashion weeks (api.md §2.9). The event page, its
 		// calendar and the fashion weeks are readable without signing in
@@ -340,5 +350,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	maps.Copy(routes, glueRoutes(h))
 	maps.Copy(routes, organiserRoutes(h))
 	maps.Copy(routes, pressBuyerRoutes(h))
+	maps.Copy(routes, staffMoneyRoutes(h))
+	maps.Copy(routes, instanceRequestRoutes(h))
 	return routes
 }

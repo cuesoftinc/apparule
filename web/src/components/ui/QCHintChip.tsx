@@ -4,7 +4,14 @@
 // gate's `refused_unsafe`; canonical retake copy from the flows/vault.md
 // QC-failures row (the same strings the 422 envelope carries).
 import clsx from "clsx";
-import { Camera, Ruler, Search, User, X, type LucideIcon } from "lucide-react";
+import {
+  Camera,
+  Ruler,
+  Search,
+  User,
+  X,
+  type IconComponent,
+} from "@/components/icons";
 import { N_ } from "@/i18n/marker";
 
 export type QcFailCode =
@@ -62,7 +69,7 @@ export function qcGuidance(
 }
 
 /** Figma masters (62:634): the leading glyph names the failure family. */
-const QC_ICON: Record<QcFailCode, LucideIcon> = {
+const QC_ICON: Record<QcFailCode, IconComponent> = {
   no_body: User,
   multiple_bodies: User,
   partial_body: Ruler,

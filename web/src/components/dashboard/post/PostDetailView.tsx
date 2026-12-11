@@ -21,7 +21,16 @@ import { useCreateConversation } from "@/controllers/use-create-conversation";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, Send, Shirt, X } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Send,
+  Shirt,
+  User,
+  X,
+} from "@/components/icons";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { ModelChips } from "@/components/models/ModelChips";
@@ -37,13 +46,16 @@ import { approxIn, formatAgoLong, formatMoney } from "@/lib/format";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { ActionRow } from "@/components/ui/ActionRow";
+import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { Avatar } from "@/components/ui/Avatar";
+import { Composer, QUICK_REACTIONS } from "@/components/ui/Composer";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { maybeFirstSaveToast } from "../first-save";
 import { useToasts } from "../toast-context";
-import { CommentComposer } from "./CommentComposer";
 import { CommentList, CommentsSkeleton } from "./CommentList";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { copyText } from "@/lib/copy-text";
@@ -99,8 +111,16 @@ function PageBar({
   className?: string;
 }) {
   const t = useT();
+  const { barProps } = useHideOnScroll({ below: 744 });
   return (
-    <div className={clsx("box-content flex h-11 items-center px-2", className)}>
+    <div
+      {...barProps}
+      className={clsx(
+        PHONE_TOP_BAR,
+        "flex h-top-bar items-center px-2",
+        className,
+      )}
+    >
       <Pressable
         type="button"
         aria-label={t("Back")}
@@ -109,7 +129,7 @@ function PageBar({
       >
         <ChevronLeft size={24} />
       </Pressable>
-      <h2 className="flex-1 pe-11 text-center font-display text-body-lg font-bold text-text">
+      <h2 className="flex-1 pe-11 text-center font-display text-body-lg font-semibold text-text">
         {t("Post")}
       </h2>
     </div>
@@ -220,14 +240,14 @@ function PostSkeleton({
     >
       {variant === "dialog" ? (
         <>
-          <PageBar onBack={onClose} className="pt-6 md:hidden" />
+          <PageBar onBack={onClose} className="md:hidden" />
           <DialogBar
             onClose={onClose}
             className={clsx("hidden md:flex", PLACE.dialog.bar)}
           />
         </>
       ) : signedOut ? null : (
-        <PageBar onBack={onBack} className={clsx("pt-6", PLACE.page.bar)} />
+        <PageBar onBack={onBack} className={PLACE.page.bar} />
       )}
       <div
         className={clsx(
@@ -255,7 +275,7 @@ function PostSkeleton({
       </div>
       <div
         className={clsx(
-          "flex flex-col gap-3 px-4 py-4",
+          "flex flex-col gap-3 px-card py-4",
           PLACE[variant ?? "dialog"].body,
         )}
       >
@@ -321,7 +341,7 @@ export function PostDetailView({
   const [shareOpen, setShareOpen] = useState(false);
   const chat = useCreateConversation();
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const { post } = detail;
 
   if (detail.loading) {
@@ -332,6 +352,23 @@ export function PostDetailView({
         onBack={onBack}
         onClose={onClose}
       />
+    );
+  }
+  if (detail.notFound) {
+    return (
+      <div className="grid min-h-80 place-items-center">
+        <EmptyState
+          context="feed"
+          icon={Lock}
+          title={t("This post isn't available")}
+          line={t("It may have been removed or made private.")}
+          ctaLabel={t("Back to Home")}
+          onCta={() => {
+            onClose?.();
+            router.push("/dashboard");
+          }}
+        />
+      </div>
     );
   }
   if (detail.error || !post) {
@@ -411,14 +448,32 @@ export function PostDetailView({
   };
 
   const composer = (
-    <CommentComposer
-      me={me}
-      draft={draft}
-      onDraftChange={setDraft}
-      replyingTo={replyTo?.username ?? null}
+    <Composer
+      variant="comment"
+      value={draft}
+      onValueChange={setDraft}
+      onSend={() => void sendComment()}
+      maxLength={COMMENT_MAX}
+      label={t("Add a comment")}
+      placeholder={t("Add a comment…")}
+      sendLabel={t("Post comment")}
+      replyingTo={replyTo ? { name: `@${replyTo.username}` } : null}
       onCancelReply={() => setReplyTo(null)}
-      sendFailed={thread.sendFailed}
-      onSubmit={() => void sendComment()}
+      error={
+        thread.sendFailed
+          ? t("Couldn’t post your comment. Try again.")
+          : undefined
+      }
+      leading={
+        me?.avatar_url ? (
+          <Avatar size={32} name={me.username} src={me.avatar_url} />
+        ) : (
+          <span className="grid size-8 shrink-0 place-items-center rounded-pill border border-border bg-raised text-text-2">
+            <User size={16} aria-hidden />
+          </span>
+        )
+      }
+      reactions={QUICK_REACTIONS}
       inputRef={inputRef}
     />
   );
@@ -440,7 +495,7 @@ export function PostDetailView({
   );
 
   const signedOutBlock: ReactNode = signedOut ? (
-    <div className="flex flex-col gap-3 px-4 pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-11">
+    <div className="flex flex-col gap-3 px-card pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-11">
       <p className="text-body text-text-2">
         {t("Sign in to request this outfit made to your measurements.")}
       </p>
@@ -461,7 +516,7 @@ export function PostDetailView({
     >
       {variant === "dialog" ? (
         <>
-          <PageBar onBack={onClose} className="pt-6 md:hidden" />
+          <PageBar onBack={onClose} className="md:hidden" />
           <DialogBar
             onClose={onClose}
             className={clsx("hidden md:flex", PLACE.dialog.bar)}
@@ -470,21 +525,21 @@ export function PostDetailView({
       ) : signedOut ? (
         signedOutBlock
       ) : (
-        <PageBar onBack={onBack} className={clsx("pt-6", PLACE.page.bar)} />
+        <PageBar onBack={onBack} className={PLACE.page.bar} />
       )}
 
       <header
         className={clsx(
-          "flex items-center gap-2 py-0.5 ps-3 pe-1",
+          "flex items-center gap-3 py-2 ps-page pe-2",
           PLACE[variant].head,
         )}
       >
         <Link
           href={authorHref}
           data-testid="detail-author-link"
-          className="flex min-w-0 flex-1 items-center gap-2"
+          className="flex min-w-0 flex-1 items-center gap-3"
         >
-          <span className="grid size-11 shrink-0 place-items-center">
+          <span className="grid size-9 shrink-0 place-items-center">
             <Avatar
               size={32}
               ring="gradient"
@@ -493,7 +548,7 @@ export function PostDetailView({
             />
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="truncate font-display text-body font-bold text-text">
+            <span className="truncate font-display text-body font-semibold text-text">
               {name}
             </span>
             <span className="truncate text-micro text-text-2">{subline}</span>
@@ -562,11 +617,11 @@ export function PostDetailView({
           }
           onComment={openComments}
           onShare={() => (signedOut ? void copyLink() : setShareOpen(true))}
-          className="px-1.5"
+          className="px-2.5"
         />
 
-        <div className="flex items-center gap-2 px-4 pb-2 pt-1">
-          <span className="tnum font-display text-body-lg font-bold text-text">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-card pb-3 pt-2">
+          <span className="tnum font-display text-body-lg font-semibold text-text">
             {post.base_price_cents !== null
               ? formatMoney(post.base_price_cents, post.currency)
               : t("Quote on request")}
@@ -625,7 +680,7 @@ export function PostDetailView({
             data-testid="message-designer"
             disabled={chat.status === "working"}
             onClick={() => void messageDesigner()}
-            className="mx-4 mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            className="mx-card mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <Send size={18} aria-hidden />
 
@@ -639,11 +694,11 @@ export function PostDetailView({
           models={post.model_tags}
           postId={post.id}
           viewerUsername={account?.username ?? null}
-          className="px-4 pt-2"
+          className="px-card pt-2"
         />
 
         {post.comment_count > 0 ? (
-          <div className="flex min-h-11 items-center px-4">
+          <div className="flex min-h-11 items-center px-card">
             <Pressable
               type="button"
               onClick={openComments}
@@ -653,7 +708,7 @@ export function PostDetailView({
             </Pressable>
           </div>
         ) : null}
-        <div className="px-4 pb-4">
+        <div className="px-card pb-6">
           <time
             dateTime={post.created_at}
             suppressHydrationWarning
@@ -682,7 +737,7 @@ export function PostDetailView({
       {wide && signedOut ? (
         <div
           className={clsx(
-            "px-4 py-3 text-caption text-text-2",
+            "px-card py-3 text-caption text-text-2",
             PLACE[variant].foot,
           )}
         >
@@ -728,7 +783,7 @@ function CaptionBlock({
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
-    <p className={clsx("px-4 text-body text-text", !open && "line-clamp-2")}>
+    <p className={clsx("px-card text-body text-text", !open && "line-clamp-2")}>
       <Link href={href}>{name}</Link> {caption}
       {!open && caption.length > 80 ? (
         <>

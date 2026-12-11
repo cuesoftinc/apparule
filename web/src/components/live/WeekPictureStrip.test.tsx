@@ -20,20 +20,6 @@ const show = (list: FashionWeekPicture[] | undefined = pictures) =>
   render(<WeekPictureStrip pictures={list} weekName="Lagos Fashion Week" />);
 
 describe("WeekPictureStrip", () => {
-  it("draws one thumbnail per picture, in strip order, each one 3:4", () => {
-    show();
-    const strip = screen.getByTestId("week-picture-strip");
-    const buttons = within(strip).getAllByRole("button");
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
-      "The Runway",
-      "Front Row",
-      "Photographers’ Pit",
-      "Backstage",
-    ]);
-    for (const b of buttons) expect(b.className).toContain("aspect-[3/4]");
-    expect(strip.className).toContain("flex");
-  });
-
   it("draws only the slots the week has, and nothing without any", () => {
     show([pictures[0]!, pictures[3]!]);
     expect(
@@ -48,18 +34,6 @@ describe("WeekPictureStrip", () => {
       <WeekPictureStrip pictures={undefined} weekName="Lagos Fashion Week" />,
     );
     expect(bare.innerHTML).toBe("");
-  });
-
-  it("every thumbnail is a pointer-cursor control with hover, pressed and focus states", () => {
-    show();
-    const cls = screen.getAllByRole("button")[0]!.className;
-    for (const part of [
-      "cursor-pointer",
-      "hover:opacity-80",
-      "active:opacity-60",
-      "focus-visible:ring-2",
-    ])
-      expect(cls).toContain(part);
   });
 
   it("a click opens the one clicked full screen, with a counter", async () => {

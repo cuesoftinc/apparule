@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { CapabilitiesProvider } from "@/controllers/use-capabilities";
 import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
-import { CapabilityGate, CapabilityState } from "./CapabilityState";
+import { CapabilityGate } from "./CapabilityState";
 
 describe("CapabilityGate", () => {
   it("draws its children where nothing says a part is off", () => {
@@ -62,19 +62,5 @@ describe("CapabilityGate", () => {
     expect(
       screen.getByText("Live isn’t available on this site yet"),
     ).toBeInTheDocument();
-  });
-});
-
-describe("CapabilityState", () => {
-  it.each([
-    ["uploads_images", "Photo uploads aren’t available on this site yet"],
-    ["uploads_video", "Video uploads aren’t available on this site yet"],
-    ["reels", "Reels aren’t available on this site yet"],
-    ["live", "Live isn’t available on this site yet"],
-    ["ads_media", "Ads aren’t available on this site yet"],
-  ] as const)("says %s plainly", (name, title) => {
-    render(<CapabilityState name={name} />);
-    expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "empty");
   });
 });

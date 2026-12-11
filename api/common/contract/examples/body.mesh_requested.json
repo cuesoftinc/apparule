@@ -1,0 +1,17 @@
+{
+  "type": "apparule.body.mesh_requested",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0301",
+  "request_id": "2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091",
+  "produced_at": "2026-12-11T10:00:00Z",
+  "data": {
+    "customer_id": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
+    "key": "9f86d081884c7d659a2feaa0c55ad015-3a7bd3e2360a",
+    "height_cm": 170,
+    "measurements": { "bust": 92, "waist": 74, "hip": 100 },
+    "sex": "women",
+    "hair": "bob",
+    "hair_colour": "black",
+    "skin_tone": "medium"
+  }
+}

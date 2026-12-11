@@ -6,7 +6,7 @@
 import { Pressable } from "./Pressable";
 import { useState } from "react";
 import clsx from "clsx";
-import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertTriangle, CircleCheck, Info, X } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 
 export type BannerTone = "info" | "warn" | "error" | "success";
@@ -28,7 +28,7 @@ const TONE_ICON: Record<BannerTone, typeof Info> = {
   info: Info,
   warn: AlertTriangle,
   error: AlertTriangle,
-  success: CheckCircle2,
+  success: CircleCheck,
 };
 
 // Action links bind to the tone token (Learn more=link, Re-verify=warn…) —

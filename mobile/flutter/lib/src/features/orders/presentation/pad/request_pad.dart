@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -19,14 +20,13 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The padding every request step shares: [kPadInset] sides, the step
 /// indicator sits above it.
 const EdgeInsets _stepPadding = EdgeInsets.fromLTRB(
   kPadInset,
-  AppSpaceTokens.s16,
+  AppLayoutTokens.blockGap,
   kPadInset,
   AppSpaceTokens.s32,
 );
@@ -197,7 +197,7 @@ class PadSnapshotStep extends StatelessWidget {
               onChanged: (_) => onSelect(session.id),
             ),
           ),
-        const SizedBox(height: AppSpaceTokens.s24),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         if (cta != null) PadCta(child: cta!),
       ],
     );
@@ -259,7 +259,7 @@ class PadDetailsStep extends StatelessWidget {
       TextInputType? keyboardType,
       int maxLines = 1,
     }) => Padding(
-      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+      padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
       child: AppTextField(
         label: label,
         controller: controller,
@@ -300,11 +300,11 @@ class PadDetailsStep extends StatelessWidget {
               : l10n.padRequestOptional,
         ),
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+          padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
           child: Builder(
             builder: (field) => PadSelectField(
               label: l10n.requestNeedByLabel,
-              icon: LucideIcons.calendar,
+              icon: AppIcons.calendar,
               value: needBy == null ? null : formatMonthDayYear(needBy!),
               hintText: l10n.requestNeedByHint,
               onPressed: () => onPickNeedBy(field),
@@ -313,7 +313,7 @@ class PadDetailsStep extends StatelessWidget {
         ),
         if (turnaroundDays case final days?)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+            padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
             child: AppBanner(
               message: l10n.requestTurnaroundWarning(days),
               tone: BannerTone.warn,
@@ -325,7 +325,7 @@ class PadDetailsStep extends StatelessWidget {
           hint: l10n.padRequestHintNotes,
           maxLines: 3,
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.itemGap),
         if (cta != null) PadCta(child: cta!),
       ],
     );
@@ -475,7 +475,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
             '${formatMonthDayYear(session.createdAt)} · $method',
             onPressed: () => setState(() => _open = !_open),
             trailing: Icon(
-              _open ? LucideIcons.chevronUp : LucideIcons.chevronRight,
+              _open ? AppIcons.chevronUp : AppIcons.chevronRight,
               size: 20,
               color: colors.textSecondary,
             ),
@@ -525,15 +525,15 @@ class _PadReviewStepState extends State<PadReviewStep> {
             formatMonthDayYear(widget.needBy!),
           ),
         if (widget.notes.trim().isNotEmpty)
-          row(LucideIcons.fileText, l10n.padDetailsNotes, widget.notes.trim()),
+          row(AppIcons.fileText, l10n.padDetailsNotes, widget.notes.trim()),
         row(
-          LucideIcons.creditCard,
+          AppIcons.creditCard,
           l10n.requestBudgetLabel,
           budgetMinor == null
               ? '—'
               : formatMoney(budgetMinor, currency: post.currency),
         ),
-        const SizedBox(height: AppSpaceTokens.s24),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         if (widget.cta != null) PadCta(child: widget.cta!),
       ],
     );
@@ -579,7 +579,7 @@ class PadSnapshotLoading extends StatelessWidget {
               ],
             ),
           ),
-        const SizedBox(height: AppSpaceTokens.s24),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         PadCta(child: cta),
       ],
     );

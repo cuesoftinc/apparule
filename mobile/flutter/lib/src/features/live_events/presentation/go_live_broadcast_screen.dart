@@ -293,6 +293,13 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
                               name: c.author,
                               image: livePicture(c.avatarAsset),
                               text: c.text,
+                              pressVerified: c.pressVerified,
+                              buyerVerified: c.buyerVerified,
+                              onPressVerified: () => unawaited(
+                                PressProfileRoute(
+                                  username: c.author,
+                                ).push<void>(context),
+                              ),
                               kind: c.isHost
                                   ? LiveCommentKind.host
                                   : LiveCommentKind.comment,
@@ -376,6 +383,10 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
       name: c.author,
       image: livePicture(c.avatarAsset),
       text: c.text,
+      pressVerified: c.pressVerified,
+      buyerVerified: c.buyerVerified,
+      onPressVerified: () =>
+          unawaited(PressProfileRoute(username: c.author).push<void>(context)),
       kind: c.isHost ? LiveCommentKind.host : LiveCommentKind.comment,
     );
     final empty = Text(

@@ -25,9 +25,10 @@ enum ProfileTab {
   };
 }
 
-/// ProfileTabs — the Figma `Profile Tabs` set (527:5149): four icon tabs
-/// under the header, the selected one with a 2 px accent underline. Each is
-/// a 48 px target with hover, pressed and focus states.
+/// ProfileTabs — the Figma `Profile Tabs` set (527:5149), as Instagram's
+/// strip: icon tabs under the header on a hairline, the selected one in full
+/// ink with a 2 px underline across its whole tab. Each is a 48 px target
+/// with hover, pressed and focus states.
 class ProfileTabs extends StatelessWidget {
   const ProfileTabs({
     required this.selected,
@@ -43,43 +44,49 @@ class ProfileTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Row(
-      children: <Widget>[
-        for (final tab in tabs)
-          Expanded(
-            child: AppTapArea(
-              onPressed: () => onSelect(tab),
-              radius: BorderRadius.zero,
-              semanticLabel: tab.label(context.l10n),
-              selected: tab == selected,
-              builder: (context, state) => SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    Icon(
-                      tab.icon,
-                      size: AppSpaceTokens.s24,
-                      color: tab == selected
-                          ? colors.textPrimary
-                          : colors.textSecondary,
-                    ),
-                    if (tab == selected)
-                      Positioned(
-                        bottom: 0,
-                        child: Container(
-                          width: AppSpaceTokens.s40,
-                          height: AppSpaceTokens.s2,
-                          color: colors.accentDefault,
-                        ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (final tab in tabs)
+            Expanded(
+              child: AppTapArea(
+                onPressed: () => onSelect(tab),
+                radius: BorderRadius.zero,
+                semanticLabel: tab.label(context.l10n),
+                selected: tab == selected,
+                builder: (context, state) => SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      Icon(
+                        tab.icon,
+                        size: AppSpaceTokens.s24,
+                        color: tab == selected
+                            ? colors.textPrimary
+                            : colors.textSecondary,
                       ),
-                  ],
+                      if (tab == selected)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            height: AppSpaceTokens.s2,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

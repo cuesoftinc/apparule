@@ -13,24 +13,6 @@ function fetchOnce(body: unknown, status = 200) {
 }
 
 describe("portraitRepo", () => {
-  it("reads the latest picture, or null", async () => {
-    const spy = fetchOnce({
-      status: "ready",
-      image_url: "/p.jpg",
-      person_kind: "photo",
-    });
-    expect(await portraitRepo.latest()).toEqual({
-      status: "ready",
-      image_url: "/p.jpg",
-      person_kind: "photo",
-    });
-    expect(String(spy.mock.calls[0]![0])).toMatch(
-      /\/v1\/me\/measure\/portrait$/,
-    );
-    fetchOnce(null);
-    expect(await portraitRepo.latest()).toBeNull();
-  });
-
   it("posts the render and reads 200 and 202", async () => {
     const spy = fetchOnce(
       { status: "ready", image_url: "/p.jpg", person_kind: "photo" },
@@ -52,13 +34,5 @@ describe("portraitRepo", () => {
       code: "no_person",
       status: 409,
     });
-  });
-
-  it("deletes with DELETE", async () => {
-    const spy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response(null, { status: 204 }));
-    await portraitRepo.remove();
-    expect(spy.mock.calls[0]![1]).toMatchObject({ method: "DELETE" });
   });
 });

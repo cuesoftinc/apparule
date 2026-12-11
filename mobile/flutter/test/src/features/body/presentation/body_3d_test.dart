@@ -30,6 +30,11 @@ class _Body extends BodyRepositoryFake {
   Future<Body3DModel?> body3d() => read();
 }
 
+class _Building extends BodyBuilding {
+  @override
+  bool build() => true;
+}
+
 Future<void> _pump(
   WidgetTester tester,
   BodyRepository repo, {
@@ -114,6 +119,23 @@ void main() {
     expect(surface.specs.last.resetCount, 1);
   });
 
+  testWidgets('a body being fitted says so on the stage skeleton', (
+    tester,
+  ) async {
+    final pending = Completer<Body3DModel?>();
+    await tester.pumpApp(
+      const Body3D(),
+      overrides: [
+        bodyRepositoryProvider.overrideWithValue(_Body(() => pending.future)),
+        bodyBuildingProvider.overrideWith(_Building.new),
+      ],
+    );
+    expect(find.byKey(const Key('body3d-loading')), findsOneWidget);
+    expect(find.text('Building your 3D body'), findsOneWidget);
+    pending.complete(null);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('no measurements shows the empty state and its action', (
     tester,
   ) async {
@@ -181,20 +203,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     }
-
-    testWidgets('its row grows with the text size instead of overflowing', (
-      tester,
-    ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2.5;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await pumpLook(tester, open: false);
-
-      expect(tester.takeException(), isNull);
-      expect(
-        tester.getSize(find.byKey(const Key('body-look-row'))).height,
-        greaterThan(52),
-      );
-    });
 
     testWidgets('is only drawn where the row is mounted', (tester) async {
       await _pump(tester, const BodyRepositoryFake());

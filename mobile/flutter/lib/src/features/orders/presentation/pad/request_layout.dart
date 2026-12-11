@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -54,7 +55,7 @@ class RequestPadLayout extends StatelessWidget {
   static const Key mediaKey = ValueKey<String>('request-media');
 
   /// The phone parts' own side inset (AppHeader, the step bodies).
-  static const double partInset = AppSpaceTokens.s16;
+  static const double partInset = AppLayoutTokens.pageMargin;
 
   Widget _media(BuildContext context, {required BoxFit fit}) {
     final picture = image;
@@ -173,7 +174,7 @@ class RequestSentPad extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpaceTokens.s16),
+              const SizedBox(height: AppLayoutTokens.blockGap),
               Text(
                 l10n.padRequestSentTitle,
                 style: type.title.copyWith(color: colors.textPrimary),

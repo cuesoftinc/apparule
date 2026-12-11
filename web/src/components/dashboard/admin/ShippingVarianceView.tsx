@@ -32,7 +32,7 @@ function Skeleton() {
       aria-busy="true"
       aria-label={tNow("Loading")}
       data-testid="variance-skeleton"
-      className="flex flex-col gap-3 px-4 md:px-0"
+      className="flex flex-col gap-3 px-page md:px-0"
     >
       <Bone className="h-6 w-40 rounded-pill" />
       {Array.from({ length: 3 }, (_, i) => (
@@ -107,7 +107,7 @@ export function ShippingVarianceView() {
           </PageState>
         ) : null}
         {load.kind === "ready" && load.report.items.length > 0 ? (
-          <div className="flex flex-col gap-4 px-4 md:px-0">
+          <div className="flex flex-col gap-4 px-page md:px-0">
             <dl className="flex flex-wrap gap-6" data-testid="variance-totals">
               {Object.entries(load.report.totals).map(([currency, cents]) => (
                 <div key={currency}>

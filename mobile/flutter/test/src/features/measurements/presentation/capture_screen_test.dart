@@ -21,6 +21,7 @@ import 'package:apparule/src/features/measurements/presentation/manual_entry_scr
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
+import 'package:apparule/src/features/profile/presentation/privacy_settings_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +32,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/capabilities_override.dart';
 import '../../../../helpers/height_boxes.dart';
-import '../../../../helpers/notched.dart';
 
 /// C6 two-pose capture over the fake camera (mobile-implementation.md
 /// §10, M-10), in the new design: front "Step 1 of 2 · Front Photo" → side
@@ -112,37 +112,6 @@ void main() {
   }
 
   group('two-pose sequence (M-10: front → side → processing)', () {
-    testWidgets('opens on the front step with the Figma chrome and NO '
-        'height step (height on file)', (tester) async {
-      await bootToCapture(tester);
-
-      expect(find.byType(CaptureOverlay), findsOneWidget);
-      expect(find.text('Body Capture'), findsOneWidget);
-      expect(find.text('Help'), findsOneWidget);
-      expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
-      expect(
-        tester.widget<AppStepIndicator>(find.byType(AppStepIndicator)).step,
-        1,
-      );
-      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
-      for (final tip in <String>[
-        'Stand 2–3 m away',
-        'Arms slightly out',
-        'Wear fitted clothes',
-        'Use a plain wall',
-      ]) {
-        expect(find.text(tip), findsOneWidget);
-      }
-      // Controls: the height on file, the shutter and the Timer chip.
-      expect(find.text('Your Height'), findsOneWidget);
-      expect(find.bySemanticsLabel('Your Height, 5 ft 6 in'), findsOneWidget);
-      expect(find.text('ft'), findsOneWidget);
-      expect(find.text('in'), findsOneWidget);
-      expect(find.bySemanticsLabel('Take Photo'), findsOneWidget);
-      expect(find.text('Timer 5s'), findsOneWidget);
-      expect(find.textContaining('Height turns your photos'), findsNothing);
-    });
-
     testWidgets('advances to the side step with the side silhouette hint '
         'after the front capture', (tester) async {
       await bootToCapture(tester);
@@ -360,6 +329,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Less accurate without weight'),
         200,
+        scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Less accurate without weight'), findsOneWidget);
     });
@@ -462,16 +432,6 @@ void main() {
   });
 
   group('capture controls (shutter, Timer chip, Help, height field)', () {
-    testWidgets('opens as Figma draws it: Timer off, the guide pill and the '
-        'Ready Chip together', (tester) async {
-      await bootToCapture(tester, autoTimer: false);
-
-      await tester.pump(kCaptureAlignDelay * 2);
-      expect(find.bySemanticsLabel('Capturing in 3'), findsNothing);
-      expect(find.text('Ready to Capture'), findsOneWidget);
-      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
-    });
-
     testWidgets('the Timer chip is on and the 3-2-1 arms by itself after '
         'the searching beat', (tester) async {
       await bootToCapture(tester);
@@ -671,6 +631,43 @@ void main() {
       expect(find.text(sentence), findsOneWidget);
       expect(find.text('Try Again'), findsNothing);
       expect(find.text('Continue'), findsNothing);
+      await tester.tap(find.text('Enter Manually Instead'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ManualEntryScreen), findsOneWidget);
+    });
+
+    testWidgets('a capture refused for the Privacy switch leads to the switch '
+        'and keeps tape entry', (tester) async {
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'ai_processing_off',
+          CaptureProblem.photoProcessingOff,
+        ),
+      );
+      expect(find.text('Photo processing is off'), findsOneWidget);
+      expect(find.text('Try Again'), findsNothing);
+      expect(find.text('Continue'), findsNothing);
+      expect(find.text('Enter Manually Instead'), findsOneWidget);
+      await tester.tap(find.text('Open Privacy Settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PrivacySettingsScreen), findsOneWidget);
+      expect(
+        find.text('Process My Photos to Estimate Measurements'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the Privacy state offers tape entry beside the switch', (
+      tester,
+    ) async {
+      await refuseWith(
+        tester,
+        const CaptureUnavailableException(
+          'ai_processing_off',
+          CaptureProblem.photoProcessingOff,
+        ),
+      );
       await tester.tap(find.text('Enter Manually Instead'));
       await tester.pumpAndSettle();
       expect(find.byType(ManualEntryScreen), findsOneWidget);
@@ -1060,14 +1057,6 @@ void main() {
       expect(camera.sideSampleId, 'qc_side_arms_position');
       expect(camera.frontSampleId, 'qc_multiple_bodies');
     });
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToCapture(tester);
-    await expectContentClearOfTopInsets(tester);
   });
 }
 

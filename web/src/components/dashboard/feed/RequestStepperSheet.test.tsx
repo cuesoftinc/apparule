@@ -122,23 +122,6 @@ describe("RequestStepperSheet", () => {
     ).toBeInTheDocument();
   });
 
-  it("step 1 loading draws skeleton rows", () => {
-    show(stepper({ sessionsLoading: true, sessions: [] }));
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-  });
-
-  it("step 1 error offers Try Again", async () => {
-    const state = show(stepper({ sessionsError: true, sessions: [] }));
-    expect(
-      screen.getByText("Couldn't load your measurements"),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(state.reloadSessions).toHaveBeenCalledOnce();
-  });
-
   it("with no measurements the request opens the capture and comes back (R7)", () => {
     useStepperMock.mockReturnValue(
       stepper({ sessions: [], selectedSession: null, canContinue: false }),

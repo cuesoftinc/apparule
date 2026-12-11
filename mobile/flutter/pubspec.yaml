@@ -12,9 +12,8 @@ environment:
 
 # The ratified dependency set (standards-research ledger, verified pub.dev
 # 2026-07-21). Sign-in rides the API's Google SSO handoff in a browser
-# tab (flutter_web_auth_2, §9); firebase_core stays for push, with the
-# per-flavor `flutterfire configure` output (firebase_options.dart for
-# prod, firebase_options_dev.dart) pending `firebase login --reauth`.
+# tab (flutter_web_auth_2, §9); firebase_core and firebase_messaging carry
+# push, started from the flavor's public FIREBASE_* defines (env/README.md).
 dependencies:
   cached_network_image: ^4.0.3
   # Pin-ledger addition (C6 capture wave): the first-party camera plugin
@@ -33,6 +32,7 @@ dependencies:
   datadog_flutter_plugin: 3.7.0
   dio: ^5.11.1
   firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -59,10 +59,6 @@ dependencies:
   # 0.20.2 exactly — ^0.20.2 is the widest range the SDK admits.
   intl: ^0.20.2
   json_annotation: ^4.9.0
-  # Pin-ledger addition (component wave): the design system's iconography
-  # is Lucide (design.md §2; c-series inventory `icon/*` set) — icon-font
-  # package, glyphs referenced as `LucideIcons.*`.
-  lucide_icons_flutter: ^4.0.5
   # 1.4.0+ needs Flutter 3.47; ^1.2.0 resolves to 1.2.0 on the 3.44.7 pin.
   material_ui: ^1.2.0
   # Pin-ledger addition (3D body viewer) — FLAGGED: not yet in the ratified
@@ -192,6 +188,12 @@ flutter:
   # (mobile-implementation.md §7). Weights follow Figma file A's text styles.
   # License: assets/fonts/OFL.txt.
   fonts:
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/PhosphorRegular.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/PhosphorFill.ttf
     - family: Space Grotesk
       fonts:
         - asset: assets/fonts/SpaceGrotesk-Medium.ttf

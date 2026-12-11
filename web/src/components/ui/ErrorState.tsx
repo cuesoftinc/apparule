@@ -4,7 +4,7 @@
 // failed in plain words, one Try Again. `master` draws the 64px disc, 18px
 // title and 44px button of the profile screens' frames.
 import clsx from "clsx";
-import { CircleAlert, type LucideIcon } from "lucide-react";
+import { CircleAlert, type IconComponent } from "@/components/icons";
 import { Button } from "./Button";
 import { N_ } from "@/i18n/marker";
 
@@ -21,7 +21,7 @@ export function ErrorState({
   body?: string;
   retryLabel?: string;
   /** Defaults to the alert glyph; Discover's offline state draws a bell. */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   onRetry: () => void;
   master?: boolean;
   className?: string;

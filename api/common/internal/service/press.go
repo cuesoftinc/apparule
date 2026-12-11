@@ -297,11 +297,11 @@ func (s *Services) DecideVerification(ctx context.Context, p *Principal, kind, u
 			if !ok {
 				return conflict("verification_not_pending", "There is no pending request for this account")
 			}
-			text := "Your " + kind + " verification was approved"
+			text := say("n." + kind + "_verification_approved")
 			if status == "rejected" {
-				text = "Your " + kind + " verification was not approved: " + why
+				text = say("n."+kind+"_verification_rejected", "why", why)
 			}
-			if err := notify(ctx, tx, note{To: id, Kind: kind + "_verification", PayloadRef: id, RefKind: "account", Text: text}); err != nil {
+			if err := notify(ctx, tx, note{To: id, Kind: kind + "_verification", PayloadRef: id, RefKind: "account", Msg: text, Email: true}); err != nil {
 				return err
 			}
 			items, err := repository.VerificationQueue(ctx, tx, kind, status, 0, 500)
@@ -394,7 +394,7 @@ func (s *Services) RequestAccreditation(ctx context.Context, p *Principal, event
 				return err
 			}
 			if err := notify(ctx, tx, note{To: *e.HostAccountID, Kind: "press_accreditation_request", PayloadRef: e.ID, RefKind: "event",
-				Text: press.Person.Username + " from " + press.Outlet + " asked for press accreditation to " + e.Title, Actor: &model.Actor{Username: press.Person.Username, AvatarURL: press.Person.AvatarURL, AccountID: p.AccountID}}); err != nil {
+				Msg: say("n.accreditation_request", "user", press.Person.Username, "outlet", press.Outlet, "event", e.Title), Actor: &model.Actor{Username: press.Person.Username, AvatarURL: press.Person.AvatarURL, AccountID: p.AccountID}}); err != nil {
 				return err
 			}
 		}
@@ -480,7 +480,7 @@ func (s *Services) DecideAccreditation(ctx context.Context, p *Principal, id str
 				return err
 			}
 			if err := notify(ctx, tx, note{To: a.PressID, Kind: "press_accreditation_decision", PayloadRef: e.ID, RefKind: "event",
-				Text: "Your press accreditation to " + e.Title + " was " + verb}); err != nil {
+				Msg: say("n.accreditation_"+verb, "event", e.Title), Email: true}); err != nil {
 				return err
 			}
 			row, err := repository.AccreditationByID(ctx, tx, a.ID, false)

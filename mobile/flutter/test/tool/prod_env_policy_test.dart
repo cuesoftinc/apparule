@@ -69,6 +69,24 @@ void main() {
     expect(problems.single, contains('DD_CLIENT_TOKEN'));
   });
 
+  test('the Firebase defines are optional but never empty', () {
+    const firebase = {
+      'FIREBASE_API_KEY': 'public-key',
+      'FIREBASE_PROJECT_ID': 'apparule-prod',
+      'FIREBASE_MESSAGING_SENDER_ID': '1234567890',
+      'FIREBASE_APP_ID_IOS': '1:1234567890:ios:abc',
+      'FIREBASE_APP_ID_ANDROID': '1:1234567890:android:abc',
+    };
+    expect(prodEnvViolations({...store, ...firebase}), isEmpty);
+    final problems = prodEnvViolations({
+      ...store,
+      ...firebase,
+      'FIREBASE_API_KEY': '',
+    });
+    expect(problems, hasLength(1));
+    expect(problems.single, contains('FIREBASE_API_KEY'));
+  });
+
   test('each dev-phone switch fails a store build', () {
     final refused = appDefines.entries
         .where((e) => e.value == StoreDefine.refused)

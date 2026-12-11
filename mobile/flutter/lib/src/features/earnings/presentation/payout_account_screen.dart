@@ -327,17 +327,19 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
       onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[if (!unavailable) save],
-      body: ListView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s24,
+      body: Builder(
+        builder: (context) => ListView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s24,
+            ),
           ),
+          children: unavailable ? <Widget>[status] : fields,
         ),
-        children: unavailable ? <Widget>[status] : fields,
       ),
     );
   }

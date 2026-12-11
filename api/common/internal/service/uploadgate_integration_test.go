@@ -286,6 +286,12 @@ func TestAskForReviewThenDismiss(t *testing.T) {
 		if suspended != (action == "suspend_account") {
 			t.Errorf("%s: suspended = %v", action, suspended)
 		}
+		// A ticket whose appeal was answered cannot ask again.
+		_, err = e.s.AskForReview(ctx, h.designer, h.token)
+		var apiErr *service.Error
+		if !errors.As(err, &apiErr) || apiErr.Status != http.StatusConflict || apiErr.Code != "appeal_closed" {
+			t.Errorf("%s: asking again after the answer: %v", action, err)
+		}
 	}
 }
 

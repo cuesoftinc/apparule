@@ -1,11 +1,12 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -32,7 +33,7 @@ class PrivacySettingsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.settingsPrivacyRow,
       backLabel: l10n.settingsBack,
@@ -81,10 +82,10 @@ class _PrivacyBody extends ConsumerWidget {
 
     Widget helper(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s8,
+        AppLayoutTokens.pageMargin,
+        AppLayoutTokens.itemGap,
       ),
       child: Text(
         text,
@@ -105,7 +106,16 @@ class _PrivacyBody extends ConsumerWidget {
               .setPrivacyPrefs(prefs.copyWith(aiProcessing: v)),
         ),
         helper(l10n.privacyAiHelper),
-        AppSectionHead(l10n.privacyRetentionSection),
+        AppFlatRow.toggle(
+          icon: AppIcons.sparkles,
+          title: l10n.privacyTrainingToggle,
+          value: prefs.modelTraining,
+          onChanged: (v) => ref
+              .read(settingsViewModelProvider.notifier)
+              .setPrivacyPrefs(prefs.copyWith(modelTraining: v)),
+        ),
+        helper(l10n.privacyTrainingHelper),
+        AppSectionHead(l10n.privacyRetentionSection, spaced: true),
         helper(l10n.privacyRetentionBody),
         AppFlatRow.toggle(
           icon: AppIcons.mapPin,
@@ -116,7 +126,7 @@ class _PrivacyBody extends ConsumerWidget {
               .setPrivacyPrefs(prefs.copyWith(nearbyRecommendations: v)),
         ),
         helper(l10n.privacyNearbyHelper),
-        AppSectionHead(l10n.privacySafetySection),
+        AppSectionHead(l10n.privacySafetySection, spaced: true),
         AppFlatRow(
           icon: AppIcons.block,
           title: l10n.blockedAccountsTitle,
@@ -128,15 +138,24 @@ class _PrivacyBody extends ConsumerWidget {
             const BlockedAccountsRoute(),
           ),
         ),
-        AppSectionHead(l10n.privacyConsentSection),
+        AppSectionHead(l10n.privacyConsentSection, spaced: true),
         for (final record in profile.consent)
           AppFlatRow(
             icon: AppIcons.circleCheck,
-            title: l10n.privacyConsentLine(switch (record.document) {
-              'tos' => l10n.privacyConsentTos,
-              'privacy' => l10n.privacyConsentPrivacy,
-              final other => other,
-            }, formatMonthDayYear(record.acceptedAt)),
+            title: record.document == 'model_training'
+                ? (prefs.modelTraining
+                      ? l10n.privacyConsentTrainingGranted(
+                          formatMonthDayYear(record.acceptedAt),
+                        )
+                      : l10n.privacyConsentTrainingWithdrawn(
+                          formatMonthDayYear(record.acceptedAt),
+                        ))
+                : l10n.privacyConsentLine(switch (record.document) {
+                    'tos' => l10n.privacyConsentTos,
+                    'privacy' => l10n.privacyConsentPrivacy,
+                    final other => other,
+                  }, formatMonthDayYear(record.acceptedAt)),
+            chevron: false,
           ),
         AppFlatRow(
           icon: AppIcons.link,

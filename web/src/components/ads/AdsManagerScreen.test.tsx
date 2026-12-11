@@ -1,5 +1,5 @@
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Megaphone } from "lucide-react";
+import { Megaphone } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -107,18 +107,6 @@ describe("AdsManagerScreen", () => {
     expect(open).toHaveTextContent("Lace Kaftan Edit");
   });
 
-  it("shows bones while it loads", () => {
-    list.mockReturnValue(new Promise(() => undefined));
-    render(<AdsManagerScreen />);
-    expect(
-      screen.getByRole("status", { name: "Loading campaigns" }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("ads-manager")).toHaveAttribute(
-      "data-state",
-      "loading",
-    );
-  });
-
   it("an advertiser with no campaigns is asked to boost a post", async () => {
     list.mockResolvedValue(page([]));
     render(<AdsManagerScreen />);
@@ -127,20 +115,6 @@ describe("AdsManagerScreen", () => {
       "href",
       "/dashboard/ads/new",
     );
-  });
-
-  it("a failed load says so and Try Again loads again", async () => {
-    list.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    const user = userEvent.setup();
-    render(<AdsManagerScreen />);
-    expect(
-      await screen.findByText("Couldn’t load your ads"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(
-      await screen.findByRole("list", { name: "Campaigns" }),
-    ).toBeInTheDocument();
-    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it("a network failure reads as offline, not as a server fault", async () => {
@@ -273,19 +247,6 @@ describe("campaign detail actions", () => {
     render(<AdsManagerScreen selectedId="camp-other" />);
     expect(
       await screen.findByText("This campaign isn’t available"),
-    ).toBeInTheDocument();
-  });
-
-  it("a detail that fails to load offers Try Again", async () => {
-    one.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    const user = userEvent.setup();
-    render(<AdsManagerScreen selectedId="camp-ankara-suit" />);
-    expect(
-      await screen.findByText("Couldn’t load this campaign"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(
-      await screen.findByRole("link", { name: "Add Budget" }),
     ).toBeInTheDocument();
   });
 

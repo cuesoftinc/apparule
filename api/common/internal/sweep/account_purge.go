@@ -74,6 +74,7 @@ const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm
 const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
 		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
+	UNION SELECT t.object_key FROM training_item t WHERE t.account_id = $1::uuid
 	UNION SELECT se.object_key FROM session_export se
 		LEFT JOIN measurement_session ms ON ms.id = se.session_id LEFT JOIN customer c ON c.id = ms.customer_id
 		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
@@ -122,6 +123,8 @@ var AnonymousAccount = map[string]string{
 	"suspended_at":               `a.created_at`,
 	"notification_prefs":         `DEFAULT`,
 	"privacy_prefs":              `DEFAULT`,
+	"body_choice":                `NULL`,
+	"language":                   `NULL`,
 	"is_private":                 `DEFAULT`,
 	"age_band":                   `NULL`,
 	"age_checked_at":             `NULL`,
@@ -436,6 +439,10 @@ func anonymise(ctx context.Context, tx pgx.Tx, accountID, designerID string) err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM shipment_event WHERE request_id IN (SELECT id FROM request WHERE customer_account_id = $1::uuid)`, accountID); err != nil {
 		return fmt.Errorf("shipment events: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM shipment_label_intent WHERE request_id IN
+		(SELECT id FROM request WHERE customer_account_id = $1::uuid OR designer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("label intents: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE shipment SET ship_from = `+fmt.Sprintf(goneAddress, "ship_from")+`
 		WHERE request_id IN (SELECT id FROM request WHERE designer_account_id = $1::uuid)`, accountID); err != nil {

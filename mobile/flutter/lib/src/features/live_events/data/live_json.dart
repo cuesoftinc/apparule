@@ -80,6 +80,8 @@ LiveComment liveCommentFromJson(
     text: json['body'] as String? ?? '',
     at: timeOf(json['created_at']),
     isHost: author.id == hostId,
+    pressVerified: author.pressVerified,
+    buyerVerified: author.buyerVerified,
   );
 }
 

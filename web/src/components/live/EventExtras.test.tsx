@@ -31,13 +31,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
 
-import {
-  HostTools,
-  InviteNotice,
-  LineUp,
-  TicketPanel,
-  TicketPanelSkeleton,
-} from "./EventExtras";
+import { HostTools, InviteNotice, LineUp, TicketPanel } from "./EventExtras";
 
 const tier = (patch: Partial<TicketTier> = {}): TicketTier => ({
   id: "t1",
@@ -190,17 +184,6 @@ describe("TicketPanel", () => {
     await user.click(screen.getByRole("button", { name: "Buy Tickets" }));
     expect(await screen.findByText("Not enough tickets left")).toBeVisible();
     expect(screen.getByRole("button", { name: "Buy Tickets" })).toBeEnabled();
-  });
-
-  it("the skeleton has the rows, the quantity line and the button of the loaded panel", async () => {
-    const { unmount } = render(<TicketPanelSkeleton />);
-    const skeleton = screen.getByTestId("ticket-panel-skeleton");
-    expect(skeleton.querySelectorAll("[class*='h-[60px]']")).toHaveLength(2);
-    unmount();
-    render(<TicketPanel event={event()} />);
-    const rows = await screen.findAllByTestId("ticket-tier");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]!.className).toContain("h-[60px]");
   });
 });
 

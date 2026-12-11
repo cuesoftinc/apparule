@@ -6,7 +6,7 @@
 // of the loaded list.
 import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 import type { Review } from "@/models";
 import { useReviews, type ReviewScope } from "@/controllers/use-reviews";
 import { Button } from "@/components/ui/Button";
@@ -156,7 +156,7 @@ export function ReviewsEntry({
     >
       {count > 0 ? (
         <>
-          <Star size={16} aria-hidden className="fill-warn text-warn" />
+          <Star size={16} aria-hidden filled className="text-warn" />
           <span className="tnum font-semibold">{average.toFixed(1)}</span>
           <Stars value={average} size={14} className="hidden md:inline-flex" />
           <span className="text-text-2">· {reviewCountLabel(count)}</span>

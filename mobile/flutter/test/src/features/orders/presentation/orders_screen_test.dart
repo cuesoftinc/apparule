@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
@@ -15,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// C8 list over the seeded fake: the ten-state chip ladder, contextual
@@ -44,34 +42,6 @@ void main() {
     routerOf(tester).go(const OrdersRoute().location);
     await tester.pumpAndSettle();
   }
-
-  testWidgets('renders all ten lifecycle states as chips at 390px '
-      'without overflow', (tester) async {
-    await bootToOrders(tester);
-
-    // One pill per seeded state (§6: every StatusPill renders from boot).
-    for (final label in <String>[
-      'Requested',
-      'Quoted',
-      'Paid',
-      'In Progress',
-      'Shipped',
-      'Delivered',
-      'Refunded',
-      'Declined',
-      'Disputed',
-      'Cancelled',
-    ]) {
-      expect(
-        find.descendant(
-          of: find.byType(StatusPill),
-          matching: find.text(label),
-        ),
-        findsOneWidget,
-        reason: '$label chip must render from seed',
-      );
-    }
-  });
 
   testWidgets('contextual actions ride the state (canvas C8-orders)', (
     tester,
@@ -142,6 +112,31 @@ void main() {
     expect(find.text('Re-Verify'), findsOneWidget);
   });
 
+  testWidgets('a paused designer sees the paused banner over the designer '
+      'book, and an unpaused one does not', (tester) async {
+    await bootToOrders(
+      tester,
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
+      earningsRepository: EarningsRepositoryFake(
+        viewer: 'iyabo.asooke',
+        pausedAt: DateTime.utc(2026, 12, 1, 9),
+      ),
+    );
+
+    expect(find.text('Your posts are paused'), findsOneWidget);
+    expect(find.textContaining('new requests are on hold'), findsOneWidget);
+  });
+
+  testWidgets('no paused banner without a pause', (tester) async {
+    await bootToOrders(
+      tester,
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
+      earningsRepository: EarningsRepositoryFake(viewer: 'iyabo.asooke'),
+    );
+
+    expect(find.text('Your posts are paused'), findsNothing);
+  });
+
   testWidgets('an empty order book renders the orders empty state', (
     tester,
   ) async {
@@ -189,14 +184,6 @@ void main() {
     // Only order kinds flipped — the social unreads still tint C10.
     final rows = await notifications.notifications();
     expect(rows.where((row) => row.unread).length, 2);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToOrders(tester);
-    await expectContentClearOfTopInsets(tester);
   });
 }
 

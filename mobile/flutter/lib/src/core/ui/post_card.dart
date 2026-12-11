@@ -4,6 +4,7 @@ import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_row.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
@@ -12,7 +13,6 @@ import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// PostCard — the Figma `PostCard` set (52:462); web sibling
@@ -164,7 +164,7 @@ class _PostCardState extends State<PostCard> {
                           width: 36,
                           height: 36,
                           child: Icon(
-                            LucideIcons.ellipsis,
+                            AppIcons.more,
                             size: 24,
                             color: colors.text,
                           ),
@@ -218,10 +218,10 @@ class _PostCardState extends State<PostCard> {
                         ),
                       ),
                     if (carousel)
-                      Positioned(
+                      PositionedDirectional(
                         // MI-4 count pill (Figma 52:368) — inverse surface.
                         top: 12,
-                        right: 12,
+                        end: 12,
                         child: Container(
                           height: 22,
                           padding: const EdgeInsets.symmetric(

@@ -8,7 +8,7 @@
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
-import { Calendar, Camera, CircleAlert, Users } from "lucide-react";
+import { Calendar, Camera, CircleAlert, Users } from "@/components/icons";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -330,7 +330,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
       title={editId ? t("Edit Event") : t("New Event")}
       drillIn={EVENTS_LIST}
     >
-      <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
+      <PageBody className="px-page pb-10 md:px-0 md:pb-0">
         {busy || loadingEdit ? (
           <PaneFormSkeleton />
         ) : (

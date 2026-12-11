@@ -1,7 +1,8 @@
 """api/segmentation: pose QC and measurements (system-design.md §4).
 
 No public ingress. HTTP serves only /health and /ready; the work arrives over
-Kafka as capture.ready and leaves as capture.measured. In cloud the service
+Kafka as capture.ready and leaves as capture.measured; a body build arrives as
+body.mesh_requested and leaves as body.mesh_result. In cloud the service
 scales to zero on request-based CPU (S-14): common settles it after publishing
 for it and at the end of every captures pass, and it handles what is waiting
 inside POST /internal/settle (shared-messaging.md, "Scale to zero") and, on a
@@ -19,7 +20,7 @@ from fastapi import FastAPI
 import settle
 from anny_fit.mesh import BodyMesher
 from app.config import QC, get_settings
-from body_route import router as body_mesh_router
+from body_build import BodyBuilds
 from contract import Contract
 from estimators import build_pipeline
 from health import router as health_router
@@ -29,6 +30,7 @@ from kafka.producer import Producer
 from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from pose.detector import PoseAnalyzer
 from storage import from_settings
+from telemetry import FlushBeforeResponseEnd
 from telemetry import configure as configure_logging
 from wake import CommonWaker
 
@@ -36,6 +38,8 @@ log = logging.getLogger("segmentation")
 
 # What a cold start handles before it opens its port: the captures waiting for it, a few fits at 1 vCPU, inside the start-up probe's 600 s.
 START_DRAIN_SECONDS = 60.0
+# A body build is fitted for minutes inside one handler: the body consumer may go this long between polls.
+BODY_POLL_INTERVAL_MS = 15 * 60 * 1000
 
 
 @asynccontextmanager
@@ -83,13 +87,27 @@ async def lifespan(app: FastAPI):
         await waker.settle(topics.CAPTURE_MEASURED)
         log.info("capture failed; result sent", extra={"step": "capture.measured", "session_id": msg["session_id"], "status": "failed", "error_code": "pipeline_error"})
 
+    # Body builds run for minutes: their own group and consumer, so a build never holds the capture pool's lane (a capture keeps its capacity).
+    bodies = BodyBuilds(BodyMesher(), producer, waker, store, settings.storage_prefix)
     consumer = Consumer("capture", {topics.CAPTURE_READY: on_capture_ready}, settings, contract, store, on_failure, background=not settings.on_cloud_run)
+    body_consumer = Consumer(
+        "body",
+        {topics.BODY_MESH_REQUESTED: bodies.on_requested},
+        settings,
+        contract,
+        store,
+        bodies.on_failure,
+        background=not settings.on_cloud_run,
+        group_id=f"{settings.kafka_group}-body",
+        max_poll_interval_ms=BODY_POLL_INTERVAL_MS,
+    )
 
     async def run_settle(budget: float) -> dict:
-        return {"caught_up": await consumer.drain(budget)}
+        # A build already running in another settle request is not waited for: this one answers for the captures.
+        captures, builds = await asyncio.gather(consumer.drain(budget), body_consumer.drain_unless_busy(budget))
+        return {"caught_up": captures and builds}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
-    app.include_router(body_mesh_router(BodyMesher(), settings.internal_audience, settings.internal_invoker_list))
 
     gate = BrokerGate()
     restore_connects = gate.install()
@@ -101,7 +119,8 @@ async def lifespan(app: FastAPI):
         deadline = time.monotonic() + BUDGET_SECONDS
         await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
         await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
-        app.state.consumers = [consumer]
+        await connect_with_retry("body consumer", body_consumer.start, deadline, ready=brokers_ready)
+        app.state.consumers = [consumer, body_consumer]
         if settings.on_cloud_run:
             # A cold start has CPU until the port opens; the settle that started it may already have been given up by common.
             started = time.monotonic()
@@ -110,6 +129,7 @@ async def lifespan(app: FastAPI):
         try:
             yield
         finally:
+            await body_consumer.stop()
             await consumer.stop()
             await producer.stop()
             analyzer.close()
@@ -119,3 +139,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="apparule-api-segmentation", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(health_router)
+
+# What uvicorn serves: the app inside the wrapper that ships the request's spans before its last byte (request-based CPU).
+asgi = FlushBeforeResponseEnd(app)

@@ -1,9 +1,10 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppSectionLabel — the Body Strong label above a group of rows (the
@@ -158,11 +159,11 @@ class AppListRow extends StatelessWidget {
 
     Widget content(Widget? end) => Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
-        vertical: AppSpaceTokens.s12,
+        horizontal: AppLayoutTokens.pageMargin,
+        vertical: AppSpaceTokens.s14,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 28),
+        constraints: const BoxConstraints(minHeight: 32),
         child: Row(
           children: <Widget>[
             Expanded(
@@ -223,7 +224,7 @@ class AppListRow extends StatelessWidget {
             content(
               trailing ??
                   Icon(
-                    LucideIcons.chevronRight,
+                    AppIcons.chevronRight,
                     size: 20,
                     color: colors.textSecondary,
                   ),

@@ -19,8 +19,8 @@ import {
   SlidersHorizontal,
   Users,
   X,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { useRef, useState } from "react";
 import type { Conversation, Recipient } from "@/models";
 import { Button } from "@/components/ui/Button";
@@ -98,7 +98,7 @@ function Notice({
   action?: React.ReactNode;
   tone?: "accent" | "error";
   /** The accent glyph; Figma draws Search for no match and Users for no one to add. */
-  icon?: LucideIcon;
+  icon?: IconComponent;
 }) {
   return (
     <div
@@ -230,7 +230,7 @@ export function PeopleDialog({
             returnFocus.current = null;
             if (opener?.isConnected) opener.focus();
           }}
-          className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
+          className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-bg-elev px-page pb-4 pt-4 shadow-lg"
         >
           <header className="flex h-11 shrink-0 items-center justify-between">
             {backToMessage ? (

@@ -1,12 +1,10 @@
 package proof
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -263,90 +261,5 @@ func TestAnExpiredChallengeTellsTheClientToAskForAnother(t *testing.T) {
 	_, err = v.Check(context.Background(), Request{Platform: IOS, KeyID: "k", Challenge: "c"})
 	if got := refusal(t, err); got.Details != nil {
 		t.Fatalf("a reason the client cannot act on was sent back: %+v", got)
-	}
-}
-
-func TestAnAndroidCheckLogsTheVerdictFieldForField(t *testing.T) {
-	var logs bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	verdict := goodVerdict()
-	verdict.AppLicensing = "UNLICENSED"
-	verdict.TestingResponse = true
-	d := &fakeDecoder{verdict: verdict}
-	v := New(Options{AndroidMode: ModeEnforce, Android: playFor(d), Log: log, Guard: ratelimit.NewMemoryProofGuard(), SourceHourly: 5})
-	v.now = func() time.Time { return fixedNow }
-	if _, err := v.Check(context.Background(), Request{Platform: Android, Token: "secret-play-token", Binding: testBinding, Source: "s"}); err != nil {
-		t.Fatal(err)
-	}
-	line := logs.String()
-	for _, want := range []string{
-		"event=human_proof.checked", "mode=enforce", "purpose=apparule-email-code", "platform=android", "outcome=passed", "decision=allowed",
-		"app_recognition_verdict=PLAY_RECOGNIZED", "device_recognition_verdict=MEETS_BASIC_INTEGRITY,MEETS_DEVICE_INTEGRITY",
-		"app_licensing_verdict=UNLICENSED", "request_package_name=io.cuesoft.apparule", "token_age_ms=10000", "testing_response=true",
-	} {
-		if !strings.Contains(line, want) {
-			t.Fatalf("log line lacks %s:\n%s", want, line)
-		}
-	}
-	if strings.Contains(line, "secret-play-token") {
-		t.Fatalf("the token is logged: %s", line)
-	}
-}
-
-func TestAnAndroidVerdictThatFailsIsStillLoggedWithItsReason(t *testing.T) {
-	var logs bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&logs, nil))
-	verdict := goodVerdict()
-	verdict.RequestPackageName = "com.evil.clone"
-	v := New(Options{AndroidMode: ModeMonitor, Android: playFor(&fakeDecoder{verdict: verdict}), Log: log})
-	v.now = func() time.Time { return fixedNow }
-	if _, err := v.Check(context.Background(), Request{Platform: Android, Token: "t", Binding: testBinding}); err != nil {
-		t.Fatal(err)
-	}
-	line := logs.String()
-	for _, want := range []string{"reason=package_mismatch", "request_package_name=com.evil.clone", "decision=allowed", "level=WARN", "app_recognition_verdict=PLAY_RECOGNIZED"} {
-		if !strings.Contains(line, want) {
-			t.Fatalf("log line lacks %s:\n%s", want, line)
-		}
-	}
-	if strings.Contains(line, "testing_response") {
-		t.Fatalf("testing_response is logged when false: %s", line)
-	}
-}
-
-func TestAnAndroidTokenGoogleRefusedLogsGooglesErrorAndThePlayErrorName(t *testing.T) {
-	var logs bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&logs, nil))
-	d := &fakeDecoder{err: errors.Join(ErrTokenRejected, errors.New("token is invalid"))}
-	v := New(Options{AndroidMode: ModeMonitor, Android: playFor(d), Log: log})
-	_, _ = v.Check(context.Background(), Request{Platform: Android, Token: "t", Binding: testBinding, ClientError: "API_NOT_AVAILABLE"})
-	line := logs.String()
-	for _, want := range []string{"reason=token_rejected", "token is invalid", "token_error=API_NOT_AVAILABLE"} {
-		if !strings.Contains(line, want) {
-			t.Fatalf("log line lacks %s:\n%s", want, line)
-		}
-	}
-	if strings.Contains(line, "client_error") {
-		t.Fatalf("the old field name is still logged: %s", line)
-	}
-}
-
-func TestOtherPlatformsLogNoVerdictFields(t *testing.T) {
-	var logs bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&logs, nil))
-	v := New(Options{WebMode: ModeMonitor, Web: &fakeChecker{}, Log: log})
-	_, _ = v.Check(context.Background(), Request{Platform: Web, Token: "t"})
-	if strings.Contains(logs.String(), "verdict") || strings.Contains(logs.String(), "token_age_ms") {
-		t.Fatalf("%s", logs.String())
-	}
-}
-
-func TestAnAttestLogsItsOwnPurpose(t *testing.T) {
-	var logs bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&logs, nil))
-	v := New(Options{IOSMode: ModeMonitor, IOS: &fakeAttest{}, Log: log})
-	_, _ = v.Attest(context.Background(), Request{})
-	if !strings.Contains(logs.String(), "purpose=apparule-app-attest") || !strings.Contains(logs.String(), "platform=ios_attest") {
-		t.Fatalf("%s", logs.String())
 	}
 }

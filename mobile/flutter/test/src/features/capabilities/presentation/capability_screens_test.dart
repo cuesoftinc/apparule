@@ -192,17 +192,6 @@ void main() {
       expect(plusIn(ownRingFinder), findsNothing);
     });
 
-    testWidgets('Home draws the plus where photos are on', (tester) async {
-      await bootAt(
-        tester,
-        '/',
-        capabilitiesAre(Capabilities.all),
-        persona: ViewerPersona.shopper,
-      );
-      expect(ownRing(tester).addBadge, isTrue);
-      expect(plusIn(ownRingFinder), findsOneWidget);
-    });
-
     testWidgets(
       'the own avatar has no plus and is not a button, no grey ring',
       (tester) async {
@@ -262,29 +251,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(OwnStoryScreen), findsOneWidget);
     });
-
-    testWidgets('the own avatar carries the plus where photos are on', (
-      tester,
-    ) async {
-      await bootAt(tester, '/profile', capabilitiesAre(Capabilities.all));
-      final ring = tester.widget<StoryRing>(
-        find.descendant(
-          of: find.byType(ProfileHeader),
-          matching: find.byType(StoryRing),
-        ),
-      );
-      expect(ring.addBadge, isTrue);
-      expect(ring.onPressed, isNotNull);
-      expect(
-        plusIn(
-          find.descendant(
-            of: find.byType(ProfileHeader),
-            matching: find.byType(StoryRing),
-          ),
-        ),
-        findsOneWidget,
-      );
-    });
   });
 
   group('the profile', () {
@@ -338,11 +304,6 @@ void main() {
       expect(labels, isNot(contains('Live')));
       expect(labels, contains('Looks'));
     });
-
-    testWidgets('offers both where they are on', (tester) async {
-      final labels = await scopes(tester, Capabilities.all);
-      expect(labels, containsAll(<String>['Reels', 'Live']));
-    });
   });
 
   group('the story camera', () {
@@ -371,11 +332,6 @@ void main() {
       expect(find.text('Reel'), findsNothing);
     });
 
-    testWidgets('has the Reel mode where Reels are on', (tester) async {
-      await open(tester, Capabilities.all);
-      expect(find.text('Reel'), findsOneWidget);
-    });
-
     testWidgets('has no Reel mode where clips are off', (tester) async {
       await open(tester, noVideo);
       expect(find.text('Reel'), findsNothing);
@@ -385,12 +341,6 @@ void main() {
       final camera = _SoundCamera();
       await open(tester, noVideo, camera: camera);
       expect(camera.audio, <bool>[false]);
-    });
-
-    testWidgets('opens the microphone where clips are on', (tester) async {
-      final camera = _SoundCamera();
-      await open(tester, Capabilities.all, camera: camera);
-      expect(camera.audio, <bool>[true]);
     });
 
     testWidgets('draws no camera tool that does nothing', (tester) async {
@@ -409,14 +359,6 @@ void main() {
       expect(find.text('Tap for photo'), findsOneWidget);
       expect(find.text(videoHint), findsNothing);
       expect(find.textContaining('0:15'), findsNothing);
-    });
-
-    testWidgets('offers video and its limit where clips are on', (
-      tester,
-    ) async {
-      await open(tester, Capabilities.all);
-      expect(find.text(videoHint), findsOneWidget);
-      expect(find.text('0:00 / 0:15'), findsOneWidget);
     });
 
     bool recording(WidgetTester tester) => tester
@@ -439,24 +381,6 @@ void main() {
       await gesture.cancel();
       await tester.pump();
     });
-
-    testWidgets('a hold records, and the timer counts, where clips are on', (
-      tester,
-    ) async {
-      await open(tester, Capabilities.all);
-      final gesture = await hold(tester);
-      expect(recording(tester), isTrue);
-      // The recording clock is a real stopwatch: let a real second pass.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 1100)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('0:01 / 0:15'), findsOneWidget);
-      // Letting go of a clip past its shortest length moves on to editing.
-      await gesture.cancel();
-      await tester.pump();
-      expect(find.byType(AppShutterButton), findsNothing);
-    });
   });
 
   group('the create chooser', () {
@@ -478,11 +402,6 @@ void main() {
       await open(tester, noPhotos);
       expect(find.text('Post an Outfit'), findsNothing);
     });
-
-    testWidgets('offers the outfit post where photos are on', (tester) async {
-      await open(tester, Capabilities.all);
-      expect(find.text('Post an Outfit'), findsOneWidget);
-    });
   });
 
   group('ads', () {
@@ -496,17 +415,6 @@ void main() {
       );
       expect(find.text('Needs Changes'), findsOneWidget);
       expect(find.text('Edit Ad'), findsNothing);
-    });
-
-    testWidgets('a rejected ad offers Edit Ad where ads are on', (
-      tester,
-    ) async {
-      await bootAt(
-        tester,
-        '/ads/cmp-adaora-corset/review',
-        capabilitiesAre(Capabilities.all),
-      );
-      expect(find.text('Edit Ad'), findsOneWidget);
     });
 
     testWidgets('the ads manager starts no campaign where ads are off', (

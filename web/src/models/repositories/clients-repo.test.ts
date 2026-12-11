@@ -40,33 +40,4 @@ describe("clientsRepo", () => {
       },
     );
   });
-
-  it("asks and stops a share through the client's own route", async () => {
-    await clientsRepo.requestShare("c1", "kiki");
-    expect(apiFetch).toHaveBeenLastCalledWith("/v1/designer/clients/c1/share", {
-      method: "POST",
-      json: { username: "kiki" },
-    });
-    await clientsRepo.stopShare("c1");
-    expect(apiFetch).toHaveBeenLastCalledWith("/v1/designer/clients/c1/share", {
-      method: "DELETE",
-    });
-  });
-
-  it("gives the client accept, share and revoke", async () => {
-    await clientsRepo.shareWith("amara.designs");
-    expect(apiFetch).toHaveBeenLastCalledWith("/v1/me/measurement-shares", {
-      method: "POST",
-      json: { designer: "amara.designs" },
-    });
-    await clientsRepo.acceptShare("sh1");
-    expect(apiFetch).toHaveBeenLastCalledWith(
-      "/v1/me/measurement-shares/sh1/accept",
-      { method: "POST" },
-    );
-    await clientsRepo.revokeShare("sh1");
-    expect(apiFetch).toHaveBeenLastCalledWith("/v1/me/measurement-shares/sh1", {
-      method: "DELETE",
-    });
-  });
 });

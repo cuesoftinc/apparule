@@ -26,6 +26,7 @@ import type {
   OrderStatus,
   ParentConsentLink,
   PayoutBanks,
+  PausedDesigner,
   Post,
   PublicProfile,
   RatingSummary,
@@ -41,12 +42,16 @@ import type {
   UserSummary,
 } from "@/models";
 import { PARENT_CONSENT_NOTICES, canTransition, rateTotal } from "@/models";
+import { bodyChoiceOf } from "@/models/entities/account";
+import { isLocale } from "@/i18n/config";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
 import { currencyOfCountry } from "@/models/entities/reference";
 import { MOCK_COUNTRIES } from "./countries";
 import { ClientBook } from "./client-book";
+import { MoneyOutcomes } from "./money-outcomes";
+import { CloudRequests } from "./cloud-requests";
 import { MockApiError } from "./http";
 import { modelTagsFor } from "./model-tags";
 import {
@@ -557,6 +562,9 @@ export class MockStore {
   notifications: Notification[] = deepClone(seedNotifications);
   /** The tailor client book and its measurement shares (R21, R5). */
   clientBook = new ClientBook(this);
+  money = new MoneyOutcomes(this);
+  /** Cloud instance requests and their staff queue (APP-002). */
+  cloudRequests = new CloudRequests(this);
   /** Report id → every account whose report joined that open row. */
   private reporters = new Map<string, Set<string>>();
   reports: Report[] = deepClone(seedReports);
@@ -607,7 +615,10 @@ export class MockStore {
   >();
   orderCounter = 1059;
   /** Uploaded media (composer) — stands in for object storage. */
-  media = new Map<string, { data: string; contentType: string }>();
+  media = new Map<
+    string,
+    { data: string; contentType: string; kind?: string; owner?: string }
+  >();
   /** Threads that already received the scripted counterparty reply (MI-17). */
   autoReplied = new Set<string>();
 
@@ -690,7 +701,21 @@ export class MockStore {
       ...account,
       display_name: designer?.display_name ?? account.display_name,
       bio: designer ? (designer.bio ?? account.bio) : account.bio,
+      body_choice: bodyChoiceOf(account),
     });
+  }
+
+  /** PATCH /me/language: the interface language the account's server text is written in. */
+  setLanguage(username: string, language: unknown): Account {
+    if (typeof language !== "string" || !isLocale(language)) {
+      throw new MockApiError(
+        "validation_failed",
+        "language must be en, fr, pt, sw or ar",
+        422,
+      );
+    }
+    this.accountByUsername(username).language = language;
+    return this.me(username);
   }
 
   updateMe(
@@ -703,8 +728,11 @@ export class MockStore {
         | "bio"
         | "profile_location"
         | "measurement_template"
+        | "body_choice"
       >
     > & {
+      /** An uploaded square picture's media id, or null for the initials. */
+      avatar_media_id?: string | null;
       /** Partial per-event toggles — merged over the existing prefs. */
       notification_prefs?: Partial<NotificationPrefs>;
       privacy_prefs?: Partial<PrivacyPrefs>;
@@ -789,6 +817,56 @@ export class MockStore {
       );
     }
 
+    if (
+      patch.body_choice !== undefined &&
+      !["women", "men", "neutral"].includes(patch.body_choice)
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "body_choice must be women, men or neutral",
+        422,
+      );
+    }
+
+    // The profile photo: an avatar-kind upload of the caller's own that no one
+    // else wears, or null for the initials.
+    let avatarUrl: string | null | undefined;
+    if (patch.avatar_media_id !== undefined) {
+      const mediaId = patch.avatar_media_id;
+      if (mediaId === null) {
+        avatarUrl = null;
+      } else {
+        const media =
+          typeof mediaId === "string" ? this.media.get(mediaId) : undefined;
+        if (!media || (media.owner && media.owner !== username)) {
+          throw new MockApiError(
+            "validation_failed",
+            "avatar_media_id is not one of your uploads",
+            422,
+          );
+        }
+        if (media.kind !== "avatar") {
+          throw new MockApiError(
+            "validation_failed",
+            "That upload is not a profile photo",
+            422,
+          );
+        }
+        avatarUrl = `/api/mock/v1/media/${mediaId}`;
+        if (
+          this.accounts.some(
+            (a) => a.id !== account.id && a.avatar_url === avatarUrl,
+          )
+        ) {
+          throw new MockApiError(
+            "validation_failed",
+            "That photo is already in use",
+            422,
+          );
+        }
+      }
+    }
+
     if (renaming !== null) {
       this.rename(account.username, renaming);
       this.usernameChangedAt.set(account.id, Date.now());
@@ -808,6 +886,16 @@ export class MockStore {
       account.bio = bio;
       if (designer) designer.bio = bio;
     }
+    if (avatarUrl !== undefined) {
+      account.avatar_url = avatarUrl;
+      if (designer) {
+        designer.avatar_url = avatarUrl;
+        for (const post of this.posts) {
+          if (post.designer.id === designer.id)
+            post.designer.avatar_url = avatarUrl;
+        }
+      }
+    }
     if (patch.profile_location !== undefined) {
       account.profile_location = patch.profile_location;
       // The designer profile's cached location mirrors the account's —
@@ -821,6 +909,31 @@ export class MockStore {
         ...patch.notification_prefs,
       };
     }
+    if (
+      patch.privacy_prefs?.model_training !== undefined &&
+      patch.privacy_prefs.model_training !==
+        account.privacy_prefs.model_training
+    ) {
+      // Only 18 and over can grant it (api accounts.go: minor_not_eligible).
+      if (patch.privacy_prefs.model_training && account.age_band === "13_17") {
+        throw new MockApiError(
+          "forbidden",
+          "Model training is for accounts aged 18 and over",
+          403,
+          { reason: "minor_not_eligible" },
+        );
+      }
+      // A change is a new consent record; the latest decision wins (api accounts.go).
+      account.consent = [
+        ...account.consent.filter((c) => c.document !== "model_training"),
+        {
+          document: "model_training",
+          version: "1",
+          granted: patch.privacy_prefs.model_training,
+          accepted_at: new Date().toISOString(),
+        },
+      ];
+    }
     if (patch.privacy_prefs !== undefined) {
       account.privacy_prefs = {
         ...account.privacy_prefs,
@@ -829,6 +942,13 @@ export class MockStore {
     }
     if (patch.measurement_template !== undefined) {
       account.measurement_template = patch.measurement_template;
+    }
+    if (patch.body_choice !== undefined) {
+      account.body_choice = patch.body_choice;
+      // The measurement set starts from the body chosen; one already set stays.
+      if (patch.body_choice !== "neutral" && !account.measurement_template) {
+        account.measurement_template = patch.body_choice;
+      }
     }
     return deepClone(account);
   }
@@ -1804,6 +1924,8 @@ export class MockStore {
     username: string,
     input: {
       measurements: { name: string; value_cm: number }[];
+      input_height_cm?: number | null;
+      input_weight_kg?: number | null;
     },
     customerId?: string,
   ): MeasurementSession {
@@ -1815,15 +1937,32 @@ export class MockStore {
         422,
       );
     }
+    const height = input.input_height_cm ?? null;
+    if (height !== null && !(height >= 100 && height <= 230)) {
+      throw new MockApiError(
+        "validation_failed",
+        "Height must be 100-230 cm",
+        422,
+      );
+    }
+    const weight = input.input_weight_kg ?? null;
+    if (weight !== null && !(weight >= 25 && weight <= 300)) {
+      throw new MockApiError(
+        "validation_failed",
+        "Weight must be 25-300 kg",
+        422,
+      );
+    }
     requireConsent(account);
     const sessionId = id("sess");
     const session: MeasurementSession = {
       id: sessionId,
       customer_id: customerId ?? account.id,
       method: "manual",
-      // Manual sessions carry no height (flows/vault.md §2; data-model.md
-      // §2: input_height_cm nullable — null for method: manual).
-      input_height_cm: null,
+      // R130: the height and weight typed beside the tape values; an older
+      // client sends none and the session carries null.
+      input_height_cm: height === null ? null : Math.round(height * 10) / 10,
+      input_weight_kg: weight === null ? null : Math.round(weight * 10) / 10,
       status: "complete",
       measurements: input.measurements.map((m, i) => ({
         id: `${sessionId}-m${i}`,
@@ -1874,6 +2013,14 @@ export class MockStore {
       );
     }
     requireConsent(account);
+    // api/common checks the switch after consent and before the template.
+    if (!account.privacy_prefs.ai_processing) {
+      throw new MockApiError(
+        "ai_processing_off",
+        "Photo processing is off in Privacy settings; turn it on to measure by camera, or enter measurements by hand",
+        409,
+      );
+    }
     const poses: [
       pose: "front" | "side",
       name: string,
@@ -1921,7 +2068,14 @@ export class MockStore {
       })),
       pipeline_meta: {
         model_version: "mp2d-v2.3",
-        qc: "pass",
+        // capture-qc.md §3: a photo named height_suspect stands for results
+        // that do not fit the typed height.
+        qc: {
+          thresholds_version: "mock",
+          height_suspect: `${input.filenameFront} ${input.filenameSide}`
+            .toLowerCase()
+            .includes("height_suspect"),
+        },
         weight_missing: input.input_weight_kg == null,
       },
       created_at: new Date().toISOString(),
@@ -2007,6 +2161,14 @@ export class MockStore {
       (s) => s.id === sessionId && this.sessionVisible(s, account),
     );
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
+    // flows/vault.md §2: the API holds every value to 10-200 cm.
+    if (corrections.some((c) => !(c.value_cm >= 10 && c.value_cm <= 200))) {
+      throw new MockApiError(
+        "validation_failed",
+        "Values must be 10-200 cm",
+        422,
+      );
+    }
     for (const c of corrections) {
       session.measurements.push({
         id: id("m"),
@@ -2299,6 +2461,14 @@ export class MockStore {
         409,
       );
     }
+    // Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
+    if (this.accountByUsername(post.designer.username).designer.paused_at) {
+      throw new MockApiError(
+        "post_unavailable",
+        "This outfit is no longer available",
+        409,
+      );
+    }
     const session = this.sessions.find(
       (s) => s.id === input.session_id && s.customer_id === customer.id,
     );
@@ -2448,6 +2618,8 @@ export class MockStore {
       );
     }
     order.status = to;
+    // The refund opens only while the order is unshipped.
+    order.refund_open = false;
     order.events.push({
       id: id("evt"),
       request_id: order.id,
@@ -2553,6 +2725,11 @@ export class MockStore {
       order.shipping.carrier = "mock";
       order.shipping.tracking_number = number;
       order.shipping.label_url = `https://labels.apparule.invalid/${number}.pdf`;
+      order.shipping.label_format = "PDF";
+      order.shipping.tracking_url = `https://track.apparule.invalid/${number}`;
+      if (order.shipping.international) {
+        order.shipping.invoice_url = `https://labels.apparule.invalid/${number}-invoice.pdf`;
+      }
       // The carrier reweighs: a parcel packed heavier than the garment's estimate costs more.
       const estimate = defaultParcel(
         order.shipping.parcel.garment_type,
@@ -2650,6 +2827,8 @@ export class MockStore {
     const out = deepClone(order);
     if (out.shipping && out.customer.username === viewer) {
       out.shipping.label_url = null;
+      out.shipping.invoice_url = null;
+      out.shipping.label_format = null;
       delete out.shipping.label_cents;
       delete out.shipping.labelled_at;
       const f = out.shipping.ship_from;
@@ -2956,6 +3135,17 @@ export class MockStore {
           (designer !== undefined && o.designer.id === designer.id)),
     );
     if (!order) throw new MockApiError("not_found", "Order not found", 404);
+    // The one-tap refund: the shopper's, once the order is 14 days past due_at.
+    if (
+      reason === "overdue" &&
+      (order.customer.id !== account.id || !order.refund_open)
+    ) {
+      throw new MockApiError(
+        "refund_not_open",
+        "A refund can be requested 14 days after the due date",
+        409,
+      );
+    }
     this.transition(
       order,
       "disputed",
@@ -3127,6 +3317,19 @@ export class MockStore {
         n.read_at = now;
       }
     }
+  }
+
+  /** DELETE /notifications/{id}: own rows only; a missing or foreign id is a no-op. */
+  deleteNotification(username: string, id: string): void {
+    const account = this.accountByUsername(username);
+    const designerId = this.designerByUsername(username)?.id;
+    this.notifications = this.notifications.filter(
+      (n) =>
+        !(
+          n.id === id &&
+          (n.account_id === account.id || n.account_id === designerId)
+        ),
+    );
   }
 
   // -- designer & earnings --------------------------------------------------
@@ -3687,6 +3890,35 @@ export class MockStore {
   }
 
   /** Staff: orders under dispute with the payment held on each. */
+  /** Test and demo hook: the designer's posts stop taking requests, as after three strikes. */
+  pauseDesigner(username: string): void {
+    this.accountByUsername(username).designer.paused_at =
+      new Date().toISOString();
+  }
+
+  /** Staff: designers whose posts are paused. */
+  pausedDesigners(moderatorUsername: string): PausedDesigner[] {
+    this.requireStaff(moderatorUsername);
+    return this.accounts
+      .filter((a) => a.designer.paused_at)
+      .map((a) => ({
+        username: a.username,
+        display_name: a.display_name,
+        paused_at: a.designer.paused_at as string,
+        strikes: 3,
+      }));
+  }
+
+  /** Staff: lift a designer's pause. */
+  clearDesignerPause(moderatorUsername: string, username: string): void {
+    this.requireStaff(moderatorUsername);
+    const account = this.accountByUsername(username);
+    if (!account.designer.paused_at) {
+      throw new MockApiError("not_paused", "This designer is not paused", 409);
+    }
+    account.designer.paused_at = null;
+  }
+
   disputedOrders(moderatorUsername: string): StaffDispute[] {
     this.requireStaff(moderatorUsername);
     return this.orders
@@ -3787,6 +4019,94 @@ export class MockStore {
       });
     }
     return deepClone(order);
+  }
+
+  /** What staff read or wrote of an order under dispute, kept as the API keeps it. */
+  staffReads: { staff: string; order_id: string; action: string }[] = [];
+
+  private disputedOrderFor(orderId: string, moderatorUsername: string) {
+    this.requireStaff(moderatorUsername);
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order || (order.status !== "disputed" && !order.dispute)) {
+      throw new MockApiError("not_found", "Not found", 404);
+    }
+    return order;
+  }
+
+  /** Staff read an order that has or had a dispute, with its measurement snapshot. */
+  staffOrder(orderId: string, moderatorUsername: string): CommissionRequest {
+    const order = this.disputedOrderFor(orderId, moderatorUsername);
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "read_order",
+    });
+    return deepClone(order);
+  }
+
+  /** Staff read that order's thread, oldest first. */
+  staffMessages(orderId: string, moderatorUsername: string): ThreadMessage[] {
+    this.disputedOrderFor(orderId, moderatorUsername);
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "read_thread",
+    });
+    return deepClone(
+      this.messages
+        .filter((m) => m.request_id === orderId)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    );
+  }
+
+  /** Support writes into the thread of an order whose dispute is open. */
+  staffPostMessage(
+    orderId: string,
+    moderatorUsername: string,
+    body: string,
+  ): ThreadMessage {
+    const order = this.disputedOrderFor(orderId, moderatorUsername);
+    const text = body.trim();
+    if (text.length < 1 || text.length > 1000) {
+      throw new MockApiError(
+        "validation_failed",
+        "Message body must be 1-1000 characters",
+        422,
+      );
+    }
+    if (order.status !== "disputed") {
+      throw new MockApiError(
+        "dispute_closed",
+        "Support writes only into the thread of an order under dispute",
+        409,
+      );
+    }
+    const message: ThreadMessage = {
+      id: id("msg"),
+      request_id: orderId,
+      author_id: "support",
+      body: text,
+      image_url: null,
+      staff: true,
+      created_at: new Date().toISOString(),
+    };
+    this.messages.push(message);
+    for (const to of [order.customer.id, order.designer.id]) {
+      this.notify({
+        account_id: to,
+        kind: "status_change",
+        payload_ref: order.id,
+        text: `Support wrote in the thread of order #${order.order_number}`,
+        actor: { username: "support", avatar_url: null },
+        thumb_url: order.post.thumb_url,
+      });
+    }
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "post_thread",
+    });
+    return deepClone(message);
   }
 
   moderationQueue(moderatorUsername: string): Report[] {
@@ -3914,9 +4234,13 @@ export class MockStore {
 
   // -- media (composer uploads — stands in for object storage) --------------
 
-  uploadMedia(data: string, contentType: string): { id: string; url: string } {
+  uploadMedia(
+    data: string,
+    contentType: string,
+    meta: { kind?: string; owner?: string } = {},
+  ): { id: string; url: string } {
     const mediaId = id("med");
-    this.media.set(mediaId, { data, contentType });
+    this.media.set(mediaId, { data, contentType, ...meta });
     return { id: mediaId, url: `/api/mock/v1/media/${mediaId}` };
   }
 

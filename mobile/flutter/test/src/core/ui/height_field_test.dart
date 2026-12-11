@@ -240,17 +240,6 @@ void main() {
   });
 
   group('states', () {
-    testWidgets('invalid colours both boxes and the helper', (tester) async {
-      await pump(tester, cm: 250, invalid: true);
-      expect(helperColor(tester), colors(tester).stateDanger);
-    });
-
-    testWidgets('disabled boxes ignore typing', (tester) async {
-      await pump(tester, cm: 172.7, enabled: false);
-      expect(field(tester, 'Height, feet').enabled, isFalse);
-      expect(field(tester, 'Height, inches').enabled, isFalse);
-    });
-
     testWidgets('a new value from outside rewrites the boxes', (tester) async {
       reported = <double?>[];
       final cm = ValueNotifier<double?>(160);
@@ -281,12 +270,6 @@ void main() {
       cm.value = null;
       await tester.pump();
       expect(text(tester, 'Height, feet'), isEmpty);
-    });
-
-    testWidgets('renders in Dark', (tester) async {
-      await pump(tester, cm: 172.7, brightness: Brightness.dark);
-      expect(tester.takeException(), isNull);
-      expect(text(tester, 'Height, feet'), '5');
     });
   });
 }

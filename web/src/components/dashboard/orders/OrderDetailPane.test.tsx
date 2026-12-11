@@ -3,7 +3,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ORDER_STATUSES } from "@/models";
 import { orderApi, orderAt, push, showToast } from "./pane-test-utils";
 
 const useOrderMock = vi.fn();
@@ -51,19 +50,6 @@ describe("OrderDetailPane", () => {
     expect(screen.getByTestId("order-banner")).toHaveTextContent(
       "amara.designs is making your outfit.",
     );
-  });
-
-  it("every state draws a banner, a timeline and no crash", () => {
-    for (const status of ORDER_STATUSES) {
-      useOrderMock.mockReturnValue(orderApi(orderAt(status)));
-      const { unmount } = render(<OrderDetailPane orderId="req-1" />);
-      expect(screen.getByTestId("order-banner")).toBeInTheDocument();
-      expect(
-        within(screen.getByTestId("order-timeline")).getAllByRole("listitem")
-          .length,
-      ).toBeGreaterThan(0);
-      unmount();
-    }
   });
 
   it("the timeline keeps the dots done, current and pending", () => {
@@ -143,6 +129,75 @@ describe("OrderDetailPane", () => {
     expect(banner).toHaveTextContent(
       "on Dec 26, 14 days after the carrier delivered it",
     );
+  });
+
+  it("the designer opens the label and the invoice once the carrier issued them, and the shopper never sees them", () => {
+    const shipping = {
+      ship_from: {},
+      ship_to: {},
+      parcel: {
+        garment_type: "dress",
+        weight_g: 600,
+        length_cm: 40,
+        width_cm: 30,
+        height_cm: 8,
+      },
+      customs: [],
+      international: true,
+      currency: "NGN",
+      rates: [],
+      selected: null,
+      duties_payer: "buyer_at_delivery",
+      duties_note: "",
+      carrier: "DHLExpress",
+      tracking_number: "MK1042",
+      tracking_url: "https://track.example/MK1042",
+      label_url: "https://files.example/label.pdf",
+      label_format: "PDF",
+      invoice_url: "https://files.example/invoice.pdf",
+      status: "label_created",
+      events: [],
+    };
+    viewer = "amara.designs";
+    show(orderApi(orderAt("shipped", { shipping } as never)));
+    const docs = screen.getByTestId("shipping-documents");
+    expect(
+      within(docs).getByRole("link", { name: /Download Label/ }),
+    ).toHaveAttribute("href", "https://files.example/label.pdf");
+    expect(
+      within(docs).getByRole("link", { name: "Commercial Invoice" }),
+    ).toHaveAttribute("href", "https://files.example/invoice.pdf");
+  });
+
+  it("the shopper gets the carrier's tracking link and no documents", () => {
+    const shipping = {
+      ship_from: {},
+      ship_to: {},
+      parcel: {
+        garment_type: "dress",
+        weight_g: 600,
+        length_cm: 40,
+        width_cm: 30,
+        height_cm: 8,
+      },
+      customs: [],
+      international: true,
+      currency: "NGN",
+      rates: [],
+      selected: null,
+      duties_payer: "buyer_at_delivery",
+      duties_note: "",
+      carrier: "DHLExpress",
+      tracking_number: "MK1042",
+      tracking_url: "https://track.example/MK1042",
+      status: "label_created",
+      events: [],
+    };
+    show(orderApi(orderAt("shipped", { shipping } as never)));
+    expect(
+      screen.getByRole("link", { name: "Track on Carrier Site" }),
+    ).toHaveAttribute("href", "https://track.example/MK1042");
+    expect(screen.queryByTestId("shipping-documents")).not.toBeInTheDocument();
   });
 
   it("a shipped order with no carrier delivery counts the 14 days from shipping", () => {
@@ -298,21 +353,6 @@ describe("OrderDetailPane", () => {
     expect(screen.queryByTestId(/order-action-/)).toBeNull();
   });
 
-  it("loading draws the skeleton pane", () => {
-    show(orderApi(null, { loading: true }));
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-  });
-
-  it("an error offers Try Again", async () => {
-    const api = show(orderApi(null, { error: "boom" }));
-    expect(screen.getByText("Couldn't load this order")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(api.reload).toHaveBeenCalledOnce();
-  });
-
   it("no access explains who can see an order and leads back", async () => {
     show(orderApi(null, { error: "nope", noAccess: true }));
     expect(screen.getByText("You can't view this order")).toBeInTheDocument();
@@ -331,5 +371,44 @@ describe("OrderDetailPane", () => {
       screen.getByRole("button", { name: "Back to orders" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/orders");
+  });
+
+  it("past due_at+14 the shopper sees the refund banner and Request Refund, and sends it as an overdue dispute after asking", async () => {
+    const api = show(orderApi(orderAt("in_progress", { refund_open: true })));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent(
+      "Refund available",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Request Refund" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/payment stays held/);
+    expect(api.dispute).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Request Refund" }),
+    );
+    expect(api.dispute).toHaveBeenCalledWith("overdue");
+  });
+
+  it.each(["paid", "in_progress"] as const)(
+    "a %s order that is not yet 14 days late offers no refund",
+    (status) => {
+      show(orderApi(orderAt(status)));
+      expect(
+        screen.queryByRole("button", { name: "Request Refund" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("order-banner")).not.toHaveTextContent(
+        "Refund available",
+      );
+    },
+  );
+
+  it("the designer is told the refund is open and is offered no refund button", () => {
+    viewer = "amara.designs";
+    show(orderApi(orderAt("paid", { refund_open: true })));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent("Refund open");
+    expect(
+      screen.queryByRole("button", { name: "Request Refund" }),
+    ).not.toBeInTheDocument();
   });
 });

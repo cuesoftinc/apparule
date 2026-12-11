@@ -20,6 +20,18 @@ export default defineConfig({
     testTimeout: 30_000,
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", "src/legacy/**", "e2e/**"],
+    // `npm run test:coverage`: lines of the app's own source, held at a floor that only rises.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/**/*.d.ts",
+        "src/**/*.dev.{ts,tsx}",
+      ],
+      reporter: ["text-summary", "json-summary"],
+      thresholds: { lines: 20 },
+    },
     // Repo-specific: no NEXT_PUBLIC_TEST_MODE here — suites assert the
     // TEST_MODE-unset defaults (analytics transport, GitHub-stars repo).
   },

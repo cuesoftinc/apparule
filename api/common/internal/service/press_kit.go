@@ -3,7 +3,10 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"path"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -12,7 +15,11 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
-const maxKitImages = 24
+const (
+	maxKitImages   = 24
+	maxKitLookbook = 40
+	kitDownloadTTL = 15 * time.Minute
+)
 
 // KitInput is the body of the press kit PUTs: it replaces the text and the published switch.
 type KitInput struct {
@@ -58,13 +65,17 @@ func (s *Services) kitOut(ctx context.Context, tx pgx.Tx, p *Principal, k *repos
 	if err != nil {
 		return nil, err
 	}
-	if canEdit || (hasRole && press != nil && press.Verification.Badge) {
+	out.Downloadable = canEdit || (hasRole && press != nil && press.Verification.Badge)
+	if out.Downloadable {
 		c := k.Contact
 		out.Contact = &c
 	} else {
 		out.ContactHeld = k.Contact != (model.PressContact{})
 	}
-	if out.Images, err = repository.KitImages(ctx, tx, k.ID); err != nil {
+	if out.Images, err = repository.KitImages(ctx, tx, k.ID, "photo"); err != nil {
+		return nil, err
+	}
+	if out.Lookbook, err = repository.KitImages(ctx, tx, k.ID, "lookbook"); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -76,13 +87,16 @@ func (s *Services) signKit(ctx context.Context, k *model.PressKit) *model.PressK
 		for i := range k.Images {
 			k.Images[i].URL = s.thumb(ctx, k.Images[i].MediaKey)
 		}
+		for i := range k.Lookbook {
+			k.Lookbook[i].URL = s.thumb(ctx, k.Lookbook[i].MediaKey)
+		}
 	}
 	return k
 }
 
 // emptyKit is what its owner reads before the first save.
 func emptyKit() *model.PressKit {
-	return &model.PressKit{Images: []model.PressKitImage{}, CanEdit: true, Contact: &model.PressContact{}}
+	return &model.PressKit{Images: []model.PressKitImage{}, Lookbook: []model.PressKitImage{}, CanEdit: true, Downloadable: true, Contact: &model.PressContact{}}
 }
 
 // DesignerPressKit is GET /designers/{username}/press-kit.
@@ -206,6 +220,8 @@ func (s *Services) SaveEventPressKit(ctx context.Context, p *Principal, eventID 
 type KitImageInput struct {
 	MediaID string `json:"media_id"`
 	Caption string `json:"caption"`
+	// Kind is photo (the default) or lookbook.
+	Kind string `json:"kind"`
 }
 
 // AddKitImage is POST /press-kits/{id}/images: the owner approves an uploaded picture for press use.
@@ -223,6 +239,15 @@ func (s *Services) AddKitImage(ctx context.Context, p *Principal, kitID string, 
 	if err != nil {
 		return nil, err
 	}
+	kind, limit := in.Kind, maxKitImages
+	switch kind {
+	case "", "photo":
+		kind = "photo"
+	case "lookbook":
+		limit = maxKitLookbook
+	default:
+		return nil, invalid("kind must be photo or lookbook")
+	}
 	cover, err := s.prepareCover(ctx, p, in.MediaID, "event_cover")
 	if err != nil {
 		return nil, err
@@ -236,17 +261,17 @@ func (s *Services) AddKitImage(ctx context.Context, p *Principal, kitID string, 
 		if owner != p.AccountID {
 			return repository.ErrNotFound
 		}
-		n, err := repository.CountKitImages(ctx, tx, kitID)
+		n, err := repository.CountKitImages(ctx, tx, kitID, kind)
 		if err != nil {
 			return err
 		}
-		if n >= maxKitImages {
-			return conflict("kit_full", "A press kit holds at most 24 images")
+		if n >= limit {
+			return conflict("kit_full", fmt.Sprintf("A press kit holds at most %d %s", limit, map[string]string{"photo": "images", "lookbook": "lookbook pages"}[kind]))
 		}
 		if err := cover.confirm(ctx, tx); err != nil {
 			return err
 		}
-		id, err := repository.InsertKitImage(ctx, tx, kitID, in.MediaID, caption)
+		id, err := repository.InsertKitImage(ctx, tx, kitID, in.MediaID, caption, kind)
 		if err != nil {
 			return err
 		}
@@ -278,4 +303,102 @@ func (s *Services) DeleteKitImage(ctx context.Context, p *Principal, kitID, imag
 		}
 		return err
 	})
+}
+
+// signedFile signs one kit file at its original resolution for a short while.
+func (s *Services) signedFile(ctx context.Context, kind string, n int, im model.PressKitImage, exp time.Time) (model.PressKitFile, bool) {
+	if im.MediaKey == nil || *im.MediaKey == "" {
+		return model.PressKitFile{}, false
+	}
+	url, err := s.Store.SignedURL(ctx, *im.MediaKey, kitDownloadTTL)
+	if err != nil {
+		return model.PressKitFile{}, false
+	}
+	ext := path.Ext(*im.MediaKey)
+	if ext == "" {
+		ext = ".jpg"
+	}
+	return model.PressKitFile{ID: im.ID, Kind: kind, Caption: im.Caption, Filename: fmt.Sprintf("%s-%02d%s", kind, n, ext), URL: url, ExpiresAt: exp}, true
+}
+
+// downloadKit reads a kit the caller may download from. It applies the gates of the kit readers: the blocked pair, a suspended designer, the event's visibility,
+// the unpublished kit, and kitOut's decision on who may download. The files are signed after the transaction closes.
+func (s *Services) downloadKit(ctx context.Context, p *Principal, kitID string) (*repository.KitRow, []model.PressKitImage, []model.PressKitImage, error) {
+	if !validUUID(kitID) {
+		return nil, nil, nil, repository.ErrNotFound
+	}
+	var kit *repository.KitRow
+	var out *model.PressKit
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		k, err := repository.KitByID(ctx, tx, kitID)
+		if err != nil {
+			return err
+		}
+		own := k.OwnerID == p.AccountID
+		switch {
+		case k.EventID != nil:
+			if _, err := s.loadEvent(ctx, tx, p, *k.EventID, false); err != nil {
+				return err
+			}
+		case k.DesignerID != nil && !own:
+			if off, err := repository.DesignerSuspended(ctx, tx, *k.DesignerID); err != nil {
+				return err
+			} else if off {
+				return repository.ErrNotFound
+			}
+			if err := hidden(repository.Blocked(ctx, tx, p.AccountID, k.OwnerID)); err != nil {
+				return err
+			}
+		}
+		if out, err = s.kitOut(ctx, tx, p, k); err != nil {
+			return err
+		}
+		if !out.Downloadable {
+			if err := requirePress(ctx, tx, p); err != nil {
+				return err
+			}
+			return forbiddenReason("press_unverified", "Downloads open once staff verify your press account", nil)
+		}
+		kit = k
+		return nil
+	})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return kit, out.Images, out.Lookbook, nil
+}
+
+// KitDownloads is GET /press-kits/{id}/downloads: the bio and every photo and lookbook page, signed at original resolution.
+func (s *Services) KitDownloads(ctx context.Context, p *Principal, kitID string) (*model.PressKitDownloads, error) {
+	kit, photos, pages, err := s.downloadKit(ctx, p, kitID)
+	if err != nil {
+		return nil, err
+	}
+	exp := s.Now().Add(kitDownloadTTL)
+	out := &model.PressKitDownloads{KitID: kit.ID, Bio: kit.Bio, ExpiresAt: exp, Files: []model.PressKitFile{}}
+	for i, im := range photos {
+		if f, ok := s.signedFile(ctx, "photo", i+1, im, exp); ok {
+			out.Files = append(out.Files, f)
+		}
+	}
+	for i, im := range pages {
+		if f, ok := s.signedFile(ctx, "lookbook", i+1, im, exp); ok {
+			out.Files = append(out.Files, f)
+		}
+	}
+	return out, nil
+}
+
+// KitDownload is GET /press-kits/{id}/downloads/{file_id}: one file.
+func (s *Services) KitDownload(ctx context.Context, p *Principal, kitID, fileID string) (*model.PressKitFile, error) {
+	all, err := s.KitDownloads(ctx, p, kitID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range all.Files {
+		if all.Files[i].ID == fileID {
+			return &all.Files[i], nil
+		}
+	}
+	return nil, repository.ErrNotFound
 }

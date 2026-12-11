@@ -6,7 +6,7 @@
 // DialogField (a field that opens a designed dialog; never a native control).
 // All use the Input frame: boxed, rounded-card, 2 px accent focus.
 import clsx from "clsx";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import {
   useId,
   useLayoutEffect,

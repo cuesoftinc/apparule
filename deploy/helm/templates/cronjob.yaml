@@ -6,13 +6,14 @@ them from piling up anyway.
 */ -}}
 {{- if .Values.jobs }}
 {{- range $name, $schedule := .Values.jobs.schedules }}
+{{- $dns := $name | replace "_" "-" }}
 ---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: sweep-{{ $name }}
+  name: sweep-{{ $dns }}
   labels:
-    {{- include "chart.selectorLabels" (dict "name" (printf "sweep-%s" $name) "root" $) | nindent 4 }}
+    {{- include "chart.selectorLabels" (dict "name" (printf "sweep-%s" $dns) "root" $) | nindent 4 }}
     {{- include "chart.labels" $ | nindent 4 }}
 spec:
   schedule: {{ $schedule | quote }}
@@ -25,14 +26,14 @@ spec:
       template:
         metadata:
           labels:
-            {{- include "chart.selectorLabels" (dict "name" (printf "sweep-%s" $name) "root" $) | nindent 12 }}
+            {{- include "chart.selectorLabels" (dict "name" (printf "sweep-%s" $dns) "root" $) | nindent 12 }}
         spec:
           restartPolicy: Never
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
           containers:
-            - name: {{ $name }}
+            - name: {{ $dns }}
               image: {{ $.Values.jobs.image }}
               imagePullPolicy: {{ $.Values.jobs.imagePullPolicy | default "IfNotPresent" }}
               command: ["./jobs", {{ $name | quote }}]

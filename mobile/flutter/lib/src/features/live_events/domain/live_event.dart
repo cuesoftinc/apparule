@@ -100,6 +100,8 @@ class LiveComment {
     required this.text,
     required this.at,
     this.isHost = false,
+    this.pressVerified = false,
+    this.buyerVerified = false,
   });
 
   final String id;
@@ -108,6 +110,8 @@ class LiveComment {
   final String text;
   final DateTime at;
   final bool isHost;
+  final bool pressVerified;
+  final bool buyerVerified;
 }
 
 /// The viewer's answer to an event.

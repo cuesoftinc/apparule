@@ -21,14 +21,19 @@ enum Capability {
 
   /// Buying a boost or a campaign. An app store requires its own billing for
   /// a digital feature bought in an app, so a store build sends its store
-  /// ([storeHeader]) and the server says whether that store may sell it.
+  /// ([storeHeader]) and the server says whether that store may sell it. On
+  /// iPhone and iPad it is off whatever the server says ([promoPaymentHidden]).
   buyPromotion('buy_promotion'),
 
   /// A look's draped render on Try On.
   tryOnRender('try_on_render'),
 
   /// The rendered views (and live model) of a person's own body.
-  bodyViews('body_views');
+  bodyViews('body_views'),
+
+  /// Press and buyer accounts: the staff verification queue, the badge, press
+  /// access to live shows, press kit downloads and wholesale orders.
+  pressBuyers('press_buyers');
 
   const Capability(this.wire);
 
@@ -39,6 +44,12 @@ enum Capability {
   /// offered on a cached, missing or unread answer.
   bool get failsClosed => this == Capability.buyPromotion;
 }
+
+/// Whether this run is an iPhone or iPad app, where buying a promotion is
+/// never offered whatever the server says. Not the web, even on iOS Safari.
+/// Tests set `debugDefaultTargetPlatformOverride`.
+bool get promoPaymentHidden =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 /// The header a store build names its store in on `GET /api/v1/capabilities`.
 const String storeHeader = 'X-Apparule-Store';
@@ -69,6 +80,7 @@ class Capabilities {
     this.postsSnapshot = false,
     this.tryOnRender = true,
     this.bodyViews = true,
+    this.pressBuyers = true,
   });
 
   factory Capabilities.fromJson(Map<String, dynamic> json) => Capabilities(
@@ -82,6 +94,7 @@ class Capabilities {
     postsSnapshot: json['posts_snapshot'] == true,
     tryOnRender: json['try_on_render'] == true,
     bodyViews: json['body_views'] == true,
+    pressBuyers: json['press_buyers'] == true,
   );
 
   /// Every part on: the fakes and tests.
@@ -102,6 +115,7 @@ class Capabilities {
   final bool buyPromotion;
   final bool tryOnRender;
   final bool bodyViews;
+  final bool pressBuyers;
 
   Map<String, bool> toJson() => <String, bool>{
     for (final capability in Capability.values)
@@ -119,6 +133,7 @@ class Capabilities {
     Capability.buyPromotion => buyPromotion,
     Capability.tryOnRender => tryOnRender,
     Capability.bodyViews => bodyViews,
+    Capability.pressBuyers => pressBuyers,
   };
 
   @override
@@ -133,7 +148,8 @@ class Capabilities {
       other.buyPromotion == buyPromotion &&
       other.postsSnapshot == postsSnapshot &&
       other.tryOnRender == tryOnRender &&
-      other.bodyViews == bodyViews;
+      other.bodyViews == bodyViews &&
+      other.pressBuyers == pressBuyers;
 
   @override
   int get hashCode => Object.hash(
@@ -147,6 +163,7 @@ class Capabilities {
     postsSnapshot,
     tryOnRender,
     bodyViews,
+    pressBuyers,
   );
 }
 
@@ -218,7 +235,9 @@ class CapabilityReport {
   /// Whether a screen offers to make something new with [capability]
   /// (fails closed).
   bool allows(Capability capability) =>
-      confirmed && (known?.has(capability) ?? false);
+      !_hiddenHere(capability) &&
+      confirmed &&
+      (known?.has(capability) ?? false);
 
   /// Whether the composer offers, and sends, the measurement snapshot
   /// (fails closed, as [allows]).
@@ -226,6 +245,7 @@ class CapabilityReport {
 
   /// What a screen that makes something new with [capability] may say.
   CapabilityAnswer answer(Capability capability) {
+    if (_hiddenHere(capability)) return CapabilityAnswer.off;
     if (confirmed) {
       return (known?.has(capability) ?? false)
           ? CapabilityAnswer.on
@@ -233,6 +253,9 @@ class CapabilityReport {
     }
     return answering ? CapabilityAnswer.pending : CapabilityAnswer.unreachable;
   }
+
+  static bool _hiddenHere(Capability capability) =>
+      capability == Capability.buyPromotion && promoPaymentHidden;
 
   CapabilityReport copyWith({
     Capabilities? known,

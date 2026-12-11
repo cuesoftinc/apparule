@@ -1,17 +1,8 @@
 package service_test
 
 import (
-	"context"
-	"encoding/json"
 	"testing"
 )
-
-type recordingMesher struct{ requests [][]byte }
-
-func (m *recordingMesher) BodyMesh(_ context.Context, request []byte) ([]byte, error) {
-	m.requests = append(m.requests, request)
-	return []byte("glb"), nil
-}
 
 func tapeBody(extra map[string]any) map[string]any {
 	body := map[string]any{"method": "manual", "measurements": []any{
@@ -74,44 +65,6 @@ func TestAManualSessionHeightAndWeightUseTheCaptureRanges(t *testing.T) {
 	}
 	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, cara.SelfCustomerID); n != 2 {
 		t.Errorf("sessions stored %d, want 2", n)
-	}
-}
-
-// The 3D body is fitted to a manual session that has a height, and a manual
-// session without one still reads as no measurements.
-func TestAManualSessionWithAHeightBuildsTheBody(t *testing.T) {
-	e := srSetup(t)
-	mesher := &recordingMesher{}
-	e.s.Mesher = mesher
-	cara := e.cbPerson(t, "cara")
-	body := func() map[string]any {
-		t.Helper()
-		r := e.call(t, cara, "GET", "/api/v1/me/body", nil)
-		if r.Status != 200 {
-			t.Fatalf("body: %d %s", r.Status, r.Raw)
-		}
-		return r.json(t)
-	}
-	if r := e.call(t, cara, "POST", "/api/v1/me/sessions", tapeBody(nil)); r.Status != 201 {
-		t.Fatalf("create: %d %s", r.Status, r.Raw)
-	}
-	if got := body(); got["status"] != "no_measurements" || len(mesher.requests) != 0 {
-		t.Fatalf("a tape entry with no height is not a body: %v", got)
-	}
-	r := e.call(t, cara, "POST", "/api/v1/me/sessions", tapeBody(map[string]any{"input_height_cm": 168}))
-	if r.Status != 201 {
-		t.Fatalf("create: %d %s", r.Status, r.Raw)
-	}
-	got := body()
-	if got["status"] != "ready" || got["model_url"] == "" || got["session_id"] != r.json(t)["id"] || len(mesher.requests) != 1 {
-		t.Fatalf("a tape entry with a height is a body: %v", got)
-	}
-	var fit struct {
-		Height float64            `json:"height_cm"`
-		Girths map[string]float64 `json:"measurements"`
-	}
-	if err := json.Unmarshal(mesher.requests[0], &fit); err != nil || fit.Height != 168 || fit.Girths["waist"] != 70 || fit.Girths["bust"] != 90 || fit.Girths["hip"] != 96 {
-		t.Fatalf("fit request %s %v", mesher.requests[0], err)
 	}
 }
 

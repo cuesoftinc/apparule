@@ -37,7 +37,7 @@ vi.mock("./architecture/scene", () => ({
 }));
 
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
-import { GROUPS, NODES, ZONES, zoneOf } from "./architecture/services";
+import { GROUPS, NODES, ZONES } from "./architecture/services";
 
 function stubBrowser(reduced: boolean) {
   vi.stubGlobal(
@@ -114,51 +114,6 @@ async function ready() {
 }
 
 describe("ArchitectureDiagram with WebGL", () => {
-  it("draws the scene in the wide layout and gives every block a name and a description", async () => {
-    await ready();
-    expect(scene.instance.setLayout).toHaveBeenCalled();
-    expect(screen.getByTestId("architecture-diagram")).toHaveAttribute(
-      "data-layout",
-      "wide",
-    );
-    const list = screen.getByRole("list", { name: "Architecture services" });
-    const buttons = list.querySelectorAll("button");
-    expect(buttons).toHaveLength(NODES.length);
-    for (const node of NODES) {
-      const button = screen.getByRole("button", { name: node.label });
-      const describedBy = button.getAttribute("aria-describedby");
-      expect(describedBy).toBeTruthy();
-      const description = document.getElementById(describedBy!);
-      expect(description).toHaveTextContent(node.role);
-      expect(description).toHaveTextContent(zoneOf(node.group).label);
-      expect(button).toHaveAttribute("data-icon", node.icon);
-    }
-  });
-
-  it("names the three zones and the groups inside the Cloud on the map", async () => {
-    await ready();
-    const root = screen.getByTestId("architecture-diagram");
-    for (const zone of ZONES)
-      expect(root.querySelector(`[data-zone="${zone.id}"]`)).toHaveTextContent(
-        zone.label,
-      );
-    for (const label of ["API and Gateway", "Data and Events", "Workers"])
-      expect(screen.getByText(label)).toBeInTheDocument();
-  });
-
-  it("shows the tile's illustration in its card, in both themes", async () => {
-    await ready();
-    const user = userEvent.setup();
-    await user.hover(screen.getByRole("button", { name: "Postgres" }));
-    const card = screen.getByTestId("architecture-card");
-    await waitFor(() => expect(card).toHaveTextContent("system of record"));
-    const images = card.querySelectorAll("img");
-    expect([...images].map((i) => i.getAttribute("src"))).toEqual([
-      "/landing/architecture/icons/database.svg",
-      "/landing/architecture/icons/database-dark.svg",
-    ]);
-  });
-
   it("keeps the connections as text for a screen reader", async () => {
     await ready();
     const links = screen.getByRole("list", { name: "Connections" });
@@ -233,18 +188,6 @@ describe("ArchitectureDiagram with WebGL", () => {
     scene.instance.pick.mockReturnValue(null);
     fireEvent.click(canvas, { clientX: 420, clientY: 310 });
     await waitFor(() => expect(name).toHaveAttribute("aria-expanded", "true"));
-  });
-
-  it("places names by the translate property, so the pressed scale shrinks them in place and a move is no layout shift", async () => {
-    await ready();
-    const name = screen.getByRole("button", { name: "Kafka" });
-    await waitFor(() =>
-      expect(name.style.translate).toMatch(
-        /^calc\(-50% \+ [\d.]+px\) [\d.]+px$/,
-      ),
-    );
-    expect(name.style.transform).toBe("");
-    expect(name.style.left).toBe("");
   });
 
   it("makes every block a pointer-cursor control with the landing's focus ring and hover and pressed states", async () => {

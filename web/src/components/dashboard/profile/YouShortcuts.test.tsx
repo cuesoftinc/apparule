@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
+import { YouShortcuts } from "./YouShortcuts";
 
 describe("YouShortcuts (R15)", () => {
   it("a shopper gets Orders, Saved and Try-On Vault", async () => {
@@ -27,12 +27,5 @@ describe("YouShortcuts (R15)", () => {
       "/dashboard/studio",
     );
     expect(screen.queryByRole("button", { name: "Saved" })).toBeNull();
-  });
-
-  it("the skeleton draws the row's pills", () => {
-    render(<YouShortcutsSkeleton />);
-    expect(screen.getByTestId("you-shortcuts-skeleton").children).toHaveLength(
-      3,
-    );
   });
 });

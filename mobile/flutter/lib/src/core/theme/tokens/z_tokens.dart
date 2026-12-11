@@ -1,7 +1,7 @@
 // GENERATED CODE — do not modify by hand.
 //
-// Source: design/tokens/apparule.tokens.json (z), read from the
-// Figma file A Foundations frames.
+// Source: design/tokens/apparule.tokens.json (z), the one token
+// source for Flutter and web (web: web/src/design/language.generated.css).
 // Regenerate from mobile/flutter/ with: dart tool/gen_tokens.dart
 /// Z-index layers, kept from the previous design.
 abstract final class AppZTokens {

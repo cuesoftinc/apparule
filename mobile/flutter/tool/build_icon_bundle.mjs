@@ -1,4 +1,4 @@
-// Writes ios/Runner/AppIcon.icon (Icon Composer bundle) from assets/brand/src/mark.svg, and assets/brand/icon-bundle.manifest.json with the input and output hashes (test/store/store_graphics_test.dart fails when they no longer match).
+// Writes ios/Runner/AppIcon.icon (Icon Composer bundle) from assets/brand/src/mark.svg, and assets/brand/icon-bundle.manifest.json with the input and output hashes.
 // Usage: node tool/build_icon_bundle.mjs (run from mobile/flutter)
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

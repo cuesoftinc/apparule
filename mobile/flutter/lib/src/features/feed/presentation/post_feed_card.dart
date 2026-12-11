@@ -68,6 +68,7 @@ class PostFeedCard extends ConsumerStatefulWidget {
     this.repostedBy,
     this.onRequest,
     this.onAuthorBlocked,
+    this.onDeleted,
     this.part = FeedPostPart.full,
     this.ad,
     this.opensDetail = true,
@@ -92,6 +93,10 @@ class PostFeedCard extends ConsumerStatefulWidget {
   /// that is only this post leaves; a list drops it through the post-block
   /// step).
   final VoidCallback? onAuthorBlocked;
+
+  /// Runs once the author deleted this post from the ⋯ sheet (a screen that
+  /// is only this post leaves; a list drops it through the delete fan-out).
+  final VoidCallback? onDeleted;
 
   final Post post;
   final String? repostedBy;
@@ -140,6 +145,23 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         );
       }
     }
+  }
+
+  /// Delete Post, once the author confirmed: the post leaves every list, or
+  /// the failure is toasted and the post stays. The messenger and the screen's
+  /// own callback are held first, because the card unmounts with its list row.
+  Future<void> _deletePost(Post post) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final onDeleted = widget.onDeleted;
+    final deleted = await runAction(
+      context,
+      () => ref.read(engagementActionsProvider.notifier).deletePost(post.id),
+      failureText: l10n.postDeleteFailed,
+    );
+    if (!deleted) return;
+    showAppToastOn(messenger, l10n.postDeleteDone, kind: ToastKind.success);
+    onDeleted?.call();
   }
 
   @override
@@ -217,6 +239,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       liked: post.liked,
       saved: post.saved,
       likeCount: formatCount(post.likeCount),
+      likedLine: post.likeCount > 0
+          ? l10n.uiBLikeCount(formatCount(post.likeCount))
+          : null,
       commentCount: formatCount(post.commentCount),
       reposted: post.reposted,
       repostCount: formatCount(post.repostCount),
@@ -243,6 +268,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                     : null,
                 onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
+                    : null,
+                onDelete: viewer != null && viewer.owns(post.designer.username)
+                    ? () => unawaited(_deletePost(post))
                     : null,
               ).then((blocked) {
                 if (blocked) widget.onAuthorBlocked?.call();

@@ -3,9 +3,7 @@
 The listing graphics for the App Store and Google Play. Every file is written
 by `make store-graphics` (`tool/gen_store_graphics.mjs`) from the approved
 brand sources, and the script ends with measured checks (exit 3 on a
-failure). `test/store/store_graphics_test.dart` guards the file rules and
-fails in CI when the feature graphic no longer matches its sources or the
-Figma frame's render.
+failure).
 
 | File                                       | Store       | Size        | Format                                 | Source                                                                                                                         |
 | ------------------------------------------ | ----------- | ----------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |

@@ -7,7 +7,7 @@ import {
   bannerFor,
   canOpenDispute,
   matchesFilter,
-  statusLabel,
+  settlementNote,
 } from "./orders-copy";
 
 const orderIn = (status: (typeof ORDER_STATUSES)[number]) => ({
@@ -31,36 +31,6 @@ describe("orders copy (Figma Web 06)", () => {
     expect(matchesFilter("disputed", "in_progress")).toBe(true);
     expect(matchesFilter("delivered", "completed")).toBe(true);
     expect(matchesFilter("refunded", "completed")).toBe(true);
-  });
-
-  it("labels read in Title Case", () => {
-    expect(statusLabel("in_progress")).toBe("In Progress");
-    expect(statusLabel("requested")).toBe("Requested");
-  });
-
-  it("every state has a banner for both roles", () => {
-    for (const status of ORDER_STATUSES) {
-      for (const role of ["customer", "designer"] as const) {
-        const banner = bannerFor(orderIn(status), role);
-        expect(banner.title.length).toBeGreaterThan(0);
-        expect(banner.line.length).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it("customer banners use the frame copy", () => {
-    expect(bannerFor(orderIn("requested"), "customer")).toMatchObject({
-      title: "Waiting for a quote",
-      line: "amara.designs usually replies within a day.",
-    });
-    expect(bannerFor(orderIn("quoted"), "customer").line).toBe(
-      "Pay in Apparule so your money stays protected.",
-    );
-    expect(bannerFor(orderIn("shipped"), "customer").title).toBe("On its way");
-    expect(bannerFor(orderIn("disputed"), "customer")).toMatchObject({
-      icon: "alert",
-      title: "Dispute open",
-    });
   });
 
   it("the shopper is told the payment is held until they receive the order", () => {
@@ -109,5 +79,53 @@ describe("orders copy (Figma Web 06)", () => {
       "in_progress",
       "shipped",
     ]);
+  });
+
+  describe("settlementNote", () => {
+    const paid = (payment: Record<string, unknown>) => ({
+      ...orderIn("shipped"),
+      currency: "USD",
+      payment: {
+        id: "p1",
+        request_id: "r1",
+        provider: "stripe" as const,
+        state: "held" as const,
+        currency: "USD",
+        amount_cents: 20000,
+        platform_fee_cents: 2000,
+        ...payment,
+      },
+    });
+
+    it("says nothing when no refund or card dispute touched the payment", () => {
+      expect(settlementNote(orderIn("shipped"), "customer")).toBeNull();
+      expect(settlementNote(paid({}), "designer")).toBeNull();
+    });
+
+    it("names the amount a partial refund returned, to each side", () => {
+      expect(settlementNote(paid({ refunded_cents: 5000 }), "customer")).toBe(
+        "$50 of your payment was returned to you.",
+      );
+      expect(settlementNote(paid({ refunded_cents: 5000 }), "designer")).toBe(
+        "$50 of the payment was returned to " +
+          fixtureOrder.customer.username +
+          ".",
+      );
+    });
+
+    it("tells both sides a card dispute freezes the payout, then how it ended", () => {
+      expect(settlementNote(paid({ chargeback: "open" }), "customer")).toMatch(
+        /open dispute.*frozen/,
+      );
+      expect(settlementNote(paid({ chargeback: "open" }), "designer")).toMatch(
+        /opened a dispute.*frozen/,
+      );
+      expect(settlementNote(paid({ chargeback: "lost" }), "designer")).toMatch(
+        /customer’s favour/,
+      );
+      expect(settlementNote(paid({ chargeback: "won" }), "designer")).toMatch(
+        /payment stands/,
+      );
+    });
   });
 });

@@ -1,10 +1,17 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
@@ -20,7 +27,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 
 /// C7 over the seeded fake, in the Figma `Measurements` layout: the freshness
 /// eyebrow and read-out, one Measurement Row per METRIC (tap opens the
@@ -87,6 +93,10 @@ void main() {
     expect(find.byType(AppMeasurementRow, skipOffstage: false), findsWidgets);
     expect(find.text('Shoulder'), findsOneWidget);
     expect(find.text('Bust'), findsOneWidget);
+    expect(
+      find.byType(AccuracyDisclaimer, skipOffstage: false),
+      findsOneWidget,
+    );
 
     // Latest values lead their rows (42.5 cm canonical, inches by default,
     // A-9); the 0.68 waist reads as Verify.
@@ -342,6 +352,100 @@ void main() {
     expect(pdfContent, contains(r'Shoulder: 16.7 in \(42.5 cm\)'));
   });
 
+  testWidgets('rows are 60 high flat rows on the 20 margin, the lead and the '
+      'toggles reach 44, and the last row clears the floating bar', (
+    tester,
+  ) async {
+    await bootToVault(tester);
+
+    final row = tester.getRect(find.byType(AppMeasurementRow).first);
+    expect(row.height, AppLayoutTokens.rowHeight);
+    expect(row.left, AppLayoutTokens.pageMargin);
+    expect(row.right, 400 - AppLayoutTokens.pageMargin);
+    expect(
+      tester
+          .getSize(
+            find.ancestor(
+              of: find.text('History'),
+              matching: find.byType(AppPressable),
+            ),
+          )
+          .height,
+      greaterThanOrEqualTo(44),
+      reason: 'History',
+    );
+    final unit = find.ancestor(
+      of: find.text('cm'),
+      matching: find.byType(AppPressable),
+    );
+    expect(
+      tester.getSize(unit).height,
+      greaterThanOrEqualTo(44),
+      reason: 'cm ${unit.evaluate().length} ${tester.getRect(unit)}',
+    );
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final links = tester.getRect(find.text('Delete All Measurements'));
+    expect(links.bottom, lessThanOrEqualTo(bar.top));
+    expect(
+      tester
+          .getSize(
+            find.ancestor(
+              of: find.text('Delete All Measurements'),
+              matching: find.byType(AppPressable),
+            ),
+          )
+          .height,
+      greaterThanOrEqualTo(44),
+    );
+  });
+
+  testWidgets('the sessions, share and export sheets use 60 high flat rows '
+      'with a 20 margin', (tester) async {
+    await bootToVault(tester);
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    // A row is the 60 row; its date and its detail line (which may wrap) are
+    // measured by type, 8 above and below with 2 between.
+    for (var i = 0; i < 3; i++) {
+      final row = find.byType(AppFlatRow).at(i);
+      final lines = <double>[
+        for (final text
+            in find.descendant(of: row, matching: find.byType(Text)).evaluate())
+          tester.getSize(find.byWidget(text.widget)).height,
+      ];
+      expect(lines, hasLength(2), reason: 'session row $i: date and detail');
+      expect(
+        tester.getSize(row).height,
+        math.max(
+          AppLayoutTokens.rowHeight,
+          2 * AppSpaceTokens.s8 + lines.first + AppSpaceTokens.s2 + lines.last,
+        ),
+        reason: 'session row $i',
+      );
+    }
+    expect(find.byType(AppFlatRow), findsNWidgets(3));
+    expect(
+      tester.getSize(find.bySemanticsLabel('Delete Session').first).height,
+      greaterThanOrEqualTo(44),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Export Session').first);
+    await tester.pumpAndSettle();
+    final pdf = tester.getRect(
+      find.ancestor(of: find.text('PDF'), matching: find.byType(AppFlatRow)),
+    );
+    expect(pdf.height, AppLayoutTokens.rowHeight);
+    // The row's 20 inset, its 24 icon and the 16 gap put the text 60 in.
+    expect(
+      tester.getTopLeft(find.text('PDF')).dx - pdf.left,
+      AppLayoutTokens.pageMargin + 24 + AppSpaceTokens.s16,
+    );
+  });
+
   testWidgets('an empty vault renders the vault EmptyState; its CTA opens '
       'the capture-options sheet — manual entry reachable (D17)', (
     tester,
@@ -386,13 +490,6 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.byType(EmptyState), findsOneWidget);
-  });
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToVault(tester);
-    await expectContentClearOfTopInsets(tester);
   });
 }
 

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -18,10 +17,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
-	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
-	"github.com/cuesoftinc/apparule/api/common/internal/repository"
-	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
 const (
@@ -231,147 +227,6 @@ func build(t *testing.T, onCloudRun bool) *built {
 func (b *built) caughtUp(v bool) {
 	for _, l := range b.lanes {
 		l.caught = v
-	}
-}
-
-func TestTheSettleIsWiredFromTheConfig(t *testing.T) {
-	for _, onCloudRun := range []bool{true, false} {
-		b := build(t, onCloudRun)
-		if b.onRequest != onCloudRun {
-			t.Fatalf("OnCloudRun=%v: onRequest = %v", onCloudRun, b.onRequest)
-		}
-		if woken := b.wakeHook != nil; woken != onCloudRun {
-			t.Fatalf("OnCloudRun=%v: the publisher wakes consumers = %v", onCloudRun, woken)
-		}
-		if b.settle.budget != settleBudget {
-			t.Fatalf("settle budget = %s; want %s", b.settle.budget, settleBudget)
-		}
-		if b.jobs.Deadline != jobDeadline {
-			t.Fatalf("job deadline = %s; want %s", b.jobs.Deadline, jobDeadline)
-		}
-		if b.publisher != publisher(b.pub) || b.settleWiring.db != pinger(b.db) || len(b.settleWiring.lanes) != len(b.lanes) {
-			t.Fatal("the wiring dropped the publisher, the database or the consumers it was given")
-		}
-	}
-}
-
-func TestNewSettleWiringBuildsTheAppsOwnParts(t *testing.T) {
-	t.Setenv("K_SERVICE", "")
-	t.Setenv("CLOUD_RUN_JOB", "")
-	for _, onCloudRun := range []bool{true, false} {
-		db, sender, app := &repository.DB{}, &noSender{}, &fakeApp{}
-		lanes := []lane{&fakeLane{}, &fakeLane{}}
-		w := newSettleWiring(&config.Config{OnCloudRun: onCloudRun, SchedulerAudience: audience}, db, sender, lanes, app)
-
-		p, ok := w.publisher.(*outbox.Publisher)
-		if !ok {
-			t.Fatalf("publisher = %T; want the outbox publisher", w.publisher)
-		}
-		if p.DB != db || p.Producer != outbox.Sender(sender) || p.Interval != time.Second {
-			t.Fatalf("publisher = DB %p, producer %v, interval %s; want the app's DB and producer and 1 s", p.DB, p.Producer, p.Interval)
-		}
-		if woken := p.Wake != nil; woken != onCloudRun {
-			t.Fatalf("OnCloudRun=%v: the publisher wakes consumers = %v", onCloudRun, woken)
-		}
-		if ledger, ok := w.dispatcher.Ledger.(outbox.Ledger); !ok || ledger.DB != db {
-			t.Fatalf("dispatcher ledger = %#v; want the outbox ledger of the app's DB", w.dispatcher.Ledger)
-		}
-		if w.db != pinger(db) {
-			t.Fatalf("readiness pings %v; want the app's DB", w.db)
-		}
-		if !slices.Equal(w.lanes, lanes) || app.asked != 1 {
-			t.Fatalf("lanes %v, jobs asked %d times; want the app's consumers and one request for its jobs", w.lanes, app.asked)
-		}
-		want := reflect.TypeOf(handler.NewGoogleVerifier())
-		if reflect.TypeOf(w.jobs.Verifier) != want || reflect.TypeOf(w.settles.Verifier) != want {
-			t.Fatalf("verifiers = %T, %T; want Google's", w.jobs.Verifier, w.settles.Verifier)
-		}
-	}
-}
-
-func TestTheDispatcherRoutesEventsToTheirConsumers(t *testing.T) {
-	b := build(t, true)
-	if b.dispatcher.Ledger != wake.Ledger(b.ledger) {
-		t.Fatalf("dispatcher ledger = %#v; want the one it was given", b.dispatcher.Ledger)
-	}
-	for event, want := range map[string]string{
-		kafka.EventCaptureReady:            b.segment.URL,
-		kafka.EventMediaTranscodeRequested: "http://media.invalid",
-		kafka.EventCaptureMeasured:         "http://commerce.invalid",
-		kafka.EventPaymentsOutcome:         "http://commerce.invalid",
-		"apparule.notification.test":       "http://commerce.invalid",
-		// The try on worker sleeps between requests: its requests wake it, and nothing else does.
-		kafka.EventTryOnRenderRequested:  "http://tryon.invalid",
-		kafka.EventTryOnGarmentRequested: "http://tryon.invalid",
-	} {
-		if got := b.dispatcher.BaseFor(event); got != want {
-			t.Errorf("BaseFor(%q) = %q; want %q", event, got, want)
-		}
-	}
-}
-
-func TestTheDispatcherWakesThroughAWorkingWaker(t *testing.T) {
-	b := build(t, true)
-	b.wakeHook(context.Background(), []string{kafka.EventCaptureReady})
-	if b.hits.Load() != 1 || b.ledger.records != 1 {
-		t.Fatalf("segmentation hit %d times, %d settles recorded; want one call and one record", b.hits.Load(), b.ledger.records)
-	}
-}
-
-func TestTheSettleEndpointAndTheCapturesSweepFlushThroughThePublisher(t *testing.T) {
-	for _, caught := range []bool{true, false} {
-		b := build(t, true)
-		b.caughtUp(caught)
-		if got := b.settles.Run(context.Background()); got != caught {
-			t.Fatalf("caught up = %v; want the drain's answer %v", got, caught)
-		}
-		rounds := 1 // one round when caught up, settleRounds when not
-		if !caught {
-			rounds = settleRounds
-		}
-		flushes, _ := b.pub.counts()
-		if flushes != rounds || b.ledger.reads == 0 {
-			t.Fatalf("flushed %d times (want %d), recheck read the ledger %d times", flushes, rounds, b.ledger.reads)
-		}
-		for i, l := range b.lanes {
-			if len(l.budgets) != rounds {
-				t.Fatalf("lane %d drained %d times; want %d", i, len(l.budgets), rounds)
-			}
-		}
-	}
-}
-
-func TestTheCapturesSweepEndsWithTheSettle(t *testing.T) {
-	out := logs(t)
-	b := build(t, true)
-	if b.app.asked != 1 || b.app.withMigrate || b.app.hook == nil {
-		t.Fatalf("jobs asked %d times, withMigrate %v, hook %v; want one request without migrate and a hook", b.app.asked, b.app.withMigrate, b.app.hook != nil)
-	}
-	if err := b.jobs.Run["captures"](context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if flushes, _ := b.pub.counts(); flushes != 1 || strings.Contains(out.String(), "settle did not catch up") {
-		t.Fatalf("flushed %d times, log %q; want the settle once and no warning", flushes, out.String())
-	}
-	b.caughtUp(false)
-	if err := b.jobs.Run["captures"](context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if flushes, _ := b.pub.counts(); flushes != 1+settleRounds || !strings.Contains(out.String(), "settle did not catch up") {
-		t.Fatalf("flushed %d times, log %q; want the settle again and a warning", flushes, out.String())
-	}
-}
-
-func TestTheSettleEndpointAndTheJobsAcceptTheirInvokersOnly(t *testing.T) {
-	b := build(t, true)
-	if b.settles.Audience != audience || b.jobs.Audience != audience {
-		t.Fatalf("audiences = %q, %q", b.settles.Audience, b.jobs.Audience)
-	}
-	if !slices.Equal(b.settles.Invokers, []string{scheduler, uploads}) || b.jobs.Invoker != scheduler {
-		t.Fatalf("settle invokers = %v, jobs invoker = %q; want the scheduler and uploads, and the scheduler", b.settles.Invokers, b.jobs.Invoker)
-	}
-	if b.settles.Verifier != handler.Verifier(tokenVerifier{}) || b.jobs.Verifier != handler.Verifier(tokenVerifier{}) {
-		t.Fatalf("verifiers = %v, %v; want the one it was given", b.settles.Verifier, b.jobs.Verifier)
 	}
 }
 

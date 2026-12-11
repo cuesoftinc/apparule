@@ -315,39 +315,41 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     }
     return LivePage(
       title: title,
-      body: ListView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            0,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s24,
-          ),
-        ),
-        children: <Widget>[
-          if (showErrors || _serverError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-              child: AppBannerRow(
-                tone: BannerTone.error,
-                icon: AppIcons.alertCircle,
-                title: _serverError != null
-                    ? l10n.goLiveSetupErrorTitle
-                    : l10n.eventCreateFixTitle(problems),
-                message:
-                    _serverError ??
-                    (nameMissing && past
-                        ? l10n.eventCreateFixBody
-                        : nameMissing
-                        ? l10n.eventCreateNameMissing
-                        : past
-                        ? l10n.eventCreateFixTime
-                        : l10n.eventCreateLocationMissing),
-              ),
+      body: Builder(
+        builder: (context) => ListView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              0,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s24,
             ),
-          ...fields,
-        ],
+          ),
+          children: <Widget>[
+            if (showErrors || _serverError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+                child: AppBannerRow(
+                  tone: BannerTone.error,
+                  icon: AppIcons.alertCircle,
+                  title: _serverError != null
+                      ? l10n.goLiveSetupErrorTitle
+                      : l10n.eventCreateFixTitle(problems),
+                  message:
+                      _serverError ??
+                      (nameMissing && past
+                          ? l10n.eventCreateFixBody
+                          : nameMissing
+                          ? l10n.eventCreateNameMissing
+                          : past
+                          ? l10n.eventCreateFixTime
+                          : l10n.eventCreateLocationMissing),
+                ),
+              ),
+            ...fields,
+          ],
+        ),
       ),
       actions: <Widget>[publish, ?saveDraft],
     );

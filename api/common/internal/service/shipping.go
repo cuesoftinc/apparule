@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -10,10 +11,12 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
@@ -21,7 +24,8 @@ import (
 
 // Cross-border shipping (R48): the shopper chooses a carrier rate before
 // paying, the designer's label is bought when the order ships, and tracking
-// moves the order to delivered, which releases the payout.
+// that reaches delivered starts the 14-day clock after which the payout is
+// released, unless the shopper confirms the parcel sooner.
 
 func fieldsInvalid(code, message string, errs []shipping.FieldError) *Error {
 	return &Error{Status: http.StatusUnprocessableEntity, Code: code, Message: message, Details: map[string]any{"fields": errs}}
@@ -131,6 +135,7 @@ func (s *Services) SetShipFrom(ctx context.Context, p *Principal, a shipping.Add
 		return nil, ErrForbidden
 	}
 	a.Name, a.City, a.State, a.Line1, a.Country = strings.TrimSpace(a.Name), strings.TrimSpace(a.City), strings.TrimSpace(a.State), strings.TrimSpace(a.Line1), strings.ToUpper(strings.TrimSpace(a.Country))
+	a.Email, a.Company, a.TaxID = strings.TrimSpace(a.Email), strings.TrimSpace(a.Company), strings.TrimSpace(a.TaxID)
 	if errs := shipping.Validate(a); len(errs) > 0 {
 		return nil, fieldsInvalid("address_invalid", "The ship-from address needs fixing", errs)
 	}
@@ -225,6 +230,9 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 	if errs := shipping.Validate(to); len(errs) > 0 {
 		return nil, fieldsInvalid("address_invalid", "Your delivery address needs fixing before shipping can be quoted", errs)
 	}
+	// The carrier is given the shopper's account email as the receiver's; the shipment keeps the address without it.
+	quoteTo := to
+	quoteTo.Email = s.receiverEmail(ctx, o.CustomerAccountID)
 	international := from.Country != to.Country
 	parcel := shipping.DefaultParcel(shipping.GuessGarment(o.Post.Caption))
 	var customs []shipping.Item
@@ -246,7 +254,12 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 			insured = total
 		}
 	}
-	rates, err := s.Shipping.Quote(ctx, shipping.QuoteRequest{From: *from, To: to, Parcel: parcel, Customs: customs, Currency: o.Currency, International: international, InsuredCents: insured})
+	contentsType, incoterm := "merchandise", "DAP"
+	if existing != nil {
+		contentsType, incoterm = existing.ContentsType, existing.Incoterm
+	}
+	rates, err := s.Shipping.Quote(ctx, shipping.QuoteRequest{From: *from, To: quoteTo, Parcel: parcel, Customs: customs, Currency: o.Currency, International: international, InsuredCents: insured,
+		ContentsType: contentsType, Incoterm: incoterm})
 	if err != nil {
 		return nil, shippingFailure(ctx, "quote", err)
 	}
@@ -260,7 +273,7 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 	if len(usable) == 0 {
 		return nil, shippingFailure(ctx, "quote", shipping.ErrNoRates)
 	}
-	sh := &model.Shipment{ShipFrom: *from, ShipTo: to, Parcel: parcel, Customs: customs, International: international, Currency: o.Currency, Rates: usable}
+	sh := &model.Shipment{ShipFrom: *from, ShipTo: to, Parcel: parcel, Customs: customs, International: international, Currency: o.Currency, Rates: usable, ContentsType: contentsType, Incoterm: incoterm}
 	return s.orderAction(ctx, p, id, "customer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		if o.Status != "quoted" {
 			return conflict("invalid_transition", "Shipping is quoted once the designer has priced the order")
@@ -279,8 +292,16 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 }
 
 func shippingFailure(ctx context.Context, step string, err error) *Error {
+	var already *Error // an answer the service chose itself, such as label_in_progress, goes out as it is
+	if errors.As(err, &already) {
+		return already
+	}
 	if errors.Is(err, shipping.ErrNoRates) {
 		return &Error{Status: http.StatusUnprocessableEntity, Code: "no_rates", Message: "No carrier ships this parcel on this route"}
+	}
+	if errors.Is(err, shipping.ErrRateGone) {
+		slog.WarnContext(ctx, "quoted rate gone", "step", "shipping."+step, "error", err)
+		return conflict("shipping_rate_gone", "The carrier's price for this parcel has changed, so the label could not be bought. Check the parcel and try again")
 	}
 	slog.WarnContext(ctx, "carrier call failed", "step", "shipping."+step, "error", err)
 	return newErr(http.StatusBadGateway, "shipping_unavailable", "The carrier could not be reached; try again shortly")
@@ -348,6 +369,22 @@ func (s *Services) SetShippingParcel(ctx context.Context, p *Principal, id strin
 // SetShippingCustoms lets the designer confirm the HS code, description and
 // declared value of what ships.
 func (s *Services) SetShippingCustoms(ctx context.Context, p *Principal, id string, items []shipping.Item) (*model.Order, error) {
+	return s.SetShippingDeclaration(ctx, p, id, items, "", "")
+}
+
+// SetShippingDeclaration is SetShippingCustoms with the contents type and the
+// incoterm of the declaration; an empty one keeps what the shipment has.
+func (s *Services) SetShippingDeclaration(ctx context.Context, p *Principal, id string, items []shipping.Item, contentsType, incoterm string) (*model.Order, error) {
+	var bad []shipping.FieldError
+	if !shipping.ValidContents(contentsType) {
+		bad = append(bad, shipping.FieldError{Field: "contents_type", Message: "Use one of " + strings.Join(shipping.ContentsTypes, ", ")})
+	}
+	if !shipping.ValidIncoterm(incoterm) {
+		bad = append(bad, shipping.FieldError{Field: "incoterm", Message: "Use " + strings.Join(shipping.Incoterms, ", ")})
+	}
+	if len(bad) > 0 {
+		return nil, fieldsInvalid("customs_invalid", "The customs declaration needs fixing", bad)
+	}
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		var ceiling int64 // no quote, no declaration
 		if o.QuoteCents != nil {
@@ -368,7 +405,7 @@ func (s *Services) SetShippingCustoms(ctx context.Context, p *Principal, id stri
 		if err := s.repriceBefore(ctx, tx, o); err != nil {
 			return err
 		}
-		return repository.SetCustoms(ctx, tx, o.ID, items)
+		return repository.SetCustoms(ctx, tx, o.ID, items, contentsType, incoterm)
 	})
 }
 
@@ -412,11 +449,28 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 		}
 		sh.Parcel = *parcel
 	}
-	label, err := s.Shipping.BuyLabel(ctx, shipping.LabelRequest{Reference: id, Rate: *sh.Selected, From: sh.ShipFrom, To: sh.ShipTo,
-		Parcel: sh.Parcel, Customs: sh.Customs, International: sh.International})
+	// The carrier is not asked to ship goods whose declaration it would refuse: an HS code that is not a code,
+	// a line with no value, a total above the order's price.
+	if sh.International {
+		var ceiling int64
+		if o.QuoteCents != nil {
+			ceiling = *o.QuoteCents
+		}
+		checked, errs := shipping.ValidateCustoms(sh.Customs, ceiling)
+		if len(errs) > 0 {
+			return nil, fieldsInvalid("customs_invalid", "The customs declaration needs fixing before the label can be bought", errs)
+		}
+		sh.Customs = checked
+	}
+	to := sh.ShipTo
+	to.Email = s.receiverEmail(ctx, o.CustomerAccountID)
+	label, err := s.purchaseLabel(ctx, shipping.LabelRequest{Reference: id, Rate: *sh.Selected, From: sh.ShipFrom, To: to,
+		Parcel: sh.Parcel, Customs: sh.Customs, International: sh.International, ContentsType: sh.ContentsType, Incoterm: sh.Incoterm})
 	if err != nil {
 		return nil, shippingFailure(ctx, "label", err)
 	}
+	label.LabelURL = s.keepDocument(ctx, id, "label", label.LabelURL, label.LabelFormat)
+	label.InvoiceURL = s.keepDocument(ctx, id, "invoice", label.InvoiceURL, "PDF")
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		if parcel != nil {
 			if err := repository.SetParcel(ctx, tx, id, *parcel); err != nil {
@@ -437,9 +491,203 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 	return &label, err
 }
 
+// labelLease is how long a try that wrote its purchase down is presumed alive; after it, the try is presumed
+// dead and a lookup at the carrier decides whether the label was bought.
+const labelLease = 5 * time.Minute
+
+var (
+	errLabelInProgress  = newErr(http.StatusConflict, "label_in_progress", "The label is being bought; try again in a moment")
+	errLabelUnconfirmed = newErr(http.StatusConflict, "label_unconfirmed", "The carrier could not confirm whether the label was bought, so it was not bought again. Support has been told")
+)
+
+// purchaseLabel buys the label once. The purchase is written down before the carrier is asked, with a stable
+// key; a repeat of it (after a crash, a lost answer, a second click) looks the purchase up at the carrier and
+// records what it finds instead of buying again. Only an intent the carrier confirmed was never bought, or one
+// that failed for certain, buys again.
+func (s *Services) purchaseLabel(ctx context.Context, req shipping.LabelRequest) (shipping.Label, error) {
+	adapter := ""
+	if r, ok := s.Shipping.(interface{ AdapterOf(string) (string, bool) }); ok {
+		adapter, _ = r.AdapterOf(req.Rate.ID)
+	}
+	id := req.Reference
+	req.Key = "apparule-label-" + id
+	var intent *repository.LabelIntent
+	var claimed bool
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		intent, claimed, err = repository.ClaimLabelIntent(ctx, tx, id, req.Key, adapter, req.Rate.ID, labelLease)
+		return err
+	}); err != nil {
+		return shipping.Label{}, err
+	}
+	// The drafts this purchase has used: kept in the intent and in memory, so a lookup in this very call covers them.
+	tried := &triedDrafts{refs: append([]string(nil), intent.Tried...)}
+	req.Tried = tried.list()
+	req.Progress = func(ref string) error {
+		if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.AddTriedDraft(ctx, tx, id, ref) }); err != nil {
+			// Not kept, so a lookup after a crash could not cover it: the purchase does not go ahead.
+			slog.ErrorContext(ctx, "label draft not kept", "step", "shipping.intent", "request_id", id, "error", err)
+			return err
+		}
+		tried.add(ref)
+		return nil
+	}
+	mark := func(fn func(tx pgx.Tx) error) {
+		if err := s.DB.AsSystem(ctx, fn); err != nil {
+			slog.ErrorContext(ctx, "label intent not updated", "step", "shipping.intent", "request_id", id, "error", err)
+		}
+	}
+	bought := func(l shipping.Label) shipping.Label {
+		mark(func(tx pgx.Tx) error { return repository.MarkLabelBought(ctx, tx, id, l) })
+		return l
+	}
+
+	switch {
+	case intent.State == "bought" && intent.Label != nil: // bought on an earlier try, never recorded
+		return *intent.Label, nil
+	case claimed:
+		return s.buyClaimed(ctx, req, tried, bought, mark)
+	}
+
+	// Another try wrote the purchase down and did not finish it: ask the carrier what happened to it.
+	req.Tried = tried.list()
+	found, err := shipping.FindLabelWith(ctx, s.Shipping, req)
+	switch {
+	case err == nil && found != nil:
+		return bought(*found), nil
+	case err != nil:
+		if errors.Is(err, shipping.ErrNoLookup) && intent.Stale {
+			slog.ErrorContext(ctx, "label purchase unconfirmed", "step", "shipping.intent", "request_id", id, "adapter", adapter)
+		}
+		if intent.Stale || errors.Is(err, shipping.ErrNoLookup) {
+			return shipping.Label{}, errLabelUnconfirmed
+		}
+		return shipping.Label{}, errLabelInProgress
+	case !intent.Stale:
+		return shipping.Label{}, errLabelInProgress // the carrier has nothing yet, and the try may still be running
+	}
+	var took bool
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		took, err = repository.ReclaimLabelIntent(ctx, tx, id, labelLease)
+		return err
+	}); err != nil {
+		return shipping.Label{}, err
+	}
+	if !took {
+		return shipping.Label{}, errLabelInProgress
+	}
+	return s.buyClaimed(ctx, req, tried, bought, mark)
+}
+
+// triedDrafts is the carrier's ids of the drafts a purchase has used so far.
+type triedDrafts struct {
+	mu   sync.Mutex
+	refs []string
+}
+
+func (t *triedDrafts) add(ref string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.refs = append(t.refs, ref)
+}
+
+func (t *triedDrafts) list() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]string(nil), t.refs...)
+}
+
+// buyClaimed asks the carrier to sell the label for an intent this call owns, and settles the intent by what
+// came back: bought, failed for certain, or looked up when the answer is unknown.
+func (s *Services) buyClaimed(ctx context.Context, req shipping.LabelRequest, tried *triedDrafts, bought func(shipping.Label) shipping.Label, mark func(func(pgx.Tx) error)) (shipping.Label, error) {
+	label, err := s.Shipping.BuyLabel(ctx, req)
+	if err == nil {
+		return bought(label), nil
+	}
+	if shipping.Definite(err) {
+		mark(func(tx pgx.Tx) error { return repository.MarkLabelFailed(ctx, tx, req.Reference) })
+		return shipping.Label{}, err
+	}
+	// The answer is unknown: the carrier may have sold the label before the failure. The lookup covers every
+	// draft this call used, and an intent is marked failed only when it came back empty over all of them.
+	req.Tried = tried.list()
+	found, ferr := shipping.FindLabelWith(ctx, s.Shipping, req)
+	switch {
+	case ferr == nil && found != nil:
+		return bought(*found), nil
+	case ferr == nil:
+		mark(func(tx pgx.Tx) error { return repository.MarkLabelFailed(ctx, tx, req.Reference) })
+	}
+	return shipping.Label{}, err // unknown stays pending: the next try looks it up before buying
+}
+
+// receiverEmail is the email the carrier may write to about a parcel: the shopper's account email, when it is
+// well formed. It is read for the carrier's request and never stored on the shipment or shown to the designer.
+func (s *Services) receiverEmail(ctx context.Context, accountID string) string {
+	var email string
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		email, err = repository.AccountEmail(ctx, tx, accountID)
+		return err
+	}); err != nil || !shipping.ValidEmail(email) {
+		return ""
+	}
+	return strings.TrimSpace(email)
+}
+
+// storedPrefix marks a document kept in our own storage: the order shows it
+// through a signed link, so a client never has to open a data URL.
+const storedPrefix = "store:"
+
+// keepDocument turns a document the carrier returned inline (a data URL) into
+// an object in storage and returns its marker; a link the carrier hosts is kept
+// as it is. A document that cannot be stored stays inline and is never shown.
+func (s *Services) keepDocument(ctx context.Context, requestID, name, url, format string) string {
+	if !strings.HasPrefix(url, "data:") || s.Store == nil {
+		return url
+	}
+	head, payload, ok := strings.Cut(strings.TrimPrefix(url, "data:"), ",")
+	mime, _, _ := strings.Cut(head, ";")
+	raw, err := base64.StdEncoding.DecodeString(payload)
+	if !ok || err != nil || len(raw) == 0 {
+		slog.WarnContext(ctx, "shipping document unreadable", "step", "shipping.document", "request_id", requestID, "name", name)
+		return url
+	}
+	ext := strings.ToLower(format)
+	if ext == "" {
+		ext = "pdf"
+	}
+	key := fmt.Sprintf("shipping/%s/%s.%s", requestID, name, ext)
+	if err := s.Store.Put(ctx, key, raw, mime); err != nil {
+		slog.ErrorContext(ctx, "shipping document not stored", "step", "shipping.document", "request_id", requestID, "name", name, "error", err)
+		return url
+	}
+	return storedPrefix + key
+}
+
+// documentLink is the link a client opens for a kept document: a signed link for
+// ours, the carrier's own link as it is, nothing for anything else.
+func (s *Services) documentLink(ctx context.Context, url *string) *string {
+	if url == nil || *url == "" {
+		return nil
+	}
+	switch {
+	case strings.HasPrefix(*url, storedPrefix):
+		if s.Store == nil {
+			return nil
+		}
+		signed, err := s.Store.SignedURL(ctx, strings.TrimPrefix(*url, storedPrefix), time.Hour)
+		if err != nil {
+			return nil
+		}
+		return &signed
+	case strings.HasPrefix(*url, "https://"), strings.HasPrefix(*url, "http://"):
+		return url
+	}
+	return nil
+}
+
 // ApplyTracking stores carrier events for a tracking number and acts on them:
-// the shopper hears of each step, and a delivery moves a shipped order to
-// delivered, which releases the payout.
+// the shopper hears of each step, and a delivery starts the 14-day clock after
+// which a shipped order's payment is released; it does not release it.
 func (s *Services) ApplyTracking(ctx context.Context, tracking string, events []shipping.Event) error {
 	if len(events) == 0 {
 		return nil
@@ -460,16 +708,17 @@ func (s *Services) ApplyTracking(ctx context.Context, tracking string, events []
 		if err != nil || !changed {
 			return err
 		}
-		// A carrier's delivery starts the auto-release clock (the payment stays
-		// held until the shopper confirms or the clock runs out); it does not
-		// release the payment by itself.
+		// A carrier's delivery starts the 14-day auto-release clock; the payment
+		// stays held until the shopper confirms or the clock runs out.
 		deliveredAt := latestDelivery(events)
 		text := trackingText(o.OrderNumber, status)
 		if status == shipping.StatusDelivered && o.Status == "shipped" && !deliveredAt.IsZero() {
-			text = fmt.Sprintf("Order #%s was delivered. Confirm you have it, or the payment is released to the designer on %s",
-				o.OrderNumber, deliveredAt.Add(AutoReleaseAfter).Format("2 Jan"))
+			releaseOn := deliveredAt.Add(AutoReleaseAfter)
+			text = func(lang string) string {
+				return i18n.T(lang, "n.tracking_delivered_confirm", "order", o.OrderNumber, "date", shortDate(lang, releaseOn))
+			}
 		}
-		if text != "" {
+		if text != nil {
 			if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change", text, nil); err != nil {
 				return err
 			}
@@ -498,28 +747,43 @@ func latestDelivery(events []shipping.Event) time.Time {
 	return at
 }
 
-func trackingText(number, status string) string {
+func trackingText(number, status string) func(string) string {
 	switch status {
 	case shipping.StatusInTransit:
-		return fmt.Sprintf("Order #%s is on its way", number)
+		return say("n.tracking_in_transit", "order", number)
 	case shipping.StatusOutForDelivery:
-		return fmt.Sprintf("Order #%s is out for delivery", number)
+		return say("n.tracking_out_for_delivery", "order", number)
 	case shipping.StatusDelivered:
-		return fmt.Sprintf("Order #%s was delivered", number)
+		return say("n.tracking_delivered", "order", number)
 	case shipping.StatusException:
-		return fmt.Sprintf("Order #%s has a delivery problem; the carrier is working on it", number)
+		return say("n.tracking_exception", "order", number)
 	case shipping.StatusReturned:
-		return fmt.Sprintf("Order #%s is on its way back to the designer", number)
+		return say("n.tracking_returned", "order", number)
 	}
-	return ""
+	return nil
 }
 
-// ReceiveShippingWebhook verifies a carrier webhook and applies its events.
+// ReceiveShippingWebhook verifies a webhook the default carrier signed in the
+// legacy header and applies its events.
 func (s *Services) ReceiveShippingWebhook(ctx context.Context, body []byte, signature string) error {
 	if s.Shipping == nil {
 		return ErrBadSignature
 	}
 	tracking, events, err := s.Shipping.ParseWebhook(body, signature)
+	return s.applyWebhook(ctx, tracking, events, err)
+}
+
+// ReceiveShippingWebhookFor verifies a push from the named adapter ("" is the
+// default one) against the signature header that adapter signs in.
+func (s *Services) ReceiveShippingWebhookFor(ctx context.Context, adapter string, body []byte, h http.Header) error {
+	if s.Shipping == nil {
+		return ErrBadSignature
+	}
+	tracking, events, err := shipping.WebhookWith(s.Shipping, adapter, body, h)
+	return s.applyWebhook(ctx, tracking, events, err)
+}
+
+func (s *Services) applyWebhook(ctx context.Context, tracking string, events []shipping.Event, err error) error {
 	if errors.Is(err, shipping.ErrBadSignature) {
 		return ErrBadSignature
 	}
@@ -529,22 +793,25 @@ func (s *Services) ReceiveShippingWebhook(ctx context.Context, body []byte, sign
 	return s.ApplyTracking(ctx, tracking, events)
 }
 
-// ShippingPoll asks the carrier about shipments still travelling, the backstop
-// for a webhook that never came.
+// pollBatch is how many shipments one poll asks about: the ones polled longest ago.
+const pollBatch = 50
+
+// ShippingPoll asks the carrier that issued each shipment still travelling
+// about it, the backstop for a webhook that never came.
 func (s *Services) ShippingPoll(ctx context.Context) error {
 	if s.Shipping == nil {
 		return nil
 	}
 	var open []repository.TrackedShipment
 	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		open, err = repository.OpenShipments(ctx, tx, 50, 20*time.Minute)
+		open, err = repository.OpenShipments(ctx, tx, pollBatch, 20*time.Minute)
 		return err
 	}); err != nil {
 		return err
 	}
 	var failed int
 	for _, t := range open {
-		events, err := s.Shipping.Track(ctx, t.Tracking, t.CarrierRef)
+		events, err := shipping.TrackWith(ctx, s.Shipping, t.Adapter, t.Tracking, t.CarrierRef)
 		if err == nil {
 			err = s.ApplyTracking(ctx, t.Tracking, events)
 		}
@@ -565,7 +832,7 @@ func shipView(o *repository.OrderRow, sh *model.Shipment, viewer string) {
 		return
 	}
 	if viewer == o.CustomerAccountID {
-		sh.LabelURL = nil
+		sh.LabelURL, sh.InvoiceURL, sh.LabelFormat = nil, nil, nil
 		sh.ShipFrom = shipping.Address{City: sh.ShipFrom.City, State: sh.ShipFrom.State, Country: sh.ShipFrom.Country}
 	}
 	sh.DutiesPayer, sh.DutiesNote = shipping.Duties(sh.International, sh.ShipTo.Country, sh.Selected != nil && sh.Selected.DutiesIncluded)

@@ -6,10 +6,12 @@
 // Session under the list, and a skeleton while the list loads.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Play, Trash2 } from "lucide-react";
+import { Play, Trash2 } from "@/components/icons";
 import type { UnitSystem } from "@/lib/height";
 import type { MeasurementSession } from "@/models";
-import { valueText } from "./vault-data";
+import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { HistoryValues, type HistoryValuesProps } from "./HistoryValues";
+import { currentMeasurements, valueText } from "./vault-data";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -17,12 +19,13 @@ export function sessionSummary(
   session: MeasurementSession,
   system: UnitSystem,
 ): string {
-  const value = (name: string) =>
-    session.measurements.find((m) => m.name === name)?.value_cm;
+  // A correction stands in for the read it corrects: it is one measurement.
+  const reads = currentMeasurements(session);
+  const value = (name: string) => reads.find((m) => m.name === name)?.value_cm;
   const bust = value("bust") ?? value("chest");
   const parts = [
     session.method === "manual" ? "Manual" : "Scan",
-    `${session.measurements.length} measurements`,
+    `${reads.length} measurements`,
   ];
   const shoulder = value("shoulder");
   if (shoulder !== undefined)
@@ -44,6 +47,10 @@ export interface HistoryDialogProps {
   onSelect: (id: string) => void;
   onDelete: (session: MeasurementSession) => void;
   onExport: (session: MeasurementSession, format: "csv" | "pdf") => void;
+  /** The measurement set the ranges of a correction come from. */
+  template?: MeasurementTemplate;
+  /** Appends a tape value for one measure; the values section shows when given. */
+  onCorrect?: HistoryValuesProps["onCorrect"];
 }
 
 const LINK_ROW =
@@ -60,6 +67,8 @@ export function HistoryDialog({
   onSelect,
   onDelete,
   onExport,
+  template = "women",
+  onCorrect,
 }: HistoryDialogProps) {
   const t = useT();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
@@ -91,7 +100,7 @@ export function HistoryDialog({
           {t("No sessions yet.")}
         </p>
       ) : (
-        <div className="flex flex-col px-4 pb-3 pt-2">
+        <div className="flex flex-col px-page pb-3 pt-2">
           <ul
             role="radiogroup"
             aria-label={t("Measurement sessions")}
@@ -138,7 +147,7 @@ export function HistoryDialog({
                         data-testid="history-active"
                         className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text"
                       >
-                        <Play size={12} aria-hidden fill="currentColor" />
+                        <Play size={12} aria-hidden filled />
 
                         {t("Active")}
                       </span>
@@ -148,6 +157,14 @@ export function HistoryDialog({
               );
             })}
           </ul>
+          {selected && onCorrect ? (
+            <HistoryValues
+              session={selected}
+              system={system}
+              template={template}
+              onCorrect={onCorrect}
+            />
+          ) : null}
           {selected ? (
             <div className="flex flex-wrap items-center gap-1 pt-2">
               <Pressable

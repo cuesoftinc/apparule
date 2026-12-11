@@ -55,6 +55,58 @@ abstract class WholesaleRepository {
   Future<Inquiry> reply(String id, String body, {WholesaleQuote? quote});
 
   Future<Inquiry> close(String id);
+
+  /// Sends a bulk or multi-size order. Prices come from the designer's offer.
+  /// A [BelowMinimumFailure] when a minimum is not met; a no-access error with
+  /// reason `buyer_unverified` until staff verify the buyer.
+  Future<WholesaleOrder> placeOrder(
+    String username, {
+    required List<OrderDraftLine> lines,
+    String note = '',
+    String? inquiryId,
+  });
+
+  /// The orders the account is a party to, as buyer or as designer.
+  Future<List<WholesaleOrder>> orders({OrderState? state});
+
+  Future<WholesaleOrder> order(String id);
+
+  /// The designer takes the order, confirming or changing each line's unit
+  /// price ([unitPrices] by line id) and naming a lead time.
+  Future<WholesaleOrder> acceptOrder(
+    String id, {
+    String note = '',
+    int? leadTimeDays,
+    Map<String, int> unitPrices = const <String, int>{},
+  });
+
+  Future<WholesaleOrder> declineOrder(String id, {required String note});
+
+  /// The buyer withdraws an order the designer has not accepted.
+  Future<WholesaleOrder> cancelOrder(String id);
+
+  Future<WholesaleOrder> fulfillOrder(String id);
+
+  /// Asks for one look in one size to try.
+  Future<SampleRequest> requestSample(
+    String username, {
+    required String postId,
+    required String sizeLabel,
+    String note = '',
+  });
+
+  Future<List<SampleRequest>> samples({SampleState? state});
+
+  Future<SampleRequest> sample(String id);
+
+  Future<SampleRequest> approveSample(String id, {String note = ''});
+
+  Future<SampleRequest> declineSample(String id, {required String note});
+
+  Future<SampleRequest> shipSample(String id, {String note = ''});
+
+  /// The designer's line sheet as CSV text (verified buyer or the designer).
+  Future<String> lineSheetCsv(String username);
 }
 
 /// Overridden per entrypoint (di.dart); a scope that sets none reads the

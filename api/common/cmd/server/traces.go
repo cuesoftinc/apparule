@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 )
 
 // flushTracesBeforeResponse sends the finished spans while the instance still has CPU (S-14): net/http ends
@@ -20,5 +22,8 @@ func flushTracesBeforeResponse(next http.Handler, flush func()) http.Handler {
 	})
 }
 
-// flushTracer is the production flush.
-func flushTracer() { tracer.Flush() }
+// flushTracer is the production flush: the finished spans, then the metrics the request or settle emitted.
+func flushTracer() {
+	tracer.Flush()
+	metrics.Flush()
+}

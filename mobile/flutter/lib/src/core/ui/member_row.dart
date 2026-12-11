@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -42,13 +43,13 @@ class MemberRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
+            horizontal: AppLayoutTokens.pageMargin,
             vertical: AppSpaceTokens.s8,
           ),
           child: Row(
             children: <Widget>[
               Avatar(name: name, image: image),
-              const SizedBox(width: AppSpaceTokens.s12),
+              const SizedBox(width: AppLayoutTokens.itemGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

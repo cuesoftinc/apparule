@@ -7,7 +7,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, Eye } from "lucide-react";
+import { CalendarDays, Eye } from "@/components/icons";
 import { formatCount } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";

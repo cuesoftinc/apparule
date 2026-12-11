@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -8,7 +9,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A creation form for medium and expanded windows (C84): the thing being
@@ -58,7 +58,7 @@ class CreatorFormPage extends StatelessWidget {
   final Color? previewGround;
 
   /// The phone header's own side inset.
-  static const double partInset = AppSpaceTokens.s16;
+  static const double partInset = AppLayoutTokens.pageMargin;
 
   /// The least room under the pinned actions (the phone Actions floor).
   static const double actionsFloor = 34;
@@ -400,7 +400,7 @@ class DesignerGatePage extends StatelessWidget {
     required this.actionLabel,
     required this.onAction,
     required this.onClose,
-    this.icon = LucideIcons.lock,
+    this.icon = AppIcons.lock,
     super.key,
   });
 

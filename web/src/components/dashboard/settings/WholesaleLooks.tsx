@@ -5,7 +5,7 @@
 // out of the collection.
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { useState } from "react";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -111,7 +111,9 @@ export function WholesaleLooks() {
     <div data-testid="wholesale-looks" className="flex flex-col pb-6">
       <GroupTitle>{t("wholesaleMyLooks")}</GroupTitle>
       {items.length === 0 ? (
-        <p className="px-4 text-body text-text-2">{t("wholesaleLooksEmpty")}</p>
+        <p className="px-page text-body text-text-2">
+          {t("wholesaleLooksEmpty")}
+        </p>
       ) : (
         items.map((look) => (
           <SettingsRow

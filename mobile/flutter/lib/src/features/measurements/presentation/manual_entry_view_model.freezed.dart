@@ -17,7 +17,11 @@ mixin _$ManualEntryState {
 
 /// Entered values, canonical cm (MI-13: unit is display-only,
 /// inches by default — A-9).
- Map<String, double> get valuesCm; MeasureUnit get unit; bool get saving;/// Save landed — the screen routes to the vault (C7).
+ Map<String, double> get valuesCm; MeasureUnit get unit;/// The height beside the values (R130): required to save, canonical cm,
+/// null while the box is empty or outside 100 to 230 cm. A manual session
+/// with a height also builds the 3D body.
+ double? get heightCm;/// The optional weight beside the height (canonical kg, 25 to 300).
+ double? get weightKg; bool get saving;/// Save landed — the screen routes to the vault (C7).
  bool get saved;
 /// Create a copy of ManualEntryState
 /// with the given fields replaced by the non-null parameter values.
@@ -29,16 +33,16 @@ $ManualEntryStateCopyWith<ManualEntryState> get copyWith => _$ManualEntryStateCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ManualEntryState&&const DeepCollectionEquality().equals(other.valuesCm, valuesCm)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.saved, saved) || other.saved == saved));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ManualEntryState&&const DeepCollectionEquality().equals(other.valuesCm, valuesCm)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.heightCm, heightCm) || other.heightCm == heightCm)&&(identical(other.weightKg, weightKg) || other.weightKg == weightKg)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.saved, saved) || other.saved == saved));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(valuesCm),unit,saving,saved);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(valuesCm),unit,heightCm,weightKg,saving,saved);
 
 @override
 String toString() {
-  return 'ManualEntryState(valuesCm: $valuesCm, unit: $unit, saving: $saving, saved: $saved)';
+  return 'ManualEntryState(valuesCm: $valuesCm, unit: $unit, heightCm: $heightCm, weightKg: $weightKg, saving: $saving, saved: $saved)';
 }
 
 
@@ -49,7 +53,7 @@ abstract mixin class $ManualEntryStateCopyWith<$Res>  {
   factory $ManualEntryStateCopyWith(ManualEntryState value, $Res Function(ManualEntryState) _then) = _$ManualEntryStateCopyWithImpl;
 @useResult
 $Res call({
- Map<String, double> valuesCm, MeasureUnit unit, bool saving, bool saved
+ Map<String, double> valuesCm, MeasureUnit unit, double? heightCm, double? weightKg, bool saving, bool saved
 });
 
 
@@ -66,11 +70,13 @@ class _$ManualEntryStateCopyWithImpl<$Res>
 
 /// Create a copy of ManualEntryState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? valuesCm = null,Object? unit = null,Object? saving = null,Object? saved = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? valuesCm = null,Object? unit = null,Object? heightCm = freezed,Object? weightKg = freezed,Object? saving = null,Object? saved = null,}) {
   return _then(ManualEntryState(
 valuesCm: null == valuesCm ? _self.valuesCm : valuesCm // ignore: cast_nullable_to_non_nullable
 as Map<String, double>,unit: null == unit ? _self.unit : unit // ignore: cast_nullable_to_non_nullable
-as MeasureUnit,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
+as MeasureUnit,heightCm: freezed == heightCm ? _self.heightCm : heightCm // ignore: cast_nullable_to_non_nullable
+as double?,weightKg: freezed == weightKg ? _self.weightKg : weightKg // ignore: cast_nullable_to_non_nullable
+as double?,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
 as bool,saved: null == saved ? _self.saved : saved // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -157,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Map<String, double> valuesCm,  MeasureUnit unit,  bool saving,  bool saved)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Map<String, double> valuesCm,  MeasureUnit unit,  double? heightCm,  double? weightKg,  bool saving,  bool saved)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ManualEntryState() when $default != null:
-return $default(_that.valuesCm,_that.unit,_that.saving,_that.saved);case _:
+return $default(_that.valuesCm,_that.unit,_that.heightCm,_that.weightKg,_that.saving,_that.saved);case _:
   return orElse();
 
 }
@@ -178,10 +184,10 @@ return $default(_that.valuesCm,_that.unit,_that.saving,_that.saved);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Map<String, double> valuesCm,  MeasureUnit unit,  bool saving,  bool saved)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Map<String, double> valuesCm,  MeasureUnit unit,  double? heightCm,  double? weightKg,  bool saving,  bool saved)  $default,) {final _that = this;
 switch (_that) {
 case _ManualEntryState():
-return $default(_that.valuesCm,_that.unit,_that.saving,_that.saved);case _:
+return $default(_that.valuesCm,_that.unit,_that.heightCm,_that.weightKg,_that.saving,_that.saved);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -198,10 +204,10 @@ return $default(_that.valuesCm,_that.unit,_that.saving,_that.saved);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Map<String, double> valuesCm,  MeasureUnit unit,  bool saving,  bool saved)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Map<String, double> valuesCm,  MeasureUnit unit,  double? heightCm,  double? weightKg,  bool saving,  bool saved)?  $default,) {final _that = this;
 switch (_that) {
 case _ManualEntryState() when $default != null:
-return $default(_that.valuesCm,_that.unit,_that.saving,_that.saved);case _:
+return $default(_that.valuesCm,_that.unit,_that.heightCm,_that.weightKg,_that.saving,_that.saved);case _:
   return null;
 
 }
@@ -213,7 +219,7 @@ return $default(_that.valuesCm,_that.unit,_that.saving,_that.saved);case _:
 
 
 class _ManualEntryState implements ManualEntryState {
-  const _ManualEntryState({ Map<String, double> valuesCm = const <String, double>{}, this.unit = MeasureUnit.inch, this.saving = false, this.saved = false}): _valuesCm = valuesCm;
+  const _ManualEntryState({ Map<String, double> valuesCm = const <String, double>{}, this.unit = MeasureUnit.inch, this.heightCm, this.weightKg, this.saving = false, this.saved = false}): _valuesCm = valuesCm;
   
 
 /// Entered values, canonical cm (MI-13: unit is display-only,
@@ -228,6 +234,12 @@ class _ManualEntryState implements ManualEntryState {
 }
 
 @override@JsonKey() final  MeasureUnit unit;
+/// The height beside the values (R130): required to save, canonical cm,
+/// null while the box is empty or outside 100 to 230 cm. A manual session
+/// with a height also builds the 3D body.
+@override final  double? heightCm;
+/// The optional weight beside the height (canonical kg, 25 to 300).
+@override final  double? weightKg;
 @override@JsonKey() final  bool saving;
 /// Save landed — the screen routes to the vault (C7).
 @override@JsonKey() final  bool saved;
@@ -242,16 +254,16 @@ _$ManualEntryStateCopyWith<_ManualEntryState> get copyWith => __$ManualEntryStat
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ManualEntryState&&const DeepCollectionEquality().equals(other._valuesCm, _valuesCm)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.saved, saved) || other.saved == saved));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ManualEntryState&&const DeepCollectionEquality().equals(other._valuesCm, _valuesCm)&&(identical(other.unit, unit) || other.unit == unit)&&(identical(other.heightCm, heightCm) || other.heightCm == heightCm)&&(identical(other.weightKg, weightKg) || other.weightKg == weightKg)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.saved, saved) || other.saved == saved));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_valuesCm),unit,saving,saved);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_valuesCm),unit,heightCm,weightKg,saving,saved);
 
 @override
 String toString() {
-  return 'ManualEntryState(valuesCm: $valuesCm, unit: $unit, saving: $saving, saved: $saved)';
+  return 'ManualEntryState(valuesCm: $valuesCm, unit: $unit, heightCm: $heightCm, weightKg: $weightKg, saving: $saving, saved: $saved)';
 }
 
 
@@ -262,7 +274,7 @@ abstract mixin class _$ManualEntryStateCopyWith<$Res> implements $ManualEntrySta
   factory _$ManualEntryStateCopyWith(_ManualEntryState value, $Res Function(_ManualEntryState) _then) = __$ManualEntryStateCopyWithImpl;
 @override @useResult
 $Res call({
- Map<String, double> valuesCm, MeasureUnit unit, bool saving, bool saved
+ Map<String, double> valuesCm, MeasureUnit unit, double? heightCm, double? weightKg, bool saving, bool saved
 });
 
 
@@ -279,11 +291,13 @@ class __$ManualEntryStateCopyWithImpl<$Res>
 
 /// Create a copy of ManualEntryState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? valuesCm = null,Object? unit = null,Object? saving = null,Object? saved = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? valuesCm = null,Object? unit = null,Object? heightCm = freezed,Object? weightKg = freezed,Object? saving = null,Object? saved = null,}) {
   return _then(_ManualEntryState(
 valuesCm: null == valuesCm ? _self._valuesCm : valuesCm // ignore: cast_nullable_to_non_nullable
 as Map<String, double>,unit: null == unit ? _self.unit : unit // ignore: cast_nullable_to_non_nullable
-as MeasureUnit,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
+as MeasureUnit,heightCm: freezed == heightCm ? _self.heightCm : heightCm // ignore: cast_nullable_to_non_nullable
+as double?,weightKg: freezed == weightKg ? _self.weightKg : weightKg // ignore: cast_nullable_to_non_nullable
+as double?,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
 as bool,saved: null == saved ? _self.saved : saved // ignore: cast_nullable_to_non_nullable
 as bool,
   ));

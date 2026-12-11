@@ -26,7 +26,7 @@ from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
 from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
-from notify import Notifier
+from notify import Notifier, composer
 from notify.brevo import Brevo
 from notify.fcm import FCM
 from payments import ads as payments_ads
@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI):
     producer = Producer(settings, contract, store)
     fcm = FCM(settings.google_cloud_project) if settings.google_cloud_project else None
     brevo = Brevo(settings.brevo_api_key, settings.brevo_from_email, settings.brevo_from_name) if settings.brevo_api_key else None
-    notifier = Notifier(fcm, brevo, settings.social_window_seconds)
+    notifier = Notifier(fcm, brevo, composer(settings.contract_dir, settings.web_url), settings.social_window_seconds)
     paystack = Paystack(settings.paystack_secret_key, settings.paystack_base_url) if settings.paystack_secret_key else None
     stripe = Stripe(settings.stripe_secret_key, settings.stripe_base_url) if settings.stripe_secret_key else None
     log.info("starting", extra={"payments": settings.payments_enabled, "stripe": stripe is not None, "push": fcm is not None, "email": brevo is not None})
@@ -168,5 +168,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="apparule-api-commerce", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 # On request-based CPU a span written after the response waits for the next request: send them before the last byte.
-app.add_middleware(FlushBeforeResponseEnd)
 app.include_router(health_router)
+
+# What uvicorn serves: the app inside the wrapper that ships the request's spans before its last byte (request-based CPU).
+asgi = FlushBeforeResponseEnd(app)

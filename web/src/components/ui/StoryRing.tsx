@@ -5,7 +5,7 @@
 // LIVE badge), Own Add (own avatar + plus badge); sizes L 72, M 56, S 32.
 import clsx from "clsx";
 import Image from "next/image";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 
 export type StoryRingKind = "unseen" | "seen" | "live" | "own-add";
@@ -117,14 +117,14 @@ export function StoryRing({
         )}
       </span>
       {kind === "live" ? (
-        <LiveBadge className="absolute -bottom-1 start-1/2 -translate-x-1/2" />
+        <LiveBadge className="absolute -bottom-1 start-1/2 -translate-x-1/2 rtl:translate-x-1/2" />
       ) : null}
       {kind === "own-add" ? (
         <span
           aria-hidden
           className="absolute bottom-0 end-0 grid size-[22px] place-items-center rounded-pill border-2 border-bg bg-text text-bg"
         >
-          <Plus size={12} strokeWidth={2.5} />
+          <Plus size={12} />
         </span>
       ) : null}
     </span>

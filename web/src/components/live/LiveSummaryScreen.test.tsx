@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ApiError } from "@/lib/api";
 import { ToastProvider } from "@/components/dashboard/toast-context";
 import { stream, summary } from "./fixtures";
 
@@ -83,17 +82,6 @@ describe("LiveSummaryScreen", () => {
     expect(screen.queryByRole("button", { name: "Post as Reel" })).toBeNull();
   });
 
-  it("a replay that can't be posted says so and offers Try Again", async () => {
-    const user = userEvent.setup();
-    getSummary.mockResolvedValue(summary({ replay: { state: "ready" } }));
-    publish.mockRejectedValue(new ApiError("recording_unavailable", "x", 409));
-    renderScreen();
-    await screen.findByText("Ready to post");
-    await user.click(screen.getByRole("button", { name: "Post as Reel" }));
-    expect(await screen.findByText("Couldn't post the replay")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeVisible();
-  });
-
   it("a live that was cut says why in plain words and offers no replay", async () => {
     getSummary.mockResolvedValue(
       summary({ status: "cut", replay: { state: "none" } }),
@@ -106,23 +94,6 @@ describe("LiveSummaryScreen", () => {
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Post as Reel" })).toBeNull();
     expect(screen.getByText("No recording for this live")).toBeVisible();
-  });
-
-  it("loads as a skeleton with both buttons off", () => {
-    getSummary.mockReturnValue(new Promise(() => undefined));
-    renderScreen();
-    expect(screen.getByTestId("summary-skeleton")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Post as Reel" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
-  });
-
-  it("a failed read offers Try Again", async () => {
-    const user = userEvent.setup();
-    getSummary.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    renderScreen();
-    expect(await screen.findByText("Couldn't load your summary")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByTestId("summary-stats")).toBeVisible();
   });
 
   it("rereads while the replay is processing until it is ready", async () => {

@@ -6,10 +6,11 @@
 // picture fills the card under the header and chat fades, and the chat and
 // bar sit on the card's foot, as on a phone.
 import { Pressable } from "@/components/ui/Pressable";
+import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
-import { Flag, Radio } from "lucide-react";
+import { Flag, Radio } from "@/components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveComment } from "@/models/entities/live";
 import { useNativeHls } from "@/components/reels/use-media-query";
@@ -195,6 +196,7 @@ export function RoomComments({
             <div className="min-w-0 text-caption">
               <p className="flex items-center gap-2 font-display font-medium text-on-media">
                 {c.author.display_name}
+                <RoleBadges person={c.author} />
                 {c.author.username === hostUsername ? (
                   <span className="rounded-pill bg-accent px-2 text-micro font-semibold text-on-accent">
                     {t("Host")}

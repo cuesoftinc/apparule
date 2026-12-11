@@ -1,0 +1,1451 @@
+{
+  "ad.reason.low_quality": {
+    "en": "The picture is too low quality",
+    "fr": "l’image est de trop faible qualité",
+    "pt": "a imagem tem qualidade demasiado baixa",
+    "sw": "picha ina ubora wa chini sana",
+    "ar": "جودة الصورة منخفضة جدًا"
+  },
+  "ad.reason.misleading": {
+    "en": "It makes a claim that isn't true",
+    "fr": "elle affirme quelque chose d’inexact",
+    "pt": "faz uma afirmação que não é verdadeira",
+    "sw": "inadai jambo ambalo si kweli",
+    "ar": "يتضمن ادعاءً غير صحيح"
+  },
+  "ad.reason.not_fashion": {
+    "en": "Ads on Apparule are about fashion",
+    "fr": "les annonces sur Apparule parlent de mode",
+    "pt": "os anúncios na Apparule são sobre moda",
+    "sw": "matangazo kwenye Apparule ni kuhusu mitindo",
+    "ar": "الإعلانات في Apparule تتعلق بالأزياء"
+  },
+  "ad.reason.prohibited_product": {
+    "en": "It promotes a product Apparule doesn't allow",
+    "fr": "elle promeut un produit qu’Apparule n’autorise pas",
+    "pt": "promove um produto que a Apparule não permite",
+    "sw": "inatangaza bidhaa ambayo Apparule hairuhusu",
+    "ar": "يروّج لمنتج لا يسمح به Apparule"
+  },
+  "ad.reason.text_policy": {
+    "en": "Its text breaks the ad policy",
+    "fr": "son texte enfreint la politique publicitaire",
+    "pt": "o texto viola a política de anúncios",
+    "sw": "maandishi yake yanavunja sera ya matangazo",
+    "ar": "نصه يخالف سياسة الإعلانات"
+  },
+  "ad.reason.unsafe": {
+    "en": "It breaks the safety rules",
+    "fr": "elle enfreint les règles de sécurité",
+    "pt": "viola as regras de segurança",
+    "sw": "inavunja kanuni za usalama",
+    "ar": "يخالف قواعد السلامة"
+  },
+  "ads.pay_prompt": {
+    "en": ". Pay to start it",
+    "fr": ". Payez pour la lancer",
+    "pt": ". Paga para a iniciar",
+    "sw": ". Lipia ili kuianza",
+    "ar": ". ادفع لبدء عرضه"
+  },
+  "ads.refunded_for": {
+    "en": " of unspent budget was refunded for ",
+    "fr": " de budget non dépensé ont été remboursés pour ",
+    "pt": " de orçamento não gasto foram reembolsados para ",
+    "sw": " ya bajeti ambayo haijatumika imerejeshwa kwa ",
+    "ar": " من الميزانية غير المنفقة تم استردادها لـ "
+  },
+  "mail.amount": {
+    "en": "Amount",
+    "fr": "Montant",
+    "pt": "Montante",
+    "sw": "Kiasi",
+    "ar": "المبلغ"
+  },
+  "mail.button.account": {
+    "en": "View Earnings",
+    "fr": "Voir les gains",
+    "pt": "Ver ganhos",
+    "sw": "Tazama Mapato",
+    "ar": "عرض الأرباح"
+  },
+  "mail.button.campaign": {
+    "en": "View Ad",
+    "fr": "Voir l’annonce",
+    "pt": "Ver anúncio",
+    "sw": "Tazama Tangazo",
+    "ar": "عرض الإعلان"
+  },
+  "mail.button.quote": {
+    "en": "View Quote",
+    "fr": "Voir le devis",
+    "pt": "Ver orçamento",
+    "sw": "Tazama Nukuu",
+    "ar": "عرض عرض السعر"
+  },
+  "mail.button.request": {
+    "en": "View Order",
+    "fr": "Voir la commande",
+    "pt": "Ver encomenda",
+    "sw": "Tazama Oda",
+    "ar": "عرض الطلب"
+  },
+  "mail.deleted.eyebrow": {
+    "en": "Account Update",
+    "fr": "Mise à jour du compte",
+    "pt": "Atualização da conta",
+    "sw": "Taarifa ya Akaunti",
+    "ar": "تحديث الحساب"
+  },
+  "mail.deleted.preheader": {
+    "en": "You signed in, so your Apparule account stays open.",
+    "fr": "Vous vous êtes connecté, votre compte Apparule reste donc ouvert.",
+    "pt": "Iniciaste sessão, por isso a tua conta Apparule continua aberta.",
+    "sw": "Umeingia, kwa hiyo akaunti yako ya Apparule inabaki wazi.",
+    "ar": "لقد سجّلت الدخول، لذا يبقى حسابك في Apparule مفتوحًا."
+  },
+  "mail.deleted.reason": {
+    "en": "You get this email because you signed in to an account that was waiting to be deleted.",
+    "fr": "Vous recevez cet e-mail parce que vous vous êtes connecté à un compte en attente de suppression.",
+    "pt": "Recebes este e-mail porque iniciaste sessão numa conta que aguardava eliminação.",
+    "sw": "Unapata barua pepe hii kwa sababu uliingia kwenye akaunti iliyokuwa inasubiri kufutwa.",
+    "ar": "تصلك هذه الرسالة لأنك سجّلت الدخول إلى حساب كان ينتظر الحذف."
+  },
+  "mail.deleted.secure": {
+    "en": "If this was not you, secure the account you sign in with.",
+    "fr": "Si ce n’était pas vous, sécurisez le compte avec lequel vous vous connectez.",
+    "pt": "Se não foste tu, protege a conta com que inicias sessão.",
+    "sw": "Ikiwa hukuwa wewe, linda akaunti unayotumia kuingia.",
+    "ar": "إذا لم تكن أنت، فقم بتأمين الحساب الذي تسجّل الدخول به."
+  },
+  "mail.deleted.subject": {
+    "en": "Your Apparule account deletion was cancelled",
+    "fr": "La suppression de votre compte Apparule a été annulée",
+    "pt": "A eliminação da tua conta Apparule foi cancelada",
+    "sw": "Ufutaji wa akaunti yako ya Apparule umeghairiwa",
+    "ar": "تم إلغاء حذف حسابك في Apparule"
+  },
+  "mail.deleted.title": {
+    "en": "Your account deletion was cancelled",
+    "fr": "La suppression de votre compte a été annulée",
+    "pt": "A eliminação da tua conta foi cancelada",
+    "sw": "Ufutaji wa akaunti yako umeghairiwa",
+    "ar": "تم إلغاء حذف حسابك"
+  },
+  "mail.eyebrow.ad_ended": {
+    "en": "Ad Update",
+    "fr": "Mise à jour de l’annonce",
+    "pt": "Atualização do anúncio",
+    "sw": "Taarifa ya Tangazo",
+    "ar": "تحديث الإعلان"
+  },
+  "mail.eyebrow.default": {
+    "en": "Account Update",
+    "fr": "Mise à jour du compte",
+    "pt": "Atualização da conta",
+    "sw": "Taarifa ya Akaunti",
+    "ar": "تحديث الحساب"
+  },
+  "mail.eyebrow.payout": {
+    "en": "Payout Released",
+    "fr": "Versement libéré",
+    "pt": "Pagamento libertado",
+    "sw": "Malipo Yametolewa",
+    "ar": "تم تحرير الدفعة"
+  },
+  "mail.eyebrow.payout_ready": {
+    "en": "Payouts Are On",
+    "fr": "Versements activés",
+    "pt": "Pagamentos ativos",
+    "sw": "Malipo Yamewashwa",
+    "ar": "الدفعات مفعّلة"
+  },
+  "mail.eyebrow.quote": {
+    "en": "New Quote",
+    "fr": "Nouveau devis",
+    "pt": "Novo orçamento",
+    "sw": "Nukuu Mpya",
+    "ar": "عرض سعر جديد"
+  },
+  "mail.eyebrow.status_change": {
+    "en": "Order Update",
+    "fr": "Mise à jour de la commande",
+    "pt": "Atualização da encomenda",
+    "sw": "Taarifa ya Oda",
+    "ar": "تحديث الطلب"
+  },
+  "mail.footer.privacy": {
+    "en": "Privacy",
+    "fr": "Confidentialité",
+    "pt": "Privacidade",
+    "sw": "Faragha",
+    "ar": "الخصوصية"
+  },
+  "mail.footer.questions": {
+    "en": "Questions? Write to",
+    "fr": "Des questions ? Écrivez à",
+    "pt": "Dúvidas? Escreve para",
+    "sw": "Una maswali? Andika kwa",
+    "ar": "هل لديك أسئلة؟ راسلنا على"
+  },
+  "mail.footer.terms": {
+    "en": "Terms",
+    "fr": "Conditions",
+    "pt": "Termos",
+    "sw": "Masharti",
+    "ar": "الشروط"
+  },
+  "mail.hi": {
+    "en": "Hi {name}, {lede}",
+    "fr": "Bonjour {name}, {lede}",
+    "pt": "Olá {name}, {lede}",
+    "sw": "Habari {name}, {lede}",
+    "ar": "مرحبًا {name}، {lede}"
+  },
+  "mail.lede.ad_ended": {
+    "en": "your ad has ended.",
+    "fr": "votre annonce est terminée.",
+    "pt": "o teu anúncio terminou.",
+    "sw": "tangazo lako limeisha.",
+    "ar": "انتهى إعلانك."
+  },
+  "mail.lede.default": {
+    "en": "here is an update on your account.",
+    "fr": "voici une mise à jour de votre compte.",
+    "pt": "aqui está uma atualização sobre a tua conta.",
+    "sw": "hii ni taarifa mpya kuhusu akaunti yako.",
+    "ar": "إليك تحديثًا بشأن حسابك."
+  },
+  "mail.lede.payout": {
+    "en": "here is an update on your payout.",
+    "fr": "voici une mise à jour de votre versement.",
+    "pt": "aqui está uma atualização sobre o teu pagamento.",
+    "sw": "hii ni taarifa mpya kuhusu malipo yako.",
+    "ar": "إليك تحديثًا بشأن دفعتك."
+  },
+  "mail.lede.payout_ready": {
+    "en": "your payout account is ready.",
+    "fr": "votre compte de versement est prêt.",
+    "pt": "a tua conta de pagamento está pronta.",
+    "sw": "akaunti yako ya malipo iko tayari.",
+    "ar": "حساب الدفعات الخاص بك جاهز."
+  },
+  "mail.lede.quote": {
+    "en": "a designer sent you a quote. Open it to review.",
+    "fr": "un créateur vous a envoyé un devis. Ouvrez-le pour l’examiner.",
+    "pt": "um designer enviou-te um orçamento. Abre-o para o analisares.",
+    "sw": "mbunifu amekutumia nukuu. Ifungue ili uipitie.",
+    "ar": "أرسل لك مصمم عرض سعر. افتحه لمراجعته."
+  },
+  "mail.lede.status_change": {
+    "en": "here is the latest on your order.",
+    "fr": "voici les dernières nouvelles de votre commande.",
+    "pt": "aqui está a novidade sobre a tua encomenda.",
+    "sw": "hizi ndizo habari mpya kuhusu oda yako.",
+    "ar": "إليك آخر المستجدات حول طلبك."
+  },
+  "mail.minutes.few": {
+    "en": "{n} minutes",
+    "fr": "{n} minutes",
+    "pt": "{n} minutos",
+    "sw": "dakika {n}",
+    "ar": "{n} دقائق"
+  },
+  "mail.minutes.many": {
+    "en": "{n} minutes",
+    "fr": "{n} minutes",
+    "pt": "{n} minutos",
+    "sw": "dakika {n}",
+    "ar": "{n} دقيقة"
+  },
+  "mail.minutes.one": {
+    "en": "{n} minute",
+    "fr": "{n} minute",
+    "pt": "{n} minuto",
+    "sw": "dakika {n}",
+    "ar": "دقيقة واحدة"
+  },
+  "mail.minutes.other": {
+    "en": "{n} minutes",
+    "fr": "{n} minutes",
+    "pt": "{n} minutos",
+    "sw": "dakika {n}",
+    "ar": "{n} دقيقة"
+  },
+  "mail.minutes.two": {
+    "en": "{n} minutes",
+    "fr": "{n} minutes",
+    "pt": "{n} minutos",
+    "sw": "dakika {n}",
+    "ar": "دقيقتان"
+  },
+  "mail.reason.ad_ended": {
+    "en": "You get this email because it is about the budget of your Apparule ad.",
+    "fr": "Vous recevez cet e-mail parce qu’il concerne le budget de votre annonce Apparule.",
+    "pt": "Recebes este e-mail porque diz respeito ao orçamento do teu anúncio da Apparule.",
+    "sw": "Unapata barua pepe hii kwa sababu inahusu bajeti ya tangazo lako la Apparule.",
+    "ar": "تصلك هذه الرسالة لأنها تخص ميزانية إعلانك على Apparule."
+  },
+  "mail.reason.default": {
+    "en": "You get this email because it is about your Apparule account.",
+    "fr": "Vous recevez cet e-mail parce qu’il concerne votre compte Apparule.",
+    "pt": "Recebes este e-mail porque diz respeito à tua conta Apparule.",
+    "sw": "Unapata barua pepe hii kwa sababu inahusu akaunti yako ya Apparule.",
+    "ar": "تصلك هذه الرسالة لأنها تخص حسابك على Apparule."
+  },
+  "mail.reason.payout": {
+    "en": "You get this email because it is about a payout on your Apparule account.",
+    "fr": "Vous recevez cet e-mail parce qu’il concerne un versement sur votre compte Apparule.",
+    "pt": "Recebes este e-mail porque diz respeito a um pagamento na tua conta Apparule.",
+    "sw": "Unapata barua pepe hii kwa sababu inahusu malipo kwenye akaunti yako ya Apparule.",
+    "ar": "تصلك هذه الرسالة لأنها تخص دفعة في حسابك على Apparule."
+  },
+  "mail.reason.payout_ready": {
+    "en": "You get this email because payouts were turned on for your Apparule account.",
+    "fr": "Vous recevez cet e-mail parce que les versements ont été activés sur votre compte Apparule.",
+    "pt": "Recebes este e-mail porque os pagamentos foram ativados na tua conta Apparule.",
+    "sw": "Unapata barua pepe hii kwa sababu malipo yamewashwa kwenye akaunti yako ya Apparule.",
+    "ar": "تصلك هذه الرسالة لأن الدفعات فُعّلت في حسابك على Apparule."
+  },
+  "mail.reason.quote": {
+    "en": "You get this email because a designer sent you a quote on Apparule.",
+    "fr": "Vous recevez cet e-mail parce qu’un créateur vous a envoyé un devis sur Apparule.",
+    "pt": "Recebes este e-mail porque um designer te enviou um orçamento na Apparule.",
+    "sw": "Unapata barua pepe hii kwa sababu mbunifu amekutumia nukuu kwenye Apparule.",
+    "ar": "تصلك هذه الرسالة لأن مصممًا أرسل لك عرض سعر على Apparule."
+  },
+  "mail.reason.status_change": {
+    "en": "You get this email because it is about money on your Apparule order.",
+    "fr": "Vous recevez cet e-mail parce qu’il concerne l’argent d’une commande Apparule.",
+    "pt": "Recebes este e-mail porque diz respeito a dinheiro numa encomenda da Apparule.",
+    "sw": "Unapata barua pepe hii kwa sababu inahusu pesa kwenye oda yako ya Apparule.",
+    "ar": "تصلك هذه الرسالة لأنها تخص الأموال في طلبك على Apparule."
+  },
+  "mail.sign_in.body": {
+    "en": "Use this code to sign in to Apparule. It works once.",
+    "fr": "Utilisez ce code pour vous connecter à Apparule. Il ne fonctionne qu’une fois.",
+    "pt": "Usa este código para iniciar sessão na Apparule. Funciona apenas uma vez.",
+    "sw": "Tumia msimbo huu kuingia kwenye Apparule. Unafanya kazi mara moja tu.",
+    "ar": "استخدم هذا الرمز لتسجيل الدخول إلى Apparule. يعمل مرة واحدة فقط."
+  },
+  "mail.sign_in.caption": {
+    "en": "Expires in {minutes}",
+    "fr": "Expire dans {minutes}",
+    "pt": "Expira em {minutes}",
+    "sw": "Unaisha baada ya {minutes}",
+    "ar": "تنتهي صلاحيته خلال {minutes}"
+  },
+  "mail.sign_in.eyebrow": {
+    "en": "Sign-In Code",
+    "fr": "Code de connexion",
+    "pt": "Código de início de sessão",
+    "sw": "Msimbo wa Kuingia",
+    "ar": "رمز تسجيل الدخول"
+  },
+  "mail.sign_in.note": {
+    "en": "If you did not ask for this code, you can ignore this email.",
+    "fr": "Si vous n’avez pas demandé ce code, vous pouvez ignorer cet e-mail.",
+    "pt": "Se não pediste este código, podes ignorar este e-mail.",
+    "sw": "Ikiwa hukuomba msimbo huu, unaweza kupuuza barua pepe hii.",
+    "ar": "إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد الإلكتروني."
+  },
+  "mail.sign_in.preheader": {
+    "en": "Use the code inside to sign in. It expires in {minutes}.",
+    "fr": "Utilisez le code ci-dessous pour vous connecter. Il expire dans {minutes}.",
+    "pt": "Usa o código no interior para iniciar sessão. Expira em {minutes}.",
+    "sw": "Tumia msimbo ulio ndani kuingia. Unaisha baada ya {minutes}.",
+    "ar": "استخدم الرمز في الداخل لتسجيل الدخول. تنتهي صلاحيته خلال {minutes}."
+  },
+  "mail.sign_in.reason": {
+    "en": "You get this email because someone asked to sign in to Apparule with this address.",
+    "fr": "Vous recevez cet e-mail parce que quelqu’un a demandé à se connecter à Apparule avec cette adresse.",
+    "pt": "Recebes este e-mail porque alguém pediu para iniciar sessão na Apparule com este endereço.",
+    "sw": "Unapata barua pepe hii kwa sababu mtu aliomba kuingia kwenye Apparule kwa anwani hii.",
+    "ar": "تصلك هذه الرسالة لأن شخصًا طلب تسجيل الدخول إلى Apparule بهذا العنوان."
+  },
+  "mail.sign_in.subject": {
+    "en": "Your Apparule sign-in code",
+    "fr": "Votre code de connexion Apparule",
+    "pt": "O teu código de início de sessão da Apparule",
+    "sw": "Msimbo wako wa kuingia wa Apparule",
+    "ar": "رمز تسجيل الدخول إلى Apparule"
+  },
+  "mail.sign_in.title": {
+    "en": "Your sign-in code",
+    "fr": "Votre code de connexion",
+    "pt": "O teu código de início de sessão",
+    "sw": "Msimbo wako wa kuingia",
+    "ar": "رمز تسجيل الدخول"
+  },
+  "month.short.1": {
+    "en": "Jan",
+    "fr": "janv.",
+    "pt": "jan.",
+    "sw": "Jan",
+    "ar": "يناير"
+  },
+  "month.short.10": {
+    "en": "Oct",
+    "fr": "oct.",
+    "pt": "out.",
+    "sw": "Okt",
+    "ar": "أكتوبر"
+  },
+  "month.short.11": {
+    "en": "Nov",
+    "fr": "nov.",
+    "pt": "nov.",
+    "sw": "Nov",
+    "ar": "نوفمبر"
+  },
+  "month.short.12": {
+    "en": "Dec",
+    "fr": "déc.",
+    "pt": "dez.",
+    "sw": "Des",
+    "ar": "ديسمبر"
+  },
+  "month.short.2": {
+    "en": "Feb",
+    "fr": "févr.",
+    "pt": "fev.",
+    "sw": "Feb",
+    "ar": "فبراير"
+  },
+  "month.short.3": {
+    "en": "Mar",
+    "fr": "mars",
+    "pt": "mar.",
+    "sw": "Mac",
+    "ar": "مارس"
+  },
+  "month.short.4": {
+    "en": "Apr",
+    "fr": "avr.",
+    "pt": "abr.",
+    "sw": "Apr",
+    "ar": "أبريل"
+  },
+  "month.short.5": {
+    "en": "May",
+    "fr": "mai",
+    "pt": "mai.",
+    "sw": "Mei",
+    "ar": "مايو"
+  },
+  "month.short.6": {
+    "en": "Jun",
+    "fr": "juin",
+    "pt": "jun.",
+    "sw": "Jun",
+    "ar": "يونيو"
+  },
+  "month.short.7": {
+    "en": "Jul",
+    "fr": "juil.",
+    "pt": "jul.",
+    "sw": "Jul",
+    "ar": "يوليو"
+  },
+  "month.short.8": {
+    "en": "Aug",
+    "fr": "août",
+    "pt": "ago.",
+    "sw": "Ago",
+    "ar": "أغسطس"
+  },
+  "month.short.9": {
+    "en": "Sep",
+    "fr": "sept.",
+    "pt": "set.",
+    "sw": "Sep",
+    "ar": "سبتمبر"
+  },
+  "n.accreditation_approved": {
+    "en": "Your press accreditation to {event} was approved",
+    "fr": "Votre accréditation presse pour {event} a été approuvée",
+    "pt": "A tua acreditação de imprensa para {event} foi aprovada",
+    "sw": "Kibali chako cha vyombo vya habari kwa {event} kimeidhinishwa",
+    "ar": "تمت الموافقة على اعتمادك الصحفي لحضور {event}"
+  },
+  "n.accreditation_declined": {
+    "en": "Your press accreditation to {event} was declined",
+    "fr": "Votre accréditation presse pour {event} a été refusée",
+    "pt": "A tua acreditação de imprensa para {event} foi recusada",
+    "sw": "Kibali chako cha vyombo vya habari kwa {event} kimekataliwa",
+    "ar": "تم رفض اعتمادك الصحفي لحضور {event}"
+  },
+  "n.accreditation_request": {
+    "en": "{user} from {outlet} asked for press accreditation to {event}",
+    "fr": "{user} de {outlet} a demandé une accréditation presse pour {event}",
+    "pt": "{user} de {outlet} pediu acreditação de imprensa para {event}",
+    "sw": "{user} kutoka {outlet} ameomba kibali cha vyombo vya habari kwa {event}",
+    "ar": "طلب {user} من {outlet} اعتمادًا صحفيًا لحضور {event}"
+  },
+  "n.ad_approved": {
+    "en": "Your ad was approved",
+    "fr": "Votre annonce a été approuvée",
+    "pt": "O teu anúncio foi aprovado",
+    "sw": "Tangazo lako limeidhinishwa",
+    "ar": "تمت الموافقة على إعلانك"
+  },
+  "n.ad_approved_name": {
+    "en": "{name} was approved",
+    "fr": "{name} a été approuvée",
+    "pt": "{name} foi aprovado",
+    "sw": "{name} imeidhinishwa",
+    "ar": "تمت الموافقة على {name}"
+  },
+  "n.ad_budget_used": {
+    "en": "{name} has used its whole budget",
+    "fr": "{name} a utilisé tout son budget",
+    "pt": "{name} usou todo o seu orçamento",
+    "sw": "{name} imetumia bajeti yake yote",
+    "ar": "استهلك {name} ميزانيته بالكامل"
+  },
+  "n.ad_cancelled": {
+    "en": "{name} was cancelled. You weren't charged",
+    "fr": "{name} a été annulée. Vous n’avez pas été facturé",
+    "pt": "{name} foi cancelado. Não foste cobrado",
+    "sw": "{name} imeghairiwa. Hukutozwa chochote",
+    "ar": "تم إلغاء {name}. لم يتم تحصيل أي مبلغ منك"
+  },
+  "n.ad_edit_approved": {
+    "en": "Your edit to {name} was approved",
+    "fr": "Votre modification de {name} a été approuvée",
+    "pt": "A tua edição de {name} foi aprovada",
+    "sw": "Mabadiliko yako ya {name} yameidhinishwa",
+    "ar": "تمت الموافقة على تعديلك لـ {name}"
+  },
+  "n.ad_ended": {
+    "en": "{name} ended",
+    "fr": "{name} est terminée",
+    "pt": "{name} terminou",
+    "sw": "{name} imeisha",
+    "ar": "انتهى {name}"
+  },
+  "n.ad_ended_refund": {
+    "en": "{name} ended. Your unspent budget is refunded within 1 business day",
+    "fr": "{name} est terminée. Votre budget non dépensé est remboursé sous 1 jour ouvré",
+    "pt": "{name} terminou. O orçamento não gasto é reembolsado em 1 dia útil",
+    "sw": "{name} imeisha. Bajeti yako ambayo haijatumika inarejeshwa ndani ya siku 1 ya kazi",
+    "ar": "انتهى {name}. تُسترد ميزانيتك غير المنفقة خلال يوم عمل واحد"
+  },
+  "n.ad_refunded_store": {
+    "en": "Unspent budget was refunded for {name}",
+    "fr": "Le budget non dépensé a été remboursé pour {name}",
+    "pt": "O orçamento não gasto foi reembolsado para {name}",
+    "sw": "Bajeti ambayo haijatumika imerejeshwa kwa {name}",
+    "ar": "تم استرداد الميزانية غير المنفقة لـ {name}"
+  },
+  "n.ad_rejected": {
+    "en": "{name} wasn't approved: {reason}",
+    "fr": "{name} n’a pas été approuvée : {reason}",
+    "pt": "{name} não foi aprovado: {reason}",
+    "sw": "{name} haikuidhinishwa: {reason}",
+    "ar": "لم تتم الموافقة على {name}: {reason}"
+  },
+  "n.booking_accepted": {
+    "en": "{user} accepted the booking for {date}",
+    "fr": "{user} a accepté la réservation du {date}",
+    "pt": "{user} aceitou a reserva de {date}",
+    "sw": "{user} amekubali uandikishaji wa {date}",
+    "ar": "قبل {user} الحجز بتاريخ {date}"
+  },
+  "n.booking_cancelled": {
+    "en": "{user} cancelled the booking for {date}",
+    "fr": "{user} a annulé la réservation du {date}",
+    "pt": "{user} cancelou a reserva de {date}",
+    "sw": "{user} ameghairi uandikishaji wa {date}",
+    "ar": "ألغى {user} الحجز بتاريخ {date}"
+  },
+  "n.booking_declined": {
+    "en": "{user} declined the booking for {date}",
+    "fr": "{user} a refusé la réservation du {date}",
+    "pt": "{user} recusou a reserva de {date}",
+    "sw": "{user} amekataa uandikishaji wa {date}",
+    "ar": "رفض {user} الحجز بتاريخ {date}"
+  },
+  "n.booking_request": {
+    "en": "{user} asked to book you for {date}",
+    "fr": "{user} a demandé à vous réserver pour le {date}",
+    "pt": "{user} pediu para te reservar para {date}",
+    "sw": "{user} ameomba kukuandikisha kwa {date}",
+    "ar": "طلب {user} حجزك بتاريخ {date}"
+  },
+  "n.buyer_verification_approved": {
+    "en": "Your buyer verification was approved",
+    "fr": "Votre vérification acheteur a été approuvée",
+    "pt": "A tua verificação de comprador foi aprovada",
+    "sw": "Uthibitisho wako wa mnunuzi umeidhinishwa",
+    "ar": "تمت الموافقة على التحقق من حسابك كمشترٍ"
+  },
+  "n.buyer_verification_rejected": {
+    "en": "Your buyer verification was not approved: {why}",
+    "fr": "Votre vérification acheteur n’a pas été approuvée : {why}",
+    "pt": "A tua verificação de comprador não foi aprovada: {why}",
+    "sw": "Uthibitisho wako wa mnunuzi haukuidhinishwa: {why}",
+    "ar": "لم تتم الموافقة على التحقق من حسابك كمشترٍ: {why}"
+  },
+  "n.capture_ready": {
+    "en": "Your measurements are ready",
+    "fr": "Vos mensurations sont prêtes",
+    "pt": "As tuas medidas estão prontas",
+    "sw": "Vipimo vyako viko tayari",
+    "ar": "مقاساتك جاهزة"
+  },
+  "n.chargeback_lost": {
+    "en": "The card issuer ruled against the payment for order #{order}; it was returned to the cardholder",
+    "fr": "L’émetteur de la carte a statué contre le paiement de la commande n° {order} ; il a été rendu au titulaire",
+    "pt": "O emissor do cartão decidiu contra o pagamento da encomenda n.º {order}; foi devolvido ao titular do cartão",
+    "sw": "Mtoaji wa kadi ameamua dhidi ya malipo ya oda #{order}; yamerudishwa kwa mwenye kadi",
+    "ar": "قرر مُصدر البطاقة ضد دفعة الطلب رقم {order}؛ وأُعيدت إلى حامل البطاقة"
+  },
+  "n.chargeback_opened": {
+    "en": "The card issuer disputed the payment for order #{order}; the money is frozen until it is settled",
+    "fr": "L’émetteur de la carte a contesté le paiement de la commande n° {order} ; l’argent est gelé jusqu’au règlement",
+    "pt": "O emissor do cartão contestou o pagamento da encomenda n.º {order}; o dinheiro fica congelado até ser resolvido",
+    "sw": "Mtoaji wa kadi amepinga malipo ya oda #{order}; pesa zimesitishwa hadi suala litatuliwe",
+    "ar": "اعترض مُصدر البطاقة على دفعة الطلب رقم {order}؛ والأموال مجمّدة حتى تتم التسوية"
+  },
+  "n.chargeback_partial": {
+    "en": "The card issuer took back part of the payment for order #{order}",
+    "fr": "L’émetteur de la carte a repris une partie du paiement de la commande n° {order}",
+    "pt": "O emissor do cartão recuperou parte do pagamento da encomenda n.º {order}",
+    "sw": "Mtoaji wa kadi amerudisha sehemu ya malipo ya oda #{order}",
+    "ar": "استعاد مُصدر البطاقة جزءًا من دفعة الطلب رقم {order}"
+  },
+  "n.comment": {
+    "en": "{user} commented on your post",
+    "fr": "{user} a commenté votre publication",
+    "pt": "{user} comentou a tua publicação",
+    "sw": "{user} ametoa maoni kwenye chapisho lako",
+    "ar": "علّق {user} على منشورك"
+  },
+  "n.deletion_cancelled": {
+    "en": "You signed in, so your account deletion was cancelled and your account stays open. To delete it, request deletion again in Settings.",
+    "fr": "Vous vous êtes connecté, la suppression de votre compte a donc été annulée et votre compte reste ouvert. Pour le supprimer, demandez à nouveau la suppression dans les Réglages.",
+    "pt": "Iniciaste sessão, por isso a eliminação da tua conta foi cancelada e a conta continua aberta. Para a eliminar, pede novamente a eliminação nas Definições.",
+    "sw": "Umeingia kwenye akaunti, kwa hiyo ufutaji wa akaunti yako umeghairiwa na akaunti yako inabaki wazi. Ili kuifuta, omba ufutaji tena katika Mipangilio.",
+    "ar": "لقد سجّلت الدخول، لذا أُلغي حذف حسابك ويبقى حسابك مفتوحًا. لحذفه، اطلب الحذف مرة أخرى من الإعدادات."
+  },
+  "n.designer_paused": {
+    "en": "Your posts are paused: three orders were refunded for not starting in 90 days. Support will review your profile",
+    "fr": "Vos publications sont suspendues : trois commandes ont été remboursées faute de démarrage en 90 jours. L’assistance examinera votre profil",
+    "pt": "As tuas publicações estão suspensas: três encomendas foram reembolsadas por não começarem em 90 dias. O apoio vai analisar o teu perfil",
+    "sw": "Machapisho yako yamesimamishwa: oda tatu zilirejeshewa pesa kwa kutoanza ndani ya siku 90. Usaidizi utapitia wasifu wako",
+    "ar": "تم إيقاف منشوراتك: استُرددت ثلاثة طلبات لعدم بدء العمل خلال 90 يومًا. سيراجع الدعم ملفك"
+  },
+  "n.dispute_resolved": {
+    "en": "The dispute on order #{order} was resolved",
+    "fr": "Le litige sur la commande n° {order} a été résolu",
+    "pt": "A disputa da encomenda n.º {order} foi resolvida",
+    "sw": "Mzozo wa oda #{order} umetatuliwa",
+    "ar": "تم حل النزاع على الطلب رقم {order}"
+  },
+  "n.event_cancelled": {
+    "en": "{event} was cancelled",
+    "fr": "{event} a été annulé",
+    "pt": "{event} foi cancelado",
+    "sw": "{event} imeghairiwa",
+    "ar": "تم إلغاء {event}"
+  },
+  "n.event_invite": {
+    "en": "{user} invited you to {event}",
+    "fr": "{user} vous a invité à {event}",
+    "pt": "{user} convidou-te para {event}",
+    "sw": "{user} amekualika kwenye {event}",
+    "ar": "دعاك {user} إلى {event}"
+  },
+  "n.event_invite_accepted": {
+    "en": "{user} accepted your invite to {event}",
+    "fr": "{user} a accepté votre invitation à {event}",
+    "pt": "{user} aceitou o teu convite para {event}",
+    "sw": "{user} amekubali mwaliko wako wa {event}",
+    "ar": "قبل {user} دعوتك إلى {event}"
+  },
+  "n.event_invite_declined": {
+    "en": "{user} declined your invite to {event}",
+    "fr": "{user} a refusé votre invitation à {event}",
+    "pt": "{user} recusou o teu convite para {event}",
+    "sw": "{user} amekataa mwaliko wako wa {event}",
+    "ar": "رفض {user} دعوتك إلى {event}"
+  },
+  "n.event_live_now": {
+    "en": "{event} is live now",
+    "fr": "{event} est en direct maintenant",
+    "pt": "{event} está em direto agora",
+    "sw": "{event} iko moja kwa moja sasa",
+    "ar": "{event} مباشرة الآن"
+  },
+  "n.event_starts_15": {
+    "en": "{event} starts in 15 minutes",
+    "fr": "{event} commence dans 15 minutes",
+    "pt": "{event} começa dentro de 15 minutos",
+    "sw": "{event} inaanza baada ya dakika 15",
+    "ar": "تبدأ {event} بعد 15 دقيقة"
+  },
+  "n.event_starts_24h": {
+    "en": "{event} starts in 24 hours",
+    "fr": "{event} commence dans 24 heures",
+    "pt": "{event} começa dentro de 24 horas",
+    "sw": "{event} inaanza baada ya saa 24",
+    "ar": "تبدأ {event} بعد 24 ساعة"
+  },
+  "n.event_starts_today": {
+    "en": "{event} starts today",
+    "fr": "{event} commence aujourd’hui",
+    "pt": "{event} começa hoje",
+    "sw": "{event} inaanza leo",
+    "ar": "تبدأ {event} اليوم"
+  },
+  "n.event_starts_tomorrow": {
+    "en": "{event} starts tomorrow",
+    "fr": "{event} commence demain",
+    "pt": "{event} começa amanhã",
+    "sw": "{event} inaanza kesho",
+    "ar": "تبدأ {event} غدًا"
+  },
+  "n.follow": {
+    "en": "{user} started following you",
+    "fr": "{user} a commencé à vous suivre",
+    "pt": "{user} começou a seguir-te",
+    "sw": "{user} ameanza kukufuata",
+    "ar": "بدأ {user} بمتابعتك"
+  },
+  "n.group_untitled": {
+    "en": "a group",
+    "fr": "un groupe",
+    "pt": "um grupo",
+    "sw": "kikundi",
+    "ar": "مجموعة"
+  },
+  "n.instance_active": {
+    "en": "Your cloud instance is ready at {address}",
+    "fr": "Votre instance cloud est prête à l’adresse {address}",
+    "pt": "A tua instância na nuvem está pronta em {address}",
+    "sw": "Mfumo wako wa wingu uko tayari kwenye {address}",
+    "ar": "نسختك السحابية جاهزة على {address}"
+  },
+  "n.instance_cancelled": {
+    "en": "Your cloud instance request was cancelled",
+    "fr": "Votre demande d’instance cloud a été annulée",
+    "pt": "O teu pedido de instância na nuvem foi cancelado",
+    "sw": "Ombi lako la mfumo wa wingu limeghairiwa",
+    "ar": "تم إلغاء طلب نسختك السحابية"
+  },
+  "n.instance_provisioning": {
+    "en": "Your cloud instance is being set up",
+    "fr": "Votre instance cloud est en cours de configuration",
+    "pt": "A tua instância na nuvem está a ser configurada",
+    "sw": "Mfumo wako wa wingu unaandaliwa",
+    "ar": "جارٍ إعداد نسختك السحابية"
+  },
+  "n.instance_rejected": {
+    "en": "Your cloud instance request was not approved: {why}",
+    "fr": "Votre demande d’instance cloud n’a pas été approuvée : {why}",
+    "pt": "O teu pedido de instância na nuvem não foi aprovado: {why}",
+    "sw": "Ombi lako la mfumo wa wingu halikuidhinishwa: {why}",
+    "ar": "لم تتم الموافقة على طلب نسختك السحابية: {why}"
+  },
+  "n.instance_shutdown": {
+    "en": "Your cloud instance was shut down",
+    "fr": "Votre instance cloud a été arrêtée",
+    "pt": "A tua instância na nuvem foi encerrada",
+    "sw": "Mfumo wako wa wingu umezimwa",
+    "ar": "تم إيقاف نسختك السحابية"
+  },
+  "n.like": {
+    "en": "{user} liked your post",
+    "fr": "{user} a aimé votre publication",
+    "pt": "{user} gostou da tua publicação",
+    "sw": "{user} amependa chapisho lako",
+    "ar": "أعجب {user} بمنشورك"
+  },
+  "n.live_started": {
+    "en": "{host} is live: {title}",
+    "fr": "{host} est en direct : {title}",
+    "pt": "{host} está em direto: {title}",
+    "sw": "{host} yuko moja kwa moja: {title}",
+    "ar": "{host} في بث مباشر: {title}"
+  },
+  "n.message_direct": {
+    "en": "{name} sent you a message",
+    "fr": "{name} vous a envoyé un message",
+    "pt": "{name} enviou-te uma mensagem",
+    "sw": "{name} amekutumia ujumbe",
+    "ar": "أرسل لك {name} رسالة"
+  },
+  "n.message_group": {
+    "en": "{name} sent a message in {group}",
+    "fr": "{name} a envoyé un message dans {group}",
+    "pt": "{name} enviou uma mensagem em {group}",
+    "sw": "{name} ametuma ujumbe katika {group}",
+    "ar": "أرسل {name} رسالة في {group}"
+  },
+  "n.message_request": {
+    "en": "{name} wants to message you",
+    "fr": "{name} souhaite vous écrire",
+    "pt": "{name} quer enviar-te uma mensagem",
+    "sw": "{name} anataka kukutumia ujumbe",
+    "ar": "{name} يريد مراسلتك"
+  },
+  "n.order_auto_delivered": {
+    "en": "Order #{order} was confirmed as delivered; your payment went to the designer. How was it? Leave a review",
+    "fr": "La commande n° {order} a été confirmée comme livrée ; votre paiement a été versé au créateur. Comment était-ce ? Laissez un avis",
+    "pt": "A encomenda n.º {order} foi confirmada como entregue; o teu pagamento foi para o designer. Como foi? Deixa uma avaliação",
+    "sw": "Oda #{order} imethibitishwa kuwa imewasilishwa; malipo yako yamekwenda kwa mbunifu. Ilikuwaje? Acha maoni",
+    "ar": "تم تأكيد تسليم الطلب رقم {order}؛ وذهبت دفعتك إلى المصمم. كيف كانت التجربة؟ اترك مراجعة"
+  },
+  "n.order_cancelled": {
+    "en": "{user} cancelled request #{order}",
+    "fr": "{user} a annulé la demande n° {order}",
+    "pt": "{user} cancelou o pedido n.º {order}",
+    "sw": "{user} ameghairi ombi #{order}",
+    "ar": "ألغى {user} الطلب رقم {order}"
+  },
+  "n.order_declined": {
+    "en": "{user} declined request #{order}",
+    "fr": "{user} a refusé la demande n° {order}",
+    "pt": "{user} recusou o pedido n.º {order}",
+    "sw": "{user} amekataa ombi #{order}",
+    "ar": "رفض {user} الطلب رقم {order}"
+  },
+  "n.order_delivered_payout": {
+    "en": "Order #{order} was delivered; your payout is on its way",
+    "fr": "La commande n° {order} a été livrée ; votre versement est en route",
+    "pt": "A encomenda n.º {order} foi entregue; o teu pagamento está a caminho",
+    "sw": "Oda #{order} imewasilishwa; malipo yako yako njiani",
+    "ar": "تم تسليم الطلب رقم {order}؛ دفعتك في الطريق إليك"
+  },
+  "n.order_disputed": {
+    "en": "Order #{order} is under dispute",
+    "fr": "La commande n° {order} fait l’objet d’un litige",
+    "pt": "A encomenda n.º {order} está em disputa",
+    "sw": "Oda #{order} ina mzozo",
+    "ar": "الطلب رقم {order} قيد النزاع"
+  },
+  "n.order_escrow_refunded": {
+    "en": "Order #{order} was refunded: work didn't start within 14 days",
+    "fr": "La commande n° {order} a été remboursée : le travail n’a pas commencé sous 14 jours",
+    "pt": "A encomenda n.º {order} foi reembolsada: o trabalho não começou em 14 dias",
+    "sw": "Oda #{order} imerejeshewa pesa: kazi haikuanza ndani ya siku 14",
+    "ar": "تم استرداد مبلغ الطلب رقم {order}: لم يبدأ العمل خلال 14 يومًا"
+  },
+  "n.order_funded": {
+    "en": "Order #{order} is funded — start work",
+    "fr": "La commande n° {order} est financée — commencez le travail",
+    "pt": "A encomenda n.º {order} está paga — começa a trabalhar",
+    "sw": "Oda #{order} imelipiwa — anza kazi",
+    "ar": "تم تمويل الطلب رقم {order} — ابدأ العمل"
+  },
+  "n.order_part_refunded": {
+    "en": "Part of your payment for order #{order} was refunded",
+    "fr": "Une partie de votre paiement pour la commande n° {order} a été remboursée",
+    "pt": "Parte do teu pagamento da encomenda n.º {order} foi reembolsada",
+    "sw": "Sehemu ya malipo yako ya oda #{order} imerejeshwa",
+    "ar": "أُعيد جزء من دفعتك للطلب رقم {order}"
+  },
+  "n.order_quoted": {
+    "en": "{user} quoted your request #{order}",
+    "fr": "{user} a envoyé un devis pour votre demande n° {order}",
+    "pt": "{user} enviou um orçamento para o teu pedido n.º {order}",
+    "sw": "{user} ametoa nukuu kwa ombi lako #{order}",
+    "ar": "قدّم {user} عرض سعر لطلبك رقم {order}"
+  },
+  "n.order_rated": {
+    "en": "{user} rated order #{order} {rating} out of 5",
+    "fr": "{user} a noté la commande n° {order} : {rating} sur 5",
+    "pt": "{user} avaliou a encomenda n.º {order} com {rating} em 5",
+    "sw": "{user} ametoa oda #{order} alama {rating} kati ya 5",
+    "ar": "قيّم {user} الطلب رقم {order} بـ {rating} من 5"
+  },
+  "n.order_refunded": {
+    "en": "Order #{order} was refunded",
+    "fr": "La commande n° {order} a été remboursée",
+    "pt": "A encomenda n.º {order} foi reembolsada",
+    "sw": "Oda #{order} imerejeshewa pesa",
+    "ar": "تم استرداد مبلغ الطلب رقم {order}"
+  },
+  "n.order_refunding": {
+    "en": "Order #{order} is being refunded",
+    "fr": "La commande n° {order} est en cours de remboursement",
+    "pt": "A encomenda n.º {order} está a ser reembolsada",
+    "sw": "Oda #{order} inarejeshewa pesa",
+    "ar": "جارٍ استرداد مبلغ الطلب رقم {order}"
+  },
+  "n.order_requested": {
+    "en": "{user} requested {title} (#{order})",
+    "fr": "{user} a demandé {title} (n° {order})",
+    "pt": "{user} pediu {title} (n.º {order})",
+    "sw": "{user} ameomba {title} (#{order})",
+    "ar": "طلب {user} {title} (رقم {order})"
+  },
+  "n.order_shipped": {
+    "en": "Order #{order} shipped",
+    "fr": "La commande n° {order} a été expédiée",
+    "pt": "A encomenda n.º {order} foi enviada",
+    "sw": "Oda #{order} imesafirishwa",
+    "ar": "تم شحن الطلب رقم {order}"
+  },
+  "n.order_shipped_tracking": {
+    "en": "Order #{order} shipped — {tracking}",
+    "fr": "La commande n° {order} a été expédiée — {tracking}",
+    "pt": "A encomenda n.º {order} foi enviada — {tracking}",
+    "sw": "Oda #{order} imesafirishwa — {tracking}",
+    "ar": "تم شحن الطلب رقم {order} — {tracking}"
+  },
+  "n.order_started": {
+    "en": "{user} started work on your order #{order}",
+    "fr": "{user} a commencé à travailler sur votre commande n° {order}",
+    "pt": "{user} começou a trabalhar na tua encomenda n.º {order}",
+    "sw": "{user} ameanza kazi kwenye oda yako #{order}",
+    "ar": "بدأ {user} العمل على طلبك رقم {order}"
+  },
+  "n.parent_approved": {
+    "en": "Your parent or guardian approved your account. You can now post, message, measure and order.",
+    "fr": "Votre parent ou tuteur a approuvé votre compte. Vous pouvez maintenant publier, écrire, mesurer et commander.",
+    "pt": "O teu pai ou encarregado de educação aprovou a tua conta. Já podes publicar, enviar mensagens, medir e encomendar.",
+    "sw": "Mzazi au mlezi wako ameidhinisha akaunti yako. Sasa unaweza kuchapisha, kutuma ujumbe, kupima na kuagiza.",
+    "ar": "وافق والدك أو وصيّك على حسابك. يمكنك الآن النشر والمراسلة والقياس وإجراء الطلبات."
+  },
+  "n.parent_declined": {
+    "en": "Your parent or guardian declined your account. You can ask them again from Parent Approval.",
+    "fr": "Votre parent ou tuteur a refusé votre compte. Vous pouvez le lui redemander depuis Accord parental.",
+    "pt": "O teu pai ou encarregado de educação recusou a tua conta. Podes pedir-lhe novamente em Aprovação parental.",
+    "sw": "Mzazi au mlezi wako amekataa akaunti yako. Unaweza kumuuliza tena kupitia Idhini ya mzazi.",
+    "ar": "رفض والدك أو وصيّك حسابك. يمكنك أن تطلب منه مرة أخرى من موافقة الوالدين."
+  },
+  "n.parent_expired": {
+    "en": "The link we emailed your parent or guardian expired. Send a new one from Parent Approval.",
+    "fr": "Le lien envoyé par e-mail à votre parent ou tuteur a expiré. Envoyez-en un nouveau depuis Accord parental.",
+    "pt": "A ligação enviada por e-mail ao teu pai ou encarregado de educação expirou. Envia uma nova em Aprovação parental.",
+    "sw": "Kiungo tulichomtumia mzazi au mlezi wako kimeisha muda. Tuma kipya kupitia Idhini ya mzazi.",
+    "ar": "انتهت صلاحية الرابط الذي أُرسل إلى والدك أو وصيّك. أرسل رابطًا جديدًا من موافقة الوالدين."
+  },
+  "n.parent_withdrew": {
+    "en": "Your parent or guardian withdrew their approval. You can ask them again from Parent Approval.",
+    "fr": "Votre parent ou tuteur a retiré son accord. Vous pouvez le lui redemander depuis Accord parental.",
+    "pt": "O teu pai ou encarregado de educação retirou a aprovação. Podes pedir-lhe novamente em Aprovação parental.",
+    "sw": "Mzazi au mlezi wako ameondoa idhini yake. Unaweza kumuuliza tena kupitia Idhini ya mzazi.",
+    "ar": "سحب والدك أو وصيّك موافقته. يمكنك أن تطلب منه مرة أخرى من موافقة الوالدين."
+  },
+  "n.payment_received": {
+    "en": "Payment received for order #{order}",
+    "fr": "Paiement reçu pour la commande n° {order}",
+    "pt": "Pagamento recebido da encomenda n.º {order}",
+    "sw": "Malipo yamepokelewa kwa oda #{order}",
+    "ar": "تم استلام الدفعة للطلب رقم {order}"
+  },
+  "n.payout_rejected": {
+    "en": "Your payout account was rejected. Verify it again to receive your payouts",
+    "fr": "Votre compte de versement a été refusé. Vérifiez-le à nouveau pour recevoir vos versements",
+    "pt": "A tua conta de pagamento foi rejeitada. Verifica-a novamente para receberes os teus pagamentos",
+    "sw": "Akaunti yako ya malipo imekataliwa. Ithibitishe tena ili upokee malipo yako",
+    "ar": "تم رفض حساب الدفعات الخاص بك. أعد التحقق منه لتستلم دفعاتك"
+  },
+  "n.payout_released": {
+    "en": "Payout released for order #{order}",
+    "fr": "Versement libéré pour la commande n° {order}",
+    "pt": "Pagamento libertado para a encomenda n.º {order}",
+    "sw": "Malipo yametolewa kwa oda #{order}",
+    "ar": "تم تحرير الدفعة للطلب رقم {order}"
+  },
+  "n.payouts_on": {
+    "en": "Payouts are on. Your earnings will now be paid to your Stripe account.",
+    "fr": "Les versements sont activés. Vos gains seront désormais versés sur votre compte Stripe.",
+    "pt": "Os pagamentos estão ativos. Os teus ganhos passam a ser pagos na tua conta Stripe.",
+    "sw": "Malipo yamewashwa. Mapato yako sasa yatalipwa kwenye akaunti yako ya Stripe.",
+    "ar": "تم تفعيل الدفعات. ستُحوَّل أرباحك الآن إلى حسابك في Stripe."
+  },
+  "n.press_verification_approved": {
+    "en": "Your press verification was approved",
+    "fr": "Votre vérification presse a été approuvée",
+    "pt": "A tua verificação de imprensa foi aprovada",
+    "sw": "Uthibitisho wako wa vyombo vya habari umeidhinishwa",
+    "ar": "تمت الموافقة على التحقق من حسابك الصحفي"
+  },
+  "n.press_verification_rejected": {
+    "en": "Your press verification was not approved: {why}",
+    "fr": "Votre vérification presse n’a pas été approuvée : {why}",
+    "pt": "A tua verificação de imprensa não foi aprovada: {why}",
+    "sw": "Uthibitisho wako wa vyombo vya habari haukuidhinishwa: {why}",
+    "ar": "لم تتم الموافقة على التحقق من حسابك الصحفي: {why}"
+  },
+  "n.quote_expired": {
+    "en": "The quote on order #{order} expired",
+    "fr": "Le devis de la commande n° {order} a expiré",
+    "pt": "O orçamento da encomenda n.º {order} expirou",
+    "sw": "Nukuu ya oda #{order} imeisha muda",
+    "ar": "انتهت صلاحية عرض السعر للطلب رقم {order}"
+  },
+  "n.refund_open_customer": {
+    "en": "Order #{order} is 14 days past its due date. You can request a refund",
+    "fr": "La commande n° {order} a 14 jours de retard sur sa date prévue. Vous pouvez demander un remboursement",
+    "pt": "A encomenda n.º {order} está há 14 dias depois da data prevista. Podes pedir um reembolso",
+    "sw": "Oda #{order} imepita tarehe yake kwa siku 14. Unaweza kuomba kurejeshewa pesa",
+    "ar": "تجاوز الطلب رقم {order} موعده بـ 14 يومًا. يمكنك طلب استرداد"
+  },
+  "n.refund_open_designer": {
+    "en": "Order #{order} is 14 days past its due date; the customer can now request a refund",
+    "fr": "La commande n° {order} a 14 jours de retard sur sa date prévue ; le client peut désormais demander un remboursement",
+    "pt": "A encomenda n.º {order} está há 14 dias depois da data prevista; o cliente já pode pedir um reembolso",
+    "sw": "Oda #{order} imepita tarehe yake kwa siku 14; mteja sasa anaweza kuomba kurejeshewa pesa",
+    "ar": "تجاوز الطلب رقم {order} موعده بـ 14 يومًا؛ ويمكن للعميل الآن طلب استرداد"
+  },
+  "n.reminder_arrival": {
+    "en": "Did order #{order} arrive? Confirm delivery, or it confirms automatically",
+    "fr": "La commande n° {order} est-elle arrivée ? Confirmez la livraison, sinon elle se confirmera automatiquement",
+    "pt": "A encomenda n.º {order} chegou? Confirma a entrega, ou ela confirma-se automaticamente",
+    "sw": "Je, oda #{order} imefika? Thibitisha uwasilishaji, au itathibitishwa kiotomatiki",
+    "ar": "هل وصل الطلب رقم {order}؟ أكّد التسليم، أو سيتأكد تلقائيًا"
+  },
+  "n.reminder_due": {
+    "en": "Order #{order} is past its due date. Ship it, or tell the customer when it will be ready",
+    "fr": "La commande n° {order} a dépassé sa date prévue. Expédiez-la, ou dites au client quand elle sera prête",
+    "pt": "A encomenda n.º {order} passou da data prevista. Envia-a, ou diz ao cliente quando estará pronta",
+    "sw": "Oda #{order} imepita tarehe yake. Itume, au mwambie mteja itakuwa tayari lini",
+    "ar": "تجاوز الطلب رقم {order} موعده. أرسله، أو أخبر العميل بموعد جاهزيته"
+  },
+  "n.reminder_due_week": {
+    "en": "Order #{order} is a week past its due date. In 7 more days the customer can ask for a refund",
+    "fr": "La commande n° {order} a une semaine de retard sur sa date prévue. Dans 7 jours, le client pourra demander un remboursement",
+    "pt": "A encomenda n.º {order} está há uma semana depois da data prevista. Dentro de 7 dias o cliente pode pedir um reembolso",
+    "sw": "Oda #{order} imepita tarehe yake kwa wiki moja. Baada ya siku 7 zaidi mteja anaweza kuomba kurejeshewa pesa",
+    "ar": "تجاوز الطلب رقم {order} موعده بأسبوع. بعد 7 أيام أخرى يمكن للعميل طلب استرداد"
+  },
+  "n.reminder_quote": {
+    "en": "Your quote for order #{order} expires in 2 days",
+    "fr": "Votre devis pour la commande n° {order} expire dans 2 jours",
+    "pt": "O teu orçamento da encomenda n.º {order} expira dentro de 2 dias",
+    "sw": "Nukuu yako ya oda #{order} itaisha baada ya siku 2",
+    "ar": "ينتهي عرض السعر الخاص بالطلب رقم {order} خلال يومين"
+  },
+  "n.report_actioned": {
+    "en": "We acted on the {noun} you reported",
+    "fr": "Nous avons donné suite à votre signalement concernant {noun}",
+    "pt": "Tomámos medidas sobre {noun} que denunciaste",
+    "sw": "Tumechukua hatua kuhusu {noun} uliyoripoti",
+    "ar": "اتخذنا إجراءً بشأن {noun} الذي أبلغت عنه"
+  },
+  "n.report_dismissed": {
+    "en": "The {noun} you reported broke no rules",
+    "fr": "Après examen de votre signalement concernant {noun}, aucune règle n’a été enfreinte",
+    "pt": "Depois de analisarmos a tua denúncia sobre {noun}, nenhuma regra foi violada",
+    "sw": "Baada ya kukagua ripoti yako kuhusu {noun}, hakuna sheria iliyovunjwa",
+    "ar": "بعد مراجعة بلاغك عن {noun}، لم تُخالَف أي قاعدة"
+  },
+  "n.review_replied": {
+    "en": "The designer replied to your review",
+    "fr": "Le créateur a répondu à votre avis",
+    "pt": "O designer respondeu à tua avaliação",
+    "sw": "Mbunifu amejibu maoni yako",
+    "ar": "ردّ المصمم على مراجعتك"
+  },
+  "n.sample_approved": {
+    "en": "Your sample request was approved",
+    "fr": "Votre demande d’échantillon a été approuvée",
+    "pt": "O teu pedido de amostra foi aprovado",
+    "sw": "Ombi lako la sampuli limeidhinishwa",
+    "ar": "تمت الموافقة على طلب العينة الخاص بك"
+  },
+  "n.sample_declined": {
+    "en": "Your sample request was declined: {note}",
+    "fr": "Votre demande d’échantillon a été refusée : {note}",
+    "pt": "O teu pedido de amostra foi recusado: {note}",
+    "sw": "Ombi lako la sampuli limekataliwa: {note}",
+    "ar": "تم رفض طلب العينة الخاص بك: {note}"
+  },
+  "n.sample_requested": {
+    "en": "{store} asked for a sample of {item} in {size}",
+    "fr": "{store} a demandé un échantillon de {item} en {size}",
+    "pt": "{store} pediu uma amostra de {item} em {size}",
+    "sw": "{store} imeomba sampuli ya {item} katika {size}",
+    "ar": "طلب {store} عينة من {item} بمقاس {size}"
+  },
+  "n.sample_shipped": {
+    "en": "Your sample was shipped",
+    "fr": "Votre échantillon a été expédié",
+    "pt": "A tua amostra foi enviada",
+    "sw": "Sampuli yako imesafirishwa",
+    "ar": "تم شحن عينتك"
+  },
+  "n.share_request": {
+    "en": "{user} asked to see your measurements",
+    "fr": "{user} a demandé à voir vos mensurations",
+    "pt": "{user} pediu para ver as tuas medidas",
+    "sw": "{user} ameomba kuona vipimo vyako",
+    "ar": "طلب {user} الاطلاع على مقاساتك"
+  },
+  "n.share_revoked": {
+    "en": "{user} stopped reading your measurements",
+    "fr": "{user} ne consulte plus vos mensurations",
+    "pt": "{user} deixou de ver as tuas medidas",
+    "sw": "{user} ameacha kusoma vipimo vyako",
+    "ar": "توقّف {user} عن الاطلاع على مقاساتك"
+  },
+  "n.story_reaction": {
+    "en": "{user} reacted to your story",
+    "fr": "{user} a réagi à votre story",
+    "pt": "{user} reagiu à tua story",
+    "sw": "{user} ameitikia hadithi yako",
+    "ar": "تفاعل {user} مع قصتك"
+  },
+  "n.story_reply": {
+    "en": "{user} replied to your story",
+    "fr": "{user} a répondu à votre story",
+    "pt": "{user} respondeu à tua story",
+    "sw": "{user} amejibu hadithi yako",
+    "ar": "ردّ {user} على قصتك"
+  },
+  "n.support_wrote": {
+    "en": "Support wrote in the thread of order #{order}",
+    "fr": "L’assistance a écrit dans la conversation de la commande n° {order}",
+    "pt": "O apoio escreveu na conversa da encomenda n.º {order}",
+    "sw": "Usaidizi umeandika kwenye mazungumzo ya oda #{order}",
+    "ar": "كتب الدعم في محادثة الطلب رقم {order}"
+  },
+  "n.ticket_ready": {
+    "en": "Your ticket for {event} is ready",
+    "fr": "Votre billet pour {event} est prêt",
+    "pt": "O teu bilhete para {event} está pronto",
+    "sw": "Tikiti yako ya {event} iko tayari",
+    "ar": "تذكرتك لفعالية {event} جاهزة"
+  },
+  "n.tracking_delivered": {
+    "en": "Order #{order} was delivered",
+    "fr": "La commande n° {order} a été livrée",
+    "pt": "A encomenda n.º {order} foi entregue",
+    "sw": "Oda #{order} imewasilishwa",
+    "ar": "تم تسليم الطلب رقم {order}"
+  },
+  "n.tracking_delivered_confirm": {
+    "en": "Order #{order} was delivered. Confirm you have it, or the payment is released to the designer on {date}",
+    "fr": "La commande n° {order} a été livrée. Confirmez que vous l’avez reçue, sinon le paiement sera versé au créateur le {date}",
+    "pt": "A encomenda n.º {order} foi entregue. Confirma que a recebeste, ou o pagamento será libertado ao designer em {date}",
+    "sw": "Oda #{order} imewasilishwa. Thibitisha kuwa unayo, au malipo yatatolewa kwa mbunifu tarehe {date}",
+    "ar": "تم تسليم الطلب رقم {order}. أكّد أنك استلمته، وإلا ستُحوَّل الدفعة إلى المصمم في {date}"
+  },
+  "n.tracking_exception": {
+    "en": "Order #{order} has a delivery problem; the carrier is working on it",
+    "fr": "La commande n° {order} rencontre un problème de livraison ; le transporteur s’en occupe",
+    "pt": "A encomenda n.º {order} tem um problema de entrega; o transportador está a tratar disso",
+    "sw": "Oda #{order} ina tatizo la uwasilishaji; msafirishaji analishughulikia",
+    "ar": "هناك مشكلة في تسليم الطلب رقم {order}؛ وشركة الشحن تعمل على حلها"
+  },
+  "n.tracking_in_transit": {
+    "en": "Order #{order} is on its way",
+    "fr": "La commande n° {order} est en route",
+    "pt": "A encomenda n.º {order} está a caminho",
+    "sw": "Oda #{order} iko njiani",
+    "ar": "الطلب رقم {order} في الطريق"
+  },
+  "n.tracking_out_for_delivery": {
+    "en": "Order #{order} is out for delivery",
+    "fr": "La commande n° {order} est en cours de livraison",
+    "pt": "A encomenda n.º {order} saiu para entrega",
+    "sw": "Oda #{order} iko njiani kuwasilishwa",
+    "ar": "الطلب رقم {order} خرج للتسليم"
+  },
+  "n.tracking_returned": {
+    "en": "Order #{order} is on its way back to the designer",
+    "fr": "La commande n° {order} est en route vers le créateur",
+    "pt": "A encomenda n.º {order} está a regressar ao designer",
+    "sw": "Oda #{order} inarudi kwa mbunifu",
+    "ar": "الطلب رقم {order} في طريق العودة إلى المصمم"
+  },
+  "n.wholesale_inquiry": {
+    "en": "{store} sent a wholesale inquiry: {subject}",
+    "fr": "{store} a envoyé une demande de vente en gros : {subject}",
+    "pt": "{store} enviou um pedido de venda por grosso: {subject}",
+    "sw": "{store} imetuma ombi la jumla: {subject}",
+    "ar": "أرسل {store} استفسار جملة: {subject}"
+  },
+  "n.wholesale_order_accepted": {
+    "en": "Your wholesale order was accepted",
+    "fr": "Votre commande en gros a été acceptée",
+    "pt": "A tua encomenda por grosso foi aceite",
+    "sw": "Oda yako ya jumla imekubaliwa",
+    "ar": "تم قبول طلب الجملة الخاص بك"
+  },
+  "n.wholesale_order_cancelled": {
+    "en": "{store} cancelled a wholesale order",
+    "fr": "{store} a annulé une commande en gros",
+    "pt": "{store} cancelou uma encomenda por grosso",
+    "sw": "{store} imeghairi oda ya jumla",
+    "ar": "ألغى {store} طلب جملة"
+  },
+  "n.wholesale_order_declined": {
+    "en": "Your wholesale order was declined: {note}",
+    "fr": "Votre commande en gros a été refusée : {note}",
+    "pt": "A tua encomenda por grosso foi recusada: {note}",
+    "sw": "Oda yako ya jumla imekataliwa: {note}",
+    "ar": "تم رفض طلب الجملة الخاص بك: {note}"
+  },
+  "n.wholesale_order_fulfilled": {
+    "en": "Your wholesale order was marked fulfilled",
+    "fr": "Votre commande en gros a été marquée comme exécutée",
+    "pt": "A tua encomenda por grosso foi marcada como cumprida",
+    "sw": "Oda yako ya jumla imewekwa kuwa imetimizwa",
+    "ar": "تم تحديد طلب الجملة الخاص بك كمنفَّذ"
+  },
+  "n.wholesale_order_sent": {
+    "en": "{store} sent a wholesale order of {units} units",
+    "fr": "{store} a envoyé une commande en gros de {units} unités",
+    "pt": "{store} enviou uma encomenda por grosso de {units} unidades",
+    "sw": "{store} imetuma oda ya jumla ya vitengo {units}",
+    "ar": "أرسل {store} طلب جملة بـ {units} وحدة"
+  },
+  "n.wholesale_reply": {
+    "en": "{user} replied to {subject}",
+    "fr": "{user} a répondu à {subject}",
+    "pt": "{user} respondeu a {subject}",
+    "sw": "{user} amejibu {subject}",
+    "ar": "ردّ {user} على {subject}"
+  },
+  "noun.ad": {
+    "en": "ad",
+    "fr": "l’annonce",
+    "pt": "o anúncio",
+    "sw": "tangazo",
+    "ar": "الإعلان"
+  },
+  "noun.comment": {
+    "en": "comment",
+    "fr": "le commentaire",
+    "pt": "o comentário",
+    "sw": "maoni",
+    "ar": "التعليق"
+  },
+  "noun.content": {
+    "en": "content",
+    "fr": "le contenu",
+    "pt": "o conteúdo",
+    "sw": "maudhui",
+    "ar": "المحتوى"
+  },
+  "noun.conversation": {
+    "en": "conversation",
+    "fr": "la conversation",
+    "pt": "a conversa",
+    "sw": "mazungumzo",
+    "ar": "المحادثة"
+  },
+  "noun.event": {
+    "en": "event",
+    "fr": "l’événement",
+    "pt": "o evento",
+    "sw": "tukio",
+    "ar": "الفعالية"
+  },
+  "noun.live": {
+    "en": "live stream",
+    "fr": "le direct",
+    "pt": "a transmissão em direto",
+    "sw": "mtiririko wa moja kwa moja",
+    "ar": "البث المباشر"
+  },
+  "noun.message": {
+    "en": "message",
+    "fr": "le message",
+    "pt": "a mensagem",
+    "sw": "ujumbe",
+    "ar": "الرسالة"
+  },
+  "noun.post": {
+    "en": "post",
+    "fr": "la publication",
+    "pt": "a publicação",
+    "sw": "chapisho",
+    "ar": "المنشور"
+  },
+  "noun.profile": {
+    "en": "profile",
+    "fr": "le profil",
+    "pt": "o perfil",
+    "sw": "wasifu",
+    "ar": "الملف الشخصي"
+  },
+  "noun.reel": {
+    "en": "Reel",
+    "fr": "le Reel",
+    "pt": "o Reel",
+    "sw": "Reel",
+    "ar": "الريل"
+  },
+  "noun.review": {
+    "en": "review",
+    "fr": "l’avis",
+    "pt": "a avaliação",
+    "sw": "maoni ya mapitio",
+    "ar": "المراجعة"
+  },
+  "noun.story": {
+    "en": "story",
+    "fr": "la story",
+    "pt": "a story",
+    "sw": "hadithi",
+    "ar": "القصة"
+  },
+  "push.summary.comment.few": {
+    "en": "{n} new comments",
+    "fr": "{n} nouveaux commentaires",
+    "pt": "{n} novos comentários",
+    "sw": "Maoni {n} mapya",
+    "ar": "{n} تعليقات جديدة"
+  },
+  "push.summary.comment.many": {
+    "en": "{n} new comments",
+    "fr": "{n} nouveaux commentaires",
+    "pt": "{n} novos comentários",
+    "sw": "Maoni {n} mapya",
+    "ar": "{n} تعليقًا جديدًا"
+  },
+  "push.summary.comment.one": {
+    "en": "{n} new comments",
+    "fr": "{n} nouveau commentaire",
+    "pt": "{n} novo comentário",
+    "sw": "Maoni {n} mapya",
+    "ar": "تعليق جديد واحد"
+  },
+  "push.summary.comment.other": {
+    "en": "{n} new comments",
+    "fr": "{n} nouveaux commentaires",
+    "pt": "{n} novos comentários",
+    "sw": "Maoni {n} mapya",
+    "ar": "{n} تعليق جديد"
+  },
+  "push.summary.comment.two": {
+    "en": "{n} new comments",
+    "fr": "{n} nouveaux commentaires",
+    "pt": "{n} novos comentários",
+    "sw": "Maoni {n} mapya",
+    "ar": "تعليقان جديدان"
+  },
+  "push.summary.follow.few": {
+    "en": "{n} new followers",
+    "fr": "{n} nouveaux abonnés",
+    "pt": "{n} novos seguidores",
+    "sw": "Wafuasi {n} wapya",
+    "ar": "{n} متابعين جدد"
+  },
+  "push.summary.follow.many": {
+    "en": "{n} new followers",
+    "fr": "{n} nouveaux abonnés",
+    "pt": "{n} novos seguidores",
+    "sw": "Wafuasi {n} wapya",
+    "ar": "{n} متابعًا جديدًا"
+  },
+  "push.summary.follow.one": {
+    "en": "{n} new followers",
+    "fr": "{n} nouvel abonné",
+    "pt": "{n} novo seguidor",
+    "sw": "Mfuasi {n} mpya",
+    "ar": "متابع جديد واحد"
+  },
+  "push.summary.follow.other": {
+    "en": "{n} new followers",
+    "fr": "{n} nouveaux abonnés",
+    "pt": "{n} novos seguidores",
+    "sw": "Wafuasi {n} wapya",
+    "ar": "{n} متابع جديد"
+  },
+  "push.summary.follow.two": {
+    "en": "{n} new followers",
+    "fr": "{n} nouveaux abonnés",
+    "pt": "{n} novos seguidores",
+    "sw": "Wafuasi {n} wapya",
+    "ar": "متابعان جديدان"
+  },
+  "push.summary.like.few": {
+    "en": "{n} new likes",
+    "fr": "{n} nouveaux j’aime",
+    "pt": "{n} novos gostos",
+    "sw": "Mapendo {n} mapya",
+    "ar": "{n} إعجابات جديدة"
+  },
+  "push.summary.like.many": {
+    "en": "{n} new likes",
+    "fr": "{n} nouveaux j’aime",
+    "pt": "{n} novos gostos",
+    "sw": "Mapendo {n} mapya",
+    "ar": "{n} إعجابًا جديدًا"
+  },
+  "push.summary.like.one": {
+    "en": "{n} new likes",
+    "fr": "{n} nouveau j’aime",
+    "pt": "{n} novo gosto",
+    "sw": "Pendo {n} jipya",
+    "ar": "إعجاب جديد واحد"
+  },
+  "push.summary.like.other": {
+    "en": "{n} new likes",
+    "fr": "{n} nouveaux j’aime",
+    "pt": "{n} novos gostos",
+    "sw": "Mapendo {n} mapya",
+    "ar": "{n} إعجاب جديد"
+  },
+  "push.summary.like.two": {
+    "en": "{n} new likes",
+    "fr": "{n} nouveaux j’aime",
+    "pt": "{n} novos gostos",
+    "sw": "Mapendo {n} mapya",
+    "ar": "إعجابان جديدان"
+  },
+  "push.title.comment": {
+    "en": "New comment",
+    "fr": "Nouveau commentaire",
+    "pt": "Novo comentário",
+    "sw": "Maoni mapya",
+    "ar": "تعليق جديد"
+  },
+  "push.title.default": {
+    "en": "Apparule",
+    "fr": "Apparule",
+    "pt": "Apparule",
+    "sw": "Apparule",
+    "ar": "Apparule"
+  },
+  "push.title.follow": {
+    "en": "New follower",
+    "fr": "Nouvel abonné",
+    "pt": "Novo seguidor",
+    "sw": "Mfuasi mpya",
+    "ar": "متابع جديد"
+  },
+  "push.title.like": {
+    "en": "New like",
+    "fr": "Nouveau j’aime",
+    "pt": "Novo gosto",
+    "sw": "Pendo jipya",
+    "ar": "إعجاب جديد"
+  },
+  "push.title.payout": {
+    "en": "Payout released",
+    "fr": "Versement libéré",
+    "pt": "Pagamento libertado",
+    "sw": "Malipo yametolewa",
+    "ar": "تم تحرير الدفعة"
+  },
+  "push.title.payout_ready": {
+    "en": "Payouts are on",
+    "fr": "Versements activés",
+    "pt": "Pagamentos ativos",
+    "sw": "Malipo yamewashwa",
+    "ar": "الدفعات مفعّلة"
+  },
+  "push.title.quote": {
+    "en": "New quote",
+    "fr": "Nouveau devis",
+    "pt": "Novo orçamento",
+    "sw": "Nukuu mpya",
+    "ar": "عرض سعر جديد"
+  },
+  "push.title.status_change": {
+    "en": "Order update",
+    "fr": "Mise à jour de la commande",
+    "pt": "Atualização da encomenda",
+    "sw": "Taarifa ya oda",
+    "ar": "تحديث الطلب"
+  }
+}

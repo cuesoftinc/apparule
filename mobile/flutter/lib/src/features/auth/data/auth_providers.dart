@@ -20,6 +20,7 @@ class AuthProviders {
     google: true,
     apple: true,
     email: true,
+    phone: true,
   );
 
   /// When the server cannot be asked: only the emailed code, which reports a

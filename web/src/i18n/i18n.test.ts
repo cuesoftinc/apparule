@@ -107,6 +107,56 @@ describe("messages", () => {
     expect(render(pt.homeAgoHours, "pt", { count: 1 })).toBe("há 1 hora");
     expect(render(sw.homeAgoHours, "sw", { count: 1 })).toBe("saa 1 iliyopita");
   });
+
+  it("reads zero as singular in French and Portuguese, as their grammar does", () => {
+    expect(render(fr.homeAgoMinutes, "fr", { count: 0 })).toBe(
+      "il y a 0 minute",
+    );
+    expect(render(fr.homeAgoMinutes, "fr", { count: 1 })).toBe(
+      "il y a 1 minute",
+    );
+    expect(render(fr.homeAgoMinutes, "fr", { count: 2 })).toBe(
+      "il y a 2 minutes",
+    );
+    expect(render(pt.homeAgoHours, "pt", { count: 0 })).toBe("há 0 hora");
+    expect(render(pt.homeAgoHours, "pt", { count: 2 })).toBe("há 2 horas");
+    expect(render(fr.reviewsCount, "fr", { count: 0 })).toBe("Aucun avis");
+    expect(render(pt.clientMeasuredAgo, "pt", { days: 0 })).toBe("Medido hoje");
+    expect(render(fr.fashionWeeksCounts, "fr", { runways: 1, events: 0 })).toBe(
+      "1 défilé · 0 événement",
+    );
+  });
+
+  it("names one of something in the singular in Swahili", () => {
+    expect(render(sw.vaultSessionCount, "sw", { count: 1 })).toBe(
+      "kipimo kimoja",
+    );
+    expect(render(sw.vaultSessionCount, "sw", { count: 4 })).toBe("vipimo 4");
+    expect(render(sw.wholesaleMinOrder, "sw", { units: 1 })).toBe(
+      "Oda ya chini: kipande kimoja",
+    );
+    expect(render(sw.tryOnReadyIn, "sw", { days: 1 })).toBe(
+      "Tayari ndani ya siku moja",
+    );
+    expect(render(sw.tryOnReadyIn, "sw", { days: 3 })).toBe(
+      "Tayari ndani ya siku 3",
+    );
+  });
+
+  it("keeps a one form in every French and Portuguese count, and a plural in every Swahili one", () => {
+    const counts = Object.keys(en).filter((key) =>
+      CATALOGS.en[key].includes(", plural,"),
+    );
+    expect(counts.length).toBeGreaterThan(20);
+    for (const code of ["fr", "pt"]) {
+      for (const key of counts) {
+        expect(CATALOGS[code][key], `${code}.${key}`).not.toContain("=1{");
+      }
+    }
+    for (const key of counts) {
+      expect(sw[key as keyof typeof sw], `sw.${key}`).toContain(", plural,");
+    }
+  });
 });
 
 describe("the first-paint script", () => {

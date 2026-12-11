@@ -17,7 +17,6 @@ import 'package:apparule/src/features/live_events/presentation/live_screen_kit.d
 import 'package:apparule/src/features/live_events/presentation/ticket_checkout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The most tickets one purchase takes.
@@ -119,7 +118,7 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
     }
     if (tier == null) {
       return _Notice(
-        icon: LucideIcons.ticket,
+        icon: AppIcons.ticket,
         title: l10n.ticketSoldOutLabel,
         body: l10n.ticketSoldOutBody,
       );
@@ -170,7 +169,7 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
               ),
             ),
             AppIconButton(
-              icon: LucideIcons.minus,
+              icon: AppIcons.minus,
               semanticLabel: l10n.ticketFewer,
               onPressed: quantity > 1
                   ? () => setState(() => _quantity = quantity - 1)

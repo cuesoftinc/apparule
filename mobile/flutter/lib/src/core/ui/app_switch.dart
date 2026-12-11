@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,42 +43,50 @@ class AppSwitch extends StatelessWidget {
       isButton: false,
       builder: (context, state) => Semantics(
         toggled: value,
-        child: appDim(
-          state,
-          SizedBox(
-            width: 48,
-            height: 28,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: <Widget>[
-                AnimatedContainer(
-                  duration: duration,
-                  curve: motion.standardEasing,
-                  padding: const EdgeInsets.all(AppSpaceTokens.s2),
-                  decoration: BoxDecoration(
-                    color: value ? colors.accentDefault : colors.lineStrong,
-                    borderRadius: radius,
-                  ),
-                  child: AnimatedAlign(
-                    duration: duration,
-                    curve: motion.standardEasing,
-                    alignment: value
-                        ? AlignmentDirectional.centerEnd
-                        : AlignmentDirectional.centerStart,
-                    child: DecoratedBox(
+        // The face is 48 by 28; the tap area is 48 by 44.
+        child: SizedBox(
+          height: AppIconButton.touchTarget,
+          child: Center(
+            child: appDim(
+              state,
+              SizedBox(
+                width: 48,
+                height: 28,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    AnimatedContainer(
+                      duration: duration,
+                      curve: motion.standardEasing,
+                      padding: const EdgeInsets.all(AppSpaceTokens.s2),
                       decoration: BoxDecoration(
-                        color: value ? colors.textOnAccent : colors.bgSurface,
-                        shape: BoxShape.circle,
+                        color: value ? colors.accentDefault : colors.lineStrong,
+                        borderRadius: radius,
                       ),
-                      child: const SizedBox(
-                        width: AppSpaceTokens.s24,
-                        height: AppSpaceTokens.s24,
+                      child: AnimatedAlign(
+                        duration: duration,
+                        curve: motion.standardEasing,
+                        alignment: value
+                            ? AlignmentDirectional.centerEnd
+                            : AlignmentDirectional.centerStart,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: value
+                                ? colors.textOnAccent
+                                : colors.bgSurface,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const SizedBox(
+                            width: AppSpaceTokens.s24,
+                            height: AppSpaceTokens.s24,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    ...appControlOverlays(context, state, radius: radius),
+                  ],
                 ),
-                ...appControlOverlays(context, state, radius: radius),
-              ],
+              ),
             ),
           ),
         ),

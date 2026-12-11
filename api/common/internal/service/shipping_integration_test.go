@@ -44,10 +44,16 @@ func newShipRig(t *testing.T, tag string) (*env, *shipRig) {
 
 func shipRigOn(t *testing.T, e *env, stub *providerStub, tag string) *shipRig {
 	t.Helper()
+	return shipRigTo(t, e, stub, tag, model.Delivery{RecipientName: "Sam Reed", Phone: "+1 415 555 0100", Line1: "1 Market St", City: "San Francisco", State: "CA", PostalCode: "94107", Country: "US"})
+}
+
+// shipRigTo is shipRigOn with the shopper's delivery address given.
+func shipRigTo(t *testing.T, e *env, stub *providerStub, tag string, delivery model.Delivery) *shipRig {
+	t.Helper()
 	fake := shipping.NewFake(shipSecret)
 	e.s.Shipping = fake
 	r := newOrderRig(t, e, tag)
-	r.in.Delivery = &model.Delivery{RecipientName: "Sam Reed", Phone: "+1 415 555 0100", Line1: "1 Market St", City: "San Francisco", State: "CA", PostalCode: "94107", Country: "US"}
+	r.in.Delivery = &delivery
 	r.in.Fabric, r.in.Colour = "Aso Oke", "Rose"
 	order, err := e.s.CreateRequest(context.Background(), r.customer, r.post, r.in)
 	if err != nil {
@@ -645,12 +651,18 @@ func TestDeletingAnAccountScrubsTheShipmentsOfItsKeptOrders(t *testing.T) {
 			if who == "designer" {
 				gone = r.designer
 			}
+			if kept := se.one(t, `SELECT count(*) FROM shipment_label_intent WHERE request_id = $1`, id); kept != 1 {
+				t.Fatalf("the purchase intent of the shipped order: %d rows", kept)
+			}
 			se.deleteAndAge(t, gone)
 			if err := se.sweeper().Retention(ctx); err != nil {
 				t.Fatal(err)
 			}
 			ship := se.text(t, `SELECT coalesce(ship_to->>'line1', '') || '|' || coalesce(ship_from->>'line1', '') || '|' || coalesce(tracking_number, '') || '|' || coalesce(label_url, '') FROM shipment WHERE request_id = $1`, id)
 			events := se.one(t, `SELECT count(*) FROM shipment_event WHERE request_id = $1`, id)
+			if kept := se.one(t, `SELECT count(*) FROM shipment_label_intent WHERE request_id = $1`, id); kept != 0 {
+				t.Fatalf("the purge left %d purchase intents", kept)
+			}
 			switch who {
 			case "shopper":
 				if strings.Contains(ship, "1 Market St") || strings.Contains(ship, tn) || events != 0 {

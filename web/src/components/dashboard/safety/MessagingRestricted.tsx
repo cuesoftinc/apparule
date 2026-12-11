@@ -2,9 +2,8 @@
 
 // Messaging Restricted (Figma Web 12): the warn Banner Row that replaces a
 // chat's composer once staff restrict an account (data-model.md §2,
-// ACCOUNT.messaging_restricted_until), with Ask for Review, and the dimmed
-// composer that stays under it.
-import { Camera } from "lucide-react";
+// ACCOUNT.messaging_restricted_until), with Ask for Review; the locked
+// Composer stays under it.
 import { formatDateUtc } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { BannerRow } from "./BannerRow";
@@ -38,25 +37,6 @@ export function MessagingRestrictedBanner({
           {t("Ask for Review")}
         </Button>
       ) : null}
-    </div>
-  );
-}
-
-/** The composer while messaging is restricted: a pill that takes no input. */
-export function RestrictedComposer() {
-  const t = useT();
-  return (
-    <div
-      aria-disabled="true"
-      data-testid="restricted-composer"
-      className="flex h-12 items-center gap-2 rounded-pill border border-border bg-bg-elev px-1.5"
-    >
-      <span className="grid size-9 place-items-center rounded-pill bg-accent-tint text-accent">
-        <Camera size={20} strokeWidth={1.5} aria-hidden />
-      </span>
-      <span className="text-body text-text-2">
-        {t("Messaging is restricted")}
-      </span>
     </div>
   );
 }

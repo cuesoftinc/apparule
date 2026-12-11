@@ -3,7 +3,7 @@
 // The designer's pickup address (R48): where the carrier collects the parcel.
 // Needed before a shopper can be quoted shipping; one address for every order.
 import { useEffect, useState } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin } from "@/components/icons";
 import type { ShippingAddress } from "@/models";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
@@ -37,7 +37,7 @@ export function PickupAddress() {
           role="status"
           aria-busy="true"
           aria-label={tNow("Loading")}
-          className="flex items-center gap-3 px-4 py-3 md:px-0"
+          className="flex items-center gap-3 px-page py-3 md:px-0"
         >
           <Bone className="size-6 shrink-0 rounded-pill" />
           <div className="flex flex-1 flex-col gap-2">
@@ -75,6 +75,7 @@ export function PickupAddress() {
           title={tNow("Pickup Address")}
           initial={fromShipping(address)}
           recipientLabel={tNow("Contact name")}
+          carrierDetails
           note={tNow(
             "The carrier collects parcels here and prints it on the label",
           )}

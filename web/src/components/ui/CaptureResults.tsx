@@ -8,6 +8,7 @@ import { Children, type ReactNode } from "react";
 import clsx from "clsx";
 import { Button } from "./Button";
 import { useT } from "@/i18n/I18nProvider";
+import { AccuracyDisclaimer } from "./AccuracyDisclaimer";
 
 export interface CaptureResultsProps {
   /** Per-measurement confidence values (capture-qc.md §4) for the summary. */
@@ -87,6 +88,7 @@ export function CaptureResults({
           {t("Retake")}
         </Button>
       </div>
+      <AccuracyDisclaimer />
     </div>
   );
 }

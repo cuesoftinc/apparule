@@ -44,11 +44,17 @@ export const clientsRepo = {
     id: string,
     measurements: { name: string; value_cm: number }[],
     idempotencyKey: string,
+    body: { heightCm?: number | null; weightKg?: number | null } = {},
   ) =>
     afterConsent(() =>
       apiFetch<MeasurementSession>(`/v1/designer/clients/${id}/sessions`, {
         method: "POST",
-        json: { method: "manual", measurements },
+        json: {
+          method: "manual",
+          measurements,
+          ...(body.heightCm != null ? { input_height_cm: body.heightCm } : {}),
+          ...(body.weightKg != null ? { input_weight_kg: body.weightKg } : {}),
+        },
         headers: { "Idempotency-Key": idempotencyKey },
       }),
     ),

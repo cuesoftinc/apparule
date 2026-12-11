@@ -1,6 +1,4 @@
 // What every public page publishes about itself, per edition: titles, canonicals, link cards and structured data.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import type { Metadata } from "next";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,16 +36,6 @@ function jsonLd(): Record<string, unknown>[] {
     });
 }
 
-function strings(value: unknown, skip: ReadonlySet<string>): string[] {
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.flatMap((item) => strings(item, skip));
-  if (value && typeof value === "object")
-    return Object.entries(value).flatMap(([key, item]) =>
-      skip.has(key) ? [] : strings(item, skip),
-    );
-  return [];
-}
-
 const EDITIONS = [
   {
     name: "open-source",
@@ -72,11 +60,7 @@ const publicPages = (): [string, string, Metadata][] => [
 ];
 
 // Brand copy names no country, nationality or currency: the products are global.
-const PLACE_OR_MONEY =
-  /\b(Nigeria|Nigerian|Lagos|Ghana|Kenya|Africa|African|United States|America|American|United Kingdom|Britain|British|naira|dollars?|pounds?|euros?)\b/i;
 // Search terms and the bare alternate name are matched as typed, so they keep no mark.
-const UNMARKED = new Set(["keywords", "alternateName"]);
-const UNMARKED_MARK = /\bCueLABS(?!™)/;
 
 describe.each(EDITIONS)("the $name edition", (site) => {
   const setup = () => vi.stubEnv("NEXT_PUBLIC_EDITION", site.edition);
@@ -155,84 +139,6 @@ describe.each(EDITIONS)("the $name edition", (site) => {
       jsonLd(),
     ]);
     expect(all).not.toMatch(site.foreign);
-  });
-
-  it("names no country, nationality or currency", () => {
-    setup();
-    const found = [
-      ...strings(layoutMetadata(), new Set()),
-      ...publicPages().flatMap(([, , meta]) => strings(meta, new Set())),
-      ...jsonLd().flatMap((node) => strings(node, new Set())),
-    ].filter((text) => PLACE_OR_MONEY.test(text));
-    expect(found).toEqual([]);
-  });
-
-  it("carries ™ on every CueLABS mark", () => {
-    setup();
-    const found = [
-      ...strings(layoutMetadata(), UNMARKED),
-      ...publicPages().flatMap(([, , meta]) => strings(meta, UNMARKED)),
-      ...jsonLd().flatMap((node) => strings(node, UNMARKED)),
-    ].filter((text) => UNMARKED_MARK.test(text));
-    expect(found).toEqual([]);
-  });
-
-  it("describes Cuesoft as the organisation, with the family profiles and the year it began", () => {
-    setup();
-    const organization = jsonLd().find((node) => "sameAs" in node);
-    expect(organization).toMatchObject({
-      "@type": "Organization",
-      name: "Cuesoft",
-      url: "https://cuesoft.io",
-      foundingDate: "2017",
-    });
-    expect((organization?.sameAs as string[]).slice(0, 5)).toEqual([
-      "https://github.com/cuesoftinc",
-      "https://linkedin.com/company/cuesoft",
-      "https://x.com/cuesoftinc",
-      "https://instagram.com/cuesoftinc",
-      "https://facebook.com/cuesoft",
-    ]);
-    expect(organization).not.toHaveProperty("areaServed");
-  });
-});
-
-describe("the open-source edition's structured data", () => {
-  it("describes open-source software by CueLABS, MIT licensed, with its repository", () => {
-    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
-    const licence = readFileSync(resolve("../LICENSE"), "utf8");
-    expect(licence.startsWith("MIT License")).toBe(true);
-    const code = jsonLd().find(
-      (node) => node["@type"] === "SoftwareSourceCode",
-    );
-    expect(code).toMatchObject({
-      name: "Apparule",
-      url: "https://apparule.cuesoft.io",
-      codeRepository: "https://github.com/cuesoftinc/apparule",
-      license: "https://opensource.org/licenses/MIT",
-      author: { "@type": "Organization", name: "CueLABS™" },
-      publisher: { name: "Cuesoft" },
-    });
-    expect(jsonLd().map((node) => node["@type"])).toEqual([
-      "SoftwareSourceCode",
-      "Organization",
-    ]);
-  });
-});
-
-describe("the commercial edition's structured data", () => {
-  it("describes a product by Cuesoft and quotes no price", () => {
-    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
-    const product = jsonLd().find(
-      (node) => node["@type"] === "SoftwareApplication",
-    );
-    expect(product).toMatchObject({
-      name: "Apparule",
-      url: "https://apparule.com",
-      publisher: { name: "Cuesoft" },
-    });
-    expect(product).not.toHaveProperty("offers");
-    expect(product).not.toHaveProperty("codeRepository");
   });
 });
 

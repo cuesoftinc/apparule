@@ -25,6 +25,7 @@ import { absoluteUrl, siteUrl } from "@/lib/site";
 import {
   CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
+  PRIVACY_PATH,
   HELP_CENTRE_URL,
   SUPPORT_EMAIL,
   SUPPORT_PATH,
@@ -105,6 +106,11 @@ function pages(): Entry[] {
       "Delete Your Account",
       absoluteUrl(DELETE_ACCOUNT_PATH),
       "how to delete an account and its data, and what is kept",
+    ],
+    [
+      "Privacy",
+      absoluteUrl(PRIVACY_PATH),
+      "what Apparule collects, who sees your measurements, how long photos are kept and how to use your rights",
     ],
     [
       "Child Safety Standards",

@@ -307,7 +307,10 @@ mixin _$MeasurementSession {
 /// was measured without one.
  double? get inputWeightKg;/// The result's own flag (`meta.weight_missing`) when the API sends one;
 /// it wins over the echoed weight.
- bool? get weightMissingFlag;
+ bool? get weightMissingFlag;/// The result's own height flag (`pipeline_meta.qc.height_suspect`,
+/// capture-qc.md §3) when the API sends one: the scan does not fit the
+/// typed height.
+ bool? get heightSuspectFlag;
 /// Create a copy of MeasurementSession
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -318,16 +321,16 @@ $MeasurementSessionCopyWith<MeasurementSession> get copyWith => _$MeasurementSes
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MeasurementSession&&(identical(other.id, id) || other.id == id)&&(identical(other.method, method) || other.method == method)&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.measurements, measurements)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.inputHeightCm, inputHeightCm) || other.inputHeightCm == inputHeightCm)&&(identical(other.inputWeightKg, inputWeightKg) || other.inputWeightKg == inputWeightKg)&&(identical(other.weightMissingFlag, weightMissingFlag) || other.weightMissingFlag == weightMissingFlag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MeasurementSession&&(identical(other.id, id) || other.id == id)&&(identical(other.method, method) || other.method == method)&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.measurements, measurements)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.inputHeightCm, inputHeightCm) || other.inputHeightCm == inputHeightCm)&&(identical(other.inputWeightKg, inputWeightKg) || other.inputWeightKg == inputWeightKg)&&(identical(other.weightMissingFlag, weightMissingFlag) || other.weightMissingFlag == weightMissingFlag)&&(identical(other.heightSuspectFlag, heightSuspectFlag) || other.heightSuspectFlag == heightSuspectFlag));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,method,status,const DeepCollectionEquality().hash(measurements),createdAt,inputHeightCm,inputWeightKg,weightMissingFlag);
+int get hashCode => Object.hash(runtimeType,id,method,status,const DeepCollectionEquality().hash(measurements),createdAt,inputHeightCm,inputWeightKg,weightMissingFlag,heightSuspectFlag);
 
 @override
 String toString() {
-  return 'MeasurementSession(id: $id, method: $method, status: $status, measurements: $measurements, createdAt: $createdAt, inputHeightCm: $inputHeightCm, inputWeightKg: $inputWeightKg, weightMissingFlag: $weightMissingFlag)';
+  return 'MeasurementSession(id: $id, method: $method, status: $status, measurements: $measurements, createdAt: $createdAt, inputHeightCm: $inputHeightCm, inputWeightKg: $inputWeightKg, weightMissingFlag: $weightMissingFlag, heightSuspectFlag: $heightSuspectFlag)';
 }
 
 
@@ -338,7 +341,7 @@ abstract mixin class $MeasurementSessionCopyWith<$Res>  {
   factory $MeasurementSessionCopyWith(MeasurementSession value, $Res Function(MeasurementSession) _then) = _$MeasurementSessionCopyWithImpl;
 @useResult
 $Res call({
- String id, String method, SessionStatus status, List<Measurement> measurements, DateTime createdAt, double? inputHeightCm, double? inputWeightKg, bool? weightMissingFlag
+ String id, String method, SessionStatus status, List<Measurement> measurements, DateTime createdAt, double? inputHeightCm, double? inputWeightKg, bool? weightMissingFlag, bool? heightSuspectFlag
 });
 
 
@@ -355,7 +358,7 @@ class _$MeasurementSessionCopyWithImpl<$Res>
 
 /// Create a copy of MeasurementSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? method = null,Object? status = null,Object? measurements = null,Object? createdAt = null,Object? inputHeightCm = freezed,Object? inputWeightKg = freezed,Object? weightMissingFlag = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? method = null,Object? status = null,Object? measurements = null,Object? createdAt = null,Object? inputHeightCm = freezed,Object? inputWeightKg = freezed,Object? weightMissingFlag = freezed,Object? heightSuspectFlag = freezed,}) {
   return _then(MeasurementSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
@@ -365,6 +368,7 @@ as List<Measurement>,createdAt: null == createdAt ? _self.createdAt : createdAt 
 as DateTime,inputHeightCm: freezed == inputHeightCm ? _self.inputHeightCm : inputHeightCm // ignore: cast_nullable_to_non_nullable
 as double?,inputWeightKg: freezed == inputWeightKg ? _self.inputWeightKg : inputWeightKg // ignore: cast_nullable_to_non_nullable
 as double?,weightMissingFlag: freezed == weightMissingFlag ? _self.weightMissingFlag : weightMissingFlag // ignore: cast_nullable_to_non_nullable
+as bool?,heightSuspectFlag: freezed == heightSuspectFlag ? _self.heightSuspectFlag : heightSuspectFlag // ignore: cast_nullable_to_non_nullable
 as bool?,
   ));
 }
@@ -450,10 +454,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String method,  SessionStatus status,  List<Measurement> measurements,  DateTime createdAt,  double? inputHeightCm,  double? inputWeightKg,  bool? weightMissingFlag)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String method,  SessionStatus status,  List<Measurement> measurements,  DateTime createdAt,  double? inputHeightCm,  double? inputWeightKg,  bool? weightMissingFlag,  bool? heightSuspectFlag)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MeasurementSession() when $default != null:
-return $default(_that.id,_that.method,_that.status,_that.measurements,_that.createdAt,_that.inputHeightCm,_that.inputWeightKg,_that.weightMissingFlag);case _:
+return $default(_that.id,_that.method,_that.status,_that.measurements,_that.createdAt,_that.inputHeightCm,_that.inputWeightKg,_that.weightMissingFlag,_that.heightSuspectFlag);case _:
   return orElse();
 
 }
@@ -471,10 +475,10 @@ return $default(_that.id,_that.method,_that.status,_that.measurements,_that.crea
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String method,  SessionStatus status,  List<Measurement> measurements,  DateTime createdAt,  double? inputHeightCm,  double? inputWeightKg,  bool? weightMissingFlag)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String method,  SessionStatus status,  List<Measurement> measurements,  DateTime createdAt,  double? inputHeightCm,  double? inputWeightKg,  bool? weightMissingFlag,  bool? heightSuspectFlag)  $default,) {final _that = this;
 switch (_that) {
 case _MeasurementSession():
-return $default(_that.id,_that.method,_that.status,_that.measurements,_that.createdAt,_that.inputHeightCm,_that.inputWeightKg,_that.weightMissingFlag);case _:
+return $default(_that.id,_that.method,_that.status,_that.measurements,_that.createdAt,_that.inputHeightCm,_that.inputWeightKg,_that.weightMissingFlag,_that.heightSuspectFlag);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -491,10 +495,10 @@ return $default(_that.id,_that.method,_that.status,_that.measurements,_that.crea
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String method,  SessionStatus status,  List<Measurement> measurements,  DateTime createdAt,  double? inputHeightCm,  double? inputWeightKg,  bool? weightMissingFlag)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String method,  SessionStatus status,  List<Measurement> measurements,  DateTime createdAt,  double? inputHeightCm,  double? inputWeightKg,  bool? weightMissingFlag,  bool? heightSuspectFlag)?  $default,) {final _that = this;
 switch (_that) {
 case _MeasurementSession() when $default != null:
-return $default(_that.id,_that.method,_that.status,_that.measurements,_that.createdAt,_that.inputHeightCm,_that.inputWeightKg,_that.weightMissingFlag);case _:
+return $default(_that.id,_that.method,_that.status,_that.measurements,_that.createdAt,_that.inputHeightCm,_that.inputWeightKg,_that.weightMissingFlag,_that.heightSuspectFlag);case _:
   return null;
 
 }
@@ -506,7 +510,7 @@ return $default(_that.id,_that.method,_that.status,_that.measurements,_that.crea
 
 
 class _MeasurementSession extends MeasurementSession {
-  const _MeasurementSession({required this.id, required this.method, required this.status, required  List<Measurement> measurements, required this.createdAt, this.inputHeightCm, this.inputWeightKg, this.weightMissingFlag}): _measurements = measurements,super._();
+  const _MeasurementSession({required this.id, required this.method, required this.status, required  List<Measurement> measurements, required this.createdAt, this.inputHeightCm, this.inputWeightKg, this.weightMissingFlag, this.heightSuspectFlag}): _measurements = measurements,super._();
   
 
 @override final  String id;
@@ -534,6 +538,10 @@ class _MeasurementSession extends MeasurementSession {
 /// The result's own flag (`meta.weight_missing`) when the API sends one;
 /// it wins over the echoed weight.
 @override final  bool? weightMissingFlag;
+/// The result's own height flag (`pipeline_meta.qc.height_suspect`,
+/// capture-qc.md §3) when the API sends one: the scan does not fit the
+/// typed height.
+@override final  bool? heightSuspectFlag;
 
 /// Create a copy of MeasurementSession
 /// with the given fields replaced by the non-null parameter values.
@@ -545,16 +553,16 @@ _$MeasurementSessionCopyWith<_MeasurementSession> get copyWith => __$Measurement
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MeasurementSession&&(identical(other.id, id) || other.id == id)&&(identical(other.method, method) || other.method == method)&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other._measurements, _measurements)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.inputHeightCm, inputHeightCm) || other.inputHeightCm == inputHeightCm)&&(identical(other.inputWeightKg, inputWeightKg) || other.inputWeightKg == inputWeightKg)&&(identical(other.weightMissingFlag, weightMissingFlag) || other.weightMissingFlag == weightMissingFlag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MeasurementSession&&(identical(other.id, id) || other.id == id)&&(identical(other.method, method) || other.method == method)&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other._measurements, _measurements)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.inputHeightCm, inputHeightCm) || other.inputHeightCm == inputHeightCm)&&(identical(other.inputWeightKg, inputWeightKg) || other.inputWeightKg == inputWeightKg)&&(identical(other.weightMissingFlag, weightMissingFlag) || other.weightMissingFlag == weightMissingFlag)&&(identical(other.heightSuspectFlag, heightSuspectFlag) || other.heightSuspectFlag == heightSuspectFlag));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,method,status,const DeepCollectionEquality().hash(_measurements),createdAt,inputHeightCm,inputWeightKg,weightMissingFlag);
+int get hashCode => Object.hash(runtimeType,id,method,status,const DeepCollectionEquality().hash(_measurements),createdAt,inputHeightCm,inputWeightKg,weightMissingFlag,heightSuspectFlag);
 
 @override
 String toString() {
-  return 'MeasurementSession(id: $id, method: $method, status: $status, measurements: $measurements, createdAt: $createdAt, inputHeightCm: $inputHeightCm, inputWeightKg: $inputWeightKg, weightMissingFlag: $weightMissingFlag)';
+  return 'MeasurementSession(id: $id, method: $method, status: $status, measurements: $measurements, createdAt: $createdAt, inputHeightCm: $inputHeightCm, inputWeightKg: $inputWeightKg, weightMissingFlag: $weightMissingFlag, heightSuspectFlag: $heightSuspectFlag)';
 }
 
 
@@ -565,7 +573,7 @@ abstract mixin class _$MeasurementSessionCopyWith<$Res> implements $MeasurementS
   factory _$MeasurementSessionCopyWith(_MeasurementSession value, $Res Function(_MeasurementSession) _then) = __$MeasurementSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String method, SessionStatus status, List<Measurement> measurements, DateTime createdAt, double? inputHeightCm, double? inputWeightKg, bool? weightMissingFlag
+ String id, String method, SessionStatus status, List<Measurement> measurements, DateTime createdAt, double? inputHeightCm, double? inputWeightKg, bool? weightMissingFlag, bool? heightSuspectFlag
 });
 
 
@@ -582,7 +590,7 @@ class __$MeasurementSessionCopyWithImpl<$Res>
 
 /// Create a copy of MeasurementSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? method = null,Object? status = null,Object? measurements = null,Object? createdAt = null,Object? inputHeightCm = freezed,Object? inputWeightKg = freezed,Object? weightMissingFlag = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? method = null,Object? status = null,Object? measurements = null,Object? createdAt = null,Object? inputHeightCm = freezed,Object? inputWeightKg = freezed,Object? weightMissingFlag = freezed,Object? heightSuspectFlag = freezed,}) {
   return _then(_MeasurementSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
@@ -592,6 +600,7 @@ as List<Measurement>,createdAt: null == createdAt ? _self.createdAt : createdAt 
 as DateTime,inputHeightCm: freezed == inputHeightCm ? _self.inputHeightCm : inputHeightCm // ignore: cast_nullable_to_non_nullable
 as double?,inputWeightKg: freezed == inputWeightKg ? _self.inputWeightKg : inputWeightKg // ignore: cast_nullable_to_non_nullable
 as double?,weightMissingFlag: freezed == weightMissingFlag ? _self.weightMissingFlag : weightMissingFlag // ignore: cast_nullable_to_non_nullable
+as bool?,heightSuspectFlag: freezed == heightSuspectFlag ? _self.heightSuspectFlag : heightSuspectFlag // ignore: cast_nullable_to_non_nullable
 as bool?,
   ));
 }

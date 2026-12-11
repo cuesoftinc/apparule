@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck } from "@/components/icons";
 import { labelYmd } from "@/components/ads/calendar-days";
 import {
   AppPage,
@@ -179,7 +179,7 @@ export function BookingsScreen() {
       />
       <PageToolbar
         label={t("Show bookings")}
-        className="px-4 pt-2 md:px-0 md:pt-0"
+        className="px-page pt-2 md:px-0 md:pt-0"
       >
         <div className="flex gap-2">
           <Chip
@@ -195,11 +195,11 @@ export function BookingsScreen() {
         </div>
       </PageToolbar>
       {state.status === "loading" ? (
-        <PageBody className="px-4 md:px-0">
+        <PageBody className="px-page md:px-0">
           <BookingRowsSkeleton />
         </PageBody>
       ) : state.status === "ready" && state.data.length > 0 ? (
-        <PageBody className="px-4 md:max-w-[720px] md:px-0">
+        <PageBody className="px-page md:max-w-[720px] md:px-0">
           {bookings.failure ? (
             <div data-testid="bookings-failure" className="mb-3">
               <Banner tone="warn">{bookings.failure}</Banner>

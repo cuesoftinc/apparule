@@ -148,10 +148,16 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
   /// never discards the message (web `use-thread.ts` parity). The
   /// scripted counterparty reply is held back behind the MI-17 typing
   /// pulse (D13) instead of popping in the send's own frame.
-  Future<void> sendMessage(String body) async {
+  ///
+  /// [photoPaths] send up to ten photos in one message with [body] as the
+  /// caption; photos may go with no text.
+  Future<void> sendMessage(
+    String body, {
+    List<String> photoPaths = const <String>[],
+  }) async {
     final trimmed = body.trim();
     final current = state.value;
-    if (trimmed.isEmpty || current == null) return;
+    if ((trimmed.isEmpty && photoPaths.isEmpty) || current == null) return;
     final order = current.order;
     final ownParty = order.viewerRole == OrderRole.designer
         ? order.designer
@@ -163,13 +169,16 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
       body: trimmed,
       own: true,
       createdAt: DateTime.now(),
+      imageUrls: photoPaths,
     );
     _emitMessages(<ThreadEntry>[
       ...current.messages,
       ThreadEntry(message: optimistic, sendState: ThreadSendState.sending),
     ]);
     try {
-      final saved = await _repository.sendMessage(orderId, trimmed);
+      final saved = photoPaths.isEmpty
+          ? await _repository.sendMessage(orderId, trimmed)
+          : await _repository.sendPhotos(orderId, photoPaths, body: trimmed);
       _knownIds.add(saved.id);
       _swapEntry(optimistic.id, ThreadEntry(message: saved));
       final all = await _repository.messages(orderId);
@@ -210,7 +219,10 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
       for (final entry in current.messages)
         if (entry.message.id != failedMessageId) entry,
     ]);
-    await sendMessage(failed.message.body);
+    await sendMessage(
+      failed.message.body,
+      photoPaths: failed.message.imageUrls,
+    );
   }
 
   void _reveal(List<ThreadMessage> incoming) {

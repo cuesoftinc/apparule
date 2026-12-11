@@ -10,9 +10,10 @@
 // Leading/trailing slots stay in-flow at the edges; the title's horizontal
 // padding reserves the widest slot. `root` (left wordmark) is exempt.
 import { IconButton } from "./IconButton";
+import { useHideOnScroll } from "./useHideOnScroll";
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import { BrandWordmark } from "./BrandWordmark";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -36,16 +37,21 @@ export function AppBar({
   className,
 }: AppBarProps) {
   const t = useT();
+  // Root and sub bars slide away on scroll down and return on scroll up; the
+  // over-media bar stays over its picture.
+  const { barProps } = useHideOnScroll({ disabled: kind === "over-media" });
   return (
     <header
+      {...barProps}
       data-kind={kind}
       className={clsx(
-        "relative flex h-14 items-center gap-2 px-4",
+        "flex h-top-bar items-center gap-2 px-page",
+        kind === "over-media" ? "relative" : "sticky top-0 z-10",
         kind === "over-media"
           ? // On-media capture/photo chrome — raw white on a scrim is the
             // documented token exception (web-implementation.md §3 note).
             "bg-gradient-to-b from-black/40 to-transparent text-white"
-          : "border-b border-border bg-bg text-text",
+          : "ap-glass-top text-text",
         className,
       )}
     >

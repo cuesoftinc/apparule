@@ -45,64 +45,66 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     final bookings = ref.watch(bookingsProvider(side));
     return LivePage(
       title: l10n.bookingInboxTitle,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (isModel)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s12,
-              ),
-              child: AppSegmentedControl<BookingSide>(
-                segments: <(BookingSide, String)>[
-                  (BookingSide.model, l10n.bookingTabModel),
-                  (BookingSide.requester, l10n.bookingTabRequester),
-                ],
-                selected: side,
-                onChanged: (next) => setState(() => _side = next),
-              ),
-            ),
-          Expanded(
-            child: switch (bookings) {
-              AsyncValue(:final value?) when value.isEmpty =>
-                LiveStateView.empty(
-                  icon: AppIcons.calendar,
-                  title: l10n.bookingEmptyTitle,
-                  body: side == BookingSide.model
-                      ? l10n.bookingEmptyModel
-                      : l10n.bookingEmptyRequester,
+      body: Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (isModel)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s12,
                 ),
-              AsyncValue(:final value?) => ListView(
-                padding: appScrollPadding(
-                  context,
-                  const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s16,
-                    0,
-                    AppSpaceTokens.s16,
-                    AppSpaceTokens.s24,
+                child: AppSegmentedControl<BookingSide>(
+                  segments: <(BookingSide, String)>[
+                    (BookingSide.model, l10n.bookingTabModel),
+                    (BookingSide.requester, l10n.bookingTabRequester),
+                  ],
+                  selected: side,
+                  onChanged: (next) => setState(() => _side = next),
+                ),
+              ),
+            Expanded(
+              child: switch (bookings) {
+                AsyncValue(:final value?) when value.isEmpty =>
+                  LiveStateView.empty(
+                    icon: AppIcons.calendar,
+                    title: l10n.bookingEmptyTitle,
+                    body: side == BookingSide.model
+                        ? l10n.bookingEmptyModel
+                        : l10n.bookingEmptyRequester,
                   ),
-                ),
-                children: <Widget>[
-                  for (final booking in value)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: AppSpaceTokens.s12,
-                      ),
-                      child: BookingCard(booking: booking, side: side),
+                AsyncValue(:final value?) => ListView(
+                  padding: appScrollPadding(
+                    context,
+                    const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s16,
+                      0,
+                      AppSpaceTokens.s16,
+                      AppSpaceTokens.s24,
                     ),
-                ],
-              ),
-              AsyncError() => LiveLoadFailed(
-                title: l10n.bookingErrorTitle,
-                onRetry: () => ref.invalidate(bookingsProvider(side)),
-              ),
-              _ => const BookingsSkeleton(),
-            },
-          ),
-        ],
+                  ),
+                  children: <Widget>[
+                    for (final booking in value)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppSpaceTokens.s12,
+                        ),
+                        child: BookingCard(booking: booking, side: side),
+                      ),
+                  ],
+                ),
+                AsyncError() => LiveLoadFailed(
+                  title: l10n.bookingErrorTitle,
+                  onRetry: () => ref.invalidate(bookingsProvider(side)),
+                ),
+                _ => const BookingsSkeleton(),
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

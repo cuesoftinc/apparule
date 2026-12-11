@@ -138,12 +138,12 @@ type InboxOrder struct {
 func InboxOrders(ctx context.Context, tx pgx.Tx, me string, ids []string) ([]InboxOrder, error) {
 	rows, err := tx.Query(ctx, `SELECT r.id::text, r.order_number, r.post_thumb_key, r.status, r.quote_cents, r.budget_cents, r.currency::text,
 			CASE WHEN r.customer_account_id = $1::uuid THEN r.designer_account_id ELSE r.customer_account_id END::text,
-			lm.body, lm.author_account_id::text, lm.created_at,
+			lm.body, CASE WHEN lm.author_is_staff THEN 'support' ELSE lm.author_account_id::text END, lm.created_at,
 			greatest(r.created_at, coalesce(lm.created_at, r.created_at),
 				coalesce((SELECT max(oe.created_at) FROM order_event oe WHERE oe.request_id = r.id), r.created_at)),
 			(SELECT count(*) FROM notification n WHERE n.account_id = $1::uuid AND n.read_at IS NULL
 				AND n.payload_ref = r.id::text AND n.kind IN ('quote', 'status_change'))
-		FROM request r LEFT JOIN LATERAL (SELECT tm.body, tm.author_account_id, tm.created_at FROM thread_message tm
+		FROM request r LEFT JOIN LATERAL (SELECT tm.body, tm.author_account_id, tm.author_is_staff, tm.created_at FROM thread_message tm
 			WHERE tm.request_id = r.id ORDER BY tm.created_at DESC, tm.id DESC LIMIT 1) lm ON true
 		WHERE r.id = ANY($2::uuid[])`, me, ids)
 	if err != nil {

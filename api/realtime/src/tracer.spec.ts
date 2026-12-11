@@ -1,11 +1,14 @@
+const mockInit = jest.fn();
+jest.mock("@cuesoftinc/observability-node", () => ({
+  initObservability: mockInit,
+}));
+
 describe("tracer", () => {
-  it("names the service before any other module loads", async () => {
-    const saved = process.env.DD_SERVICE;
-    delete process.env.DD_SERVICE;
-    await jest.isolateModulesAsync(async () => {
-      await import("./tracer");
+  it("names the service and sends each finished trace at once", async () => {
+    await import("./tracer");
+    expect(mockInit).toHaveBeenCalledWith({
+      service: "apparule-api-realtime",
+      tracer: { flushInterval: 0 },
     });
-    expect(process.env.DD_SERVICE).toBe("apparule-api-realtime");
-    if (saved !== undefined) process.env.DD_SERVICE = saved;
   });
 });

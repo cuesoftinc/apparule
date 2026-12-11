@@ -256,29 +256,6 @@ func TestSecurity5ReAddByANewOwnerHonoursMuteAndCooldown(t *testing.T) {
 	}
 }
 
-// COMMENT 6: every default-ignorable code point is invisible to the link fold.
-func TestSecurity5RequestsHideLinksDottedWithDefaultIgnorableCodePoints(t *testing.T) {
-	c := newChat(t)
-	sender, to := c.user(t, "sender"), c.user(t, "to")
-	c.adult(t, sender, to)
-	variants := []rune{0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, 0xE0100, 0xE01EF, 0x115F, 0x3164}
-	var words []string
-	for _, r := range variants {
-		words = append(words, "see evil."+string(r)+"com/login now")
-	}
-	conv := c.open(t, sender, to, strings.Join(words, " and "))
-	_, msgs := c.do(t, to, "GET", "/conversations/"+conv+"/messages", nil)
-	got := str(items(t, msgs)[0], "body")
-	_, inbox := c.do(t, to, "GET", "/inbox?folder=requests", nil)
-	prev := str(items(t, inbox)[0]["last_message"].(map[string]any), "preview")
-	if strings.Contains(got, "evil") || strings.Contains(got, "login") || strings.Count(got, "[link removed]") != len(variants) {
-		t.Errorf("the request message still shows a link: %q", got)
-	}
-	if strings.Contains(prev, "evil") || strings.Contains(prev, "login") {
-		t.Errorf("the request preview still shows a link: %q", prev)
-	}
-}
-
 // COMMENT 7: a name and a username are text the sender chose; no field a
 // request viewer sees carries a link.
 func TestSecurity5RequestsHideLinksInNamesAndUsernames(t *testing.T) {

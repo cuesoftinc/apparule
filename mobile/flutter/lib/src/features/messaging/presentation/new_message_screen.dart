@@ -1,10 +1,12 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart' show kHomeIndicatorZone;
+import 'package:apparule/src/core/ui/flat_list.dart' show AppSectionHead;
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -23,7 +25,6 @@ import 'package:apparule/src/features/messaging/presentation/new_message_card.da
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// New Message: the Figma `New Message` frames. Chosen recipients as chips,
@@ -136,9 +137,9 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
             if (_selected.isNotEmpty && !searching)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s8,
-                  AppSpaceTokens.s16,
+                  AppLayoutTokens.pageMargin,
+                  AppLayoutTokens.itemGap,
+                  AppLayoutTokens.pageMargin,
                   0,
                 ),
                 child: Row(
@@ -147,10 +148,11 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                       l10n.newMessageTo,
                       style: type.body.copyWith(color: colors.textSecondary),
                     ),
-                    const SizedBox(width: AppSpaceTokens.s8),
+                    const SizedBox(width: AppLayoutTokens.itemGap),
                     Expanded(
                       child: Wrap(
                         spacing: AppSpaceTokens.s8,
+                        runSpacing: AppSpaceTokens.s8,
                         children: <Widget>[
                           for (final p in _selected)
                             RecipientChip(
@@ -166,13 +168,11 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                 ),
               ),
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                _selected.isNotEmpty && !searching
-                    ? AppSpaceTokens.s16
-                    : AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
+              padding: const EdgeInsets.fromLTRB(
+                AppLayoutTokens.pageMargin,
+                AppLayoutTokens.itemGap,
+                AppLayoutTokens.pageMargin,
+                AppLayoutTokens.itemGap,
               ),
               child: SearchField(
                 controller: _search,
@@ -204,7 +204,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                           )
                         : StateMessage(
                             kind: StateMessageKind.empty,
-                            icon: LucideIcons.search,
+                            icon: AppIcons.search,
                             title: l10n.newMessageEmptyTitle,
                             body: l10n.newMessageEmptyBody,
                           ),
@@ -215,7 +215,6 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                   children: <Widget>[
                     if (!searching)
                       MenuItem(
-                        dense: true,
                         icon: AppIcons.users,
                         label: l10n.newMessageGroup,
                         onPressed: () => setState(() {
@@ -225,21 +224,10 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                           }
                         }),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpaceTokens.s16,
-                        AppSpaceTokens.s16,
-                        AppSpaceTokens.s16,
-                        AppSpaceTokens.s8,
-                      ),
-                      child: Text(
-                        searching
-                            ? l10n.newMessageSearchResults
-                            : l10n.newMessageFollowing,
-                        style: type.bodyStrong.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
+                    AppSectionHead(
+                      searching
+                          ? l10n.newMessageSearchResults
+                          : l10n.newMessageFollowing,
                     ),
                     for (final p in value)
                       if ((!_designersOnly || p.isDesigner) &&
@@ -266,7 +254,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                   child: SingleChildScrollView(
                     child: StateMessage(
                       kind: StateMessageKind.error,
-                      icon: LucideIcons.circleAlert,
+                      icon: AppIcons.alertCircle,
                       title: l10n.newMessageErrorTitle,
                       body: l10n.newMessageErrorBody,
                       actionLabel: l10n.newMessageErrorAction,

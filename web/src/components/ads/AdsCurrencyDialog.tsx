@@ -5,7 +5,7 @@
 import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { currencySymbol } from "@/lib/format";

@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/creator_layouts.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -28,7 +29,6 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Reel details form (Figma `Reel Creator · Details`): the trim bar, the
@@ -194,7 +194,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
             padding: const EdgeInsets.only(top: 162),
             child: StateMessage(
               kind: StateMessageKind.error,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               title: l10n.deleteAccountLoadFailedTitle,
               body: l10n.homeErrorBody,
               actionLabel: l10n.homeTryAgain,
@@ -228,7 +228,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
             padding: const EdgeInsets.only(top: 162),
             child: StateMessage(
               kind: StateMessageKind.empty,
-              icon: LucideIcons.lock,
+              icon: AppIcons.lock,
               title: l10n.reelDesignersOnlyTitle,
               body: l10n.reelDesignersOnlyDetails,
               actionLabel: l10n.settingsBecomeDesigner,
@@ -347,11 +347,14 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     return screen(
       actions: compact ? <Widget>[note, post] : const <Widget>[],
       SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s8,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s24,
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s24,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

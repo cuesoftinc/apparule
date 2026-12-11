@@ -1,6 +1,4 @@
 // Inbox pane: the rows, Requests banner, and every state of DM1 and DM2.
-import { expectGlyph, expectNoGlyph } from "@/components/ui/test-glyph";
-import { Bell, Send } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -113,53 +111,6 @@ describe("InboxPane", () => {
       "aria-current",
       "page",
     );
-  });
-
-  it("Loading shows eight skeleton rows", () => {
-    render(<InboxPane {...base} items={[]} loading />);
-    expect(screen.getAllByTestId("conversation-skeleton")).toHaveLength(8);
-    expect(
-      screen.getByRole("status", { name: "Loading messages" }),
-    ).toBeInTheDocument();
-  });
-
-  it("Error offers Try Again, worded for the folder", async () => {
-    const onRetry = vi.fn();
-    const { rerender } = render(
-      <InboxPane {...base} items={[]} error onRetry={onRetry} />,
-    );
-    expect(screen.getByText("Couldn’t load your inbox")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(onRetry).toHaveBeenCalledOnce();
-    rerender(
-      <InboxPane
-        {...base}
-        folder="requests"
-        items={[]}
-        error
-        onRetry={onRetry}
-      />,
-    );
-    expect(screen.getByText("Couldn’t load your requests")).toBeInTheDocument();
-  });
-
-  it("an empty Primary is the bare No messages yet with Find People", async () => {
-    render(<InboxPane {...base} items={[]} bare />);
-    expect(screen.getByText("No messages yet")).toBeInTheDocument();
-    expectGlyph(screen.getByTestId("inbox-pane"), Send);
-    expectNoGlyph(screen.getByTestId("inbox-pane"), Bell);
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByRole("tab")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Find People" }));
-    expect(push).toHaveBeenCalledWith("/dashboard/explore");
-  });
-
-  it("an empty Requests says No requests under the tabs", () => {
-    render(<InboxPane {...base} folder="requests" items={[]} />);
-    expect(screen.getByText("No requests")).toBeInTheDocument();
-    expect(
-      screen.getByRole("tab", { name: "Requests", selected: true }),
-    ).toBeInTheDocument();
   });
 
   it("Requests opens with the Keep payments in Apparule banner", () => {

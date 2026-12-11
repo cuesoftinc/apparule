@@ -46,6 +46,11 @@ describe("CaptureResults (§8.2b)", () => {
     );
   });
 
+  it("ends with the estimate disclaimer", () => {
+    renderResults();
+    expect(screen.getByTestId("accuracy-disclaimer")).toBeInTheDocument();
+  });
+
   it("omits the low flag when everything clears 0.7", () => {
     renderResults({ confidences: [0.92, 0.88] });
     const pill = screen.getByTestId("confidence-summary");

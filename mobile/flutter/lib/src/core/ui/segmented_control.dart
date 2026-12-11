@@ -72,10 +72,14 @@ class AppSegmentedControl<T> extends StatelessWidget {
     if (ios) {
       return Row(mainAxisSize: MainAxisSize.min, children: children);
     }
+    // The hairline is drawn over the bar, so it never narrows a 44 px segment.
     return Container(
       height: 44,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radii.full),
+      ),
+      foregroundDecoration: BoxDecoration(
         border: Border.all(color: colors.lineHairline),
         borderRadius: BorderRadius.circular(radii.full),
       ),

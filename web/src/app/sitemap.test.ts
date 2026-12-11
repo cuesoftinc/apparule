@@ -11,6 +11,7 @@ describe("sitemap.xml", () => {
       "https://apparule.cuesoft.io/docs/api",
       "https://apparule.cuesoft.io/support",
       "https://apparule.cuesoft.io/delete-account",
+      "https://apparule.cuesoft.io/privacy",
       "https://apparule.cuesoft.io/child-safety",
     ]);
   });
@@ -23,6 +24,7 @@ describe("sitemap.xml", () => {
       "https://apparule.com/docs/api",
       "https://apparule.com/support",
       "https://apparule.com/delete-account",
+      "https://apparule.com/privacy",
       "https://apparule.com/child-safety",
     ]);
     expect(urls.join()).not.toContain("cuesoft.io");
