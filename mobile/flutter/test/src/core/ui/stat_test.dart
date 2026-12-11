@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,9 +19,9 @@ void main() {
         final label = tester.widget<Text>(find.text('Height'));
         final value = tester.widget<Text>(find.text('5 ft 7 in'));
         expect(label.style!.color, colors.textSecondary);
-        expect(label.style!.fontSize, 12);
+        expect(label.style!.fontSize, AppTypeTokens.caption.fontSize);
         expect(value.style!.color, colors.textPrimary);
-        expect(value.style!.fontSize, 20);
+        expect(value.style!.fontSize, AppTypeTokens.measureFigure.fontSize);
         expect(value.style!.fontFamily, 'Space Grotesk');
         expect(
           tester.getTopLeft(find.text('Height')).dy,

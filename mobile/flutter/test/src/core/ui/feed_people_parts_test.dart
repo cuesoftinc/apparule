@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
@@ -61,6 +65,19 @@ Widget _post({
 );
 
 final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
+
+final double _captionLine =
+    AppTypeTokens.caption.fontSize! * AppTypeTokens.caption.height!;
+
+/// A Notification Row is 72 tall, and grows when its Name line, the gap and
+/// the sentence under it, with 8 above and below, need more.
+double _notificationRowHeight(double sentenceHeight) {
+  final name = AppTypeTokens.name.fontSize! * AppTypeTokens.name.height!;
+  return math.max(
+    72,
+    2 * AppSpaceTokens.s8 + name + AppSpaceTokens.s2 + sentenceHeight,
+  );
+}
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -339,13 +356,18 @@ void main() {
           expect(find.text('Obiageli Nnamdi'), findsOneWidget);
           expect(find.text('liked your look · 2h'), findsOneWidget);
           expect(find.text('LIVE'), findsOneWidget);
-          expect(tester.getSize(find.byType(NotificationRow)).height, 72);
+          expect(
+            tester.getSize(find.byType(NotificationRow)).height,
+            _notificationRowHeight(
+              tester.getSize(find.text('liked your look · 2h')).height,
+            ),
+          );
           await tester.tap(find.byType(NotificationRow));
           expect(taps, 1);
         });
 
         testWidgets('NotificationRow wraps its sentence to two lines in a '
-            'narrow pane, still 72 tall', (tester) async {
+            'narrow pane, the row grows with it', (tester) async {
           const sentence =
               'quoted your request #APR-1033 — ₦40,000 for the ivory '
               'mermaid gown · 6h';
@@ -364,9 +386,13 @@ void main() {
           final text = tester.widget<Text>(find.text(sentence));
           expect(text.maxLines, 2);
           expect(text.overflow, TextOverflow.ellipsis);
-          // Two 16 px Caption lines, the second ending in the ellipsis.
-          expect(tester.getSize(find.text(sentence)).height, 32);
-          expect(tester.getSize(find.byType(NotificationRow)).height, 72);
+          // Two Caption lines, the second ending in the ellipsis.
+          final sentenceHeight = tester.getSize(find.text(sentence)).height;
+          expect(sentenceHeight, 2 * _captionLine);
+          expect(
+            tester.getSize(find.byType(NotificationRow)).height,
+            _notificationRowHeight(sentenceHeight),
+          );
         });
 
         testWidgets('NotificationRow leads an event with its date block', (

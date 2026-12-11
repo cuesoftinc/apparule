@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -20,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
+import '../../helpers/state_message_height.dart';
 import 'adaptive_helpers.dart';
 import 'whole_screen.dart';
 
@@ -274,9 +277,19 @@ void main() {
           );
           expect(card.center.dx, closeTo(centre.dx, 1));
           expect(card.center.dy, closeTo(centre.dy, 2));
+          // The card hugs its title band (8 above and below a Heading
+          // line), 4 above the message and 4 under it.
+          final heading =
+              AppTypeTokens.heading.fontSize! * AppTypeTokens.heading.height!;
+          final state = states == 'viewers-empty'
+              ? stateMessageHeight(bodyLines: 2, action: false)
+              : stateMessageHeight(bodyLines: 1);
           expect(
             card.height,
-            closeTo(states == 'viewers-empty' ? 263 : 298, 4),
+            closeTo(
+              2 * AppSpaceTokens.s8 + heading + 2 * AppSpaceTokens.s4 + state,
+              1,
+            ),
           );
           if (states == 'viewers-error') {
             await tester.tap(find.text('Try Again'));

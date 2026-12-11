@@ -10,10 +10,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump_app.dart';
+import '../../../../helpers/state_message_height.dart';
 
 /// Where the story states draw against the Figma `Empty State` instance on
 /// the same frame (393 x 852 iOS, 412 x 915 Android): the instance top
-/// includes its own 32 dp padding.
+/// includes its own 32 dp padding. The state keeps the Figma instance's top,
+/// or its centre when the screen centres it ([centred]), and takes the height
+/// its type tokens give it.
+void _expectOnInstance(
+  WidgetTester tester, {
+  required double figmaTop,
+  required double figmaHeight,
+  required int bodyLines,
+  bool action = true,
+  bool centred = false,
+}) {
+  final rect = tester.getRect(find.byType(StateMessage));
+  expect(
+    rect.height,
+    closeTo(stateMessageHeight(bodyLines: bodyLines, action: action), 0.5),
+    reason: 'height',
+  );
+  if (centred) {
+    expect(
+      rect.center.dy,
+      closeTo(figmaTop + figmaHeight / 2, 2),
+      reason: 'centre',
+    );
+  } else {
+    expect(rect.top, closeTo(figmaTop, 2), reason: 'top');
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester,
   Widget screen, {
@@ -77,8 +105,12 @@ void main() {
           states: 'noaccess',
         );
         final rect = tester.getRect(find.byType(StateMessage));
-        expect(rect.top, closeTo(ios ? 276 : 308, 2), reason: 'top');
-        expect(rect.height, closeTo(251, 0.5), reason: 'height');
+        _expectOnInstance(
+          tester,
+          figmaTop: ios ? 276 : 308,
+          figmaHeight: 251,
+          bodyLines: 1,
+        );
         expect(rect.center.dx, closeTo(ios ? 196.5 : 206, 0.5));
       } finally {
         debugDefaultTargetPlatformOverride = null;
@@ -96,9 +128,12 @@ void main() {
           states: '',
           camera: CameraServiceFake(permissionDenied: true),
         );
-        final rect = tester.getRect(find.byType(StateMessage));
-        expect(rect.top, closeTo(ios ? 276 : 308, 2), reason: 'top');
-        expect(rect.height, closeTo(272, 0.5), reason: 'height');
+        _expectOnInstance(
+          tester,
+          figmaTop: ios ? 276 : 308,
+          figmaHeight: 272,
+          bodyLines: 2,
+        );
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -106,9 +141,7 @@ void main() {
 
     testWidgets(
       '$tag Story Creator Posting No Access sits on the Figma instance',
-      (
-        tester,
-      ) async {
+      (tester) async {
         try {
           await _pump(
             tester,
@@ -130,9 +163,12 @@ void main() {
             );
             await tester.pump(const Duration(milliseconds: 400));
           }
-          final rect = tester.getRect(find.byType(StateMessage));
-          expect(rect.top, closeTo(ios ? 260 : 296, 2), reason: 'top');
-          expect(rect.height, closeTo(272, 0.5), reason: 'height');
+          _expectOnInstance(
+            tester,
+            figmaTop: ios ? 260 : 296,
+            figmaHeight: 272,
+            bodyLines: 2,
+          );
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
@@ -152,9 +188,14 @@ void main() {
         );
         await tester.tap(find.bySemanticsLabel(RegExp('Seen by')).first);
         await tester.pumpAndSettle();
-        final rect = tester.getRect(find.byType(StateMessage));
-        expect(rect.top, closeTo(ios ? 486 : 549, 2), reason: 'top');
-        expect(rect.height, closeTo(216, 0.5), reason: 'height');
+        _expectOnInstance(
+          tester,
+          figmaTop: ios ? 486 : 549,
+          figmaHeight: 216,
+          bodyLines: 2,
+          action: false,
+          centred: true,
+        );
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
