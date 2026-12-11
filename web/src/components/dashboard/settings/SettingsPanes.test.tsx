@@ -330,6 +330,24 @@ describe("LocationPane", () => {
     );
   });
 
+  it("goes back to where it was sent from once the location is saved", async () => {
+    window.history.pushState(
+      {},
+      "",
+      "/dashboard/settings/location?next=/dashboard/designer/onboarding",
+    );
+    render(<LocationPane />);
+    await userEvent.clear(screen.getByLabelText("City"));
+    await userEvent.type(screen.getByLabelText("City"), "Abuja");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save Location" }),
+    );
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/designer/onboarding"),
+    );
+    window.history.pushState({}, "", "/");
+  });
+
   it("assumes no country: a city waits for one, then saves the pick", async () => {
     data = settingsData({
       account: { ...data.account!, profile_location: null },

@@ -48,7 +48,7 @@ describe("BecomeDesignerPane", () => {
     expect(submit).toBeEnabled();
   });
 
-  it("sends the application and shows Application sent", async () => {
+  it("sends the application and welcomes the new designer with next steps", async () => {
     enable.mockResolvedValue({ id: "des-1" });
     render(<BecomeDesignerPane />);
     await fillForm();
@@ -62,12 +62,13 @@ describe("BecomeDesignerPane", () => {
       "Atelier Zainab",
       "Abuja, Nigeria · @atelierzainab",
     );
-    expect(await screen.findByText("Application sent")).toBeInTheDocument();
+    expect(await screen.findByText("Welcome, designer")).toBeInTheDocument();
     expect(refreshAccount).toHaveBeenCalled();
     await userEvent.click(
-      screen.getByRole("button", { name: "Back to Settings" }),
+      screen.getByRole("button", { name: "Add Payout Account" }),
     );
-    expect(push).toHaveBeenCalledWith("/dashboard/settings");
+    expect(push).toHaveBeenCalledWith("/dashboard/settings/payout");
+    expect(screen.getByRole("button", { name: "Post a Look" })).toBeEnabled();
   });
 
   it("shows the error with the form kept and Try Again", async () => {
@@ -86,7 +87,7 @@ describe("BecomeDesignerPane", () => {
     expect(screen.getByLabelText("Brand Name")).toHaveValue("Atelier Zainab");
     enable.mockResolvedValueOnce({ id: "des-1" });
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByText("Application sent")).toBeInTheDocument();
+    expect(await screen.findByText("Welcome, designer")).toBeInTheDocument();
   });
 
   it("tells an existing designer the profile is active", () => {
@@ -98,7 +99,7 @@ describe("BecomeDesignerPane", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Designer profile active")).toBeInTheDocument();
-    expect(screen.queryByText("Application sent")).toBeNull();
+    expect(screen.queryByText("Welcome, designer")).toBeNull();
   });
 
   it("asks no payout account of a designer the API never pays", () => {
@@ -116,7 +117,7 @@ describe("BecomeDesignerPane", () => {
         "Payouts aren't available on this account, so its looks don't take requests.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Application sent")).toBeNull();
+    expect(screen.queryByText("Welcome, designer")).toBeNull();
     expect(screen.queryByText(/payout account/)).toBeNull();
   });
 });

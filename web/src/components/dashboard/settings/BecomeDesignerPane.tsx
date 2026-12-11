@@ -22,10 +22,17 @@ function Sent({
   title,
   line,
   onBack,
+  actions,
 }: {
   title: string;
   line: string;
   onBack: () => void;
+  /** Next steps shown in place of Back to Settings. */
+  actions?: {
+    label: string;
+    onClick: () => void;
+    kind: "primary" | "secondary";
+  }[];
 }) {
   const t = useT();
   return (
@@ -40,10 +47,22 @@ function Sent({
         {title}
       </p>
       <p className="max-w-64 text-body text-text-2">{line}</p>
-      <div className="pt-2">
-        <Button kind="secondary" onClick={onBack}>
-          {t("Back to Settings")}
-        </Button>
+      <div className="flex flex-col gap-2 pt-2">
+        {actions ? (
+          actions.map((action) => (
+            <Button
+              key={action.label}
+              kind={action.kind}
+              onClick={action.onClick}
+            >
+              {action.label}
+            </Button>
+          ))
+        ) : (
+          <Button kind="secondary" onClick={onBack}>
+            {t("Back to Settings")}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -72,9 +91,23 @@ export function BecomeDesignerPane() {
       <PaneHeader title={t("Become a Designer")} onBack={back} hideBackOnWide />
       {application.phase === "submitted" ? (
         <Sent
-          title={t("Application sent")}
-          line={t("We will email you in 2 business days with a decision.")}
+          title={t("Welcome, designer")}
+          line={t(
+            "Your designer profile is active. Add a payout account to accept requests, then post your first look.",
+          )}
           onBack={back}
+          actions={[
+            {
+              label: t("Add Payout Account"),
+              onClick: () => router.push("/dashboard/settings/payout"),
+              kind: "primary",
+            },
+            {
+              label: t("Post a Look"),
+              onClick: () => router.push("/dashboard/create"),
+              kind: "secondary",
+            },
+          ]}
         />
       ) : alreadyDesigner ? (
         <Sent
@@ -104,7 +137,7 @@ export function BecomeDesignerPane() {
         >
           <p className="text-body-lg text-text-2">
             {t(
-              "Tell us about your brand. We review applications in 2 business days.",
+              "Tell us about your brand. Your designer profile is active as soon as you submit.",
             )}
           </p>
           {application.phase === "error" ? (

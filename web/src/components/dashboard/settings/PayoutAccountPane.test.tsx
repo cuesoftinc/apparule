@@ -227,7 +227,9 @@ describe("PayoutAccountPane", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Edit Location" }),
     );
-    expect(push).toHaveBeenCalledWith("/dashboard/settings/location");
+    expect(push).toHaveBeenCalledWith(
+      "/dashboard/settings/location?next=/dashboard/designer/onboarding",
+    );
   });
 
   it("says payouts don't reach a country yet instead of a form that can't submit", async () => {

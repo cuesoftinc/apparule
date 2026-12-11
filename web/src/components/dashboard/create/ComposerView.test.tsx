@@ -17,8 +17,19 @@ type Account = {
   };
   profile_location?: { city: string; state: string; country: string } | null;
 };
-let auth: { account: Account | null; status: string };
-vi.mock("@/auth/AuthContext", () => ({ useAuth: () => auth }));
+const replaceAccount = vi.fn();
+let auth: {
+  account: Account | null;
+  status: string;
+  replaceAccount?: typeof replaceAccount;
+};
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({ replaceAccount, ...auth }),
+}));
+const updateMe = vi.fn();
+vi.mock("@/models/repositories/account-repo", () => ({
+  accountRepo: { updateMe: (...a: unknown[]) => updateMe(...a) },
+}));
 
 const showToast = vi.fn();
 vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
@@ -66,6 +77,8 @@ beforeEach(() => {
   uploadMedia.mockReset();
   tagSuggestions.mockReset();
   create.mockReset();
+  updateMe.mockReset();
+  replaceAccount.mockReset();
   window.localStorage.clear();
   vi.stubGlobal(
     "URL",
@@ -148,13 +161,24 @@ describe("ComposerView", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("Publish needs a photo, a caption and a turnaround", async () => {
+  it("Publish enables with a photo and a caption, and says in words what is missing", async () => {
     render(<ComposerView />);
+    const blockers = screen.getByTestId("publish-blockers");
+    expect(blockers).toHaveTextContent("Add at least one photo.");
+    expect(blockers).toHaveTextContent("Write a caption.");
+    expect(screen.getByTestId("composer-publish")).toHaveAttribute(
+      "aria-describedby",
+      "publish-blockers",
+    );
     await userEvent.upload(screen.getByTestId("media-input"), jpeg());
     await userEvent.type(screen.getByLabelText("Caption"), "Gown");
-    expect(screen.getByTestId("composer-publish")).toBeDisabled();
-    await userEvent.type(screen.getByLabelText("Turnaround"), "14");
     expect(screen.getByTestId("composer-publish")).toBeEnabled();
+    expect(screen.queryByTestId("publish-blockers")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Turnaround"), "0");
+    expect(screen.getByTestId("composer-publish")).toBeDisabled();
+    expect(screen.getByTestId("publish-blockers")).toHaveTextContent(
+      "Turnaround must be 1 to 365 days.",
+    );
   });
 
   it("prices a look in the designer's own currency", async () => {
@@ -165,17 +189,22 @@ describe("ComposerView", () => {
     expect(screen.queryByText("₦")).toBeNull();
   });
 
-  it("with no country, the price waits for one and says where to add it", async () => {
+  it("with no country, the designer picks one right there and the price opens", async () => {
     auth = { account: designer(true, null), status: "ready" };
+    updateMe.mockResolvedValue(designer(true, "NG"));
     render(<ComposerView />);
     expect(
       await screen.findByTestId("price-needs-country"),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Base Price")).toBeDisabled();
-    expect(
-      screen.getByRole("link", { name: "Profile Location" }),
-    ).toHaveAttribute("href", "/dashboard/settings/location");
-    expect(screen.queryByText("₦")).toBeNull();
+    await userEvent.click(screen.getByRole("combobox", { name: "Country" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Ghana" }));
+    await waitFor(() =>
+      expect(updateMe).toHaveBeenCalledWith({
+        profile_location: { city: "", state: "", country: "GH" },
+      }),
+    );
+    expect(replaceAccount).toHaveBeenCalledTimes(1);
   });
 
   it("Quote on Request disables the price", async () => {
@@ -233,7 +262,11 @@ describe("ComposerView", () => {
     await userEvent.upload(screen.getByTestId("media-input"), jpeg());
     expect(await screen.findByTestId("tags-loading")).toBeInTheDocument();
     await waitFor(() =>
-      expect(tagSuggestions).toHaveBeenCalledWith(["m1"], ""),
+      expect(tagSuggestions).toHaveBeenCalledWith(
+        ["m1"],
+        "",
+        expect.any(AbortSignal),
+      ),
     );
     answer({
       audience: "men",
@@ -270,6 +303,18 @@ describe("ComposerView", () => {
     expect(create.mock.calls[0]![0].style_tags).toEqual(["women", "agbada"]);
     // The picture went up once, for the suggestion; Publish reused it.
     expect(uploadMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it("a tag picked while the suggestion loads stays on screen", async () => {
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/api/mock/v1/media/m1" });
+    tagSuggestions.mockReturnValue(new Promise(() => undefined));
+    render(<ComposerView />);
+    await userEvent.upload(screen.getByTestId("media-input"), jpeg());
+    await screen.findByTestId("tags-loading");
+    await userEvent.click(screen.getByRole("button", { name: "Dress" }));
+    const chosen = screen.getByTestId("chosen-tags");
+    expect(within(chosen).getByText("Dress")).toBeInTheDocument();
+    expect(within(chosen).getByTestId("tags-loading")).toBeInTheDocument();
   });
 
   it("a suggestion that fails shows no error, keeps the pickers and still publishes", async () => {

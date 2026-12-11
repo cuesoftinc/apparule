@@ -26,7 +26,7 @@ import {
   type PostAudience,
   type TagVocabulary,
 } from "@/lib/post-tags";
-import { tNow } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 /**
  * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
@@ -70,6 +70,13 @@ export interface ComposerDetails {
 }
 
 export type PublishPhase = "idle" | "uploading" | "refused" | "failed";
+
+/** What the API posts when no turnaround is sent (`turnaround_days`, 1 to 365). */
+export const DEFAULT_TURNAROUND_DAYS = 14;
+const MAX_TURNAROUND_DAYS = 365;
+
+/** The longest the tag suggestion is waited for once the pictures are up. */
+const SUGGEST_TIMEOUT_MS = 20_000;
 
 export const MAX_PHOTOS = 10;
 export const MAX_BYTES = 10 * 1024 * 1024;
@@ -303,10 +310,18 @@ export function useComposer({
       const ids = sent.flatMap((r) => (r ? [r.id] : []));
       let answer: TagSuggestion | null = null;
       if (ids.length > 0) {
+        const stop = new AbortController();
+        const timer = setTimeout(() => stop.abort(), SUGGEST_TIMEOUT_MS);
         try {
-          answer = await postsRepo.tagSuggestions(ids, captionRef.current);
+          answer = await postsRepo.tagSuggestions(
+            ids,
+            captionRef.current,
+            stop.signal,
+          );
         } catch {
           answer = null;
+        } finally {
+          clearTimeout(timer);
         }
       }
       if (cancelled) return;
@@ -345,13 +360,22 @@ export function useComposer({
   }, [suggestKey, uploadEarly]);
   const suggesting = suggestKey !== "" && vocabulary?.key !== suggestKey;
 
-  const turnaroundDays = Math.floor(Number(details.turnaround));
-  const canPublish =
-    photos.length > 0 &&
-    details.caption.trim().length > 0 &&
-    Number.isFinite(turnaroundDays) &&
-    turnaroundDays > 0 &&
-    phase !== "uploading";
+  // A blank turnaround posts the API's own default.
+  const turnaroundDays =
+    details.turnaround.trim() === ""
+      ? DEFAULT_TURNAROUND_DAYS
+      : Math.floor(Number(details.turnaround));
+  // Everything that keeps Publish off, in the words the page shows.
+  const blockers = [
+    ...(photos.length === 0 ? [N_("Add at least one photo.")] : []),
+    ...(details.caption.trim().length === 0 ? [N_("Write a caption.")] : []),
+    ...(Number.isFinite(turnaroundDays) &&
+    turnaroundDays >= 1 &&
+    turnaroundDays <= MAX_TURNAROUND_DAYS
+      ? []
+      : [N_("Turnaround must be 1 to 365 days.")]),
+  ];
+  const canPublish = blockers.length === 0 && phase !== "uploading";
 
   const saveDraft = useCallback(() => {
     try {
@@ -575,6 +599,7 @@ export function useComposer({
     movePhoto,
     dropError,
     canPublish,
+    blockers,
     phase,
     safetyStarting,
     fraction,
