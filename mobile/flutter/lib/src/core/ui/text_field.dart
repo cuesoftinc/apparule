@@ -233,11 +233,11 @@ class _AppTextFieldState extends State<AppTextField> {
                 widget.label!,
                 style: typography.label.copyWith(color: colors.textPrimary),
               ),
-              const SizedBox(height: AppSpaceTokens.s6),
+              const SizedBox(height: AppSpaceTokens.s8),
             ],
             field,
             if (helper != null) ...<Widget>[
-              const SizedBox(height: AppSpaceTokens.s6),
+              const SizedBox(height: AppSpaceTokens.s8),
               Text(
                 helper,
                 style: typography.caption.copyWith(

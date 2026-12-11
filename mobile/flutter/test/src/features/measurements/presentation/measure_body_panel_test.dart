@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/ui/body_viewer.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
@@ -22,6 +25,8 @@ const TryOnPolling _fast = TryOnPolling(
   every: Duration(milliseconds: 10),
   renderTimeout: Duration(milliseconds: 100),
 );
+
+const TryOnRender _making = TryOnRender.rendering();
 
 /// A portrait request that waits for the test to answer.
 class _SlowPortrait extends PortraitRepositoryFake {
@@ -103,6 +108,33 @@ void main() {
     );
   });
 
+  testWidgets('the note and Delete sit on the 20 margin, 12 under the '
+      'toggle and the card, and Delete is a 44 target', (tester) async {
+    await _boot(tester, PortraitRepositoryFake());
+    final note = find.text(
+      'Realistic preview. The picture is generated, so judge the fit in 3D.',
+    );
+    expect(
+      tester.getTopLeft(note).dx,
+      greaterThanOrEqualTo(AppLayoutTokens.pageMargin),
+    );
+    expect(
+      tester.getTopRight(note).dx,
+      lessThanOrEqualTo(400 - AppLayoutTokens.pageMargin),
+    );
+    final stage = tester.getRect(find.byType(TryOnPhotoStage));
+    final tabs = tester.getRect(find.text('Photo'));
+    expect(stage.top - tabs.bottom, greaterThanOrEqualTo(12));
+    expect(tester.getTopLeft(note).dy - stage.bottom, greaterThanOrEqualTo(12));
+    final delete = tester.getRect(
+      find.ancestor(
+        of: find.text('Delete This Picture'),
+        matching: find.byType(Button),
+      ),
+    );
+    expect(delete.height, greaterThanOrEqualTo(44));
+  });
+
   testWidgets('3D is one tap away, the portrait comes back', (tester) async {
     await _boot(tester, PortraitRepositoryFake());
     await tester.tap(find.text('3D'));
@@ -114,6 +146,36 @@ void main() {
     await _settle(tester);
     expect(find.byType(TryOnPhotoStage), findsOneWidget);
     expect(find.byType(Body3D), findsNothing);
+  });
+
+  group('the portrait is drawn in the 3D stage rectangle', () {
+    testWidgets('bones, Rendering… and the picture are one box, as high as '
+        'the 3D stage', (tester) async {
+      final repo = PortraitRepositoryFake()
+        ..renders.addAll(<Object>[_making, _making, _making, _making]);
+      await _boot(tester, repo, settle: false);
+      await tester.pump(const Duration(milliseconds: 5));
+      final bones = tester.getRect(find.byType(TryOnPhotoFrame));
+      expect(find.text('Rendering…'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 15));
+      expect(find.text('Rendering…'), findsOneWidget);
+      expect(
+        find.text('Making your picture, about 20 seconds'),
+        findsOneWidget,
+      );
+      expect(tester.getRect(find.byType(TryOnPhotoFrame)), bones);
+      await _settle(tester, frames: 12);
+      expect(find.text('Rendering…'), findsNothing);
+      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
+      expect(picture, bones);
+      expect(picture.height, greaterThan(300));
+
+      await tester.tap(find.text('3D'));
+      await _settle(tester);
+      final stage = tester.getRect(find.byType(BodyViewer3D));
+      expect(stage.size, picture.size);
+      expect(stage.left, picture.left);
+    });
   });
 
   group('consent', () {
@@ -254,5 +316,18 @@ void main() {
       expect(find.byType(Body3D), findsOneWidget);
       expect(find.byType(TryOnPhotoStage), findsNothing);
     });
+  });
+
+  testWidgets('on an iPad window the portrait fills the stage box too', (
+    tester,
+  ) async {
+    await _boot(
+      tester,
+      PortraitRepositoryFake(),
+      size: const Size(834, 1194),
+    );
+    expect(tester.takeException(), isNull);
+    final picture = tester.getRect(find.byType(TryOnPhotoFrame));
+    expect(picture.height, closeTo(measureBodyHeight(picture.width), 0.01));
   });
 }

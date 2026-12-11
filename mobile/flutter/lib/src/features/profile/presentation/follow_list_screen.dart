@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -125,7 +126,10 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                   _ => ListView(
                     padding: appScrollPadding(
                       context,
-                      const EdgeInsets.all(AppSpaceTokens.s16),
+                      const EdgeInsets.symmetric(
+                        horizontal: AppLayoutTokens.pageMargin,
+                        vertical: AppSpaceTokens.s8,
+                      ),
                     ),
                     children: const <Widget>[
                       _RowSkeleton(),
@@ -262,7 +266,7 @@ class _RowSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+      padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
       child: Row(
         spacing: AppSpaceTokens.s12,
         children: <Widget>[

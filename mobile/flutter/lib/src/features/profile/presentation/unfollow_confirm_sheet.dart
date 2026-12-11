@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -45,14 +46,14 @@ class _UnfollowConfirm extends StatelessWidget {
           textAlign: TextAlign.center,
           style: typography.body.copyWith(color: colors.textSecondary),
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         Button(
           label: l10n.unfollowConfirm(username),
           kind: ButtonKind.destructive,
           expand: true,
           onPressed: () => Navigator.of(context).pop(true),
         ),
-        const SizedBox(height: AppSpaceTokens.s8),
+        const SizedBox(height: AppLayoutTokens.itemGap),
         Button(
           label: l10n.unfollowCancel,
           kind: ButtonKind.secondary,

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -65,16 +66,16 @@ class ConversationRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(context.appRadii.md),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 72),
+          constraints: const BoxConstraints(minHeight: 80),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s16,
-              vertical: AppSpaceTokens.s8,
+              horizontal: AppLayoutTokens.pageMargin,
+              vertical: AppSpaceTokens.s12,
             ),
             child: Row(
               children: <Widget>[
                 _lead(context),
-                const SizedBox(width: AppSpaceTokens.s12),
+                const SizedBox(width: AppSpaceTokens.s16),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -127,7 +128,10 @@ class ConversationRow extends StatelessWidget {
                           Text(
                             time,
                             style: type.caption.copyWith(
-                              color: colors.textSecondary,
+                              color: unread
+                                  ? colors.textPrimary
+                                  : colors.textSecondary,
+                              fontWeight: unread ? FontWeight.w600 : null,
                             ),
                           ),
                         ],
@@ -135,17 +139,19 @@ class ConversationRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (unread) ...<Widget>[
-                  const SizedBox(width: AppSpaceTokens.s8),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: colors.accentDefault,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
+                // The dot's slot is always there, so every time lines up.
+                const SizedBox(width: AppSpaceTokens.s8),
+                SizedBox.square(
+                  dimension: 8,
+                  child: unread
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.accentDefault,
+                            shape: BoxShape.circle,
+                          ),
+                        )
+                      : null,
+                ),
               ],
             ),
           ),

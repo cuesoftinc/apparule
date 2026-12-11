@@ -30,7 +30,7 @@ void main() {
             tester.widget<Text>(find.text('36.5 in')).style!.color,
             colors.textSecondary,
           );
-          expect(tester.getSize(find.byType(AppMeasurementRow)).height, 48);
+          expect(tester.getSize(find.byType(AppMeasurementRow)).height, 60);
           expect(find.byIcon(AppIcons.chevronRight), findsOneWidget);
           await tester.tap(find.byIcon(AppIcons.chevronRight));
           expect(opened, 1);

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
@@ -70,17 +71,17 @@ class NotificationRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(context.appRadii.xs),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 72),
+          constraints: const BoxConstraints(minHeight: 80),
           child: Stack(
             alignment: AlignmentDirectional.centerStart,
             children: <Widget>[
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
-                  vertical: AppSpaceTokens.s8,
+                  horizontal: AppLayoutTokens.pageMargin,
+                  vertical: AppSpaceTokens.s12,
                 ),
                 child: Row(
-                  spacing: AppSpaceTokens.s12,
+                  spacing: AppSpaceTokens.s16,
                   children: <Widget>[
                     if (date case final date?)
                       DateBlock(month: date.month, day: date.day)
@@ -101,7 +102,7 @@ class NotificationRow extends StatelessWidget {
                               color: colors.textPrimary,
                             ),
                           ),
-                          // Two lines fill the 72 px row; a narrow list
+                          // Two lines fill the 80 px row; a narrow list
                           // pane wraps the sentence before it cuts it.
                           Text(
                             detail,

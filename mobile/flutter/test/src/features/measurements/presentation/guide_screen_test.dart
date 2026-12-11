@@ -1,4 +1,7 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
+import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
@@ -8,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/notched.dart';
 
 /// The C6 guide (M-8/M-10 canvas-first rebuild): five GuidePage steps —
 /// intro · get ready · phone setup · front pose · side pose — through
@@ -36,6 +40,55 @@ void main() {
 
   GuideStep stepOf(WidgetTester tester) =>
       tester.widget<GuidePage>(find.byType(GuidePage)).step;
+
+  for (final size in const <Size>[Size(744, 1133), Size(1366, 1024)]) {
+    testWidgets('an iPad at $size keeps the title, copy and Next on screen', (
+      tester,
+    ) async {
+      await bootToGuide(tester, size: size);
+      expect(find.byType(GuidePage), findsNothing);
+      expect(find.text('Guide A-Z'), findsOneWidget);
+      final illustration = tester.getRect(find.byType(GuideIllustration).first);
+      expect(
+        illustration.width,
+        lessThanOrEqualTo(GuideIllustration.maxWidth + 0.5),
+      );
+      for (final text in <String>['Guide A-Z', 'Next']) {
+        final rect = tester.getRect(find.text(text));
+        expect(rect.bottom, lessThanOrEqualTo(size.height), reason: text);
+      }
+      expect(tester.getRect(find.text('Next')).width, lessThan(420));
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Get Ready'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Next floats in the shared action bar under the page dots, and '
+      'the illustration card keeps the 20 margin', (tester) async {
+    await bootToGuide(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(FloatingActionBar),
+        matching: find.text('Next'),
+      ),
+      findsOneWidget,
+    );
+    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final dots = tester.getRect(find.byType(AppPageDots));
+    expect(dots.bottom, lessThanOrEqualTo(bar.top));
+    expect(bar.bottom, lessThan(844));
+    final card = tester.getRect(find.byType(GuideIllustration).first);
+    expect(card.left - AppLayoutTokens.pageMargin, closeTo(1, 1.5));
+    expect(844 - bar.bottom, greaterThanOrEqualTo(AppLayoutTokens.barBottom));
+    expect(tester.getSize(find.text('Next')).height, greaterThan(0));
+    expect(
+      tester.getSize(find.byType(FloatingActionBar)).height,
+      greaterThanOrEqualTo(AppLayoutTokens.touchTarget),
+    );
+  });
 
   testWidgets('pages through the five canvas steps (M-10: side pose is '
       'step 5)', (tester) async {
@@ -143,5 +196,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(CaptureScreen), findsOneWidget);
+  });
+
+  testWidgets('keeps content clear of notch and status-bar top insets', (
+    tester,
+  ) async {
+    applyNotchedView(tester);
+    await bootToGuide(tester);
+    await expectContentClearOfTopInsets(tester);
   });
 }

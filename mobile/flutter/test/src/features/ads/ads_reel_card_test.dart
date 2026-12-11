@@ -60,8 +60,9 @@ void main() {
     expect(find.text('Sponsored'), findsWidgets);
     expect(find.text('Shop the Look'), findsOneWidget);
     expect(ads.events, <String>['serve-reel:impression']);
-    // The floating tab bar covers the foot of the first card until it scrolls.
-    await tester.dragFrom(const Offset(196, 400), const Offset(0, -250));
+    // The Reel is taller than the room above the floating bar: scroll its
+    // button clear of the bar before the tap.
+    await tester.drag(find.text('Sponsored').first, const Offset(0, -300));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Shop the Look'));
     await tester.pump();

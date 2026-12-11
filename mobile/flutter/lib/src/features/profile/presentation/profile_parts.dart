@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/share_links.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -23,7 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// The loading drawing of a profile: the loaded layout's geometry (72 px
+/// The loading drawing of a profile: the loaded layout's geometry (86 px
 /// avatar and three stats, name, bio and two 44 px buttons, the 48 px tab
 /// strip, then the tile grid).
 class ProfileHeaderSkeleton extends StatelessWidget {
@@ -53,13 +54,13 @@ class YouShortcutsSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Padding(
     padding: EdgeInsets.fromLTRB(
-      AppSpaceTokens.s16,
+      AppLayoutTokens.pageMargin,
       0,
-      AppSpaceTokens.s16,
-      AppSpaceTokens.s12,
+      AppLayoutTokens.pageMargin,
+      AppLayoutTokens.itemGap,
     ),
     child: Row(
-      spacing: AppSpaceTokens.s8,
+      spacing: AppLayoutTokens.itemGap,
       children: <Widget>[
         Skeleton.block(width: 76, height: 32, radius: 16),
         Skeleton.block(width: 76, height: 32, radius: 16),
@@ -106,13 +107,13 @@ class YouShortcuts extends StatelessWidget {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         0,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s12,
+        AppLayoutTokens.pageMargin,
+        AppLayoutTokens.itemGap,
       ),
       child: Row(
-        spacing: AppSpaceTokens.s8,
+        spacing: AppLayoutTokens.itemGap,
         children: <Widget>[
           for (final (label, onTap) in pills)
             AppChip(label: label, onPressed: onTap),
@@ -154,17 +155,17 @@ class ProfileHeaderBlockSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s8,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s12,
+        AppLayoutTokens.pageMargin,
+        AppLayoutTokens.itemGap,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Skeleton.block(width: 72, height: 72, round: true),
+              Skeleton.block(width: 86, height: 86, round: true),
               SizedBox(width: AppSpaceTokens.s20),
               Expanded(
                 child: Row(
@@ -178,15 +179,15 @@ class ProfileHeaderBlockSkeleton extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: AppSpaceTokens.s12),
+          SizedBox(height: AppLayoutTokens.itemGap),
           Skeleton.block(width: 140, height: 16),
           SizedBox(height: AppSpaceTokens.s8),
           Skeleton.block(width: 260, height: 14),
-          SizedBox(height: AppSpaceTokens.s12),
+          SizedBox(height: AppLayoutTokens.blockGap),
           Row(
             children: <Widget>[
               Expanded(child: Skeleton.block(width: 0, height: 44)),
-              SizedBox(width: AppSpaceTokens.s8),
+              SizedBox(width: AppLayoutTokens.itemGap),
               Expanded(child: Skeleton.block(width: 0, height: 44)),
             ],
           ),

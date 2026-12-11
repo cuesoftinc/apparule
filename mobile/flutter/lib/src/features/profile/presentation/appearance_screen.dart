@@ -99,7 +99,7 @@ class _AppearanceBody extends ConsumerWidget {
           .setMeasurementTemplate(value),
     );
 
-    final groups = <List<Widget>>[
+    List<List<Widget>> groupsFor({required bool stacked}) => <List<Widget>>[
       <Widget>[
         AppSectionHead(l10n.appearanceThemeSection),
         for (final (mode, label) in <(ThemeMode, String)>[
@@ -114,7 +114,7 @@ class _AppearanceBody extends ConsumerWidget {
           ),
       ],
       <Widget>[
-        AppSectionHead(l10n.appearanceLanguageSection),
+        AppSectionHead(l10n.appearanceLanguageSection, spaced: stacked),
         AppFlatRow.choice(
           title: l10n.settingsLanguageDevice,
           selected: language == null,
@@ -128,7 +128,7 @@ class _AppearanceBody extends ConsumerWidget {
           ),
       ],
       <Widget>[
-        AppSectionHead(l10n.settingsMeasurementSet),
+        AppSectionHead(l10n.settingsMeasurementSet, spaced: stacked),
         for (final (value, label) in <(MeasurementTemplate, String)>[
           (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
           (MeasurementTemplate.men, l10n.manualTemplateMenShort),
@@ -149,19 +149,30 @@ class _AppearanceBody extends ConsumerWidget {
           // An iPad window (C84): the three choices side by side as far as
           // they fit, each tick beside its label.
           ? <Widget>[
-              YouColumns(
-                minColumn: 260,
-                gap: 0,
-                children: <Widget>[
-                  for (final group in groups)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: group,
-                    ),
-                ],
+              LayoutBuilder(
+                builder: (context, box) {
+                  const minColumn = 260.0;
+                  final stacked =
+                      YouMetrics.columnsFor(
+                        box.maxWidth,
+                        min: YouMetrics.scaledMin(context, minColumn),
+                      ) ==
+                      1;
+                  return YouColumns(
+                    minColumn: minColumn,
+                    gap: 0,
+                    children: <Widget>[
+                      for (final group in groupsFor(stacked: stacked))
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: group,
+                        ),
+                    ],
+                  );
+                },
               ),
             ]
-          : <Widget>[for (final group in groups) ...group],
+          : <Widget>[for (final group in groupsFor(stacked: true)) ...group],
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,10 +42,10 @@ class MenuItem extends StatelessWidget {
       radius: BorderRadius.circular(context.appRadii.md),
       semanticLabel: detail == null ? label : '$label, $detail',
       builder: (context, state) => ConstrainedBox(
-        constraints: BoxConstraints(minHeight: dense ? 48 : 52),
+        constraints: BoxConstraints(minHeight: dense ? 48 : 56),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
+            horizontal: AppLayoutTokens.pageMargin,
             vertical: dense ? AppSpaceTokens.s4 : AppSpaceTokens.s8,
           ),
           child: Row(

@@ -99,10 +99,10 @@ class CommentRow extends StatelessWidget {
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
           reply
-              ? AppLayoutTokens.pageMargin + 44 + AppSpaceTokens.s12
+              ? AppLayoutTokens.pageMargin + 44 + AppLayoutTokens.itemGap
               : AppLayoutTokens.pageMargin,
           AppSpaceTokens.s8,
-          AppSpaceTokens.s8,
+          AppSpaceTokens.s10,
           AppSpaceTokens.s8,
         ),
         child: Row(
@@ -116,7 +116,7 @@ class CommentRow extends StatelessWidget {
               onPressed: onAuthor,
               semanticLabel: profileLabel ?? context.l10n.feedViewProfile(name),
             ),
-            const SizedBox(width: AppSpaceTokens.s12),
+            const SizedBox(width: AppLayoutTokens.itemGap),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: AppSpaceTokens.s10),

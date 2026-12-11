@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
@@ -69,7 +70,9 @@ class TrackingTimeline extends StatelessWidget {
             const SizedBox(width: AppSpaceTokens.s12),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s20),
+                padding: EdgeInsets.only(
+                  bottom: last ? 0 : AppLayoutTokens.blockGap,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -396,7 +399,7 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
         else if (shipping != null)
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s8,
+            spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
               for (final rate in shipping.rates)
                 AppChoiceRow(
@@ -526,9 +529,9 @@ class _ShippingSkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         AppBone(height: 56),
-        SizedBox(height: AppSpaceTokens.s8),
+        SizedBox(height: AppLayoutTokens.itemGap),
         AppBone(height: 56),
-        SizedBox(height: AppSpaceTokens.s8),
+        SizedBox(height: AppLayoutTokens.itemGap),
         AppBone(height: 14, width: 240),
       ],
     );
@@ -564,9 +567,10 @@ class ShippingDetails extends StatelessWidget {
         AppSectionLabel(l10n.shippingDetailsHeading),
         const SizedBox(height: AppSpaceTokens.s12),
         AppSurface(
+          padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s8,
+            spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
               if (parcel != null)
                 Text(

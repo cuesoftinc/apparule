@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -182,9 +183,9 @@ class _SettingsBody extends ConsumerWidget {
         if (profile.deletionPending)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
             ),
             child: AppBanner(
@@ -228,7 +229,7 @@ class _SettingsBody extends ConsumerWidget {
             const NotificationSettingsRoute(),
           ),
         ),
-        AppSectionHead(l10n.settingsAppSection),
+        AppSectionHead(l10n.settingsAppSection, spaced: true),
         AppFlatRow(
           icon: AppIcons.eye,
           title: l10n.settingsAppearanceRow,
@@ -270,7 +271,7 @@ class _SettingsBody extends ConsumerWidget {
           open: shown == SettingsPage.help,
           onPressed: () => open(SettingsPage.help, const HelpSupportRoute()),
         ),
-        AppSectionHead(l10n.settingsCreatorSection),
+        AppSectionHead(l10n.settingsCreatorSection, spaced: true),
         if (!designer)
           AppFlatRow(
             icon: AppIcons.sparkles,

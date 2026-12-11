@@ -1,12 +1,12 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
-
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chat_thread_view.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
@@ -253,8 +253,8 @@ class _Overlay extends StatelessWidget {
           ),
           if (chatActions)
             Positioned(
-              left: AppSpaceTokens.s16,
-              right: AppSpaceTokens.s16,
+              left: AppLayoutTokens.pageMargin,
+              right: AppLayoutTokens.pageMargin,
               top: top + 114,
               child: QuickReactions(
                 reactions: messageReactions,
@@ -450,46 +450,36 @@ class _ActionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = BorderRadius.circular(context.appRadii.xl);
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.bgSurface.withValues(alpha: 0.94),
-            borderRadius: radius,
-            border: Border.all(color: colors.lineHairline),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SizedBox(
-                height: 39,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    top: AppSpaceTokens.s8,
-                    start: AppSpaceTokens.s16,
-                    end: AppSpaceTokens.s16,
-                  ),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: context.appType.heading.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
+    return FloatingGlass(
+      radius: BorderRadius.circular(context.appRadii.xl),
+      shadow: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            height: 39,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                top: AppSpaceTokens.s8,
+                start: AppLayoutTokens.pageMargin,
+                end: AppLayoutTokens.pageMargin,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: context.appType.heading.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
-              ...children,
-            ],
+            ),
           ),
-        ),
+          ...children,
+        ],
       ),
     );
   }
@@ -564,60 +554,46 @@ class _ActionsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = BorderRadius.vertical(
-      top: Radius.circular(context.appRadii.xl),
-    );
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.bgSurface.withValues(alpha: 0.94),
-            border: Border(top: BorderSide(color: colors.lineHairline)),
-            borderRadius: radius,
+    return FloatingGlass(
+      radius: BorderRadius.vertical(top: Radius.circular(context.appRadii.xl)),
+      shadow: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            height: 28,
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: colors.lineStrong,
+                  borderRadius: BorderRadius.circular(context.appRadii.full),
+                ),
+              ),
+            ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SizedBox(
-                height: 28,
-                child: Center(
-                  child: Container(
-                    width: 36,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: colors.lineStrong,
-                      borderRadius: BorderRadius.circular(
-                        context.appRadii.full,
-                      ),
-                    ),
-                  ),
-                ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
+              vertical: AppSpaceTokens.s8,
+            ),
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: context.appType.heading.copyWith(
+                color: colors.textPrimary,
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
-                  vertical: AppSpaceTokens.s8,
-                ),
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: context.appType.heading.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-              ...children,
-              SizedBox(
-                height: math.max(
-                  AppSpaceTokens.s24,
-                  MediaQuery.paddingOf(context).bottom,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          ...children,
+          SizedBox(
+            height: math.max(
+              AppSpaceTokens.s24,
+              MediaQuery.paddingOf(context).bottom,
+            ),
+          ),
+        ],
       ),
     );
   }

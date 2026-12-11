@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/ui/fit_readout.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
+import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
 import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +19,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_fit_screen.dart';
+
+class _PendingLook extends TryOnRepositoryFake {
+  final Completer<TryOnLook> completer = Completer<TryOnLook>();
+
+  @override
+  Future<TryOnLook> look(String postId) => completer.future;
+}
 
 class _BrokenLook extends TryOnRepositoryFake {
   int calls = 0;
@@ -164,6 +176,31 @@ void main() {
           expect(find.text('Save'), findsNothing);
         });
 
+        testWidgets('the order row floats in the shared action bar and the '
+            'last row rests clear of it', (tester) async {
+          await _pump(tester, brightness: brightness, platform: platform);
+          expect(tester.takeException(), isNull);
+          expect(
+            find.descendant(
+              of: find.byType(FloatingActionBar),
+              matching: find.text('Order This'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(FloatingActionBar),
+              matching: find.text('₦148,000'),
+            ),
+            findsOneWidget,
+          );
+          final bar = tester.getRect(find.byType(FloatingActionBar));
+          expect(
+            tester.getRect(find.text('Original')).bottom,
+            lessThan(bar.top),
+          );
+        });
+
         testWidgets('no measurements hands off to Measure', (tester) async {
           final calls = <String>[];
           await _pump(
@@ -265,6 +302,31 @@ void main() {
   });
 
   group('loading', () {
+    testWidgets('the skeleton has the loaded layout, counts and places', (
+      tester,
+    ) async {
+      final pending = _PendingLook();
+      await _pump(tester, tryOn: pending, settle: false);
+      await tester.pump();
+      expect(find.byType(FitBone), findsWidgets);
+      expect(find.byType(TryOnBodyStage), findsNothing);
+      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
+      final bones = tester.widgetList<FitBone>(find.byType(FitBone)).toList();
+      final fabricBones = bones.where((b) => b.width == 88).length;
+      final colourBones = bones
+          .where((b) => b.width == 32 && b.height == 32)
+          .length;
+      expect(fabricBones, kTryOnLoadingFabrics);
+      expect(colourBones, kTryOnLoadingColours);
+
+      pending.completer.complete(await _Look().look('p1'));
+      await _settle(tester);
+      expect(find.byType(FitBone), findsNothing);
+      expect(tester.getRect(find.byType(TryOnPhotoFrame)), picture);
+      expect(_swatches(tester, colour: false), fabricBones);
+      expect(_swatches(tester, colour: true), colourBones);
+    });
+
     testWidgets('fitting shows the stage skeleton and says so, then ready', (
       tester,
     ) async {
@@ -341,5 +403,30 @@ void main() {
       await _settle(tester);
       expect(repo.calls, 2);
     });
+  });
+
+  testWidgets('on an iPad in landscape the stage sits beside the controls', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(1194, 834));
+    final stage = tester.getRect(find.byType(TryOnBodyStage));
+    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final fabric = tester.getRect(find.text('Satin'));
+    expect(stage.bottom, lessThanOrEqualTo(bar.top));
+    expect(stage.right, lessThanOrEqualTo(fabric.left));
+    expect(fabric.bottom, lessThanOrEqualTo(bar.top));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on an iPad in portrait the stage is above the controls', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(744, 1133));
+    final stage = tester.getRect(find.byType(TryOnBodyStage));
+    expect(
+      stage.bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('Satin')).top),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

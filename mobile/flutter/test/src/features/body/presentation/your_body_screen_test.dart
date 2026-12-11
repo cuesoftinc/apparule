@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/angle_thumb.dart';
+import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
@@ -8,6 +12,7 @@ import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/body/presentation/your_body_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../helpers/pump_component.dart' show colorsOf;
 import '../../../../helpers/pump_fit_screen.dart';
 
 class _ThrowingBody implements BodyRepository {
@@ -26,6 +32,16 @@ class _ThrowingBody implements BodyRepository {
     calls++;
     throw StateError('offline');
   }
+
+  @override
+  Future<Body3DModel?> body3d() async => null;
+}
+
+class _PendingBody implements BodyRepository {
+  final Completer<BodyProfile?> completer = Completer<BodyProfile?>();
+
+  @override
+  Future<BodyProfile?> currentBody() => completer.future;
 
   @override
   Future<Body3DModel?> body3d() async => null;
@@ -70,6 +86,67 @@ void main() {
       final name = '${platform.name} ${brightness.name}';
 
       group('YourBodyScreen ($name)', () {
+        testWidgets('draws every line of the Figma frame', (tester) async {
+          await _pump(tester, brightness: brightness, platform: platform);
+          expect(tester.takeException(), isNull);
+          for (final text in <String>[
+            'Built from Your 2 Photos',
+            'Your 3D Body',
+            'Retake',
+            '3D Preview',
+            'Bust',
+            '36.5 in',
+            'Waist',
+            '29.0 in',
+            'Hips',
+            '41.0 in',
+            'Height',
+            '5 ft 8 in',
+            'Shoulder',
+            '15.0 in',
+            'Trouser Length',
+            '40.0 in',
+            'Within 0.6 in',
+            'Fit read from your photos and height.',
+            'Try Looks on Your Body',
+            'Front',
+          ]) {
+            expect(find.text(text), findsOneWidget, reason: text);
+          }
+          // One bar title on both platforms: the heading; no small title.
+          expect(find.text('Your Body'), findsNothing);
+          final tag = tester.widget<AppBadge>(
+            find.widgetWithText(AppBadge, '3D Preview'),
+          );
+          expect(tag.kind, AppBadgeKind.preview3d);
+        });
+
+        testWidgets('is drawn on the ground colour', (tester) async {
+          await _pump(tester, brightness: brightness, platform: platform);
+          final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+          expect(scaffold.backgroundColor, colorsOf(brightness).bgGround);
+        });
+
+        testWidgets('the stage and the action follow the platform frame', (
+          tester,
+        ) async {
+          await _pump(tester, brightness: brightness, platform: platform);
+          final ios = platform == TargetPlatform.iOS;
+          final stage = tester.getSize(find.byType(YourBodyStage));
+          expect(stage, ios ? const Size(353, 440) : const Size(372, 520));
+          final figure = tester.getSize(find.byType(AppPhotoSlot));
+          expect(figure, ios ? const Size(200, 327) : const Size(220, 359));
+          final action = tester.getSize(
+            find
+                .ancestor(
+                  of: find.text('Try Looks on Your Body'),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          expect(action.height, AppLayoutTokens.controlHeight);
+        });
+
         testWidgets('Side swaps the thumbs to Front and Back', (tester) async {
           await _pump(tester, brightness: brightness, platform: platform);
           List<String> thumbs() => tester
@@ -111,6 +188,27 @@ void main() {
           await tester.tap(find.text('Try Looks on Your Body'));
           await tester.tap(find.bySemanticsLabel('Back').first);
           expect(calls, <String>['retake', 'try', 'back']);
+        });
+
+        testWidgets('loading mirrors the loaded layout', (tester) async {
+          final pending = _PendingBody();
+          await _pump(
+            tester,
+            brightness: brightness,
+            platform: platform,
+            repo: pending,
+          );
+          expect(find.byType(FitBone), findsWidgets);
+          expect(find.text('Your 3D Body'), findsOneWidget);
+          expect(find.text('Retake'), findsNothing);
+          // The eyebrow claims a built body: never over the bones.
+          expect(find.text('Built from Your 2 Photos'), findsNothing);
+          expect(find.byType(YourBodyStage), findsNothing);
+          pending.completer.complete(BodyRepositoryFake.figmaBody);
+          await tester.pump();
+          await tester.pump();
+          expect(find.byType(YourBodyStage), findsOneWidget);
+          expect(find.byType(FitBone), findsNothing);
         });
 
         testWidgets('the empty state never says the body was built', (
@@ -168,6 +266,21 @@ void main() {
       });
     }
   }
+
+  group('YourBodyScreen on a small phone', () {
+    testWidgets('scrolls and scales without overflowing', (tester) async {
+      await _pump(
+        tester,
+        brightness: Brightness.light,
+        platform: TargetPlatform.android,
+      );
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(YourBodyStage), findsOneWidget);
+      expect(find.text('Try Looks on Your Body'), findsOneWidget);
+    });
+  });
 
   group('YourBodyScreen height unit (C68)', () {
     testWidgets('reads the height in feet and inches where the region quotes '

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -22,10 +23,11 @@ class LookChoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (options.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+      padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s8,
+        // The chips carry a 6 dp slot above their face: 12 to the eye.
+        spacing: AppSpaceTokens.s6,
         children: <Widget>[
           Text(
             label,
@@ -35,7 +37,7 @@ class LookChoiceRow extends StatelessWidget {
           ),
           Wrap(
             spacing: AppSpaceTokens.s8,
-            runSpacing: AppSpaceTokens.s8,
+            runSpacing: AppSpaceTokens.s4,
             children: <Widget>[
               for (final option in options)
                 AppChip(

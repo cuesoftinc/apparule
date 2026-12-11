@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -15,7 +16,10 @@ import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
@@ -579,7 +583,9 @@ class TryOnStageSkeleton extends StatelessWidget {
 
 /// The page of Try On on a medium or expanded window: [header] across the
 /// top, then the [stage] beside the [details] and [bottom] (landscape) or
-/// above them (portrait), or a [state] centred in place of all three.
+/// above them (portrait), or a [state] centred in place of all three. The
+/// [bottom] order row floats over the foot of the page in a
+/// `FloatingActionBar`.
 class _WideTryOnFrame extends StatelessWidget {
   const _WideTryOnFrame({
     required this.header,
@@ -601,7 +607,7 @@ class _WideTryOnFrame extends StatelessWidget {
   final Widget? bottom;
   final Widget? state;
 
-  /// The order bar's width at the end of a portrait page.
+  /// The floating order bar's width.
   static const double _orderWidth = 480;
 
   /// The most the stage grows in portrait.
@@ -629,6 +635,27 @@ class _WideTryOnFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bar = bottom;
+    final content = Builder(builder: _content);
+    return Scaffold(
+      backgroundColor: context.pageGround,
+      resizeToAvoidBottomInset: bar == null,
+      body: SafeArea(
+        bottom: false,
+        child: bar == null
+            ? content
+            : FloatingBarHost(
+                body: content,
+                bar: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _orderWidth),
+                  child: FloatingActionBar(actions: <Widget>[bar]),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final window = context.windowSize;
     final margin = AdaptiveMetrics.pageMargin(window.width);
     // The phone parts keep their own 20 px sides.
@@ -637,160 +664,111 @@ class _WideTryOnFrame extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: margin - AppSpaceTokens.s16),
       child: header,
     );
-    final Widget body;
+    // The floating order bar's room at the foot (the system inset alone
+    // where there is no bar).
+    final bottomRoom = MediaQuery.paddingOf(
+      context,
+    ).bottom.clamp(AppSpaceTokens.s24, double.infinity);
     if (state != null) {
-      body = AdaptiveStateArea(
+      return AdaptiveStateArea(
         header: top,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpaceTokens.s16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              state!,
-              if (bottom != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s20,
-                    AppSpaceTokens.s20,
-                    AppSpaceTokens.s20,
-                    0,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: _orderWidth),
-                      child: bottom,
-                    ),
-                  ),
-                ),
-            ],
+          padding: EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16 + (bottom == null ? 0 : bottomRoom),
           ),
+          child: state,
         ),
       );
-    } else {
-      final landscape = AdaptiveMetrics.isLandscape(window);
-      final stageBox = Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: landscape ? double.infinity : _portraitStageMax,
-          ),
-          child: stage,
-        ),
-      );
-      final options = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: details,
-      );
-      final order = bottom == null
-          ? null
-          : Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s20,
-              ),
-              child: bottom,
-            );
-      final bottomRoom = MediaQuery.paddingOf(
-        context,
-      ).bottom.clamp(AppSpaceTokens.s24, double.infinity);
-      if (landscape) {
-        // The stage fills the height at the left; the pane beside it reads
-        // from the top: the options and the fit read on their cards, the
-        // order bar at the pane's end.
-        body = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            top,
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(margin, 0, inset, 0),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          top: AppSpaceTokens.s8,
-                          bottom: bottomRoom,
-                        ),
-                        child: stageBox,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpaceTokens.s20),
-                    SizedBox(
-                      width: _paneWidth(window.width),
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.only(
-                          top: AppSpaceTokens.s8,
-                          bottom: bottomRoom,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            _card(details),
-                            if (paneExtra.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: AppSpaceTokens.s24),
-                              _card(paneExtra),
-                            ],
-                            if (order != null)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpaceTokens.s32,
-                                ),
-                                child: order,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      } else {
-        // Portrait: the stage across the page, as large as the room left by
-        // the options under it and the order bar at the end of the page.
-        body = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            top,
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  margin,
-                  AppSpaceTokens.s8,
-                  margin,
-                  AppSpaceTokens.s8,
-                ),
-                child: stageBox,
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: inset),
-              child: options,
-            ),
-            if (order != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  inset,
-                  AppSpaceTokens.s16,
-                  inset,
-                  bottomRoom,
-                ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: SizedBox(width: _orderWidth, child: order),
-                ),
-              )
-            else
-              SizedBox(height: bottomRoom),
-          ],
-        );
-      }
     }
-    return Scaffold(
-      backgroundColor: context.pageGround,
-      body: SafeArea(bottom: false, child: body),
+    final landscape = AdaptiveMetrics.isLandscape(window);
+    final stageBox = Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: landscape ? double.infinity : _portraitStageMax,
+        ),
+        child: stage,
+      ),
+    );
+    final options = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: details,
+    );
+    if (landscape) {
+      // The stage fills the height at the left; the pane beside it reads
+      // from the top: the options and the fit read on their cards, the
+      // order bar floats over the foot.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          top,
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(margin, 0, inset, 0),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: AppSpaceTokens.s8,
+                        bottom: bottomRoom,
+                      ),
+                      child: stageBox,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpaceTokens.s20),
+                  SizedBox(
+                    width: _paneWidth(window.width),
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.only(
+                        top: AppSpaceTokens.s8,
+                        bottom: bottomRoom,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          _card(details),
+                          if (paneExtra.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: AppSpaceTokens.s24),
+                            _card(paneExtra),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    // Portrait: the stage across the page, as large as the room left by
+    // the options under it and the floating order bar.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        top,
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              margin,
+              AppSpaceTokens.s8,
+              margin,
+              AppSpaceTokens.s8,
+            ),
+            child: stageBox,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: options,
+        ),
+        SizedBox(height: bottomRoom),
+      ],
     );
   }
 }
@@ -1021,52 +999,63 @@ class _OrderBar extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final l10n = context.l10n;
-    // The lead time and price take at most 40% of the window, so a large text
-    // scale ellipsises them before it pushes the order button out.
-    return Row(
-      children: <Widget>[
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (look.leadDays > 0)
-                Text(
-                  l10n.tryOnReadyIn(look.leadDays),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: typography.caption.copyWith(
-                    color: colors.textSecondary,
-                  ),
+    // The lead time and price take at most half the bar, so a large text
+    // scale ellipsises them before it pushes the order button out; the bar
+    // grows with them past its 48 minimum.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppLayoutTokens.touchTarget),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: <Widget>[
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: (box.maxWidth - AppSpaceTokens.s16) / 2,
+              ),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s12,
                 ),
-              if ((look.priceCents, look.currency) case (
-                final int cents,
-                final String currency,
-              ))
-                Text(
-                  formatMoney(cents, currency: currency),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: typography.heading.copyWith(
-                    color: colors.textPrimary,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (look.leadDays > 0)
+                      Text(
+                        l10n.tryOnReadyIn(look.leadDays),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    if ((look.priceCents, look.currency) case (
+                      final int cents,
+                      final String currency,
+                    ))
+                      Text(
+                        formatMoney(cents, currency: currency),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.heading.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
+            const SizedBox(width: AppSpaceTokens.s16),
+            Expanded(
+              child: Button(
+                label: l10n.tryOnOrder,
+                expand: true,
+                onPressed: onOrder,
+                platform: platform,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: AppSpaceTokens.s16),
-        Expanded(
-          child: Button(
-            label: l10n.tryOnOrder,
-            expand: true,
-            onPressed: onOrder,
-            platform: platform,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -1089,10 +1078,16 @@ class _FabricAndColour extends StatelessWidget {
   final ValueChanged<String> onFabric;
   final ValueChanged<String> onColour;
 
+  /// The row label's width, wide enough for Colour at Android's type.
+  static const double _labelWidth = 56;
+
+  /// Centres the label on the 44 px swatch slot.
+  static const double _labelInset = 11;
+
   Widget _row(
     BuildContext context, {
     required String label,
-    required double labelInset,
+    required double spacing,
     required List<Widget> items,
   }) {
     final colors = Theme.of(context).extension<AppColors>()!;
@@ -1101,9 +1096,9 @@ class _FabricAndColour extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         SizedBox(
-          width: 48,
+          width: _labelWidth,
           child: Padding(
-            padding: EdgeInsets.only(top: labelInset),
+            padding: const EdgeInsets.only(top: _labelInset),
             child: Text(
               label,
               maxLines: 1,
@@ -1114,8 +1109,7 @@ class _FabricAndColour extends StatelessWidget {
         const SizedBox(width: AppSpaceTokens.s10),
         Expanded(
           child: Wrap(
-            spacing: AppSpaceTokens.s10,
-            runSpacing: AppSpaceTokens.s8,
+            spacing: spacing,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: items,
           ),
@@ -1144,7 +1138,7 @@ class _FabricAndColour extends StatelessWidget {
           _row(
             context,
             label: l10n.tryOnFabric,
-            labelInset: 4,
+            spacing: AppSpaceTokens.s8,
             items: <Widget>[
               for (final fabric in options.fabrics)
                 AppSwatch.fabric(
@@ -1154,11 +1148,10 @@ class _FabricAndColour extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpaceTokens.s8),
           _row(
             context,
             label: l10n.tryOnColour,
-            labelInset: 6,
+            spacing: 0,
             items: <Widget>[
               for (final colour in options.colours)
                 AppSwatch.colour(
@@ -1212,13 +1205,18 @@ class _TryOnBones extends StatelessWidget {
         ),
       ),
       const _OptionRowBones(
-        label: 48,
+        label: _FabricAndColour._labelWidth,
         count: kTryOnLoadingFabrics,
+        top: AppSpaceTokens.s12,
+        spacing: AppSpaceTokens.s8,
         item: FitBone(width: 88, height: 28, radius: 100),
       ),
       const _OptionRowBones(
-        label: 48,
+        label: _FabricAndColour._labelWidth,
         count: kTryOnLoadingColours,
+        top: 0,
+        spacing: 0,
+        slotWidth: AppIconButton.touchTarget,
         item: FitBone(width: 32, height: 32, radius: 100),
       ),
     ];
@@ -1261,31 +1259,48 @@ class _OptionRowBones extends StatelessWidget {
     required this.label,
     required this.count,
     required this.item,
+    required this.top,
+    required this.spacing,
+    this.slotWidth,
   });
 
   final double label;
   final int count;
   final Widget item;
+  final double top;
+  final double spacing;
+
+  /// The slot's width where it is not the item's own.
+  final double? slotWidth;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpaceTokens.s20,
-        AppSpaceTokens.s8,
+        top,
         AppSpaceTokens.s20,
         0,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          FitBone(width: label, height: 12, radius: 4),
+          Padding(
+            padding: const EdgeInsets.only(top: _FabricAndColour._labelInset),
+            child: FitBone(width: label, height: 12, radius: 4),
+          ),
           const SizedBox(width: AppSpaceTokens.s10),
           Expanded(
             child: Wrap(
-              spacing: AppSpaceTokens.s10,
-              runSpacing: AppSpaceTokens.s8,
-              children: <Widget>[for (var i = 0; i < count; i++) item],
+              spacing: spacing,
+              children: <Widget>[
+                for (var i = 0; i < count; i++)
+                  SizedBox(
+                    width: slotWidth,
+                    height: AppIconButton.touchTarget,
+                    child: Center(widthFactor: 1, child: item),
+                  ),
+              ],
             ),
           ),
         ],
@@ -1300,19 +1315,25 @@ class _OrderBarBones extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
-      spacing: AppSpaceTokens.s16,
-      children: <Widget>[
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            FitBone(width: 92, height: 12, radius: 4),
-            FitBone(width: 84, height: 16, radius: 4),
-          ],
-        ),
-        Expanded(child: FitBone(height: 52, radius: 12)),
-      ],
+    return const SizedBox(
+      height: AppLayoutTokens.touchTarget,
+      child: Row(
+        spacing: AppSpaceTokens.s16,
+        children: <Widget>[
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: AppSpaceTokens.s12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                FitBone(width: 92, height: 12, radius: 4),
+                FitBone(width: 84, height: 16, radius: 4),
+              ],
+            ),
+          ),
+          Expanded(child: FitBone(height: 48, radius: 12)),
+        ],
+      ),
     );
   }
 }

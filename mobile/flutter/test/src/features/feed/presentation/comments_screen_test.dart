@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
@@ -11,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/notched.dart';
+import '../../../../helpers/pump_app.dart';
 
 /// C11 over the seeded fake: CommentRow list, comment hearts, MI-18
 /// composer — count == list stays true through mutations. 390px width.
@@ -206,6 +211,79 @@ void main() {
     // The filled heart announces the toggled state (D60).
     expect(find.bySemanticsLabel('Unlike comment'), findsOneWidget);
   });
+
+  testWidgets('keeps content clear of notch and status-bar top insets', (
+    tester,
+  ) async {
+    applyNotchedView(tester);
+    await bootToComments(tester);
+    await expectContentClearOfTopInsets(tester);
+  });
+
+  testWidgets('the Loading lines start at the top of the avatar', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(412, 915)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      reducedMotion: true,
+      const CommentsScreen(postId: 'post-adaora-ivory-mermaid'),
+      postRepository: _Loading(),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final avatar = find.byWidgetPredicate(
+      (w) => w is Skeleton && w.kind == SkeletonKind.avatar,
+    );
+    final line = find.byWidgetPredicate(
+      (w) => w is Skeleton && w.kind == SkeletonKind.block,
+    );
+    expect(avatar, findsNWidgets(5));
+    expect(
+      tester.getTopLeft(line.first).dy,
+      tester.getTopLeft(avatar.first).dy,
+    );
+  });
+
+  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final platform in <TargetPlatform>[
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    ]) {
+      testWidgets('draws the comments sheet in ${mode.name} on '
+          '${platform.name} without overflow', (tester) async {
+        tester.view
+          ..physicalSize = const Size(393, 852)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpApp(
+          reducedMotion: true,
+          Builder(
+            builder: (context) => Theme(
+              data: Theme.of(context).copyWith(platform: platform),
+              child: const CommentsScreen(postId: 'post-adaora-ivory-mermaid'),
+            ),
+          ),
+          themeMode: mode,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Comments'), findsOneWidget);
+        expect(tester.getCenter(find.text('Comments')).dx, closeTo(393 / 2, 1));
+        expect(find.text('Add a comment…'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+}
+
+class _Loading extends PostRepositoryFake {
+  @override
+  Future<List<PostComment>> comments(String postId) =>
+      Completer<List<PostComment>>().future;
 }
 
 class _NoComments extends PostRepositoryFake {

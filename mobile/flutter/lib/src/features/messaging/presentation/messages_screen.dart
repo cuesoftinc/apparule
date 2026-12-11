@@ -1,13 +1,14 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
-import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -97,122 +98,141 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final requests = folder == MessagesFolder.requests;
     final list = ref.watch(requests ? requestsProvider : inboxProvider);
     // Across the region of an iPad (alone, or a tablet too narrow for two
-    // panes) the page keeps the whole-screen margin; the phone parts carry
-    // their own 16.
+    // panes) the page keeps the whole-screen margin; the shared parts carry
+    // their own 20.
     final side = widget.inPanes || context.windowClass.isCompact
         ? 0.0
         : AdaptiveMetrics.pageMargin(context.windowSize.width) -
-              AppSpaceTokens.s16;
-    return Scaffold(
-      backgroundColor: context.appColors.bgSurface,
-      body: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: side),
-          child: Column(
-            children: <Widget>[
-              AppHeader(
-                title: l10n.messagesTitle,
-                // On a phone Messages opens from Home's header: Back returns
-                // there. The iPad rail holds it as an item.
-                onBack: widget.inPanes || !context.windowClass.isCompact
-                    ? null
-                    : () {
-                        if (context.canPop()) {
-                          context.pop();
-                        } else {
-                          const HomeRoute().go(context);
-                        }
-                      },
-                backLabel: l10n.settingsBack,
-                trailing: AppIconButton(
-                  icon: AppIcons.edit,
-                  size: AppIconButtonSize.l,
-                  style: AppIconButtonStyle.bare,
-                  semanticLabel: l10n.messagesNewLabel,
-                  onPressed: () => unawaited(openNewMessage(context)),
+              AppLayoutTokens.pageMargin;
+    final controls = _controls(context, folder);
+    final body = switch (list) {
+      AsyncValue(:final value?) => _Rows(
+        key: const ValueKey<String>('rows'),
+        inPanes: widget.inPanes,
+        controls: controls,
+        rows: _filtered(value),
+        requests: requests,
+        nothingYet: value.isEmpty,
+      ),
+      AsyncError() => KeyedSubtree(
+        key: const ValueKey<String>('error'),
+        child: Column(
+          children: <Widget>[
+            controls,
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.only(bottom: tabBarClearance(context)),
+                  child: StateMessage(
+                    kind: StateMessageKind.error,
+                    icon: AppIcons.alertCircle,
+                    title: requests && !context.windowClass.isCompact
+                        ? l10n.messagesRequestsErrorTitle
+                        : l10n.messagesErrorTitle,
+                    body: l10n.messagesErrorBody,
+                    actionLabel: l10n.messagesErrorAction,
+                    onAction: _retry,
+                  ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s8,
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    SearchField(
-                      controller: _search,
-                      hint: _unreadOnly
-                          ? l10n.messagesSearchUnreadHint
-                          : l10n.messagesSearchHint,
-                      filterLabel: l10n.messagesFilterLabel,
-                      onChanged: (_) => setState(() {}),
-                      onFilter: () =>
-                          setState(() => _unreadOnly = !_unreadOnly),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s12),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: AppSegmentedControl<MessagesFolder>(
-                        segments: <(MessagesFolder, String)>[
-                          (MessagesFolder.primary, l10n.messagesTabPrimary),
-                          (MessagesFolder.requests, l10n.messagesTabRequests),
-                        ],
-                        selected: folder,
-                        onChanged: (next) {
-                          ref
-                              .read(selectedConversationProvider.notifier)
-                              .select(null);
-                          ref
-                              .read(messagesFolderProvider.notifier)
-                              .select(next);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: switch (list) {
-                  AsyncValue(:final value?) => _Rows(
-                    inPanes: widget.inPanes,
-                    rows: _filtered(value),
-                    requests: requests,
-                    nothingYet: value.isEmpty,
-                  ),
-                  AsyncError() => Center(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.only(
-                        bottom: tabBarClearance(context),
-                      ),
-                      child: StateMessage(
-                        kind: StateMessageKind.error,
-                        icon: AppIcons.alertCircle,
-                        title: requests && !context.windowClass.isCompact
-                            ? l10n.messagesRequestsErrorTitle
-                            : l10n.messagesErrorTitle,
-                        body: l10n.messagesErrorBody,
-                        actionLabel: l10n.messagesErrorAction,
-                        onAction: _retry,
-                      ),
-                    ),
-                  ),
-                  _ => ListView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: <Widget>[
-                      for (var i = 0; i < 8; i++)
-                        const SkeletonRow(kind: SkeletonRowKind.conversation),
-                    ],
-                  ),
-                },
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+      _ => KeyedSubtree(
+        key: const ValueKey<String>('loading'),
+        child: Column(
+          children: <Widget>[
+            controls,
+            Expanded(
+              child: ListView(
+                physics: const NeverScrollableScrollPhysics(),
+                children: <Widget>[
+                  for (var i = 0; i < 8; i++)
+                    const SkeletonRow(kind: SkeletonRowKind.conversation),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    };
+    return ColoredBox(
+      color: context.appColors.bgSurface,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: side),
+        child: AppScreen(
+          surface: true,
+          title: l10n.messagesTitle,
+          // On a phone Messages opens from Home's header: Back returns
+          // there. The iPad rail holds it as an item.
+          onBack: widget.inPanes || !context.windowClass.isCompact
+              ? null
+              : () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    const HomeRoute().go(context);
+                  }
+                },
+          backLabel: l10n.settingsBack,
+          headerAction: AppIconButton(
+            icon: AppIcons.edit,
+            size: AppIconButtonSize.l,
+            style: AppIconButtonStyle.bare,
+            semanticLabel: l10n.messagesNewLabel,
+            onPressed: () => unawaited(openNewMessage(context)),
+          ),
+          body: body,
+        ),
+      ),
+    );
+  }
+
+  /// The search field with its unread filter and the Primary and Requests
+  /// switch: the first rows of the list, and the top of every state.
+  Widget _controls(BuildContext context, MessagesFolder folder) {
+    final l10n = context.l10n;
+    // The list pane keeps the 16 its pane edge was drawn with.
+    final side = widget.inPanes
+        ? AppSpaceTokens.s16
+        : AppLayoutTokens.pageMargin;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        side,
+        AppLayoutTokens.itemGap,
+        side,
+        AppLayoutTokens.itemGap,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppLayoutTokens.itemGap,
+        children: <Widget>[
+          SearchField(
+            controller: _search,
+            hint: _unreadOnly
+                ? l10n.messagesSearchUnreadHint
+                : l10n.messagesSearchHint,
+            filterLabel: l10n.messagesFilterLabel,
+            onChanged: (_) => setState(() {}),
+            onFilter: () => setState(() => _unreadOnly = !_unreadOnly),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: AppSegmentedControl<MessagesFolder>(
+              segments: <(MessagesFolder, String)>[
+                (MessagesFolder.primary, l10n.messagesTabPrimary),
+                (MessagesFolder.requests, l10n.messagesTabRequests),
+              ],
+              selected: folder,
+              onChanged: (next) {
+                ref.read(selectedConversationProvider.notifier).select(null);
+                ref.read(messagesFolderProvider.notifier).select(next);
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -233,12 +253,17 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
 class _Rows extends ConsumerWidget {
   const _Rows({
     required this.inPanes,
+    required this.controls,
     required this.rows,
     required this.requests,
     required this.nothingYet,
+    super.key,
   });
 
   final bool inPanes;
+
+  /// The search field and folder switch, the first rows of the list.
+  final Widget controls;
   final List<ConversationSummary> rows;
   final bool requests;
   final bool nothingYet;
@@ -248,26 +273,35 @@ class _Rows extends ConsumerWidget {
     final l10n = context.l10n;
     if (rows.isEmpty) {
       final empty = nothingYet;
-      return Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(bottom: tabBarClearance(context)),
-          child: StateMessage(
-            kind: StateMessageKind.empty,
-            icon: empty ? AppIcons.messages : AppIcons.searchOff,
-            title: !empty
-                ? l10n.messagesNoMatchTitle
-                : requests
-                ? l10n.messagesRequestsEmptyTitle
-                : l10n.messagesEmptyTitle,
-            body: !empty
-                ? l10n.messagesNoMatchBody
-                : requests
-                ? l10n.messagesRequestsEmptyBody
-                : l10n.messagesEmptyBody,
-            actionLabel: empty && !requests ? l10n.messagesEmptyAction : null,
-            onAction: () => unawaited(openNewMessage(context)),
+      return Column(
+        children: <Widget>[
+          controls,
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(bottom: tabBarClearance(context)),
+                child: StateMessage(
+                  kind: StateMessageKind.empty,
+                  icon: empty ? AppIcons.messages : AppIcons.searchOff,
+                  title: !empty
+                      ? l10n.messagesNoMatchTitle
+                      : requests
+                      ? l10n.messagesRequestsEmptyTitle
+                      : l10n.messagesEmptyTitle,
+                  body: !empty
+                      ? l10n.messagesNoMatchBody
+                      : requests
+                      ? l10n.messagesRequestsEmptyBody
+                      : l10n.messagesEmptyBody,
+                  actionLabel: empty && !requests
+                      ? l10n.messagesEmptyAction
+                      : null,
+                  onAction: () => unawaited(openNewMessage(context)),
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       );
     }
     final now = ref.watch(clockProvider)();
@@ -275,6 +309,7 @@ class _Rows extends ConsumerWidget {
     return ListView(
       padding: appScrollPadding(context, EdgeInsets.zero),
       children: <Widget>[
+        controls,
         if (requests) _RequestsBanner(),
         for (final c in rows) _row(context, ref, c, now, open),
       ],

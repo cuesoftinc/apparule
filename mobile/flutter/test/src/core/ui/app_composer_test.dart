@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart' show AppPhoto;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -282,5 +285,87 @@ void main() {
     expect(find.text('Replying to ada'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Cancel reply'));
     expect(cancelled, 1);
+  });
+
+  testWidgets('the reply chip shows the quoted line under the target', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      SizedBox(
+        width: 361,
+        child: AppComposerReplyChip(
+          label: 'Replying to ada',
+          detail: 'Can you do it in ivory?',
+          cancelLabel: 'Cancel reply',
+          onCancel: () {},
+        ),
+      ),
+    );
+    final label = tester.getTopLeft(find.text('Replying to ada'));
+    final detail = tester.getTopLeft(find.text('Can you do it in ivory?'));
+    expect(detail.dy, greaterThan(label.dy));
+    expect(detail.dx, label.dx);
+    expect(find.byType(FloatingGlass), findsOneWidget);
+  });
+
+  testWidgets('a strip is a glass card with the large radius', (tester) async {
+    await pumpComponent(
+      tester,
+      const SizedBox(
+        width: 361,
+        child: AppComposerStrip(child: SizedBox(height: 40)),
+      ),
+    );
+    final glass = tester.widget<FloatingGlass>(find.byType(FloatingGlass));
+    expect(glass.radius, isNotNull);
+    expect(glass.radius, isNot(BorderRadius.circular(1000)));
+    expect(
+      tester.getSize(find.byType(AppComposerStrip)).width,
+      361,
+    );
+  });
+
+  testWidgets('photos waiting: one thumb each, remove is a 44 target', (
+    tester,
+  ) async {
+    final removed = <int>[];
+    await pumpComponent(
+      tester,
+      SizedBox(
+        width: 361,
+        child: AppComposerPhotos(
+          images: List<ImageProvider<Object>>.filled(
+            3,
+            MemoryImage(Uint8List(0)),
+          ),
+          removeLabel: 'Remove Photo',
+          onRemove: removed.add,
+        ),
+      ),
+    );
+    expect(find.byType(AppPhoto), findsNWidgets(3));
+    expect(find.byType(FloatingGlass), findsOneWidget);
+    final target = tester.getSize(find.bySemanticsLabel('Remove Photo').first);
+    expect(target.width, greaterThanOrEqualTo(44));
+    expect(target.height, greaterThanOrEqualTo(44));
+    await tester.tap(find.bySemanticsLabel('Remove Photo').at(1));
+    expect(removed, <int>[1]);
+  });
+
+  testWidgets('the reactions float on glass and report the tapped emoji', (
+    tester,
+  ) async {
+    final reacted = <String>[];
+    await pumpComponent(
+      tester,
+      AppComposerReactions(
+        reactions: const <String>['A', 'B', 'C'],
+        onReact: reacted.add,
+      ),
+    );
+    expect(find.byType(FloatingGlass), findsOneWidget);
+    await tester.tap(find.text('B'));
+    expect(reacted, <String>['B']);
   });
 }
