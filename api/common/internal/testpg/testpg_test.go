@@ -80,7 +80,10 @@ func TestSweepDirsRemovesOnlyFoldersWhoseRunIsGone(t *testing.T) {
 	old := time.Now().Add(-2 * time.Hour)
 	mk := func(name string, age time.Time, owner string) string {
 		dir := filepath.Join(parent, name)
-		if err := os.MkdirAll(filepath.Join(dir, "data"), 0o755); err != nil {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(filepath.Join(dir, "data"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if owner != "" {
@@ -298,13 +301,16 @@ func startSleeper(t *testing.T) (int, func() bool) {
 	}
 }
 
-// stalePidFolder makes a dead run's folder whose postmaster.pid names pid, with
-// a pg_ctl that records any call when withPgCtl is set.
+// stalePidFolder makes a dead run's folder whose postmaster.pid names pid, and
+// with withPgCtl a shared pg_ctl in parent/bin that records any call.
 func stalePidFolder(t *testing.T, parent, name string, pid int, withPgCtl bool) (dir, marker string) {
 	t.Helper()
 	dir = filepath.Join(parent, name)
 	marker = filepath.Join(parent, name+".pg_ctl-called")
-	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o755); err != nil {
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "data"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "data", "postmaster.pid"), []byte(fmt.Sprintf("%d\n%s/data\n", pid, dir)), 0o600); err != nil {
@@ -314,8 +320,8 @@ func stalePidFolder(t *testing.T, parent, name string, pid int, withPgCtl bool) 
 		t.Fatal(err)
 	}
 	if withPgCtl {
-		bin := filepath.Join(dir, "run", "bin")
-		if err := os.MkdirAll(bin, 0o755); err != nil {
+		bin := filepath.Join(parent, binName, "bin")
+		if err := os.MkdirAll(bin, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		script := "#!/bin/sh\ntouch '" + marker + "'\nkill -QUIT \"$(sed -n 1p \"$3/postmaster.pid\")\"\n"
@@ -410,20 +416,21 @@ func waitGone(t *testing.T, dir string) {
 
 func TestPostmasterArgs(t *testing.T) {
 	dir := "/tmp/apparule-seed-pg-1"
+	bin := "/tmp/bin"
 	for _, c := range []struct {
 		args string
 		want bool
 	}{
-		{dir + "/run/bin/postgres -D " + dir + "/data -p 5432", true},
-		{dir + "/run/bin/postgres -p 5432 -D " + dir + "/data", true},
+		{bin + "/bin/postgres -D " + dir + "/data -p 5432", true},
+		{bin + "/bin/postgres -p 5432 -D " + dir + "/data", true},
 		{"sleep 120", false},
 		{"/usr/bin/postgres -D " + dir + "/data", false},
-		{dir + "/run/bin/postgres -D " + dir + "/data2", false},
-		{dir + "/run/bin/postgres -D /tmp/apparule-seed-pg-12/data", false},
-		{"/bin/sh -c " + dir + "/run/bin/postgres -D " + dir + "/data", false},
+		{bin + "/bin/postgres -D " + dir + "/data2", false},
+		{bin + "/bin/postgres -D /tmp/apparule-seed-pg-12/data", false},
+		{"/bin/sh -c " + bin + "/bin/postgres -D " + dir + "/data", false},
 		{"", false},
 	} {
-		if got := postmasterArgs(strings.Fields(c.args), dir); got != c.want {
+		if got := postmasterArgs(strings.Fields(c.args), dir, bin); got != c.want {
 			t.Errorf("postmasterArgs(%q) = %v; want %v", c.args, got, c.want)
 		}
 	}
@@ -435,7 +442,53 @@ func TestPostmasterArgs(t *testing.T) {
 	}
 	if real, err := filepath.EvalSymlinks(real); err != nil {
 		t.Fatal(err)
-	} else if !postmasterArgs([]string{real + "/run/bin/postgres", "-D", link + "/data"}, link) {
+	} else if !postmasterArgs([]string{real + "/bin/postgres", "-D", link + "/data"}, link, link) {
 		t.Error("postmasterArgs refused the resolved path of a symlinked folder")
+	}
+}
+
+// A folder that is a symlink, has a foreign owner or is not mode 0700 is
+// skipped untouched, and no run supplies the pg_ctl a sweep runs.
+func TestSweepDirsSkipsSymlinkedForeignAndOpenFolders(t *testing.T) {
+	parent := t.TempDir()
+	target := t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, "keep"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(parent, "apparule-seed-pg-1")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	open := filepath.Join(parent, "apparule-seed-pg-2")
+	if err := os.Mkdir(open, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(open, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mine := filepath.Join(parent, "apparule-seed-pg-3")
+	if err := os.Mkdir(mine, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if !ownedPrivateDir(mine, os.Getuid()) {
+		t.Error("own 0700 folder refused")
+	}
+	if ownedPrivateDir(mine, os.Getuid()+1) {
+		t.Error("a folder owned by another uid was accepted")
+	}
+	if ownedPrivateDir(link, os.Getuid()) || ownedPrivateDir(open, os.Getuid()) {
+		t.Error("a symlink or a mode 0755 folder was accepted")
+	}
+	removed, err := SweepDirs(parent, time.Now().Add(3*StaleAfter))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 1 || removed[0] != mine {
+		t.Errorf("removed %v; want only %s", removed, mine)
+	}
+	for _, p := range []string{filepath.Join(target, "keep"), open} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s was removed", p)
+		}
 	}
 }

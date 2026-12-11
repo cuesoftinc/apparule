@@ -39,7 +39,7 @@ var Prefixes = []string{Mig, Migrate, Seed, Server, Template, Test}
 // AppRole owns every test database; Sweep drops no database another role owns.
 const AppRole = "apparule_app"
 
-// DirPrefixes lists the temporary folders that hold an embedded server's data.
+// DirPrefixes lists the folders under Root that hold an embedded server's data.
 var DirPrefixes = []string{"apparule-service-pg-", "apparule-seed-pg-", "apparule-server-pg-"}
 
 // StaleAfter is the least age of a leftover Sweep drops, on top of its owner being gone.
@@ -363,7 +363,7 @@ func Sweep(ctx context.Context, superURL string, now time.Time) ([]string, error
 // so a sweep can tell a live run's server from a killed run's.
 const ownerFile = "owner"
 
-// Embedded is a Postgres server in a folder of its own under the temp folder.
+// Embedded is a Postgres server in a folder of its own under the user's embedded-server folder.
 type Embedded struct {
 	URL string
 	Dir string
@@ -372,23 +372,108 @@ type Embedded struct {
 
 var sweepTempOnce sync.Once
 
-// SweepTemp runs SweepDirs on the temp folder once per process.
+// SweepTemp runs SweepDirs on the user's embedded-server folder once per process.
 func SweepTemp() {
 	sweepTempOnce.Do(func() {
-		if _, err := SweepDirs(os.TempDir(), time.Now()); err != nil {
-			fmt.Fprintf(os.Stderr, "testpg: sweep %s: %v\n", os.TempDir(), err)
+		root, err := Root()
+		if err == nil {
+			_, err = SweepDirs(root, time.Now())
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "testpg: sweep embedded servers: %v\n", err)
 		}
 	})
 }
 
-// StartEmbedded sweeps the temp folder, then starts a server in a new folder
-// named dirPrefix<random> and a watchdog that stops it if this process dies first.
+// RootName is the folder under the user's cache folder that holds every
+// embedded server's folder and the shared binaries.
+const RootName = "apparule-testpg"
+
+// binName is the shared Postgres binaries folder inside the root; the swept
+// folders never supply a binary, only this folder does.
+const binName = "bin"
+
+const readyFile = ".ready"
+
+// Root returns the per-user folder for embedded servers, making it mode 0700.
+// It fails unless the user owns it, it is private and it is no symlink, so no
+// other local user can plant a folder or a binary there.
+func Root() (string, error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	root := filepath.Join(cache, RootName)
+	if err := os.MkdirAll(cache, 0o700); err != nil {
+		return "", err
+	}
+	if err := os.Mkdir(root, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		return "", err
+	}
+	if !ownedPrivateDir(root, os.Getuid()) {
+		return "", fmt.Errorf("testpg: %s must be a folder of mode 0700 owned by uid %d, not a symlink", root, os.Getuid())
+	}
+	return root, nil
+}
+
+// ownedPrivateDir reports whether path is a folder (not a symlink) owned by
+// uid with mode 0700.
+func ownedPrivateDir(path string, uid int) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0o700 {
+		return false
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	return ok && int(st.Uid) == uid
+}
+
+func readyIn(bin string) bool {
+	_, err := os.Stat(filepath.Join(bin, readyFile))
+	return err == nil
+}
+
+// startShared starts pg on the shared binaries in root/bin. The first start
+// extracts them while holding a lock on the root, so no run reads a half-
+// extracted folder; a folder with no ready marker is removed and extracted again.
+func startShared(root string, pg *embeddedpostgres.EmbeddedPostgres) error {
+	bin := filepath.Join(root, binName)
+	if readyIn(bin) {
+		return pg.Start()
+	}
+	lock, err := os.OpenFile(filepath.Join(root, binName+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return err
+	}
+	defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN) }()
+	if readyIn(bin) {
+		return pg.Start()
+	}
+	if err := os.RemoveAll(bin); err != nil {
+		return err
+	}
+	if err := pg.Start(); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(bin, readyFile), nil, 0o600)
+}
+
+// StartEmbedded sweeps the user's embedded-server folder, then starts a server
+// in a new folder there named dirPrefix<random> and a watchdog that stops it
+// if this process dies first.
 func StartEmbedded(dirPrefix string) (*Embedded, error) {
 	if !dirPrefixed(dirPrefix) {
 		return nil, fmt.Errorf("testpg: unknown folder prefix %q", dirPrefix)
 	}
 	SweepTemp()
-	dir, err := os.MkdirTemp("", dirPrefix)
+	root, err := Root()
+	if err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp(root, dirPrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -404,8 +489,9 @@ func StartEmbedded(dirPrefix string) (*Embedded, error) {
 	port := uint32(l.Addr().(*net.TCPAddr).Port)
 	_ = l.Close()
 	pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().Port(port).
+		BinariesPath(filepath.Join(root, binName)).
 		RuntimePath(filepath.Join(dir, "run")).DataPath(filepath.Join(dir, "data")).StartTimeout(2 * time.Minute))
-	if err := pg.Start(); err != nil {
+	if err := startShared(root, pg); err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, fmt.Errorf("embedded postgres: %w", err)
 	}
@@ -428,23 +514,25 @@ func (e *Embedded) Stop() error {
 }
 
 // watch starts a shell in its own process group that waits for pid to exit,
-// then stops the server in dir and removes the folder.
+// then stops the server in dir with the shared pg_ctl beside it, never one
+// inside dir, and removes the folder.
 func watch(dir string, pid int) error {
 	const script = `while kill -0 "$1" 2>/dev/null; do sleep 1; done
 pid=$(sed -n 1p "$2/data/postmaster.pid" 2>/dev/null)
 case "$pid" in ''|*[!0-9]*) pid= ;; esac
 real=$(cd "$2" 2>/dev/null && pwd -P)
-if [ -n "$pid" ] && [ -n "$real" ]; then
+if [ -n "$pid" ] && [ -n "$real" ] && [ -x "$3/bin/pg_ctl" ]; then
   args=" $(ps -o args= -p "$pid" 2>/dev/null) "
   case "$args" in
-    " $2/run/bin/postgres "*|" $real/run/bin/postgres "*)
+    " $3/bin/postgres "*)
       case "$args" in
-        *" -D $2/data "*|*" -D $real/data "*) "$2/run/bin/pg_ctl" stop -D "$2/data" -m immediate -w >/dev/null 2>&1 ;;
+        *" -D $2/data "*|*" -D $real/data "*) "$3/bin/pg_ctl" stop -D "$2/data" -m immediate -w >/dev/null 2>&1 ;;
       esac ;;
   esac
 fi
 rm -rf "$2"`
-	cmd := exec.Command("/bin/sh", "-c", script, "testpg-watch", strconv.Itoa(pid), dir)
+	bin := filepath.Join(filepath.Dir(dir), binName)
+	cmd := exec.Command("/bin/sh", "-c", script, "testpg-watch", strconv.Itoa(pid), dir, bin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("testpg: watchdog: %w", err)
@@ -492,8 +580,13 @@ func ownerAlive(dir string) (alive, known bool) {
 
 // SweepDirs stops the server in each embedded-server folder in parent whose
 // test process is gone, removes the folder, and returns the removed paths. A
-// folder with no owner file is taken as gone once older than StaleAfter.
+// folder with no owner file is taken as gone once older than StaleAfter. A
+// folder that is a symlink, is not owned by this user or is not mode 0700 is
+// skipped untouched, and servers are stopped only with the shared pg_ctl in
+// parent/bin.
 func SweepDirs(parent string, now time.Time) ([]string, error) {
+	uid := os.Getuid()
+	bin := filepath.Join(parent, binName)
 	entries, err := os.ReadDir(parent)
 	if err != nil {
 		return nil, err
@@ -501,10 +594,13 @@ func SweepDirs(parent string, now time.Time) ([]string, error) {
 	var removed []string
 	var errs []error
 	for _, e := range entries {
-		if !e.IsDir() || !dirPrefixed(e.Name()) {
+		if !dirPrefixed(e.Name()) {
 			continue
 		}
 		dir := filepath.Join(parent, e.Name())
+		if !ownedPrivateDir(dir, uid) {
+			continue
+		}
 		alive, known := ownerAlive(dir)
 		if alive {
 			continue
@@ -515,7 +611,7 @@ func SweepDirs(parent string, now time.Time) ([]string, error) {
 				continue
 			}
 		}
-		if err := stopServer(dir); err != nil {
+		if err := stopServer(dir, bin); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -538,15 +634,16 @@ func dirPrefixed(name string) bool {
 }
 
 // stopServer stops a server still running on dir/data, and fails if it cannot.
-// It signals only a process that is this folder's postmaster: a stale
-// postmaster.pid can name any process once its pid is reused.
-func stopServer(dir string) error {
+// It signals only a process that is this folder's postmaster (run from the
+// shared binaries in bin): a stale postmaster.pid can name any process once its
+// pid is reused. It runs the shared pg_ctl, never a file inside dir.
+func stopServer(dir, bin string) error {
 	data := filepath.Join(dir, "data")
 	pid, ok := postmasterPID(filepath.Join(data, "postmaster.pid"))
 	if !ok || !pidAlive(pid) {
 		return nil
 	}
-	ours, err := isPostmasterOf(pid, dir)
+	ours, err := isPostmasterOf(pid, dir, bin)
 	if err != nil {
 		if !pidAlive(pid) {
 			return nil
@@ -556,7 +653,7 @@ func stopServer(dir string) error {
 	if !ours {
 		return nil
 	}
-	if pgCtl := filepath.Join(dir, "run", "bin", "pg_ctl"); fileExists(pgCtl) {
+	if pgCtl := filepath.Join(bin, "bin", "pg_ctl"); fileExists(pgCtl) {
 		if out, err := exec.Command(pgCtl, "stop", "-D", data, "-m", "immediate", "-w").CombinedOutput(); err != nil && pidAlive(pid) {
 			return fmt.Errorf("testpg: stop server in %s: %v: %s", dir, err, strings.TrimSpace(string(out)))
 		}
@@ -574,34 +671,38 @@ func stopServer(dir string) error {
 	return fmt.Errorf("testpg: server %d in %s did not stop", pid, dir)
 }
 
-// isPostmasterOf reports whether pid runs dir/run/bin/postgres -D dir/data,
-// either path as given or with its symlinks resolved, as pg_ctl prints them.
-func isPostmasterOf(pid int, dir string) (bool, error) {
+// isPostmasterOf reports whether pid runs bin/bin/postgres -D dir/data,
+// either dir as given or with its symlinks resolved, as pg_ctl prints them.
+func isPostmasterOf(pid int, dir, bin string) (bool, error) {
 	out, err := exec.Command("ps", "-o", "args=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return false, err
 	}
-	return postmasterArgs(strings.Fields(string(out)), dir), nil
+	return postmasterArgs(strings.Fields(string(out)), dir, bin), nil
 }
 
-func postmasterArgs(args []string, dir string) bool {
+func postmasterArgs(args []string, dir, bin string) bool {
 	dirs := []string{filepath.Clean(dir)}
 	if real, err := filepath.EvalSymlinks(dir); err == nil && real != dirs[0] {
 		dirs = append(dirs, real)
 	}
-	in := func(p, sub string) bool {
-		for _, d := range dirs {
+	bins := []string{filepath.Clean(bin)}
+	if real, err := filepath.EvalSymlinks(bin); err == nil && real != bins[0] {
+		bins = append(bins, real)
+	}
+	in := func(p string, roots []string, sub string) bool {
+		for _, d := range roots {
 			if p == filepath.Join(d, sub) {
 				return true
 			}
 		}
 		return false
 	}
-	if len(args) == 0 || !in(args[0], "run/bin/postgres") {
+	if len(args) == 0 || !in(args[0], bins, "bin/postgres") {
 		return false
 	}
 	for i := 1; i+1 < len(args); i++ {
-		if args[i] == "-D" && in(args[i+1], "data") {
+		if args[i] == "-D" && in(args[i+1], dirs, "data") {
 			return true
 		}
 	}
