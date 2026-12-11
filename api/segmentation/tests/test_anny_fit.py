@@ -40,7 +40,19 @@ def stub_envelope(arm_deg=None) -> Envelope:
     return envelope
 
 
-def stub_model(folder, source=None, spread=0.0, limits=True, envelope=True, arm_deg=None, truth_pose="down", gate=None, definitions=TRUTH_DEFINITIONS, weight_input=True, weight_slope=0.0) -> AnnyFit:
+def stub_model(
+    folder,
+    source=None,
+    spread=0.0,
+    limits=True,
+    envelope=True,
+    arm_deg=None,
+    truth_pose="down",
+    gate=None,
+    definitions=TRUTH_DEFINITIONS,
+    weight_input=True,
+    weight_slope=0.0,
+) -> AnnyFit:
     """A trained-model folder whose network ignores its input and returns STUB_VALUE (and mid-range shape parameters); its two members
     differ by `spread` cm on every measure. Its envelope accepts the example capture."""
     inputs = F.MODEL_INPUT_DIM if weight_input else F.MODEL_INPUT_DIM - F.N_WEIGHT_INPUTS

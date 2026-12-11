@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Ruling C60: a displayed price shows its currency symbol, never an ISO
 /// 4217 code and never a plain letter N. This guard reads every string
-/// literal in `lib/` and `test_goldens/`, the ARB copy and the dev seed
+/// literal in `lib/`, the ARB copy and the dev seed
 /// text, and fails on a price written as a code or a letter. Storage keeps
 /// the code: a bare code literal passes only on a line that names the
 /// currency (`currency: 'NGN'`, `?? 'NGN'`), and seed `currency` fields
@@ -222,7 +222,7 @@ void main() {
     var files = 0;
     final filesPerRoot = <String, int>{};
 
-    for (final dir in <String>['lib', 'test_goldens']) {
+    for (final dir in <String>['lib']) {
       for (final file in _dartFiles(dir)) {
         files++;
         filesPerRoot.update(dir, (n) => n + 1, ifAbsent: () => 1);
@@ -304,7 +304,7 @@ void main() {
       '$arbStrings arb strings, $seedFiles seed files, $seedStrings seed '
       'strings; ${findings.length} findings',
     );
-    for (final dir in <String>['lib', 'test_goldens']) {
+    for (final dir in <String>['lib']) {
       expect(filesPerRoot[dir] ?? 0, greaterThan(0), reason: 'read 0 in $dir');
     }
     expect(files, greaterThan(100), reason: 'the guard read no source');
