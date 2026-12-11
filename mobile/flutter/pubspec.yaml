@@ -65,8 +65,6 @@ dependencies:
   # ledger. model-viewer (three.js PBR: clearcoat, sheen, HDRI lighting, ACES)
   # in a web view; maintained, renders the exact .glb the web viewer shows.
   model_viewer_plus: ^1.10.0
-  # Icon fonts only (app_icons.dart); its Dart classes do not compile on 3.44.
-  phosphor_flutter: ^2.1.0
   riverpod: any
   riverpod_annotation: ^4.0.3
   share_plus: ^13.3.1
@@ -190,6 +188,12 @@ flutter:
   # (mobile-implementation.md §7). Weights follow Figma file A's text styles.
   # License: assets/fonts/OFL.txt.
   fonts:
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/PhosphorRegular.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/PhosphorFill.ttf
     - family: Space Grotesk
       fonts:
         - asset: assets/fonts/SpaceGrotesk-Medium.ttf
