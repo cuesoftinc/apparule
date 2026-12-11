@@ -27,7 +27,8 @@ void main() {
     expect(fr.wholesaleFromUnits(3), 'À partir de 3 pièces');
   });
 
-  test('French and Portuguese read zero as singular, as their grammar does', () {
+  test('French and Portuguese read zero as singular, as their '
+      'grammar does', () {
     expect(fr.homeAgoMinutes(0), 'il y a 0 minute');
     expect(fr.homeAgoMinutes(1), 'il y a 1 minute');
     expect(fr.homeAgoMinutes(2), 'il y a 2 minutes');

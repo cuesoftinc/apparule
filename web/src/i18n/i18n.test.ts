@@ -145,7 +145,7 @@ describe("messages", () => {
 
   it("keeps a one form in every French and Portuguese count, and a plural in every Swahili one", () => {
     const counts = Object.keys(en).filter((key) =>
-      en[key].includes(", plural,"),
+      CATALOGS.en[key].includes(", plural,"),
     );
     expect(counts.length).toBeGreaterThan(20);
     for (const code of ["fr", "pt"]) {

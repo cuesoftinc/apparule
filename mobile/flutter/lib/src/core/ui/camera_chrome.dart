@@ -457,7 +457,8 @@ class CameraChrome extends StatelessWidget {
               children: <Widget>[
                 shutter,
                 PositionedDirectional(start: 0, child: _gallery(context)),
-                if (onFlip != null) PositionedDirectional(end: 0, child: _flip(context)),
+                if (onFlip != null)
+                  PositionedDirectional(end: 0, child: _flip(context)),
               ],
             ),
           ),

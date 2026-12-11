@@ -91,7 +91,7 @@ void main() {
     expect(adapter.requests.single.headers['Authorization'], 'Bearer tok-1');
   });
 
-  test('names the language the person picked, else the device\'s', () async {
+  test("names the language the person picked, else the device's", () async {
     when(() => persistence.readSessionToken()).thenAnswer((_) async => null);
     final adapter = _CapturingAdapter();
     final dio = container.read(apiClientProvider)..httpClientAdapter = adapter;

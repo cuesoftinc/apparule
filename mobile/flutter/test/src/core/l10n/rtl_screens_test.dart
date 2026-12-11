@@ -126,8 +126,8 @@ child: Padding(
   });
 }
 
-/// The `EdgeInsets.only` calls that name a left or a right, and the `Positioned`
-/// calls that name only one of the two: neither mirrors in Arabic. They are
+/// The `EdgeInsets.only` calls that name a left or a right, and the
+/// `Positioned` calls that name only one of the two: neither mirrors in Arabic. They are
 /// found by their parentheses, so a call split over lines is read whole.
 List<String> _physicalCalls(String rel, String source) {
   final out = <String>[];

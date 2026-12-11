@@ -16,7 +16,7 @@ void main() {
       dotAll: true,
     ).firstMatch(plist);
     expect(block, isNotNull, reason: 'Info.plist has no CFBundleLocalizations');
-    final declared = RegExp(r'<string>(.*?)</string>')
+    final declared = RegExp('<string>(.*?)</string>')
         .allMatches(block!.group(1)!)
         .map((m) => m.group(1))
         .toList();
@@ -86,7 +86,7 @@ void main() {
     () {
       final config = File('android/app/src/main/res/xml/locales_config.xml')
           .readAsStringSync();
-      final declared = RegExp(r'<locale android:name="([^"]+)"')
+      final declared = RegExp('<locale android:name="([^"]+)"')
           .allMatches(config)
           .map((m) => m.group(1))
           .toList();

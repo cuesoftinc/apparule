@@ -114,7 +114,9 @@ describe.each([
           <Page />
         </I18nProvider>,
       );
-      const title = catalog[keyForEnglish(heading) as string];
+      const title = (catalog as Record<string, string>)[
+        keyForEnglish(heading) as string
+      ];
       await waitFor(() =>
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
           title,
@@ -159,7 +161,9 @@ describe("the language strip on a public page", () => {
     );
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-        ar[keyForEnglish("Apparule Support") as string],
+        (ar as Record<string, string>)[
+          keyForEnglish("Apparule Support") as string
+        ],
       ),
     );
     expect(document.documentElement.dir).toBe("rtl");
