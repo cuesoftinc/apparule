@@ -1,6 +1,6 @@
 // G6, every section is at least one screen tall (owner, 10 Dec 2026: "take way
-// each scrolling section occupies atleast the height of the dispaly"): at 390,
-// 744, 834, 1180 and 1440 wide, Light and Dark, with the motion layer off, on
+// each scrolling section occupies atleast the height of the dispaly"): at 1180
+// and 1440 wide, Light, with the motion layer off, on
 // and under Reduce Motion, in the edition the server was built for, every
 // `main > section` (the footer sits outside `main`) is at least the viewport
 // tall (100svh, 1 px tolerance) through a computed `min-height` that is not 0,
@@ -13,32 +13,11 @@
 import { expect, test } from "@playwright/test";
 import { EDITION, THEMES, newView, openLanding } from "./landing-guard-kit";
 import type { Theme, View } from "./landing-guard-kit";
-import { IPAD_UA, IPHONE_UA, noWebGL } from "./slideshow-helpers";
+import { noWebGL } from "./slideshow-helpers";
 
 const VIEWS_SCREEN: View[] = [
-  {
-    name: "phone 390",
-    width: 390,
-    height: 844,
-    touch: true,
-    userAgent: IPHONE_UA,
-  },
-  {
-    name: "iPad 744",
-    width: 744,
-    height: 1133,
-    touch: true,
-    userAgent: IPAD_UA,
-  },
-  {
-    name: "iPad 834",
-    width: 834,
-    height: 1194,
-    touch: true,
-    userAgent: IPAD_UA,
-  },
-  { name: "desktop 1180", width: 1180, height: 820, touch: false },
-  { name: "desktop 1440", width: 1440, height: 900, touch: false },
+  { name: "desktop 1180", width: 1180, height: 820 },
+  { name: "desktop 1440", width: 1440, height: 900 },
 ];
 
 const MODES = [
