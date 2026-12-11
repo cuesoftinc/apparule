@@ -74,9 +74,16 @@ void main() {
       );
     }
 
-    testWidgets('is 36 px tall', (tester) async {
+    testWidgets('is a 36 px face in a 44 px tap area', (tester) async {
       await pumpComponent(tester, AppChip(label: 'Dresses', onPressed: () {}));
-      expect(tester.getSize(find.byType(AppChip)).height, 36);
+      expect(tester.getSize(find.byType(AppChip)).height, 44);
+      final face = find.ancestor(
+        of: find.text('Dresses'),
+        matching: find.byWidgetPredicate(
+          (w) => w is Container && w.constraints?.maxHeight == 36,
+        ),
+      );
+      expect(tester.getSize(face).height, 36);
     });
 
     testWidgets('announces selected', (tester) async {

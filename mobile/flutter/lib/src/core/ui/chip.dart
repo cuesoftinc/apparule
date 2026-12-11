@@ -21,6 +21,11 @@ class AppChip extends StatelessWidget {
     super.key,
   });
 
+  /// The drawn pill's height; the tap area around it is
+  /// [AppIconButton.touchTarget].
+  static const double faceHeight =
+      AppLayoutTokens.controlHeightSm - AppSpaceTokens.s4;
+
   final String label;
 
   /// Tap handler; `null` renders the Disabled state.
@@ -65,13 +70,14 @@ class AppChip extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: AppIconButton.touchTarget),
         child: Align(
           widthFactor: 1,
+          heightFactor: 1,
           child: appDim(
             state,
             Stack(
               clipBehavior: Clip.none,
               children: <Widget>[
                 Container(
-                  height: AppLayoutTokens.controlHeightSm - AppSpaceTokens.s4,
+                  height: faceHeight,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpaceTokens.s12,
                   ),
