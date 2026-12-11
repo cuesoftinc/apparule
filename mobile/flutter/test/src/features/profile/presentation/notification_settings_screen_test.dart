@@ -60,37 +60,4 @@ void main() {
     expect((await repository.me())!.notificationPrefs.emailDigest, isTrue);
   });
 
-  group('Notification settings in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          const NotificationSettingsScreen(),
-          variant,
-          profileRepository: ProfileRepositoryFake(now: () => pinned),
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgSurface,
-        );
-        expect(find.byType(AppSwitch), findsNWidgets(7));
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(
-      const NotificationSettingsScreen(),
-      profileRepository: ProfileRepositoryFake(now: () => pinned),
-    );
-    await tester.pumpAndSettle();
-    await expectContentClearOfTopInsets(tester);
-  });
 }

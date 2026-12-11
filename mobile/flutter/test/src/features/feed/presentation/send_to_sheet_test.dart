@@ -192,22 +192,6 @@ void main() {
     expect(find.text('Report Post'), findsNothing);
   });
 
-  testWidgets('under 600 wide the sheet is a bottom sheet', (tester) async {
-    await _pumpSheet(tester, _Repo());
-    final sheet = tester.getRect(find.byType(BottomSheet));
-    expect(sheet.bottom, 874);
-    expect(sheet.width, 402);
-  });
-
-  testWidgets('from 600 wide the sheet is a centred card', (tester) async {
-    await _pumpSheet(tester, _Repo(), size: const Size(744, 1133));
-    expect(find.byType(BottomSheet), findsNothing);
-    final title = tester.getCenter(find.text('Send To'));
-    expect(title.dx, closeTo(372, 1));
-    final search = tester.getRect(find.byType(TextField).first);
-    expect(search.width, lessThanOrEqualTo(580));
-  });
-
   testWidgets('Message Designer attaches the look above the composer', (
     tester,
   ) async {

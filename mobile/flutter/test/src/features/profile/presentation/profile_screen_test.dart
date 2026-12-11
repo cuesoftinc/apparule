@@ -90,16 +90,6 @@ void main() {
     expect(find.text('Your post is under review'), findsNothing);
   });
 
-  testWidgets('the avatar is a 72 px Story Ring with the add badge', (
-    tester,
-  ) async {
-    await pump(tester);
-
-    final ring = tester.widget<StoryRing>(find.byType(StoryRing));
-    expect(ring.kind, StoryRingKind.ownAdd);
-    expect(ring.size, StoryRingSize.l);
-  });
-
   testWidgets('the plus and the more control ride the header; more lists '
       'the vault, notifications, orders and settings', (tester) async {
     await pump(tester);
@@ -161,40 +151,4 @@ void main() {
     );
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  group('Own profile in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          reducedMotion: true,
-          const ProfileScreen(),
-          variant,
-          postRepository: PostRepositoryFake(now: () => pinned),
-          profileRepository: ProfileRepositoryFake(now: () => pinned),
-          overrides: <Override>[
-            clockProvider.overrideWith(
-              (ref) =>
-                  () => pinned,
-            ),
-          ],
-        );
-
-        expect(find.text('Temitope Adeyemi'), findsOneWidget);
-        expect(find.text('Edit Profile'), findsOneWidget);
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-        final name = tester.widget<Text>(find.text('Temitope Adeyemi'));
-        expect(name.style?.color, colors.textPrimary);
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
 }

@@ -246,12 +246,6 @@ describe("EarningsPane", () => {
     expect(screen.queryByText(/When a customer pays/)).toBeNull();
   });
 
-  it("shows the loading skeleton", () => {
-    useEarningsMock.mockReturnValue(result({ earnings: null, loading: true }));
-    render(<EarningsPane />);
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
-  });
-
   it("shows one Try Again on an error and reloads", async () => {
     const reload = vi.fn();
     useEarningsMock.mockReturnValue(

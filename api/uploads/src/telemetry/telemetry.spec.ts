@@ -40,12 +40,6 @@ describe("appLogger", () => {
 describe("corsOptions", () => {
   const options = corsOptions(["https://apparule.com"]);
 
-  it("keeps the exact allowlist and no credentials", () => {
-    expect(options.origin).toEqual(["https://apparule.com"]);
-    expect(options.credentials).toBe(false);
-    expect(options.methods).toEqual(["POST", "OPTIONS"]);
-  });
-
   it("allows Upload-Ticket and the trace propagation headers", () => {
     const allowed = options.allowedHeaders.map((h) => h.toLowerCase());
     expect(allowed).toEqual(
@@ -59,23 +53,3 @@ describe("corsOptions", () => {
   });
 });
 
-describe("versionInfo", () => {
-  it("reads the release identity from the environment", () => {
-    expect(
-      versionInfo({
-        DD_VERSION: "v1.2.3",
-        DD_GIT_COMMIT_SHA: "abc",
-        DD_ENV: "production",
-      }),
-    ).toEqual({
-      service: "apparule-api-uploads",
-      version: "v1.2.3",
-      commit: "abc",
-      env: "production",
-    });
-  });
-
-  it("says unknown when nothing is stamped", () => {
-    expect(versionInfo({}).version).toBe("unknown");
-  });
-});

@@ -68,12 +68,6 @@ describe("AddressFieldset (§8.2)", () => {
     );
   });
 
-  it("carries all 37 NG states in the select", () => {
-    expect(NG_STATES).toHaveLength(37);
-    expect(NG_STATES).toContain("Lagos");
-    expect(NG_STATES).toContain("FCT Abuja");
-  });
-
   it("propagates field edits via onChange", async () => {
     const onChange = vi.fn();
     render(

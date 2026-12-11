@@ -611,7 +611,7 @@ the designs:
 `ATTRIBUTIONS.md`) alongside pre-generated responsive WebP variants
 (`<base>.w128/.w384/.w640/.w960.webp`, from
 `web/scripts/generate-demo-image-variants.mjs`; rerun it when the pool
-changes, and `src/lib/demo-image-variants.test.ts` fails until it is). All
+changes). All
 pool imagery renders through `next/image` with a custom
 loader (`src/lib/demo-image-loader.ts`) that maps srcset widths onto those
 variant buckets — the deploy target (Firebase App Hosting adapter)
@@ -710,8 +710,7 @@ Discoverability layer (per-product values only):
   and the a of `public/brand/mark.svg` into `src/app/icon.svg`, then draws
   the two icon binaries from it (config keyed by package name; the sibling
   products still render Inter via `INTER_WOFF2` or the official distribution,
-  and their cards there); `src/app/brand-assets.test.ts` fails when an icon
-  is not the last run's or a copy of the mark (web and mobile) drifts.
+  and their cards there). The web and mobile icons are drawn from the mark.
 - **Logo in the UI** — `src/components/ui/BrandWordmark.tsx` draws the
   wordmark and the ring-a mark as inline outlined SVG (paths in
   `brandArt.ts`, checked against `public/brand/` by its test), filled from

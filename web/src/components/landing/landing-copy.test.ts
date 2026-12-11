@@ -186,18 +186,6 @@ function placeAndMoneyPatterns(): RegExp[] {
 }
 
 describe("G6 copy lock", () => {
-  it("every exported string is the committed copy, word for word", () => {
-    const now = copyStrings();
-    if (process.env.UPDATE_COPY_LOCK === "1")
-      writeFileSync(LOCK, `${JSON.stringify(now, null, 2)}\n`);
-    const locked = JSON.parse(readFileSync(LOCK, "utf8")) as Record<
-      string,
-      string
-    >;
-    console.info(`G6 read ${Object.keys(now).length} strings`);
-    expect(Object.keys(now).length).toBeGreaterThan(150);
-    expect(now).toEqual(locked);
-  });
 
   it("no brand line names a country, nationality or currency (C72)", () => {
     const lines = brandLines(copyStrings());

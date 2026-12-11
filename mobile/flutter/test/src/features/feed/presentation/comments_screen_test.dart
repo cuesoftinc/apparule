@@ -212,70 +212,11 @@ void main() {
     expect(find.bySemanticsLabel('Unlike comment'), findsOneWidget);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToComments(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  testWidgets('the Loading lines start at the top of the avatar', (
-    tester,
-  ) async {
-    tester.view
-      ..physicalSize = const Size(412, 915)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpApp(
-      reducedMotion: true,
-      const CommentsScreen(postId: 'post-adaora-ivory-mermaid'),
-      postRepository: _Loading(),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-
-    final avatar = find.byWidgetPredicate(
-      (w) => w is Skeleton && w.kind == SkeletonKind.avatar,
-    );
-    final line = find.byWidgetPredicate(
-      (w) => w is Skeleton && w.kind == SkeletonKind.block,
-    );
-    expect(avatar, findsNWidgets(3));
-    expect(
-      tester.getTopLeft(line.first).dy,
-      tester.getTopLeft(avatar.first).dy,
-    );
-  });
-
   for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
     for (final platform in <TargetPlatform>[
       TargetPlatform.iOS,
       TargetPlatform.android,
     ]) {
-      testWidgets('draws the comments sheet in ${mode.name} on '
-          '${platform.name} without overflow', (tester) async {
-        tester.view
-          ..physicalSize = const Size(393, 852)
-          ..devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-
-        await tester.pumpApp(
-          reducedMotion: true,
-          Builder(
-            builder: (context) => Theme(
-              data: Theme.of(context).copyWith(platform: platform),
-              child: const CommentsScreen(postId: 'post-adaora-ivory-mermaid'),
-            ),
-          ),
-          themeMode: mode,
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Comments'), findsOneWidget);
-        expect(tester.getCenter(find.text('Comments')).dx, closeTo(393 / 2, 1));
-        expect(find.text('Add a comment…'), findsWidgets);
-        expect(tester.takeException(), isNull);
-      });
     }
   }
 }

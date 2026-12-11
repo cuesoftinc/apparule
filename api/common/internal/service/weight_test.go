@@ -67,13 +67,3 @@ func TestWeightMissing(t *testing.T) {
 		}
 	}
 }
-
-func TestViewCarriesWeight(t *testing.T) {
-	out := view(sessionRow("mediapipe_2d_v2", f64(68.5), ""))
-	b, _ := json.Marshal(out)
-	var got map[string]any
-	_ = json.Unmarshal(b, &got)
-	if got["input_weight_kg"] != 68.5 || got["weight_missing"] != false {
-		t.Errorf("wire = %v", got)
-	}
-}

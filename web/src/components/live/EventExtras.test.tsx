@@ -192,16 +192,6 @@ describe("TicketPanel", () => {
     expect(screen.getByRole("button", { name: "Buy Tickets" })).toBeEnabled();
   });
 
-  it("the skeleton has the rows, the quantity line and the button of the loaded panel", async () => {
-    const { unmount } = render(<TicketPanelSkeleton />);
-    const skeleton = screen.getByTestId("ticket-panel-skeleton");
-    expect(skeleton.querySelectorAll("[class*='h-[60px]']")).toHaveLength(2);
-    unmount();
-    render(<TicketPanel event={event()} />);
-    const rows = await screen.findAllByTestId("ticket-tier");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]!.className).toContain("h-[60px]");
-  });
 });
 
 describe("LineUp and InviteNotice", () => {

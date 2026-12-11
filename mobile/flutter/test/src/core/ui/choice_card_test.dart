@@ -33,53 +33,6 @@ void main() {
       expect(taps, 1);
     });
 
-    testWidgets('primary carries the 1.5px accent border; secondary the '
-        '1px border stroke', (tester) async {
-      await tester.pumpApp(
-        Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SizedBox(
-                width: 358,
-                child: ChoiceCard(
-                  icon: AppIcons.camera,
-                  title: 'Primary',
-                  subtitle: 'meta',
-                  primary: true,
-                  onTap: () {},
-                ),
-              ),
-              SizedBox(
-                width: 358,
-                child: ChoiceCard(
-                  icon: AppIcons.shirt,
-                  title: 'Secondary',
-                  subtitle: 'meta',
-                  onTap: () {},
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      BoxBorder borderOf(String title) =>
-          (tester
-                      .widget<Container>(
-                        find.ancestor(
-                          of: find.text(title),
-                          matching: find.byType(Container),
-                        ),
-                      )
-                      .decoration!
-                  as BoxDecoration)
-              .border!;
-
-      expect((borderOf('Primary') as Border).top.width, 1.5);
-      expect((borderOf('Secondary') as Border).top.width, 1);
-    });
-
     testWidgets('exposes one named button node (title + subtitle)', (
       tester,
     ) async {

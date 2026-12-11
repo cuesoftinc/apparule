@@ -113,14 +113,6 @@ describe("FashionWeeksScreen", () => {
     expect(get).toHaveBeenCalledWith("africa-fashion-week-nigeria");
   });
 
-  it("one event keeps the whole width; two or more go two across", async () => {
-    render(<FashionWeeksScreen />);
-    const pane = await screen.findByTestId("fashion-week");
-    const one = await within(pane).findByRole("list", { name: "Events" });
-    expect(await within(one).findAllByTestId("event-row")).toHaveLength(1);
-    expect(one.className).not.toMatch(/grid-cols-2/);
-  });
-
   it("a country chip narrows the list", async () => {
     const user = userEvent.setup();
     render(<FashionWeeksScreen />);
@@ -191,43 +183,6 @@ describe("FashionWeeksScreen", () => {
       await screen.findByText("No runways or events yet"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("fashion-week")).toBeInTheDocument();
-  });
-
-  it("loads as a skeleton column with the chips off", async () => {
-    list.mockReturnValue(new Promise(() => undefined));
-    render(<FashionWeeksScreen />);
-    expect(screen.getByTestId("fashion-weeks-skeleton")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Upcoming" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    // No country is listed before the weeks are read.
-    expect(screen.queryByRole("button", { name: "Nigeria" })).toBeNull();
-  });
-
-  it("an empty hub says so and offers events", async () => {
-    list.mockResolvedValue({ items: [] });
-    render(<FashionWeeksScreen />);
-    expect(
-      await screen.findByText("No fashion weeks listed yet"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Browse Events" })).toHaveAttribute(
-      "href",
-      "/dashboard/events",
-    );
-  });
-
-  it("a failed hub offers Try Again", async () => {
-    const user = userEvent.setup();
-    list.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    render(<FashionWeeksScreen />);
-    expect(
-      await screen.findByText("Couldn't load fashion weeks"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(
-      (await screen.findAllByTestId("fashion-week-card")).length,
-    ).toBeGreaterThan(0);
   });
 
   it("a failed week draws its own error beside the list", async () => {

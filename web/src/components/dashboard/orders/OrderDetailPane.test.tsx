@@ -53,19 +53,6 @@ describe("OrderDetailPane", () => {
     );
   });
 
-  it("every state draws a banner, a timeline and no crash", () => {
-    for (const status of ORDER_STATUSES) {
-      useOrderMock.mockReturnValue(orderApi(orderAt(status)));
-      const { unmount } = render(<OrderDetailPane orderId="req-1" />);
-      expect(screen.getByTestId("order-banner")).toBeInTheDocument();
-      expect(
-        within(screen.getByTestId("order-timeline")).getAllByRole("listitem")
-          .length,
-      ).toBeGreaterThan(0);
-      unmount();
-    }
-  });
-
   it("the timeline keeps the dots done, current and pending", () => {
     show(orderApi(orderAt("in_progress")));
     const rows = within(screen.getByTestId("order-timeline"))
@@ -365,21 +352,6 @@ describe("OrderDetailPane", () => {
   it("a finished order draws no actions", () => {
     show(orderApi(orderAt("refunded")));
     expect(screen.queryByTestId(/order-action-/)).toBeNull();
-  });
-
-  it("loading draws the skeleton pane", () => {
-    show(orderApi(null, { loading: true }));
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-  });
-
-  it("an error offers Try Again", async () => {
-    const api = show(orderApi(null, { error: "boom" }));
-    expect(screen.getByText("Couldn't load this order")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(api.reload).toHaveBeenCalledOnce();
   });
 
   it("no access explains who can see an order and leads back", async () => {

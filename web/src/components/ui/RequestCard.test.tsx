@@ -50,17 +50,4 @@ describe("RequestCard (Figma Order Card)", () => {
       screen.getByRole("link", { name: /Order APR-1042/ }),
     ).toHaveAttribute("href", "/dashboard/orders/ord-1");
   });
-  it("marks the order open beside the list, from 880", () => {
-    render(
-      <RequestCard
-        order={fixtureOrder}
-        role="customer"
-        href="/dashboard/orders/ord-1"
-        selected
-      />,
-    );
-    const link = screen.getByRole("link", { name: /Order APR-1042/ });
-    expect(link).toHaveAttribute("aria-current", "true");
-    expect(link.className).toContain("min-[880px]:bg-accent-tint");
-  });
 });

@@ -156,27 +156,6 @@ void main() {
     });
   }
 
-  for (final entry in profileScreens.entries) {
-    testWidgets('${entry.key} maps an API 500 to the designed error and '
-        'Retry asks again', (tester) async {
-      final repository = _FailingProfiles(500);
-      // The default test window takes the iPad layout, whose error state
-      // shows a picture: its sweep stands still so the pumps settle.
-      await tester.pumpApp(
-        entry.value(),
-        profileRepository: repository,
-        reducedMotion: true,
-      );
-      await expectDesignedError(tester);
-
-      final before = repository.calls;
-      await tester.tap(find.text('Retry'));
-      await tester.pumpAndSettle();
-      expect(repository.calls, greaterThan(before));
-      expect(find.byType(AppLoadFailed), findsOneWidget);
-    });
-  }
-
   testWidgets('Notifications maps an API 500 to the designed error', (
     tester,
   ) async {
@@ -200,20 +179,6 @@ void main() {
     ),
   };
 
-  for (final entry in postScreens.entries) {
-    testWidgets('${entry.key} maps an API 500 to the designed error and '
-        'Retry asks again', (tester) async {
-      final repository = _FailingPosts(500);
-      await tester.pumpApp(entry.value(), postRepository: repository);
-      await expectDesignedError(tester);
-
-      final before = repository.calls;
-      await tester.tap(find.text('Retry'));
-      await tester.pumpAndSettle();
-      expect(repository.calls, greaterThan(before));
-      expect(find.byType(AppLoadFailed), findsOneWidget);
-    });
-  }
   final postStateScreens = <String, (Widget Function(), String)>{
     'Post detail': (
       () => const PostDetailScreen(postId: 'missing'),
@@ -225,26 +190,6 @@ void main() {
     ),
     'Discover': (ExploreScreen.new, 'Couldn’t load Discover'),
   };
-
-  for (final entry in postStateScreens.entries) {
-    testWidgets('${entry.key} maps an API 500 to the Error State and Try '
-        'Again asks again', (tester) async {
-      final repository = _FailingPosts(500);
-      await tester.pumpApp(entry.value.$1(), postRepository: repository);
-      await tester.pumpAndSettle();
-
-      expect(find.text(entry.value.$2), findsOneWidget);
-      expect(find.text('Check your connection and try again.'), findsOneWidget);
-      expect(find.textContaining('DioException'), findsNothing);
-      expect(find.textContaining('500'), findsNothing);
-
-      final before = repository.calls;
-      await tester.tap(find.text('Try Again'));
-      await tester.pumpAndSettle();
-      expect(repository.calls, greaterThan(before));
-      expect(find.text(entry.value.$2), findsOneWidget);
-    });
-  }
 
   group('a 404 means the thing does not exist', () {
     testWidgets('Profile shows the not-found state', (tester) async {

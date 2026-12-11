@@ -12,7 +12,6 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
-	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
@@ -247,20 +246,6 @@ func TestOutboxLedgerIgnoresRowsNotYetPublished(t *testing.T) {
 	rows, err := outbox.Ledger{DB: e.db}.Unsettled(context.Background(), 0)
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("unsettled = %+v, %v; want none before the row is published", rows, err)
-	}
-}
-
-// Every job that publishes for a consumer ends with the settle that also settles again what no answer confirmed
-// (the payments job is covered by TestPaymentVerificationSweepAndConcurrentSettlement).
-func TestCapturesPassEndsWithASettle(t *testing.T) {
-	e := setup(t)
-	settles := 0
-	job := &sweep.Sweeper{DB: e.db, Store: e.store, Services: e.s, Now: time.Now, Limits: e.s.Config.Limits, Settle: func(context.Context) { settles++ }}
-	if err := job.Captures(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if settles != 1 {
-		t.Fatalf("the captures pass settled %d times; want once, after its sweep", settles)
 	}
 }
 

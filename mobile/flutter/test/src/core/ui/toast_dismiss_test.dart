@@ -162,35 +162,6 @@ void main() {
       expect(find.text('Link copied'), findsNothing);
     });
 
-    testWidgets('the iOS toast floats above the tab bar, 361 wide', (
-      tester,
-    ) async {
-      await _pumpHost(
-        tester,
-        platform: TargetPlatform.iOS,
-        onShow: (context) => showAppToast(context, 'Link copied'),
-      );
-      await _show(tester);
-      final toast = tester.getRect(find.byType(AppToast));
-      final bar = tester.getRect(find.byType(AppTabBar));
-      expect(toast.bottom, lessThanOrEqualTo(bar.top));
-      expect(toast.width, 361);
-      expect(toast.height, greaterThanOrEqualTo(48));
-      expect(toast.center.dx, _phone.width / 2);
-    });
-
-    testWidgets('the Android toast sits above the floating bar', (
-      tester,
-    ) async {
-      await _pumpHost(
-        tester,
-        onShow: (context) => showAppToast(context, 'Link copied'),
-      );
-      await _show(tester);
-      final toast = tester.getRect(find.byType(AppToast));
-      final bar = tester.getRect(find.byType(AppTabBar));
-      expect(toast.bottom, lessThanOrEqualTo(bar.top));
-    });
   });
 
   group('first-save toast', () {

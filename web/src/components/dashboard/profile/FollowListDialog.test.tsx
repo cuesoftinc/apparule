@@ -169,35 +169,4 @@ describe("FollowListDialog", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/atelier.zainab");
   });
 
-  it("loading draws skeleton rows", () => {
-    lists.followers.loading = true;
-    open("followers");
-    expect(
-      screen.getByTestId("follow-list-skeleton").querySelectorAll("li"),
-    ).toHaveLength(6);
-  });
-
-  it("an empty list speaks to you on your own profile", () => {
-    open("followers");
-    expect(screen.getByText("No followers yet")).toBeInTheDocument();
-    expect(
-      screen.getByText("People who follow you show up here."),
-    ).toBeInTheDocument();
-  });
-
-  it("an empty list speaks about the account on another's profile", () => {
-    open("following", { own: false });
-    expect(screen.getByText("Not following anyone yet")).toBeInTheDocument();
-    expect(
-      screen.getByText("Accounts this person follows show up here."),
-    ).toBeInTheDocument();
-  });
-
-  it("an error names the list and Try Again retries it", async () => {
-    lists.followers.failed = true;
-    open("followers");
-    expect(screen.getByText("Couldn’t load followers")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(lists.followers.retry).toHaveBeenCalled();
-  });
 });

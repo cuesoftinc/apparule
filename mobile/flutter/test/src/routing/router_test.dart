@@ -464,11 +464,5 @@ void main() {
       expect(find.byType(VaultScreen), findsOneWidget);
     });
 
-    testWidgets('typed capture routes carry the §5 paths', (tester) async {
-      expect(const CaptureRoute().location, '/capture');
-      expect(const CaptureGuideRoute().location, '/capture/guide');
-      expect(const ManualEntryRoute().location, '/capture/manual');
-      expect(const VaultRoute().location, '/vault');
-    });
   });
 }

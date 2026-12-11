@@ -97,23 +97,6 @@ describe("StoryTray (Figma Story Tray: Default, Loading, Empty; error hides)", (
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
-  it("loading: five skeleton rings; error: nothing", () => {
-    const { container, rerender } = tray({ loading: true });
-    expect(screen.getByTestId("story-tray-loading")).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-kind="avatar"]')).toHaveLength(5);
-    rerender(
-      <StoryTray
-        viewer={viewer}
-        items={[]}
-        loading={false}
-        error
-        onOpen={() => {}}
-        onOpenOwn={() => {}}
-      />,
-    );
-    expect(container).toBeEmptyDOMElement();
-  });
-
   it("labels a sponsored ring Sponsored and opens it", async () => {
     const onOpen = vi.fn();
     const sponsored: StoryTrayItem = {

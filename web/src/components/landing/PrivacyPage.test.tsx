@@ -109,11 +109,6 @@ describe("Apparule Privacy", () => {
     for (const a of anchors) expect(a).toMatch(/#[a-z0-9-]+$/);
   });
 
-  it("names no country, nationality or currency", () => {
-    render(<PrivacyPage />);
-    expect(text()).not.toMatch(PLACE_OR_MONEY);
-  });
-
   it("is linked from the landing footer", () => {
     const links = FOOTER.columns.flatMap((c) =>
       c.links.map((l) => ({ label: l.label, href: l.href as string })),

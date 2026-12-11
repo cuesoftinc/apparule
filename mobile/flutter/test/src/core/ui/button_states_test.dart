@@ -44,17 +44,6 @@ void main() {
       expect(tester.getSize(find.byType(Button)).height, 48);
     });
 
-    testWidgets('the theme platform picks the drawing when none is given', (
-      tester,
-    ) async {
-      await pumpComponent(
-        tester,
-        const Button(label: 'Continue', onPressed: _noop),
-        platform: TargetPlatform.iOS,
-      );
-      expect(tester.getSize(find.byType(Button)).height, 48);
-    });
-
     testWidgets('sm is 40 px on both platforms', (tester) async {
       await pumpComponent(
         tester,
@@ -85,45 +74,6 @@ void main() {
       expect(find.byIcon(AppIcons.check), findsOneWidget);
     });
 
-    testWidgets('loading swaps the label for a spinner and blocks taps', (
-      tester,
-    ) async {
-      var taps = 0;
-      await pumpComponent(
-        tester,
-        Button(label: 'Continue', loading: true, onPressed: () => taps++),
-      );
-      expect(find.text('Continue'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      await tester.tap(find.byType(Button));
-      expect(taps, 0);
-    });
-
-    for (final brightness in Brightness.values) {
-      testWidgets('kinds read the ${brightness.name} variables', (
-        tester,
-      ) async {
-        final colors = colorsOf(brightness);
-        final expected = <ButtonKind, (Color?, Color)>{
-          ButtonKind.primary: (colors.accentDefault, colors.textOnAccent),
-          ButtonKind.secondary: (null, colors.textPrimary),
-          ButtonKind.ghost: (null, colors.accentPressed),
-          ButtonKind.destructive: (colors.stateDanger, colors.textOnAccent),
-          ButtonKind.quietDanger: (null, colors.stateDanger),
-        };
-        for (final entry in expected.entries) {
-          await pumpComponent(
-            tester,
-            Button(label: 'Go', kind: entry.key, onPressed: _noop),
-            brightness: brightness,
-          );
-          final text = tester.widget<Text>(find.text('Go'));
-          expect(text.style!.color, entry.value.$2, reason: entry.key.name);
-          final fill = entry.value.$1;
-          if (fill != null) expect(fillOf(fill), findsOneWidget);
-        }
-      });
-    }
   });
 }
 

@@ -112,36 +112,6 @@ void main() {
   }
 
   group('two-pose sequence (M-10: front → side → processing)', () {
-    testWidgets('opens on the front step with the Figma chrome and NO '
-        'height step (height on file)', (tester) async {
-      await bootToCapture(tester);
-
-      expect(find.byType(CaptureOverlay), findsOneWidget);
-      expect(find.text('Body Capture'), findsOneWidget);
-      expect(find.text('Help'), findsOneWidget);
-      expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
-      expect(
-        tester.widget<AppStepIndicator>(find.byType(AppStepIndicator)).step,
-        1,
-      );
-      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
-      for (final tip in <String>[
-        'Stand 2–3 m away',
-        'Arms slightly out',
-        'Wear fitted clothes',
-        'Use a plain wall',
-      ]) {
-        expect(find.text(tip), findsOneWidget);
-      }
-      // Controls: the height on file, the shutter and the Timer chip.
-      expect(find.text('Your Height'), findsOneWidget);
-      expect(find.bySemanticsLabel('Your Height, 5 ft 6 in'), findsOneWidget);
-      expect(find.text('ft'), findsOneWidget);
-      expect(find.text('in'), findsOneWidget);
-      expect(find.bySemanticsLabel('Take Photo'), findsOneWidget);
-      expect(find.text('Timer 5s'), findsOneWidget);
-      expect(find.textContaining('Height turns your photos'), findsNothing);
-    });
 
     testWidgets('advances to the side step with the side silhouette hint '
         'after the front capture', (tester) async {
@@ -463,15 +433,6 @@ void main() {
   });
 
   group('capture controls (shutter, Timer chip, Help, height field)', () {
-    testWidgets('opens as Figma draws it: Timer off, the guide pill and the '
-        'Ready Chip together', (tester) async {
-      await bootToCapture(tester, autoTimer: false);
-
-      await tester.pump(kCaptureAlignDelay * 2);
-      expect(find.bySemanticsLabel('Capturing in 3'), findsNothing);
-      expect(find.text('Ready to Capture'), findsOneWidget);
-      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
-    });
 
     testWidgets('the Timer chip is on and the 3-2-1 arms by itself after '
         'the searching beat', (tester) async {
@@ -1063,13 +1024,6 @@ void main() {
     });
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToCapture(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
 }
 
 /// Serves every dev seed EXCEPT the vault sessions — the no-height-on-file

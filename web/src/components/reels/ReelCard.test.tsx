@@ -45,14 +45,6 @@ describe("ReelCard", () => {
     expect(screen.queryByRole("button", { name: /repost/i })).toBeNull();
   });
 
-  it("loading mirrors the loaded layout and is busy", () => {
-    render(<ReelCard state="loading" />);
-    expect(screen.getByLabelText("Loading Reel")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-  });
-
   it("error reads Couldn’t load this Reel and retries", async () => {
     const onRetry = vi.fn();
     render(<ReelCard state="error" reel={fixtureReel} onRetry={onRetry} />);

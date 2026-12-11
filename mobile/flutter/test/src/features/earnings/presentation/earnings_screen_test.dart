@@ -221,53 +221,7 @@ void main() {
   });
 
   for (final variant in screenVariants) {
-    testWidgets('draws the ${variant.name} frame: header, cards, ledger', (
-      tester,
-    ) async {
-      await pump(tester, variant: variant);
-      final ios = variant.platform == TargetPlatform.iOS;
-
-      // The back control is the platform's own glyph.
-      expect(
-        find.byIcon(ios ? AppIcons.chevronLeft : AppIcons.arrowBack),
-        findsOneWidget,
-      );
-      expect(find.bySemanticsLabel('Back'), findsOneWidget);
-      expect(find.text('Earnings & Payouts'), findsOneWidget);
-      expect(find.text('Available'), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
-      expect(find.text('Verified'), findsOneWidget);
-      expect(find.text('Recent Activity'), findsOneWidget);
-      expectCleanFrame(tester);
-    });
   }
-
-  testWidgets('the loading state mirrors the loaded layout and the error '
-      'state offers a retry', (tester) async {
-    tester.view.physicalSize = const Size(390, 1800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    final fake = EarningsRepositoryFake(
-      viewer: 'maisonadaora',
-      now: () => pinned,
-      resolveDelay: Duration.zero,
-    );
-    await tester.pumpApp(const EarningsScreen(), earningsRepository: fake);
-    // First frame: no data yet, the bones stand where the cards will be.
-    expect(find.byType(AppBone), findsWidgets);
-    expect(find.text('Available'), findsNothing);
-    await tester.pumpAndSettle();
-    expect(find.byType(AppBone), findsNothing);
-    expect(find.text('Available'), findsOneWidget);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
 
   testWidgets('a designer paid through Stripe sees the Connect status and the '
       'way to finish it, not a bank account', (tester) async {

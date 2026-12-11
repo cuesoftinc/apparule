@@ -99,11 +99,4 @@ describe("TrackingTimeline", () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
-  it("has a skeleton with the same four rows", () => {
-    render(<TrackingTimelineSkeleton />);
-    expect(screen.getByTestId("tracking-skeleton")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-  });
 });

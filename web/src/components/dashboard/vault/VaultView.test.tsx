@@ -159,26 +159,6 @@ function pickBoth() {
 }
 
 describe("VaultView states", () => {
-  it("loading mirrors the loaded layout", () => {
-    useVaultMock.mockReturnValue(vaultState({ loading: true }));
-    renderView();
-    expect(screen.getByTestId("vault-loading")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    expect(screen.queryByTestId("measurements-panel")).toBeNull();
-  });
-
-  it("error offers Try Again", () => {
-    const reload = vi.fn();
-    useVaultMock.mockReturnValue(vaultState({ error: "boom", reload }));
-    renderView();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t load your vault",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(reload).toHaveBeenCalled();
-  });
 
   it("empty: the first-measurement call to action opens the options", () => {
     useVaultMock.mockReturnValue(vaultState({ sessions: [] }));

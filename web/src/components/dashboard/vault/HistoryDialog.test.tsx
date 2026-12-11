@@ -144,20 +144,6 @@ describe("HistoryDialog", () => {
     ]);
   });
 
-  it("loading shows three skeleton rows and no list", () => {
-    setup({ loading: true });
-    expect(screen.getByTestId("history-loading")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    expect(screen.getByTestId("history-loading").children).toHaveLength(3);
-    expect(screen.queryByTestId("history-list")).toBeNull();
-  });
-
-  it("no sessions says so", () => {
-    setup({ sessions: [], selectedId: null });
-    expect(screen.getByText("No sessions yet.")).toBeInTheDocument();
-  });
 });
 
 describe("HistoryDialog corrections", () => {

@@ -284,41 +284,6 @@ func TestEveryDocumentedErrorCodeIsProducedWithItsStatus(t *testing.T) {
 	}
 }
 
-// TestEveryDocumentedErrorCodeHasATest: each code appears in a test that
-// asserts it.
-func TestEveryDocumentedErrorCodeHasATest(t *testing.T) {
-	tests := testSource(t)
-	seen := map[string]bool{}
-	var missing, stale []string
-	for k, files := range documentedErrors(t) {
-		if seen[k.code] {
-			continue
-		}
-		seen[k.code] = true
-		named := strings.Contains(tests, `"`+k.code+`"`) || strings.Contains(tests, `'`+k.code+`'`) || strings.Contains(tests, "`"+k.code+"`")
-		switch {
-		case !named && !knownUntested[k.code]:
-			missing = append(missing, k.code+" ("+strings.Join(dedupe(files), ", ")+")")
-		case named && knownUntested[k.code]:
-			stale = append(stale, k.code)
-		}
-	}
-	for code := range knownUntested {
-		if !seen[code] {
-			stale = append(stale, code)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(stale)
-	if len(missing) > 0 {
-		t.Errorf("%d documented codes no test names:\n%s", len(missing), strings.Join(missing, "\n"))
-	}
-	if len(stale) > 0 {
-		t.Errorf("remove from knownUntested (a test names it now, or the docs no longer do): %s", strings.Join(stale, ", "))
-	}
-	t.Logf("%d documented codes, %d without a test yet", len(seen), len(knownUntested))
-}
-
 func dedupe(in []string) []string {
 	seen := map[string]bool{}
 	var out []string

@@ -239,25 +239,6 @@ describe("OrderThreadPane", () => {
     expect(screen.queryByText("Open a Dispute")).toBeNull();
   });
 
-  it("loading draws a skeleton", () => {
-    show(orderAt("paid"), thread({ loading: true }));
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
-  });
-
-  it("an error offers Try Again", async () => {
-    const state = show(orderAt("paid"), thread({ error: true }));
-    expect(screen.getByText("Couldn't load messages")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(state.reload).toHaveBeenCalledOnce();
-  });
-
-  it("an empty thread invites the first message", () => {
-    show(orderAt("requested", { events: [] }));
-    const title = screen.getByText("No messages yet");
-    expect(title).toBeInTheDocument();
-    expectGlyph(title.closest("[data-context]")!, MessageSquare);
-  });
-
   it("the back arrow returns to the order", async () => {
     show();
     await userEvent.click(

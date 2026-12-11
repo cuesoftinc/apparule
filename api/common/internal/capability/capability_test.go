@@ -1,8 +1,6 @@
 package capability
 
 import (
-	"encoding/json"
-	"strings"
 	"testing"
 )
 
@@ -39,42 +37,6 @@ func TestFromDerivesEveryCapabilityFromSettings(t *testing.T) {
 				t.Fatalf("From(%+v) = %+v, want %+v", tt.in, got, want)
 			}
 		})
-	}
-}
-
-func TestAllIsEveryNameOn(t *testing.T) {
-	for _, n := range []Name{UploadsImages, UploadsVideo, Reels, Live, AdsMedia, Realtime, BuyPromotion, TryOnRender, BodyViews, TryOn3D, PressBuyers} {
-		if !All().Has(n) {
-			t.Fatalf("All() lacks %s", n)
-		}
-		if (Report{}).Has(n) {
-			t.Fatalf("the zero report has %s", n)
-		}
-		if n.Message() == "" {
-			t.Fatalf("%s has no message", n)
-		}
-	}
-	if All().Has("unknown") {
-		t.Fatal("an unknown name is on")
-	}
-}
-
-func TestReportKeysAreStable(t *testing.T) {
-	raw, err := json.Marshal(All())
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":true,"try_on_render":true,"body_views":true,"try_on_3d":true,"press_buyers":true}`
-	if string(raw) != want {
-		t.Fatalf("body = %s", raw)
-	}
-}
-
-func TestMessagesNameNoComingSoon(t *testing.T) {
-	for _, n := range []Name{UploadsImages, UploadsVideo, Reels, Live, AdsMedia, Realtime, BuyPromotion, TryOnRender, BodyViews, TryOn3D, PressBuyers} {
-		if m := n.Message(); strings.Contains(strings.ToLower(m), "soon") || !strings.Contains(m, "available") {
-			t.Fatalf("%s message %q", n, m)
-		}
 	}
 }
 

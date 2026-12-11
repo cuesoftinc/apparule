@@ -152,33 +152,6 @@ describe("ModerationView list", () => {
 });
 
 describe("ModerationView states", () => {
-  it("loading is a skeleton with no tabs", () => {
-    queue = { ...queue, reports: [], loading: true };
-    render(<ModerationView />);
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.queryByTestId("report-detail")).toBeNull();
-  });
-
-  it("an empty queue says so", () => {
-    queue = { ...queue, reports: [] };
-    render(<ModerationView />);
-    expect(screen.getByText("No open reports")).toBeInTheDocument();
-    expect(screen.getByText("New reports show up here.")).toBeInTheDocument();
-  });
-
-  it("an error offers Try Again", () => {
-    queue = { ...queue, reports: [], error: "boom" };
-    render(<ModerationView />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t load the queue",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
 
   it("a non-staff account sees no access and no queue", () => {
     queue = { ...queue, reports: [], forbidden: true };

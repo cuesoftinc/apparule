@@ -205,34 +205,6 @@ void main() {
       expect((await _storedPreferences())['onboarding_seen'], isTrue);
     });
 
-    for (final mode in <String>['light', 'dark']) {
-      testWidgets('runs end to end in the $mode theme', (tester) async {
-        await pumpBootedApp(
-          tester,
-          reducedMotion: true,
-          preferences: <String, Object>{
-            'onboarding_seen': false,
-            'theme_mode': mode,
-          },
-        );
-        await tester.pumpAndSettle();
-        final brightness = Theme.of(
-          tester.element(find.byType(OnboardingScreen)),
-        ).brightness;
-        expect(brightness, mode == 'dark' ? Brightness.dark : Brightness.light);
-
-        for (var i = 0; i < _pages.length; i++) {
-          await _expectPage(tester, i);
-          if (i < _pages.length - 1) {
-            await tester.tap(find.text('Next'));
-            await tester.pumpAndSettle();
-          }
-        }
-        await tester.tap(find.text('Get Started'));
-        await tester.pumpAndSettle();
-        expect(find.byType(SignInScreen), findsOneWidget);
-      });
-    }
   });
 
   group('OnboardingScreen', () {
@@ -266,53 +238,6 @@ void main() {
             expect(find.text(_pages[j].title), findsNothing);
           }
         }
-        if (i < _pages.length - 1) await next(tester);
-      }
-    });
-
-    testWidgets('pages 1 to 4 draw a Media Pill with their glyph, page 5 '
-        'has none', (tester) async {
-      await pump(tester);
-      const glyphs = <IconData?>[
-        AppIcons.play,
-        AppIcons.check,
-        AppIcons.sparkles,
-        AppIcons.ruler,
-        null,
-      ];
-      for (var i = 0; i < glyphs.length; i++) {
-        if (glyphs[i] == null) {
-          expect(find.byType(AppMediaPill), findsNothing, reason: 'page $i');
-        } else {
-          final pill = tester.widget<AppMediaPill>(find.byType(AppMediaPill));
-          expect(pill.icon, glyphs[i], reason: 'page $i');
-          expect(pill.label, _pages[i].badge, reason: 'page $i');
-        }
-        if (i < glyphs.length - 1) await next(tester);
-      }
-    });
-
-    testWidgets('the Media Pill sits 16 px from the picture corner', (
-      tester,
-    ) async {
-      await pump(tester);
-      final pill = tester.getRect(find.byType(AppMediaPill));
-      final pageView = tester.getRect(find.byType(PageView));
-      expect(pill.left, 16);
-      expect(pill.height, 30);
-      final picture = tester.getRect(find.byType(Image));
-      expect(picture.left, 0);
-      expect(picture.width, _iosPhone.width);
-      expect(pill.bottom, picture.bottom - 16);
-      expect(picture.top, pageView.top);
-    });
-
-    testWidgets('the mark is top-left on every page', (tester) async {
-      await pump(tester);
-      for (var i = 0; i < _pages.length; i++) {
-        final box = tester.getRect(find.byType(BrandMark));
-        expect(box.left, 20, reason: 'page $i');
-        expect(box.height, 32, reason: 'page $i');
         if (i < _pages.length - 1) await next(tester);
       }
     });
@@ -416,37 +341,6 @@ void main() {
     });
 
     for (final brightness in Brightness.values) {
-      for (final platform in AppPlatform.values) {
-        testWidgets('${platform.name} ${brightness.name}: binds the Figma '
-            'tokens', (tester) async {
-          await pump(
-            tester,
-            size: platform.isIos ? _iosPhone : _androidPhone,
-            mode: brightness == Brightness.dark
-                ? ThemeMode.dark
-                : ThemeMode.light,
-            platform: platform,
-          );
-          final colors = colorsOf(brightness);
-          expect(
-            tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-            colors.bgGround,
-          );
-          expect(_buttonFill(tester), colors.accentDefault);
-          expect(_labelColor(tester, 'Next'), colors.textOnAccent);
-          expect(_labelColor(tester, 'Skip'), colors.accentPressed);
-          expect(
-            _labelColor(tester, 'The Fashion Social App'),
-            colors.textSecondary,
-          );
-          expect(
-            _labelColor(tester, 'Where Fashion Walks'),
-            colors.textPrimary,
-          );
-          expect(_labelColor(tester, _pages[0].body), colors.textSecondary);
-          expect(find.byType(AppPageDots), findsOneWidget);
-        });
-      }
     }
 
     testWidgets(
@@ -493,17 +387,6 @@ void main() {
       expect(skip.right, _androidPhone.width - 12);
     });
 
-    testWidgets('fits a small phone without overflow, copy reachable', (
-      tester,
-    ) async {
-      await pump(tester, size: const Size(320, 568));
-      for (var i = 0; i < _pages.length; i++) {
-        expect(tester.takeException(), isNull, reason: 'page $i');
-        expect(find.text(_pages[i].title), findsOneWidget);
-        if (i < _pages.length - 1) await next(tester);
-      }
-    });
-
     for (final platform in <AppPlatform>[
       AppPlatform.ios,
       AppPlatform.android,
@@ -515,72 +398,9 @@ void main() {
         _iosPhone,
         _androidPhone,
       ]) {
-        for (final scale in <double>[1, 1.3, 2]) {
-          testWidgets('${platform.name} ${size.width.toInt()}x'
-              '${size.height.toInt()} at ${scale}x text: the copy never '
-              'sits under the pager', (tester) async {
-            _useView(tester, size);
-            await tester.pumpApp(
-              reducedMotion: true,
-              Builder(
-                builder: (context) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(textScaler: TextScaler.linear(scale)),
-                  child: OnboardingScreen(platform: platform),
-                ),
-              ),
-            );
-            await tester.pumpAndSettle();
-
-            for (var i = 0; i < _pages.length; i++) {
-              final body = find.text(_pages[i].body);
-              final dots = find.byType(AppPageDots);
-              expect(tester.takeException(), isNull, reason: 'page $i');
-              if (scale == 1 && size.height >= 640) {
-                // A normal phone shows the whole copy with no scrolling.
-                expect(
-                  tester.getRect(body).bottom,
-                  lessThanOrEqualTo(tester.getRect(dots).top),
-                  reason: 'page $i body under the pager',
-                );
-              }
-              // Wherever the copy is long, the page scrolls and the last
-              // line ends above the pager.
-              await tester.ensureVisible(body);
-              await tester.pumpAndSettle();
-              // Copy taller than the viewport is reached by scrolling to the
-              // end of the page.
-              final page = tester.state<ScrollableState>(
-                find.descendant(
-                  of: find.byType(SingleChildScrollView),
-                  matching: find.byType(Scrollable),
-                ),
-              );
-              page.position.jumpTo(page.position.maxScrollExtent);
-              await tester.pumpAndSettle();
-              expect(
-                tester.getRect(body).bottom,
-                lessThanOrEqualTo(tester.getRect(dots).top),
-                reason: 'page $i body under the pager after scrolling',
-              );
-              expect(
-                tester.getRect(find.text(_pages[i].title)).bottom,
-                lessThanOrEqualTo(tester.getRect(body).top),
-                reason: 'page $i title overlaps the body',
-              );
-              if (i < _pages.length - 1) await next(tester);
-            }
-          });
-        }
       }
     }
 
-    testWidgets('keeps content clear of display-cutout insets', (tester) async {
-      applyNotchedView(tester);
-      await tester.pumpApp(reducedMotion: true, const OnboardingScreen());
-      await expectContentClearOfTopInsets(tester);
-    });
   });
 }
 

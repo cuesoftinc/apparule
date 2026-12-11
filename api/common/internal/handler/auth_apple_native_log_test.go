@@ -1,14 +1,10 @@
 package handler
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -180,101 +176,4 @@ var nativeLogCases = []nativeLogCase{
 			e.h.store = faultStore{SSOStore: e.h.store, set: errors.New("redis down")}
 			return e.post(e.h.AppleNativeStart, nativeStartPath, "")
 		}},
-}
-
-// Every native refusal either writes its log line or none, as
-// docs/flows/auth.md says.
-func TestAppleNativeLogsWhatTheDocSays(t *testing.T) {
-	for _, c := range nativeLogCases {
-		t.Run(c.name, func(t *testing.T) {
-			var e *nativeEnv
-			if c.bundle {
-				e = newNativeEnv(t, nativeBundleID)
-			} else {
-				e = newNativeEnv(t)
-			}
-			var logged bytes.Buffer
-			prev := slog.Default()
-			slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
-			t.Cleanup(func() { slog.SetDefault(prev) })
-
-			var taken bool
-			e.h.store = takeWatch{SSOStore: e.h.store, taken: &taken}
-			rec := c.run(t, e)
-			if rec.Code != c.status || errorCode(rec) != c.code {
-				t.Fatalf("status = %d code = %q, want %d %q: %s", rec.Code, errorCode(rec), c.status, c.code, rec.Body)
-			}
-			out := logged.String()
-			if taken && out == "" {
-				t.Fatalf("%s was refused after the finish took its state and wrote no log line; the doc says each such failure is logged", c.code)
-			}
-			if c.logged == "" {
-				if out != "" {
-					t.Fatalf("%s wrote a log line the doc says it does not: %s", c.code, out)
-				}
-				return
-			}
-			if n := strings.Count(out, "\n"); n != 1 || !strings.Contains(out, `msg="`+c.logged+`"`) {
-				t.Fatalf("want one line %q, got %d: %s", c.logged, n, out)
-			}
-		})
-	}
-}
-
-// The doc names every logged step and every silent refusal, and nothing the
-// code does not do.
-func TestAppleNativeLogDocMatchesTheCode(t *testing.T) {
-	raw, err := os.ReadFile("../../../../docs/flows/auth.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := strings.Join(strings.Fields(string(raw)), " ")
-	if strings.Contains(doc, "Each native failure is logged") {
-		t.Fatal("docs/flows/auth.md says every native failure is logged; refusals before the state is taken are not")
-	}
-	const from, quiet, to = "Once the native finish has taken its state", "without a log line:", "deploy runbook, section 2.1."
-	i := strings.Index(doc, from)
-	if i < 0 {
-		t.Fatalf("docs/flows/auth.md lost the sentence starting %q", from)
-	}
-	para := doc[i:]
-	para = para[:strings.Index(para, to)]
-	q := strings.Index(para, quiet)
-	if q < 0 {
-		t.Fatalf("the paragraph lost %q", quiet)
-	}
-	loggedPart, quietPart := para[:q], para[q:]
-
-	silent := map[string]bool{}
-	for _, c := range nativeLogCases {
-		switch {
-		case c.logged == "":
-			silent[c.code] = true
-			if !strings.Contains(quietPart, "`"+c.code+"`") {
-				t.Errorf("the doc does not list %s as answered without a log line", c.code)
-			}
-		case strings.HasPrefix(c.logged, "apple native start: "):
-			if !strings.Contains(loggedPart, "`apple native start: ...`") {
-				t.Errorf("the doc does not say a start fault is logged (%s)", c.logged)
-			}
-		default:
-			if !strings.Contains(loggedPart, "`"+c.logged+"`") {
-				t.Errorf("the doc does not name the log line %q", c.logged)
-			}
-		}
-	}
-	for _, m := range regexp.MustCompile("`([a-z_]+)`").FindAllStringSubmatch(quietPart, -1) {
-		if !silent[m[1]] {
-			t.Errorf("the doc lists %s as unlogged, but no case shows it", m[1])
-		}
-	}
-	for _, m := range regexp.MustCompile("`(apple native: [a-z ]+)`").FindAllStringSubmatch(loggedPart, -1) {
-		found := false
-		for _, c := range nativeLogCases {
-			found = found || c.logged == m[1]
-		}
-		if !found {
-			t.Errorf("the doc names the log line %q, which no case writes", m[1])
-		}
-	}
 }

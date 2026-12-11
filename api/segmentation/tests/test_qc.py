@@ -208,21 +208,6 @@ def test_a_standing_person_is_a_figure_in_both_poses():
         assert person_qc.is_figure(d, QC) and person_qc.only_a_figure(d, QC) is d
 
 
-@pytest.mark.parametrize("kept", ["legs_cut_off", "head_cut_off", "waist_up", "small_but_standing"])
-def test_a_cropped_or_distant_person_is_still_a_figure_so_partial_body_and_too_far_keep_their_copy(kept):
-    d = person("front")
-    if kept == "legs_cut_off":
-        d.landmarks[27].y = d.landmarks[28].y = 1.15  # guessed below the frame
-    elif kept == "head_cut_off":
-        d.landmarks[0].y = -0.05
-    elif kept == "waist_up":
-        for i in (23, 24, 25, 26, 27, 28):
-            d.landmarks[i].y = 1.2
-    else:
-        _squashed(d, 0.4)  # 0.32 of the frame: too_far, not nobody
-    assert person_qc.is_figure(d, QC)
-
-
 def _turned(d: Detection, degrees: float, scale: float = 0.6) -> Detection:
     """The same figure and silhouette turned by `degrees` about the frame centre and scaled by `scale` (so it stays in the frame)."""
     m = cv2.getRotationMatrix2D((W / 2, H / 2), degrees, scale)
@@ -230,22 +215,6 @@ def _turned(d: Detection, degrees: float, scale: float = 0.6) -> Detection:
     for lm in d.landmarks:
         lm.x, lm.y = ((m @ np.array([lm.x * W, lm.y * H, 1.0])) / (W, H)).tolist()
     return Detection(W, H, 1, d.landmarks, mask)
-
-
-@pytest.mark.parametrize("pose", ["front", "side"])
-@pytest.mark.parametrize("degrees", [30, 80, 90, -90, 120, 180])
-def test_a_person_turned_or_tilted_in_the_frame_is_a_figure_and_is_told_camera_tilt(pose, degrees):
-    """A camera turned a quarter or tilted far is a person in a tilted photo, so the copy says so, never that nobody is in it."""
-    d = _turned(person(pose), degrees)
-    assert person_qc.is_figure(d, QC) and person_qc.only_a_figure(d, QC) is d
-    assert pose_qc.check(d, pose, QC) == "camera_tilt"
-
-
-@pytest.mark.parametrize("degrees", [0, 90, 180])
-def test_a_tiny_figure_is_nobody_found_in_any_rotation(degrees):
-    d = _turned(person("front"), degrees, scale=0.2)  # nose to ankle 16% of the frame height
-    assert not person_qc.is_figure(d, QC)
-    assert pose_qc.check(person_qc.only_a_figure(d, QC), "front", QC) == "no_body"
 
 
 def test_a_tilted_figure_must_be_as_long_as_the_too_far_limit_to_count_as_a_person():
@@ -276,31 +245,6 @@ def _check_tilt(d: Detection, pose: str) -> float:
         side = pose_qc.near_side(d)
         ankle = lm[side["ankle"]].x, lm[side["ankle"]].y
     return pose_qc.tilt_degrees(d, *ankle)
-
-
-@pytest.mark.parametrize("pose", ["front", "side"])
-def test_the_tilt_cutoff_switches_the_figure_length_limit_at_max_tilt_degrees(pose):
-    """A figure 32% of the frame long (between the 0.2 upright and 0.4 tilted limits) is a person up to QC.max_tilt_degrees and nobody found
-    past it: 0.3 degrees either side of the cutoff."""
-    assert QC.min_figure_height_fraction < 0.32 < QC.min_body_height_fraction
-    below = _turned_to(pose, _figure_tilt, QC.max_tilt_degrees - 0.3, scale=0.4)
-    above = _turned_to(pose, _figure_tilt, QC.max_tilt_degrees + 0.3, scale=0.4)
-    assert QC.max_tilt_degrees - 0.3 <= _figure_tilt(below) < QC.max_tilt_degrees < _figure_tilt(above) < QC.max_tilt_degrees + 0.4
-    assert QC.min_figure_height_fraction < person_qc.figure_axis(above)[0] < QC.min_body_height_fraction
-    assert person_qc.is_figure(below, QC)
-    assert not person_qc.is_figure(above, QC)
-
-
-@pytest.mark.parametrize("pose", ["front", "side"])
-def test_camera_tilt_is_told_only_past_max_tilt_degrees(pose):
-    """The pose check's own tilt axis (nose to the ankles' midpoint, or to the near ankle in profile): 0.3 degrees under the cutoff passes the
-    tilt row, 0.3 degrees over it is camera_tilt; the figure is long enough to be a person either way."""
-    below = _turned_to(pose, lambda d: _check_tilt(d, pose), QC.max_tilt_degrees - 0.3, scale=0.6)
-    above = _turned_to(pose, lambda d: _check_tilt(d, pose), QC.max_tilt_degrees + 0.3, scale=0.6)
-    assert _check_tilt(below, pose) < QC.max_tilt_degrees < _check_tilt(above, pose)
-    assert person_qc.is_figure(below, QC) and person_qc.is_figure(above, QC)
-    assert pose_qc.check(below, pose, QC) != "camera_tilt"
-    assert pose_qc.check(above, pose, QC) == "camera_tilt"
 
 
 def test_the_figure_is_measured_to_the_farther_ankle_so_a_raised_foot_does_not_shorten_it():

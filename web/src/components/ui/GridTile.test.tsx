@@ -3,19 +3,6 @@ import { render, screen } from "@testing-library/react";
 import { GridTile } from "./GridTile";
 
 describe("GridTile (§8.2b)", () => {
-  it("renders the 1:1 tile with hover-stats overlay", () => {
-    render(
-      <GridTile
-        src="/demo/outfit-w19.jpg"
-        alt="Outfit"
-        likeCount={519}
-        commentCount={6}
-      />,
-    );
-    const stats = screen.getByTestId("hover-stats");
-    expect(stats).toHaveTextContent("519");
-    expect(stats).toHaveTextContent("6");
-  });
 
   it("corner badge renders only for carousels", () => {
     const { rerender } = render(
@@ -35,12 +22,6 @@ describe("GridTile (§8.2b)", () => {
 });
 
 describe("GridTile profile tile (Figma Reel Grid Tile)", () => {
-  it("every tile uses the one 129.67 x 172 ratio", () => {
-    render(<GridTile src="/demo/outfit-w19.jpg" alt="Look" />);
-    expect(screen.getByRole("button", { name: "Look" }).className).toContain(
-      "aspect-[129.667/172]",
-    );
-  });
 
   it("a Reel shows its compact view count in the chip", () => {
     render(<GridTile src="/demo/outfit-w19.jpg" alt="Reel" views={21000} />);

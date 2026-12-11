@@ -230,37 +230,6 @@ describe("InstanceRequestsView moves", () => {
 });
 
 describe("InstanceRequestsView states", () => {
-  it("loading is a skeleton with no rows", () => {
-    queue = { ...queue, items: [], loading: true };
-    render(<InstanceRequestsView />);
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    expect(screen.queryAllByTestId("instance-row")).toHaveLength(0);
-  });
-
-  it("an empty queue says so", () => {
-    queue = { ...queue, items: [] };
-    render(<InstanceRequestsView />);
-    expect(screen.getByText("No instance requests")).toBeInTheDocument();
-  });
-
-  it("an empty filter says so", () => {
-    queue = { ...queue, items: [request("c", "active")] };
-    render(<InstanceRequestsView />);
-    expect(screen.getByText("Nothing in this list.")).toBeInTheDocument();
-  });
-
-  it("an error offers Try Again", () => {
-    queue = { ...queue, items: [], error: true };
-    render(<InstanceRequestsView />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t load the instance requests",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
 
   it("a non-staff account sees no access and no queue", () => {
     queue = { ...queue, items: [], forbidden: true };

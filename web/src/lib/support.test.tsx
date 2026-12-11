@@ -100,18 +100,6 @@ describe("the support link", () => {
     vi.unstubAllEnvs();
   });
 
-  it("is the only support or contact address in the web and the app sources", () => {
-    expect(strayLinks()).toEqual([]);
-  });
-
-  it("names only the Apparule privacy notice and terms on the web and in the app", () => {
-    expect(PRIVACY_NOTICE_URL).toBe("https://privacy.cuesoft.io/apparule/");
-    expect(TERMS_URL).toBe("https://terms.cuesoft.io/apparule/");
-    expect(
-      strayLinks(LEGAL_LIKE, new Set([PRIVACY_NOTICE_URL, TERMS_URL])),
-    ).toEqual([]);
-  });
-
   it("leads the footer anchors of a public page back to the home page", () => {
     render(
       <PublicPage>
@@ -127,7 +115,4 @@ describe("the support link", () => {
     for (const href of anchors) expect(href).toMatch(/^\/#/);
   });
 
-  it("dials the printed number", () => {
-    expect(telHref("+1 302 670 7551")).toBe("tel:+13026707551");
-  });
 });

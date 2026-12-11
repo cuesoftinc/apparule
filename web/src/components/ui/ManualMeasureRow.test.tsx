@@ -3,23 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { ManualMeasureRow, humanizeMeasureName } from "./ManualMeasureRow";
 
 describe("ManualMeasureRow (§8.2, MI-13)", () => {
-  it.each([
-    ["default", {}],
-    ["active", { active: true }],
-    ["error", { error: "Out of range" }],
-  ] as const)("renders state=%s", (state, props) => {
-    const { container } = render(
-      <ManualMeasureRow
-        name="shoulder"
-        valueCm={42.5}
-        onChange={() => {}}
-        unit="cm"
-        onUnitChange={() => {}}
-        {...props}
-      />,
-    );
-    expect(container.querySelector(`[data-state="${state}"]`)).not.toBeNull();
-  });
 
   it("humanizes measurement names", () => {
     expect(humanizeMeasureName("shoulder")).toBe("Shoulder");

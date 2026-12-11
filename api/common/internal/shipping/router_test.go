@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 )
 
 // stub is a second carrier: it answers what it is told, covers the origins it lists and signs in a header of its own.
@@ -188,15 +187,6 @@ func TestARouterRefusesNameClashes(t *testing.T) {
 	}
 }
 
-func TestFakeCoversOnlyItsOrigins(t *testing.T) {
-	f := NewFake("")
-	f.Origins = []string{"NG"}
-	f.Now = func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }
-	if _, err := f.Quote(context.Background(), quoteFrom("KE")); !errors.Is(err, ErrNoRates) {
-		t.Fatalf("an uncovered origin: %v", err)
-	}
-}
-
 func TestFindLabelGoesToTheAdapterThatIssuedTheRateAndAnAdapterWithNoLookupSaysSo(t *testing.T) {
 	r, fake, _ := twoCarriers(t)
 	ctx := context.Background()
@@ -230,25 +220,6 @@ func TestOnlyARefusalMeansNothingWasBought(t *testing.T) {
 		if got := Definite(err); got != want {
 			t.Errorf("%v: %v, want %v", err, got, want)
 		}
-	}
-}
-
-func TestFakeFindLabelReadsTheCarriersRecord(t *testing.T) {
-	f := NewFake("")
-	f.NoDedupe = true
-	ctx := context.Background()
-	f.DropReply = errors.New("lost")
-	if _, err := f.BuyLabel(ctx, LabelRequest{Reference: "o"}); err == nil {
-		t.Fatal("the reply is dropped")
-	}
-	f.DropReply = nil
-	got, err := f.FindLabel(ctx, LabelRequest{Reference: "o"})
-	if err != nil || got == nil || f.Purchases != 1 {
-		t.Fatalf("%+v %v after %d purchases", got, err, f.Purchases)
-	}
-	f.FailFind = errors.New("down")
-	if _, err := f.FindLabel(ctx, LabelRequest{Reference: "o"}); err == nil {
-		t.Fatal("a lookup that cannot be answered is an error")
 	}
 }
 

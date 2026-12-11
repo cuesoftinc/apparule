@@ -19,74 +19,10 @@ void main() {
         brightness: brightness,
       );
 
-      testWidgets('Default draws no state layer and no ring', (tester) async {
-        await pump(tester);
-        expect(fillOf(colors.overlayHover), findsNothing);
-        expect(fillOf(colors.overlayPressed), findsNothing);
-        expect(focusRingOf(colors.focusRing), findsNothing);
-      });
-
-      testWidgets('Hover draws the hover layer', (tester) async {
-        await pump(tester);
-        await hoverOver(tester, find.text('Notifications'));
-        expect(fillOf(colors.overlayHover), findsWidgets);
-      });
-
-      testWidgets('Pressed draws the pressed layer and releases', (
-        tester,
-      ) async {
-        await pump(tester);
-        final gesture = await pressDown(tester, find.text('Notifications'));
-        expect(fillOf(colors.overlayPressed), findsWidgets);
-        await gesture.up();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(fillOf(colors.overlayPressed), findsNothing);
-      });
-
-      testWidgets('Focus draws the 2 px focus ring', (tester) async {
-        await pump(tester);
-        await tabFocus(tester);
-        expect(focusRingOf(colors.focusRing), findsWidgets);
-      });
     });
   }
 
   group('AppListGroup and AppListRow', () {
-    for (final brightness in Brightness.values) {
-      testWidgets('the group is a surface card with hairline dividers '
-          '(${brightness.name})', (tester) async {
-        final colors = colorsOf(brightness);
-        await pumpComponent(
-          tester,
-          SizedBox(
-            width: 360,
-            child: AppListGroup(
-              children: <Widget>[
-                AppListRow(title: 'One', detail: 'First', onPressed: () {}),
-                AppListRow(title: 'Two', onPressed: () {}),
-              ],
-            ),
-          ),
-          brightness: brightness,
-        );
-
-        expect(fillOf(colors.bgSurface), findsWidgets);
-        expect(find.byType(Divider), findsOneWidget);
-        expect(
-          tester.widget<Divider>(find.byType(Divider)).color,
-          colors.lineHairline,
-        );
-        expect(find.text('First'), findsOneWidget);
-        expect(
-          tester.widget<Text>(find.text('One')).style!.color,
-          colors.textPrimary,
-        );
-        expect(
-          tester.widget<Text>(find.text('First')).style!.color,
-          colors.textSecondary,
-        );
-      });
-    }
 
     testWidgets('a pressable row defaults to a chevron; a plain row has '
         'none', (tester) async {

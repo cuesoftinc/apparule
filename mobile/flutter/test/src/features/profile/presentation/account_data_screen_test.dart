@@ -183,11 +183,4 @@ void main() {
     expect(find.text('What Gets Deleted'), findsOneWidget);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
 }

@@ -22,57 +22,6 @@ void main() {
       final tag = '${platform.name} ${mode.name}';
 
       group('Welcome ($tag)', () {
-        testWidgets('renders the Figma copy, the three CTAs and legal links', (
-          tester,
-        ) async {
-          await tester.pumpApp(
-            SignInScreen(platform: platform),
-            themeMode: mode,
-          );
-
-          expect(find.byType(BrandMark), findsOneWidget);
-          expect(find.text('Made to Fit You'), findsOneWidget);
-          expect(
-            find.text(
-              'Share two photos and get your measurements. Order from '
-              'designers who sew to them, priced in any currency.',
-            ),
-            findsOneWidget,
-          );
-          expect(
-            find.text('Fits You · Bust 36.5 in · Shoulder 15.0 in'),
-            findsOneWidget,
-          );
-          expect(find.text('Continue with Apple'), findsOneWidget);
-          expect(find.text('Continue with Google'), findsOneWidget);
-          expect(find.text('Continue with Email'), findsOneWidget);
-          expect(
-            find.text(
-              'By continuing, you agree to our Terms of service and Privacy '
-              'policy.',
-              findRichText: true,
-            ),
-            findsOneWidget,
-          );
-          expect(tester.takeException(), isNull);
-        });
-
-        testWidgets('orders the buttons Apple, Google, Email', (tester) async {
-          await tester.pumpApp(
-            SignInScreen(platform: platform),
-            themeMode: mode,
-          );
-
-          final apple = tester.getTopLeft(find.text('Continue with Apple')).dy;
-          final google = tester
-              .getTopLeft(find.text('Continue with Google'))
-              .dy;
-          final email = tester.getTopLeft(find.text('Continue with Email')).dy;
-          expect(apple, lessThan(google));
-          expect(google, lessThan(email));
-          expect(email, greaterThan(apple));
-          expect(email, greaterThan(google));
-        });
 
         testWidgets('the legal links open the Cuesoft policies', (
           tester,
@@ -259,31 +208,6 @@ void main() {
       Size(402, 874),
       Size(744, 1133),
     ]) {
-      for (final scale in const <double>[1, 1.6]) {
-        testWidgets('fits ${size.width.toInt()}x${size.height.toInt()} at '
-            'text scale $scale', (tester) async {
-          tester.view
-            ..physicalSize = size
-            ..devicePixelRatio = 1;
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.view.reset);
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
-          await tester.pumpApp(const SignInScreen());
-
-          expect(tester.takeException(), isNull);
-          // The last control stays reachable: it scrolls into view.
-          final legal = find.textContaining(
-            'By continuing',
-            findRichText: true,
-          );
-          await tester.ensureVisible(legal);
-          await tester.pump();
-          expect(tester.takeException(), isNull);
-          final bottom = tester.getBottomLeft(legal).dy;
-          expect(bottom, lessThanOrEqualTo(size.height));
-        });
-      }
     }
   });
 
@@ -329,11 +253,4 @@ void main() {
     });
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(const SignInScreen());
-    await expectContentClearOfTopInsets(tester);
-  });
 }

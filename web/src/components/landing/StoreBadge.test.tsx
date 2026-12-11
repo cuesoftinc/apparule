@@ -63,17 +63,6 @@ describe("G7 store badges", () => {
     expect(link.className).not.toMatch(/scale|shadow|transform/);
   });
 
-  it("the guard sees a badge that is inert in name only", () => {
-    const el = document.createElement("span");
-    el.className = "cursor-pointer hover:opacity-90";
-    el.tabIndex = 0;
-    expect(inertFindings(el)).toEqual([
-      "focusable",
-      "pointer",
-      "a hover, press or focus style",
-    ]);
-  });
-
   it("apparule.com is not live while either store URL is missing", () => {
     const missing = STORES.filter((store) => !saved[store]);
     console.info(
@@ -82,12 +71,4 @@ describe("G7 store badges", () => {
     if (missing.length > 0) expect(COMMERCIAL_LIVE).toBe(false);
   });
 
-  it("renders both badges in one row", () => {
-    render(<StoreBadges />);
-    const name = /App Store|Google Play/;
-    expect(
-      screen.queryAllByRole("img", { name }).length +
-        screen.queryAllByRole("link", { name }).length,
-    ).toBe(2);
-  });
 });

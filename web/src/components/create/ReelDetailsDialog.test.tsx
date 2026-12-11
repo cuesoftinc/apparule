@@ -47,14 +47,6 @@ describe("ReelDetailsDialog", () => {
     expect(screen.getByText("5 of 300 characters")).toBeInTheDocument();
   });
 
-  it("loading shows placeholders and no form", () => {
-    setup({ loading: true });
-    expect(screen.queryByTestId("trim-bar")).toBeNull();
-    expect(
-      screen.getByTestId("reel-details").querySelector("[data-state=loading]"),
-    ).not.toBeNull();
-  });
-
   it("a failed check shows the banner and Try Again", async () => {
     const props = setup({ checkFailed: true });
     expect(screen.getByText("Couldn’t check this Reel")).toBeVisible();

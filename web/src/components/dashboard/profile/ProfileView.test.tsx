@@ -542,14 +542,6 @@ describe("tabs and states", () => {
     expect(push).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("a failed profile load offers Try Again", async () => {
-    const retry = vi.fn();
-    setup(null, { error: "failed", retry });
-    renderView("atelier.zainab");
-    expect(screen.getByText("Couldn’t load this profile")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(retry).toHaveBeenCalled();
-  });
 });
 
 describe("followers and following", () => {

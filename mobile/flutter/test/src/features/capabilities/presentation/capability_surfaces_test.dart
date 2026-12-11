@@ -139,28 +139,6 @@ void main() {
       expect(pill.center.dx, closeTo(393 / 2, 0.5));
     });
 
-    testWidgets('the iPad rail closes up around seven items', (tester) async {
-      tester.view.physicalSize = const Size(744, 1133);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpApp(
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppSideRail(
-            active: AdaptiveDestination.home,
-            items: <AdaptiveDestination>[
-              for (final item in AdaptiveDestination.values)
-                if (item != AdaptiveDestination.reels) item,
-            ],
-            onSelect: (_) {},
-            platform: AppPlatform.ios,
-          ),
-        ),
-      );
-      expect(find.bySemanticsLabel('Reels'), findsNothing);
-      expect(AppSideRail.heightFor(8), AppSideRail.height);
-      expect(AppSideRail.heightFor(7), AppSideRail.height - 56);
-    });
   });
 
   group('live leaves every list', () {

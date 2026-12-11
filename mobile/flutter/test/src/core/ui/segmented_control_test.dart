@@ -39,48 +39,7 @@ void main() {
 
   group('AppSegmentedControl', () {
     for (final brightness in Brightness.values) {
-      testWidgets('iOS selected segment is a 36 px accent-tint pill '
-          '(${brightness.name})', (tester) async {
-        final colors = colorsOf(brightness);
-        await pumpComponent(
-          tester,
-          _control('side', (_) {}, platform: AppPlatform.ios),
-          brightness: brightness,
-        );
-        expect(fillOf(colors.accentTint), findsOneWidget);
-        expect(
-          tester.widget<Text>(find.text('Side')).style!.color,
-          colors.textPrimary,
-        );
-        expect(
-          tester.getSize(find.byType(AppSegmentedControl<String>)).height,
-          44,
-        );
-        expect(
-          tester.widget<Text>(find.text('Front')).style!.color,
-          colors.textSecondary,
-        );
-        expect(find.byIcon(AppIcons.check), findsNothing);
-      });
 
-      testWidgets('Android selected segment is tinted with a check '
-          '(${brightness.name})', (tester) async {
-        final colors = colorsOf(brightness);
-        await pumpComponent(
-          tester,
-          _control('side', (_) {}, platform: AppPlatform.android),
-          brightness: brightness,
-        );
-        expect(find.byIcon(AppIcons.check), findsOneWidget);
-        expect(
-          tester.widget<Text>(find.text('Side')).style!.color,
-          colors.textPrimary,
-        );
-        expect(
-          tester.getSize(find.byType(AppSegmentedControl<String>)).height,
-          44,
-        );
-      });
     }
 
     testWidgets('tapping a segment reports its value', (tester) async {

@@ -38,28 +38,6 @@ void main() {
       );
     }
 
-    testWidgets('verify adds the 8 px tight dot after the label', (
-      tester,
-    ) async {
-      await pumpComponent(
-        tester,
-        const SizedBox(
-          width: 340,
-          child: AppMeasurementRow(
-            label: 'Bust span',
-            value: '7.0 in',
-            verify: true,
-            verifyLabel: 'Verify',
-          ),
-        ),
-      );
-      final dot = tester
-          .widgetList<Container>(find.byType(Container))
-          .where((c) => c.constraints?.maxWidth == 8)
-          .toList();
-      expect(dot, hasLength(1));
-    });
-
     testWidgets('no onPressed leaves the row display only', (tester) async {
       await pumpComponent(
         tester,

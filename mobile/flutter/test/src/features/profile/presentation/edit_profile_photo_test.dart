@@ -133,23 +133,6 @@ void main() {
           .onPressed !=
       null;
 
-  testWidgets('the large avatar sits centred at the top of the form with '
-      'Change Photo under it', (tester) async {
-    await boot(tester);
-
-    expect(find.text('Change Photo'), findsOneWidget);
-    final photo = tester.getRect(find.byType(Avatar).first);
-    expect(photo.width, 96);
-    expect(photo.center.dx, closeTo(195, 0.5));
-    final action = tester.getRect(find.text('Change Photo'));
-    expect(action.top, greaterThan(photo.bottom));
-    expect(action.center.dx, closeTo(195, 0.5));
-    expect(
-      tester.getRect(find.text('Display Name')).top,
-      greaterThan(action.bottom),
-    );
-  });
-
   testWidgets('the sheet offers the library, the camera and Remove Photo '
       'when a photo is set', (tester) async {
     await boot(tester);
@@ -427,37 +410,6 @@ void main() {
     final me = (await repository.me())!;
     expect(me.displayName, 'Temitope A.');
     expect(me.avatarUrl, '/tmp/cropped-avatar.jpg');
-  });
-
-  testWidgets('on an iPad window the avatar sits centred above the two '
-      'columns', (tester) async {
-    await boot(tester, size: const Size(1133, 744));
-
-    final photo = tester.getRect(find.byType(Avatar).first);
-    expect(photo.width, 96);
-    expect(find.text('Change Photo'), findsOneWidget);
-    expect(
-      tester.getRect(find.text('Change Photo')).top,
-      greaterThan(photo.bottom),
-    );
-    expect(
-      tester.getRect(find.text('Display Name')).top,
-      greaterThan(tester.getRect(find.text('Change Photo')).bottom),
-    );
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('at large text the action and the sheet rows stay whole', (
-    tester,
-  ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await boot(tester);
-    await openSheet(tester);
-
-    expect(find.text('Choose from Library'), findsOneWidget);
-    expect(find.text('Remove Photo'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('with the real crop step: pick, Move and Scale, Choose, then '

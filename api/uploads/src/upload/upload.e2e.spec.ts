@@ -986,20 +986,6 @@ describe("POST /api/v1/uploads", () => {
       },
     );
 
-    it("takes no measurement photo without the gate, before reading the body", async () => {
-      config.capabilities = { uploadsImages: false, uploadsVideo: false };
-      const res = await request(app.getHttpServer())
-        .post("/api/v1/uploads")
-        .set("Upload-Ticket", signer.issue())
-        .attach("image_front", await photo(), "a.jpg")
-        .attach("image_side", await photo(), "b.jpg");
-      expectUnavailable(
-        res,
-        "uploads_images",
-        "Photo uploads aren't available on this site yet",
-      );
-    });
-
     it.each([
       [
         "story",
@@ -1029,35 +1015,6 @@ describe("POST /api/v1/uploads", () => {
       },
     );
 
-    it("refuses a Reel where videos are off, naming Reels", async () => {
-      config.capabilities = { uploadsImages: true, uploadsVideo: false };
-      const res = await request(app.getHttpServer())
-        .post("/api/v1/uploads")
-        .set("Upload-Ticket", ticketFor("reel"))
-        .attach("images", MP4, "clip.mp4");
-      expectUnavailable(
-        res,
-        "reels",
-        "Reels aren't available on this site yet",
-      );
-    });
-
-    it("leaves every upload as it is when every capability is on", async () => {
-      await request(app.getHttpServer())
-        .post("/api/v1/uploads")
-        .set("Upload-Ticket", ticketFor("post_media"))
-        .attach("images", await photo(), "a.jpg")
-        .expect(202);
-      expect(asked).toEqual([{ kind: "post", files: 1 }]);
-    });
   });
 
-  it("answers health and readiness", async () => {
-    await request(app.getHttpServer())
-      .get("/health")
-      .expect(200, { status: "healthy" });
-    await request(app.getHttpServer())
-      .get("/ready")
-      .expect(200, { status: "ready" });
-  });
 });

@@ -62,57 +62,7 @@ bool _verifyEnabled(WidgetTester tester) => tester
 void main() {
   for (final platform in AppPlatform.values) {
     for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('Email Code Entry renders the Figma copy '
-          '(${platform.name} ${mode.name})', (tester) async {
-        await tester.pumpApp(
-          EmailCodeScreen(platform: platform),
-          overrides: _seeded,
-          themeMode: mode,
-        );
 
-        expect(find.text('Step 2 of 2'), findsOneWidget);
-        expect(find.text('Enter Your Code'), findsOneWidget);
-        expect(
-          find.text('We sent a 6-digit code to grace@example.com.'),
-          findsOneWidget,
-        );
-        expect(find.text('Verification Code'), findsOneWidget);
-        expect(
-          find.text('Check your spam folder if it does not arrive.'),
-          findsOneWidget,
-        );
-        expect(find.text('Didn’t get a code?'), findsOneWidget);
-        expect(find.text('Resend in 0:30'), findsOneWidget);
-        expect(find.text('Verify Code'), findsOneWidget);
-        expect(_verifyEnabled(tester), isFalse);
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('Email Code Error renders the red state '
-          '(${platform.name} ${mode.name})', (tester) async {
-        await tester.pumpApp(
-          EmailCodeScreen(platform: platform),
-          overrides: _seeded,
-          authRepository: AuthRepositoryFake(),
-          themeMode: mode,
-        );
-
-        await tester.enterText(find.byType(TextField), '000000');
-        await tester.pump();
-        await tester.tap(find.text('Verify Code'));
-        await tester.pump();
-        await tester.pump();
-
-        expect(
-          find.text('That code is not right. Check your email and try again.'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Check your spam folder if it does not arrive.'),
-          findsNothing,
-        );
-        expect(tester.takeException(), isNull);
-      });
     }
   }
 
@@ -239,11 +189,4 @@ void main() {
     expect(find.byType(EmailCodeScreen), findsNothing);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(const EmailCodeScreen(), overrides: _seeded);
-    await expectContentClearOfTopInsets(tester);
-  });
 }

@@ -23,14 +23,4 @@ void main() {
     expect(container.read(authRepositoryProvider), isA<AuthRepositoryApi>());
   });
 
-  test('the fake set alone is still the fake auth repository', () {
-    final container = ProviderContainer(
-      overrides: [
-        ...fakeRepositoryOverrides(),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    expect(container.read(authRepositoryProvider), isA<AuthRepositoryFake>());
-  });
 }

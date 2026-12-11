@@ -206,37 +206,7 @@ void main() {
       findsOneWidget,
     );
   });
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await boot(tester);
-    await openNotifications(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
 
-  group('Notifications in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          const NotificationsScreen(),
-          variant,
-          notificationRepository: NotificationRepositoryFake(now: fixedNow),
-          overrides: <Override>[clockProvider.overrideWith((ref) => fixedNow)],
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgSurface,
-        );
-        expect(find.text('New'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.

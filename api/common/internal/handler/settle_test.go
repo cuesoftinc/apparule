@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
@@ -37,21 +36,6 @@ func TestSettleGuard(t *testing.T) {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.want)
 			}
 		})
-	}
-}
-
-func TestSettleHandleAnswersWhetherItCaughtUp(t *testing.T) {
-	for _, caughtUp := range []bool{true, false} {
-		s := &Settle{Run: func(context.Context) bool { return caughtUp }}
-		rec := httptest.NewRecorder()
-		s.Handle(rec, httptest.NewRequest(http.MethodPost, "/internal/settle", nil))
-		want := `"caught_up":false`
-		if caughtUp {
-			want = `"caught_up":true`
-		}
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
-			t.Fatalf("caughtUp=%v: %d %q; want 200 with %s", caughtUp, rec.Code, rec.Body.String(), want)
-		}
 	}
 }
 

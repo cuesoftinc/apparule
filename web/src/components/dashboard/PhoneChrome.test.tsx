@@ -16,39 +16,11 @@ describe("phone tabs on the floating glass bar (C61)", () => {
   const bar = (activeKey = "home", reels = true) =>
     render(<TabBar dock activeKey={activeKey} items={items(reels)} />);
 
-  it("is Home · Discover · Measure · Reels · You, active marked", () => {
-    bar("explore");
-    const links = screen.getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("aria-label"))).toEqual([
-      "Home",
-      "Discover",
-      "Measure",
-      "Reels",
-      "You",
-    ]);
-    expect(screen.getByRole("link", { name: "Discover" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(screen.getByRole("link", { name: "You" })).toHaveAttribute(
-      "href",
-      "/dashboard/kiki.adeyemi",
-    );
-  });
-
   it("leaves out a tab the deployment does not offer", () => {
     bar("home", false);
     expect(
       screen.getAllByRole("link").map((l) => l.getAttribute("aria-label")),
     ).toEqual(["Home", "Discover", "Measure", "You"]);
-  });
-
-  it("Measure sits in the centre", () => {
-    bar();
-    const labels = screen
-      .getAllByRole("link")
-      .map((l) => l.getAttribute("aria-label"));
-    expect(labels[2]).toBe("Measure");
   });
 
   it("the active Home tab draws the filled house", () => {

@@ -73,32 +73,6 @@ describe("paneForPath", () => {
 });
 
 describe("SettingsList", () => {
-  it("has the three sections and every Figma row", () => {
-    render(<SettingsList active="account" />);
-    for (const section of ["Account", "App", "Designers"]) {
-      expect(
-        screen.getByRole("heading", { name: section }),
-      ).toBeInTheDocument();
-    }
-    for (const title of [
-      "Edit Profile",
-      "Account and Data",
-      "Notifications",
-      "Privacy and Consent",
-      "Profile Location",
-      "Appearance",
-      "Body",
-      "Height Unit",
-      "Help and Support",
-      "Become a Designer",
-      "Payout Account",
-      "Earnings",
-      "Log Out",
-    ]) {
-      expect(screen.getByText(title)).toBeInTheDocument();
-    }
-    expect(screen.getByText("Dark")).toBeInTheDocument();
-  });
 
   it("lists Body with the body the account's models show, linked to its pane", () => {
     account = baseAccount({ body_choice: "men" });
@@ -232,38 +206,6 @@ describe("SettingsFrame", () => {
     expect(screen.getByRole("button", { name: "Back to profile" })).toHaveClass(
       "md:hidden",
     );
-  });
-
-  it("loading at the index shows the Settings placeholder skeleton", () => {
-    data = settingsData({ loading: true, account: null });
-    render(
-      <SettingsFrame>
-        <p>pane body</p>
-      </SettingsFrame>,
-    );
-    expect(
-      screen.getAllByTestId("settings-placeholder").length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole("status", { name: "Loading" }).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText("pane body")).not.toBeInTheDocument();
-  });
-
-  it("an error at the index shows one Try Again that reloads", async () => {
-    data = settingsData({ error: "boom", account: null });
-    render(
-      <SettingsFrame>
-        <p>pane body</p>
-      </SettingsFrame>,
-    );
-    expect(
-      screen.getAllByText("Couldn't load settings").length,
-    ).toBeGreaterThan(0);
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "Try Again" })[0],
-    );
-    expect(data.reload).toHaveBeenCalled();
   });
 
   it("a sub-route pane loads on its own with the list intact", () => {

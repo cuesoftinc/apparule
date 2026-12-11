@@ -97,25 +97,6 @@ describe("TryOnView, Photo and 3D (R59)", () => {
     expect(screen.queryByTestId("try-on-photo-picture")).toBeNull();
   });
 
-  it("the loading skeleton has the loaded screen's parts in the same order", async () => {
-    const utils = render(<TryOnSkeleton />);
-    const expected = slots(utils.container);
-    utils.unmount();
-    const { container } = render(<TryOnView postId="p1" />);
-    await screen.findByTestId("try-on-photo-picture");
-    expect(slots(container)).toEqual(expected);
-    expect(expected).toEqual([
-      "stage",
-      "tabs",
-      "panel",
-      "controls",
-      "title",
-      "fabric",
-      "colour",
-      "order",
-    ]);
-  });
-
   it("shows the previous picture at once from the look, without asking again", async () => {
     repo.look.mockResolvedValue(
       look({

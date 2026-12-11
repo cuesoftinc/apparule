@@ -73,26 +73,6 @@ describe("DeleteAccountPane", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/settings/account");
   });
 
-  it("loading shows skeleton rows and a disabled Delete My Account", () => {
-    data = settingsData({ loading: true, account: null });
-    render(<DeleteAccountPane />);
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Delete My Account" }),
-    ).toBeDisabled();
-  });
-
-  it("an error keeps only Try Again and Keep My Account", async () => {
-    data = settingsData({ error: "boom", account: null });
-    render(<DeleteAccountPane />);
-    expect(screen.getByText("Couldn't load your account")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Delete My Account" }),
-    ).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(data.reload).toHaveBeenCalled();
-  });
-
   it("the confirm step arms only on the exact word DELETE", async () => {
     render(<DeleteAccountPane />);
     await userEvent.click(

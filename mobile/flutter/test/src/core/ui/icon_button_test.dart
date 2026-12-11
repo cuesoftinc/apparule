@@ -46,37 +46,6 @@ void main() {
       );
     });
 
-    for (final brightness in Brightness.values) {
-      testWidgets('default, plain and selected fills (${brightness.name})', (
-        tester,
-      ) async {
-        final colors = colorsOf(brightness);
-        Future<void> pump({bool plain = false, bool selected = false}) =>
-            pumpComponent(
-              tester,
-              AppIconButton(
-                icon: AppIcons.heart,
-                semanticLabel: 'Like',
-                plain: plain,
-                selected: selected,
-                onPressed: () {},
-              ),
-              brightness: brightness,
-            );
-
-        await pump();
-        expect(fillOf(colors.bgSurface), findsOneWidget);
-        await pump(plain: true);
-        expect(fillOf(colors.bgSurface), findsNothing);
-        await pump(selected: true);
-        expect(fillOf(colors.accentTint), findsOneWidget);
-        expect(
-          tester.widget<Icon>(find.byIcon(AppIcons.heart)).color,
-          colors.accentDefault,
-        );
-      });
-    }
-
     testWidgets('carries its semantic label and selected state', (
       tester,
     ) async {

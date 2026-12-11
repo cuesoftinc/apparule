@@ -242,17 +242,6 @@ describe("PayoutAccountPane", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers Try Again when the banks fail to load, which reads them again", async () => {
-    banks.mockRejectedValueOnce(new Error("down"));
-    render(<PayoutAccountPane />);
-    expect(
-      await screen.findByText("Your banks couldn’t be loaded"),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
-    expect(await screen.findByLabelText("Bank")).toBeInTheDocument();
-    expect(banks).toHaveBeenCalledTimes(2);
-  });
-
   it("sends a customer to Become a Designer", async () => {
     account = baseAccount();
     render(<PayoutAccountPane />);

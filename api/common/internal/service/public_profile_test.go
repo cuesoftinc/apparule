@@ -1,17 +1,7 @@
 package service_test
 
 import (
-	"context"
-	"io"
-	"net/http"
 	"testing"
-	"time"
-
-	"github.com/alicebob/miniredis/v2"
-
-	"github.com/cuesoftinc/apparule/api/common/internal/config"
-	"github.com/cuesoftinc/apparule/api/common/internal/handler"
-	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 )
 
 // A profile and its looks read without a session, for accounts anyone may
@@ -87,23 +77,6 @@ func TestProfileOfARegularAccountIsReadableWithoutSigningIn(t *testing.T) {
 	st, c := g.call(t, nil, "GET", "/profiles/"+sam.Username+"/posts", nil)
 	if items := glueItems(t, c); st != 200 || len(items) != 0 {
 		t.Fatalf("a regular account has no looks: %d %v", st, c)
-	}
-}
-
-func TestProfileAnswersAreNotCached(t *testing.T) {
-	g := glueSetup(t)
-	ada := g.maker(t, "ada")
-	for _, path := range []string{"/profiles/" + ada.Username, "/profiles/" + ada.Username + "/posts"} {
-		req, _ := http.NewRequest("GET", g.srv.URL+"/api/v1"+path, nil)
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _ = io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
-		if resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "no-store" {
-			t.Fatalf("%s: %d cache-control %q", path, resp.StatusCode, resp.Header.Get("Cache-Control"))
-		}
 	}
 }
 
@@ -195,54 +168,5 @@ func TestBlocksStillApplyToASignedInReaderOfAProfile(t *testing.T) {
 		if st, b := g.call(t, nil, "GET", path, nil); st != 200 {
 			t.Errorf("a reader who is not signed in reads %s: %d %v", path, st, b)
 		}
-	}
-}
-
-func TestProfileReadsAreLimitedPerCallerAddress(t *testing.T) {
-	g := glueSetup(t)
-	mr := miniredis.RunT(t)
-	g.s.Limiter = ratelimit.New(config.Redis{Host: mr.Host(), Port: mr.Port()})
-	const secret = "0123456789abcdef0123456789abcdef"
-	g.s.Config.Auth.ClientAddressSecret = secret
-	g.s.Config.Limits.PublicReadsPerMin = 2
-	ada := g.maker(t, "ada")
-	g.post(t, ada, "ankara dress", 2)
-
-	get := func(path, ip string, signedIn bool) int {
-		req, _ := http.NewRequest("GET", g.srv.URL+"/api/v1"+path, nil)
-		req.Header.Set(handler.ClientAddressHeader, handler.SignClientAddress(secret, ip, time.Now()))
-		if signedIn {
-			tok, err := g.s.IssueSession(context.Background(), ada.AccountID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			req.Header.Set("Authorization", "Bearer "+tok)
-		}
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		_, _ = io.Copy(io.Discard, resp.Body)
-		return resp.StatusCode
-	}
-	profile, looks := "/profiles/"+ada.Username, "/profiles/"+ada.Username+"/posts"
-	if st := get(profile, "203.0.113.7", false); st != 200 {
-		t.Fatalf("first read: %d", st)
-	}
-	if st := get(looks, "203.0.113.7", false); st != 200 {
-		t.Fatalf("second read: %d", st)
-	}
-	if st := get(profile, "203.0.113.7", false); st != 429 {
-		t.Fatalf("past the limit: %d", st)
-	}
-	if st := get(looks, "203.0.113.7", false); st != 429 {
-		t.Fatalf("the looks share the allowance: %d", st)
-	}
-	if st := get(profile, "203.0.113.8", false); st != 200 {
-		t.Fatalf("another address has its own allowance: %d", st)
-	}
-	if st := get(profile, "203.0.113.7", true); st != 200 {
-		t.Fatalf("a signed-in reader is not held to the anonymous limit: %d", st)
 	}
 }

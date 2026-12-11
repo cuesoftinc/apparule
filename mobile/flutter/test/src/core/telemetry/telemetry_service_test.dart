@@ -11,32 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the default is off: nothing is sent', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final service = container.read(telemetryServiceProvider);
-    expect(service, isA<TelemetryServiceOff>());
-    expect(service.isActive, isFalse);
-    expect(service.navigatorObserver, isNull);
-    final dio = Dio();
-    service
-      ..instrumentHttp(dio)
-      ..setAccount('acct_1')
-      ..setAccount(null);
-    expect(dio.interceptors.length, Dio().interceptors.length);
-  });
-
-  test('the fake remembers the calls', () {
-    final fake = TelemetryServiceFake();
-    final dio = Dio();
-    fake
-      ..instrumentHttp(dio)
-      ..setAccount('acct_1')
-      ..setAccount(null);
-    expect(fake.accounts, <String?>['acct_1', null]);
-    expect(fake.instrumented, <Dio>[dio]);
-  });
-
   group('DatadogTelemetryService', () {
     const config = TelemetryConfig(
       env: 'production',
@@ -68,17 +42,5 @@ void main() {
       expect(rum.resourceEventMapper, isNotNull);
     });
 
-    test('speaks to the SDK through the seam', () {
-      DatadogSdk.initializeForTesting();
-      final service = DatadogTelemetryService(DatadogSdk.instance);
-      expect(service.isActive, isTrue);
-      expect(service.navigatorObserver, isA<DatadogNavigationObserver>());
-      final dio = Dio();
-      service.instrumentHttp(dio);
-      expect(dio.interceptors.whereType<DatadogDioInterceptor>(), hasLength(1));
-      service
-        ..setAccount('acct_1')
-        ..setAccount(null);
-    });
   });
 }

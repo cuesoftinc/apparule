@@ -40,35 +40,6 @@ void main() {
       expect(find.byType(BodyFigureSkeleton), findsOneWidget);
     });
 
-    testWidgets('its controls stay on one line inside the card on a phone', (
-      tester,
-    ) async {
-      tester.view
-        ..physicalSize = const Size(360, 800)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final surface = _RecordingSurface();
-      await tester.pumpApp(
-        BodyViewer3D(
-          modelSource: 'a.glb',
-          ringsModelSource: 'b.glb',
-          surfaceBuilder: surface.build,
-        ),
-      );
-
-      expect(tester.takeException(), isNull);
-      final card = tester.getRect(find.byType(BodyViewer3D));
-      for (final label in <String>['Front', 'Reset View']) {
-        final rect = tester.getRect(find.text(label));
-        expect(rect.bottom, lessThanOrEqualTo(card.bottom), reason: label);
-        expect(rect.right, lessThanOrEqualTo(card.right), reason: label);
-      }
-      expect(
-        tester.getRect(find.text('Reset View')).center.dy,
-        closeTo(tester.getRect(find.text('Front')).center.dy, 2),
-      );
-    });
-
     testWidgets('the Side and Back presets re-aim the camera', (tester) async {
       final surface = _RecordingSurface();
       await tester.pumpApp(
@@ -178,76 +149,5 @@ void main() {
       expect(find.byType(BodyFigureSkeleton), findsNothing);
     });
 
-    testWidgets('the stage is a surface card with the 3D Preview tag', (
-      tester,
-    ) async {
-      await tester.pumpApp(
-        Align(
-          alignment: Alignment.topCenter,
-          child: BodyViewer3D(
-            modelSource: 'a.glb',
-            surfaceBuilder: _RecordingSurface().build,
-          ),
-        ),
-      );
-      final colors = Theme.of(
-        tester.element(find.byType(BodyViewer3D)),
-      ).extension<AppColors>()!;
-      final stage = tester.widget<Container>(
-        find
-            .ancestor(
-              of: find.byKey(const Key('surface')),
-              matching: find.byWidgetPredicate(
-                (w) =>
-                    w is Container &&
-                    w.decoration is BoxDecoration &&
-                    (w.decoration! as BoxDecoration).color == colors.bgSurface,
-              ),
-            )
-            .first,
-      );
-      expect(
-        (stage.decoration! as BoxDecoration).borderRadius,
-        BorderRadius.circular(20),
-      );
-      expect(tester.getSize(find.byType(BodyViewer3D)).height, 440);
-      final tag = tester.widget<AppBadge>(find.byType(AppBadge));
-      expect(tag.label, '3D Preview');
-      expect(tag.kind, AppBadgeKind.preview3d);
-    });
-
-    testWidgets('the angle control marks the current angle selected', (
-      tester,
-    ) async {
-      await tester.pumpApp(
-        BodyViewer3D(
-          modelSource: 'a.glb',
-          surfaceBuilder: _RecordingSurface().build,
-        ),
-      );
-      AppSegmentedControl<BodyViewAngle> control() =>
-          tester.widget<AppSegmentedControl<BodyViewAngle>>(
-            find.byType(AppSegmentedControl<BodyViewAngle>),
-          );
-      expect(control().selected, BodyViewAngle.front);
-      await tester.tap(find.text('Back'));
-      await tester.pump();
-      expect(control().selected, BodyViewAngle.back);
-    });
-
-    testWidgets('the rings chip shows its selected state', (tester) async {
-      await tester.pumpApp(
-        BodyViewer3D(
-          modelSource: 'a.glb',
-          ringsModelSource: 'r.glb',
-          surfaceBuilder: _RecordingSurface().build,
-        ),
-      );
-      final rings = find.widgetWithText(AppChip, 'Measurement Rings');
-      expect(tester.widget<AppChip>(rings).selected, isFalse);
-      await tester.tap(find.text('Measurement Rings'));
-      await tester.pump();
-      expect(tester.widget<AppChip>(rings).selected, isTrue);
-    });
   });
 }

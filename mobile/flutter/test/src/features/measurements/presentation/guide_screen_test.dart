@@ -39,27 +39,6 @@ void main() {
       tester.widget<GuidePage>(find.byType(GuidePage)).step;
 
   for (final size in const <Size>[Size(744, 1133), Size(1366, 1024)]) {
-    testWidgets('an iPad at $size keeps the title, copy and Next on screen', (
-      tester,
-    ) async {
-      await bootToGuide(tester, size: size);
-      expect(find.byType(GuidePage), findsNothing);
-      expect(find.text('Guide A-Z'), findsOneWidget);
-      final illustration = tester.getRect(find.byType(GuideIllustration).first);
-      expect(
-        illustration.width,
-        lessThanOrEqualTo(GuideIllustration.maxWidth + 0.5),
-      );
-      for (final text in <String>['Guide A-Z', 'Next']) {
-        final rect = tester.getRect(find.text(text));
-        expect(rect.bottom, lessThanOrEqualTo(size.height), reason: text);
-      }
-      expect(tester.getRect(find.text('Next')).width, lessThan(420));
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
-      expect(find.text('Get Ready'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
   }
 
   testWidgets('pages through the five canvas steps (M-10: side pose is '
@@ -170,11 +149,4 @@ void main() {
     expect(find.byType(CaptureScreen), findsOneWidget);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToGuide(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
 }

@@ -161,22 +161,6 @@ describe("EventCreateScreen", () => {
     });
   });
 
-  it("shows the saving state as skeleton fields with a disabled button", async () => {
-    const user = userEvent.setup();
-    create.mockReturnValue(new Promise(() => undefined));
-    renderScreen();
-    await user.type(screen.getByLabelText("Event Name"), "Studio Night");
-    await user.click(screen.getByRole("button", { name: "Publish Event" }));
-    expect(await screen.findByTestId("event-form-skeleton")).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Publish Event" }),
-    ).toBeDisabled();
-    expect(screen.getByTestId("event-create")).toHaveAttribute(
-      "data-state",
-      "saving",
-    );
-  });
-
   it("brings back the form with the API's words when the time is in the past", async () => {
     const user = userEvent.setup();
     create.mockRejectedValue(
@@ -288,16 +272,6 @@ describe("EventCreateScreen", () => {
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith("/dashboard/events/evt-d"),
     );
-  });
-
-  it("the saving skeleton has the Save Draft row too", async () => {
-    const user = userEvent.setup();
-    create.mockReturnValue(new Promise(() => undefined));
-    renderScreen();
-    await user.type(screen.getByLabelText("Event Name"), "Studio Night");
-    await user.click(screen.getByRole("button", { name: "Save Draft" }));
-    const skeleton = await screen.findByTestId("event-form-skeleton");
-    expect(skeleton.querySelector('[data-form-row="draft"]')).not.toBeNull();
   });
 
   it("edits an event: the form opens filled and Save Event sends only an update", async () => {

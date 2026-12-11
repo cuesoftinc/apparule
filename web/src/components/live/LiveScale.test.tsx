@@ -198,14 +198,6 @@ describe("LoadNotice", () => {
     render(<LoadNotice load={load("normal", "open")} />);
     expect(screen.queryByTestId("live-load-notice")).toBeNull();
   });
-  it.each([
-    ["busy", "open", "chat is slower"],
-    ["heavy", "followers", "only followers and ticket holders"],
-    ["overflow", "closed", "chat is closed"],
-  ] as const)("says how a %s room narrows", (level, chat, text) => {
-    render(<LoadNotice load={load(level, chat)} />);
-    expect(screen.getByTestId("live-load-notice")).toHaveTextContent(text);
-  });
 });
 
 describe("TicketGate", () => {

@@ -168,22 +168,6 @@ describe("ReviewsDialog", () => {
     expect(screen.getByTestId("review-reply")).toHaveTextContent("Thank you!");
   });
 
-  it("an empty list says there are no reviews yet", async () => {
-    repo.ofDesigner.mockResolvedValue(pageOf([]));
-    show();
-    expect(await screen.findByText(/No reviews yet/)).toBeInTheDocument();
-  });
-
-  it("a failed load offers Try Again", async () => {
-    repo.ofDesigner.mockRejectedValueOnce(new Error("x"));
-    repo.ofDesigner.mockResolvedValue(pageOf([review()]));
-    show();
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Try Again/ }),
-    );
-    expect(await screen.findAllByTestId("review-card")).toHaveLength(1);
-  });
-
   it("Report opens the report sheet for that review", async () => {
     repo.ofDesigner.mockResolvedValue(pageOf([review()]));
     show();

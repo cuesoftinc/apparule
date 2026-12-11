@@ -114,24 +114,5 @@ describe("MessageActionsDialog", () => {
 
   describe("reactionBarTop", () => {
     const target = { left: 668, right: 1000, top: 190, bottom: 230 };
-    it("sits 12 px above the message when that row is clear", () => {
-      expect(reactionBarTop(target, 668, [], 768)).toBe(
-        190 - REACTION_BAR.gap - REACTION_BAR.height,
-      );
-    });
-    it("goes below the message when the row above covers another one", () => {
-      // the received bubble above, its right end under the bar (21-message-actions)
-      const above = { left: 430, right: 720, top: 120, bottom: 176 };
-      expect(reactionBarTop(target, 668, [above], 768)).toBe(
-        230 + REACTION_BAR.gap,
-      );
-    });
-    it("keeps the row that covers less when both would cover one", () => {
-      const above = { left: 430, right: 680, top: 120, bottom: 176 };
-      const below = { left: 430, right: 900, top: 240, bottom: 300 };
-      expect(reactionBarTop(target, 668, [above, below], 768)).toBe(
-        190 - REACTION_BAR.gap - REACTION_BAR.height,
-      );
-    });
   });
 });

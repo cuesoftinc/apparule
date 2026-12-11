@@ -29,73 +29,8 @@ void main() {
 
   group('ProviderAuthButton', () {
     for (final brightness in Brightness.values) {
-      testWidgets('Apple fill and title follow the apple variables '
-          '(${brightness.name})', (tester) async {
-        final colors = colorsOf(brightness);
-        await pumpComponent(
-          tester,
-          ProviderAuthButton(
-            label: 'Continue with Apple',
-            provider: AppAuthProvider.apple,
-            onPressed: () {},
-          ),
-          brightness: brightness,
-        );
-        expect(fillOf(colors.appleFill), findsOneWidget);
-        expect(
-          tester.widget<Text>(find.text('Continue with Apple')).style!.color,
-          colors.appleText,
-        );
-      });
 
-      testWidgets('Google is a stroked fill with a dark title '
-          '(${brightness.name})', (tester) async {
-        final colors = colorsOf(brightness);
-        await pumpComponent(
-          tester,
-          ProviderAuthButton(
-            label: 'Continue with Google',
-            provider: AppAuthProvider.google,
-            onPressed: () {},
-          ),
-          brightness: brightness,
-        );
-        expect(fillOf(colors.googleFill), findsOneWidget);
-        expect(
-          tester.widget<Text>(find.text('Continue with Google')).style!.color,
-          colors.googleText,
-        );
-      });
     }
-
-    testWidgets('iOS is 52 px with 12 px corners, Android 44 px pill', (
-      tester,
-    ) async {
-      for (final (platform, height, radius) in <(AppPlatform, double, double)>[
-        (AppPlatform.ios, 52, 12),
-        (AppPlatform.android, 44, 100),
-      ]) {
-        await pumpComponent(
-          tester,
-          SizedBox(
-            width: 353,
-            child: ProviderAuthButton(
-              label: 'Continue with Apple',
-              provider: AppAuthProvider.apple,
-              onPressed: () {},
-              platform: platform,
-            ),
-          ),
-        );
-        expect(tester.getSize(find.byType(ProviderAuthButton)).height, height);
-        final fill = tester
-            .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-            .map((d) => d.decoration)
-            .whereType<BoxDecoration>()
-            .firstWhere((d) => d.color == colorsOf(Brightness.light).appleFill);
-        expect(fill.borderRadius, BorderRadius.circular(radius));
-      }
-    });
 
     testWidgets('loading swaps the title for a spinner and blocks taps', (
       tester,

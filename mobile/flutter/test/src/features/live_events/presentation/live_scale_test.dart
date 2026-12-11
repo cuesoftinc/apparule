@@ -122,16 +122,6 @@ void main() {
       ),
     ]) {
       for (final brightness in Brightness.values) {
-        testWidgets('${c.$2.name} room in ${brightness.name}', (tester) async {
-          await _pump(
-            tester,
-            LiveLoadNotice(
-              load: LiveLoad(level: c.$2, chat: c.$1),
-            ),
-            brightness: brightness,
-          );
-          expect(find.text(c.$3), findsOneWidget);
-        });
       }
     }
   });

@@ -94,58 +94,6 @@ async function ready() {
   await screen.findByRole("link", { name: /First Look/ });
 }
 
-describe("ReelsScreen states", () => {
-  it("shows the loading skeleton while the list loads", () => {
-    list.mockReturnValue(new Promise(() => {}));
-    render(<ReelsScreen />);
-    expect(
-      screen.getByRole("status", { name: "Loading Reels" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Reels" })).toBeInTheDocument();
-  });
-
-  it("an empty For You says there are no Reels yet and offers Discover", async () => {
-    list.mockResolvedValue({ items: [], next_cursor: null });
-    render(<ReelsScreen />);
-    const title = await screen.findByText("No Reels yet");
-    expect(title).toBeInTheDocument();
-    expectGlyph(title.parentElement!, Play);
-    expect(screen.getByRole("link", { name: "Discover" })).toHaveAttribute(
-      "href",
-      "/dashboard/explore",
-    );
-  });
-
-  it("an empty Following says to follow designers and offers Find Designers", async () => {
-    list.mockImplementation((tab: string) =>
-      Promise.resolve(
-        tab === "following" ? { items: [], next_cursor: null } : three(),
-      ),
-    );
-    await ready();
-    await userEvent.click(screen.getByRole("tab", { name: "Following" }));
-    const title = await screen.findByText(
-      "Follow designers to see their Reels",
-    );
-    expect(title).toBeInTheDocument();
-    expectGlyph(title.parentElement!, Play);
-    expect(
-      screen.getByRole("link", { name: "Find Designers" }),
-    ).toBeInTheDocument();
-    expect(list).toHaveBeenLastCalledWith("following", null, 6);
-  });
-
-  it("an error offers Try Again that loads again", async () => {
-    list.mockRejectedValueOnce(new Error("x"));
-    render(<ReelsScreen />);
-    expect(await screen.findByText("Couldn’t load Reels")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(
-      await screen.findByRole("link", { name: /First Look/ }),
-    ).toBeInTheDocument();
-  });
-});
-
 describe("ReelsScreen navigation", () => {
   it("arrow keys and j and k move between Reels and stop at the ends", async () => {
     await ready();

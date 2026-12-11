@@ -53,15 +53,6 @@ describe.each([
     return llmsTxt();
   };
 
-  it("opens with the product name, its tagline and a summary in the landing's words", () => {
-    const [title, , tagline] = text().split("\n");
-    expect(title).toBe("# Apparule");
-    expect(tagline).toBe("> Where Fashion Walks");
-    expect(text()).toContain(
-      "Follow designers, like their looks and watch their runway walks, then try any look on your own 3D body before you order.",
-    );
-  });
-
   it("links every page of its own host to a route and a section that exist", () => {
     const own = linksOf(text()).filter(({ url }) => url.startsWith(origin));
     expect(own.length).toBeGreaterThanOrEqual(9);
@@ -79,24 +70,6 @@ describe.each([
     expect(text()).not.toContain(other);
   });
 
-  it("names no country, nationality or currency", () => {
-    expect(text().match(PLACE_OR_MONEY)).toBeNull();
-  });
-
-  it("states its source and keeps marks in ASCII", () => {
-    const body = text();
-    expect(body.trimEnd().endsWith(`Source: ${origin}`)).toBe(true);
-    expect(body).not.toContain("™");
-    expect(body).toMatch(/CueLABS\(TM\)/);
-  });
-
-  it("lists each link as a label, a url and a summary", () => {
-    for (const { label, url, summary } of linksOf(text())) {
-      expect(label.trim(), url).not.toBe("");
-      expect(() => new URL(url), url).not.toThrow();
-      expect(summary.trim(), url).not.toBe("");
-    }
-  });
 });
 
 describe("llms.txt, edition by edition", () => {

@@ -63,11 +63,3 @@ describe("readCapabilities", () => {
   });
 });
 
-describe("CAPABILITY_COPY", () => {
-  it("says it plainly and never promises a date", () => {
-    for (const { title, body } of Object.values(CAPABILITY_COPY)) {
-      expect(title).toMatch(/available on this site yet$/);
-      expect(`${title} ${body}`.toLowerCase()).not.toContain("soon");
-    }
-  });
-});

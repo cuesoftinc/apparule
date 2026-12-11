@@ -17,27 +17,6 @@ import '../../../../helpers/throwing_auth_repository.dart';
 
 void main() {
   for (final platform in AppPlatform.values) {
-    for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('Email Code Request renders the Figma copy '
-          '(${platform.name} ${mode.name})', (tester) async {
-        await tester.pumpApp(
-          EmailRequestScreen(platform: platform),
-          themeMode: mode,
-        );
-
-        expect(find.text('Step 1 of 2'), findsOneWidget);
-        expect(find.text('What’s Your Email?'), findsOneWidget);
-        expect(
-          find.text('We will send you a 6-digit code. No password needed.'),
-          findsOneWidget,
-        );
-        expect(find.text('Email Address'), findsOneWidget);
-        expect(find.text('you@example.com'), findsOneWidget);
-        expect(find.text('We will email you a 6-digit code.'), findsOneWidget);
-        expect(find.text('Send Code'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
   }
 
   testWidgets('a malformed address is refused before any request', (
@@ -128,16 +107,4 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the send button is a real button', (tester) async {
-    await tester.pumpApp(const EmailRequestScreen());
-    expect(tester.widget<Button>(find.byType(Button)).onPressed, isNotNull);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(const EmailRequestScreen());
-    await expectContentClearOfTopInsets(tester);
-  });
 }

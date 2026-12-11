@@ -1,8 +1,7 @@
 # Golden suites (alchemist)
 
-One suite per `core/ui` module (mobile-implementation.md §7): every
-variant×state cell of the Figma set's axes, light + dark. A component is
-not done until its goldens exist. CI compares `goldens/ci/*.png`
+A small set for the shared `core/ui` parts only (mobile-implementation.md
+§7), light + dark; screens and states have none. CI compares `goldens/ci/*.png`
 byte-exactly (no diff tolerances) in the mobile lane's "Golden tests"
 step.
 

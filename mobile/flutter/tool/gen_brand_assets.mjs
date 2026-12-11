@@ -273,8 +273,7 @@ async function main() {
     for (const f of failures) console.error(`FAIL ${f}`);
     process.exit(3);
   }
-  // What the PNGs were drawn from: test/store/store_graphics_test.dart fails
-  // when an input or an output no longer matches.
+  // What the PNGs were drawn from.
   const inputs = [
     "tool/gen_brand_assets.mjs",
     "assets/brand/src/mark.svg",

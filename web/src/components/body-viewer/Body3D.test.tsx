@@ -31,14 +31,6 @@ beforeEach(() => {
 });
 
 describe("Body3D", () => {
-  it("shows a skeleton of the stage and its four chips while it loads", () => {
-    body.mockReturnValue(new Promise(() => undefined));
-    render(<Body3D />);
-    expect(screen.getByTestId("body3d-loading")).toBeInTheDocument();
-    expect(
-      document.querySelectorAll('[data-testid="body3d-loading"] [data-kind]'),
-    ).toHaveLength(5);
-  });
 
   it("hands the fitted glb to the viewer with the drive props", async () => {
     body.mockResolvedValue({

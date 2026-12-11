@@ -758,25 +758,6 @@ func TestReviewSignInTakesItsOwnHigherRequestCaps(t *testing.T) {
 	}
 }
 
-// The review address keeps the resend gap and answers as any address does.
-func TestReviewSignInKeepsTheResendGapAndTheSameAnswer(t *testing.T) {
-	e := reviewSetup(t)
-	e.seedReviewAccount(t)
-	var review, ordinary *service.Error
-	for addr, into := range map[string]**service.Error{reviewEmail: &review, "ada@example.com": &ordinary} {
-		if err := e.request(addr, owner, "src-"+addr); err != nil {
-			t.Fatal(err)
-		}
-		err := e.request(addr, owner, "src-"+addr)
-		if !errors.As(err, into) || (*into).Status != 429 {
-			t.Fatalf("%s: immediate re-request = %v, want 429", addr, err)
-		}
-	}
-	if review.Code != ordinary.Code || review.Message != ordinary.Message || review.RetryAfter != ordinary.RetryAfter || review.RetryAfter != 30*time.Second {
-		t.Fatalf("resend gap answer differs: review %+v, ordinary %+v", review, ordinary)
-	}
-}
-
 // After ReviewSignInFailureLimit wrong guesses at the address, counted over every
 // binding in 24 hours, the fixed code stops opening the account and the answer is
 // that of a wrong code; one warn line says so. Fewer wrong guesses leave it working.

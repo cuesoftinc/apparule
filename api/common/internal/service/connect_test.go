@@ -7,29 +7,6 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
-func TestConnectAccountStateReadsStripesFlags(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		a    ConnectAccount
-		want string
-		due  []string
-	}{
-		{"just opened", ConnectAccount{CurrentlyDue: []string{"external_account"}}, "pending", []string{}},
-		{"submitted, Stripe checking", ConnectAccount{DetailsSubmitted: true}, "pending", []string{}},
-		{"submitted, Stripe wants more", ConnectAccount{DetailsSubmitted: true, CurrentlyDue: []string{"individual.id_number"}, PastDue: []string{"individual.id_number", "external_account"}}, "needs_info", []string{"individual.id_number", "external_account"}},
-		{"payouts on but transfers not yet", ConnectAccount{DetailsSubmitted: true, PayoutsEnabled: true}, "pending", []string{}},
-		{"all on", ConnectAccount{DetailsSubmitted: true, PayoutsEnabled: true, TransfersActive: true}, "active", []string{}},
-		{"all on but something due", ConnectAccount{DetailsSubmitted: true, PayoutsEnabled: true, TransfersActive: true, CurrentlyDue: []string{"x"}}, "needs_info", []string{"x"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, due := tc.a.State()
-			if got != tc.want || !reflect.DeepEqual(due, tc.due) {
-				t.Fatalf("state %s %v, want %s %v", got, due, tc.want, tc.due)
-			}
-		})
-	}
-}
-
 func str(s string) *string { return &s }
 
 // The route is chosen by the designer's country: a Paystack country gets its

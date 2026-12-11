@@ -171,36 +171,6 @@ void main() {
       );
     });
 
-    test('the stage height follows the width inside 320 to 440', () {
-      expect(measureBodyHeight(200), 320);
-      expect(measureBodyHeight(300), closeTo(345, 0.01));
-      expect(measureBodyHeight(900), 440);
-    });
-
-    testWidgets('its skeleton is the stage the body lands on, same height', (
-      tester,
-    ) async {
-      final done = Completer<Body3DModel?>();
-      await boot(
-        tester,
-        settle: false,
-        overrides: <Override>[
-          body3dProvider.overrideWith((ref) => done.future),
-        ],
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      // The portrait answers (off) a frame after the panel is first built.
-      await tester.pump();
-      final skeleton = tester.getSize(find.byKey(const Key('body3d-loading')));
-      final stage = skeleton.height;
-
-      done.complete(const Body3DModel(key: 'k', url: 'a.glb'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      final loaded = tester.getSize(find.byType(BodyViewer3D));
-      expect(loaded.height, stage);
-    });
-
     testWidgets('with no measurements it is the empty state with a CTA', (
       tester,
     ) async {

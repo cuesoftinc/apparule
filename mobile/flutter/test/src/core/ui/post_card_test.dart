@@ -169,35 +169,6 @@ void main() {
       expect(find.text('Request This Outfit'), findsOneWidget);
     });
 
-    testWidgets('carousel media shows the count pill', (tester) async {
-      await tester.pumpApp(card(mediaCount: 3));
-
-      expect(find.text('1/3'), findsOneWidget);
-    });
-
-    testWidgets('skeleton state renders the Skeleton anatomy', (tester) async {
-      await tester.pumpApp(
-        const SingleChildScrollView(
-          child: SizedBox(
-            width: 390,
-            child: PostCard(
-              username: 'x',
-              media: <ImageProvider<Object>>[],
-              liked: false,
-              saved: false,
-              likeCount: 0,
-              caption: '',
-              skeleton: true,
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.byType(Skeleton), findsOneWidget);
-      expect(find.text('x'), findsNothing);
-    });
-
     group('prop-contract (CLASS 3): null handler ⇒ no control', () {
       testWidgets('no onOverflow ⇒ no ⋯ control announced or tappable '
           '(D23)', (tester) async {

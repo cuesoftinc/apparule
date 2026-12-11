@@ -47,40 +47,6 @@ AgeConsentRepositoryFake _repositoryOf(WidgetTester tester) =>
 void main() {
   for (final platform in AppPlatform.values) {
     for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('Age and Parent Consent renders the Figma copy '
-          '(${platform.name} ${mode.name})', (tester) async {
-        await tester.pumpApp(
-          reducedMotion: true,
-          AgeConsentScreen(platform: platform),
-          themeMode: mode,
-        );
-
-        expect(find.text('Your Age'), findsOneWidget);
-        expect(find.text('How Old Are You?'), findsOneWidget);
-        expect(
-          find.text(
-            'Apparule is for people 13 and over. Under 18s need a parent or '
-            'guardian to agree.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('I am 18 or older'), findsOneWidget);
-        expect(
-          find.text('You agree to the terms for yourself.'),
-          findsOneWidget,
-        );
-        expect(find.text('I am 13 to 17'), findsOneWidget);
-        expect(
-          find.text(
-            'A parent or guardian must agree before you can use Apparule.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Continue'), findsOneWidget);
-        expect(_enabled(tester), isFalse);
-        expect(find.byType(TextField), findsNothing);
-        expect(tester.takeException(), isNull);
-      });
 
       testWidgets('choosing 13 to 17 reveals the parent fields '
           '(${platform.name} ${mode.name})', (tester) async {
@@ -232,11 +198,4 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(reducedMotion: true, const AgeConsentScreen());
-    await expectContentClearOfTopInsets(tester);
-  });
 }

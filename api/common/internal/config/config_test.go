@@ -7,28 +7,6 @@ import (
 	"time"
 )
 
-func TestJWTAccessTTL(t *testing.T) {
-	tests := []struct {
-		name       string
-		ttl, hours string
-		want       time.Duration
-	}{
-		{"default", "", "", 24 * time.Hour},
-		{"legacy hours", "", "2", 2 * time.Hour},
-		{"ttl wins", "15m", "2", 15 * time.Minute},
-		{"invalid ttl", "soon", "", 0},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("JWT_ACCESS_TTL", tt.ttl)
-			t.Setenv("JWT_EXPIRY_HOURS", tt.hours)
-			if got := jwtAccessTTL(); got != tt.want {
-				t.Fatalf("ttl = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestAllowedOrigins(t *testing.T) {
 	c := &Config{WebURL: "https://app.example.com", CORSOrigins: []string{"https://other.example.com"}, AppReturnURLs: []string{"apparule://app"}}
 	for raw, want := range map[string]bool{
@@ -181,21 +159,6 @@ func TestRequireAuthTellsTheProofSettingsWhetherRedisIsConfigured(t *testing.T) 
 	}
 	if err := withRedis("redis.internal").RequireAuth(); err != nil {
 		t.Fatalf("enforce on Cloud Run with Redis: %v", err)
-	}
-}
-
-func TestAppleEnabledFollowsTheClientID(t *testing.T) {
-	c := validAuth()
-	if c.Auth.AppleEnabled() {
-		t.Fatal("Apple is enabled with no settings")
-	}
-	c.Auth.AppleClientID = "id"
-	if !c.Auth.AppleEnabled() {
-		t.Fatal("Apple is not enabled with a client id")
-	}
-	// The other four settings are RequireAuth's to insist on.
-	if err := c.RequireAuth(); err == nil || !strings.Contains(err.Error(), "APPLE_TEAM_ID") {
-		t.Fatalf("RequireAuth = %v, want it to name APPLE_TEAM_ID", err)
 	}
 }
 

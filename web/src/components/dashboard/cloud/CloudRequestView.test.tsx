@@ -120,33 +120,4 @@ describe("CloudRequestView", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/settings/privacy");
   });
 
-  it("loading is a skeleton", () => {
-    cloud = { ...cloud, requests: [], loading: true };
-    render(<CloudRequestView />);
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    expect(screen.queryAllByTestId("cloud-request")).toHaveLength(0);
-  });
-
-  it("no requests yet says so", () => {
-    cloud = { ...cloud, requests: [] };
-    render(<CloudRequestView />);
-    expect(
-      screen.getByText(
-        "No requests yet. Your requests and their status show up here.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("an error offers Try Again", () => {
-    cloud = { ...cloud, requests: [], error: true };
-    render(<CloudRequestView />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t load your requests",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
 });

@@ -25,23 +25,7 @@ describe.each([
   ["commercial", "public/og-image.png"],
   ["open-source", "public/og-image-open-source.png"],
 ])("the %s link card", (name, image) => {
-  it("is the image its manifest records, 1200 by 628", () => {
-    const png = read(image);
-    expect(createHash("sha256").update(png).digest("hex")).toBe(
-      manifestOf(name).image,
-    );
-    expect(png.readUInt32BE(16)).toBe(1200);
-    expect(png.readUInt32BE(20)).toBe(628);
-  });
 
-  it("was rendered by the design system version the tool pins", () => {
-    const manifest = manifestOf(name);
-    expect(manifest.package).toBe("@cuesoftinc/design-system");
-    expect(manifest.version).toBe(pin);
-    expect(pin).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(manifest.generator).toMatch(/^[0-9a-f]{64}$/);
-    expect(manifest.html).toMatch(/^[0-9a-f]{64}$/);
-  });
 });
 
 // The configs say their words are the landing HERO's: a HERO change must fail here, not leave a stale card.

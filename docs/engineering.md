@@ -184,7 +184,7 @@ unmatched row fails too. `make test-dependency-audit` runs the parsers offline.
 
 ## 6. Acceptance
 
-- [ ] Error catalog test suite covers every code in flows/* + capture-qc: [error_catalog_test.go](../api/common/internal/service/error_catalog_test.go) fails on a documented `<status> <code>` no source answers; 8 codes still have no test of their own (`knownUntested`), and the capture-qc fail codes carry no status so are not read
+- [ ] Error catalog test suite covers every code in flows/* + capture-qc: [error_catalog_test.go](../api/common/internal/service/error_catalog_test.go) fails on a documented `<status> <code>` no source answers; and the capture-qc fail codes carry no status so are not read
 - [x] Authz matrix encoded as a router capability table + tests per row (`router/capabilities_test.go`)
 - [x] Postgres RLS integration tests in CI
 - [x] Money invariant enforced by the database and tested

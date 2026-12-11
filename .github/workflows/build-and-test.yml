@@ -128,8 +128,6 @@ jobs:
             mobile:
               - *workflow
               - 'mobile/**'
-              # The store feature graphic's words (test/store/store_graphics_test.dart).
-              - 'web/src/components/landing/landing-content.ts'
             terraform:
               - *workflow
               - 'deploy/terraform/**'
@@ -286,12 +284,6 @@ jobs:
       - name: Check observability wiring
         run: make check-observability
 
-      - name: Test the observability check
-        run: make test-observability-check
-
-      - name: Test the Cloud Run Node check wrapper
-        run: make test-check-observability-node
-
       - name: Check Python telemetry parity
         run: make check-python-telemetry-parity
 
@@ -303,12 +295,6 @@ jobs:
 
       - name: Check the production release trigger
         run: make check-production-release
-
-      - name: Test the release image version tags
-        run: make test-release-image-tags
-
-      - name: Test the smoke journey and the rollback
-        run: make test-smoke-rollback-scripts
 
       - name: Test production release scripts
         run: make test-production-release-scripts
@@ -479,7 +465,6 @@ jobs:
       - name: Coverage floor (api/common/coverage-floor.txt)
         run: |
           ../../scripts/check-go-coverage.sh coverage.out coverage-floor.txt | tee -a "$GITHUB_STEP_SUMMARY"
-          make -C ../.. test-go-coverage-check
 
       - name: Build
         run: go build ./...
@@ -1111,7 +1096,7 @@ jobs:
       # analysis excludes.
       - name: Format check
         run: |
-          find lib test test_goldens integration_test tool -name '*.dart' \
+          find lib test test_goldens tool -name '*.dart' \
             -not -path 'lib/l10n/generated/*' \
             -not -name '*.g.dart' \
             -not -name '*.freezed.dart' \

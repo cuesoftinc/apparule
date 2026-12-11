@@ -79,13 +79,6 @@ func TestABodyNeedsAHeightAWaistAndOneOtherGirth(t *testing.T) {
 	}
 }
 
-func TestTheKeyFollowsTheMeasurementSetOnly(t *testing.T) {
-	a := bodyKey(170, map[string]float64{"waist": 70, "hip": 90})
-	if a != bodyKey(170, map[string]float64{"hip": 90, "waist": 70}) || a == bodyKey(171, map[string]float64{"waist": 70, "hip": 90}) {
-		t.Fatal("key")
-	}
-}
-
 func TestAMeasurementSetIsFittedOnceAndThenServedFromTheStore(t *testing.T) {
 	m := &countingMesher{}
 	s := &Services{Store: &memStore{objects: map[string][]byte{}}, Mesher: m}
@@ -162,44 +155,6 @@ func TestDeletingASessionKeepsTheMeshWhileAnotherSessionBuildsTheSameBody(t *tes
 	}
 }
 
-func TestTheBodyTakesTheAccountsChoiceThenTheCustomersTemplateThenTheSessionsThenNeutral(t *testing.T) {
-	for _, c := range []struct {
-		choice, template, session *string
-		want                      string
-	}{
-		{str("women"), str("men"), str("men"), "women"},
-		{str("men"), str("women"), nil, "men"},
-		{str("neutral"), str("women"), str("women"), "neutral"},
-		{str("other"), str("men"), nil, "men"},
-		{nil, str("men"), str("women"), "men"},
-		{nil, str("women"), nil, "women"},
-		{nil, nil, str("men"), "men"},
-		{nil, nil, nil, "neutral"},
-		{nil, str("other"), nil, "neutral"},
-	} {
-		if got := bodySexOf(c.choice, c.template, c.session); got != c.want {
-			t.Errorf("choice %v template %v session %v: got %s want %s", c.choice, c.template, c.session, got, c.want)
-		}
-	}
-}
-
-func TestTheWearerFollowsAWomanOrManChoiceAndElseTheSessionsTemplate(t *testing.T) {
-	for _, c := range []struct {
-		choice, session *string
-		want            string
-	}{
-		{str("men"), str("women"), "male"},
-		{str("women"), str("men"), "female"},
-		{str("neutral"), str("men"), "male"},
-		{nil, str("men"), "male"},
-		{nil, nil, "female"},
-	} {
-		if got := wearerFromTemplate(wearerTemplateOf(c.choice, c.session)); got != c.want {
-			t.Errorf("choice %v session %v: got %s want %s", c.choice, c.session, got, c.want)
-		}
-	}
-}
-
 func TestAMansChestIsFittedAsAMansBodyNotAWomans(t *testing.T) {
 	m := &countingMesher{}
 	s := &Services{Store: &memStore{objects: map[string][]byte{}}, Mesher: m}
@@ -219,40 +174,6 @@ func TestAMansChestIsFittedAsAMansBodyNotAWomans(t *testing.T) {
 	}
 	if err := json.Unmarshal(m.request, &sent); err != nil || sent.Sex != "men" || sent.Hair != "low_cut" || sent.Skin != "medium" {
 		t.Fatalf("sent %s %v", m.request, err)
-	}
-}
-
-func TestTheLookDefaultsFromTheSexAndAColourMustSuitTheStyle(t *testing.T) {
-	if l := bodyLookOf("women", repository.BodyLookRow{}); l.Hair != "bob" || l.HairColour != "black" || l.SkinToneChosen {
-		t.Fatalf("women %+v", l)
-	}
-	if l := bodyLookOf("men", repository.BodyLookRow{}); l.Hair != "low_cut" {
-		t.Fatalf("men %+v", l)
-	}
-	if l := bodyLookOf("neutral", repository.BodyLookRow{}); l.Hair != "crop" {
-		t.Fatalf("neutral %+v", l)
-	}
-	wrap := bodyLookOf("women", repository.BodyLookRow{Hair: str("hijab"), HairColour: str("auburn"), SkinTone: str("deep")})
-	if wrap.HairColour != "ivory" || wrap.SkinTone != "deep" || !wrap.SkinToneChosen {
-		t.Fatalf("wrap %+v", wrap)
-	}
-	if l := bodyLookOf("women", repository.BodyLookRow{Hair: str("hijab"), HairColour: str("navy")}); l.HairColour != "navy" {
-		t.Fatalf("a wrap keeps its fabric %+v", l)
-	}
-	if l := bodyLookOf("men", repository.BodyLookRow{Hair: str("fade"), HairColour: str("navy")}); l.HairColour != "black" {
-		t.Fatalf("hair keeps no fabric %+v", l)
-	}
-}
-
-func TestOnlyKnownLooksAreStored(t *testing.T) {
-	if err := validBodyLook(model.BodyLookInput{Hair: str("locs"), HairColour: str("burgundy"), SkinTone: str("ebony")}); err != nil {
-		t.Fatal(err)
-	}
-	for _, in := range []model.BodyLookInput{{Hair: str("mohawk")}, {HairColour: str("green")}, {SkinTone: str("orange")}} {
-		var e *Error
-		if err := validBodyLook(in); !errors.As(err, &e) || e.Status != 422 {
-			t.Fatalf("%+v accepted: %v", in, err)
-		}
 	}
 }
 

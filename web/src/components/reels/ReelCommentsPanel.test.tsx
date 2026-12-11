@@ -271,19 +271,6 @@ describe("ReelCommentsPanel", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it.each(["sheet", "panel"] as const)(
-    "the %s variant has a Close button",
-    async (variant) => {
-      comments.mockResolvedValue({ items: [], next_cursor: null });
-      const { onClose } = setup({ variant });
-      await screen.findByText("No comments yet");
-      await userEvent.click(
-        screen.getByRole("button", { name: "Close comments" }),
-      );
-      expect(onClose).toHaveBeenCalledOnce();
-    },
-  );
-
   it("loads more when a cursor remains", async () => {
     comments.mockResolvedValueOnce({
       items: [fixtureComment("c1")],

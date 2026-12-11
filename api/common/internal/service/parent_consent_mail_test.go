@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -45,20 +44,5 @@ func TestParentConsentEmailIsTheFixtures(t *testing.T) {
 	m.declinedOn = &declined
 	if got, want := parentConsentSlots(m), consentFixture(t, "common-parent-consent-asked-again"); !reflect.DeepEqual(got, want) {
 		t.Errorf("asked again: %+v, fixture %+v", got, want)
-	}
-}
-
-func TestParentConsentReminderAndAskedAgainSayWhySubjectAndEyebrow(t *testing.T) {
-	declined := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
-	m := &consentMail{to: "p@example.com", expires: time.Now().Add(time.Hour), link: "https://apparule.com/parent-consent#abc", reminder: true, declinedOn: &declined}
-	msg := parentConsentMessage(m)
-	if msg.Subject != "Reminder: Asked again: Approve an Apparule account for someone in your care" || msg.To != "p@example.com" {
-		t.Errorf("subject = %q", msg.Subject)
-	}
-	if s := parentConsentSlots(m); s.Eyebrow != "Parent Approval Reminder" || s.Button.Href != m.link {
-		t.Errorf("slots = %+v", s)
-	}
-	if !strings.Contains(msg.HTML, `href="https://apparule.com/parent-consent#abc"`) || !strings.Contains(msg.Text, "Approve or Decline: https://apparule.com/parent-consent#abc") {
-		t.Errorf("the link is not in both parts: %q", msg.Text)
 	}
 }

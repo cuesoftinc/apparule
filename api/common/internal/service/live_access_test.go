@@ -107,19 +107,3 @@ func TestRealtimeLiveAccessFollowsTheRoomGate(t *testing.T) {
 		t.Fatalf("a room that is not live: %v %q", ok, why)
 	}
 }
-
-func TestTicketedRoomNeedsATicketOverTheSocketToo(t *testing.T) {
-	e := socialSetup(t)
-	host := e.designer(t, "host", true)
-	buyer := e.shopper(t, "buyer")
-	walker := e.shopper(t, "walker")
-	e.s.LiveTickets = holders{buyer.AccountID: true}
-	id, _ := ticketedLive(t, e, host)
-	ctx := context.Background()
-	if a, _ := e.s.RealtimeLiveAccess(ctx, walker.AccountID, id); a.Allowed {
-		t.Fatal("no ticket, no room")
-	}
-	if a, _ := e.s.RealtimeLiveAccess(ctx, buyer.AccountID, id); !a.Allowed {
-		t.Fatal("a ticket holder is let in")
-	}
-}

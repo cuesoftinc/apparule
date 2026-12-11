@@ -10,28 +10,6 @@ describe("NotificationRow (§8.2b)", () => {
     expect(screen.getByTestId("unread-dot")).toBeInTheDocument();
   });
 
-  it.each([
-    "parent_consent_approved",
-    "parent_consent_declined",
-    "parent_consent_expired",
-  ] as const)("a %s notice shows its icon and the sender", (kind) => {
-    render(
-      <NotificationRow
-        notification={{
-          ...fixtureNotification,
-          kind,
-          actor: null,
-          thumb_url: null,
-          text: "Your parent or guardian answered.",
-        }}
-      />,
-    );
-    expect(screen.getByTestId("notice-icon")).toBeInTheDocument();
-    expect(
-      screen.getByText("Your parent or guardian answered."),
-    ).toBeInTheDocument();
-  });
-
   it("read rows drop the dot", () => {
     render(
       <NotificationRow

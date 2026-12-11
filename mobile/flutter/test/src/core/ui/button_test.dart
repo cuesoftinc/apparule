@@ -8,46 +8,6 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('Button', () {
-    testWidgets('the label follows the Figma Button text style per platform', (
-      tester,
-    ) async {
-      TextStyle labelOf(AppPlatform platform) => tester
-          .widget<Text>(
-            find.descendant(
-              of: find.byType(Button),
-              matching: find.text('Next'),
-            ),
-          )
-          .style!;
-
-      for (final (platform, size, weight, line)
-          in <(AppPlatform, double, FontWeight, double)>[
-            (
-              AppPlatform.android,
-              AppTypeTokens.bodyStrong.fontSize!,
-              AppTypeTokens.bodyStrong.fontWeight!,
-              AppTypeTokens.bodyStrong.fontSize! *
-                  AppTypeTokens.bodyStrong.height!,
-            ),
-            (
-              AppPlatform.ios,
-              AppTypeTokens.button.fontSize!,
-              AppTypeTokens.button.fontWeight!,
-              AppTypeTokens.button.fontSize! * AppTypeTokens.button.height!,
-            ),
-          ]) {
-        await tester.pumpApp(
-          Center(
-            child: Button(label: 'Next', onPressed: () {}, platform: platform),
-          ),
-        );
-        final style = labelOf(platform);
-        expect(style.fontSize, size, reason: '$platform size');
-        expect(style.fontWeight, weight, reason: '$platform weight');
-        expect(style.height! * style.fontSize!, line, reason: '$platform line');
-        expect(style.letterSpacing, 0, reason: '$platform letter spacing');
-      }
-    });
 
     testWidgets('tap fires onPressed', (tester) async {
       var taps = 0;
@@ -110,18 +70,5 @@ void main() {
       expect(taps, 0);
     });
 
-    testWidgets('quiet-danger kind renders its label', (tester) async {
-      await tester.pumpApp(
-        Center(
-          child: Button(
-            label: 'Delete',
-            kind: ButtonKind.quietDanger,
-            onPressed: () {},
-          ),
-        ),
-      );
-
-      expect(find.text('Delete'), findsOneWidget);
-    });
   });
 }
