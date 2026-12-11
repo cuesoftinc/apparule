@@ -565,18 +565,6 @@ func TestReviewSignInRequestAnswersLikeAnyAddress(t *testing.T) {
 			t.Errorf("%s: wrong code = %v", addr, err)
 		}
 	}
-	// The requester limits hold for it as for any address.
-	e.clock.advance(time.Minute)
-	for i := 0; i < 2; i++ {
-		if err := e.request(reviewEmail, owner, "src-"+reviewEmail); err != nil {
-			t.Fatalf("request %d: %v", i+2, err)
-		}
-		e.clock.advance(time.Minute)
-	}
-	var apiErr *service.Error
-	if err := e.request(reviewEmail, owner, "src-"+reviewEmail); !errors.As(err, &apiErr) || apiErr.Status != 429 {
-		t.Fatalf("fourth request in the hour from one requester = %v, want 429", err)
-	}
 }
 
 // The review account, a designer with a look and finished orders on both
@@ -635,6 +623,7 @@ func TestReviewSignInRefusedRequestsEachWriteOneLine(t *testing.T) {
 			return e.request(reviewEmail, owner, "src1")
 		}},
 		{service.ReviewRefusalRequesterLimit, service.EventReviewRequestRefused, func(t *testing.T, e *signinEnv) error {
+			e.s.Config.Auth.EmailCodeReviewHour = 3
 			for i := 0; i < 3; i++ {
 				e.requestCode(t, reviewEmail)
 				e.clock.advance(time.Minute)
@@ -642,7 +631,7 @@ func TestReviewSignInRefusedRequestsEachWriteOneLine(t *testing.T) {
 			return e.request(reviewEmail, owner, "src1")
 		}},
 		{service.ReviewRefusalAddressLimit, service.EventReviewRequestRefused, func(t *testing.T, e *signinEnv) error {
-			e.s.Config.Auth.EmailCodePerEmailHour = 1
+			e.s.Config.Auth.EmailCodeReviewHour = 1
 			e.requestCode(t, reviewEmail)
 			return e.request(reviewEmail, owner, "src2")
 		}},
@@ -728,4 +717,157 @@ func TestCheckReviewAddressRefusesAnAddressAnotherAccountHolds(t *testing.T) {
 	if err := service.CheckReviewAddress(ctx, other.db, other.s.Config.Auth); err != nil {
 		t.Fatalf("with the feature off: %v", err)
 	}
+}
+
+// The review address takes its own, higher request caps in place of the ordinary
+// ones, so a reviewer who tries a few times is not told "too many tries"; past
+// them the refusal is the one every address gets.
+func TestReviewSignInTakesItsOwnHigherRequestCaps(t *testing.T) {
+	e := reviewSetup(t)
+	e.seedReviewAccount(t)
+	e.s.Config.Auth.EmailCodeReviewHour, e.s.Config.Auth.EmailCodeReviewDay = 5, 8
+	var apiErr *service.Error
+	// An ordinary address, asked every 15 minutes from one source, stops at its per-requester hour cap of 3.
+	var ordinaryRefusal *service.Error
+	for i := 0; i < 4; i++ {
+		err := e.request("ada@example.com", owner, "src-ada")
+		if i < 3 && err != nil {
+			t.Fatalf("ordinary request %d: %v", i+1, err)
+		}
+		if i == 3 && (!errors.As(err, &apiErr) || apiErr.Status != 429) {
+			t.Fatalf("ordinary fourth request = %v, want 429", err)
+		}
+		if i == 3 {
+			ordinaryRefusal = apiErr
+		}
+		e.clock.advance(15 * time.Minute)
+	}
+	// The review address takes 8 the same way, then is refused as an ordinary address is.
+	for i := 0; i < 8; i++ {
+		if err := e.request(reviewEmail, owner, "src-review"); err != nil {
+			t.Fatalf("review request %d: %v", i+1, err)
+		}
+		e.clock.advance(15 * time.Minute)
+	}
+	err := e.request(reviewEmail, owner, "src-review")
+	if !errors.As(err, &apiErr) || apiErr.Status != 429 {
+		t.Fatalf("review request past its day cap = %v, want 429", err)
+	}
+	if apiErr.Code != ordinaryRefusal.Code || apiErr.Message != ordinaryRefusal.Message || apiErr.RetryAfter != ordinaryRefusal.RetryAfter {
+		t.Fatalf("the refusal at the review address (%+v) differs from an ordinary address's (%+v)", apiErr, ordinaryRefusal)
+	}
+}
+
+// The review address keeps the resend gap and answers as any address does.
+func TestReviewSignInKeepsTheResendGapAndTheSameAnswer(t *testing.T) {
+	e := reviewSetup(t)
+	e.seedReviewAccount(t)
+	var review, ordinary *service.Error
+	for addr, into := range map[string]**service.Error{reviewEmail: &review, "ada@example.com": &ordinary} {
+		if err := e.request(addr, owner, "src-"+addr); err != nil {
+			t.Fatal(err)
+		}
+		err := e.request(addr, owner, "src-"+addr)
+		if !errors.As(err, into) || (*into).Status != 429 {
+			t.Fatalf("%s: immediate re-request = %v, want 429", addr, err)
+		}
+	}
+	if review.Code != ordinary.Code || review.Message != ordinary.Message || review.RetryAfter != ordinary.RetryAfter || review.RetryAfter != 30*time.Second {
+		t.Fatalf("resend gap answer differs: review %+v, ordinary %+v", review, ordinary)
+	}
+}
+
+// After ReviewSignInFailureLimit wrong guesses at the address, counted over every
+// binding in 24 hours, the fixed code stops opening the account and the answer is
+// that of a wrong code; one warn line says so. Fewer wrong guesses leave it working.
+func TestReviewSignInFixedCodeIsOffAfterRepeatedWrongGuesses(t *testing.T) {
+	const bindingA, bindingB = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+	ask := func(t *testing.T, e *signinEnv, binding string) {
+		t.Helper()
+		if err := e.request(reviewEmail, binding, "src1"); err != nil {
+			t.Fatal(err)
+		}
+		e.clock.advance(time.Minute)
+	}
+	t.Run("under the limit it still signs in", func(t *testing.T) {
+		e := reviewSetup(t)
+		e.seedReviewAccount(t)
+		e.s.Config.Auth.ReviewSignInFailureLimit = 4
+		ask(t, e, bindingA)
+		e.guess(t, reviewEmail, reviewCode, bindingA)
+		e.guess(t, reviewEmail, reviewCode, bindingA)
+		if _, err := e.verify(reviewEmail, reviewCode, bindingA); err != nil {
+			t.Fatalf("the fixed code after 2 wrong guesses of 4: %v", err)
+		}
+	})
+	t.Run("past the limit, over two bindings, it is off", func(t *testing.T) {
+		e := reviewSetup(t)
+		e.seedReviewAccount(t)
+		e.s.Config.Auth.ReviewSignInFailureLimit = 4
+		ask(t, e, bindingA)
+		e.guess(t, reviewEmail, reviewCode, bindingA)
+		e.guess(t, reviewEmail, reviewCode, bindingA)
+		ask(t, e, bindingB)
+		e.guess(t, reviewEmail, reviewCode, bindingB)
+		e.guess(t, reviewEmail, reviewCode, bindingB)
+		log := captureLog(t)
+		if _, err := e.verify(reviewEmail, reviewCode, bindingB); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+			t.Fatalf("the fixed code after 4 wrong guesses of 4 = %v, want the answer of a wrong code", err)
+		}
+		ev := log.events(t)
+		if got := ev[service.EventReviewLockedOut]; len(got) != 1 || got[0]["level"] != "WARN" {
+			t.Fatalf("locked_out lines = %v, want one warn line", got)
+		}
+		if len(ev[service.EventReviewSignedIn]) != 0 {
+			t.Fatal("the locked fixed code signed in")
+		}
+		if text := log.text(); strings.Contains(text, reviewCode) || strings.Contains(strings.ToLower(text), reviewEmail) {
+			t.Fatal("a log line carries the review code or address")
+		}
+	})
+	t.Run("one binding asking for fresh codes does not reset its count", func(t *testing.T) {
+		e := reviewSetup(t)
+		e.seedReviewAccount(t)
+		e.s.Config.Auth.ReviewSignInFailureLimit = 7
+		ask(t, e, bindingA)
+		for i := 0; i < 5; i++ { // the first code takes its 5 guesses and is spent
+			e.guess(t, reviewEmail, reviewCode, bindingA)
+		}
+		ask(t, e, bindingA) // the same binding asks again: the new code starts with no attempts
+		e.guess(t, reviewEmail, reviewCode, bindingA)
+		e.guess(t, reviewEmail, reviewCode, bindingA) // 7 wrong guesses in all
+		log := captureLog(t)
+		if _, err := e.verify(reviewEmail, reviewCode, bindingA); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+			t.Fatalf("the fixed code after 7 wrong guesses of 7 from one binding = %v, want the answer of a wrong code", err)
+		}
+		if got := log.events(t)[service.EventReviewLockedOut]; len(got) != 1 {
+			t.Fatalf("locked_out lines = %v, want one", got)
+		}
+	})
+	t.Run("verifies with no live code of the binding never count", func(t *testing.T) {
+		e := reviewSetup(t)
+		e.seedReviewAccount(t)
+		e.s.Config.Auth.ReviewSignInFailureLimit = 3
+		ask(t, e, bindingA)
+		for i := 0; i < 10; i++ { // anyone can post these: no code of this binding was ever asked for
+			e.guess(t, reviewEmail, reviewCode, bindingB)
+			if _, err := e.verify(reviewEmail, "not a code", bindingB); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+				t.Fatalf("junk verify = %v", err)
+			}
+		}
+		if _, err := e.verify(reviewEmail, reviewCode, bindingA); err != nil {
+			t.Fatalf("junk verifies without a live code locked the reviewer out: %v", err)
+		}
+	})
+	t.Run("an ordinary address is unaffected", func(t *testing.T) {
+		e := reviewSetup(t)
+		e.seedReviewAccount(t)
+		e.s.Config.Auth.ReviewSignInFailureLimit = 1
+		e.requestCode(t, "ada@example.com")
+		code := e.mail.lastCode(t)
+		e.guess(t, "ada@example.com", code, owner)
+		if _, err := e.verify("ada@example.com", code, owner); err != nil {
+			t.Fatalf("an emailed code at an ordinary address after a wrong guess: %v", err)
+		}
+	})
 }

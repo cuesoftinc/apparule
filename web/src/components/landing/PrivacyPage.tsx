@@ -57,7 +57,7 @@ export function PrivacyPage() {
               { id: "retention-heading", ...page.photos.retention },
             ].map((group) => (
               <div key={group.id} className="flex min-w-0 flex-col gap-4">
-                <h3 id={group.id} className={ty("item")}>
+                <h3 id={group.id} className={ty("heading")}>
                   {group.title}
                 </h3>
                 <FactList

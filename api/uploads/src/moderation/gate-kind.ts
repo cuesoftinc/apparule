@@ -12,6 +12,7 @@ const IMAGE_ROUTES: Record<TargetKind, GateKind> = {
   event_cover: "post",
   live_cover: "post",
   sketch: "attachment",
+  avatar: "avatar",
   capture: "capture",
 };
 

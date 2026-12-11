@@ -123,6 +123,7 @@ var AnonymousAccount = map[string]string{
 	"suspended_at":               `a.created_at`,
 	"notification_prefs":         `DEFAULT`,
 	"privacy_prefs":              `DEFAULT`,
+	"body_choice":                `NULL`,
 	"is_private":                 `DEFAULT`,
 	"age_band":                   `NULL`,
 	"age_checked_at":             `NULL`,

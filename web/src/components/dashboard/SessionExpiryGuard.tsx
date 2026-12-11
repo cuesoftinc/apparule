@@ -43,7 +43,7 @@ export function SessionExpiryGuard() {
       onOpenChange={(open) => {
         if (!open) endSession();
       }}
-      title={t("Your session ended")}
+      title={t("Your Session Ended")}
       centered
       size="narrow"
     >

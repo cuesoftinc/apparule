@@ -23,6 +23,35 @@ class RequestDraft {
     this.delivery,
   });
 
+  factory RequestDraft.fromJson(Map<String, dynamic> json) {
+    final delivery = json['delivery'] as Map<String, dynamic>?;
+    return RequestDraft(
+      postId: json['post_id'] as String,
+      idempotencyKey: json['key'] as String,
+      sessionId: json['session_id'] as String?,
+      step: (json['step'] as num?)?.toInt().clamp(0, 2) ?? 0,
+      notes: json['notes'] as String? ?? '',
+      budget: json['budget'] as String? ?? '',
+      fabric: json['fabric'] as String?,
+      colour: json['colour'] as String?,
+      needBy: switch (json['need_by']) {
+        final String at => DateTime.tryParse(at),
+        _ => null,
+      },
+      delivery: delivery == null
+          ? null
+          : DeliveryAddress(
+              recipientName: delivery['recipient_name'] as String? ?? '',
+              phone: delivery['phone'] as String? ?? '',
+              line1: delivery['line1'] as String? ?? '',
+              city: delivery['city'] as String? ?? '',
+              state: delivery['state'] as String? ?? '',
+              country: delivery['country'] as String? ?? '',
+              postalCode: delivery['postal_code'] as String? ?? '',
+            ),
+    );
+  }
+
   final String postId;
 
   /// Made with the draft; every send of the request carries it, so the API
@@ -82,35 +111,6 @@ class RequestDraft {
             'postal_code': delivery!.postalCode,
           },
   };
-
-  static RequestDraft fromJson(Map<String, dynamic> json) {
-    final delivery = json['delivery'] as Map<String, dynamic>?;
-    return RequestDraft(
-      postId: json['post_id'] as String,
-      idempotencyKey: json['key'] as String,
-      sessionId: json['session_id'] as String?,
-      step: (json['step'] as num?)?.toInt().clamp(0, 2) ?? 0,
-      notes: json['notes'] as String? ?? '',
-      budget: json['budget'] as String? ?? '',
-      fabric: json['fabric'] as String?,
-      colour: json['colour'] as String?,
-      needBy: switch (json['need_by']) {
-        final String at => DateTime.tryParse(at),
-        _ => null,
-      },
-      delivery: delivery == null
-          ? null
-          : DeliveryAddress(
-              recipientName: delivery['recipient_name'] as String? ?? '',
-              phone: delivery['phone'] as String? ?? '',
-              line1: delivery['line1'] as String? ?? '',
-              city: delivery['city'] as String? ?? '',
-              state: delivery['state'] as String? ?? '',
-              country: delivery['country'] as String? ?? '',
-              postalCode: delivery['postal_code'] as String? ?? '',
-            ),
-    );
-  }
 }
 
 /// Reads and writes the one request draft in secure storage. Signing out

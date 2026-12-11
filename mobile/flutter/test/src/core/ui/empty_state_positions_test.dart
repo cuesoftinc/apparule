@@ -50,6 +50,13 @@ const _Figma _comments = (ios: 442, android: 514, height: 195);
 /// tab screen centres its state in on iOS.
 const double _tabBarTop = 751;
 
+/// The Android Figma frames dock a bar whose top is at 835 (915 - 16 - 64);
+/// the floating pill (R113) leaves the gap down to 814 (915 - 101), as the
+/// iOS gap ends at 751, so a tab screen's state sits 10.5 higher than the
+/// docked frame draws it.
+const double _androidDockedFloor = 835;
+const double _androidPillFloor = 814;
+
 class _EmptyAssetBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async {
@@ -146,6 +153,25 @@ void _expectAt(WidgetTester tester, bool ios, _Figma figma) {
   expect(rect.center.dx, closeTo(ios ? 196.5 : 206, 0.5), reason: 'centre');
 }
 
+/// A tab screen's state: the Figma position on iOS; on Android the Figma
+/// frame's strip with the floor moved from the docked bar to the pill.
+void _expectTabAt(WidgetTester tester, bool ios, _Figma figma) {
+  if (ios) {
+    _expectAt(tester, ios, figma);
+    return;
+  }
+  final rect = tester.getRect(find.byType(StateMessage));
+  final centre = figma.android + figma.height / 2;
+  final strip = 2 * centre - _androidDockedFloor;
+  expect(
+    rect.center.dy,
+    closeTo((strip + _androidPillFloor) / 2, 2),
+    reason: 'middle of the gap above the floating pill',
+  );
+  expect(rect.bottom, lessThanOrEqualTo(_androidPillFloor));
+  expect(rect.height, closeTo(figma.height, 0.5), reason: 'height');
+}
+
 /// The state's middle is the middle of the strip from [stripTop] (the foot of
 /// the header, chips or search above it) to the top of the tab bar.
 void _expectInGap(WidgetTester tester, double stripTop) {
@@ -209,7 +235,7 @@ void main() {
       );
       routerOf(tester).go(const OrdersRoute().location);
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _orders);
+      _expectTabAt(tester, ios, _orders);
       if (ios) _expectInGap(tester, 158);
     });
 
@@ -220,7 +246,7 @@ void main() {
       );
       unawaited(routerOf(tester).push(const NotificationsRoute().location));
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _notifications);
+      _expectTabAt(tester, ios, _notifications);
       if (ios) _expectInGap(tester, 98);
     });
 
@@ -231,7 +257,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzzz');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _discover);
+      _expectTabAt(tester, ios, _discover);
       if (ios) _expectInGap(tester, 170);
     });
 
@@ -252,10 +278,10 @@ void main() {
       await boot(tester, conversations: _Conv());
       routerOf(tester).go(const MessagesRoute().location);
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _inbox);
+      _expectTabAt(tester, ios, _inbox);
       await tester.tap(find.text('Requests'));
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _requests);
+      _expectTabAt(tester, ios, _requests);
     });
 
     _screen('$tag New Message', (tester) async {
@@ -317,9 +343,9 @@ void main() {
       routerOf(tester).go(const ProfileRoute().location);
       await tester.pumpAndSettle();
       // The Figma State area runs from under the tabs to the top of the tab
-      // bar frame: 751 on iOS (the bar floats) and 80 dp up on Android.
+      // bar frame: 751 on iOS and 814 on Android (the bar floats on both).
       final tabsBottom = tester.getRect(find.byType(ProfileTabs).first).bottom;
-      final bottom = ios ? _tabBarTop : 915.0 - 80;
+      final bottom = ios ? _tabBarTop : _androidPillFloor;
       final rect = tester.getRect(find.byType(StateMessage));
       expect(rect.center.dy, closeTo((tabsBottom + bottom) / 2, 2));
     });

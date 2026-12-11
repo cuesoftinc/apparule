@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/recording_dio.dart';
@@ -66,7 +69,7 @@ void main() {
   });
 
   test(
-    'the consent ledger is the account\'s own, in the order the API gives',
+    "the consent ledger is the account's own, in the order the API gives",
     () async {
       final rig = RecordingDio(
         (options, body) => jsonReply(200, <String, Object?>{
@@ -302,5 +305,109 @@ void main() {
     expect(profile.deletionPending, isTrue);
     expect(rig.requests[1].options.path, '/api/v1/me/export');
     expect(export.keys, contains('account'));
+  });
+
+  group('the profile photo', () {
+    const signed = 'https://media.example.com/avatars/m-9.jpg?sig=abc';
+
+    File photo() {
+      final file = File('${Directory.systemTemp.path}/avatar_repo_test.jpg')
+        ..writeAsStringSync('square-jpeg-bytes');
+      addTearDown(file.deleteSync);
+      return file;
+    }
+
+    test('setAvatar uploads an avatar ticket, then patches its media id, '
+        'and the account comes back with the signed url', () async {
+      final rig = RecordingDio((o, body) {
+        if (o.path == '/api/v1/media/tickets') {
+          return jsonReply(201, <String, Object?>{
+            'id': 'b1',
+            'upload': <String, Object?>{
+              'ticket': 'v1.t',
+              'url': 'https://u.example.com/x',
+            },
+          });
+        }
+        if (o.path == '/api/v1/media/batches/b1') {
+          return jsonReply(200, <String, Object?>{
+            'status': 'ready',
+            'items': <Object?>[
+              <String, Object?>{'id': 'media-9'},
+            ],
+          });
+        }
+        return jsonReply(200, <String, Object?>{
+          ..._account,
+          'avatar_url': signed,
+        });
+      });
+      final uploads = RecordingDio(
+        (o, b) => jsonReply(202, <String, Object?>{}),
+      );
+      final repository = ProfileRepositoryApi(
+        dio: rig.dio,
+        uploader: MediaUploader(
+          rig.dio,
+          pollEvery: Duration.zero,
+          uploadDio: uploads.dio,
+        ),
+      );
+      final shares = <double>[];
+
+      final profile = await repository.setAvatar(
+        UploadSource(photo().path),
+        onProgress: shares.add,
+      );
+
+      final ticket = rig.requests.firstWhere(
+        (r) => r.options.path == '/api/v1/media/tickets',
+      );
+      expect(jsonDecode(ticket.body), <String, Object?>{
+        'kind': 'avatar',
+        'count': 1,
+      });
+      expect(uploads.requests.single.options.headers['Upload-Ticket'], 'v1.t');
+      final patch = rig.requests.last;
+      expect(patch.options.method, 'PATCH');
+      expect(patch.options.path, '/api/v1/me');
+      expect(jsonDecode(patch.body), <String, Object?>{
+        'avatar_media_id': 'media-9',
+      });
+      expect(profile.avatarUrl, signed);
+    });
+
+    test('removeAvatar patches a null media id', () async {
+      final rig = RecordingDio((o, body) => jsonReply(200, _account));
+
+      final profile = await ProfileRepositoryApi(dio: rig.dio).removeAvatar();
+
+      expect(rig.requests.single.options.method, 'PATCH');
+      expect(jsonDecode(rig.requests.single.body), <String, Object?>{
+        'avatar_media_id': null,
+      });
+      expect(profile.avatarUrl, isNull);
+    });
+
+    test('a 422 from the account keeps its readable message', () async {
+      final rig = RecordingDio(
+        (o, body) => jsonReply(422, <String, Object?>{
+          'error': <String, Object?>{
+            'code': 'validation_failed',
+            'message': 'The photo must be square.',
+          },
+        }),
+      );
+
+      await expectLater(
+        ProfileRepositoryApi(dio: rig.dio).removeAvatar(),
+        throwsA(
+          isA<ApiFailure>()
+              .having((e) => e.status, 'status', 422)
+              .having((e) => e.code, 'code', 'validation_failed')
+              .having((e) => e.message, 'message', 'The photo must be square.'),
+        ),
+      );
+    });
   });
 }

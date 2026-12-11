@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -25,7 +26,15 @@ type Fake struct {
 	InsuredAt int64
 	// FailQuote, when set, makes Quote return it.
 	FailQuote error
-	Now       func() time.Time
+	// Inline makes the label and the invoice come back as data URLs, as DHL's do.
+	Inline bool
+	// Alias, when set, is the name the fake answers to, so a router can front two of them.
+	Alias string
+	// FailTrack, when set, makes Track return it.
+	FailTrack error
+	// Origins, when set, are the only origin countries the fake covers; a route from another is ErrNoRates.
+	Origins []string
+	Now     func() time.Time
 
 	mu     sync.Mutex
 	events map[string][]Event
@@ -36,7 +45,28 @@ func NewFake(webhookSecret string) *Fake {
 	return &Fake{secret: webhookSecret, Now: time.Now, events: map[string][]Event{}, bought: map[string]Label{}}
 }
 
-func (*Fake) Name() string { return "fake" }
+func (f *Fake) Name() string {
+	if f.Alias != "" {
+		return f.Alias
+	}
+	return "fake"
+}
+
+// Covers says whether the fake quotes a route: any, unless Origins narrows it.
+func (f *Fake) Covers(origin, _ string) bool {
+	if len(f.Origins) == 0 {
+		return true
+	}
+	for _, o := range f.Origins {
+		if o == origin {
+			return true
+		}
+	}
+	return false
+}
+
+// SignatureHeader is the header the fake's webhook is signed in.
+func (*Fake) SignatureHeader() string { return legacySignatureHeader }
 
 // usdPer is a minor-unit multiplier per USD cent, rough and fixed: the fake
 // needs plausible numbers in the shopper's currency, nothing more.
@@ -64,7 +94,7 @@ func (f *Fake) Quote(_ context.Context, q QuoteRequest) ([]Rate, error) {
 	if f.FailQuote != nil {
 		return nil, f.FailQuote
 	}
-	if q.From.Country == "" || q.To.Country == "" || q.Parcel.WeightG <= 0 {
+	if q.From.Country == "" || q.To.Country == "" || q.Parcel.WeightG <= 0 || !f.Covers(q.From.Country, q.To.Country) {
 		return nil, ErrNoRates
 	}
 	mult, ok := usdPer[q.Currency]
@@ -103,7 +133,17 @@ func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 	}
 	sum := sha256.Sum256([]byte(l.Reference))
 	tn := "FK" + strings.ToUpper(hex.EncodeToString(sum[:5]))
-	label := Label{Carrier: "fake", CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", CostCents: l.Rate.Total() + f.LabelCostDelta}
+	label := Label{Carrier: f.Name(), CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", LabelFormat: "PDF",
+		TrackingURL: "https://track.apparule.invalid/" + tn, CostCents: l.Rate.Total() + f.LabelCostDelta}
+	if l.International {
+		label.InvoiceURL = "https://labels.apparule.invalid/" + tn + "-invoice.pdf"
+	}
+	if f.Inline {
+		label.LabelURL = "data:application/pdf;base64," + base64.StdEncoding.EncodeToString([]byte("%PDF-label "+tn))
+		if l.International {
+			label.InvoiceURL = "data:application/pdf;base64," + base64.StdEncoding.EncodeToString([]byte("%PDF-invoice "+tn))
+		}
+	}
 	f.bought[l.Reference] = label
 	return label, nil
 }
@@ -116,6 +156,9 @@ func (f *Fake) Push(tracking string, events ...Event) {
 }
 
 func (f *Fake) Track(_ context.Context, tracking, _ string) ([]Event, error) {
+	if f.FailTrack != nil {
+		return nil, f.FailTrack
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]Event(nil), f.events[tracking]...), nil

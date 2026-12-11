@@ -67,12 +67,14 @@ class Notifier:
 
     async def deliver(self, msg: dict) -> None:
         notification_id = msg["notification_id"]
-        if self._delivered(notification_id):
+        # A chat keeps one unread row that each new message moves to the top with a new created_at, so the id alone would swallow every push after the first.
+        delivery = f"{notification_id}@{msg.get('created_at', '')}"
+        if self._delivered(delivery):
             log.info("duplicate notification skipped", extra={"notification_id": notification_id})
             return
         await self._deliver(msg)
         # Recorded after delivery: a handler that raised is retried, not skipped.
-        self._seen[notification_id] = time.monotonic()
+        self._seen[delivery] = time.monotonic()
 
     async def _deliver(self, msg: dict) -> None:
         kind = msg["kind"]

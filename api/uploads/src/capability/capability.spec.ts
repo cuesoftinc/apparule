@@ -45,6 +45,7 @@ describe("assertKindAvailable", () => {
     "event_cover",
     "live_cover",
     "sketch",
+    "avatar",
     "capture",
   ];
 

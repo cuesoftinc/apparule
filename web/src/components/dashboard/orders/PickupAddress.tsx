@@ -75,6 +75,7 @@ export function PickupAddress() {
           title={tNow("Pickup Address")}
           initial={fromShipping(address)}
           recipientLabel={tNow("Contact name")}
+          carrierDetails
           note={tNow(
             "The carrier collects parcels here and prints it on the label",
           )}

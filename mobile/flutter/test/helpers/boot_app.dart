@@ -25,6 +25,8 @@ import 'package:apparule/src/features/profile/data/notification_repository.dart'
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/push/data/device_repository.dart';
+import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
@@ -85,6 +87,8 @@ Future<void> pumpBootedApp(
   ReferenceRepository? referenceRepository,
   TryOnRepository? tryOnRepository,
   PortraitRepository? portraitRepository,
+  PushService? pushService,
+  DeviceRepository? deviceRepository,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -132,6 +136,8 @@ Future<void> pumpBootedApp(
           referenceRepository: referenceRepository,
           tryOnRepository: tryOnRepository,
           portraitRepository: portraitRepository,
+          pushService: pushService,
+          deviceRepository: deviceRepository,
         ),
         ...overrides,
       ],

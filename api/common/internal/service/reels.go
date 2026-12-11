@@ -28,10 +28,11 @@ import (
 const (
 	reelMinMS = 3_000
 	reelMaxMS = 20_000
-	// transcodeResend is how long a job waits before it is sent again, and
-	// transcodeAttempts how many times it is sent before it fails.
-	transcodeResend   = 10 * time.Minute
-	transcodeAttempts = 3
+	// TranscodeResend is how long a job waits before it is sent again; each send doubles the wait up to
+	// TranscodeResendLimit, and a job is sent transcodeAttempts times (about eight and a half hours) before it fails.
+	TranscodeResend      = 10 * time.Minute
+	TranscodeResendLimit = 2 * time.Hour
+	transcodeAttempts    = 8
 	// manifestTTL is how long a signed playback URL lives.
 	manifestTTL = 15 * time.Minute
 )
@@ -86,6 +87,14 @@ func (s *Services) legacyPrice(ctx context.Context, p *Principal, cents int64) (
 	return &cents, code, nil
 }
 
+// hlsURL is the API-served playlist URL of a master key, when the API serves playlists.
+func (s *Services) hlsURL(key string) (string, bool) {
+	if s.HLS == nil {
+		return "", false
+	}
+	return s.HLS.ManifestURL(key)
+}
+
 // signReels signs the poster and playback URLs a read left as keys.
 func (s *Services) signReels(ctx context.Context, reels []model.Reel) {
 	sign := s.mediaURL(ctx)
@@ -95,7 +104,9 @@ func (s *Services) signReels(ctx context.Context, reels []model.Reel) {
 			v.Playback.PosterURL = sign(v.PosterKey)
 		}
 		if v.ManifestKey != "" {
-			if u, err := s.Store.SignedURL(ctx, v.ManifestKey, manifestTTL); err == nil {
+			if u, ok := s.hlsURL(v.ManifestKey); ok {
+				v.Playback.ManifestURL = u
+			} else if u, err := s.Store.SignedURL(ctx, v.ManifestKey, manifestTTL); err == nil {
 				v.Playback.ManifestURL = u
 			}
 		}
@@ -505,7 +516,12 @@ func (s *Services) OnTranscodeResult(ctx context.Context, raw json.RawMessage) e
 		if err != nil {
 			return err
 		}
-		if job.PostID != msg.PostID || job.State == "ready" || job.State == "failed" {
+		if job.PostID != msg.PostID || job.State == "ready" {
+			return nil
+		}
+		// A job given up on only because the provider was away is revived by a late ready result: the ladder exists.
+		revive := job.State == "failed" && job.ErrorCode == "provider_unavailable" && msg.State == "ready"
+		if job.State == "failed" && !revive {
 			return nil
 		}
 		var poster *string
@@ -555,9 +571,9 @@ func (s *Services) OnTranscodeResultFailed(ctx context.Context, raw json.RawMess
 	})
 }
 
-// ResendTranscode sends a job still open after ten minutes again with the
-// same request id; a job sent three times fails as provider_unavailable
-// (data-model.md §7.2). It runs inside the sweep's system transaction.
+// ResendTranscode sends a job that is due again with the same request id;
+// a job sent eight times fails as provider_unavailable, and a late ready result
+// still revives it (data-model.md §7.2). It runs inside the sweep's system transaction.
 func (s *Services) ResendTranscode(ctx context.Context, tx pgx.Tx, id string) (resent bool, err error) {
 	job, err := repository.LockTranscodeJob(ctx, tx, id)
 	if err != nil {

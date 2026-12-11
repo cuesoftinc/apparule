@@ -118,10 +118,10 @@ void main() {
   testWidgets('a clear the server refuses brings the row back with a toast', (
     tester,
   ) async {
-    final repository = NotificationRepositoryFake(now: fixedNow)
-      ..failNext = Exception('server 500');
+    final repository = NotificationRepositoryFake(now: fixedNow);
     await boot(tester, notificationRepository: repository);
     await openNotifications(tester);
+    repository.failNext = Exception('server 500');
 
     final row = find.textContaining('liked your comment on Night set');
     await tester.drag(row, const Offset(-500, 0));

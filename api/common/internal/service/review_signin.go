@@ -29,6 +29,7 @@ const (
 	EventReviewSignedIn       = "auth.review_signin.signed_in"
 	EventReviewFailed         = "auth.review_signin.failed"
 	EventReviewRefused        = "auth.review_signin.refused"
+	EventReviewLockedOut      = "auth.review_signin.locked_out"
 )
 
 // Why a code request or a guess at the review address went no further.
