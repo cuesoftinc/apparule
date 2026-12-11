@@ -4810,5 +4810,7 @@
   "webAcc086": "Staff must verify your buyer account first.",
   "webAcc087": "Turn on a buyer account first.",
   "webAcc088": "You already have an open sample request for this look.",
-  "webAcc089": "This request has already moved on, so it was refreshed."
+  "webAcc089": "This request has already moved on, so it was refreshed.",
+  "webText1673": "Photo processing is off",
+  "webText1674": "Turn on photo processing in Privacy and Consent to measure by camera, or enter your measurements by hand."
 }

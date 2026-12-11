@@ -4810,5 +4810,7 @@
   "webAcc086": "A equipa tem de verificar primeiro a sua conta de comprador.",
   "webAcc087": "Ative primeiro uma conta de comprador.",
   "webAcc088": "Já tem um pedido de amostra aberto para este modelo.",
-  "webAcc089": "Este pedido já avançou, por isso foi atualizado."
+  "webAcc089": "Este pedido já avançou, por isso foi atualizado.",
+  "webText1673": "O processamento de fotos está desativado",
+  "webText1674": "Ative o processamento de fotos em Privacidade e consentimento para medir pela câmara, ou introduza as suas medidas manualmente."
 }

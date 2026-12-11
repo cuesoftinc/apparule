@@ -4810,5 +4810,7 @@
   "webAcc086": "L’équipe doit d’abord vérifier votre compte acheteur.",
   "webAcc087": "Activez d’abord un compte acheteur.",
   "webAcc088": "Vous avez déjà une demande d’échantillon ouverte pour ce modèle.",
-  "webAcc089": "Cette demande a déjà évolué, elle a donc été actualisée."
+  "webAcc089": "Cette demande a déjà évolué, elle a donc été actualisée.",
+  "webText1673": "Le traitement des photos est désactivé",
+  "webText1674": "Activez le traitement des photos dans Confidentialité et consentement pour mesurer par caméra, ou saisissez vos mesures manuellement."
 }

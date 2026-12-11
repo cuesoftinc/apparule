@@ -1999,6 +1999,14 @@ export class MockStore {
       );
     }
     requireConsent(account);
+    // api/common checks the switch after consent and before the template.
+    if (!account.privacy_prefs.ai_processing) {
+      throw new MockApiError(
+        "ai_processing_off",
+        "Photo processing is off in Privacy settings; turn it on to measure by camera, or enter measurements by hand",
+        409,
+      );
+    }
     const poses: [
       pose: "front" | "side",
       name: string,

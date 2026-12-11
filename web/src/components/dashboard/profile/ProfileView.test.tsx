@@ -178,7 +178,9 @@ beforeEach(() => {
   pausedAt = null;
 });
 
-beforeEach(() => underReview.mockResolvedValue({ items: [] }));
+beforeEach(() => {
+  underReview.mockResolvedValue({ items: [] });
+});
 
 describe("your own profile", () => {
   it("a held story shows a banner that opens its review", async () => {
