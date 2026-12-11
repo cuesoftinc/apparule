@@ -2,7 +2,7 @@
 #
 # Fires on every merge to main that touches the API services, and on a manual run from main (a merge carrying
 # [skip ci] starts nothing); the deploy job runs in the `Sandbox` environment. No version tags: images carry the sha.
-# common, moderation, uploads, segmentation and commerce are always deployed. media, realtime and tryon (own images; the tryon image also
+# common, moderation, uploads, segmentation, commerce and media are always deployed (media runs in staging with the Transcoder, so a project without it fails). realtime and tryon (own images; the tryon image also
 # rolls the apparule-tryon-drape and apparule-tryon-body jobs) and live-provider (the common image's /app/liveprovider) are deployed only once the stack declares them in the project;
 # until then they are built and skipped.
 # Only services whose inputs changed since the last successful release run are rebuilt;
@@ -278,8 +278,11 @@ jobs:
       - name: Deploy api-commerce
         run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-commerce,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
-      # Each of these is deployed only when the stack declares the service in this project (deploy-if-exists.sh).
+      # media is required: staging runs the Transcoder, so a stack without the service fails here instead of recording media as unstaged.
+      # The others are deployed only when the stack declares the service in this project (deploy-if-exists.sh).
       - name: Deploy api-media
+        env:
+          REQUIRE_DECLARED: "1"
         run: .github/scripts/deploy-if-exists.sh apparule-api-media "$MEDIA" gcloud run services update apparule-api-media --region "$REGION" --image "$MEDIA" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-media,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       - name: Deploy api-realtime
@@ -325,7 +328,7 @@ jobs:
         run: |
           optional=()
           while read -r service image; do optional+=("$service" "$image"); done < "$DEPLOYED_FILE"
-          for pair in "apparule-api-media $MEDIA" "apparule-api-realtime $REALTIME" "apparule-api-tryon $TRYON" "apparule-api-live-provider $LIVE_PROVIDER"; do
+          for pair in "apparule-api-realtime $REALTIME" "apparule-api-tryon $TRYON" "apparule-api-live-provider $LIVE_PROVIDER"; do
             read -r service image <<<"$pair"
             grep -q "^${service} " "$DEPLOYED_FILE" || optional+=("built:${service}" "$image")
           done
