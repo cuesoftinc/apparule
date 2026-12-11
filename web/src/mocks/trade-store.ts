@@ -9,10 +9,21 @@ import type {
   Verification,
   WholesaleTerms,
 } from "@/models/entities/trade";
+import { routeAccounts } from "./accounts-trade";
+import type { MockOrder, MockSample } from "./wholesale-orders";
+import { routeWholesale } from "./wholesale-orders";
 import { MockApiError } from "./http";
 import { getModelsStore } from "./models-store";
+import { getStore } from "./store";
 
 const NOW = () => new Date().toISOString();
+const isStaffUser = (username: string) => {
+  try {
+    return getStore().accountByUsername(username).is_staff;
+  } catch {
+    return false;
+  }
+};
 const unverified = (): Verification => ({
   status: "unverified",
   badge: false,
@@ -23,6 +34,8 @@ const unverified = (): Verification => ({
 export interface TradeReply {
   status: number;
   body: unknown;
+  /** A text/csv attachment instead of a JSON body. */
+  csv?: string;
 }
 
 const ok = (body: unknown, status = 200): TradeReply => ({ status, body });
@@ -43,9 +56,37 @@ export class TradeStore {
     string,
     Inquiry & { buyer_username: string; designer_username: string }
   >();
+  orders: MockOrder[] = [];
+  samples: MockSample[] = [];
   private n = 0;
   private id(prefix: string) {
     return `${prefix}-${(this.n += 1)}`;
+  }
+
+  /** A kit as a reader sees it: the lookbook, and whether this viewer may download. */
+  kitView(kit: PressKit, actor: string, canEdit: boolean): PressKit {
+    return {
+      ...kit,
+      lookbook: kit.lookbook ?? [],
+      can_edit: canEdit,
+      downloadable:
+        canEdit ||
+        isStaffUser(actor) ||
+        this.press.get(actor)?.verification.status === "verified",
+    };
+  }
+
+  /** A verified press account the host approved for this event gets into its ticketed streams. */
+  pressAdmitted(username: string, eventId: string): boolean {
+    return (
+      this.press.get(username)?.verification.status === "verified" &&
+      this.accreditations.some(
+        (a) =>
+          a.press_username === username &&
+          a.event_id === eventId &&
+          a.state === "approved",
+      )
+    );
   }
 
   /** A kit the actor can edit: their own, or an event's when they host. */
@@ -59,7 +100,7 @@ export class TradeStore {
     throw new MockApiError("not_found", "Not found", 404);
   }
 
-  private need(username: string, role: "press" | "buyer") {
+  need(username: string, role: "press" | "buyer") {
     if (!getModelsStore().hasRole(username, role)) {
       throw new MockApiError(
         `${role}_required`,
@@ -104,7 +145,12 @@ export class TradeStore {
     path: string,
     actor: string,
     body: Record<string, unknown>,
+    query: URLSearchParams = new URLSearchParams(),
   ): TradeReply | null {
+    const added =
+      routeAccounts(this, method, path, actor, body, query) ??
+      routeWholesale(this, method, path, actor, body, query);
+    if (added) return added;
     const m = (re: RegExp) => path.match(re);
     let r: RegExpMatchArray | null;
 
@@ -266,9 +312,9 @@ export class TradeStore {
         };
         this.kits.set(actor, kit);
       }
-      if (!kit?.published && r[1] !== actor)
+      if (!kit || (!kit.published && r[1] !== actor))
         throw new MockApiError("not_found", "Not found", 404);
-      return ok(kit);
+      return ok(this.kitView(kit, actor, r[1] === actor));
     }
     if ((r = m(/^events\/([^/]+)\/press-kit$/))) {
       const key = `event:${r[1]}`;
@@ -286,10 +332,11 @@ export class TradeStore {
           },
           contact_held: false,
           images: this.kits.get(key)?.images ?? [],
+          lookbook: this.kits.get(key)?.lookbook ?? [],
           can_edit: true,
         };
         this.kits.set(key, kit);
-        return ok(kit);
+        return ok(this.kitView(kit, actor, true));
       }
       if (method === "GET") {
         let kit = this.kits.get(key);
@@ -307,7 +354,7 @@ export class TradeStore {
         }
         if (!kit || (!kit.published && !host))
           throw new MockApiError("not_found", "Not found", 404);
-        return ok({ ...kit, can_edit: host });
+        return ok(this.kitView(kit, actor, host));
       }
     }
     if ((r = m(/^press-kits\/([^/]+)\/images$/)) && method === "POST") {
@@ -317,7 +364,12 @@ export class TradeStore {
         caption: String(body.caption ?? ""),
         url: null,
       };
-      kit.images.push(image);
+      const lookbook = body.kind === "lookbook";
+      const pages = (kit.lookbook ??= []);
+      if (lookbook ? pages.length >= 40 : kit.images.length >= 24) {
+        throw new MockApiError("kit_full", "This kit is full", 409);
+      }
+      (lookbook ? pages : kit.images).push(image);
       return ok(image, 201);
     }
     if (
@@ -326,6 +378,7 @@ export class TradeStore {
     ) {
       const kit = this.kitById(actor, r[1]);
       kit.images = kit.images.filter((i) => i.id !== r![2]);
+      kit.lookbook = (kit.lookbook ?? []).filter((i) => i.id !== r![2]);
       return ok(undefined, 204);
     }
     if (path === "me/press-kit" && method === "PUT") {
@@ -340,10 +393,11 @@ export class TradeStore {
         },
         contact_held: false,
         images: this.kits.get(actor)?.images ?? [],
+        lookbook: this.kits.get(actor)?.lookbook ?? [],
         can_edit: true,
       };
       this.kits.set(actor, kit);
-      return ok(kit);
+      return ok(this.kitView(kit, actor, true));
     }
     if (path === "press/replays" && method === "GET") {
       this.need(actor, "press");

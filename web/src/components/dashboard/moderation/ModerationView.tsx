@@ -9,6 +9,7 @@ import { ChevronLeft, Shield } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useCapability } from "@/controllers/use-capabilities";
 import { useModeration } from "@/controllers/use-moderation";
 import type { ModerationAction, ModerationActionInput } from "@/models";
 import {
@@ -63,6 +64,7 @@ function ReportPaneHeader() {
 
 export function ModerationView() {
   const t = useT();
+  const pressBuyers = useCapability("press_buyers");
   const { reports, loading, error, forbidden, reload, act } = useModeration();
   const { showToast } = useToasts();
   const router = useRouter();
@@ -168,6 +170,14 @@ export function ModerationView() {
           >
             {t("Instance Requests")}
           </Link>
+          {pressBuyers ? (
+            <Link
+              href="/dashboard/admin/verifications"
+              className="w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline"
+            >
+              {t("Verifications")}
+            </Link>
+          ) : null}
         </div>
         {ready ? (
           <PageToolbar label={t("Report lists")}>

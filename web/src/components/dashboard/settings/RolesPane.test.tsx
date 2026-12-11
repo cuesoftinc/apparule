@@ -18,6 +18,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
 }));
 
+import { CapabilitiesProvider } from "@/controllers/use-capabilities";
+import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
 import { RolesPane } from "./RolesPane";
 
 beforeEach(() => {
@@ -62,5 +64,23 @@ describe("RolesPane", () => {
     await waitFor(() =>
       expect(organiser).toHaveAttribute("aria-checked", "false"),
     );
+  });
+
+  it("lists the Press and Buyer rows only where the server runs them", async () => {
+    get.mockResolvedValue({ roles: [], age_band: "18_plus" });
+    const { unmount } = render(<RolesPane />);
+    expect(await screen.findByTestId("role-row-press")).toBeInTheDocument();
+    expect(screen.getByTestId("role-row-buyer")).toBeInTheDocument();
+    unmount();
+    render(
+      <CapabilitiesProvider
+        initial={{ ...ALL_CAPABILITIES, press_buyers: false }}
+      >
+        <RolesPane />
+      </CapabilitiesProvider>,
+    );
+    await screen.findByRole("switch", { name: "Model" });
+    expect(screen.queryByTestId("role-row-press")).toBeNull();
+    expect(screen.queryByTestId("role-row-buyer")).toBeNull();
   });
 });

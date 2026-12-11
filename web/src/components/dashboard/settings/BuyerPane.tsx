@@ -5,7 +5,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { MessageSquare, X } from "lucide-react";
+import { MessageSquare, Package, X } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { useBuyer } from "@/controllers/use-trade";
@@ -127,6 +127,12 @@ function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
             title={t("inquiriesTitle")}
             subtitle={t("buyerInquiriesMeta")}
             onClick={() => router.push("/dashboard/settings/inquiries")}
+          />
+          <SettingsRow
+            icon={Package}
+            title={t("Orders and Samples")}
+            subtitle={t("Your wholesale orders and sample requests")}
+            onClick={() => router.push("/dashboard/wholesale")}
           />
           <SettingsRow
             icon={X}

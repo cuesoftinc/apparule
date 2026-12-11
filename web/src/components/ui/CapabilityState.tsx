@@ -8,6 +8,7 @@ import {
   Clapperboard,
   Image as ImageIcon,
   Megaphone,
+  Newspaper,
   Radio,
   SquarePlay,
 } from "lucide-react";
@@ -29,6 +30,7 @@ const ICONS: Record<Shown, LucideIcon> = {
   reels: SquarePlay,
   live: Radio,
   ads_media: Megaphone,
+  press_buyers: Newspaper,
 };
 
 export function CapabilityState({

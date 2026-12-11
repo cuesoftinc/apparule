@@ -23,6 +23,8 @@ vi.mock("@/auth/AuthContext", () => ({
 vi.mock("@/design/ThemeProvider", () => ({
   useTheme: () => ({ preference: "dark", setPreference: vi.fn() }),
 }));
+import { CapabilitiesProvider } from "@/controllers/use-capabilities";
+import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
 import { SettingsList } from "./SettingsList";
 import { SettingsFrame } from "./SettingsFrame";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
@@ -125,6 +127,23 @@ describe("SettingsList", () => {
       "Designer profile activePayouts aren't available on this account",
     );
     expect(screen.queryByText("Sell made to measure looks")).toBeNull();
+  });
+
+  it("shows the Press Account and Buyer Account rows only where the server runs them", () => {
+    const { unmount } = render(<SettingsList active={null} />);
+    expect(screen.getByTestId("settings-row-press")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-row-buyer")).toBeInTheDocument();
+    unmount();
+    render(
+      <CapabilitiesProvider
+        initial={{ ...ALL_CAPABILITIES, press_buyers: false }}
+      >
+        <SettingsList active={null} />
+      </CapabilitiesProvider>,
+    );
+    expect(screen.queryByTestId("settings-row-press")).toBeNull();
+    expect(screen.queryByTestId("settings-row-buyer")).toBeNull();
+    expect(screen.getByTestId("settings-row-profile")).toBeInTheDocument();
   });
 
   it("opens Help and Support in a new tab", () => {

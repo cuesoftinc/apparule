@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { useCapability } from "@/controllers/use-capabilities";
 import { payoutsAvailable } from "@/models";
 import { useUnits } from "@/controllers/use-units";
 import type { UnitSystem } from "@/lib/height";
@@ -26,6 +27,7 @@ import {
   HEIGHT_ICON,
   HELP_ICON,
   PARENT_APPROVAL_HREF,
+  PRESS_BUYER_PANES,
   SUPPORT_HREF,
   type SettingsNavItem,
   type SettingsPane,
@@ -82,6 +84,7 @@ export function SettingsList({
   const auth = useAuth();
   const { preference } = useTheme();
   const parentConsent = auth.account?.parent_consent ?? null;
+  const pressBuyers = useCapability("press_buyers");
   const t = useT();
   const row = (item: SettingsNavItem) => (
     <SettingsRow
@@ -93,6 +96,9 @@ export function SettingsList({
       selected={active === item.pane}
       testId={`settings-row-${item.pane}`}
     />
+  );
+  const designerItems = DESIGNER_SECTION.items.filter(
+    (item) => pressBuyers || !PRESS_BUYER_PANES.includes(item.pane),
   );
   const goBack = () => {
     const own = auth.account?.username;
@@ -129,7 +135,11 @@ export function SettingsList({
             testId="settings-row-parent"
           />
         ) : null}
-        {ACCOUNT_SECTION.items.map(row)}
+        {ACCOUNT_SECTION.items
+          .filter(
+            (item) => pressBuyers || !PRESS_BUYER_PANES.includes(item.pane),
+          )
+          .map(row)}
         <GroupTitle>{t("settingsAppSection")}</GroupTitle>
         <SettingsRow
           icon={APPEARANCE_ITEM.icon}
@@ -154,8 +164,8 @@ export function SettingsList({
         />
         <GroupTitle>{t(DESIGNER_SECTION.title)}</GroupTitle>
         {payoutsAvailable(auth.account)
-          ? DESIGNER_SECTION.items.map(row)
-          : DESIGNER_SECTION.items
+          ? designerItems.map(row)
+          : designerItems
               .filter((item) => item.pane !== "payout")
               .map((item) =>
                 item.pane === "designer" && auth.account?.designer.enabled

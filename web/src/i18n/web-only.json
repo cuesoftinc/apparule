@@ -12199,5 +12199,628 @@
     "pt": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?",
     "sw": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?",
     "ar": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟"
+  },
+  "webAcc001": {
+    "en": "Buyers",
+    "fr": "Acheteurs",
+    "pt": "Compradores",
+    "sw": "Wanunuzi",
+    "ar": "المشترون"
+  },
+  "webAcc002": {
+    "en": "Not Verified",
+    "fr": "Non vérifié",
+    "pt": "Não verificado",
+    "sw": "Haijathibitishwa",
+    "ar": "غير موثّق"
+  },
+  "webAcc003": {
+    "en": "Reject Request",
+    "fr": "Refuser la demande",
+    "pt": "Recusar o pedido",
+    "sw": "Kataa Ombi",
+    "ar": "رفض الطلب"
+  },
+  "webAcc004": {
+    "en": "{name} is told why. Say what is missing or unclear.",
+    "fr": "{name} sera informé du motif. Dites ce qui manque ou n’est pas clair.",
+    "pt": "{name} vai saber o motivo. Diga o que falta ou não está claro.",
+    "sw": "{name} ataambiwa sababu. Eleza kinachokosekana au kisichoeleweka.",
+    "ar": "سيُبلَّغ {name} بالسبب. اذكر ما ينقص أو ما هو غير واضح."
+  },
+  "webAcc005": {
+    "en": "{person} · @{username} · requested {ago}",
+    "fr": "{person} · @{username} · demandé {ago}",
+    "pt": "{person} · @{username} · pedido {ago}",
+    "sw": "{person} · @{username} · aliomba {ago}",
+    "ar": "{person} · @{username} · طُلب {ago}"
+  },
+  "webAcc006": {
+    "en": "{person} · @{username}",
+    "fr": "{person} · @{username}",
+    "pt": "{person} · @{username}",
+    "sw": "{person} · @{username}",
+    "ar": "{person} · @{username}"
+  },
+  "webAcc007": {
+    "en": "Role: {role}",
+    "fr": "Fonction : {role}",
+    "pt": "Cargo: {role}",
+    "sw": "Wadhifa: {role}",
+    "ar": "الدور: {role}"
+  },
+  "webAcc008": {
+    "en": "Proof: {link}",
+    "fr": "Preuve : {link}",
+    "pt": "Prova: {link}",
+    "sw": "Uthibitisho: {link}",
+    "ar": "الإثبات: {link}"
+  },
+  "webAcc009": {
+    "en": "Note from the applicant: {note}",
+    "fr": "Note du candidat : {note}",
+    "pt": "Nota do candidato: {note}",
+    "sw": "Maelezo ya mwombaji: {note}",
+    "ar": "ملاحظة من مقدّم الطلب: {note}"
+  },
+  "webAcc010": {
+    "en": "Told the applicant: {note}",
+    "fr": "Message envoyé au candidat : {note}",
+    "pt": "Dito ao candidato: {note}",
+    "sw": "Mwombaji aliambiwa: {note}",
+    "ar": "ما قيل لمقدّم الطلب: {note}"
+  },
+  "webAcc011": {
+    "en": "Verified. The applicant is told.",
+    "fr": "Vérifié. Le candidat est prévenu.",
+    "pt": "Verificado. O candidato foi avisado.",
+    "sw": "Imethibitishwa. Mwombaji ameambiwa.",
+    "ar": "تم التوثيق. جرى إبلاغ مقدّم الطلب."
+  },
+  "webAcc012": {
+    "en": "Rejected. The applicant is told.",
+    "fr": "Refusé. Le candidat est prévenu.",
+    "pt": "Recusado. O candidato foi avisado.",
+    "sw": "Imekataliwa. Mwombaji ameambiwa.",
+    "ar": "تم الرفض. جرى إبلاغ مقدّم الطلب."
+  },
+  "webAcc013": {
+    "en": "Someone already decided this request.",
+    "fr": "Quelqu’un a déjà tranché cette demande.",
+    "pt": "Alguém já decidiu este pedido.",
+    "sw": "Mtu ameshaamua ombi hili.",
+    "ar": "سبق أن قرّر شخص آخر في هذا الطلب."
+  },
+  "webAcc014": {
+    "en": "Couldn’t save the decision — try again.",
+    "fr": "Impossible d’enregistrer la décision — réessayez.",
+    "pt": "Não foi possível guardar a decisão — tente novamente.",
+    "sw": "Imeshindwa kuhifadhi uamuzi — jaribu tena.",
+    "ar": "تعذّر حفظ القرار — حاول مرة أخرى."
+  },
+  "webAcc015": {
+    "en": "Verifications are for Apparule staff",
+    "fr": "Les vérifications sont réservées à l’équipe Apparule",
+    "pt": "As verificações são para a equipa da Apparule",
+    "sw": "Uthibitisho ni kwa wafanyakazi wa Apparule",
+    "ar": "التوثيقات مخصّصة لفريق Apparule"
+  },
+  "webAcc016": {
+    "en": "Sign in with a staff account to review press and buyer accounts.",
+    "fr": "Connectez-vous avec un compte équipe pour examiner les comptes presse et acheteur.",
+    "pt": "Inicie sessão com uma conta da equipa para analisar contas de imprensa e de compradores.",
+    "sw": "Ingia kwa akaunti ya wafanyakazi ili kukagua akaunti za wanahabari na wanunuzi.",
+    "ar": "سجّل الدخول بحساب الفريق لمراجعة حسابات الصحافة والمشترين."
+  },
+  "webAcc017": {
+    "en": "Couldn’t load the verifications",
+    "fr": "Impossible de charger les vérifications",
+    "pt": "Não foi possível carregar as verificações",
+    "sw": "Imeshindwa kupakia uthibitisho",
+    "ar": "تعذّر تحميل التوثيقات"
+  },
+  "webAcc018": {
+    "en": "Verifications",
+    "fr": "Vérifications",
+    "pt": "Verificações",
+    "sw": "Uthibitisho",
+    "ar": "التوثيقات"
+  },
+  "webAcc019": {
+    "en": "Verification lists",
+    "fr": "Listes de vérification",
+    "pt": "Listas de verificação",
+    "sw": "Orodha za uthibitisho",
+    "ar": "قوائم التوثيق"
+  },
+  "webAcc020": {
+    "en": "Account kind",
+    "fr": "Type de compte",
+    "pt": "Tipo de conta",
+    "sw": "Aina ya akaunti",
+    "ar": "نوع الحساب"
+  },
+  "webAcc021": {
+    "en": "Request state",
+    "fr": "État de la demande",
+    "pt": "Estado do pedido",
+    "sw": "Hali ya ombi",
+    "ar": "حالة الطلب"
+  },
+  "webAcc022": {
+    "en": "No requests in this list.",
+    "fr": "Aucune demande dans cette liste.",
+    "pt": "Nenhum pedido nesta lista.",
+    "sw": "Hakuna maombi katika orodha hii.",
+    "ar": "لا طلبات في هذه القائمة."
+  },
+  "webAcc023": {
+    "en": "Verification Requests",
+    "fr": "Demandes de vérification",
+    "pt": "Pedidos de verificação",
+    "sw": "Maombi ya Uthibitisho",
+    "ar": "طلبات التوثيق"
+  },
+  "webAcc024": {
+    "en": "Press and buyer accounts aren’t available on this site yet",
+    "fr": "Les comptes presse et acheteur ne sont pas encore disponibles sur ce site",
+    "pt": "As contas de imprensa e de compradores ainda não estão disponíveis neste site",
+    "sw": "Akaunti za wanahabari na wanunuzi bado hazipatikani kwenye tovuti hii",
+    "ar": "حسابات الصحافة والمشترين غير متاحة على هذا الموقع بعد"
+  },
+  "webAcc025": {
+    "en": "Everything else works as usual.",
+    "fr": "Tout le reste fonctionne comme d’habitude.",
+    "pt": "Tudo o resto funciona como de costume.",
+    "sw": "Mengine yote yanafanya kazi kama kawaida.",
+    "ar": "كل شيء آخر يعمل كالمعتاد."
+  },
+  "webAcc026": {
+    "en": "Verified Press",
+    "fr": "Presse vérifiée",
+    "pt": "Imprensa verificada",
+    "sw": "Mwanahabari Aliyethibitishwa",
+    "ar": "صحافة موثّقة"
+  },
+  "webAcc027": {
+    "en": "Verified Buyer",
+    "fr": "Acheteur vérifié",
+    "pt": "Comprador verificado",
+    "sw": "Mnunuzi Aliyethibitishwa",
+    "ar": "مشترٍ موثّق"
+  },
+  "webAcc028": {
+    "en": "Press Profile",
+    "fr": "Profil presse",
+    "pt": "Perfil de imprensa",
+    "sw": "Wasifu wa Wanahabari",
+    "ar": "الملف الصحفي"
+  },
+  "webAcc029": {
+    "en": "This press profile isn’t available.",
+    "fr": "Ce profil presse n’est pas disponible.",
+    "pt": "Este perfil de imprensa não está disponível.",
+    "sw": "Wasifu huu wa wanahabari haupatikani.",
+    "ar": "هذا الملف الصحفي غير متاح."
+  },
+  "webAcc030": {
+    "en": "Staff have not verified this press account yet.",
+    "fr": "L’équipe n’a pas encore vérifié ce compte presse.",
+    "pt": "A equipa ainda não verificou esta conta de imprensa.",
+    "sw": "Wafanyakazi bado hawajathibitisha akaunti hii ya wanahabari.",
+    "ar": "لم يوثّق الفريق هذا الحساب الصحفي بعد."
+  },
+  "webAcc031": {
+    "en": "Request Press Access",
+    "fr": "Demander l’accès presse",
+    "pt": "Pedir acesso de imprensa",
+    "sw": "Omba Ufikiaji wa Wanahabari",
+    "ar": "طلب وصول صحفي"
+  },
+  "webAcc032": {
+    "en": "Tell the host which outlet you cover this show for.",
+    "fr": "Dites à l’organisateur pour quel média vous couvrez ce show.",
+    "pt": "Diga ao anfitrião para que meio de comunicação cobre este espetáculo.",
+    "sw": "Mwambie mwenyeji unaripoti onyesho hili kwa chombo gani cha habari.",
+    "ar": "أخبر المضيف لأي وسيلة إعلامية تغطي هذا العرض."
+  },
+  "webAcc033": {
+    "en": "Staff must verify your press account before you can ask for access.",
+    "fr": "L’équipe doit vérifier votre compte presse avant que vous puissiez demander l’accès.",
+    "pt": "A equipa tem de verificar a sua conta de imprensa antes de pedir acesso.",
+    "sw": "Wafanyakazi lazima wathibitishe akaunti yako ya wanahabari kabla ya kuomba ufikiaji.",
+    "ar": "يجب أن يوثّق الفريق حسابك الصحفي قبل أن تطلب الوصول."
+  },
+  "webAcc034": {
+    "en": "Open Press Account",
+    "fr": "Ouvrir le compte presse",
+    "pt": "Abrir a conta de imprensa",
+    "sw": "Fungua Akaunti ya Wanahabari",
+    "ar": "فتح الحساب الصحفي"
+  },
+  "webAcc035": {
+    "en": "Press Access Approved",
+    "fr": "Accès presse approuvé",
+    "pt": "Acesso de imprensa aprovado",
+    "sw": "Ufikiaji wa Wanahabari Umeidhinishwa",
+    "ar": "تمت الموافقة على الوصول الصحفي"
+  },
+  "webAcc036": {
+    "en": "Join the Stream",
+    "fr": "Rejoindre le direct",
+    "pt": "Entrar na transmissão",
+    "sw": "Jiunge na Mtiririko",
+    "ar": "الانضمام إلى البث"
+  },
+  "webAcc037": {
+    "en": "Press Access Requested",
+    "fr": "Accès presse demandé",
+    "pt": "Acesso de imprensa pedido",
+    "sw": "Ufikiaji wa Wanahabari Umeombwa",
+    "ar": "تم طلب الوصول الصحفي"
+  },
+  "webAcc038": {
+    "en": "The host declined your press request.",
+    "fr": "L’organisateur a refusé votre demande presse.",
+    "pt": "O anfitrião recusou o seu pedido de imprensa.",
+    "sw": "Mwenyeji amekataa ombi lako la wanahabari.",
+    "ar": "رفض المضيف طلبك الصحفي."
+  },
+  "webAcc039": {
+    "en": "The host declined your press request: {note}",
+    "fr": "L’organisateur a refusé votre demande presse : {note}",
+    "pt": "O anfitrião recusou o seu pedido de imprensa: {note}",
+    "sw": "Mwenyeji amekataa ombi lako la wanahabari: {note}",
+    "ar": "رفض المضيف طلبك الصحفي: {note}"
+  },
+  "webAcc040": {
+    "en": "Lookbook",
+    "fr": "Lookbook",
+    "pt": "Lookbook",
+    "sw": "Kitabu cha Mitindo",
+    "ar": "كتيّب الأزياء"
+  },
+  "webAcc041": {
+    "en": "No lookbook pages yet",
+    "fr": "Aucune page de lookbook pour l’instant",
+    "pt": "Ainda não há páginas do lookbook",
+    "sw": "Hakuna kurasa za kitabu cha mitindo bado",
+    "ar": "لا صفحات في الكتيّب بعد"
+  },
+  "webAcc042": {
+    "en": "Add Lookbook Page",
+    "fr": "Ajouter une page de lookbook",
+    "pt": "Adicionar página do lookbook",
+    "sw": "Ongeza Ukurasa wa Kitabu cha Mitindo",
+    "ar": "إضافة صفحة إلى الكتيّب"
+  },
+  "webAcc043": {
+    "en": "Lookbook page",
+    "fr": "Page de lookbook",
+    "pt": "Página do lookbook",
+    "sw": "Ukurasa wa kitabu cha mitindo",
+    "ar": "صفحة من الكتيّب"
+  },
+  "webAcc044": {
+    "en": "Download",
+    "fr": "Télécharger",
+    "pt": "Transferir",
+    "sw": "Pakua",
+    "ar": "تنزيل"
+  },
+  "webAcc045": {
+    "en": "Download All",
+    "fr": "Tout télécharger",
+    "pt": "Transferir tudo",
+    "sw": "Pakua Vyote",
+    "ar": "تنزيل الكل"
+  },
+  "webAcc046": {
+    "en": "Download {name}",
+    "fr": "Télécharger {name}",
+    "pt": "Transferir {name}",
+    "sw": "Pakua {name}",
+    "ar": "تنزيل {name}"
+  },
+  "webAcc047": {
+    "en": "Downloads open once staff verify your press account",
+    "fr": "Les téléchargements s’ouvrent dès que l’équipe a vérifié votre compte presse",
+    "pt": "Os downloads abrem quando a equipa verificar a sua conta de imprensa",
+    "sw": "Upakuaji hufunguliwa wafanyakazi wakishathibitisha akaunti yako ya wanahabari",
+    "ar": "تُفتح التنزيلات بعد أن يوثّق الفريق حسابك الصحفي"
+  },
+  "webAcc048": {
+    "en": "Couldn’t download — try again.",
+    "fr": "Impossible de télécharger — réessayez.",
+    "pt": "Não foi possível transferir — tente novamente.",
+    "sw": "Imeshindwa kupakua — jaribu tena.",
+    "ar": "تعذّر التنزيل — حاول مرة أخرى."
+  },
+  "webAcc049": {
+    "en": "Orders and Samples",
+    "fr": "Commandes et échantillons",
+    "pt": "Encomendas e amostras",
+    "sw": "Oda na Sampuli",
+    "ar": "الطلبات والعيّنات"
+  },
+  "webAcc050": {
+    "en": "Your wholesale orders and sample requests",
+    "fr": "Vos commandes de gros et demandes d’échantillons",
+    "pt": "As suas encomendas por grosso e pedidos de amostras",
+    "sw": "Oda zako za jumla na maombi ya sampuli",
+    "ar": "طلباتك بالجملة وطلبات العيّنات"
+  },
+  "webAcc051": {
+    "en": "Wholesale Orders",
+    "fr": "Commandes de gros",
+    "pt": "Encomendas por grosso",
+    "sw": "Oda za Jumla",
+    "ar": "طلبات الجملة"
+  },
+  "webAcc052": {
+    "en": "Orders and sample requests from buyers",
+    "fr": "Commandes et demandes d’échantillons des acheteurs",
+    "pt": "Encomendas e pedidos de amostras dos compradores",
+    "sw": "Oda na maombi ya sampuli kutoka kwa wanunuzi",
+    "ar": "طلبات وعيّنات من المشترين"
+  },
+  "webAcc053": {
+    "en": "Request Sample",
+    "fr": "Demander un échantillon",
+    "pt": "Pedir amostra",
+    "sw": "Omba Sampuli",
+    "ar": "طلب عيّنة"
+  },
+  "webAcc054": {
+    "en": "Size",
+    "fr": "Taille",
+    "pt": "Tamanho",
+    "sw": "Saizi",
+    "ar": "المقاس"
+  },
+  "webAcc055": {
+    "en": "Note to the designer",
+    "fr": "Note pour le créateur",
+    "pt": "Nota para o estilista",
+    "sw": "Maelezo kwa mbunifu",
+    "ar": "ملاحظة للمصمم"
+  },
+  "webAcc056": {
+    "en": "Place an Order",
+    "fr": "Passer une commande",
+    "pt": "Fazer uma encomenda",
+    "sw": "Weka Oda",
+    "ar": "تقديم طلب"
+  },
+  "webAcc057": {
+    "en": "Order sent. The designer will answer it.",
+    "fr": "Commande envoyée. Le créateur y répondra.",
+    "pt": "Encomenda enviada. O estilista irá responder.",
+    "sw": "Oda imetumwa. Mbunifu atajibu.",
+    "ar": "تم إرسال الطلب. سيردّ المصمم عليه."
+  },
+  "webAcc058": {
+    "en": "Sample requested.",
+    "fr": "Échantillon demandé.",
+    "pt": "Amostra pedida.",
+    "sw": "Sampuli imeombwa.",
+    "ar": "تم طلب العيّنة."
+  },
+  "webAcc059": {
+    "en": "Sizes for {look}",
+    "fr": "Tailles pour {look}",
+    "pt": "Tamanhos para {look}",
+    "sw": "Saizi za {look}",
+    "ar": "مقاسات {look}"
+  },
+  "webAcc060": {
+    "en": "{size} pieces of {look}",
+    "fr": "Pièces en {size} de {look}",
+    "pt": "Peças {size} de {look}",
+    "sw": "Vipande vya {size} vya {look}",
+    "ar": "قطع {size} من {look}"
+  },
+  "webAcc061": {
+    "en": "Order Summary",
+    "fr": "Récapitulatif de la commande",
+    "pt": "Resumo da encomenda",
+    "sw": "Muhtasari wa Oda",
+    "ar": "ملخص الطلب"
+  },
+  "webAcc062": {
+    "en": "{units, plural, one{{units} piece} other{{units} pieces}}",
+    "fr": "{units, plural, one{{units} pièce} other{{units} pièces}}",
+    "pt": "{units, plural, one{{units} peça} other{{units} peças}}",
+    "sw": "{units, plural, one{kipande {units}} other{vipande {units}}}",
+    "ar": "{units, plural, one{قطعة واحدة} two{قطعتان} few{{units} قطع} many{{units} قطعة} other{{units} قطعة}}"
+  },
+  "webAcc063": {
+    "en": "Send Order",
+    "fr": "Envoyer la commande",
+    "pt": "Enviar encomenda",
+    "sw": "Tuma Oda",
+    "ar": "إرسال الطلب"
+  },
+  "webAcc064": {
+    "en": "Export Line Sheet",
+    "fr": "Exporter la fiche gamme",
+    "pt": "Exportar a ficha de coleção",
+    "sw": "Hamisha Karatasi ya Bidhaa",
+    "ar": "تصدير قائمة المنتجات"
+  },
+  "webAcc065": {
+    "en": "Samples",
+    "fr": "Échantillons",
+    "pt": "Amostras",
+    "sw": "Sampuli",
+    "ar": "العيّنات"
+  },
+  "webAcc066": {
+    "en": "No sample requests yet",
+    "fr": "Aucune demande d’échantillon pour l’instant",
+    "pt": "Ainda não há pedidos de amostras",
+    "sw": "Hakuna maombi ya sampuli bado",
+    "ar": "لا طلبات عيّنات بعد"
+  },
+  "webAcc067": {
+    "en": "Accept Order",
+    "fr": "Accepter la commande",
+    "pt": "Aceitar encomenda",
+    "sw": "Kubali Oda",
+    "ar": "قبول الطلب"
+  },
+  "webAcc068": {
+    "en": "Confirm each unit price, or change it before you accept.",
+    "fr": "Confirmez chaque prix unitaire, ou modifiez-le avant d’accepter.",
+    "pt": "Confirme cada preço unitário, ou altere-o antes de aceitar.",
+    "sw": "Thibitisha bei ya kila kipande, au ibadilishe kabla ya kukubali.",
+    "ar": "أكّد سعر كل قطعة أو عدّله قبل القبول."
+  },
+  "webAcc069": {
+    "en": "Unit price for {line}",
+    "fr": "Prix unitaire pour {line}",
+    "pt": "Preço unitário de {line}",
+    "sw": "Bei ya kipande cha {line}",
+    "ar": "سعر القطعة لـ {line}"
+  },
+  "webAcc070": {
+    "en": "Note to the buyer",
+    "fr": "Note pour l’acheteur",
+    "pt": "Nota para o comprador",
+    "sw": "Maelezo kwa mnunuzi",
+    "ar": "ملاحظة للمشتري"
+  },
+  "webAcc071": {
+    "en": "Note: {note}",
+    "fr": "Note : {note}",
+    "pt": "Nota: {note}",
+    "sw": "Maelezo: {note}",
+    "ar": "ملاحظة: {note}"
+  },
+  "webAcc072": {
+    "en": "Reply: {note}",
+    "fr": "Réponse : {note}",
+    "pt": "Resposta: {note}",
+    "sw": "Jibu: {note}",
+    "ar": "الرد: {note}"
+  },
+  "webAcc073": {
+    "en": "Order Lines",
+    "fr": "Lignes de commande",
+    "pt": "Linhas da encomenda",
+    "sw": "Mistari ya Oda",
+    "ar": "بنود الطلب"
+  },
+  "webAcc074": {
+    "en": "Cancel Order",
+    "fr": "Annuler la commande",
+    "pt": "Cancelar encomenda",
+    "sw": "Ghairi Oda",
+    "ar": "إلغاء الطلب"
+  },
+  "webAcc075": {
+    "en": "Decline Order",
+    "fr": "Refuser la commande",
+    "pt": "Recusar encomenda",
+    "sw": "Kataa Oda",
+    "ar": "رفض الطلب"
+  },
+  "webAcc076": {
+    "en": "Mark Fulfilled",
+    "fr": "Marquer comme livrée",
+    "pt": "Marcar como cumprida",
+    "sw": "Weka Alama Imekamilika",
+    "ar": "وضع علامة مكتمل"
+  },
+  "webAcc077": {
+    "en": "{name} is told why.",
+    "fr": "{name} en est informé.",
+    "pt": "{name} é informado do motivo.",
+    "sw": "{name} ataambiwa sababu.",
+    "ar": "سيُبلَّغ {name} بالسبب."
+  },
+  "webAcc078": {
+    "en": "This order isn’t available.",
+    "fr": "Cette commande n’est pas disponible.",
+    "pt": "Esta encomenda não está disponível.",
+    "sw": "Oda hii haipatikani.",
+    "ar": "هذا الطلب غير متاح."
+  },
+  "webAcc079": {
+    "en": "Approve Sample",
+    "fr": "Approuver l’échantillon",
+    "pt": "Aprovar amostra",
+    "sw": "Idhinisha Sampuli",
+    "ar": "الموافقة على العيّنة"
+  },
+  "webAcc080": {
+    "en": "Decline Sample",
+    "fr": "Refuser l’échantillon",
+    "pt": "Recusar amostra",
+    "sw": "Kataa Sampuli",
+    "ar": "رفض العيّنة"
+  },
+  "webAcc081": {
+    "en": "Shipping note or tracking",
+    "fr": "Note d’expédition ou suivi",
+    "pt": "Nota de envio ou rastreio",
+    "sw": "Maelezo ya usafirishaji au ufuatiliaji",
+    "ar": "ملاحظة الشحن أو رقم التتبع"
+  },
+  "webAcc082": {
+    "en": "Sample Request",
+    "fr": "Demande d’échantillon",
+    "pt": "Pedido de amostra",
+    "sw": "Ombi la Sampuli",
+    "ar": "طلب عيّنة"
+  },
+  "webAcc083": {
+    "en": "This sample request isn’t available.",
+    "fr": "Cette demande d’échantillon n’est pas disponible.",
+    "pt": "Este pedido de amostra não está disponível.",
+    "sw": "Ombi hili la sampuli halipatikani.",
+    "ar": "طلب العيّنة هذا غير متاح."
+  },
+  "webAcc084": {
+    "en": "Fulfilled",
+    "fr": "Livrée",
+    "pt": "Cumprida",
+    "sw": "Imekamilika",
+    "ar": "مكتمل"
+  },
+  "webAcc085": {
+    "en": "Minimum for this look: {units, plural, one{{units} piece} other{{units} pieces}}",
+    "fr": "Minimum pour ce modèle : {units, plural, one{{units} pièce} other{{units} pièces}}",
+    "pt": "Mínimo para este modelo: {units, plural, one{{units} peça} other{{units} peças}}",
+    "sw": "Kiwango cha chini cha vazi hili: {units, plural, one{kipande {units}} other{vipande {units}}}",
+    "ar": "الحد الأدنى لهذه القطعة: {units, plural, one{قطعة واحدة} two{قطعتان} few{{units} قطع} many{{units} قطعة} other{{units} قطعة}}"
+  },
+  "webAcc086": {
+    "en": "Staff must verify your buyer account first.",
+    "fr": "L’équipe doit d’abord vérifier votre compte acheteur.",
+    "pt": "A equipa tem de verificar primeiro a sua conta de comprador.",
+    "sw": "Wafanyakazi lazima wathibitishe akaunti yako ya mnunuzi kwanza.",
+    "ar": "يجب أن يوثّق الفريق حساب المشتري الخاص بك أولًا."
+  },
+  "webAcc087": {
+    "en": "Turn on a buyer account first.",
+    "fr": "Activez d’abord un compte acheteur.",
+    "pt": "Ative primeiro uma conta de comprador.",
+    "sw": "Washa akaunti ya mnunuzi kwanza.",
+    "ar": "فعّل حساب مشترٍ أولًا."
+  },
+  "webAcc088": {
+    "en": "You already have an open sample request for this look.",
+    "fr": "Vous avez déjà une demande d’échantillon ouverte pour ce modèle.",
+    "pt": "Já tem um pedido de amostra aberto para este modelo.",
+    "sw": "Tayari una ombi la sampuli lililo wazi kwa vazi hili.",
+    "ar": "لديك بالفعل طلب عيّنة مفتوح لهذه القطعة."
+  },
+  "webAcc089": {
+    "en": "This request has already moved on, so it was refreshed.",
+    "fr": "Cette demande a déjà évolué, elle a donc été actualisée.",
+    "pt": "Este pedido já avançou, por isso foi atualizado.",
+    "sw": "Ombi hili tayari limeendelea, kwa hivyo limesasishwa.",
+    "ar": "تقدّم هذا الطلب بالفعل، لذا جرى تحديثه."
   }
 }
