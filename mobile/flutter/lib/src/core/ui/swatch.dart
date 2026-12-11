@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -95,20 +96,31 @@ class AppSwatch extends StatelessWidget {
         // swatch and outside the 2 px border on a selected colour swatch.
         final inset = _isColour && selected ? 2.0 : 1.0;
         final fabricSelected = !_isColour && selected;
+        // The face keeps its size; the tap area is the 44 px slot around it.
         return appDim(
           state,
-          Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              body,
-              ...appControlOverlays(
-                context,
-                state,
-                radius: radius,
-                layerInset: fabricSelected ? 0 : inset,
-                ringInset: fabricSelected ? 0 : inset,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: AppIconButton.touchTarget,
+              minHeight: AppIconButton.touchTarget,
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  body,
+                  ...appControlOverlays(
+                    context,
+                    state,
+                    radius: radius,
+                    layerInset: fabricSelected ? 0 : inset,
+                    ringInset: fabricSelected ? 0 : inset,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },

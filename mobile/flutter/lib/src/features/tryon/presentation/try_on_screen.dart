@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
@@ -1079,10 +1080,13 @@ class _FabricAndColour extends StatelessWidget {
   /// The row label's width, wide enough for Colour at Android's type.
   static const double _labelWidth = 56;
 
+  /// Centres the label on the 44 px swatch slot.
+  static const double _labelInset = 11;
+
   Widget _row(
     BuildContext context, {
     required String label,
-    required double labelInset,
+    required double spacing,
     required List<Widget> items,
   }) {
     final colors = Theme.of(context).extension<AppColors>()!;
@@ -1093,7 +1097,7 @@ class _FabricAndColour extends StatelessWidget {
         SizedBox(
           width: _labelWidth,
           child: Padding(
-            padding: EdgeInsets.only(top: labelInset),
+            padding: const EdgeInsets.only(top: _labelInset),
             child: Text(
               label,
               maxLines: 1,
@@ -1104,8 +1108,7 @@ class _FabricAndColour extends StatelessWidget {
         const SizedBox(width: AppSpaceTokens.s10),
         Expanded(
           child: Wrap(
-            spacing: AppSpaceTokens.s10,
-            runSpacing: AppSpaceTokens.s8,
+            spacing: spacing,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: items,
           ),
@@ -1134,7 +1137,7 @@ class _FabricAndColour extends StatelessWidget {
           _row(
             context,
             label: l10n.tryOnFabric,
-            labelInset: 4,
+            spacing: AppSpaceTokens.s8,
             items: <Widget>[
               for (final fabric in options.fabrics)
                 AppSwatch.fabric(
@@ -1144,11 +1147,10 @@ class _FabricAndColour extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpaceTokens.s8),
           _row(
             context,
             label: l10n.tryOnColour,
-            labelInset: 6,
+            spacing: 0,
             items: <Widget>[
               for (final colour in options.colours)
                 AppSwatch.colour(
@@ -1204,11 +1206,16 @@ class _TryOnBones extends StatelessWidget {
       const _OptionRowBones(
         label: _FabricAndColour._labelWidth,
         count: kTryOnLoadingFabrics,
+        top: AppSpaceTokens.s12,
+        spacing: AppSpaceTokens.s8,
         item: FitBone(width: 88, height: 28, radius: 100),
       ),
       const _OptionRowBones(
         label: _FabricAndColour._labelWidth,
         count: kTryOnLoadingColours,
+        top: 0,
+        spacing: 0,
+        slotWidth: AppIconButton.touchTarget,
         item: FitBone(width: 32, height: 32, radius: 100),
       ),
     ];
@@ -1251,31 +1258,48 @@ class _OptionRowBones extends StatelessWidget {
     required this.label,
     required this.count,
     required this.item,
+    required this.top,
+    required this.spacing,
+    this.slotWidth,
   });
 
   final double label;
   final int count;
   final Widget item;
+  final double top;
+  final double spacing;
+
+  /// The slot's width where it is not the item's own.
+  final double? slotWidth;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpaceTokens.s20,
-        AppSpaceTokens.s8,
+        top,
         AppSpaceTokens.s20,
         0,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          FitBone(width: label, height: 12, radius: 4),
+          Padding(
+            padding: const EdgeInsets.only(top: _FabricAndColour._labelInset),
+            child: FitBone(width: label, height: 12, radius: 4),
+          ),
           const SizedBox(width: AppSpaceTokens.s10),
           Expanded(
             child: Wrap(
-              spacing: AppSpaceTokens.s10,
-              runSpacing: AppSpaceTokens.s8,
-              children: <Widget>[for (var i = 0; i < count; i++) item],
+              spacing: spacing,
+              children: <Widget>[
+                for (var i = 0; i < count; i++)
+                  SizedBox(
+                    width: slotWidth,
+                    height: AppIconButton.touchTarget,
+                    child: Center(widthFactor: 1, child: item),
+                  ),
+              ],
             ),
           ),
         ],

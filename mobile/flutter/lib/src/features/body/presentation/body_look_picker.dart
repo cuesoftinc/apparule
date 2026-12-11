@@ -175,9 +175,8 @@ class _Swatches extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Each swatch's 44 px tap slot keeps the circles 12 apart.
     return Wrap(
-      spacing: AppSpaceTokens.s8,
-      runSpacing: AppSpaceTokens.s8,
       children: <Widget>[
         for (final entry in colours.entries)
           AppSwatch.colour(

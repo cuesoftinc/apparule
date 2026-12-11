@@ -55,7 +55,8 @@ void main() {
           ),
           brightness: brightness,
         );
-        expect(tester.getSize(find.byType(AppSwatch)), const Size(32, 32));
+        // The face is 32; the tap area is the 44 px slot around it.
+        expect(tester.getSize(find.byType(AppSwatch)), const Size(44, 44));
         var decoration = _decorationOf(tester, size: const Size(32, 32))!;
         expect(decoration.color, colors.garmentRose);
         expect((decoration.border! as Border).top.color, colors.lineStrong);
@@ -127,6 +128,20 @@ void main() {
         );
       });
     }
+
+    testWidgets('the pill is 44 high to tap, and the edge of the slot taps', (
+      tester,
+    ) async {
+      var taps = 0;
+      await pumpComponent(
+        tester,
+        AppSwatch.fabric(label: 'Lace', onPressed: () => taps++),
+      );
+      final slot = tester.getRect(find.byType(AppSwatch));
+      expect(slot.height, 44);
+      await tester.tapAt(slot.topCenter + const Offset(0, 2));
+      expect(taps, 1);
+    });
 
     testWidgets('a tap reports once', (tester) async {
       var taps = 0;

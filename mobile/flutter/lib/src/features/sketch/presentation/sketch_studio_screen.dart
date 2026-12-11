@@ -369,9 +369,8 @@ class _Tools extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
+        // Each swatch's 44 px tap slot keeps the circles 12 apart.
         Wrap(
-          spacing: AppSpaceTokens.s10,
-          runSpacing: AppSpaceTokens.s8,
           children: <Widget>[
             for (final (name, colour) in kSketchPens)
               AppSwatch.colour(
