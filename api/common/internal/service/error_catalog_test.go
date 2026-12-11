@@ -247,7 +247,6 @@ var knownUntested = map[string]bool{
 	"body_unavailable":            true,
 	"inquiry_closed":              true,
 	"payout_country_unavailable":  true,
-	"snapshot_invalid":            true,
 	"too_many_inquiries":          true,
 	"verification_not_open":       true,
 }

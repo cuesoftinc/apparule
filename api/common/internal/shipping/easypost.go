@@ -414,7 +414,7 @@ func (e *EasyPost) buy(ctx context.Context, shipment, rate string, quoted Rate) 
 	if quoted.InsuredCents > 0 {
 		usd, ok := e.insuredUSD(ctx, quoted.InsuredCents, quoted.Currency)
 		if !ok {
-			return epShipment{}, fmt.Errorf("%w: cannot insure %d %s", ErrNoRates, quoted.InsuredCents, quoted.Currency)
+			return epShipment{}, fmt.Errorf("%w: cannot insure %s", ErrNoRates, currency.Format(quoted.InsuredCents, quoted.Currency))
 		}
 		in["insurance"] = strconv.FormatFloat(major(usd, "USD"), 'f', 2, 64)
 	}

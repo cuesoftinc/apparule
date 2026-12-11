@@ -25,7 +25,15 @@ type Rate struct {
 }
 
 func (r Rate) JSON() string {
-	return fmt.Sprintf(`{"id":%q,"carrier":%q,"service":%q,"rate":%q,"currency":%q,"delivery_days":%d}`, r.ID, r.Carrier, r.Service, r.Amount, r.Currency, r.Days)
+	out, _ := json.Marshal(struct {
+		ID           string `json:"id"`
+		Carrier      string `json:"carrier"`
+		Service      string `json:"service"`
+		Rate         string `json:"rate"`
+		Currency     string `json:"currency"`
+		DeliveryDays int    `json:"delivery_days"`
+	}{r.ID, r.Carrier, r.Service, r.Amount, r.Currency, r.Days})
+	return string(out)
 }
 
 // Double is the server. Rates holds the rates of each draft shipment in turn
@@ -118,11 +126,11 @@ func (d *Double) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 			v, _ := strconv.ParseFloat(ins, 64)
 			fee = fmt.Sprintf("%.2f", max(1, v/100))
 		}
-		amount, currency := "120.50", "USD"
+		postage, unit := "120.50", "USD"
 		for _, list := range d.Rates {
 			for _, rt := range list {
 				if rt.ID == rate {
-					amount, currency = rt.Amount, rt.Currency
+					postage, unit = rt.Amount, rt.Currency
 				}
 			}
 		}
@@ -130,7 +138,7 @@ func (d *Double) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 			"forms":[{"form_type":"commercial_invoice","form_url":"https://files/%s-ci.pdf"},{"form_type":"other","form_url":"https://files/x"}],
 			"tracker":{"id":"trk_1","public_url":"https://track.easypost.com/%s"},
 			"selected_rate":{"id":%q,"carrier":"DHLExpress","service":"ExpressWorldwide","rate":%q,"currency":%q},
-			"fees":[{"type":"LabelFee","amount":"0.00"},{"type":"InsuranceFee","amount":%q}]}`, id, id, id, id, id, id, rate, amount, currency, fee)
+			"fees":[{"type":"LabelFee","amount":"0.00"},{"type":"InsuranceFee","amount":%q}]}`, id, id, id, id, id, id, rate, postage, unit, fee)
 	case strings.HasPrefix(r.URL.Path, "/shipments/") && r.Method == http.MethodGet:
 		_, _ = w.Write([]byte(`{"id":"shp_1","tracker":` + d.Tracker + `}`))
 	case r.URL.Path == "/trackers":
