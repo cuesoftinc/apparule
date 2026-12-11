@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Store review sign-in takes more code requests and locks after wrong guesses.
+
 ## [1.1.4] - 2026-12-11
 
 ### Fixed

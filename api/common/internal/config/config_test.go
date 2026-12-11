@@ -283,3 +283,14 @@ func TestPlaybackFromEnv(t *testing.T) {
 		t.Fatalf("api url = %q", p.APIURL)
 	}
 }
+
+func TestReviewSignInCapsTakeTheirDefaultsWhenUnset(t *testing.T) {
+	var a Auth
+	if hour, day := a.ReviewRequestCaps(); hour != 10 || day != 30 || a.ReviewFailureLimit() != 10 {
+		t.Fatalf("defaults = %d %d %d", hour, day, a.ReviewFailureLimit())
+	}
+	a = Auth{EmailCodeReviewHour: 3, EmailCodeReviewDay: 7, ReviewSignInFailureLimit: 4}
+	if hour, day := a.ReviewRequestCaps(); hour != 3 || day != 7 || a.ReviewFailureLimit() != 4 {
+		t.Fatalf("set = %d %d %d", hour, day, a.ReviewFailureLimit())
+	}
+}
