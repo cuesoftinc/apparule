@@ -56,11 +56,13 @@ describe("Hero", () => {
     expect(video.className).not.toMatch(/opacity|transition/);
   });
 
-  it("lays the copy beside the art from 1024 and stacks them below; the art is one swipeable row under 744 and two columns from 744 with the film spanning both rows, all filling the height the copy leaves", () => {
+  it("lays the copy beside the art from 1024 and stacks them below; the art is one swipeable row under 744 and two columns from 744 (the film 58% of the art) with the film spanning both rows, all filling the height the copy leaves", () => {
     const { container } = render(<Hero />);
     const art = screen.getByTestId("hero-art");
     const grid = art.parentElement!;
-    expect(grid.className).toContain("lg:grid-cols-[520px_minmax(0,1fr)]");
+    expect(grid.className).toContain(
+      "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]",
+    );
     expect(grid.className).toContain("flex-1");
     expect(grid.className).toContain("grid-rows-[auto_minmax(0,1fr)]");
     expect(grid.firstElementChild!.querySelector("h1")).not.toBeNull();
@@ -72,6 +74,7 @@ describe("Hero", () => {
       "overflow-x-auto",
       "min-[744px]:grid",
       "min-[744px]:grid-cols-2",
+      "min-[1280px]:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]",
       "min-[744px]:overflow-visible",
     );
     const tile = container.querySelector<HTMLElement>("[data-span]")!;

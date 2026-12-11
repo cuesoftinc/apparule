@@ -601,7 +601,7 @@ export function RunwayEvents() {
       id="fashion-weeks"
       aria-labelledby="fashion-weeks-heading"
       data-section=""
-      className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground pt-10 supports-[height:100svh]:min-h-svh min-[744px]:pt-20 motion-reduce:pb-10 motion-reduce:min-[744px]:pb-20"
+      className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground pt-16 supports-[height:100svh]:min-h-svh min-[744px]:pt-24 min-[1180px]:pt-32 motion-reduce:pb-16 motion-reduce:min-[744px]:pb-24 motion-reduce:min-[1180px]:pb-32"
     >
       <Container>
         <SectionHeader

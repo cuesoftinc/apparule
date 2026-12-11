@@ -96,6 +96,7 @@ export const GLYPHS = {
   ],
   "chevron-down": [{ x: 6, y: 9, d: "M0 0L6 6L12 0" }],
   "chevron-up": [{ x: 6, y: 9, d: "M0 6L6 0L12 6" }],
+  "chevron-right": [{ x: 9, y: 6, d: "M0 0L6 6L0 12" }],
   // Device control glyphs; file A's Icon master takes them over (spec §1.7).
   play: [
     {
@@ -153,12 +154,15 @@ export function Glyph({
   name,
   size = 24,
   className,
+  ink = "text-ln-text",
   ...rest
 }: {
   name: GlyphName;
   /** 24 (the master's size) or 20 (the device control). */
   size?: 20 | 24;
   className?: string;
+  /** The stroke colour utility (the landing's ink by default). */
+  ink?: string;
 } & Omit<SVGAttributes<SVGSVGElement>, "name" | "className">) {
   return (
     <svg
@@ -172,7 +176,8 @@ export function Glyph({
       data-glyph={name}
       className={clsx(
         size === 24 ? "size-6" : "size-5",
-        "shrink-0 text-ln-text",
+        "shrink-0",
+        ink,
         className,
       )}
       {...rest}
