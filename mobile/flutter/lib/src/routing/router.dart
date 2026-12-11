@@ -100,6 +100,7 @@ GoRouter router(Ref ref) {
   String? pendingLink;
   late final GoRouter goRouter;
 
+  // ignore: join_return_with_assignment, the redirect reads goRouter.
   goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
