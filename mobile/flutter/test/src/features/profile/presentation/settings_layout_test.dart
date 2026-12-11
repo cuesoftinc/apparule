@@ -9,16 +9,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../helpers/pump_variant.dart';
 
 /// Settings positions against the Figma frames (562:21420 iOS, 567:46235
-/// Android): the content starts under the status bar and the 44 px (iOS) or
-/// 52 px (Android) header, the first section head is 48 px, later heads have
+/// Android): the content starts under the status bar and the 56 px (iOS) or
+/// 60 px (Android) header, the first section head is 48 px, later heads have
 /// the 32 section gap above, rows are 60 px, the icon sits 20 px in, the
 /// text 60 px in and the chevron ends 20 px from the right edge.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
 
   const frames = <(String, TargetPlatform, Size, double, double)>[
-    ('iOS', TargetPlatform.iOS, Size(393, 852), 54, 44),
-    ('Android', TargetPlatform.android, Size(412, 915), 24, 52),
+    ('iOS', TargetPlatform.iOS, Size(393, 852), 54, 56),
+    ('Android', TargetPlatform.android, Size(412, 915), 24, 60),
   ];
 
   // The bundled faces, so layout is measured with the real glyph widths and

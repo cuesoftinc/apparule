@@ -151,7 +151,11 @@ void main() {
           variant: variant,
         );
         final header = tester.getRect(find.byType(AppHeader));
-        expect(header.height, ios ? 44 : 52);
+        // The inline header is the 56 top bar; Android adds its 2 px sides.
+        expect(
+          header.height,
+          AppLayoutTokens.topBarHeight + (ios ? 0 : 2 * AppSpaceTokens.s2),
+        );
         final search = tester.getRect(find.byType(SearchField));
         expect(search.left, AppLayoutTokens.pageMargin);
         expect(search.top, header.bottom + AppLayoutTokens.itemGap);
