@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, PointerEventHandler, ReactNode } from "react";
 import clsx from "clsx";
 import type { DeviceKind } from "../landing-clips";
 
@@ -97,6 +97,7 @@ export function DeviceFrame({
   control,
   holdControl = control != null,
   className,
+  onPointerUp,
 }: {
   kind: DeviceKind;
   size: DeviceSize;
@@ -107,12 +108,15 @@ export function DeviceFrame({
   /** Hold the 56 px control row: a device with a recording holds it (a clip's stage is fixed in the build, so nothing shifts); a still or picture never offers a control and holds no empty row under it. One frame showing several screens holds it for all. */
   holdControl?: boolean;
   className?: string;
+  /** A touch or pen release on the device (a tap shows its control). */
+  onPointerUp?: PointerEventHandler<HTMLDivElement>;
 }) {
   return (
     <div
       data-device=""
       data-device-kind={kind}
       data-device-size={size}
+      onPointerUp={onPointerUp}
       className={clsx(
         "group/device relative flex flex-col",
         size === "fluid" ? "w-full min-w-0" : "shrink-0",

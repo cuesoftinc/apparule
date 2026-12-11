@@ -81,18 +81,13 @@
 }
 .landing .hw-obj[data-i="0"] {
   left: 80vw;
-  top: 5svh;
-  width: 16vw;
+  top: 4svh;
+  width: 12vw;
 }
 .landing .hw-obj[data-i="1"] {
   left: 3vw;
   top: 30svh;
-  width: 20vw;
-}
-.landing .hw-obj[data-i="2"],
-.landing .hw-obj[data-i="3"],
-.landing .hw-obj[data-i="4"] {
-  display: none;
+  width: 22vw;
 }
 
 @media (min-width: 1024px) and (orientation: landscape) {
@@ -141,29 +136,11 @@
   .landing .hw-obj[data-i="0"] {
     left: 84vw;
     top: 9svh;
-    width: 12vw;
-  }
-  .landing .hw-obj[data-i="1"] {
-    left: 3vw;
-    top: 68svh;
-    width: 12vw;
-  }
-  .landing .hw-obj[data-i="2"] {
-    display: block;
-    left: 29vw;
-    top: 76svh;
     width: 7vw;
   }
-  .landing .hw-obj[data-i="3"] {
-    display: block;
-    left: 85vw;
-    top: 62svh;
-    width: 13vw;
-  }
-  .landing .hw-obj[data-i="4"] {
-    display: block;
-    left: 88vw;
-    top: 76svh;
-    width: 9vw;
+  .landing .hw-obj[data-i="1"] {
+    left: 29vw;
+    top: 70svh;
+    width: 11vw;
   }
 }

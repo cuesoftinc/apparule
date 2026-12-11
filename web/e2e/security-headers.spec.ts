@@ -54,6 +54,7 @@ test.describe("response headers", () => {
         "'self'",
         "https://js.paystack.co",
         "https://challenges.cloudflare.com",
+        "https://static.cloudflareinsights.com",
       ]),
     );
     expect(script).not.toContain("*");
@@ -65,6 +66,7 @@ test.describe("response headers", () => {
         "'self'",
         "https://*.run.app",
         "wss://*.run.app",
+        "https://cloudflareinsights.com",
       ]),
     );
     expect(connect.some((source) => source.includes("browser-intake-"))).toBe(

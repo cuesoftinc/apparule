@@ -5,7 +5,6 @@ import {
   SECTION_COPY,
   SPONSORED,
 } from "./landing-content";
-import type { CSSProperties } from "react";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
 import {
@@ -51,9 +50,6 @@ export function ForDesigners() {
                 key={clip.alt}
                 from="fan"
                 plain={false}
-                style={
-                  { "--ln-fr": `${(index * 2 - 1) * 5}deg` } as CSSProperties
-                }
                 className="w-[45%] max-w-[183px]"
               >
                 <LivePhone

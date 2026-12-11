@@ -12,17 +12,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -36,6 +33,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
+	"github.com/cuesoftinc/apparule/api/common/internal/testpg"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
@@ -112,31 +110,19 @@ var (
 	templateErr  error
 	superURL     string
 	templateName string
-	embedded     *embeddedpostgres.EmbeddedPostgres
-	embeddedDir  string
+	embedded     *testpg.Embedded
 )
 
 func TestMain(m *testing.M) {
 	exit := m.Run()
-	if embedded == nil && templateName != "" {
-		_ = superExec(context.Background(), `DROP DATABASE IF EXISTS `+templateName+` WITH (FORCE)`)
+	if templateName != "" {
+		_ = testpg.DropDB(context.Background(), superURL, templateName)
+		exit = testpg.CheckLeaks(exit)
 	}
 	if embedded != nil {
 		_ = embedded.Stop()
 	}
-	if embeddedDir != "" {
-		_ = os.RemoveAll(embeddedDir)
-	}
 	os.Exit(exit)
-}
-
-func freePort() (uint32, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
-	}
-	defer l.Close()
-	return uint32(l.Addr().(*net.TCPAddr).Port), nil
 }
 
 // appURL is the non-superuser URL for a database on the shared server.
@@ -165,29 +151,25 @@ func buildTemplate() error {
 	if strings.HasSuffix(strings.SplitN(superURL, "?", 2)[0], "/apparule") {
 		return fmt.Errorf("TEST_DATABASE_URL names the local stack's apparule database: tests never write there")
 	}
+	testpg.SweepTemp()
 	if superURL == "" {
-		port, err := freePort()
+		pg, err := testpg.StartEmbedded("apparule-service-pg-")
 		if err != nil {
 			return err
 		}
-		if embeddedDir, err = os.MkdirTemp("", "apparule-service-pg-"); err != nil {
-			return err
-		}
-		pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().Port(port).
-			RuntimePath(filepath.Join(embeddedDir, "run")).DataPath(filepath.Join(embeddedDir, "data")).StartTimeout(2 * time.Minute))
-		if err := pg.Start(); err != nil {
-			return fmt.Errorf("embedded postgres: %w", err)
-		}
 		embedded = pg
-		superURL = fmt.Sprintf("postgres://postgres:postgres@127.0.0.1:%d/postgres?sslmode=disable", port)
+		superURL = pg.URL
 	}
 
-	templateName = fmt.Sprintf("apparule_template_%d", time.Now().UnixNano())
-	if err := superExec(ctx,
-		`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'apparule_app') THEN
-			CREATE ROLE apparule_app LOGIN PASSWORD 'app' NOSUPERUSER NOBYPASSRLS; END IF; END $$`,
-		`CREATE DATABASE `+templateName+` OWNER apparule_app`,
-	); err != nil {
+	if _, err := testpg.Sweep(ctx, superURL, time.Now()); err != nil {
+		return err
+	}
+	if err := testpg.EnsureAppRole(ctx, superURL); err != nil {
+		return err
+	}
+	templateName = testpg.Name(testpg.Template)
+	if err := testpg.CreateDB(ctx, superURL, templateName, ``); err != nil {
+		templateName = ""
 		return err
 	}
 
@@ -210,10 +192,8 @@ func setup(t *testing.T) *env {
 		t.Fatal(templateErr)
 	}
 
-	dbName := fmt.Sprintf("apparule_test_%d", time.Now().UnixNano())
-	if err := superExec(ctx, `CREATE DATABASE `+dbName+` TEMPLATE `+templateName+` OWNER apparule_app`); err != nil {
-		t.Fatal(err)
-	}
+	dbName := testpg.Name(testpg.Test)
+	testpg.Create(t, superURL, dbName, `TEMPLATE `+templateName)
 
 	// The staging pool is one connection (pool_max_conns=1): a code path that holds a
 	// connection while it acquires another waits on itself, so the tests run on one too.
@@ -221,12 +201,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		pool.Close()
-		if embedded == nil {
-			_ = superExec(context.Background(), `DROP DATABASE IF EXISTS `+dbName+` WITH (FORCE)`)
-		}
-	})
+	t.Cleanup(pool.Close)
 	db := &repository.DB{Pool: pool}
 
 	_, key, _ := ed25519.GenerateKey(rand.Reader)

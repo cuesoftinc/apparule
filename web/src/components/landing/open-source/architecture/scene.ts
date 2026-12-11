@@ -836,7 +836,7 @@ export function createMapScene(
   function fit() {
     if (!layout) return;
     const aspect = width / height;
-    const swing = Math.abs(orbit(0, true, layout.kind).azimuth);
+    const swing = Math.abs(orbit().azimuth);
     let half = 0;
     let cx = 0;
     let cy = 0;
@@ -907,7 +907,7 @@ export function createMapScene(
       link.material.uniforms.uPhase.value = phase;
       link.material.uniforms.uMotion.value = motion ? 1 : 0;
     }
-    const swing = orbit(progress, motion, layout?.kind ?? "wide");
+    const swing = orbit();
     place(swing.azimuth, swing.lift * 40);
     renderer.render(scene, camera);
     return moving;

@@ -16,6 +16,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/testpg"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
@@ -79,10 +80,8 @@ func TestMigration0011SettlesTheRowsPublishedBeforeIt(t *testing.T) {
 	}
 	ctx := context.Background()
 	setup(t) // starts the shared Postgres
-	dbName := fmt.Sprintf("apparule_migrate_%d", time.Now().UnixNano())
-	if err := superExec(ctx, `CREATE DATABASE `+dbName+` OWNER apparule_app`); err != nil {
-		t.Fatal(err)
-	}
+	dbName := testpg.Name(testpg.Migrate)
+	testpg.Create(t, superURL, dbName, ``)
 	pool, err := pgxpool.New(ctx, appURL(dbName))
 	if err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/testredis"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -147,13 +148,7 @@ func TestRedisCounters(t *testing.T) {
 	}
 	client := redis.NewClient(&redis.Options{Addr: addr})
 	t.Cleanup(func() { _ = client.Close() })
-	prefix := "adtest" + time.Now().Format("150405.000000")
-	t.Cleanup(func() {
-		keys, _ := client.Keys(context.Background(), prefix+":*").Result()
-		if len(keys) > 0 {
-			client.Del(context.Background(), keys...)
-		}
-	})
+	prefix := testredis.Prefix(t, client)
 	counters(t, NewRedis(client, prefix))
 	// A Redis that cannot be reached is an error, never a silent zero.
 	dead := NewRedis(redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", DialTimeout: 100 * time.Millisecond, MaxRetries: -1}), prefix)

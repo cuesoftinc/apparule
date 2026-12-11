@@ -13,6 +13,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/testredis"
 )
 
 func (a *adsEnv) sql(t *testing.T, sql string, args ...any) {
@@ -395,14 +396,8 @@ func TestAdsServeCountAndFlushOnRedis(t *testing.T) {
 	}
 	a := adsSetup(t)
 	client := redis.NewClient(&redis.Options{Addr: addr})
-	prefix := "adsvc" + time.Now().Format("150405.000000")
-	t.Cleanup(func() {
-		keys, _ := client.Keys(context.Background(), prefix+":*").Result()
-		if len(keys) > 0 {
-			client.Del(context.Background(), keys...)
-		}
-		_ = client.Close()
-	})
+	t.Cleanup(func() { _ = client.Close() })
+	prefix := testredis.Prefix(t, client)
 	a.s.Ads.Counters = ads.NewRedis(client, prefix)
 	d := a.designer(t)
 	post := a.post(t, d, "Redis look")

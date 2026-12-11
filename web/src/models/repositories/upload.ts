@@ -61,6 +61,13 @@ export async function throughColdStart<T>(
   }
 }
 
+/** The browser always posts through this site's /api/v1/uploads relay; the ticket's absolute URL is for the apps. */
+export function uploadPath(url: string): string {
+  if (!/^https?:\/\//i.test(url)) return url;
+  const { pathname, search } = new URL(url);
+  return `${pathname.replace(/^\/api(?=\/v1\/)/, "")}${search}`;
+}
+
 /** POST the files to the gateway: `field -> file` (one or more per field). */
 export function uploadWithTicket(
   upload: UploadTicket,
@@ -69,7 +76,7 @@ export function uploadWithTicket(
 ): Promise<unknown> {
   const form = new FormData();
   for (const [field, file] of files) form.append(field, file);
-  return apiFetch<unknown>(upload.url, {
+  return apiFetch<unknown>(uploadPath(upload.url), {
     method: "POST",
     body: form,
     headers: { "Upload-Ticket": upload.ticket },

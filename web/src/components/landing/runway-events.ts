@@ -10,7 +10,7 @@
 // `-full.avif` at 1600 by 1067), `<art>-still.avif` and `<art>-wide-still.avif`, upload
 // them to the media buckets with `make landing-media-upload` (see media.ts), list
 // them in public/landing/events/ASSET-LICENSES.md, and add one entry here.
-import { EVENTS_DIR } from "./media";
+import { EVENTS_DIR, revised } from "./media";
 import type { RunwayClip } from "./runway-clips";
 
 export type EventPictureKind = "venue" | "front" | "pit" | "backstage";
@@ -47,25 +47,27 @@ export interface RunwayEvent {
 
 const SHAPE = { aspect: 720 / 1280, seconds: 10 } as const;
 
-function walk(art: string, name: string): RunwayClip {
+function walk(art: string, name: string, native1080 = false): RunwayClip {
   return {
     id: `${art}-crop`,
     dir: EVENTS_DIR,
     fashionWeek: name,
-    poster: `${EVENTS_DIR}/${art}-crop-first.avif`,
+    poster: revised(`${EVENTS_DIR}/${art}-crop-first.avif`),
     ...SHAPE,
+    native1080,
   };
 }
 
 const WIDE_SHAPE = { aspect: 16 / 9, seconds: 10 } as const;
 
-function wideWalk(art: string, name: string): RunwayClip {
+function wideWalk(art: string, name: string, native1080 = false): RunwayClip {
   return {
     id: `${art}-wide`,
     dir: EVENTS_DIR,
     fashionWeek: name,
-    poster: `${EVENTS_DIR}/${art}-wide-first.avif`,
+    poster: revised(`${EVENTS_DIR}/${art}-wide-first.avif`),
     ...WIDE_SHAPE,
+    native1080,
   };
 }
 
@@ -78,8 +80,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Abeokuta",
     venue: "Ake Palace grounds",
     look: "Indigo Adire Blouse and Wrapper",
-    clip: walk("egba", "Egbaliganza"),
-    wide: wideWalk("egba", "Egbaliganza"),
+    clip: walk("egba", "Egbaliganza", true),
+    wide: wideWalk("egba", "Egbaliganza", true),
   },
   {
     id: "woven-threads",
@@ -89,8 +91,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Lagos",
     venue: "Kofo Abayomi Street, Victoria Island",
     look: "Hand-Woven Raffia and Aso-Oke Dress",
-    clip: walk("woven", "Woven Threads"),
-    wide: wideWalk("woven", "Woven Threads"),
+    clip: walk("woven", "Woven Threads", true),
+    wide: wideWalk("woven", "Woven Threads", true),
   },
   {
     id: "epic-fashion-week",
@@ -100,8 +102,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Lagos",
     venue: "The Podium, Lekki",
     look: "Patchwork Aso-Oke Jacket Dress",
-    clip: walk("epic", "Epic Fashion Week"),
-    wide: wideWalk("epic", "Epic Fashion Week"),
+    clip: walk("epic", "Epic Fashion Week", true),
+    wide: wideWalk("epic", "Epic Fashion Week", true),
   },
   {
     id: "uyo-fashion-week",
@@ -111,8 +113,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Uyo",
     venue: "Tropicana Event Centre",
     look: "Royal Blue and Gold Beaded Fusion Gown",
-    clip: walk("uyo", "Uyo Fashion Week"),
-    wide: wideWalk("uyo", "Uyo Fashion Week"),
+    clip: walk("uyo", "Uyo Fashion Week", true),
+    wide: wideWalk("uyo", "Uyo Fashion Week", true),
   },
   {
     id: "coal-city-fashion-experience",
@@ -121,8 +123,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     month: "June",
     city: "Enugu",
     look: "Black and Gold Isiagu-Print Dress",
-    clip: walk("coal", "Coal City Fashion Experience"),
-    wide: wideWalk("coal", "Coal City Fashion Experience"),
+    clip: walk("coal", "Coal City Fashion Experience", true),
+    wide: wideWalk("coal", "Coal City Fashion Experience", true),
   },
   {
     id: "lagos-bridal-show",
@@ -132,8 +134,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Lagos",
     venue: "Federal Palace Hotel",
     look: "Edo Bride in Velvet and Coral Beads",
-    clip: walk("edo", "The Lagos Bridal Show"),
-    wide: wideWalk("edo", "The Lagos Bridal Show"),
+    clip: walk("edo", "The Lagos Bridal Show", true),
+    wide: wideWalk("edo", "The Lagos Bridal Show", true),
   },
   {
     id: "fashion-fables-runway-africa",
@@ -143,8 +145,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Abuja",
     venue: "The Blanc Grand Event Hall",
     look: "Emerald Lace Gown with Gold Corset",
-    clip: walk("emerald", "Fashion Fables Runway Africa"),
-    wide: wideWalk("emerald", "Fashion Fables Runway Africa"),
+    clip: walk("emerald", "Fashion Fables Runway Africa", true),
+    wide: wideWalk("emerald", "Fashion Fables Runway Africa", true),
   },
   {
     id: "lagos-fashion-week",
@@ -154,8 +156,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Lagos",
     venue: "Federal Palace Hotel",
     look: "Blue Wax-Print Mermaid Gown",
-    clip: walk("blue", "Lagos Fashion Week"),
-    wide: wideWalk("blue", "Lagos Fashion Week"),
+    clip: walk("blue", "Lagos Fashion Week", true),
+    wide: wideWalk("blue", "Lagos Fashion Week", true),
   },
   {
     id: "nigeria-fashion-week",
@@ -164,8 +166,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     month: "October",
     city: "Abuja",
     look: "Saffron Cape Gown with Adire Print",
-    clip: walk("nfw", "Nigeria Fashion Week"),
-    wide: wideWalk("nfw", "Nigeria Fashion Week"),
+    clip: walk("nfw", "Nigeria Fashion Week", true),
+    wide: wideWalk("nfw", "Nigeria Fashion Week", true),
   },
   {
     id: "gtco-fashion-weekend",
@@ -177,8 +179,8 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     look: "White and Gold Agbada",
     designers:
       "Tongoro, FIA, Ibrahim Fernandez, Washington Roberts, Sara Chraibi, Imane Ayissi, Sukeina, House of Marvee, Ohlanna Bu Zikora, Selam Fessahaye, Kim Shui, LaQuan Smith",
-    clip: walk("agbada", "GTCO Fashion Weekend"),
-    wide: wideWalk("agbada", "GTCO Fashion Weekend"),
+    clip: walk("agbada", "GTCO Fashion Weekend", true),
+    wide: wideWalk("agbada", "GTCO Fashion Weekend", true),
   },
   {
     id: "runway-coterie",
@@ -188,14 +190,14 @@ export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
     city: "Lagos",
     venue: "Livespot Entertarium",
     look: "Gold Corset Gown with Champagne Tulle Train",
-    clip: walk("coterie", "Runway Coterie"),
-    wide: wideWalk("coterie", "Runway Coterie"),
+    clip: walk("coterie", "Runway Coterie", true),
+    wide: wideWalk("coterie", "Runway Coterie", true),
   },
 ];
 
 /** The show's still for Reduce Motion: the model mid-runway. */
 export function eventStill(art: string): string {
-  return `${EVENTS_DIR}/${art}-still.avif`;
+  return revised(`${EVENTS_DIR}/${art}-still.avif`);
 }
 
 /** A generated picture of a show's venue, 600 by 400, for the strip's thumbnails. */
@@ -210,5 +212,5 @@ export function eventPictureFull(art: string, kind: EventPictureKind): string {
 
 /** The show's wide still for Reduce Motion: the model mid-runway, 16:9. */
 export function eventWideStill(art: string): string {
-  return `${EVENTS_DIR}/${art}-wide-still.avif`;
+  return revised(`${EVENTS_DIR}/${art}-wide-still.avif`);
 }
