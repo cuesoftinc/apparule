@@ -185,13 +185,14 @@ func TestTerminalWebhookIsCheckedAndAppliedOrIgnored(t *testing.T) {
 
 func TestOpenPicksTheLiveAdaptersAndTheyAdmitTheyAreUnverified(t *testing.T) {
 	for _, name := range []string{"dhl", "terminal"} {
-		c := Open(Config{Carrier: name})
+		c, err := Open(Config{Carrier: name, APIKey: "k", APISecret: "s", AccountNumber: "a"})
 		u, ok := c.(Unverified)
-		if c.Name() != name || !ok || !u.Unverified() {
-			t.Errorf("%s: %T", name, c)
+		if err != nil || c.Name() != name || !ok || !u.Unverified() {
+			t.Errorf("%s: %T %v", name, c, err)
 		}
 	}
-	if _, ok := Open(Config{Carrier: "fake"}).(Unverified); ok {
+	c, _ := Open(Config{Carrier: "fake"})
+	if u, ok := c.(Unverified); !ok || u.Unverified() {
 		t.Error("the fake needs no warning")
 	}
 }

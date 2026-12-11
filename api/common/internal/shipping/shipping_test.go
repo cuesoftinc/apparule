@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -143,15 +144,30 @@ func TestFakeWebhookNeedsASignature(t *testing.T) {
 	}
 }
 
-func TestNewPicksTheCarrier(t *testing.T) {
-	if New("", "") != nil {
+func TestOpenPicksTheCarriers(t *testing.T) {
+	if c, err := Open(Config{}); c != nil || err != nil {
 		t.Error("off")
 	}
-	if New("fake", "s").Name() != "fake" {
-		t.Error("fake")
+	c, err := Open(Config{Carrier: "fake", WebhookSecret: "s"})
+	if err != nil || c.Name() != "fake" {
+		t.Error("fake", err)
 	}
-	if _, err := New("pigeon", "").Quote(context.Background(), QuoteRequest{}); !errors.Is(err, ErrUnavailable) {
-		t.Error("an unknown carrier says unavailable")
+	if _, err := Open(Config{Carrier: "pigeon"}); err == nil || !strings.Contains(err.Error(), `unknown carrier "pigeon"`) {
+		t.Errorf("an unknown carrier stops the server at start: %v", err)
+	}
+	if _, err := Open(Config{Carrier: "fake,fake"}); err != nil {
+		t.Errorf("a repeated name is read once: %v", err)
+	}
+	for _, name := range []string{"dhl", "terminal"} {
+		if _, err := Open(Config{Carrier: name}); err == nil || !strings.Contains(err.Error(), "API") {
+			t.Errorf("%s with no key must refuse to start: %v", name, err)
+		}
+	}
+	if _, err := Open(Config{Carrier: "fake,terminal", With: map[string]Credentials{"terminal": {APIKey: "k"}}}); err != nil {
+		t.Errorf("a carrier's own settings count: %v", err)
+	}
+	if _, err := Open(Config{Carrier: "fake,terminal", APIKey: "k"}); err == nil {
+		t.Error("the flat key belongs to a lone carrier only")
 	}
 }
 

@@ -264,3 +264,19 @@ func TestTrustedProxyHopsSetIsFalseWhenUnsetOrBlank(t *testing.T) {
 		})
 	}
 }
+
+func TestShippingCarriersReadEachNamedAdaptersOwnSettings(t *testing.T) {
+	t.Setenv("SHIPPING_EASYPOST_API_KEY", " EZAKkey ")
+	t.Setenv("SHIPPING_EASYPOST_WEBHOOK_SECRET", "whsec")
+	t.Setenv("SHIPPING_EASYPOST_ORIGINS", "ng, gh,,KE")
+	t.Setenv("SHIPPING_TERMINAL_API_KEY", "tk")
+	t.Setenv("SHIPPING_DHL_API_KEY", "must not be read")
+	got := shippingCarriers("EasyPost, terminal ,easypost")
+	ep := got["easypost"]
+	if ep.APIKey != "EZAKkey" || ep.WebhookSecret != "whsec" || strings.Join(ep.Origins, ",") != "NG,GH,KE" {
+		t.Fatalf("easypost: %+v", ep)
+	}
+	if got["terminal"].APIKey != "tk" || len(got["terminal"].Origins) != 0 || len(got) != 2 {
+		t.Fatalf("terminal: %+v of %d", got["terminal"], len(got))
+	}
+}
