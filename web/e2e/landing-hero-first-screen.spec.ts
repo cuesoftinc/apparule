@@ -82,14 +82,8 @@ function alpha(colour: string): number {
 }
 
 // The breathing room above and below the hero's content under the nav (the
-// rebuilt hero, spec C85 P2): from 1180 none (the room under the nav alone),
-// from 744 3rem above and below, on phones 2rem above and 2.5rem below.
-const roomPx = (width: number, rootPx: number) =>
-  width >= 1180
-    ? { above: 0, below: 0 }
-    : width >= 744
-      ? { above: 3 * rootPx, below: 3 * rootPx }
-      : { above: 2 * rootPx, below: 2.5 * rootPx };
+// rebuilt hero, spec C85 P2): none, the room under the nav alone.
+const ROOM = { above: 0, below: 0 };
 
 async function measureFirstScreen(
   browser: Browser,
@@ -144,7 +138,6 @@ async function measureFirstScreen(
     const inner = nav.firstElementChild as HTMLElement;
     return {
       innerHeight: window.innerHeight,
-      rootPx: parseFloat(getComputedStyle(document.documentElement).fontSize),
       heroTop: h.top,
       heroBottom: h.bottom,
       heroLeft: h.left,
@@ -179,7 +172,7 @@ async function measureFirstScreen(
   ).toBeGreaterThanOrEqual(H - 0.5);
   // Read from the content's own box, never the hero's padding: a hero kept
   // taller by padding alone fails here.
-  const room = roomPx(view.width, m.rootPx);
+  const room = ROOM;
   const contentH = m.contentBottom - m.contentTop;
   const above = m.contentTop - m.nav.bottom;
   const below = m.heroBottom - m.contentBottom;

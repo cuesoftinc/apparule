@@ -1,17 +1,14 @@
-// P11's guard (spec C85 P11, open-source chapter): at 1440 in Light, the Developers topics sit on column lines (cols 1
-// to 4, 5 to 8 and 9 to 12; on tablets the icon in col 1 and the text in cols
-// 2 to 7); the link row is read as a person sees it (a ghost by its text, a
-// filled button by its fill): one line with even gaps from 1180, two rows of
-// two on cols 1 and 5 on tablets, stacked on the margin on phones; no control
-// holds an empty slot; the self-host guide's text sits on its card's edge;
-// the code card and the map share one inset and, from 1180, one height (±1),
-// with the tab chips apart; no command wraps and the commands scroll sideways
-// where they are wider than the card; every FAQ question's text sits on its
-// column edge and each panel opens in 200 ms or less; no paragraph runs over
+// P11's guard (spec C85 P11, open-source chapter): at 1440 in Light, the
+// Developers topics sit on column lines (cols 1 to 4, 5 to 8 and 9 to 12); the
+// link row is read as a person sees it (a ghost by its text, a filled button
+// by its fill): one line with even gaps; no control holds an empty slot; the
+// self-host guide's text sits on its card's edge; the code card and the map
+// share one inset and one height (±1), with the tab chips apart; no command
+// wraps and the commands scroll sideways where they are wider than the card;
+// every FAQ question's text sits on its column edge and each panel opens in
+// 200 ms or less; no paragraph runs over
 // 75 characters a line and no line opens with an em dash; the Community card
-// spans the content with the note under it; on phones the Community and Final
-// call actions are one box across their container, labels centred; and the
-// Final call is the tint band with its title on two lines at desktop and no
+// spans the content with the note under it; and the Final call is the tint band with its title on two lines at desktop and no
 // box inside it. In the commercial edition the chapter is absent. Every rule
 // prints what it read and fails when it read nothing; it also prints the
 // chapter's height, which the open-source length budget adds to the
@@ -77,30 +74,6 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     return range.getBoundingClientRect().left;
   };
   const f = (v: number) => v.toFixed(1);
-  // on phones a stacked pair of actions is one family: every button the same
-  // box across its container's content, its label centred in it
-  const stackedFamily = (
-    label: string,
-    root: HTMLElement,
-    left: number,
-    right: number,
-  ) => {
-    for (const a of root.querySelectorAll<HTMLElement>("a")) {
-      counts.actions += 1;
-      const b = a.getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(a);
-      const t = range.getBoundingClientRect();
-      if (!near(b.left, left, 0.5) || !near(b.right, right, 0.5))
-        out.push(
-          `in ${label} "${a.textContent?.trim()}" runs ${f(b.left)} to ${f(b.right)}, not across ${f(left)} to ${f(right)}`,
-        );
-      if (!near((t.left + t.right) / 2, (b.left + b.right) / 2))
-        out.push(
-          `in ${label} "${a.textContent?.trim()}" has its label off its centre by ${f((t.left + t.right) / 2 - (b.left + b.right) / 2)}`,
-        );
-    }
-  };
 
   // a. Developers: topics on the column lines
   const topics = [
@@ -109,45 +82,21 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   topics.forEach((topic, i) => {
     counts.topics += 1;
     const r = topic.getBoundingClientRect();
-    const icon = topic
-      .querySelector("[data-topic-icon]")!
-      .getBoundingClientRect();
-    const text = topic
-      .querySelector("[data-topic-text]")!
-      .getBoundingClientRect();
-    if (args.cols === 12) {
-      const [a, b] = [
-        [1, 4],
-        [5, 8],
-        [9, 12],
-      ][i];
-      if (!near(r.left, start(a)) || !near(r.right, end(b)))
-        out.push(
-          `topic ${i + 1} runs ${f(r.left)} to ${f(r.right)}, not cols ${a} to ${b} (${f(start(a))} to ${f(end(b))})`,
-        );
-    } else if (args.cols === 8) {
-      if (!near(icon.left, start(1)))
-        out.push(`topic ${i + 1} icon at ${f(icon.left)}, not col 1`);
-      if (!near(text.left, start(2)) || !near(text.right, end(7)))
-        out.push(
-          `topic ${i + 1} text runs ${f(text.left)} to ${f(text.right)}, not cols 2 to 7 (${f(start(2))} to ${f(end(7))})`,
-        );
-    } else if (!near(r.left, start(1)) || !near(r.right, end(4)))
+    const [a, b] = [
+      [1, 4],
+      [5, 8],
+      [9, 12],
+    ][i];
+    if (!near(r.left, start(a)) || !near(r.right, end(b)))
       out.push(
-        `topic ${i + 1} runs ${f(r.left)} to ${f(r.right)}, not the content`,
+        `topic ${i + 1} runs ${f(r.left)} to ${f(r.right)}, not cols ${a} to ${b} (${f(start(a))} to ${f(end(b))})`,
       );
-    if (i > 0 && args.cols !== 12) {
-      const before = topics[i - 1].getBoundingClientRect();
-      if (r.top < before.bottom)
-        out.push(`topic ${i + 1} is not below topic ${i}`);
-    }
   });
 
   // the link row as a person sees it: a ghost button is its text (its fill
-  // shows only on hover), any other button is its fill. One line from 1180
-  // with every visible gap the same; two rows of two on the column lines 1
-  // and 5 on tablets; stacked on the margin on phones. Every ghost that
-  // starts a line or a column has its text on that line.
+  // shows only on hover), any other button is its fill. One line with every
+  // visible gap the same. Every ghost that starts a line or a column has its
+  // text on that line.
   const devLinks = [
     ...document.querySelectorAll<HTMLElement>('[data-testid="dev-links"] > a'),
   ];
@@ -163,7 +112,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   const name = (a: HTMLElement) => `"${a.textContent?.trim()}"`;
   if (devLinks.length !== 4)
     out.push(`${devLinks.length} developer links, not 4`);
-  else if (vw >= 1180) {
+  else {
     counts.edges += 1;
     if (!near(seen[0].left, x0))
       out.push(
@@ -179,33 +128,6 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
       out.push(
         `the link row's visible gaps are uneven: ${gaps.map(f).join(", ")}`,
       );
-  } else if (args.cols === 8) {
-    seen.forEach((s, i) => {
-      counts.edges += 1;
-      const line = i % 2 === 0 ? start(1) : start(5);
-      if (!near(s.left, line))
-        out.push(
-          `${name(s.a)} starts at ${f(s.left)}, not on col ${i % 2 === 0 ? 1 : 5} (${f(line)})`,
-        );
-    });
-    if (
-      !near(seen[0].top, seen[1].top, 0.5) ||
-      !near(seen[2].top, seen[3].top, 0.5) ||
-      seen[2].top <= seen[0].top
-    )
-      out.push(
-        `the developer links are not two rows of two on tablets (${seen.map((s) => f(s.top)).join(", ")})`,
-      );
-  } else {
-    seen.forEach((s, i) => {
-      counts.edges += 1;
-      if (!near(s.left, x0))
-        out.push(
-          `${name(s.a)} starts at ${f(s.left)}, not on the margin ${f(x0)}`,
-        );
-      if (i > 0 && s.top <= seen[i - 1].top)
-        out.push("the developer links do not stack on phones");
-    });
   }
 
   // no control holds an empty slot: every leaf inside a link or button has
@@ -249,8 +171,8 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
       );
   }
 
-  // b. Self-Host: the code card and the map across the content at every
-  // width, the map 32 below the card (from 1024 it then draws its wide layout)
+  // b. Self-Host: the code card and the map across the content, the map 32
+  // below the card
   const card = document
     .querySelector('[data-testid="selfhost-snippet"] > *')
     ?.getBoundingClientRect();
@@ -340,16 +262,12 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
       out.push("the scrolling commands are not in the tab order");
   }
 
-  // c. FAQ: the title block in cols 1 to 4 and the rows in 5 to 12 from 1180;
+  // c. FAQ: the title block in cols 1 to 4 and the rows in 5 to 12;
   // each question's text on its column edge, rows at least 64 tall
   const list = document
     .querySelector('[data-testid="faq-list"]')
     ?.getBoundingClientRect();
-  if (
-    list &&
-    args.cols === 12 &&
-    (!near(list.left, start(5)) || !near(list.right, end(12)))
-  )
+  if (list && (!near(list.left, start(5)) || !near(list.right, end(12))))
     out.push(
       `the FAQ rows run ${f(list.left)} to ${f(list.right)}, not cols 5 to 12`,
     );
@@ -402,22 +320,9 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     const buttons = [...card.querySelectorAll<HTMLElement>("a")].map((a) =>
       a.getBoundingClientRect(),
     );
-    if (vw < 744) {
-      const cs = getComputedStyle(card);
-      const inner = (side: "left" | "right") =>
-        parseFloat(cs.getPropertyValue(`padding-${side}`)) +
-        parseFloat(cs.getPropertyValue(`border-${side}-width`));
-      stackedFamily(
-        "the Community card",
-        card,
-        community.left + inner("left"),
-        community.right - inner("right"),
-      );
-    } else {
-      counts.actions += 1;
-      if (!near(buttons[0].top, buttons[1].top, 0.5))
-        out.push("Join and Roadmap are not side by side");
-    }
+    counts.actions += 1;
+    if (!near(buttons[0].top, buttons[1].top, 0.5))
+      out.push("Join and Roadmap are not side by side");
   }
 
   // e. Final call: the tint band, no box inside it, the title on two lines at desktop
@@ -426,7 +331,6 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   );
   if (final) {
     counts.finalCall += 1;
-    if (vw < 744) stackedFamily("the Final call", final, x0, x0 + content);
     const section = final.closest("section")!;
     const tint = getComputedStyle(document.querySelector(".landing")!)
       .getPropertyValue("--ln-accent-tint")
@@ -458,7 +362,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
       title.getBoundingClientRect().height /
         parseFloat(getComputedStyle(title).lineHeight),
     );
-    if (vw >= 1180 && lines !== 2)
+    if (lines !== 2)
       out.push(`the Final call title is ${lines} lines at desktop, not 2`);
   }
 
@@ -539,7 +443,7 @@ if (EDITION === "open-source") {
     });
     await noWebGL(page);
     await openLanding(page);
-    const result = await page.evaluate(measure, band(width));
+    const result = await page.evaluate(measure, band());
     const empty = Object.entries(result.counts)
       .filter(([, n]) => n === 0)
       .map(([rule]) => `p11.${rule} read 0 items`);

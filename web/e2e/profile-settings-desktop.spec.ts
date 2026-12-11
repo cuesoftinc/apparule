@@ -18,9 +18,8 @@ test.beforeAll(async ({ request }) => {
 });
 
 const width = 1440;
-const listWidth = (w: number) =>
-  w >= 1280 ? 400 : w >= 1024 ? 360 : w >= 880 ? 320 : null;
-const columns = (w: number) => (w >= 1280 ? 5 : w >= 1024 ? 4 : 3);
+const LIST_WIDTH = 400;
+const COLUMNS = 5;
 
 async function signIn(page: Page, actor?: string) {
   if (actor) {
@@ -39,8 +38,8 @@ const box = async (page: Page, selector: string) => {
   return b;
 };
 
-/** The profile header and grid faults at one width. */
-async function profileFaults(page: Page, width: number): Promise<string[]> {
+/** The profile header and grid faults. */
+async function profileFaults(page: Page): Promise<string[]> {
   const out: string[] = [];
   const avatar = await box(page, '[aria-label="Profile"] [data-wide]');
   const stats = await box(page, '[aria-label="Profile"] ul');
@@ -58,59 +57,44 @@ async function profileFaults(page: Page, width: number): Promise<string[]> {
     .evaluate(
       (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
     );
-  if (tracks !== columns(width))
-    out.push(`${tracks} grid columns, expected ${columns(width)}`);
+  if (tracks !== COLUMNS)
+    out.push(`${tracks} grid columns, expected ${COLUMNS}`);
   return out;
 }
 
-/** A list column beside the open pane from 880, one column under it. */
+/** A list column beside the open pane. */
 async function splitFaults(
   page: Page,
-  width: number,
   list: string,
   pane: string,
 ): Promise<string[]> {
   const out: string[] = [];
-  const expected = listWidth(width);
   const l = await page.locator(list).boundingBox();
   const p = await page.locator(pane).boundingBox();
-  if (expected === null) {
-    if (l && p) out.push("list and pane both show under 880");
-    return out;
-  }
-  if (!l || !p) return ["the list or the pane is missing from 880"];
-  if (Math.abs(l.width - expected) > 1)
-    out.push(`list column ${l.width} wide, expected ${expected}`);
+  if (!l || !p) return ["the list or the pane is missing"];
+  if (Math.abs(l.width - LIST_WIDTH) > 1)
+    out.push(`list column ${l.width} wide, expected ${LIST_WIDTH}`);
   if (p.x < l.x + l.width + 16) out.push("the pane is not beside the list");
   return out;
 }
 
 /**
- * A pane's title row from 744 starts at the pane's content edge: the page
- * column's edge while the pane is alone (under 880), 16 px into the pane
+ * A pane's title row starts at the pane's content edge, 16 px into the pane
  * slot beside the list; a back arrow's 44 px target sits 18 px out so its
  * glyph meets the edge, as every drill-in's arrow (desktop-scaffold.spec.ts).
  */
-async function paneTitleFaults(
-  page: Page,
-  width: number,
-  slot: string,
-): Promise<string[]> {
+async function paneTitleFaults(page: Page, slot: string): Promise<string[]> {
   const r = await page.evaluate((sel) => {
     const slotEl = document.querySelector(sel)!;
     const header = slotEl.querySelector("[data-pane-header]")!;
     const visible = (el: Element | null) =>
       el && el.checkVisibility() ? el.getBoundingClientRect() : null;
-    const column = document
-      .querySelector("[data-page-content]")!
-      .getBoundingClientRect();
     const s = slotEl.getBoundingClientRect();
     const t = visible(header.querySelector("h1,h2"))!;
     const a = visible(header.querySelector("a,button"));
     return {
-      column: column.left,
-      slot: { left: s.left, width: s.width },
-      title: { left: t.left, centre: t.left + t.width / 2 },
+      slot: { left: s.left },
+      title: { left: t.left },
       arrow: a ? a.left : null,
     };
   }, slot);
@@ -124,8 +108,8 @@ async function paneTitleFaults(
   return out;
 }
 
-/** The report pane beside the queue (from 880), or alone under it. */
-async function reportPaneFaults(page: Page, width: number): Promise<string[]> {
+/** The report pane beside the queue. */
+async function reportPaneFaults(page: Page): Promise<string[]> {
   const r = await page.evaluate(() => {
     const rect = (el: Element | null) =>
       el && el.checkVisibility() ? el.getBoundingClientRect() : null;
@@ -163,10 +147,6 @@ async function reportPaneFaults(page: Page, width: number): Promise<string[]> {
         top: p.top,
         bottom: Math.min(p.bottom, innerHeight),
       },
-      column: document
-        .querySelector("[data-page-content]")!
-        .getBoundingClientRect().left,
-      viewport: innerHeight,
     };
   });
   const out: string[] = [];
@@ -181,39 +161,37 @@ async function reportPaneFaults(page: Page, width: number): Promise<string[]> {
     out.push(
       `the report starts ${r.sectionTop - r.header.bottom} px under its title row`,
     );
-  if (width >= 880) {
-    if (!r.firstRow) return [...out, "the queue is not beside the report"];
-    if (r.header && Math.abs(r.header.top - r.firstRow.top) > 1)
-      out.push(
-        `the report pane starts ${r.header.top - r.firstRow.top} px below the list`,
-      );
-    // the same gutter as Settings: 32 px gap, then the pane's 16 px inset
-    if (Math.abs(r.sectionText - (r.pane.left + 16)) > 1)
-      out.push(
-        `the report content starts ${r.sectionText - r.pane.left} px into the pane, not 16`,
-      );
+  if (!r.firstRow) return [...out, "the queue is not beside the report"];
+  if (r.header && Math.abs(r.header.top - r.firstRow.top) > 1)
+    out.push(
+      `the report pane starts ${r.header.top - r.firstRow.top} px below the list`,
+    );
+  // the same gutter as Settings: 32 px gap, then the pane's 16 px inset
+  if (Math.abs(r.sectionText - (r.pane.left + 16)) > 1)
+    out.push(
+      `the report content starts ${r.sectionText - r.pane.left} px into the pane, not 16`,
+    );
+  if (
+    r.actions &&
+    (r.actions.bottom > r.pane.bottom + 0.5 || r.actions.top < r.pane.top)
+  )
+    out.push(
+      `the report actions sit at ${r.actions.top}-${r.actions.bottom}, outside the pane's view (ends ${r.pane.bottom})`,
+    );
+  // the actions are the pane's footer: at its foot, their rule from one
+  // content edge to the other (16 px inside the pane on both sides)
+  if (r.actions) {
     if (
-      r.actions &&
-      (r.actions.bottom > r.pane.bottom + 0.5 || r.actions.top < r.pane.top)
+      Math.abs(r.actions.left - (r.pane.left + 16)) > 1 ||
+      Math.abs(r.actions.right - (r.pane.right - 16)) > 1
     )
       out.push(
-        `the report actions sit at ${r.actions.top}-${r.actions.bottom}, outside the pane's view (ends ${r.pane.bottom})`,
+        `the report actions run ${r.actions.left - r.pane.left} to ${r.pane.right - r.actions.right} px inside the pane, not 16 and 16`,
       );
-    // the actions are the pane's footer: at its foot, their rule from one
-    // content edge to the other (16 px inside the pane on both sides)
-    if (r.actions) {
-      if (
-        Math.abs(r.actions.left - (r.pane.left + 16)) > 1 ||
-        Math.abs(r.actions.right - (r.pane.right - 16)) > 1
-      )
-        out.push(
-          `the report actions run ${r.actions.left - r.pane.left} to ${r.pane.right - r.actions.right} px inside the pane, not 16 and 16`,
-        );
-      if (Math.abs(r.actions.bottom - r.pane.bottom) > 1)
-        out.push(
-          `the report actions end ${r.pane.bottom - r.actions.bottom} px above the pane's foot`,
-        );
-    }
+    if (Math.abs(r.actions.bottom - r.pane.bottom) > 1)
+      out.push(
+        `the report actions end ${r.pane.bottom - r.actions.bottom} px above the pane's foot`,
+      );
   }
   return out;
 }
@@ -233,7 +211,7 @@ test.describe(`${width}`, () => {
         name: "Back",
       }),
     ).toBeVisible();
-    expect(await profileFaults(page, width)).toEqual([]);
+    expect(await profileFaults(page)).toEqual([]);
     // the initials keep one size in the avatar, also after the page changes
     const initials = page.locator("[data-wide] .select-none");
     const size = "20px";
@@ -256,7 +234,7 @@ test.describe(`${width}`, () => {
     ).toHaveCount(0);
   });
 
-  test("settings and moderation: list beside the pane from 880, forms at a readable width", async ({
+  test("settings and moderation: list beside the pane, forms at a readable width", async ({
     page,
   }) => {
     await signIn(page);
@@ -265,7 +243,6 @@ test.describe(`${width}`, () => {
     expect(
       await splitFaults(
         page,
-        width,
         '[data-testid="settings-list-pane"]',
         '[data-testid="settings-pane-slot"]',
       ),
@@ -274,7 +251,7 @@ test.describe(`${width}`, () => {
     // beside the list a readable 528 px
     expect(form.width).toBeLessThanOrEqual(528.5);
     expect(
-      await paneTitleFaults(page, width, '[data-testid="settings-pane-slot"]'),
+      await paneTitleFaults(page, '[data-testid="settings-pane-slot"]'),
     ).toEqual([]);
 
     await page.goto("/dashboard/admin/moderation");
@@ -282,18 +259,13 @@ test.describe(`${width}`, () => {
     expect(
       await splitFaults(
         page,
-        width,
         '[data-testid="moderation-list-pane"]',
         '[data-testid="report-detail"]',
       ),
     ).toEqual([]);
-    expect(await reportPaneFaults(page, width)).toEqual([]);
+    expect(await reportPaneFaults(page)).toEqual([]);
     expect(
-      await paneTitleFaults(
-        page,
-        width,
-        '[data-testid="moderation-report-pane"]',
-      ),
+      await paneTitleFaults(page, '[data-testid="moderation-report-pane"]'),
     ).toEqual([]);
   });
 
@@ -301,13 +273,9 @@ test.describe(`${width}`, () => {
     await signIn(page);
     await page.goto("/dashboard/admin/moderation?report=rep-1");
     await expect(page.getByTestId("report-detail")).toBeVisible();
-    expect(await reportPaneFaults(page, width)).toEqual([]);
+    expect(await reportPaneFaults(page)).toEqual([]);
     expect(
-      await paneTitleFaults(
-        page,
-        width,
-        '[data-testid="moderation-report-pane"]',
-      ),
+      await paneTitleFaults(page, '[data-testid="moderation-report-pane"]'),
     ).toEqual([]);
   });
 
@@ -446,7 +414,7 @@ test("the profile check fails a stretched phone header on desktop", async ({
       '@layer utilities{[aria-label="Profile"]{display:flex!important;flex-direction:column!important}[aria-label="Profile"] > div:first-child{display:flex!important}[data-wide],[data-wide] > span:last-child{width:72px!important;height:72px!important}[aria-label="Profile"] button[data-tone]{flex:1 1 0%!important}[data-testid="profile-grid"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}}',
   });
   await page.waitForTimeout(200);
-  const found = (await profileFaults(page, 1440)).join("\n");
+  const found = (await profileFaults(page)).join("\n");
   expect(found).toContain("avatar 72 wide");
   expect(found).toContain("not beside the avatar");
   expect(found).toContain("stretched");
