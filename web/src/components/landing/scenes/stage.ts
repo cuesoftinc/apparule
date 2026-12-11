@@ -56,11 +56,19 @@ export interface SceneKit {
   resolution: Vector2;
   env: Texture;
   body: Body;
+  /** The male model standing beside the woman in the body scene. */
+  man: Body;
   garment: Garment;
   lite: boolean;
   /** Asks the page to draw the scene again (a video frame arrived). */
   invalidate(): void;
-  urls: { fabric: string; photoFront: string; photoSide: string };
+  urls: {
+    fabric: string;
+    photoFront: string;
+    photoSide: string;
+    manFront: string;
+    manSide: string;
+  };
 }
 
 export interface LandingScene {
