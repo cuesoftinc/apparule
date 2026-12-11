@@ -1,4 +1,6 @@
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart'
+    show UploadSource;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'profile_repository.g.dart';
@@ -18,6 +20,18 @@ abstract class ProfileRepository {
     ProfileLocation? location,
     bool clearLocation = false,
   });
+
+  /// Sets the account photo from [photo], a square picture: uploads it as an
+  /// avatar, then saves its media id on the account. [onProgress] gets the
+  /// share sent (0 to 1) while it goes up. The account comes back with its
+  /// new `avatarUrl`.
+  Future<Profile> setAvatar(
+    UploadSource photo, {
+    void Function(double fraction)? onProgress,
+  });
+
+  /// Removes the account photo; the account shows its initials again.
+  Future<Profile> removeAvatar();
 
   /// A-10: persists the manual-entry field set — set once by the manual
   /// sheet's chooser, editable in Settings; never clearable back to null.
