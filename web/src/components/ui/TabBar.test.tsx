@@ -120,8 +120,8 @@ describe("TabBar (§8.2)", () => {
     ).toEqual(["Alpha", "Beta"]);
     // the active tab draws its active glyph (Search), not Home
     const alpha = screen.getByRole("link", { name: "Alpha" });
-    expect(alpha.querySelector("svg.lucide-search")).not.toBeNull();
-    expect(alpha.querySelector("svg.lucide-house")).toBeNull();
+    expect(alpha.querySelector("svg[data-app-icon='Search']")).not.toBeNull();
+    expect(alpha.querySelector("svg[data-app-icon='Home']")).toBeNull();
     expect(screen.getByTestId("avatar")).toBeInTheDocument();
   });
 });
