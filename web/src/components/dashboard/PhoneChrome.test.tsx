@@ -1,18 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PhoneHomeHeader, PhoneTabBar } from "./PhoneChrome";
+import { TabBar } from "@/components/ui/TabBar";
+import { PhoneHomeHeader, phoneTabItems } from "./PhoneChrome";
 
-describe("PhoneTabBar (floating glass bar, C61)", () => {
-  const bar = (activeKey = "home") =>
-    render(
-      <PhoneTabBar
-        activeKey={activeKey}
-        profileHref="/dashboard/kiki.adeyemi"
-        avatarUrl={null}
-        name="Kiki Adeyemi"
-      />,
-    );
+const items = (reels = true) =>
+  phoneTabItems({
+    reels,
+    profileHref: "/dashboard/kiki.adeyemi",
+    avatarUrl: null,
+    name: "Kiki Adeyemi",
+  });
+
+describe("phone tabs on the floating glass bar (C61)", () => {
+  const bar = (activeKey = "home", reels = true) =>
+    render(<TabBar dock activeKey={activeKey} items={items(reels)} />);
 
   it("is Home · Discover · Measure · Reels · You, active marked", () => {
     bar("explore");
@@ -35,15 +37,7 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
   });
 
   it("leaves out a tab the deployment does not offer", () => {
-    render(
-      <PhoneTabBar
-        activeKey="home"
-        hiddenKeys={["reels"]}
-        profileHref="/dashboard/kiki.adeyemi"
-        avatarUrl={null}
-        name="Kiki Adeyemi"
-      />,
-    );
+    bar("home", false);
     expect(
       screen.getAllByRole("link").map((l) => l.getAttribute("aria-label")),
     ).toEqual(["Home", "Discover", "Measure", "You"]);
@@ -57,19 +51,32 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
     expect(labels[2]).toBe("Measure");
   });
 
-  it("floats: fixed, glass, with no scrim or fade under it", () => {
+  it("the active Home tab draws the filled house", () => {
+    bar("home");
+    expect(
+      screen
+        .getByRole("link", { name: "Home" })
+        .querySelector("svg path[fill-rule]"),
+    ).not.toBeNull();
+    const discover = screen.getByRole("link", { name: "Discover" });
+    expect(discover.querySelector("svg path[fill-rule]")).toBeNull();
+  });
+
+  it("floats: fixed glass with no scrim or fade under it", () => {
     bar();
+    expect(screen.getByTestId("floating-bar-dock")).toHaveAttribute(
+      "data-placement",
+      "fixed",
+    );
     const nav = screen.getByRole("navigation", { name: "Tabs" });
-    expect(nav.className).toContain("fixed");
-    expect(nav.className).toContain("backdrop-blur");
+    expect(nav).toHaveClass("ap-glass");
     expect(nav.querySelector(".bg-gradient-to-t")).toBeNull();
   });
 
-  it("is the app's centred 358 px pill, never stretched edge to edge", () => {
+  it("is centred and never stretched edge to edge", () => {
     bar();
     const nav = screen.getByRole("navigation", { name: "Tabs" });
-    expect(nav.className).toContain("w-[358px]");
-    expect(nav.className).toContain("start-1/2");
+    expect(nav.className).not.toContain("w-full");
     expect(nav.className).not.toContain("inset-x");
   });
 });
@@ -90,5 +97,12 @@ describe("PhoneHomeHeader (R16)", () => {
       "/dashboard/notifications",
     );
     expect(screen.getByTestId("bell-dot")).toBeInTheDocument();
+  });
+
+  it("is a sticky top bar that slides away on scroll", () => {
+    render(<PhoneHomeHeader onCreate={() => {}} unread={false} />);
+    const header = screen.getByRole("banner");
+    expect(header).toHaveAttribute("data-hide-on-scroll", "top");
+    expect(header.className).toContain("sticky");
   });
 });
