@@ -407,11 +407,14 @@ void main() {
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    final session = find.ancestor(
-      of: find.bySemanticsLabel('Export Session').first,
-      matching: find.byType(AppFlatRow),
-    );
-    expect(tester.getSize(session).height, AppLayoutTokens.rowHeight);
+    for (final row in tester.widgetList(find.byType(AppFlatRow)).indexed) {
+      expect(
+        tester.getSize(find.byType(AppFlatRow).at(row.$1)).height,
+        AppLayoutTokens.rowHeight,
+        reason: 'session row ${row.$1}',
+      );
+    }
+    expect(find.byType(AppFlatRow), findsNWidgets(3));
     expect(
       tester.getSize(find.bySemanticsLabel('Delete Session').first).height,
       greaterThanOrEqualTo(44),
