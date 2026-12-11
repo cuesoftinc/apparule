@@ -325,7 +325,7 @@ export function GroupInfoPanel({
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
           <RadixDialog.Content
             aria-describedby={undefined}
-            className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-3xl bg-bg-elev p-6 shadow-lg"
+            className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-3xl bg-bg-elev p-6 shadow-lg"
           >
             <RadixDialog.Title className="font-display text-body-lg font-bold text-text">
               {t("Leave this group?")}

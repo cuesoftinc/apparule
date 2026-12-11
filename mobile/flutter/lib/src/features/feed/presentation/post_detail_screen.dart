@@ -78,10 +78,10 @@ class PostDetailScreen extends ConsumerWidget {
         : Align(
             alignment: Alignment.topCenter,
             child: Padding(
-              padding: EdgeInsets.only(
+              padding: EdgeInsetsDirectional.only(
                 top: ios ? 162 : 220,
-                left: AppSpaceTokens.s16,
-                right: AppSpaceTokens.s16,
+                start: AppSpaceTokens.s16,
+                end: AppSpaceTokens.s16,
               ),
               child: child,
             ),

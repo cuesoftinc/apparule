@@ -75,7 +75,7 @@ void main() {
       'features/stories/presentation/story_player.dart',
     };
     final physical = RegExp(
-      r'EdgeInsets\.only\([^)]*\b(left|right):|Alignment\.(center|top|bottom)(Left|Right)|TextAlign\.(left|right)\b|BorderRadius\.only\(',
+      r'Alignment\.(center|top|bottom)(Left|Right)|TextAlign\.(left|right)\b|BorderRadius\.only\(',
     );
     var scanned = 0;
     final found = <String>[];
@@ -84,23 +84,111 @@ void main() {
       final rel = e.path.replaceFirst('lib/src/', '');
       if (rel.endsWith('.g.dart') || media.contains(rel)) continue;
       scanned++;
+      final source = e.readAsStringSync();
       var n = 0;
-      for (final line in e.readAsLinesSync()) {
-        if (line.trimLeft().startsWith('//')) continue;
-        if (physical.hasMatch(line) && !_symmetric(line)) {
-          found.add('$rel:${n + 1}: ${line.trim()}');
-        }
+      for (final line in source.split('\n')) {
         n++;
+        if (line.trimLeft().startsWith('//')) continue;
+        if (physical.hasMatch(line)) {
+          found.add('$rel:$n: ${line.trim()}');
+        }
       }
+      found.addAll(_physicalCalls(rel, source));
     }
     expect(scanned, greaterThan(300));
     expect(found, isEmpty);
   });
+
+  test('the guard sees a multi-line EdgeInsets.only and a one-sided '
+      'Positioned', () {
+    const bad = '''
+child: Padding(
+  padding: EdgeInsets.only(
+    left: 16,
+    right: 16,
+    top: 8,
+  ),
+  child: Stack(children: [
+    // it's a comment with an apostrophe and a ( inside
+    Positioned(right: 12, top: 12, child: Text('(,)')),
+    Positioned(left: 0, right: 0, child: Text('stretched')),
+    Positioned.fill(child: SizedBox()),
+    PositionedDirectional(end: 12, child: SizedBox()),
+    EdgeInsetsDirectional.only(start: 4, end: 4),
+    EdgeInsets.only(top: 4, bottom: 2),
+  ]),
+)
+''';
+    final found = _physicalCalls('sample.dart', bad);
+    expect(found, hasLength(2), reason: '$found');
+    expect(found.first, contains('sample.dart:2'));
+    expect(found.last, contains('sample.dart:9'));
+  });
 }
 
-/// `EdgeInsets.only(left: 12, right: 12, ...)` reads the same both ways.
-bool _symmetric(String line) {
-  final left = RegExp('left: ([^,)]+)').firstMatch(line)?.group(1);
-  final right = RegExp('right: ([^,)]+)').firstMatch(line)?.group(1);
-  return left != null && left == right && !line.contains('Alignment.');
+/// The `EdgeInsets.only` calls that name a left or a right, and the `Positioned`
+/// calls that name only one of the two: neither mirrors in Arabic. They are
+/// found by their parentheses, so a call split over lines is read whole.
+List<String> _physicalCalls(String rel, String source) {
+  final out = <String>[];
+  for (final MapEntry(key: call, value: pattern)
+      in <String, RegExp>{
+        'EdgeInsets.only': RegExp(r'(?<![\w.])EdgeInsets\.only\('),
+        'Positioned': RegExp(r'(?<![\w.])Positioned\('),
+      }.entries) {
+    for (final match in pattern.allMatches(source)) {
+      final line = '\n'.allMatches(source.substring(0, match.start)).length + 1;
+      final text = source.split('\n')[line - 1];
+      if (text.trimLeft().startsWith('//')) continue;
+      final keys = _argumentNames(source, match.end - 1);
+      final left = keys.contains('left');
+      final right = keys.contains('right');
+      final bad = call == 'Positioned' ? left != right : left || right;
+      if (bad) out.add('$rel:$line: $call(${keys.join(', ')})');
+    }
+  }
+  out.sort();
+  return out;
+}
+
+/// The names of the named arguments of the call whose `(` is at [open].
+List<String> _argumentNames(String source, int open) {
+  final names = <String>[];
+  var depth = 0;
+  var start = open + 1;
+  String? quote;
+  for (var i = open; i < source.length; i++) {
+    final c = source[i];
+    if (quote != null) {
+      if (c == r'\') {
+        i++;
+      } else if (c == quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (c == '/' && source.startsWith('//', i)) {
+      final eol = source.indexOf('\n', i);
+      i = eol < 0 ? source.length : eol;
+    } else if (c == "'" || c == '"') {
+      quote = c;
+    } else if (c == '(' || c == '[' || c == '{') {
+      depth++;
+    } else if (c == ')' || c == ']' || c == '}') {
+      depth--;
+      if (depth == 0) {
+        _name(source.substring(start, i), names);
+        break;
+      }
+    } else if (c == ',' && depth == 1) {
+      _name(source.substring(start, i), names);
+      start = i + 1;
+    }
+  }
+  return names;
+}
+
+void _name(String argument, List<String> names) {
+  final m = RegExp(r'^\s*(\w+):').firstMatch(argument);
+  if (m != null) names.add(m.group(1)!);
 }

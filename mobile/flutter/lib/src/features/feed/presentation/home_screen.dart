@@ -218,10 +218,10 @@ class _HomeList extends ConsumerWidget {
         children: <Widget>[
           trayWidget(StoryTrayState.empty),
           Padding(
-            padding: const EdgeInsets.only(
+            padding: const EdgeInsetsDirectional.only(
               top: 76,
-              left: AppSpaceTokens.s16,
-              right: AppSpaceTokens.s16,
+              start: AppSpaceTokens.s16,
+              end: AppSpaceTokens.s16,
             ),
             child: EmptyState(
               kind: tab == FeedTab.forYou
@@ -255,10 +255,10 @@ class _HomeList extends ConsumerWidget {
       AsyncError() => ListView(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(
+            padding: const EdgeInsetsDirectional.only(
               top: 106,
-              left: AppSpaceTokens.s16,
-              right: AppSpaceTokens.s16,
+              start: AppSpaceTokens.s16,
+              end: AppSpaceTokens.s16,
             ),
             child: StateMessage(
               kind: StateMessageKind.error,

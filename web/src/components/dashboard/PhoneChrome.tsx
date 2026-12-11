@@ -72,7 +72,7 @@ export function PhoneTabBar({
   return (
     <nav
       aria-label={t("Tabs")}
-      className="fixed bottom-3 start-1/2 z-20 flex h-16 w-[358px] max-w-[calc(100%-2rem)] -translate-x-1/2 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
+      className="fixed bottom-3 start-1/2 z-20 flex h-16 w-[358px] max-w-[calc(100%-2rem)] -translate-x-1/2 rtl:translate-x-1/2 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
     >
       {TABS.filter((tab) => !hiddenKeys.includes(tab.key)).map((tab) => {
         const active = tab.key === activeKey;

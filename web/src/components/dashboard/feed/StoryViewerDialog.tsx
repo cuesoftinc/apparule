@@ -559,7 +559,7 @@ function ViewerBody({
 
       {status === "error" || status === "unavailable" ? (
         <div
-          className="absolute start-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
+          className="absolute start-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 rtl:translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
           aria-hidden
         >
           <Segments count={5} current={2} progress={0.25} reduced floating />

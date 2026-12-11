@@ -358,7 +358,7 @@ export function CameraScreen({
 
             <div
               data-testid="creator-timer"
-              className="absolute start-1/2 top-[53px] z-20 flex h-6 -translate-x-1/2 items-center gap-1.5 rounded-pill border border-on-media-soft/30 bg-media-pill px-2.5 text-micro font-semibold text-on-media tnum"
+              className="absolute start-1/2 top-[53px] z-20 flex h-6 -translate-x-1/2 rtl:translate-x-1/2 items-center gap-1.5 rounded-pill border border-on-media-soft/30 bg-media-pill px-2.5 text-micro font-semibold text-on-media tnum"
             >
               <span
                 aria-hidden

@@ -135,7 +135,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
               {active ? (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-1.5 start-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent"
+                  className="absolute bottom-1.5 start-1/2 h-0.5 w-6 -translate-x-1/2 rtl:translate-x-1/2 rounded-pill bg-accent"
                 />
               ) : null}
             </Pressable>
@@ -373,7 +373,7 @@ export function ReelPlayer({
             aria-label={playing ? t("Pause") : t("Play")}
             onClick={() => setManual(!playing)}
             className={clsx(
-              "absolute start-1/2 top-[38%] grid size-16 -translate-x-1/2 place-items-center rounded-pill bg-media-pill text-on-media",
+              "absolute start-1/2 top-[38%] grid size-16 -translate-x-1/2 rtl:translate-x-1/2 place-items-center rounded-pill bg-media-pill text-on-media",
               "transition-transform duration-120 ease-standard hover:scale-105 active:scale-95 motion-reduce:transition-none",
               playing && "opacity-60",
             )}

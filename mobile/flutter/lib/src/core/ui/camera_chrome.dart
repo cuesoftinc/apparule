@@ -373,9 +373,9 @@ class CameraChrome extends StatelessWidget {
                   alignment: Alignment.center,
                   children: <Widget>[
                     shutter,
-                    Positioned(left: 22, child: _gallery(context)),
+                    PositionedDirectional(start: 22, child: _gallery(context)),
                     if (onFlip != null)
-                      Positioned(right: 18, child: _flip(context)),
+                      PositionedDirectional(end: 18, child: _flip(context)),
                   ],
                 ),
               ),
@@ -456,8 +456,8 @@ class CameraChrome extends StatelessWidget {
               alignment: Alignment.center,
               children: <Widget>[
                 shutter,
-                Positioned(left: 0, child: _gallery(context)),
-                if (onFlip != null) Positioned(right: 0, child: _flip(context)),
+                PositionedDirectional(start: 0, child: _gallery(context)),
+                if (onFlip != null) PositionedDirectional(end: 0, child: _flip(context)),
               ],
             ),
           ),
