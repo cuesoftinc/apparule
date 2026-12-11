@@ -52,8 +52,13 @@ export function FeedView({
   const t = useT();
   const [tab, setTab] = useState<FeedTab>("following");
   const feed = useFeed("feed", undefined, tab);
-  // Suggested Looks (below the caught-up divider): the For You ranking.
-  const suggested = useFeed("feed", undefined, "for_you", tab === "following");
+  // Suggested Looks (below the caught-up divider): the For You ranking, asked for once the first Following page is in.
+  const suggested = useFeed(
+    "feed",
+    undefined,
+    "for_you",
+    tab === "following" && !feed.loading,
+  );
   // A look already in Following never repeats under Suggested Looks.
   const listed = new Set(feed.posts.map((p) => p.id));
   const suggestedLooks = {
