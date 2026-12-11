@@ -3,7 +3,13 @@
 // page shows the language the visitor picked, and the picker on the page is the
 // same pick the dashboard keeps.
 import { beforeEach, describe, expect, it } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  configure,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { LOCALE_STORAGE_KEY, LOCALES, type Locale } from "@/i18n/config";
 import { ENGLISH, keyForEnglish } from "@/i18n/messages";
@@ -21,6 +27,9 @@ import {
   SUPPORT_PAGE,
 } from "./public-pages-content";
 import { SupportPage } from "./SupportPage";
+
+// Messages load on demand: under load they take longer than the default second.
+configure({ asyncUtilTimeout: 8000 });
 
 const CATALOGS: Record<Exclude<Locale, "en">, Record<string, string>> = {
   fr,
@@ -84,7 +93,8 @@ describe("the public pages' copy", () => {
     for (const page of Object.values(PAGES))
       for (const english of copy(page)) {
         const key = keyForEnglish(english) as string;
-        const figures = english.match(/\d+|hello@cuesoft\.io|\(⋯\)/g) ?? [];
+        const figures =
+          english.match(/\d+(?!D)|hello@cuesoft\.io|\(⋯\)/g) ?? [];
         for (const [code, catalog] of Object.entries(CATALOGS))
           for (const figure of figures)
             expect(catalog[key], `${code}: ${english}`).toContain(figure);

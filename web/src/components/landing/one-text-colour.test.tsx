@@ -26,10 +26,12 @@ import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
 import { ChildSafetyPage } from "./ChildSafetyPage";
 import { DeleteAccountPage } from "./DeleteAccountPage";
+import { PublicLanguage } from "./PublicLanguage";
 import { PrivacyPage } from "./PrivacyPage";
 import { PublicPage } from "./PublicPage";
 import {
   FactList,
+  PublicHeader,
   InfoCard,
   LinkList,
   Options,
@@ -378,12 +380,20 @@ const PARTS: Record<string, ReactElement> = {
   DeleteAccountPage: <DeleteAccountPage />,
   SupportPage: <SupportPage />,
   PrivacyPage: <PrivacyPage />,
+  PublicHeader: <PublicHeader title="Title" subtitle="Subtitle" />,
+  PublicLanguage: <PublicLanguage />,
 };
 
 // Drawn inside Device or the events' stage, never on their own (RunwayScrub is
 // one text-free video the stage of Fashion Weeks and Runways holds, covered by
 // both editions below).
-const DRAWN_BY_STORIES = ["Recording", "RecordingControl", "RunwayScrub"];
+const DRAWN_BY_STORIES = [
+  "Recording",
+  "RecordingControl",
+  "RunwayScrub",
+  // The words of a public page in the language picked: no element of its own.
+  "PublicText",
+];
 
 function landingSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
