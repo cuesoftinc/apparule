@@ -51,7 +51,7 @@ test(`P2 ${EDITION}: the film plays once, muted and inline, holds its last frame
 test(`P2 ${EDITION}: under Reduce Motion the film shows its poster and Play, and never starts`, async ({
   browser,
 }) => {
-  const { context, page } = await newView(browser, VIEWS[393], "dark", {
+  const { context, page } = await newView(browser, VIEWS[393], "light", {
     reducedMotion: "reduce",
   });
   await noWebGL(page);
