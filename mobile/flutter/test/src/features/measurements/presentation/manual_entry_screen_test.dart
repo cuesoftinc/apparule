@@ -187,8 +187,9 @@ void main() {
     tester,
   ) async {
     await bootToManualEntry(tester, size: const Size(1366, 1024));
-    final shoulder = tester.getRect(find.byType(ManualMeasureRow).at(0));
-    final bust = tester.getRect(find.byType(ManualMeasureRow).at(1));
+    // Height and Weight lead, so the first measurement row starts the second run.
+    final shoulder = tester.getRect(find.byType(ManualMeasureRow).at(1));
+    final bust = tester.getRect(find.byType(ManualMeasureRow).at(2));
     expect(bust.top, closeTo(shoulder.top, 1), reason: 'side by side');
     expect(shoulder.width, lessThan(600));
     final save = tester.getRect(find.text('Save to Vault'));

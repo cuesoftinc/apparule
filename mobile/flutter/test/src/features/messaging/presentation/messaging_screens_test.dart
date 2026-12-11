@@ -30,7 +30,9 @@ import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
 
 final double _bodyLine =
-    AppTypeTokens.body.fontSize! * AppTypeTokens.body.height!;
+    AppTypeTokens.bodyLg.fontSize! * AppTypeTokens.bodyLg.height!;
+final double _microLine =
+    AppTypeTokens.micro.fontSize! * AppTypeTokens.micro.height!;
 final double _captionLine =
     AppTypeTokens.caption.fontSize! * AppTypeTokens.caption.height!;
 
@@ -279,10 +281,10 @@ void main() {
         // its Caption line, 86 px thumb and two 6 px gaps over the text.
         double bubble(int lines, {bool sent = false, bool story = false}) =>
             2 * AppSpaceTokens.s2 +
-            (story ? _captionLine + 2 * AppSpaceTokens.s6 + 86 : 0) +
+            (story ? _microLine + 2 * AppSpaceTokens.s6 + 86 : 0) +
             lines * _bodyLine +
             2 * AppSpaceTokens.s10 +
-            (sent ? AppSpaceTokens.s4 + _captionLine : 0);
+            (sent ? _captionLine : 0);
         final first = tester.getRect(bubbles.at(0));
         expect(first.top, header.bottom + 64);
         expect(first.height, closeTo(bubble(1, sent: true), 0.01));
