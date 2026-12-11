@@ -59,42 +59,71 @@ Future<AvatarPhotoChoice?> showAvatarPhotoSheet(
   return Sheet.show<AvatarPhotoChoice>(
     context,
     title: context.l10n.editProfilePhotoSheetTitle,
-    bodyPadding: const EdgeInsets.symmetric(
-      horizontal: AppSpaceTokens.s8,
-      vertical: AppSpaceTokens.s4,
-    ),
-    child: Builder(
-      builder: (context) {
-        final l10n = context.l10n;
-        void choose(AvatarPhotoChoice choice) =>
-            Navigator.of(context).pop(choice);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            MenuItem(
-              icon: AppIcons.image,
-              label: l10n.editProfilePhotoLibrary,
-              onPressed: () => choose(AvatarPhotoChoice.library),
-            ),
-            if (camera)
-              MenuItem(
-                icon: AppIcons.camera,
-                label: l10n.editProfilePhotoCamera,
-                onPressed: () => choose(AvatarPhotoChoice.camera),
-              ),
-            if (hasPhoto)
-              MenuItem(
-                icon: AppIcons.trash,
-                label: l10n.editProfilePhotoRemove,
-                kind: MenuItemKind.destructive,
-                onPressed: () => choose(AvatarPhotoChoice.remove),
-              ),
-          ],
-        );
-      },
-    ),
+    bodyPadding: avatarPhotoSheetPadding,
+    child: AvatarPhotoSheetBody(hasPhoto: hasPhoto, camera: camera),
   );
+}
+
+/// The Change Photo sheet as a seam: a test stands in for the modal route.
+typedef AvatarPhotoSheetFlow =
+    Future<AvatarPhotoChoice?> Function(
+      BuildContext context, {
+      required bool hasPhoto,
+    });
+
+final Provider<AvatarPhotoSheetFlow> avatarPhotoSheetFlowProvider =
+    Provider<AvatarPhotoSheetFlow>(
+      (ref) =>
+          (context, {required hasPhoto}) =>
+              showAvatarPhotoSheet(context, hasPhoto: hasPhoto),
+    );
+
+/// The padding the Change Photo sheet gives its rows.
+const EdgeInsets avatarPhotoSheetPadding = EdgeInsets.symmetric(
+  horizontal: AppSpaceTokens.s8,
+  vertical: AppSpaceTokens.s4,
+);
+
+/// The rows of the Change Photo sheet.
+class AvatarPhotoSheetBody extends StatelessWidget {
+  const AvatarPhotoSheetBody({
+    required this.hasPhoto,
+    required this.camera,
+    super.key,
+  });
+
+  final bool hasPhoto;
+  final bool camera;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    void choose(AvatarPhotoChoice choice) => Navigator.of(context).pop(choice);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        MenuItem(
+          icon: AppIcons.image,
+          label: l10n.editProfilePhotoLibrary,
+          onPressed: () => choose(AvatarPhotoChoice.library),
+        ),
+        if (camera)
+          MenuItem(
+            icon: AppIcons.camera,
+            label: l10n.editProfilePhotoCamera,
+            onPressed: () => choose(AvatarPhotoChoice.camera),
+          ),
+        if (hasPhoto)
+          MenuItem(
+            icon: AppIcons.trash,
+            label: l10n.editProfilePhotoRemove,
+            kind: MenuItemKind.destructive,
+            onPressed: () => choose(AvatarPhotoChoice.remove),
+          ),
+      ],
+    );
+  }
 }
 
 // The message the API client falls back to when the body carries none.
@@ -183,7 +212,7 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
   }
 
   Future<void> _change() async {
-    final choice = await showAvatarPhotoSheet(
+    final choice = await ref.read(avatarPhotoSheetFlowProvider)(
       context,
       hasPhoto: widget.profile.avatarUrl != null,
     );
