@@ -1,13 +1,14 @@
 // Renders the See It First posters (public/landing/scenes/POSTERS.md): each scene's own canvas at track progress 0
 // and 1, per theme and band, in Chromium on the machine's GPU (Metal on a Mac), AVIF quality 60. Needs the web app
 // serving at BASE (default http://localhost:3322) and writes into OUT (default public/landing/scenes).
-// ONLY=desktop-light,phone-dark limits the bands. Exits 1 when it breaks and fails when it writes nothing.
+// ONLY=desktop-light,phone-dark limits the bands, SCENES=body limits the scenes. Exits 1 when it breaks and fails when it writes nothing.
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
 
 const BASE = process.env.BASE ?? "http://localhost:3322";
 const OUT = process.env.OUT ?? "public/landing/scenes";
 const ONLY = (process.env.ONLY ?? "").split(",").filter(Boolean);
+const SCENES = (process.env.SCENES ?? "body,garment").split(",");
 const IPAD =
   "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const IPHONE =
@@ -108,7 +109,7 @@ try {
       });
       if (/swiftshader|llvmpipe|software|none/i.test(gpu))
         throw new Error(`no real GPU (${gpu})`);
-      for (const id of ["body", "garment"]) {
+      for (const id of SCENES) {
         await page.evaluate((sid) => {
           const el = document.querySelector(`[data-scene="${sid}"]`);
           window.scrollTo(

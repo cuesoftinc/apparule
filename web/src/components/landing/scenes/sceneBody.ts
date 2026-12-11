@@ -1,6 +1,7 @@
-// Scene 1, two photos to a body: the photos slide in, a silhouette traces
-// round the person in each, points knit into the body's mesh, the mesh is
-// skinned, the body turns to face you and measurement rings draw on.
+// Scene 1, two photos to a body, for the chosen woman and the male model side
+// by side: the photos slide in, a silhouette traces round the person in each,
+// points knit into the body's mesh, the mesh is skinned, the body turns to
+// face you and measurement rings draw on.
 import {
   BufferAttribute,
   Color,
@@ -20,6 +21,7 @@ import {
 import type { Material } from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import type { Body } from "./body";
 import { makeLine, type DrawLine } from "./lines";
 import { ease, lerp, segment } from "./scene-math";
 import { photoOutline } from "./silhouette";
@@ -32,7 +34,11 @@ import {
 } from "./stage";
 
 const FOV = 28;
-const PHOTO_SCALE = 0.9;
+const PHOTO_SCALE = 0.54;
+/** Where each person stands, left and right of the middle. */
+const ANCHOR = 0.72;
+/** Photo centres beside their person. */
+const PHOTO_X = 0.37;
 const TOP = 1.8;
 
 interface Photo {
@@ -84,12 +90,12 @@ async function buildPhoto(
   );
   const trace = makeLine(points, accent, 3, kit.resolution);
   group.add(trace.line);
-  return { group, mesh, trace, width, homeX: sign * 0.74, sign };
+  return { group, mesh, trace, width, homeX: sign * PHOTO_X, sign };
 }
 
 // Points start scattered round the body and converge on its surface.
-function makePoints(kit: SceneKit, accent: Color) {
-  const geometry = kit.body.skin.geometry;
+function makePoints(body: Body, accent: Color) {
+  const geometry = body.skin.geometry;
   const count = geometry.getAttribute("position").count;
   if (!geometry.getAttribute("aScatter")) {
     const scatter = new Float32Array(count * 3);
@@ -151,28 +157,38 @@ function makePoints(kit: SceneKit, accent: Color) {
   return { points, material };
 }
 
-export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
-  const { body, renderer, garment } = kit;
-  const scene = new Scene();
-  scene.environment = kit.env;
-  scene.environmentIntensity = 1.0;
-  const camera = new PerspectiveCamera(FOV, 1, 0.05, 60);
-  const studio = addStudio(scene, body.height, kit.lite);
-  const pivot = new Group();
-  scene.add(pivot);
+interface Person {
+  rig: Group;
+  activate(): void;
+  update(p: number, theme: SceneTheme): void;
+  dispose(): void;
+}
 
-  const accent = new Color("#6d5be8");
-  const [front, side] = await Promise.all([
-    buildPhoto(kit.urls.photoFront, kit, -1, accent),
-    buildPhoto(kit.urls.photoSide, kit, 1, accent),
+/** One person's whole story, standing `side` (-1 left, 1 right) of the middle. */
+async function buildPerson(
+  kit: SceneKit,
+  body: Body,
+  photoUrls: { front: string; side: string },
+  side: number,
+  scene: Scene,
+  accent: Color,
+): Promise<Person> {
+  const rig = new Group();
+  rig.position.x = side * ANCHOR;
+  scene.add(rig);
+  const pivot = new Group();
+  rig.add(pivot);
+
+  const photos = await Promise.all([
+    buildPhoto(photoUrls.front, kit, -1, accent),
+    buildPhoto(photoUrls.side, kit, 1, accent),
   ]);
-  const photos = [front, side];
   const photoGroup = new Group();
   photoGroup.position.z = -0.35;
-  photos.forEach((p) => photoGroup.add(p.group));
-  scene.add(photoGroup);
+  photos.forEach((ph) => photoGroup.add(ph.group));
+  rig.add(photoGroup);
 
-  const { points, material: pointMaterial } = makePoints(kit, accent);
+  const { points, material: pointMaterial } = makePoints(body, accent);
   const wire = new Mesh(
     body.skin.geometry,
     new MeshBasicMaterial({
@@ -193,19 +209,11 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
     { y: 1.0, limit: 0.26 },
     { y: 0.82, limit: 0.28 },
   ];
-  const rings = ringSpecs.map((spec) => {
-    const line = makeLine(
-      body
-        .loop(spec.y, spec.limit)
-        .map((p) => p.multiplyScalar(1.0).add(new Vector3(0, 0, 0))),
-      accent,
-      3,
-      kit.resolution,
-    );
-    return line;
-  });
+  const rings = ringSpecs.map((spec) =>
+    makeLine(body.loop(spec.y, spec.limit), accent, 3, kit.resolution),
+  );
   const heightLine = makeLine(
-    [new Vector3(-0.62, 0, 0.12), new Vector3(-0.62, 1.72, 0.12)],
+    [new Vector3(side * 0.68, 0, 0.12), new Vector3(side * 0.68, 1.72, 0.12)],
     accent,
     3,
     kit.resolution,
@@ -216,7 +224,7 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
 
   pivot.add(points, wire, ringGroup);
 
-  // The finished body seen from the front, the side and the back, each with the measurements drawn on.
+  // The finished body seen from the side and the back, each with the measurements drawn on.
   const views = [Math.PI / 2, Math.PI].map((yaw) => {
     const group = new Group();
     const copy = cloneSkinned(body.root) as Group;
@@ -235,39 +243,32 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
     lines.forEach((l) => group.add(l));
     group.rotation.y = yaw;
     group.visible = false;
-    scene.add(group);
+    rig.add(group);
     return { group, lines };
   });
   let attached = false;
 
-  const gate = (visible: boolean) => {
-    wire.visible = visible;
-  };
-
   return {
-    scene,
-    camera,
+    rig,
     activate() {
       body.reset();
       body.clothes.forEach((c) => (c.visible = true));
       body.clip.constant = 0;
-      garment.pivot.removeFromParent();
       pivot.add(body.root);
       attached = true;
     },
-    update(p: number, aspect: number, theme: SceneTheme) {
+    update(p: number, theme: SceneTheme) {
       if (!attached) return;
       accent.copy(theme.accent);
-      studio.setTheme(theme);
-      camera.aspect = aspect;
 
-      // Photos slide in from the sides, then leave.
+      // Photos slide in from their side, then leave.
       const slide = ease(p, 0.0, 0.16);
       const leave = ease(p, 0.36, 0.5);
       const photoOpacity = (0.55 + 0.45 * ease(p, 0, 0.07)) * (1 - leave);
       photos.forEach((ph) => {
         const x =
-          lerp(ph.sign * 1.45, ph.homeX, slide) + ph.sign * 0.45 * leave;
+          lerp(side * 0.3 + ph.sign * PHOTO_X, ph.homeX, slide) +
+          ph.sign * 0.35 * leave;
         ph.group.position.x = x;
         ph.group.rotation.y =
           ph.sign * -0.25 * (1 - slide) + ph.sign * 0.2 * leave;
@@ -290,11 +291,8 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
       wirePlane.constant = TOP * ease(p, 0.5, 0.66);
       wireMaterial.opacity =
         0.32 * ease(p, 0.5, 0.54) * (1 - ease(p, 0.74, 0.84));
-      gate(wireMaterial.opacity > 0.002);
+      wire.visible = wireMaterial.opacity > 0.002;
       skinPlane.constant = p >= 0.8 ? 10 : TOP * ease(p, 0.6, 0.76);
-      const floorOn = p > 0.6;
-      studio.floor.visible = floorOn;
-      studio.contact.visible = floorOn;
       points.visible = pointMaterial.uniforms.uOpacity.value > 0.002;
 
       // The body turns from side-on to face you.
@@ -308,33 +306,19 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
       heightLine.setColor(theme.accent);
       heightLine.draw(ease(p, 0.84, 0.9));
 
-      // The finished body steps aside and is shown from the side and the back too.
+      // The finished bodies stay where they stand; each is also shown from the side and the back, at half size, on its outer side.
       const spread = ease(p, 0.86, 0.95);
-      pivot.position.x = -0.5 * spread;
-      // Side view above, back view below, both at half size beside the front view.
       const place = [
-        { x: 0.8, y: 0.9 },
-        { x: 0.8, y: 0.0 },
+        { x: side * 1.05, y: 0.9 },
+        { x: side * 1.05, y: 0.0 },
       ];
       views.forEach((v, i) => {
         v.group.position.set(place[i].x * spread, place[i].y * spread, 0);
         v.group.scale.setScalar(lerp(1, 0.5, spread));
         v.group.visible = spread > 0.001;
       });
-
-      // Camera: wide for the photos, close on the body, wide again for the three views.
-      const close = ease(p, 0.38, 0.7);
-      const halfW = lerp(lerp(1.7, 0.78, close), 1.42, spread);
-      const halfH = lerp(1.05, 0.98, close);
-      const distance = fitDistance(FOV, aspect, halfW, halfH);
-      const cy = lerp(0.86, 0.87, close) + 0.0;
-      const cx = 0.2 * spread;
-      camera.position.set(cx, cy + 0.04, distance);
-      camera.lookAt(cx, cy, 0);
-      camera.updateProjectionMatrix();
     },
     dispose() {
-      studio.dispose();
       photos.forEach((ph) => {
         ph.mesh.geometry.dispose();
         const m = ph.mesh.material as MeshBasicMaterial;
@@ -345,9 +329,77 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
       pointMaterial.dispose();
       (wire.material as Material).dispose();
       rings.forEach((r) => r.dispose());
-      views.forEach((v) => scene.remove(v.group));
+      views.forEach((v) => rig.remove(v.group));
       heightLine.dispose();
-      void renderer;
+      scene.remove(rig);
+    },
+  };
+}
+
+export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
+  const { body, man, garment } = kit;
+  const scene = new Scene();
+  scene.environment = kit.env;
+  scene.environmentIntensity = 1.0;
+  const camera = new PerspectiveCamera(FOV, 1, 0.05, 60);
+  const studio = addStudio(scene, body.height, kit.lite, 1.4);
+  // The man stands on his own contact shadow beside the woman's.
+  const manContact = studio.contact.clone();
+  scene.add(manContact);
+  studio.contact.position.x = -ANCHOR;
+  manContact.position.x = ANCHOR;
+
+  const accent = new Color("#6d5be8");
+  const people = [
+    await buildPerson(
+      kit,
+      body,
+      { front: kit.urls.photoFront, side: kit.urls.photoSide },
+      -1,
+      scene,
+      accent,
+    ),
+    await buildPerson(
+      kit,
+      man,
+      { front: kit.urls.manFront, side: kit.urls.manSide },
+      1,
+      scene,
+      accent,
+    ),
+  ];
+
+  return {
+    scene,
+    camera,
+    activate() {
+      garment.pivot.removeFromParent();
+      people.forEach((person) => person.activate());
+    },
+    update(p: number, aspect: number, theme: SceneTheme) {
+      studio.setTheme(theme);
+      camera.aspect = aspect;
+      people.forEach((person) => person.update(p, theme));
+      const floorOn = p > 0.6;
+      studio.floor.visible = floorOn;
+      studio.contact.visible = floorOn;
+      manContact.visible = floorOn;
+
+      // Camera: wide for the photos, close on the two bodies, wide again for the side and back views.
+      const close = ease(p, 0.38, 0.7);
+      const spread = ease(p, 0.86, 0.95);
+      const halfW = lerp(lerp(1.62, 1.36, close), 2.05, spread);
+      const halfH = lerp(1.05, 0.98, close);
+      const distance = fitDistance(FOV, aspect, halfW, halfH);
+      const cy = lerp(0.86, 0.87, close);
+      camera.position.set(0, cy + 0.04, distance);
+      camera.lookAt(0, cy, 0);
+      camera.updateProjectionMatrix();
+    },
+    dispose() {
+      studio.dispose();
+      manContact.geometry.dispose();
+      people.forEach((person) => person.dispose());
     },
   };
 }
