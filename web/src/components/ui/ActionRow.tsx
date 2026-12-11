@@ -46,7 +46,9 @@ function Action({
   return (
     <Pressable
       type="button"
-      aria-label={count !== undefined ? `${label}, ${formatCount(count)}` : label}
+      aria-label={
+        count !== undefined ? `${label}, ${formatCount(count)}` : label
+      }
       aria-pressed={pressed}
       onClick={onClick}
       className={clsx(

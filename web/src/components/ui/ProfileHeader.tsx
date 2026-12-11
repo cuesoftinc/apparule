@@ -71,25 +71,16 @@ function ActionButton({ action }: { action: ProfileAction }) {
   );
 }
 
-function StatBody({
-  stat,
-  hidden = false,
-}: {
-  stat: ProfileStat;
-  hidden?: boolean;
-}) {
+function StatBody({ stat }: { stat: ProfileStat }) {
   return (
-    <span
-      aria-hidden={hidden || undefined}
-      className="contents"
-    >
+    <>
       <span className="tnum font-display text-body-lg font-semibold leading-5 text-text">
         {formatCount(stat.figure)}
       </span>
       <span className="text-caption text-text-2 md:text-body">
         {stat.label}
       </span>
-    </span>
+    </>
   );
 }
 
@@ -148,7 +139,7 @@ export function ProfileHeader({
                   aria-label={`${formatCount(stat.figure)} ${translateMarked(stat.label)}`}
                   className="flex h-11 w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-card transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:flex-row md:items-baseline md:gap-1.5 md:px-3"
                 >
-                  <StatBody stat={stat} hidden />
+                  <StatBody stat={stat} />
                 </Pressable>
               ) : (
                 <div

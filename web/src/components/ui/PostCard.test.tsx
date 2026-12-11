@@ -21,7 +21,9 @@ describe("PostCard (§3 anatomy + §8.2)", () => {
     render(<PostCard post={fixturePost} onRequest={() => {}} />);
     expect(screen.getAllByText("Amara Designs").length).toBeGreaterThan(0);
     expect(screen.getByTestId("post-media")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Like" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Like(,|$)/ }),
+    ).toBeInTheDocument();
     // visible count + the aria-live announcement both render the count
     expect(screen.getAllByText("214 likes").length).toBeGreaterThan(0);
     expect(
@@ -138,14 +140,18 @@ describe("PostCard (Figma Feed Post)", () => {
     for (const text of ["4.7k", "86", "64", "312"]) {
       expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     }
-    expect(screen.getByRole("button", { name: "Repost" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Repost(,|$)/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Share(,|$)/ }),
+    ).toBeInTheDocument();
   });
 
   it("repost toggles through the handler", async () => {
     const onToggleRepost = vi.fn();
     render(<PostCard post={fixturePost} onToggleRepost={onToggleRepost} />);
-    await userEvent.click(screen.getByRole("button", { name: "Repost" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Repost(,|$)/ }));
     expect(onToggleRepost).toHaveBeenCalledOnce();
   });
 
@@ -224,7 +230,7 @@ describe("PostCard (Figma Feed Post)", () => {
       screen.getByText(/^Sponsored · Made to Measure/),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Repost" }),
+      screen.queryByRole("button", { name: /^Repost(,|$)/ }),
     ).not.toBeInTheDocument();
   });
 

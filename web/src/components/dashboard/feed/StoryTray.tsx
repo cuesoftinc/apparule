@@ -85,7 +85,6 @@ export function StoryTray({
           src={item.account.avatar_url}
         />
         <span
-          aria-hidden
           className={clsx(
             "w-full truncate text-center text-micro",
             item.unseen || item.has_live ? "text-text" : "text-text-2",
@@ -117,10 +116,7 @@ export function StoryTray({
               name={viewer.display_name}
               src={ownItem?.account.avatar_url ?? viewer.avatar_url}
             />
-            <span
-              aria-hidden
-              className="w-full truncate text-center text-micro text-text"
-            >
+            <span className="w-full truncate text-center text-micro text-text">
               {t("Your Story")}
             </span>
           </Pressable>,

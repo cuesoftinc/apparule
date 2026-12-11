@@ -185,7 +185,9 @@ describe("loaded (tablet and desktop)", () => {
       screen.getByText("Atelier Zainab", { selector: "span" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Abuja · Made to Measure")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Like" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Like(,|$)/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText("4.7k")).toBeInTheDocument();
     expect(screen.getByText("64")).toBeInTheDocument();
     expect(screen.getByText("312")).toBeInTheDocument();
@@ -240,8 +242,8 @@ describe("loaded (tablet and desktop)", () => {
 
   it("like, repost and save run their optimistic toggles", async () => {
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Like" }));
-    await userEvent.click(screen.getByRole("button", { name: "Repost" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Like(,|$)/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Repost(,|$)/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(detail.toggleLike).toHaveBeenCalled();
     expect(detail.toggleRepost).toHaveBeenCalled();
@@ -344,7 +346,7 @@ describe("Message Designer", () => {
 describe("share", () => {
   it("signed in, the paper plane opens the Send To picker with the designer first", async () => {
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Share(,|$)/ }));
     const sheet = await screen.findByRole("dialog", { name: "Send To" });
     expect(
       within(sheet).getByText("Designer", { selector: "p" }),
@@ -360,7 +362,7 @@ describe("share", () => {
   it("signed out, Share copies the link and opens no picker", async () => {
     authMock.mockReturnValue({ status: "signed_out", account: null });
     show({ variant: "page", signedOut: true });
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Share(,|$)/ }));
     expect(await screen.findByText("Link copied")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Send To" })).toBeNull();
   });
