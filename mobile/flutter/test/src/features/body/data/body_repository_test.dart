@@ -215,7 +215,11 @@ void main() {
         ).currentBody();
         expect(
           body?.renders.front,
-          endsWith(choice == BodyChoice.women ? 'render-front.jpg' : 'front-${choice == BodyChoice.men ? 'men' : 'neutral'}.jpg'),
+          endsWith(
+            choice == BodyChoice.women
+                ? 'render-front.jpg'
+                : 'front-${choice == BodyChoice.men ? 'men' : 'neutral'}.jpg',
+          ),
           reason: choice.name,
         );
       }

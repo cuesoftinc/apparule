@@ -40,7 +40,9 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    return ProviderScope.containerOf(tester.element(find.byType(screen.runtimeType)));
+    return ProviderScope.containerOf(
+      tester.element(find.byType(screen.runtimeType)),
+    );
   }
 
   bool selected(WidgetTester tester, String title) => tester

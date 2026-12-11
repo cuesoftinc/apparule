@@ -204,7 +204,8 @@ final Provider<BodyRepository> bodyRepositoryProvider =
       }
       return BodyRepositoryVault(
         ref.watch(measurementRepositoryProvider),
-        () async => (await ref.read(profileRepositoryProvider).me())?.bodyChoice,
+        () async =>
+            (await ref.read(profileRepositoryProvider).me())?.bodyChoice,
       );
     });
 
