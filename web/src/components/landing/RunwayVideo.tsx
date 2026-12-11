@@ -53,8 +53,8 @@ interface RunwayVideoProps {
 // inline once half the film is in view (never under Reduce Motion, which
 // keeps the poster until Play is pressed), loops while in view, pauses out of
 // view and resumes. The cue plays, pauses and scrubs it (WCAG 2.2.2): it shows
-// on hover and focus of the film, and stays shown on a touch screen, after the
-// viewer paused and while Reduce Motion holds the film. Place it inside a
+// on hover and focus of the film in every state, and for 3 s after a tap on a
+// screen that cannot hover. Place it inside a
 // `group/film relative overflow-hidden` 9:16 film.
 export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -69,8 +69,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
   const duration = useRef(RUNWAY_CLIP_SECONDS);
 
   const [playing, setPlaying] = useState(false);
-  const [viewerPaused, setViewerPaused] = useState(false);
-  const [held, setHeld] = useState(false);
+  const [tapped, setTapped] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   const [second, setSecond] = useState(0);
   const [length, setLength] = useState(RUNWAY_CLIP_SECONDS);
@@ -130,10 +129,8 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
     };
     const onMotion = () => {
       reduced.current = query?.matches ?? false;
-      setHeld(reduced.current);
       if (reduced.current) stop();
     };
-    setHeld(reduced.current);
     const observer =
       typeof IntersectionObserver === "undefined"
         ? null
@@ -145,10 +142,21 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
             { threshold: 0.5 },
           );
     observer?.observe(film);
+    // a tap on a screen that cannot hover shows the cue for 3 s
+    let tapTimer: ReturnType<typeof setTimeout> | undefined;
+    const onTap = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === "mouse") return;
+      setTapped(true);
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => setTapped(false), 3000);
+    };
+    film.addEventListener("pointerup", onTap);
     query?.addEventListener("change", onMotion);
     document.addEventListener("visibilitychange", sync);
     return () => {
       observer?.disconnect();
+      film.removeEventListener("pointerup", onTap);
+      clearTimeout(tapTimer);
       query?.removeEventListener("change", onMotion);
       document.removeEventListener("visibilitychange", sync);
     };
@@ -172,11 +180,9 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
     if (!video) return;
     if (video.paused) {
       userPaused.current = false;
-      setViewerPaused(false);
       start();
     } else {
       userPaused.current = true;
-      setViewerPaused(true);
       stop();
     }
   };
@@ -257,11 +263,10 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         role="group"
         shadow={false}
         aria-label="Runway Walk controls"
+        data-tapped={tapped ? "" : undefined}
         className={clsx(
           "absolute bottom-4 start-4 flex items-center gap-2 bg-ln-ground/70 py-1.5 pe-2.5 ps-1.5 transition-opacity duration-200 ease-standard motion-reduce:transition-none [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground",
-          held || viewerPaused
-            ? "opacity-100"
-            : "opacity-0 focus-within:opacity-100 group-hover/film:opacity-100 [@media(hover:none)]:opacity-100",
+          "opacity-0 focus-within:opacity-100 group-hover/film:opacity-100 data-[tapped]:opacity-100",
           ty("label"),
         )}
       >

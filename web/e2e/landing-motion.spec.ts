@@ -170,16 +170,14 @@ test("phones float only while on screen, one recording at a time", async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.evaluate(() =>
-    document
-      .querySelector("#how-it-works [data-grid='strip']")
-      ?.scrollIntoView({
-        block: "center",
-      }),
+    document.querySelector("#designers .ln-live")?.scrollIntoView({
+      block: "center",
+    }),
   );
-  // the five phones of the strip are in the window: each is on
+  // the two phones of For Designers are in the window: each is on
   await expect
-    .poll(() => page.locator("#how-it-works .ln-live[data-live='on']").count())
-    .toBe(5);
+    .poll(() => page.locator("#designers .ln-live[data-live='on']").count())
+    .toBe(2);
   expect(
     await page.locator("#get-the-app .ln-live[data-live='off']").count(),
   ).toBeGreaterThan(0);
@@ -195,23 +193,25 @@ test("phones float only while on screen, one recording at a time", async ({
       );
   // A jump this large reads as a flick, which holds the phones still until the scroll settles.
   await expect
-    .poll(() => floating("#how-it-works .ln-live[data-live='on']"))
+    .poll(() => floating("#designers .ln-live[data-live='on']"))
     .toEqual(["running"]);
-  // no more than one recording plays at a time on the whole page
+  // recordings play one section at a time: the devices of one group play together
   expect(
     await page.evaluate(
       () =>
-        [...document.querySelectorAll("video")].filter(
-          (v) => !v.paused && !v.ended,
-        ).length,
+        new Set(
+          [...document.querySelectorAll("video")]
+            .filter((v) => !v.paused && !v.ended)
+            .map((v) => v.closest("section")?.id),
+        ).size,
     ),
   ).toBeLessThanOrEqual(1);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect
-    .poll(() => page.locator("#how-it-works .ln-live[data-live='off']").count())
-    .toBe(5);
+    .poll(() => page.locator("#designers .ln-live[data-live='off']").count())
+    .toBe(2);
   await expect
-    .poll(() => floating("#how-it-works .ln-live[data-live='off']"))
+    .poll(() => floating("#designers .ln-live[data-live='off']"))
     .toEqual(["paused"]);
 });
 

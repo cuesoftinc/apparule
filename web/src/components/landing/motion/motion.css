@@ -87,16 +87,14 @@
   --ln-fb: 0px;
 }
 
-/* cards slide in from alternating sides, tilting as they come */
+/* cards slide in from alternating sides, flat: nothing a person reads tilts, skews or turns on scroll */
 .landing [data-from="rise"][data-alt]:nth-child(odd) {
   --ln-fx: -52px;
   --ln-fy: 22px;
-  --ln-fr: -3deg;
 }
 .landing [data-from="rise"][data-alt]:nth-child(even) {
   --ln-fx: 52px;
   --ln-fy: 22px;
-  --ln-fr: 3deg;
 }
 
 /* ---- slots of the blocks inside a group, by position ---------------------- */
@@ -480,7 +478,6 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
     translate: calc(var(--ln-fx) * (1 - var(--ln-in, 1)))
       calc(var(--ln-fy) * (1 - var(--ln-in, 1)) - 36px * (1 - var(--ln-out, 1)));
     scale: calc(var(--ln-fs) + (1 - var(--ln-fs)) * var(--ln-in, 1));
-    rotate: calc(var(--ln-fr) * (1 - var(--ln-in, 1)));
     will-change: opacity, translate;
     transition: none;
   }
@@ -488,6 +485,11 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
   .landing[data-motion="on"] [data-reveal="load"][data-leave] {
     opacity: var(--ln-out, 1);
     translate: 0 calc(-36px * (1 - var(--ln-out, 1)));
+  }
+  /* only the decorative objects turn as they arrive */
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-state="scrub"][data-object] {
+    rotate: calc(var(--ln-fr) * (1 - var(--ln-in, 1)));
   }
   .landing[data-motion="on"]
     [data-reveal="view"][data-state="scrub"][data-tilt] {

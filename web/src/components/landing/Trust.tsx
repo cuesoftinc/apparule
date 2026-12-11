@@ -1,6 +1,5 @@
 // ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import clsx from "clsx";
-import type { CSSProperties } from "react";
 import { CheckMark } from "./landing-glyphs";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
@@ -36,9 +35,6 @@ export function Trust() {
               key={clip.alt}
               from="fan"
               plain={false}
-              style={
-                { "--ln-fr": `${(index * 2 - 1) * 5}deg` } as CSSProperties
-              }
               className="min-w-0 flex-1"
             >
               <LivePhone

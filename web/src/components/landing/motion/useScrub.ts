@@ -36,6 +36,44 @@ function pinned(el: HTMLElement): boolean {
   return false;
 }
 
+// Every scrubbed element reads its box first and all of them write after, in
+// one frame, so a scroll step costs one layout and never one per element.
+type Reader = () => () => void;
+const readers = new Set<Reader>();
+let stopLoop: (() => void) | null = null;
+let queued = false;
+const pending = new Set<Reader>();
+
+function flush() {
+  const writers = [...readers].map((read) => read());
+  for (const write of writers) write();
+}
+
+function join(read: Reader): () => void {
+  readers.add(read);
+  stopLoop ??= subscribeScroll(flush);
+  return () => {
+    readers.delete(read);
+    if (readers.size === 0) {
+      stopLoop?.();
+      stopLoop = null;
+    }
+  };
+}
+
+/** The first values of everything mounted in this commit, read once before the first paint. */
+function settle(read: Reader) {
+  pending.add(read);
+  if (queued) return;
+  queued = true;
+  queueMicrotask(() => {
+    queued = false;
+    const writers = [...pending].map((r) => r());
+    pending.clear();
+    for (const write of writers) write();
+  });
+}
+
 export function useScrub(
   ref: RefObject<HTMLElement | null>,
   {
@@ -56,46 +94,49 @@ export function useScrub(
     const kids = el.matches('[data-from="group"], [data-stagger]')
       ? ([...el.children] as HTMLElement[])
       : [];
-    const write = () => {
+    const read: Reader = () => {
       const box = el.getBoundingClientRect();
       const vh = window.innerHeight;
-      if (leaveOnly) {
-        // already on screen at the top of the page: it holds through the first 0.12 of a screen of scroll, then leaves by the time its foot reaches the top
-        const hold = vh * HOLD;
-        const end = Math.max(
-          box.bottom + window.scrollY - vh * LEAVE_AT,
-          hold + vh * LEAVE_SPAN,
-        );
+      const scrollY = window.scrollY;
+      return () => {
+        if (leaveOnly) {
+          // already on screen at the top of the page: it holds through the first 0.12 of a screen of scroll, then leaves by the time its foot reaches the top
+          const hold = vh * HOLD;
+          const end = Math.max(
+            box.bottom + scrollY - vh * LEAVE_AT,
+            hold + vh * LEAVE_SPAN,
+          );
+          el.style.setProperty(
+            "--ln-out",
+            ease(1 - (scrollY - hold) / (end - hold)).toFixed(3),
+          );
+          return;
+        }
+        const raw = (vh * ENTER_FROM - box.top) / (vh * ENTER_SPAN);
+        el.style.setProperty("--ln-in", ease(raw).toFixed(3));
         el.style.setProperty(
           "--ln-out",
-          ease(1 - (window.scrollY - hold) / (end - hold)).toFixed(3),
+          ease((box.bottom - vh * LEAVE_AT) / (vh * LEAVE_SPAN)).toFixed(3),
         );
-        return;
-      }
-      const raw = (vh * ENTER_FROM - box.top) / (vh * ENTER_SPAN);
-      el.style.setProperty("--ln-in", ease(raw).toFixed(3));
-      el.style.setProperty(
-        "--ln-out",
-        ease((box.bottom - vh * LEAVE_AT) / (vh * LEAVE_SPAN)).toFixed(3),
-      );
-      kids.forEach((kid, i) =>
-        kid.style.setProperty(
-          "--ln-in",
-          ease(raw * CHILD_RATE - i * CHILD_LAG).toFixed(3),
-        ),
-      );
+        kids.forEach((kid, i) =>
+          kid.style.setProperty(
+            "--ln-in",
+            ease(raw * CHILD_RATE - i * CHILD_LAG).toFixed(3),
+          ),
+        );
+      };
     };
     if (leaveOnly) el.dataset.leave = "";
     else el.dataset.state = "scrub";
-    write();
-    let stop: (() => void) | null = null;
+    settle(read);
+    let leave: (() => void) | null = null;
     const seen = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && !stop) stop = subscribeScroll(write);
-        else if (!entry.isIntersecting && stop) {
-          stop();
-          stop = null;
-          write();
+        if (entry.isIntersecting && !leave) leave = join(read);
+        else if (!entry.isIntersecting && leave) {
+          leave();
+          leave = null;
+          read()();
         }
       },
       { rootMargin: "25% 0px 25% 0px" },
@@ -103,7 +144,8 @@ export function useScrub(
     seen.observe(el);
     return () => {
       seen.disconnect();
-      stop?.();
+      leave?.();
+      pending.delete(read);
       delete el.dataset.state;
       delete el.dataset.leave;
       el.style.removeProperty("--ln-in");

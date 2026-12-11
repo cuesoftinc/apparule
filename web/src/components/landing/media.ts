@@ -6,3 +6,11 @@ export const MEDIA_BASE =
 
 /** The folder of the show media under the media base. */
 export const EVENTS_DIR = `${MEDIA_BASE}/events`;
+
+/** Bumped whenever a show's clips, posters or stills are replaced in the bucket, so a browser or an edge never serves the old file under the same name. */
+export const EVENTS_REV = "20261211";
+
+/** A replaceable show file with its revision. */
+export function revised(url: string): string {
+  return `${url}?v=${EVENTS_REV}`;
+}

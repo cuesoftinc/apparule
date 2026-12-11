@@ -354,3 +354,8 @@
     display: block;
   }
 }
+
+/* the ground blend replaces the corner glow, whose box ends in a hard edge at the top of a section */
+.landing [data-ground] .ln-glow {
+  display: none;
+}

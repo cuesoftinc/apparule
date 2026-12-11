@@ -20,7 +20,7 @@ import {
 import { Glyph } from "../landing-glyphs";
 import { PHONE_WIDTHS } from "../landing-pictures";
 import { CONTROL, STATE } from "../landing-type";
-import { motionMode, slowConnection, watchReducedMotion } from "../motion/env";
+import { motionMode, slowConnection } from "../motion/env";
 import {
   DEVICE_SIZES,
   DeviceFrame,
@@ -43,6 +43,8 @@ export type Phase = "idle" | "playing" | "paused";
 
 const PLAY_RATIO = 0.6;
 const PAUSE_RATIO = 0.2;
+/** A tap on a touch-only screen shows the control this long. */
+const TAP_SHOWS_MS = 3000;
 /** The 512 w file when the screen's device pixels are at most this wide, else the 704 w file. */
 const SMALL_PX = 520;
 const WEBM = 'video/webm; codecs="av01.0.05M.08"';
@@ -95,10 +97,10 @@ export interface Player {
   screenRef: RefObject<HTMLDivElement | null>;
   /** The control's action: Pause or Play. */
   press(): void;
-  /** The viewer paused it: the control stays shown. */
-  viewerPaused: boolean;
-  /** Reduce Motion or a slow connection holds it on its poster: the control stays shown. */
-  held: boolean;
+  /** A tap on the device showed the control for a moment (touch-only screens). */
+  tapped: boolean;
+  /** Shows the control for about 3 s. */
+  reveal(): void;
   /** The video showed a frame: it covers the poster from then on. */
   shown: boolean;
 }
@@ -138,8 +140,8 @@ export function useRecording(
   const screenRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [shown, setShown] = useState(false);
-  const [viewerPaused, setViewerPaused] = useState(false);
-  const [held, setHeld] = useState(false);
+  const [tapped, setTapped] = useState(false);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const state = useRef({
     visible: 0,
     near: false,
@@ -254,21 +256,19 @@ export function useRecording(
     const s = state.current;
     if (phase === "playing") {
       s.userPaused = true;
-      setViewerPaused(true);
       pause();
       return;
     }
     s.userPaused = false;
-    setViewerPaused(false);
     play();
   }, [phase, pause, play]);
 
-  // Reduce Motion and a slow connection hold the clip on its poster, so the control stays shown
-  useEffect(() => {
-    const decide = () => setHeld(motionMode() !== "on" || slowConnection());
-    decide();
-    return watchReducedMotion(decide);
+  const reveal = useCallback(() => {
+    clearTimeout(tapTimer.current);
+    setTapped(true);
+    tapTimer.current = setTimeout(() => setTapped(false), TAP_SHOWS_MS);
   }, []);
+  useEffect(() => () => clearTimeout(tapTimer.current), []);
 
   return {
     clip,
@@ -277,8 +277,8 @@ export function useRecording(
     screenRef,
     press,
     shown,
-    viewerPaused,
-    held,
+    tapped,
+    reveal,
   };
 }
 
@@ -406,25 +406,22 @@ export function Recording({
 
 const GLYPH = { Play: "play", Pause: "pause" } as const;
 
-/** The 44 px circle under the device: Pause while playing, else Play; shown on hover and focus of the device, and always where hover cannot reach it. */
+/** The 44 px circle under the device: Pause while playing, else Play. Hidden until the device is hovered or the control has focus (in every state: playing, paused, Reduce Motion, slow connection); a tap shows it for 3 s on a screen that cannot hover. */
 export function RecordingControl({ player }: { player: Player }) {
   const describedBy = useId();
   const label = player.phase === "playing" ? "Pause" : "Play";
-  const stay = player.held || player.viewerPaused;
   return (
     <>
       <Pressable
         type="button"
         data-device-control=""
-        data-device-control-shown={stay ? "" : undefined}
+        data-tapped={player.tapped ? "" : undefined}
         aria-label={label}
         aria-describedby={describedBy}
         onClick={player.press}
         className={clsx(
           "grid size-11 place-items-center rounded-full text-ln-text transition-opacity duration-200 ease-standard motion-reduce:transition-none",
-          stay
-            ? "opacity-100"
-            : "opacity-0 group-hover/device:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+          "opacity-0 group-hover/device:opacity-100 focus-visible:opacity-100 data-[tapped]:opacity-100",
           STATE.control,
           CONTROL,
         )}
@@ -459,6 +456,9 @@ export function Device({
       kind={clip.device}
       size={size}
       className={className}
+      onPointerUp={(event) => {
+        if (player.recorded && event.pointerType !== "mouse") player.reveal();
+      }}
       control={player.recorded ? <RecordingControl player={player} /> : null}
     >
       <Recording player={player} sizes={sizes ?? DEVICE_SIZES[size]} />

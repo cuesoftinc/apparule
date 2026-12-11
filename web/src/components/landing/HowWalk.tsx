@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { CLIP_THEMES, CLIPS, clipFile, type Clip } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
@@ -8,6 +8,7 @@ import { ty } from "./landing-type";
 import { DeviceFrame, FRAME, SCREEN } from "./device/DeviceFrame";
 import { PICTURE_CROP } from "./device/Recording";
 import { SplitWords } from "./motion/SplitWords";
+import { OBJECT_FILES } from "./object-files";
 import { ease } from "./motion/useScrub";
 import { motionMode } from "./motion/env";
 import { subscribeScroll } from "./motion/scroll-loop";
@@ -30,21 +31,10 @@ const SHOTS: readonly Clip[] = [
   CLIPS.request,
 ];
 const BODY = ["front", "side", "back"] as const;
-const OBJECT_KINDS = ["needle", "tape", "spool", "swatch", "scissors"] as const;
-const OBJECT_SIZE = {
-  needle: [811, 851],
-  tape: [751, 606],
-  spool: [611, 810],
-  swatch: [945, 659],
-  scissors: [936, 536],
-} as const;
-/** How far each object flies in from, in vw and vh, and the turn it unwinds. */
-const OBJECT_FROM = [
-  { x: 7, y: -10, r: 40 },
-  { x: -9, y: 10, r: -35 },
-  { x: -6, y: -8, r: 30 },
-  { x: 8, y: 12, r: 35 },
-  { x: 7, y: 14, r: -40 },
+/** The two clay objects of the walk: each flies through with one step (the camera with the first photos, the lens with the 3D body). */
+const OBJECTS_AT = [
+  { kind: "how-camera", step: 0, x: 7, y: -10, r: 40 },
+  { kind: "how-lens", step: 2, x: -9, y: 10, r: -35 },
 ] as const;
 
 export const WALK_TRACK_SVH = 640;
@@ -71,6 +61,8 @@ function put(el: HTMLElement | null, pose: Pose) {
 
 export function HowWalk() {
   const track = useRef<HTMLDivElement>(null);
+  // the pictures are fetched once the walk is within 60% of a screen of the window
+  const [near, setNear] = useState(false);
   const head = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLElement>(null);
   const rail = useRef<HTMLDivElement>(null);
@@ -80,6 +72,25 @@ export function HowWalk() {
   const body = useRef<HTMLDivElement>(null);
   const bodyPictures = useRef<(HTMLImageElement | null)[]>([]);
   const objects = useRef<(HTMLElement | null)[]>([]);
+
+  useEffect(() => {
+    const trackEl = track.current;
+    if (!trackEl) return;
+    if (typeof IntersectionObserver !== "function") {
+      queueMicrotask(() => setNear(true));
+      return;
+    }
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNear(true);
+        seen.disconnect();
+      },
+      { rootMargin: "60% 0px 60% 0px" },
+    );
+    seen.observe(trackEl);
+    return () => seen.disconnect();
+  }, []);
 
   useEffect(() => {
     const trackEl = track.current;
@@ -100,7 +111,6 @@ export function HowWalk() {
       put(phone.current, {
         o: phoneIn * (1 - phoneOut),
         y: vh * (62 * (1 - phoneIn) - 40 * phoneOut),
-        r: 9 * (1 - phoneIn) - 6 * phoneOut,
         s: 0.84 + 0.16 * phoneIn - 0.1 * phoneOut,
       });
       const railIn = seg(u, 50, 80) * (1 - seg(u, 520, 560));
@@ -124,12 +134,14 @@ export function HowWalk() {
           shot.style.opacity = (shotIn * (1 - shotOut)).toFixed(3);
           shot.style.transform = `scale(${(1 + 0.06 * (1 - shotIn) - 0.03 * shotOut).toFixed(3)})`;
         }
-        const from = OBJECT_FROM[i];
-        const oa = a - 10;
+      });
+      OBJECTS_AT.forEach((item, k) => {
+        const from = item;
+        const oa = STEP_AT + item.step * STEP_LEN - 10;
         const ob = oa + STEP_LEN + 18;
         const flyIn = seg(u, oa, oa + 34);
         const flyOut = seg(u, ob - 30, ob + 6);
-        put(objects.current[i], {
+        put(objects.current[k], {
           o: flyIn * (1 - flyOut),
           x: vw * (from.x * (1 - flyIn) - from.x * 0.8 * flyOut),
           y: vh * (from.y * (1 - flyIn) - from.y * 1.6 * flyOut),
@@ -144,7 +156,6 @@ export function HowWalk() {
         o: bodyIn * (1 - bodyOut),
         x: vw * (8 * (1 - bodyIn) - 5 * bodyOut),
         y: vh * (14 * (1 - bodyIn) - 10 * bodyOut),
-        r: 5 * (1 - bodyIn),
         s: 0.86 + 0.14 * bodyIn - 0.08 * bodyOut,
       });
       const side = seg(u, bodyA + 30, bodyA + 40);
@@ -233,11 +244,10 @@ export function HowWalk() {
               ref={(node) => {
                 bodyPictures.current[i] = node;
               }}
-              src={`/demo/body-render-${view}.jpg`}
+              src={near ? `/demo/body-render-${view}.jpg` : undefined}
               width={1024}
               height={1536}
               alt={`Your 3D body, ${view}`}
-              loading="lazy"
               decoding="async"
               draggable={false}
               className="size-full object-cover"
@@ -263,11 +273,14 @@ export function HowWalk() {
                       {clip.stage === "picture" && clip.picture ? (
                         // eslint-disable-next-line @next/next/no-img-element -- a static picture of the screen
                         <img
-                          src={`/landing/phone-${clip.picture}-${theme}.w822.webp`}
+                          src={
+                            near
+                              ? `/landing/phone-${clip.picture}-${theme}.w822.webp`
+                              : undefined
+                          }
                           width={FRAME.width}
                           height={FRAME.height}
                           alt={clip.alt}
-                          loading="lazy"
                           decoding="async"
                           draggable={false}
                           style={{
@@ -278,11 +291,12 @@ export function HowWalk() {
                       ) : clip.id ? (
                         // eslint-disable-next-line @next/next/no-img-element -- A1's last frame
                         <img
-                          src={clipFile(clip.id, theme, "last")}
+                          src={
+                            near ? clipFile(clip.id, theme, "last") : undefined
+                          }
                           width={704}
                           height={1530}
                           alt={clip.alt}
-                          loading="lazy"
                           decoding="async"
                           draggable={false}
                           className="absolute inset-0 block size-full object-cover"
@@ -295,7 +309,7 @@ export function HowWalk() {
             </div>
           </DeviceFrame>
         </div>
-        {OBJECT_KINDS.map((kind, i) => (
+        {OBJECTS_AT.map(({ kind }, i) => (
           <div
             key={kind}
             ref={(node) => {
@@ -307,16 +321,15 @@ export function HowWalk() {
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- a small static cut-out */}
             <img
-              src={`/landing/objects/${kind}.webp`}
+              src={near ? `/landing/objects/${kind}.webp` : undefined}
               alt=""
-              width={OBJECT_SIZE[kind][0]}
-              height={OBJECT_SIZE[kind][1]}
-              loading="lazy"
+              width={OBJECT_FILES[kind][0]}
+              height={OBJECT_FILES[kind][1]}
               decoding="async"
               draggable={false}
               className="block h-auto w-full"
               style={{
-                filter: "drop-shadow(0 1.2vw 1.4vw rgb(60 40 20 / 0.28))",
+                filter: "drop-shadow(0 1.2vw 1.4vw rgb(60 40 20 / 0.24))",
               }}
             />
           </div>

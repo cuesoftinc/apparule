@@ -236,7 +236,7 @@ describe("Device with a recording", () => {
     expect(right.querySelector("video")!.paused).toBe(true);
   });
 
-  it("shows the control on hover and focus only, and keeps it shown once the viewer paused", () => {
+  it("shows the control on hover and focus only, in every state, and for a tap on a screen that cannot hover", () => {
     const { container } = render(<Device clip={RECORDED} size="single" />);
     const device = container.querySelector("[data-device]")!;
     seen(device, 0.9);
@@ -244,11 +244,23 @@ describe("Device with a recording", () => {
     expect(control.className).toContain("opacity-0");
     expect(control.className).toContain("group-hover/device:opacity-100");
     expect(control.className).toContain("focus-visible:opacity-100");
-    expect(control).not.toHaveAttribute("data-device-control-shown");
+    expect(control.className).not.toContain("hover:none");
+    // paused by the viewer, it is hidden again until hover or focus
     fireEvent.click(control);
-    expect(screen.getByRole("button", { name: "Play" })).toHaveAttribute(
-      "data-device-control-shown",
-    );
+    const paused = screen.getByRole("button", { name: "Play" });
+    expect(paused.className).toContain("opacity-0");
+    expect(paused).not.toHaveAttribute("data-tapped");
+    // a touch release on the device shows it for 3 s; a mouse release does not
+    vi.useFakeTimers();
+    fireEvent.pointerUp(device, { pointerType: "mouse" });
+    expect(paused).not.toHaveAttribute("data-tapped");
+    fireEvent.pointerUp(device, { pointerType: "touch" });
+    expect(paused).toHaveAttribute("data-tapped");
+    act(() => {
+      vi.advanceTimersByTime(3100);
+    });
+    expect(paused).not.toHaveAttribute("data-tapped");
+    vi.useRealTimers();
   });
 
   it("never autoplays under Reduce Motion, and plays on Play", () => {
@@ -258,8 +270,8 @@ describe("Device with a recording", () => {
     seen(device, 1);
     expect(plays).toHaveLength(0);
     expect(container.querySelector("video source")).toBeNull();
-    expect(screen.getByRole("button", { name: "Play" })).toHaveAttribute(
-      "data-device-control-shown",
+    expect(screen.getByRole("button", { name: "Play" }).className).toContain(
+      "opacity-0",
     );
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     expect(plays).toHaveLength(1);
