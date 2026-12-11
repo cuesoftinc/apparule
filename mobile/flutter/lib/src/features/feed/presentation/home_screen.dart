@@ -103,7 +103,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     semanticLabel: l10n.homeCreateLabel,
                     onPressed: () => unawaited(showCreateChooser(context)),
                   ),
-            center: const BrandWordmark(height: 24),
+            center: const BrandWordmark(
+              height: 26,
+              kind: BrandWordmarkKind.app,
+            ),
             trailing: context.windowClass.hasRail
                 ? null
                 : Row(

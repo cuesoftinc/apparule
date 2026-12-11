@@ -5,19 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -26,6 +22,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/testpg"
 )
 
 const (
@@ -169,52 +166,30 @@ func emptyDB(t *testing.T) *repository.DB {
 	if strings.HasSuffix(strings.SplitN(superURL, "?", 2)[0], "/apparule") {
 		t.Fatal("TEST_DATABASE_URL names the local stack's apparule database: tests never write there")
 	}
+	testpg.SweepTemp()
 	if superURL == "" {
-		l, err := net.Listen("tcp", "127.0.0.1:0")
+		pg, err := testpg.StartEmbedded("apparule-server-pg-")
 		if err != nil {
 			t.Fatal(err)
 		}
-		port := uint32(l.Addr().(*net.TCPAddr).Port)
-		_ = l.Close()
-		dir := t.TempDir()
-		pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().Port(port).
-			RuntimePath(filepath.Join(dir, "run")).DataPath(filepath.Join(dir, "data")).StartTimeout(2 * time.Minute))
-		if err := pg.Start(); err != nil {
-			t.Fatalf("embedded postgres: %v", err)
-		}
 		t.Cleanup(func() { _ = pg.Stop() })
-		superURL = fmt.Sprintf("postgres://postgres:postgres@127.0.0.1:%d/postgres?sslmode=disable", port)
+		superURL = pg.URL
 	}
-	name := fmt.Sprintf("apparule_server_%d", time.Now().UnixNano())
-	super, err := pgx.Connect(ctx, superURL)
-	if err != nil {
+	if _, err := testpg.Sweep(ctx, superURL, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	defer super.Close(ctx)
-	for _, stmt := range []string{
-		`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'apparule_app') THEN
-			CREATE ROLE apparule_app LOGIN PASSWORD 'app' NOSUPERUSER NOBYPASSRLS; END IF; END $$`,
-		`CREATE DATABASE ` + name + ` OWNER apparule_app`,
-	} {
-		if _, err := super.Exec(ctx, stmt); err != nil {
-			t.Fatal(err)
-		}
+	if err := testpg.EnsureAppRole(ctx, superURL); err != nil {
+		t.Fatal(err)
 	}
+	name := testpg.Name(testpg.Server)
+	testpg.Create(t, superURL, name, ``)
 	appURL := strings.Replace(superURL, "postgres:postgres@", "apparule_app:app@", 1)
 	appURL = appURL[:strings.LastIndex(appURL, "/")+1] + name + "?sslmode=disable"
 	pool, err := pgxpool.New(ctx, appURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		pool.Close()
-		if os.Getenv("TEST_DATABASE_URL") != "" {
-			if c, err := pgx.Connect(ctx, superURL); err == nil {
-				_, _ = c.Exec(ctx, `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`)
-				_ = c.Close(ctx)
-			}
-		}
-	})
+	t.Cleanup(pool.Close)
 	return &repository.DB{Pool: pool}
 }
 
