@@ -57,12 +57,10 @@ describe("OpenSourceSections", () => {
       "community",
       "",
     ]);
-    // one ground under every section, and the Final call is the closing
-    // tint band (C85 §1.4, P11e): the surface stripes are gone
-    for (const section of sections.slice(0, 4))
+    // every section has its own ground, and the Final call closes on purple
+    for (const section of sections)
       expect(section.className).toMatch(/\bbg-ln-ground\b/);
-    expect(sections[4].className).toMatch(/\bbg-ln-accent-tint\b/);
-    expect(sections[4]).toHaveAttribute("data-band", "tint");
+    expect(sections[4]).toHaveAttribute("data-ground", "purple");
     for (const section of sections)
       expect(section).toHaveAttribute("data-section");
     expect(container.querySelectorAll("h2")).toHaveLength(5);

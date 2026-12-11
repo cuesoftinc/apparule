@@ -3,6 +3,7 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
+import { Objects, type Placement } from "./Objects";
 import { CONTROL, EDGE, INK, MEASURE, STATE, ty } from "./landing-type";
 import { Counter } from "./motion/Counter";
 import { Parallax } from "./motion/Parallax";
@@ -547,6 +548,8 @@ export function Container({
 }
 
 export type Tone = "ground" | "surface" | "tint";
+/** The landing's section grounds; each blends into the one above it. */
+export type Ground = "purple" | "sand" | "ink" | "soft";
 const TONES: Record<Tone, string> = {
   ground: "bg-ln-ground",
   surface: "bg-ln-surface",
@@ -561,6 +564,8 @@ const TONES: Record<Tone, string> = {
  */
 export function Section({
   id,
+  ground: own,
+  objects,
   tone = "ground",
   tint = false,
   padding = true,
@@ -571,6 +576,10 @@ export function Section({
   className,
 }: {
   id?: string;
+  /** The section's own ground colour (purple, sand, ink or soft); it replaces `tone`. */
+  ground?: Ground;
+  /** Tailoring objects floating on the section's bare ground. */
+  objects?: readonly Placement[];
   tone?: Tone;
   /** The full-bleed accent-tint band of the endings. */
   tint?: boolean;
@@ -593,21 +602,34 @@ export function Section({
       aria-labelledby={labelledBy}
       data-section=""
       data-band={tint ? "tint" : undefined}
-      data-tone={ground}
+      data-tone={own ? undefined : ground}
+      data-ground={own}
       data-screen={screen || undefined}
       className={clsx(
         "scroll-mt-(--landing-nav-h)",
         padding && "py-16 min-[744px]:py-24 min-[1180px]:py-32",
         screen &&
           "flex min-h-screen flex-col justify-center supports-[height:100svh]:min-h-svh",
-        TONES[ground],
+        own ? "bg-ln-ground text-ln-text" : TONES[ground],
         className,
       )}
     >
+      {own ? (
+        <>
+          <span data-morph="start" aria-hidden="true" />
+          <span data-morph="end" aria-hidden="true" />
+        </>
+      ) : null}
       <div className="ln-backdrop" aria-hidden="true">
         <Parallax amplitude={90} className="ln-glow" />
       </div>
-      <Container className={fill ? "flex min-h-0 flex-1 flex-col" : undefined}>
+      {objects ? <Objects items={objects} topFade={id !== "top"} /> : null}
+      <Container
+        className={clsx(
+          objects && "relative z-10",
+          fill && "flex min-h-0 flex-1 flex-col",
+        )}
+      >
         {children}
       </Container>
     </Reveal>

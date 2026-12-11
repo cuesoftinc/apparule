@@ -1,0 +1,114 @@
+import { useLayoutEffect, type RefObject } from "react";
+import { motionMode } from "./env";
+import { subscribeScroll } from "./scroll-loop";
+
+// A scrubbed element is driven by where it sits on the screen, never by time:
+// `--ln-in` rises 0 to 1 as it enters from the bottom, it holds, and `--ln-out`
+// falls 1 to 0 as it leaves through the top. Both are eased by one curve
+// (power2 in and out), so scrolling back up plays it in reverse. The element
+// keeps `data-state="scrub"`; the stylesheet turns the two numbers into
+// opacity, translate, scale and rotate.
+const ENTER_FROM = 0.98;
+const ENTER_SPAN = 0.34;
+const LEAVE_AT = 0.04;
+const LEAVE_SPAN = 0.28;
+const HOLD = 0.12;
+/** Children of a group arrive one after another: each starts this much later and runs faster. */
+const CHILD_LAG = 0.16;
+const CHILD_RATE = 1.8;
+
+function clamp(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+/** The one easing language of the landing: power2.inOut. */
+export function ease(t: number): number {
+  const x = clamp(t);
+  return x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x);
+}
+
+/** A pinned element keeps its place on screen while the page scrolls, so its position says nothing about the scroll. */
+function pinned(el: HTMLElement): boolean {
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const position = getComputedStyle(node).position;
+    if (position === "sticky" || position === "fixed") return true;
+  }
+  return false;
+}
+
+export function useScrub(
+  ref: RefObject<HTMLElement | null>,
+  {
+    enabled = true,
+    leaveOnly = false,
+  }: { enabled?: boolean; leaveOnly?: boolean } = {},
+) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (
+      !el ||
+      !enabled ||
+      motionMode() !== "on" ||
+      typeof IntersectionObserver !== "function" ||
+      pinned(el)
+    )
+      return;
+    const kids = el.matches('[data-from="group"], [data-stagger]')
+      ? ([...el.children] as HTMLElement[])
+      : [];
+    const write = () => {
+      const box = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      if (leaveOnly) {
+        // already on screen at the top of the page: it holds through the first 0.12 of a screen of scroll, then leaves by the time its foot reaches the top
+        const hold = vh * HOLD;
+        const end = Math.max(
+          box.bottom + window.scrollY - vh * LEAVE_AT,
+          hold + vh * LEAVE_SPAN,
+        );
+        el.style.setProperty(
+          "--ln-out",
+          ease(1 - (window.scrollY - hold) / (end - hold)).toFixed(3),
+        );
+        return;
+      }
+      const raw = (vh * ENTER_FROM - box.top) / (vh * ENTER_SPAN);
+      el.style.setProperty("--ln-in", ease(raw).toFixed(3));
+      el.style.setProperty(
+        "--ln-out",
+        ease((box.bottom - vh * LEAVE_AT) / (vh * LEAVE_SPAN)).toFixed(3),
+      );
+      kids.forEach((kid, i) =>
+        kid.style.setProperty(
+          "--ln-in",
+          ease(raw * CHILD_RATE - i * CHILD_LAG).toFixed(3),
+        ),
+      );
+    };
+    if (leaveOnly) el.dataset.leave = "";
+    else el.dataset.state = "scrub";
+    write();
+    let stop: (() => void) | null = null;
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !stop) stop = subscribeScroll(write);
+        else if (!entry.isIntersecting && stop) {
+          stop();
+          stop = null;
+          write();
+        }
+      },
+      { rootMargin: "25% 0px 25% 0px" },
+    );
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      stop?.();
+      delete el.dataset.state;
+      delete el.dataset.leave;
+      el.style.removeProperty("--ln-in");
+      el.style.removeProperty("--ln-out");
+      for (const kid of kids) kid.style.removeProperty("--ln-in");
+    };
+  }, [ref, enabled, leaveOnly]);
+}

@@ -97,7 +97,7 @@ export const LENGTH_BUDGET = {
 
 /** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh; a scene or show track is its stage (the card's own height) plus 70svh of scrub. */
 export const TRACKS: Record<string, (events: number) => number> = {
-  "how-it-works": () => 5 * 55,
+  "how-it-works": () => 640,
   "scene-garment": () => 70,
   "scene-body": () => 70,
   // Fashion Weeks: one pinned stage, 60svh of scroll per show plus 60svh (the stage's own height is in the 60)

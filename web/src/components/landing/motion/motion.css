@@ -467,24 +467,92 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
   animation: none !important;
 }
 
-/* ======================= cards slide out through the top ================== */
+/* ======================= scrubbed reveals ================================= */
+/* An element's arrival and departure follow the scroll position, not the clock
+   (useScrub writes --ln-in rising 0 to 1 as it enters and --ln-out falling
+   1 to 0 as it leaves); scrolling up plays both in reverse. */
 @media (prefers-reduced-motion: no-preference) {
-  .landing[data-motion="on"] [data-leave]:not([data-state="in"]) {
-    transition:
-      transform 800ms var(--ln-spring),
-      translate 640ms var(--ln-spring),
-      scale 640ms var(--ln-spring),
-      opacity 480ms var(--ln-ease),
-      rotate 640ms var(--ln-spring);
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-state="scrub"]:not([data-from="group"]):not(
+      [data-from="ground"]
+    ) {
+    opacity: calc(var(--ln-in, 1) * var(--ln-out, 1));
+    translate: calc(var(--ln-fx) * (1 - var(--ln-in, 1)))
+      calc(var(--ln-fy) * (1 - var(--ln-in, 1)) - 36px * (1 - var(--ln-out, 1)));
+    scale: calc(var(--ln-fs) + (1 - var(--ln-fs)) * var(--ln-in, 1));
+    rotate: calc(var(--ln-fr) * (1 - var(--ln-in, 1)));
+    will-change: opacity, translate;
+    transition: none;
   }
-  .landing[data-motion="on"][data-scrolling="fast"] [data-leave] {
-    transition-duration: 0s !important;
+  /* what arrives at first paint still leaves with the scroll */
+  .landing[data-motion="on"] [data-reveal="load"][data-leave] {
+    opacity: var(--ln-out, 1);
+    translate: 0 calc(-36px * (1 - var(--ln-out, 1)));
   }
-  .landing[data-motion="on"] [data-leave][data-exit="out"] {
-    opacity: 0;
-    translate: calc(var(--ln-fx, 0px) * 0.8) -44px;
-    scale: 0.92;
-    rotate: calc(var(--ln-fr, 0deg) * -0.8);
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-state="scrub"][data-tilt] {
+    transition: transform 800ms var(--ln-spring);
+  }
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-state="scrub"][data-plain] {
+    translate: none;
+    scale: none;
+    rotate: none;
+  }
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-state="scrub"]:is(
+      [data-from="group"],
+      [data-stagger]
+    )
+    > *:not([data-words]) {
+    opacity: calc(var(--ln-in, 1) * var(--ln-out, 1));
+    translate: 0
+      calc(20px * (1 - var(--ln-in, 1)) - 28px * (1 - var(--ln-out, 1)));
+    scale: calc(0.97 + 0.03 * var(--ln-in, 1));
+  }
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-state="scrub"]
+    .ln-w
+    > i {
+    translate: 0
+      calc(
+        115% * (1 - clamp(0, (var(--ln-in, 1) - var(--ln-w, 0) * 0.05) * 2, 1))
+      );
+  }
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-from="image"][data-state="scrub"]
+    img {
+    scale: calc(1 + 0.22 * (1 - var(--ln-in, 1)));
+  }
+  .landing[data-motion="on"]
+    [data-reveal="view"][data-state="scrub"]
+    [data-pop] {
+    opacity: clamp(0, (var(--ln-in, 1) - 0.5) * 2, 1);
+    scale: calc(0.4 + 0.6 * clamp(0, (var(--ln-in, 1) - 0.5) * 2, 1));
+  }
+}
+
+/* ======================= floating objects: the idle float ================= */
+@keyframes ln-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -1.1vh, 0) rotate(1.6deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing[data-motion="on"] .ln-float {
+    animation: ln-float 7s ease-in-out infinite;
+  }
+  .landing[data-motion="on"] .ln-float[data-pace="1"] {
+    animation-duration: 9s;
+    animation-delay: -3s;
+  }
+  .landing[data-motion="on"] .ln-float[data-pace="2"] {
+    animation-duration: 11s;
+    animation-delay: -6s;
   }
 }
 
@@ -583,4 +651,10 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
   to {
     translate: 0 4px;
   }
+}
+
+/* the wordmark turns white over the dark grounds */
+.landing nav[data-ground="purple"] svg path,
+.landing nav[data-ground="ink"] svg path {
+  fill: #ffffff;
 }

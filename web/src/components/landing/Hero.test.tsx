@@ -21,37 +21,21 @@ describe("Hero", () => {
     expect(video.className).not.toMatch(/opacity|transition/);
   });
 
-  it("lays the copy beside the art from 1024 and stacks them below; the art is one swipeable row under 744 and two columns from 744 (the film 58% of the art) with the film spanning both rows, all filling the height the copy leaves", () => {
+  it("centres the copy over three tiles that stand on the hero's floor, one swipeable row under 744", () => {
     const { container } = render(<Hero />);
     const art = screen.getByTestId("hero-art");
-    const grid = art.parentElement!;
-    expect(grid.className).toContain(
-      "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]",
-    );
-    expect(grid.className).toContain("flex-1");
-    expect(grid.className).toContain("grid-rows-[auto_minmax(0,1fr)]");
-    expect(grid.firstElementChild!.querySelector("h1")).not.toBeNull();
-    expect(grid.firstElementChild!.className).toContain("lg:self-center");
     expect(art.dataset.grid).toBe("hero");
-    expect(art).toHaveClass(
-      "flex",
-      "snap-x",
-      "overflow-x-auto",
-      "min-[744px]:grid",
-      "min-[744px]:grid-cols-2",
-      "min-[1280px]:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]",
-      "min-[744px]:overflow-visible",
+    expect(art).toHaveClass("flex", "snap-x", "overflow-x-auto");
+    expect(
+      art.parentElement!.firstElementChild!.querySelector("h1"),
+    ).not.toBeNull();
+    expect(container.querySelector("#top")).toHaveAttribute(
+      "data-ground",
+      "purple",
     );
-    const tile = container.querySelector<HTMLElement>("[data-span]")!;
-    expect(tile.className).toContain("h-full");
-    expect(tile.closest("[data-reveal]")).toHaveClass("min-[744px]:row-span-2");
-    // the Designer Card sits under the Feed Post in the second column
     const cards = [
       ...art.querySelectorAll<HTMLElement>(":scope > [data-reveal]"),
     ];
     expect(cards).toHaveLength(3);
-    expect(cards[2]).toHaveClass("min-[744px]:col-start-2");
-    // under 744 each card is a snap stop of the row
-    for (const card of cards) expect(card).toHaveClass("snap-start");
   });
 });
