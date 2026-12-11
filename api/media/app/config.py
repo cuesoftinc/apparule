@@ -41,7 +41,10 @@ class Settings(BaseSettings):
     # TRANSCODER_PUSH_ACCOUNT for INTERNAL_AUDIENCE) makes the worker copy the ladder under media/video/ and answer.
     transcoder_project: str = Field("", description="Defaults to the project of the application default credentials")
     transcoder_location: str = "us-central1"
+    # The landscape template sizes each rung by its height, the portrait one by its width, so either keeps the clip's aspect
+    # ratio; with no portrait template named every clip takes the landscape one.
     transcoder_template: str = "apparule-hls"
+    transcoder_template_portrait: str = ""
     transcoder_raw_bucket: str = ""
     transcoder_hls_bucket: str = ""
     # The Pub/Sub push's OIDC account (the push subscription's service account); POST /internal/transcoder/events refuses any other.

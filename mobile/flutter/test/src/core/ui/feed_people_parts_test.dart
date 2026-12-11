@@ -215,10 +215,10 @@ void main() {
 
           final flat = await left(indent: false);
           final indented = await left(indent: true);
-          expect(indented - flat, 44);
+          expect(indented - flat, 56);
         });
 
-        testWidgets('CommentRow name is 12 on a 16 line, never clipped', (
+        testWidgets('CommentRow name is 13 on a 20 line, never clipped', (
           tester,
         ) async {
           await pump(
@@ -234,8 +234,8 @@ void main() {
             ),
           );
           final name = find.text('ibi.briggs');
-          expect(tester.widget<Text>(name).style!.fontSize, 12);
-          expect(tester.getSize(name).height, 16);
+          expect(tester.widget<Text>(name).style!.fontSize, 13);
+          expect(tester.getSize(name).height, 20);
         });
 
         testWidgets('the author name opens the profile like the avatar', (

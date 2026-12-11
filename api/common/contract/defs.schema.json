@@ -38,7 +38,7 @@
       }
     },
     "ad_placement": { "enum": ["feed", "story"] },
-    "upload_target_kind": { "enum": ["post_media", "attachment", "story", "reel", "ad_creative", "event_cover", "live_cover", "sketch"], "description": "What an upload batch is for (media_batch.kind). Added in 1.1: story, reel, ad_creative, event_cover, live_cover; sketch is a designer's garment sketch (safety check only)." },
+    "upload_target_kind": { "enum": ["post_media", "attachment", "story", "reel", "ad_creative", "event_cover", "live_cover", "sketch", "avatar"], "description": "What an upload batch is for (media_batch.kind). Added in 1.1: story, reel, ad_creative, event_cover, live_cover; sketch is a designer's garment sketch (safety check only); avatar is an account's profile photo (one square image, safety check only)." },
     "object_ref": {
       "type": "object",
       "description": "A Cloud Storage (or MinIO) object. `key` is relative to the bucket and starts with the env prefix, e.g. apparule/stg/tmp/...",

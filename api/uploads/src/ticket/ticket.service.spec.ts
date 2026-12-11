@@ -47,6 +47,7 @@ describe("TicketService", () => {
     "event_cover",
     "live_cover",
     "sketch",
+    "avatar",
   ])("accepts a %s ticket, which api/common issues for one item", (kind) => {
     const claims = service.verify(
       signer.issue({
@@ -66,7 +67,7 @@ describe("TicketService", () => {
       codeOf(() =>
         service.verify(
           signer.issue({
-            target: { kind: "avatar" as never, id: "0d1e2f3a" },
+            target: { kind: "selfie" as never, id: "0d1e2f3a" },
             poses: undefined,
           }),
         ),

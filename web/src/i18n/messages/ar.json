@@ -4535,5 +4535,18 @@
   "webText1666": "اكتب إلى المشتري والمصمم",
   "webText1667": "تعذّر الإرسال — حاول مرة أخرى.",
   "webText1668": "يُحفظ فتح هذا الطلب في سجل التدقيق.",
-  "webText1669": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟"
+  "webText1669": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟",
+  "webAvatarChange": "تغيير الصورة",
+  "webAvatarLibrary": "اختيار من المكتبة",
+  "webAvatarCrop": "نقل وتحجيم",
+  "webAvatarZoom": "تكبير",
+  "webAvatarHint": "اسحب الصورة لتحريكها. استخدم شريط التمرير للتكبير.",
+  "webAvatarUnreadable": "تعذّر فتح هذه الصورة. اختر صورة أخرى.",
+  "webAvatarPrepareFailed": "تعذّر تجهيز صورتك. حاول مرة أخرى.",
+  "webAvatarPickProblem": "استخدم صورة JPEG أو PNG أو WebP بحجم لا يتجاوز 10 ميغابايت.",
+  "webAvatarUploadFailed": "تعذّر رفع صورتك. حاول مرة أخرى.",
+  "webAvatarRemoveFailed": "تعذّرت إزالة صورتك. حاول مرة أخرى.",
+  "webAvatarChecking": "جارٍ فحص صورتك…",
+  "webAvatarSaving": "جارٍ الحفظ…",
+  "webAvatarRemoving": "جارٍ إزالة صورتك…"
 }

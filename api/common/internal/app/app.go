@@ -11,7 +11,9 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/hls"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/realtime"
@@ -58,6 +60,10 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	var appleClient *auth.Apple
 	report := cfg.CapabilityReport()
 	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg), SMS: smsSender(cfg), Capabilities: &report}
+	if pb := cfg.Playback; pb.APIURL != "" && len(cfg.Auth.JWTSecret) >= 16 {
+		services.HLS = &hls.Gateway{Store: store, APIURL: pb.APIURL, Secret: []byte(cfg.Auth.JWTSecret), TTL: 15 * time.Minute,
+			CDN: storage.CDN{Host: pb.CDNHost, KeyName: pb.CDNKeyName, Key: pb.CDNKey}}
+	}
 	if pings := realtime.New(cfg.Redis); pings != nil {
 		services.Pings = pings
 	}
@@ -71,14 +77,23 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if u, ok := services.Shipping.(shipping.Unverified); ok && u.Unverified() {
 		slog.Warn("the shipping carrier adapter has not been run against the live carrier", "step", "startup", "carrier", cfg.Shipping.Carrier)
 	}
+	if cfg.LiveSigning.KeyID != "" || cfg.LiveSigning.PEM != "" {
+		signer, err := liveprovider.NewSigner(cfg.LiveSigning.KeyID, cfg.LiveSigning.PEM)
+		if err != nil {
+			return nil, err
+		}
+		services.LiveSigner = signer
+	}
 	if cfg.TryOn.URL != "" {
 		services.TryOnFitter = tryon.NewAuthenticated(cfg.TryOn.URL)
 	}
 	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
 	if cfg.Wake.Live != "" {
 		live, waker := cfg.Wake.Live, wake.New()
-		services.LiveWebhook = func(ctx context.Context, body []byte, signature string) (*wake.Answer, error) {
-			return waker.Forward(ctx, live, "/webhook", body, http.Header{"Webhook-Signature": {signature}, "Content-Type": {"application/json"}}, 20*time.Second)
+		services.LiveWebhook = func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error) {
+			header := auth.Clone()
+			header.Set("Content-Type", "application/json")
+			return waker.Forward(ctx, live, "/webhook", body, header, 20*time.Second)
 		}
 	}
 	services.Ads = adsDeps(cfg, limiter)

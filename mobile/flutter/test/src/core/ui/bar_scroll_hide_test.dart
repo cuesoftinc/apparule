@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +43,31 @@ void main() {
     controller.handle(_update(context, pixels: 200, delta: -120));
     expect(controller.hidden, 0);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('the tab bar snaps after the trigger and back after the return', (
+    tester,
+  ) async {
+    final (controller, context) = await _setUp(tester);
+    double px = 100;
+    void scroll(double delta) {
+      px += delta;
+      controller.handle(_update(context, pixels: px, delta: delta));
+    }
+
+    scroll(AppScrollTokens.shrinkTrigger - 1);
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 0);
+    scroll(2);
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 1);
+    // Up, but not yet the return distance: it stays tightened.
+    scroll(-(AppScrollTokens.shrinkReturn - 1));
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 1);
+    scroll(-2);
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 0);
   });
 
   testWidgets('at the top of the list the bar is always shown', (tester) async {

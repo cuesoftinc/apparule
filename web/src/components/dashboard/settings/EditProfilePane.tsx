@@ -9,7 +9,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { profileAddress } from "@/lib/profile-address";
-import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
 import {
@@ -20,6 +19,7 @@ import {
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { ProfilePhotoField } from "./ProfilePhotoField";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -110,13 +110,7 @@ export function EditProfilePane() {
             if (dirty && valid && !saving) void save();
           }}
         >
-          <div className="py-2">
-            <Avatar
-              size={96}
-              src={account.avatar_url}
-              name={account.display_name}
-            />
-          </div>
+          <ProfilePhotoField account={account} save={updateAccount} />
           <Field label={t("Name")}>
             {({ id }) => (
               <Input

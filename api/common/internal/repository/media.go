@@ -112,8 +112,8 @@ func DeleteMediaBatches(ctx context.Context, tx pgx.Tx, batchIDs []string) error
 	return err
 }
 
-// ReferencedKeys returns those of keys that a capture image, media row or
-// post image still points at.
+// ReferencedKeys returns those of keys that a capture image, media row,
+// post image or profile photo still points at.
 func ReferencedKeys(ctx context.Context, tx pgx.Tx, keys []string) (map[string]bool, error) {
 	held, err := ids(ctx, tx, `SELECT object_key FROM capture_asset WHERE object_key = ANY($1)
 		UNION SELECT object_key FROM media WHERE object_key = ANY($1)
@@ -122,6 +122,7 @@ func ReferencedKeys(ctx context.Context, tx pgx.Tx, keys []string) (map[string]b
 		UNION SELECT object_key FROM story_item WHERE object_key = ANY($1)
 		UNION SELECT poster_object_key FROM story_item WHERE poster_object_key = ANY($1)
 		UNION SELECT source_object_key FROM media_job WHERE source_object_key = ANY($1)
+		UNION SELECT avatar_url FROM account WHERE avatar_url = ANY($1)
 		UNION SELECT k FROM evidence_hold, unnest(object_keys) k WHERE object_keys && $1`, keys)
 	out := make(map[string]bool, len(held))
 	for _, k := range held {

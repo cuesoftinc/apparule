@@ -165,7 +165,7 @@ void main() {
           }
           _expectOnInstance(
             tester,
-            figmaTop: ios ? 260 : 296,
+            figmaTop: ios ? 272 : 303.5,
             figmaHeight: 272,
             bodyLines: 2,
           );

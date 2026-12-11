@@ -4535,5 +4535,18 @@
   "webText1666": "Write to the shopper and the designer",
   "webText1667": "Couldn’t send — try again.",
   "webText1668": "Opening this order is kept in the audit trail.",
-  "webText1669": "This cannot be undone. Settle order {orderNumber} this way?"
+  "webText1669": "This cannot be undone. Settle order {orderNumber} this way?",
+  "webAvatarChange": "Change Photo",
+  "webAvatarLibrary": "Choose from Library",
+  "webAvatarCrop": "Move and Scale",
+  "webAvatarZoom": "Zoom",
+  "webAvatarHint": "Drag the photo to move it. Use the slider to zoom.",
+  "webAvatarUnreadable": "That photo couldn’t be opened. Choose another.",
+  "webAvatarPrepareFailed": "Couldn’t prepare your photo. Try again.",
+  "webAvatarPickProblem": "Use a JPEG, PNG or WebP photo up to 10 MB.",
+  "webAvatarUploadFailed": "Couldn’t upload your photo. Try again.",
+  "webAvatarRemoveFailed": "Couldn’t remove your photo. Try again.",
+  "webAvatarChecking": "Checking your photo…",
+  "webAvatarSaving": "Saving…",
+  "webAvatarRemoving": "Removing your photo…"
 }

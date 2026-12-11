@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -45,63 +46,63 @@ typedef _Figma = ({double ios, double android, double height, _Place place});
 enum _Place { top, centre, tab }
 
 const _Figma _following = (
-  ios: 318,
-  android: 288,
+  ios: 352,
+  android: 322,
   height: 272,
   place: _Place.top,
 );
 const _Figma _orders = (
-  ios: 312,
+  ios: 318,
   android: 337.5,
   height: 272,
   place: _Place.tab,
 );
 const _Figma _notifications = (
-  ios: 310,
+  ios: 316,
   android: 335.5,
   height: 216,
   place: _Place.tab,
 );
 const _Figma _discover = (
-  ios: 328.5,
+  ios: 332.5,
   android: 350,
   height: 251,
   place: _Place.tab,
 );
 const _Figma _request = (
-  ios: 319,
-  android: 339.5,
+  ios: 325,
+  android: 343.5,
   height: 272,
   place: _Place.centre,
 );
 const _Figma _inbox = (
-  ios: 340,
+  ios: 348,
   android: 365.5,
   height: 272,
   place: _Place.tab,
 );
 const _Figma _requests = (
-  ios: 368,
+  ios: 376,
   android: 393.5,
   height: 216,
   place: _Place.tab,
 );
 const _Figma _newMessage = (
-  ios: 388,
-  android: 408,
+  ios: 395.5,
+  android: 414,
   height: 195,
   place: _Place.centre,
 );
 const _Figma _reels = (ios: 256, android: 288, height: 272, place: _Place.top);
 const _Figma _postGone = (
-  ios: 260,
-  android: 296,
+  ios: 272,
+  android: 304,
   height: 272,
   place: _Place.top,
 );
 const _Figma _orderGone = (
-  ios: 319,
-  android: 340,
+  ios: 325,
+  android: 343.5,
   height: 272,
   place: _Place.centre,
 );
@@ -124,6 +125,13 @@ double _barFloor(bool ios) {
 /// The same floor in the Figma frames, 26 up on the 34 dp home inset under a
 /// 64 high pill on iOS, and 811 on Android.
 double _figmaBarFloor(bool ios) => ios ? 738 : 811;
+
+/// The Android Figma frames dock a bar whose top is at 835 (915 - 16 - 64);
+/// the floating pill (R113) leaves the gap down to 814 (915 - 101), as the
+/// iOS gap ends at 751, so a tab screen's state sits 10.5 higher than the
+/// docked frame draws it.
+const double _androidDockedFloor = 835;
+final double _androidPillFloor = _barFloor(false);
 
 class _EmptyAssetBundle extends CachingAssetBundle {
   @override
@@ -240,6 +248,29 @@ void _expectAt(WidgetTester tester, bool ios, _Figma figma) {
   expect(rect.center.dx, closeTo(ios ? 196.5 : 206, 0.5), reason: 'centre');
 }
 
+/// A tab screen's state: the Figma position on iOS; on Android the Figma
+/// frame's strip with the floor moved from the docked bar to the pill.
+void _expectTabAt(WidgetTester tester, bool ios, _Figma figma) {
+  if (ios) {
+    _expectAt(tester, ios, figma);
+    return;
+  }
+  final rect = tester.getRect(find.byType(StateMessage));
+  final centre = figma.android + figma.height / 2;
+  final strip = 2 * centre - _androidDockedFloor;
+  final pill = find.byType(FloatingGlass);
+  final floor = pill.evaluate().isEmpty
+      ? _androidPillFloor
+      : tester.getRect(pill).top - AppSpaceTokens.s24;
+  expect(
+    rect.center.dy,
+    closeTo((strip + floor) / 2, 2),
+    reason: 'middle of the gap above the floating pill',
+  );
+  expect(rect.bottom, lessThanOrEqualTo(floor));
+  expect(rect.height, closeTo(figma.height, 0.5), reason: 'height');
+}
+
 /// The state's middle is the middle of the strip from [stripTop] (the foot of
 /// the header, chips or search above it) to the top of the tab bar.
 void _expectInGap(WidgetTester tester, double stripTop) {
@@ -303,8 +334,8 @@ void main() {
       );
       routerOf(tester).go(const OrdersRoute().location);
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _orders);
-      if (ios) _expectInGap(tester, 158);
+      _expectTabAt(tester, ios, _orders);
+      if (ios) _expectInGap(tester, 170);
     });
 
     _screen('$tag Notifications', (tester) async {
@@ -314,8 +345,8 @@ void main() {
       );
       unawaited(routerOf(tester).push(const NotificationsRoute().location));
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _notifications);
-      if (ios) _expectInGap(tester, 98);
+      _expectTabAt(tester, ios, _notifications);
+      if (ios) _expectInGap(tester, 110);
     });
 
     _screen('$tag Discover no results', (tester) async {
@@ -325,8 +356,8 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzzz');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _discover);
-      if (ios) _expectInGap(tester, 170);
+      _expectTabAt(tester, ios, _discover);
+      if (ios) _expectInGap(tester, 178);
     });
 
     _screen('$tag Request an Outfit step 1', (tester) async {
@@ -346,10 +377,10 @@ void main() {
       await boot(tester, conversations: _Conv());
       routerOf(tester).go(const MessagesRoute().location);
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _inbox);
+      _expectTabAt(tester, ios, _inbox);
       await tester.tap(find.text('Requests'));
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _requests);
+      _expectTabAt(tester, ios, _requests);
     });
 
     _screen('$tag New Message', (tester) async {

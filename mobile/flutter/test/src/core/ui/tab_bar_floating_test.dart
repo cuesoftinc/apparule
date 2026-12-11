@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
@@ -72,13 +74,17 @@ void main() {
         await _pumpShell(tester, brightness);
         final pill = _pill(tester, brightness);
         expect(pill.width, 336);
-        expect(pill.height, 64);
+        expect(pill.height, AppLayoutTokens.barHeight);
         expect(pill.left, (_phone.width - 336) / 2);
         expect(pill.right, _phone.width - pill.left);
         // The gesture bar's top less the dip into it, never under 16.
         expect(
           pill.bottom,
-          _phone.height - (_gestureInset - AppLayoutTokens.barSafeOverlap),
+          _phone.height -
+              math.max(
+                AppLayoutTokens.barBottom,
+                _gestureInset - AppLayoutTokens.barSafeOverlap,
+              ),
         );
       });
 
