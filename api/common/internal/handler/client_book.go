@@ -60,7 +60,7 @@ func (h *Handlers) CreateClientSession(w http.ResponseWriter, r *http.Request) {
 	}
 	id, key := r.PathValue("id"), r.Header.Get("Idempotency-Key")
 	if in.Method == "manual" || (in.InputHeightCM == nil && len(in.Measurements) > 0) {
-		out, err := h.S.CreateClientManual(r.Context(), principal(r), id, in.Measurements, key)
+		out, err := h.S.CreateClientManual(r.Context(), principal(r), id, in.Measurements, in.InputHeightCM, in.InputWeightKG, key)
 		h.respond(w, r, http.StatusCreated, out, err)
 		return
 	}

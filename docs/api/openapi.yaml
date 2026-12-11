@@ -335,7 +335,7 @@ paths:
           application/json:
             schema:
               oneOf:
-                - { type: object, required: [method, measurements], properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } } } }
+                - { type: object, required: [method, measurements], properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } }, input_height_cm: { type: number, minimum: 100, maximum: 230, description: "R130: sent by current apps (required in their form), optional here so older builds keep working. A manual session with a height also builds the 3D body (GET /me/body)." }, input_weight_kg: { type: number, minimum: 25, maximum: 300, description: "Optional (R130): stored on the session." } } }
                 - { type: object, required: [input_height_cm], properties: { method: { const: capture }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300, description: "Optional (R38): sent to the measuring service as weight_kg. Without it the result is marked weight_missing." } } }
       responses:
         "201": { description: "Manual: the complete session. Capture: the session (awaiting_upload) with `upload` — POST the photos to /api/v1/uploads with it", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
@@ -665,8 +665,8 @@ paths:
   /api/v1/designer/clients/{id}/sessions:
     post:
       tags: [designer, vault]
-      summary: "Measure a client: {method: manual, measurements} stores tape values at once; {input_height_cm, input_weight_kg?} starts the two-photo capture on the client's behalf and answers an upload ticket (R38). Save, retake, correct and delete use /sessions/{id}"
-      description: "Same checks as POST /me/sessions (consent, photo-processing switch, the client's template, quotas); Idempotency-Key is per client. input_weight_kg is optional, 25 to 300; a result without it is less accurate."
+      summary: "Measure a client: {method: manual, measurements, input_height_cm?, input_weight_kg?} stores tape values at once; {input_height_cm, input_weight_kg?} starts the two-photo capture on the client's behalf and answers an upload ticket (R38). Save, retake, correct and delete use /sessions/{id}"
+      description: "Same checks as POST /me/sessions (consent, photo-processing switch, the client's template, quotas); Idempotency-Key is per client. input_weight_kg is optional, 25 to 300; a result without it is less accurate. A manual session may carry input_height_cm (100 to 230) and input_weight_kg the same way."
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300 } } } } } }
       responses:
@@ -3145,7 +3145,7 @@ components:
         qc: { type: object, description: "failed_qc only", properties: { code: { type: string }, pose: { enum: [front, side] }, message: { type: string }, guidance: { type: string } } }
         poses: { type: object, description: "capture only: front/side -> accepted | failed | uploaded", additionalProperties: { enum: [accepted, failed, uploaded] } }
         error_code: { type: string, description: "failed only, e.g. pipeline_busy" }
-        input_height_cm: { type: [number, "null"], description: "nullable; null for method: manual (data-model §2)" }
+        input_height_cm: { type: [number, "null"], description: "nullable; a manual session carries one when the client sent it (R130), otherwise null" }
         input_weight_kg: { type: [number, "null"], description: "the optional weight typed beside the height; null without one" }
         weight_missing: { type: boolean, description: "true for a scan measured without a weight: its girths are less accurate. The result's meta.weight_missing wins; always false for manual" }
         measurements:

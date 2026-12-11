@@ -728,7 +728,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 
 	// The customer measures manually, follows, and sees the post in the feed.
-	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}, {Name: "waist", ValueCM: 74}}, "")
+	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}, {Name: "waist", ValueCM: 74}}, nil, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

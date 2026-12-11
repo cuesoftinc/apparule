@@ -159,8 +159,8 @@ func (h *Handlers) Sessions(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
-// CreateSession is POST /me/sessions: tape values (method manual) are
-// stored at once; a capture (input_height_cm) is created awaiting its
+// CreateSession is POST /me/sessions: tape values (method manual, with an
+// optional height and weight) are stored at once; a capture (input_height_cm) is created awaiting its
 // photos, which go to api/uploads with the returned ticket (§6.1).
 func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
@@ -179,7 +179,7 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 	}
 	key := r.Header.Get("Idempotency-Key")
 	if in.Method == "manual" || (in.InputHeightCM == nil && len(in.Measurements) > 0) {
-		s, err := h.S.CreateManualSession(r.Context(), principal(r), in.Measurements, key)
+		s, err := h.S.CreateManualSession(r.Context(), principal(r), in.Measurements, in.InputHeightCM, in.InputWeightKG, key)
 		h.respond(w, r, http.StatusCreated, s, err)
 		return
 	}
