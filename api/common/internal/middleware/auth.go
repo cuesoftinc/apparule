@@ -78,11 +78,12 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 				deny(w, http.StatusServiceUnavailable, "session_unavailable", "Sessions are temporarily unavailable")
 				return
 			}
+			ctx := WithPrincipal(r.Context(), p)
 			if p.Suspended {
 				deny(w, http.StatusForbidden, "account_disabled", "This account has been disabled")
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }
