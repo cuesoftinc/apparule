@@ -1,6 +1,5 @@
 import { appLogger } from "./logger";
 import { corsOptions } from "./cors";
-import { versionInfo } from "./version";
 
 describe("appLogger", () => {
   const saved = { ...process.env };
