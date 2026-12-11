@@ -18,6 +18,8 @@ import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/capture_outline_paths.dart'
+    show CaptureBody;
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/countdown_ring.dart';
@@ -55,6 +57,8 @@ import 'package:apparule/src/features/measurements/presentation/measurements_vie
 import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/weight_accuracy_note.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_page.dart';
+import 'package:apparule/src/features/profile/data/body_choice_provider.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -446,18 +450,33 @@ class _CameraStep extends StatelessWidget {
     final preview = Stack(
       children: <Widget>[
         Positioned.fill(
-          child: CaptureOverlay(
-            card: true,
-            pose: state.pose,
-            guide: counting
-                ? CaptureGuide.countdown
-                : state.cameraReady
-                ? CaptureGuide.ready
-                : CaptureGuide.searching,
-            countdown: state.countdown ?? CountdownCount.three,
-            child: state.cameraReady
-                ? camera.buildPreview(pose: state.pose)
-                : null,
+          // The guide traces the body the person chose; the sample camera
+          // serves that body's photo, so the two always match.
+          child: Consumer(
+            builder: (context, ref, _) {
+              final choice =
+                  ref.watch(bodyChoiceProvider).value ?? BodyChoice.neutral;
+              final fake = camera;
+              if (fake is CameraServiceFake) fake.body = choice;
+              return CaptureOverlay(
+                card: true,
+                pose: state.pose,
+                body: switch (choice) {
+                  BodyChoice.women => CaptureBody.women,
+                  BodyChoice.men => CaptureBody.men,
+                  BodyChoice.neutral => CaptureBody.neutral,
+                },
+                guide: counting
+                    ? CaptureGuide.countdown
+                    : state.cameraReady
+                    ? CaptureGuide.ready
+                    : CaptureGuide.searching,
+                countdown: state.countdown ?? CountdownCount.three,
+                child: state.cameraReady
+                    ? camera.buildPreview(pose: state.pose)
+                    : null,
+              );
+            },
           ),
         ),
         if (dev != null)
