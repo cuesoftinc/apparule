@@ -14,9 +14,7 @@
 //   T1 has no entries: colours come from AppColors or AppFixedColors.
 const Map<String, int> uiStandardBaseline = <String, int>{
   'core/ui/app_divider.dart|T2-spacing-literal': 1,
-  'core/ui/app_screen.dart|T2-spacing-literal': 1,
   'core/ui/camera_chrome.dart|T2-spacing-literal': 2,
-  'core/ui/header_page.dart|T2-spacing-literal': 1,
   'core/ui/photo_viewer.dart|T2-spacing-literal': 1,
   'core/ui/post_card.dart|T2-spacing-literal': 2,
   'core/ui/sheet.dart|T2-spacing-literal': 2,
