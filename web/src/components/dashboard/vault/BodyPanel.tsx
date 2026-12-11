@@ -77,13 +77,63 @@ export interface BodyPanelProps {
   portrait?: boolean;
 }
 
-// From 900 the preview card spans its column with the figures under it; at
-// 744 to 899, where the columns stack, the card keeps its drawing's width
-// and the figures stand beside it, so no narrow card floats in a wide row.
-export const PREVIEW_ROW =
-  "hidden flex-col gap-4 md:flex md:max-[899px]:grid md:max-[899px]:grid-cols-[353px_minmax(0,1fr)] md:max-[899px]:items-start md:max-[899px]:gap-x-8";
-export const FIGURES =
-  "grid grid-cols-3 gap-2 md:max-[899px]:mt-6 md:max-[899px]:grid-cols-1 md:max-[899px]:gap-5";
+// The preview card spans its column at every width from 744; the Height,
+// Shoulder and Trouser Length stats are one row of three (BodyStats), under
+// the Measure tab's body and inside the vault's card.
+export const PREVIEW_ROW = "hidden flex-col gap-4 md:flex";
+export const STATS_GRID = "grid grid-cols-3 gap-2";
+
+/** Anatomical rows of the figure: Bust and Hips where they sit, Waist halfway, so the three read evenly spaced. */
+const CALLOUT_TOPS = [54, 125, 196] as const;
+
+function BodyStats({
+  built,
+  system,
+  onEditHeight,
+  className,
+}: {
+  built: BodyFigures | null;
+  system: UnitSystem;
+  onEditHeight: () => void;
+  className?: string;
+}) {
+  const t = useT();
+  const values = built?.valuesCm ?? {};
+  return (
+    <div data-testid="body-stats" className={clsx(STATS_GRID, className)}>
+      <Pressable
+        type="button"
+        onClick={onEditHeight}
+        data-testid="height-stat"
+        aria-label={t("Height {value}, edit", {
+          value: built?.heightCm
+            ? formatHeight(built.heightCm, system)
+            : t("not set"),
+        })}
+        className="-mx-1 cursor-pointer rounded-card px-1 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+      >
+        <span className="block text-caption text-text-2">{t("Height")}</span>
+        <span className="block text-body-lg font-bold text-text">
+          {built?.heightCm ? formatHeight(built.heightCm, system) : "—"}
+        </span>
+      </Pressable>
+      <div>
+        <span className="block text-caption text-text-2">{t("Shoulder")}</span>
+        <span className="block text-body-lg font-bold text-text">
+          {valueText(values.shoulder, system)}
+        </span>
+      </div>
+      <div>
+        <span className="block text-caption text-text-2">
+          {t("Trouser length")}
+        </span>
+        <span className="block text-body-lg font-bold text-text">
+          {valueText(values.trouser_length, system)}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 export function BodyPanel({
   accountName,
@@ -110,6 +160,10 @@ export function BodyPanel({
     picture.state.kind !== "off" &&
     picture.state.kind !== "no_person";
   const photoShown = tabbed && tab === "first";
+  // A message in place of the picture is a compact card; the picture's own box keeps its height.
+  const pictureBox = ["idle", "rendering", "ready"].includes(
+    picture.state.kind,
+  );
   const tabs = (
     <div data-slot="tabs">
       <Tabs labels={["Photo", "3D"]} active={tab} onChange={setTab} />
@@ -134,10 +188,10 @@ export function BodyPanel({
     {
       label: bustName === "bust" ? tNow("Bust") : tNow("Chest"),
       cm: values[bustName],
-      top: 54,
+      top: CALLOUT_TOPS[0],
     },
-    { label: N_("Waist"), cm: values.waist, top: 151 },
-    { label: N_("Hips"), cm: values.hip, top: 195 },
+    { label: N_("Waist"), cm: values.waist, top: CALLOUT_TOPS[1] },
+    { label: N_("Hips"), cm: values.hip, top: CALLOUT_TOPS[2] },
   ];
 
   return (
@@ -196,7 +250,7 @@ export function BodyPanel({
               >
                 {photoShown
                   ? photo(
-                      "h-[min(62svh,480px)] w-full",
+                      pictureBox ? "h-[min(62svh,480px)] w-full" : "w-full",
                       "bg-bg-elev object-contain",
                       "min-h-[84px]",
                     )
@@ -220,7 +274,7 @@ export function BodyPanel({
             {tabbed ? <div className="mt-8">{tabs}</div> : null}
             <div
               className={clsx(
-                "relative grid grid-cols-[200px_minmax(0,1fr)] gap-3",
+                "relative grid grid-cols-[200px_minmax(0,152px)] justify-center gap-3",
                 tabbed ? "mt-4" : "mt-8",
               )}
             >
@@ -282,45 +336,23 @@ export function BodyPanel({
                 ))}
               </div>
             )}
+            <BodyStats
+              built={built}
+              system={system}
+              onEditHeight={onEditHeight}
+              className="mt-4 border-t border-border px-1 pt-4"
+            />
           </div>
         )}
 
-        <div className={FIGURES}>
-          <Pressable
-            type="button"
-            onClick={onEditHeight}
-            data-testid="height-stat"
-            aria-label={t("Height {value}, edit", {
-              value: built?.heightCm
-                ? formatHeight(built.heightCm, system)
-                : t("not set"),
-            })}
-            className="-mx-1 cursor-pointer rounded-card px-1 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
-          >
-            <span className="block text-caption text-text-2">
-              {t("Height")}
-            </span>
-            <span className="block text-body-lg font-bold text-text">
-              {built?.heightCm ? formatHeight(built.heightCm, system) : "—"}
-            </span>
-          </Pressable>
-          <div>
-            <span className="block text-caption text-text-2">
-              {t("Shoulder")}
-            </span>
-            <span className="block text-body-lg font-bold text-text">
-              {valueText(values.shoulder, system)}
-            </span>
-          </div>
-          <div>
-            <span className="block text-caption text-text-2">
-              {t("Trouser length")}
-            </span>
-            <span className="block text-body-lg font-bold text-text">
-              {valueText(values.trouser_length, system)}
-            </span>
-          </div>
-        </div>
+        {previewSlot ? (
+          <BodyStats
+            built={built}
+            system={system}
+            onEditHeight={onEditHeight}
+            className="pt-1"
+          />
+        ) : null}
       </div>
     </section>
   );

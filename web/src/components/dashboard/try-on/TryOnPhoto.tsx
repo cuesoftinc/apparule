@@ -171,7 +171,7 @@ export function TryOnPhoto({
     box = (
       <TryOnNoticeCard
         {...notice}
-        boxClassName="size-full"
+        boxClassName="size-full py-8"
         testId="try-on-photo-notice"
       />
     );
@@ -182,7 +182,9 @@ export function TryOnPhoto({
       <div data-testid="try-on-photo-box" className={boxClassName}>
         {box}
       </div>
-      <div className={`${footClassName} flex flex-col gap-2`}>
+      <div
+        className={`${making || state.kind === "ready" ? footClassName : ""} flex flex-col gap-2 empty:hidden`}
+      >
         {making ? (
           <p className="text-body text-text-2">
             {tNow("Making your picture, about 20 seconds")}

@@ -3,7 +3,7 @@
 // lines, Retake) and the preview, the Measurements column with its banner,
 // switches, rows on the loaded 47 px pitch with their rules and the Save
 // block; the page and phone headers draw above it, as when loaded.
-import { FIGURES, PREVIEW_ROW } from "./BodyPanel";
+import { PREVIEW_ROW, STATS_GRID } from "./BodyPanel";
 import { useT } from "@/i18n/I18nProvider";
 
 const BLOCK = "rounded-card bg-border/50";
@@ -35,15 +35,15 @@ export function VaultSkeleton() {
         </div>
         <div data-preview-row="" className={PREVIEW_ROW}>
           <div className="mt-6 w-full rounded-3xl border border-border p-3.5">
-            <div
-              className={`mt-8 aspect-[200/327] w-[200px] rounded-2xl ${BLOCK}`}
-            />
+            <div className="mt-8 grid grid-cols-[200px_minmax(0,152px)] justify-center gap-3">
+              <div className={`aspect-[200/327] rounded-2xl ${BLOCK}`} />
+            </div>
             <div className="h-[52px]" />
-          </div>
-          <div className={FIGURES}>
-            <div className={`h-10 ${BLOCK}`} />
-            <div className={`h-10 ${BLOCK}`} />
-            <div className={`h-10 ${BLOCK}`} />
+            <div className={`${STATS_GRID} mt-4 border-t border-border pt-4`}>
+              <div className={`h-10 ${BLOCK}`} />
+              <div className={`h-10 ${BLOCK}`} />
+              <div className={`h-10 ${BLOCK}`} />
+            </div>
           </div>
         </div>
       </div>

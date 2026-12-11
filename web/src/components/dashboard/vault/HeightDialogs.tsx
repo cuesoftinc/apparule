@@ -28,6 +28,8 @@ interface HeightFormProps {
   withWeight?: boolean;
   /** A designer taking a client's height: the weight line says "their". */
   forClient?: boolean;
+  /** The form's vertical padding. */
+  padClassName?: string;
 }
 
 function HeightForm({
@@ -39,6 +41,7 @@ function HeightForm({
   intro,
   withWeight = false,
   forClient = false,
+  padClassName = "pb-2 pt-2",
 }: HeightFormProps) {
   const [text, setText] = useState<HeightText>(() =>
     heightTextFromCm(initialCm),
@@ -61,7 +64,7 @@ function HeightForm({
 
   return (
     <form
-      className="flex flex-col gap-4 px-page pb-2 pt-2"
+      className={`flex flex-col gap-4 px-page ${padClassName}`}
       onSubmit={(e) => {
         e.preventDefault();
         if (cm === null || weightInvalid) {
@@ -180,6 +183,7 @@ export function EditHeightDialog({
         initialCm={initialCm}
         actionLabel={t("Save Height")}
         onSubmit={(cm) => onSave(cm)}
+        padClassName="py-4"
       />
     </VaultDialog>
   );
