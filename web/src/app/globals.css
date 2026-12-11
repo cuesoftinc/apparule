@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../design/language.generated.css";
 @import "../design/tokens.css";
 @import "../design/landing-tokens.css";
 

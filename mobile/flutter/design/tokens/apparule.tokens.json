@@ -89,7 +89,12 @@
     "24": 24,
     "28": 28,
     "32": 32,
-    "40": 40
+    "40": 40,
+    "48": 48,
+    "56": 56,
+    "64": 64,
+    "80": 80,
+    "96": 96
   },
   "radius": {
     "xs": 4,
@@ -105,7 +110,64 @@
     "fast": 120,
     "base": 200,
     "entrance": 250,
-    "slow": 300
+    "slow": 300,
+    "tap": 90,
+    "bar": 240,
+    "sheet": 320
+  },
+  "layout": {
+    "page-margin": 20,
+    "section-gap": 32,
+    "block-gap": 20,
+    "item-gap": 12,
+    "card-padding": 20,
+    "row-height": 60,
+    "control-height": 48,
+    "control-height-sm": 40,
+    "touch-target": 48,
+    "bar-margin": 16,
+    "bar-bottom": 12,
+    "bar-height": 64,
+    "bar-item-width": 64,
+    "bar-inset": 8,
+    "composer-height": 52,
+    "composer-max-lines": 5,
+    "top-bar-height": 56,
+    "feed-max-width": 640
+  },
+  "glass": {
+    "blur": 24,
+    "blur-media": 30,
+    "saturation": 1.8,
+    "rim-width": 1,
+    "float-lift": 8
+  },
+  "elevation": {
+    "float-y": 8,
+    "float-blur": 28,
+    "float-spread": -6,
+    "float-alpha": 0.18,
+    "rest-y": 2,
+    "rest-blur": 8,
+    "rest-alpha": 0.08
+  },
+  "easing": {
+    "standard": [0.2, 0, 0, 1],
+    "decelerate": [0, 0, 0, 1],
+    "exit": [0.4, 0, 1, 1],
+    "emphasized": [0.05, 0.7, 0.1, 1]
+  },
+  "icon": {
+    "sm": 20,
+    "md": 24,
+    "lg": 28,
+    "xl": 32
+  },
+  "scroll": {
+    "hide-distance": 56,
+    "reveal-distance": 24,
+    "shrink-distance": 72,
+    "velocity-min": 120
   },
   "z": {
     "base": 0,
