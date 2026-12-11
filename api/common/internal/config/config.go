@@ -792,7 +792,8 @@ func playbackFromEnv() Playback {
 }
 
 // shippingCarriers reads each named carrier's own settings: SHIPPING_<NAME>_API_KEY,
-// _API_SECRET, _ACCOUNT_NUMBER, _BASE_URL, _WEBHOOK_SECRET and _ORIGINS (country codes, comma separated).
+// _API_SECRET, _ACCOUNT_NUMBER, _BASE_URL, _WEBHOOK_SECRET and _ORIGINS (country codes, comma separated),
+// each also read without the SHIPPING_ prefix (EASYPOST_API_KEY, EASYPOST_WEBHOOK_SECRET) when the prefixed name is unset.
 func shippingCarriers(list string) map[string]ShippingCarrier {
 	out := map[string]ShippingCarrier{}
 	for _, name := range strings.Split(strings.ToLower(list), ",") {
@@ -800,7 +801,10 @@ func shippingCarriers(list string) map[string]ShippingCarrier {
 			continue
 		}
 		get := func(suffix string) string {
-			return strings.TrimSpace(os.Getenv("SHIPPING_" + strings.ToUpper(name) + "_" + suffix))
+			if v := strings.TrimSpace(os.Getenv("SHIPPING_" + strings.ToUpper(name) + "_" + suffix)); v != "" {
+				return v
+			}
+			return strings.TrimSpace(os.Getenv(strings.ToUpper(name) + "_" + suffix))
 		}
 		c := ShippingCarrier{APIKey: get("API_KEY"), APISecret: get("API_SECRET"), AccountNumber: get("ACCOUNT_NUMBER"), BaseURL: get("BASE_URL"), WebhookSecret: get("WEBHOOK_SECRET")}
 		for _, o := range strings.Split(get("ORIGINS"), ",") {
