@@ -128,11 +128,13 @@ export function useEventActions(apply: (event: EventItem) => void) {
 
   const follow = useCallback(
     async (before: EventItem, on: boolean) => {
+      if (!before.host) return;
+      const { username } = before.host;
       apply({ ...before, host_followed: on });
       try {
         await (on
-          ? followRepo.follow(before.host.username)
-          : followRepo.unfollow(before.host.username));
+          ? followRepo.follow(username)
+          : followRepo.unfollow(username));
       } catch {
         apply(before);
       }

@@ -343,13 +343,17 @@ export function InviteNotice({ event }: { event: EventItem }) {
             ? t("You're invited to show at this event")
             : t("You're in the line-up")}
         </p>
-        <p className="text-caption text-text-2">
-          {invite.state === "pending"
-            ? t("{displayName} invited you.", {
-                displayName: event.host.display_name,
-              })
-            : t("Your looks can link to this event.")}
-        </p>
+        {invite.state === "accepted" ? (
+          <p className="text-caption text-text-2">
+            {t("Your looks can link to this event.")}
+          </p>
+        ) : event.host ? (
+          <p className="text-caption text-text-2">
+            {t("{displayName} invited you.", {
+              displayName: event.host.display_name,
+            })}
+          </p>
+        ) : null}
       </div>
       {invite.state === "pending" ? (
         <PillLink href="/dashboard/events/invites" tone="accent">

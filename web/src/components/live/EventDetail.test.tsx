@@ -13,6 +13,7 @@ import type { Load } from "@/controllers/use-load";
 import type { EventItem } from "@/models/entities/live";
 import { ToastProvider } from "@/components/dashboard/toast-context";
 import { EventDetail } from "./EventDetail";
+import { eventRowLine } from "./live-format";
 import { event, kola } from "./fixtures";
 
 const push = vi.fn();
@@ -209,22 +210,32 @@ describe("EventDetail", () => {
     );
     await userEvent.click(
       await screen.findByRole("button", {
-        name: `Block ${e.host.display_name}`,
+        name: `Block ${kola.display_name}`,
       }),
     );
     await userEvent.click(
       within(
-        screen.getByRole("dialog", { name: `Block ${e.host.display_name}?` }),
-      ).getByRole("button", { name: `Block ${e.host.display_name}` }),
+        screen.getByRole("dialog", { name: `Block ${kola.display_name}?` }),
+      ).getByRole("button", { name: `Block ${kola.display_name}` }),
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/events"));
-    expect(block).toHaveBeenCalledWith(e.host.username, {
+    expect(block).toHaveBeenCalledWith(kola.username, {
       kind: "event",
       id: e.id,
     });
     expect(
-      await screen.findByText(`You blocked @${e.host.username}`),
+      await screen.findByText(`You blocked @${kola.username}`),
     ).toBeInTheDocument();
+  });
+
+  it("a staff event with no host draws without a host line, host row or crash", () => {
+    setup(ready(event({ host: undefined })));
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Ankara Night Market" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Hosted by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Host ·/)).not.toBeInTheDocument();
+    expect(eventRowLine(event({ host: undefined }))).not.toContain("undefined");
   });
 
   it("the back link on the cover leaves for the list", () => {

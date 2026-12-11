@@ -263,11 +263,15 @@ function EventBody({
           open
           onOpenChange={setReporting}
           subject={{ kind: "event", id: event.id }}
-          blockTarget={{
-            username: event.host.username,
-            name: event.host.display_name,
-            avatarUrl: event.host.avatar_url,
-          }}
+          blockTarget={
+            event.host
+              ? {
+                  username: event.host.username,
+                  name: event.host.display_name,
+                  avatarUrl: event.host.avatar_url,
+                }
+              : null
+          }
           // A blocked host's event reads as unavailable, so the page leaves.
           onBlocked={() => router.push(EVENTS_HOME)}
         />
@@ -283,9 +287,11 @@ function EventBody({
             <h2 className="font-display text-title-lg font-bold leading-8 text-text">
               {event.title}
             </h2>
-            <p className="text-body-lg text-text-2">
-              {t("Hosted by")} {event.host.display_name}
-            </p>
+            {event.host ? (
+              <p className="text-body-lg text-text-2">
+                {t("Hosted by")} {event.host.display_name}
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="mt-4 flex flex-col gap-3">
@@ -328,9 +334,13 @@ function EventBody({
           <Banner
             tone="error"
             title={t("This event was cancelled")}
-            body={t("{host} cancelled it. Everyone who said Going was told.", {
-              host: event.host.display_name,
-            })}
+            body={
+              event.host
+                ? t("{host} cancelled it. Everyone who said Going was told.", {
+                    host: event.host.display_name,
+                  })
+                : t("Everyone who said Going is told it was cancelled.")
+            }
           />
         ) : null}
         <h2 className="mt-8 text-body font-semibold text-text">{t("About")}</h2>
@@ -362,39 +372,47 @@ function EventBody({
             </ButtonLink>
           ) : null}
         </div>
-        <div className="mt-4 flex items-center gap-3">
-          <Avatar
-            size={44}
-            name={event.host.display_name}
-            src={event.host.avatar_url}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-body font-bold text-text">
-              {event.host.display_name}
-            </p>
-            <p className="text-caption text-text-2">
-              {t("Host ·")} {city}
-            </p>
+        {event.host || event.is_host ? (
+          <div className="mt-4 flex items-center gap-3">
+            {event.host ? (
+              <>
+                <Avatar
+                  size={44}
+                  name={event.host.display_name}
+                  src={event.host.avatar_url}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-body font-bold text-text">
+                    {event.host.display_name}
+                  </p>
+                  <p className="text-caption text-text-2">
+                    {t("Host ·")} {city}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <span className="flex-1" />
+            )}
+            {event.is_host ? (
+              <ButtonLink
+                kind="secondary"
+                size="sm"
+                href={`${EVENTS_HOME}/${event.id}/attendees`}
+              >
+                {t("Guest List")}
+              </ButtonLink>
+            ) : (
+              <Button
+                kind="secondary"
+                size="sm"
+                aria-pressed={event.host_followed}
+                onClick={() => onFollow(event, !event.host_followed)}
+              >
+                {event.host_followed ? t("Following") : t("Follow")}
+              </Button>
+            )}
           </div>
-          {event.is_host ? (
-            <ButtonLink
-              kind="secondary"
-              size="sm"
-              href={`${EVENTS_HOME}/${event.id}/attendees`}
-            >
-              {t("Guest List")}
-            </ButtonLink>
-          ) : (
-            <Button
-              kind={event.host_followed ? "secondary" : "secondary"}
-              size="sm"
-              aria-pressed={event.host_followed}
-              onClick={() => onFollow(event, !event.host_followed)}
-            >
-              {event.host_followed ? t("Following") : t("Follow")}
-            </Button>
-          )}
-        </div>
+        ) : null}
         <div
           data-testid="event-foot"
           className="mt-6 pb-28 md:sticky md:bottom-0 md:z-10 md:mt-auto md:bg-bg md:pb-6 md:pt-6 min-[880px]:pb-0"
