@@ -254,7 +254,7 @@ void main() {
               onPressed: () => taps++,
             ),
           );
-          expect(tester.getSize(find.byType(LookTagChip)).height, 44);
+          expect(tester.getSize(find.byType(LookTagChip)).height, 48);
         });
 
         testWidgets('ViewerRow shows the heart and Replied tag', (

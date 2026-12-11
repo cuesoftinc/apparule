@@ -450,38 +450,38 @@ void main() {
     }
 
     testWidgets(
-      'iOS: 52 px md-radius button, full-width picture, 224 px copy',
+      'iOS: 48 px md-radius button, full-width picture, 224 px copy',
       (tester) async {
         await pump(tester);
         final next = find.widgetWithText(Button, 'Next');
         final size = tester.getSize(next);
-        expect(size.height, 44);
-        expect(size.width, _iosPhone.width - 32);
+        expect(size.height, 48);
+        expect(size.width, _iosPhone.width - 40);
         expect(
           _buttonDecoration(tester).borderRadius,
           BorderRadius.circular(12),
         );
-        // 34 px under the button, 8 above, 16 of dots with 8 above them.
+        // 34 px under the button, 16 above, 16 of dots with 12 above them.
         expect(tester.getRect(next).bottom, _iosPhone.height - 34);
         final pageView = tester.getRect(find.byType(PageView));
-        expect(pageView.top, 44);
+        expect(pageView.top, 56);
         expect(
           pageView.bottom,
-          tester.getRect(find.byType(AppPageDots)).top - 8,
+          tester.getRect(find.byType(AppPageDots)).top - 12,
         );
         _expectCopyBelowPicture(tester);
         final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
-        expect(skip.height, 44);
+        expect(skip.height, 48);
         expect(skip.right, _iosPhone.width - 12);
       },
     );
 
-    testWidgets('Android: 44 px pill button, full-width picture, 224 px copy', (
+    testWidgets('Android: 48 px pill button, full-width picture, 224 px copy', (
       tester,
     ) async {
       await pump(tester, size: _androidPhone, platform: AppPlatform.android);
       final next = find.widgetWithText(Button, 'Next');
-      expect(tester.getSize(next).height, 44);
+      expect(tester.getSize(next).height, 48);
       expect(
         _buttonDecoration(tester).borderRadius,
         BorderRadius.circular(100),
@@ -489,7 +489,7 @@ void main() {
       expect(tester.getRect(next).bottom, _androidPhone.height - 34);
       _expectCopyBelowPicture(tester);
       final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
-      expect(skip.height, 44);
+      expect(skip.height, 48);
       expect(skip.right, _androidPhone.width - 12);
     });
 

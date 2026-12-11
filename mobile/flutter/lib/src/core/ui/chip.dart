@@ -67,7 +67,7 @@ class AppChip extends StatelessWidget {
             Container(
               height: AppLayoutTokens.controlHeightSm - AppSpaceTokens.s4,
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
+                horizontal: AppSpaceTokens.s12,
               ),
               decoration: BoxDecoration(
                 color: fill,

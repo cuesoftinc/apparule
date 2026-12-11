@@ -21,7 +21,7 @@ void main() {
   }
 
   group('Button variants', () {
-    testWidgets('both platforms are 44 px, iOS 12 px corners, Android pill', (
+    testWidgets('both platforms are 48 px, iOS 12 px corners, Android pill', (
       tester,
     ) async {
       await pumpComponent(
@@ -32,7 +32,7 @@ void main() {
           platform: AppPlatform.ios,
         ),
       );
-      expect(tester.getSize(find.byType(Button)).height, 44);
+      expect(tester.getSize(find.byType(Button)).height, 48);
       await pumpComponent(
         tester,
         const Button(
@@ -41,7 +41,7 @@ void main() {
           platform: AppPlatform.android,
         ),
       );
-      expect(tester.getSize(find.byType(Button)).height, 44);
+      expect(tester.getSize(find.byType(Button)).height, 48);
     });
 
     testWidgets('the theme platform picks the drawing when none is given', (
@@ -52,10 +52,10 @@ void main() {
         const Button(label: 'Continue', onPressed: _noop),
         platform: TargetPlatform.iOS,
       );
-      expect(tester.getSize(find.byType(Button)).height, 44);
+      expect(tester.getSize(find.byType(Button)).height, 48);
     });
 
-    testWidgets('sm is 36 px on both platforms', (tester) async {
+    testWidgets('sm is 40 px on both platforms', (tester) async {
       await pumpComponent(
         tester,
         const Button(
@@ -65,7 +65,7 @@ void main() {
           platform: AppPlatform.ios,
         ),
       );
-      expect(tester.getSize(find.byType(Button)).height, 36);
+      expect(tester.getSize(find.byType(Button)).height, 40);
     });
 
     testWidgets('expand fills the parent width', (tester) async {

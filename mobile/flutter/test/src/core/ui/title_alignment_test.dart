@@ -62,10 +62,10 @@ void main() {
         final header = tester.getRect(find.byType(AppHeader));
 
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
-        // Header 44 (iOS) or 52 (Android) tall; the 22 px title is centred in
-        // the 44 / 48 px row.
-        expect(header.height, f.ios ? 44 : 52);
-        expect(title.center.dy, closeTo(f.ios ? 22 : 26, _tol));
+        // Header 56 (iOS) or 60 (Android) tall; the title is centred in the
+        // 56 px row.
+        expect(header.height, f.ios ? 56 : 60);
+        expect(title.center.dy, closeTo(f.ios ? 28 : 30, _tol));
         // Back control 44 px, 20 px (iOS) or 12 px (Android) from the edge.
         expect(back.left, closeTo(f.ios ? 20 : 12, _tol));
         // The action control ends at the trailing slot edge (20 or 12 from
@@ -121,10 +121,10 @@ void main() {
         final leadBox = tester.getRect(find.byType(AppPageLead));
         expect(find.text('Your Body'), findsNothing);
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
-        expect(leadBox.top, closeTo(f.ios ? 44 : 52, _tol));
-        expect(leadBox.height, lessThan(40));
-        expect(lead.left, closeTo(16, _tol));
-        expect(lead.top, closeTo((f.ios ? 44 : 52) + 4, _tol));
+        expect(leadBox.top, closeTo(f.ios ? 56 : 60, _tol));
+        expect(leadBox.height, lessThan(52));
+        expect(lead.left, closeTo(20, _tol));
+        expect(lead.top, closeTo((f.ios ? 56 : 60) + 8, _tol));
       });
 
       testWidgets('page lead is as tall as its lines, no taller', (
@@ -137,7 +137,7 @@ void main() {
           platform: f.target,
           alignment: Alignment.topCenter,
         );
-        expect(tester.getSize(find.byType(AppPageLead)).height, lessThan(40));
+        expect(tester.getSize(find.byType(AppPageLead)).height, lessThan(52));
       });
 
       testWidgets('header page: title centred, the floating action bar keeps '
@@ -164,7 +164,7 @@ void main() {
         final title = tester.getRect(find.text('Settings'));
         final button = tester.getRect(find.byType(Button));
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
-        expect(title.center.dy, closeTo(f.ios ? 22 : 26, _tol));
+        expect(title.center.dy, closeTo(f.ios ? 28 : 30, _tol));
         expect(button.bottom, closeTo(f.size.height - 24, _tol));
         expect(button.left, closeTo(24, _tol));
         expect(button.height, 48);
@@ -228,22 +228,22 @@ void main() {
         final button = tester.getRect(find.byType(Button));
 
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
-        expect(title.center.dy, closeTo(f.ios ? 22 : 26, _tol));
-        // Lead: header bottom + 4 px, 16 px from the left.
-        expect(lead.left, closeTo(16, _tol));
-        expect(lead.top, closeTo((f.ios ? 44 : 52) + 4, _tol));
-        expect(subtitle.left, closeTo(16, _tol));
-        // Field block: 8 px under the lead, 16 px from the left.
-        expect(field.left, closeTo(16, _tol));
+        expect(title.center.dy, closeTo(f.ios ? 28 : 30, _tol));
+        // Lead: header bottom + 8 px, 20 px from the left.
+        expect(lead.left, closeTo(20, _tol));
+        expect(lead.top, closeTo((f.ios ? 56 : 60) + 8, _tol));
+        expect(subtitle.left, closeTo(20, _tol));
+        // Field block: 12 px under the lead, 20 px from the left.
+        expect(field.left, closeTo(20, _tol));
         expect(
           field.top,
-          closeTo(tester.getRect(find.byType(AppPageLead)).bottom + 8, _tol),
+          closeTo(tester.getRect(find.byType(AppPageLead)).bottom + 12, _tol),
         );
-        // Send Code: 16 px sides, 34 px above the bottom edge.
-        expect(button.left, closeTo(16, _tol));
-        expect(button.width, closeTo(f.size.width - 32, _tol));
+        // Send Code: 20 px sides, 34 px above the bottom edge.
+        expect(button.left, closeTo(20, _tol));
+        expect(button.width, closeTo(f.size.width - 40, _tol));
         expect(button.bottom, closeTo(f.size.height - 34, _tol));
-        expect(button.height, 44);
+        expect(button.height, 48);
       });
 
       testWidgets('profile and reels headers centre their title between '
@@ -298,7 +298,7 @@ void main() {
         final back = tester.getRect(find.bySemanticsLabel('Back'));
         expect(tester.getSize(find.byType(AppHeader)).height, 56);
         expect(back.left, closeTo(4, _tol));
-        expect(name.left, closeTo(4 + 44 + 4, _tol));
+        expect(name.left, closeTo(4 + 48 + 4, _tol));
       });
     });
   }

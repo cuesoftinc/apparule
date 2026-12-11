@@ -18,7 +18,7 @@ void main() {
   );
 
   group('AppIconButton variants', () {
-    testWidgets('sizes are 32, 40 and 44 with 16, 20 and 22 glyphs', (
+    testWidgets('sizes are 40, 44 and 48 with 20, 22 and 24 glyphs', (
       tester,
     ) async {
       for (final size in AppIconButtonSize.values) {
@@ -42,7 +42,7 @@ void main() {
       }
       expect(
         AppIconButtonSize.values.map((s) => (s.box, s.glyph)),
-        <(double, double)>[(32, 16), (40, 20), (44, 22)],
+        <(double, double)>[(40, 20), (44, 22), (48, 24)],
       );
     });
 

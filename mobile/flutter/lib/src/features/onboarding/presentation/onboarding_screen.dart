@@ -155,13 +155,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
+              padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
               child: AppPageDots(page: _index + 1, count: _pages.length),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
                 AppLayoutTokens.pageMargin,
-                AppLayoutTokens.blockGap,
+                AppSpaceTokens.s16,
                 AppLayoutTokens.pageMargin,
                 bottom < _actionsBottom ? _actionsBottom : bottom,
               ),
@@ -222,10 +222,10 @@ class _PageBody extends StatefulWidget {
 
   /// The Figma Copy block is 224 px tall; it grows only when large text
   /// needs more room.
-  static const double _minCopy = 256;
+  static const double _minCopy = 232;
 
-  /// Padding inside the Copy block: 28 above, 16 below.
-  static const double _copyPadding = 44;
+  /// Padding inside the Copy block: 24 above, 12 below.
+  static const double _copyPadding = 36;
 
   /// The smallest picture; below it the page scrolls so the copy is never
   /// cut off or covered by the controls.
@@ -340,9 +340,9 @@ class _PageBodyState extends State<_PageBody> {
                   ),
                   padding: const EdgeInsets.fromLTRB(
                     AppLayoutTokens.pageMargin,
-                    AppSpaceTokens.s28,
+                    AppSpaceTokens.s24,
                     AppLayoutTokens.pageMargin,
-                    AppSpaceTokens.s16,
+                    AppSpaceTokens.s12,
                   ),
                   child: Column(
                     key: _copyKey,
