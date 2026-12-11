@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,14 @@ type terminalCalls struct {
 	mu    sync.Mutex
 	paths []string
 	body  map[string]map[string]any
+	// drafts counts the draft shipments made; the nth is "SH-n".
+	drafts int
+	// pickups lists every pickup request sent, in order.
+	pickups []map[string]any
+	// gonePickups is how many pickup requests are answered 404 before one succeeds.
+	gonePickups int
+	// parcels and packages list every parcel and packaging request sent.
+	parcels, packages []map[string]any
 }
 
 func newTerminal(t *testing.T, rates string, calls *terminalCalls) *Terminal {
@@ -43,19 +52,29 @@ func newTerminal(t *testing.T, rates string, calls *terminalCalls) *Terminal {
 		case r.URL.Path == "/addresses":
 			_, _ = w.Write([]byte(`{"status":true,"data":{"id":"addr-` + in["country"].(string) + `","address_id":"AD-1"}}`))
 		case r.URL.Path == "/packaging":
+			calls.packages = append(calls.packages, in)
 			_, _ = w.Write([]byte(`{"status":true,"data":{"id":"pack-1","packaging_id":"PA-1"}}`))
 		case r.URL.Path == "/parcels":
+			calls.parcels = append(calls.parcels, in)
 			_, _ = w.Write([]byte(`{"status":true,"data":{"id":"parcel-1","parcel_id":"PC-1"}}`))
 		case r.URL.Path == "/shipments" && r.Method == http.MethodPost:
-			_, _ = w.Write([]byte(`{"status":true,"data":{"id":"SH-1","shipment_id":"SH-1","status":"draft"}}`))
+			calls.drafts++
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"status":true,"data":{"id":"SH-%d","shipment_id":"SH-%d","status":"draft"}}`, calls.drafts, calls.drafts)))
 		case r.URL.Path == "/rates/shipment":
-			if r.URL.Query().Get("shipment_id") != "SH-1" || r.URL.Query().Get("currency") != "USD" {
+			if !strings.HasPrefix(r.URL.Query().Get("shipment_id"), "SH-") || r.URL.Query().Get("currency") != "USD" {
 				t.Errorf("rates query: %s", r.URL.RawQuery)
 			}
 			_, _ = w.Write([]byte(rates))
 		case r.URL.Path == "/shipments/pickup":
-			_, _ = w.Write([]byte(`{"status":true,"data":{"shipment_id":"SH-1","status":"confirmed","extras":{"tracking_number":"TRK123","tracking_url":"https://t/x"}}}`))
-		case r.URL.Path == "/shipments/SH-1":
+			calls.pickups = append(calls.pickups, in)
+			if calls.gonePickups > 0 {
+				calls.gonePickups--
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"status":false,"message":"Shipment not found"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"status":true,"data":{"shipment_id":"` + in["shipment_id"].(string) + `","status":"confirmed","extras":{"tracking_number":"TRK123","tracking_url":"https://t/x"}}}`))
+		case strings.HasPrefix(r.URL.Path, "/shipments/SH-"):
 			_, _ = w.Write([]byte(`{"status":true,"data":{"shipment_id":"SH-1","status":"in-transit","extras":{"tracking_number":"TRK123","shipping_label_url":"https://files/label.pdf"},
 				"events":[{"id":"e1","status":"confirmed","description":"Booked","created_at":"2026-12-09T08:00:00Z"},{"id":"e2","status":"in-transit","description":"Picked up","location":"Lagos","created_at":"2026-12-09T12:00:00Z"}]}}`))
 		default:
@@ -70,7 +89,7 @@ func newTerminal(t *testing.T, rates string, calls *terminalCalls) *Terminal {
 }
 
 const terminalRates = `{"status":true,"data":[
- {"id":"rt-1","rate_id":"RT-1","amount":120.5,"currency":"USD","carrier_name":"DHL Express","carrier_rate_description":"Express","includes_insurance":false,"insurance_coverage":2000,"insurance_fee":15.25},
+ {"id":"rt-1","rate_id":"RT-1","amount":120.5,"currency":"USD","carrier_name":"DHL Express","carrier_rate_description":"Express","delivery_time":"2 - 4 days","includes_insurance":false,"insurance_coverage":2000,"insurance_fee":15.25},
  {"id":"rt-2","rate_id":"RT-2","amount":80,"currency":"USD","carrier_name":"Aramex","carrier_rate_description":"Priority"},
  {"id":"rt-3","rate_id":"RT-3","amount":95,"currency":"USD","carrier_name":"UPS","carrier_rate_description":"Saver","includes_insurance":true,"insurance_coverage":100,"insurance_fee":0},
  {"id":"rt-4","rate_id":"RT-4","amount":70,"currency":"EUR","carrier_name":"FedEx","carrier_rate_description":"Intl","insurance_fee":5}
@@ -105,7 +124,7 @@ func TestTerminalQuoteBuildsTheShipmentAndKeepsOnlyRatesThatInsureTheDeclaredVal
 		t.Fatalf("%d rates: %+v", len(rates), rates)
 	}
 	r := rates[0]
-	if r.ID != "terminal:SH-1:rt-1" || r.Carrier != "dhl express" || r.AmountCents != 12_050 || r.InsuranceCents != 1_525 || r.InsuredCents != 500_00 || r.Total() != 13_575 {
+	if r.ID != "terminal:SH-1:rt-1:"+fingerprint(terminalRequest().Parcel, terminalRequest().Customs) || r.EtaMinDays != 2 || r.EtaMaxDays != 4 || r.Carrier != "dhl express" || r.AmountCents != 12_050 || r.InsuranceCents != 1_525 || r.InsuredCents != 500_00 || r.Total() != 13_575 {
 		t.Fatalf("rate %+v", r)
 	}
 }
@@ -132,7 +151,7 @@ func TestTerminalBuyLabelBooksTheQuotedRateWithInsuranceAndReadsTheLabel(t *test
 	if book["rate_id"] != "rt-1" || book["shipment_id"] != "SH-1" || book["purchase_insurance"] != true || book["duty_payer"] != "receiver" {
 		t.Errorf("booking: %v", book)
 	}
-	if label.TrackingNumber != "TRK123" || label.CarrierRef != "SH-1" || label.LabelURL != "https://files/label.pdf" || label.CostCents != 13_575 {
+	if label.TrackingNumber != "TRK123" || label.CarrierRef != "SH-1" || label.LabelURL != "https://files/label.pdf" || label.CostCents != 13_575 || label.TrackingURL != "https://t/x" || label.Carrier != "terminal" {
 		t.Fatalf("label %+v", label)
 	}
 	if _, err := tm.BuyLabel(context.Background(), LabelRequest{Rate: Rate{ID: "dhl:P"}}); !errors.Is(err, ErrUnavailable) {
@@ -194,5 +213,84 @@ func TestOpenPicksTheLiveAdaptersAndTheyAdmitTheyAreUnverified(t *testing.T) {
 	c, _ := Open(Config{Carrier: "fake"})
 	if u, ok := c.(Unverified); !ok || u.Unverified() {
 		t.Error("the fake needs no warning")
+	}
+}
+
+func TestTerminalReadsTheDaysOutOfItsDeliveryTime(t *testing.T) {
+	for in, want := range map[string][2]int{
+		"2 - 4 days": {2, 4}, "3 days": {3, 3}, "1-2 business days": {1, 2}, "48 hours": {2, 2}, "6 hrs": {1, 1}, "1 week": {7, 7}, "1 - 2 weeks": {7, 14},
+		"4 - 2 days": {2, 4}, "": {0, 0}, "next day": {0, 0},
+	} {
+		if lo, hi := parseEta(in); lo != want[0] || hi != want[1] {
+			t.Errorf("%q: %d-%d, want %d-%d", in, lo, hi, want[0], want[1])
+		}
+	}
+}
+
+func terminalLabelRequest(tm *Terminal, parcel Parcel, expiresIn time.Duration) LabelRequest {
+	q := terminalRequest()
+	rates, _ := tm.Quote(context.Background(), q)
+	rate := rates[0]
+	rate.ExpiresAt = tm.Now().Add(expiresIn)
+	return LabelRequest{Reference: "o1", Rate: rate, From: q.From, To: q.To, Parcel: parcel, Customs: q.Customs, International: true}
+}
+
+func TestTerminalQuotesAgainWhenTheDraftHasExpiredAndBuysTheSameServiceNoDearer(t *testing.T) {
+	calls := &terminalCalls{}
+	tm := newTerminal(t, terminalRates, calls)
+	l := terminalLabelRequest(tm, terminalRequest().Parcel, -time.Minute) // the label is bought long after the 15 minutes
+	label, err := tm.BuyLabel(context.Background(), l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls.drafts != 2 || len(calls.pickups) != 1 || calls.pickups[0]["shipment_id"] != "SH-2" || calls.pickups[0]["rate_id"] != "rt-1" {
+		t.Fatalf("the label must be bought from the fresh draft: %d drafts, pickups %v", calls.drafts, calls.pickups)
+	}
+	if label.CarrierRef != "SH-2" || label.Carrier != "dhl express" {
+		t.Fatalf("label %+v", label)
+	}
+}
+
+func TestTerminalQuotesAgainForTheParcelTheDesignerEditedAndSendsIt(t *testing.T) {
+	calls := &terminalCalls{}
+	tm := newTerminal(t, terminalRates, calls)
+	heavier := terminalRequest().Parcel
+	heavier.WeightG, heavier.LengthCM = 2400, 55
+	l := terminalLabelRequest(tm, terminalRequest().Parcel, time.Hour) // still within its draft life, but for another parcel
+	l.Parcel = heavier
+	if _, err := tm.BuyLabel(context.Background(), l); err != nil {
+		t.Fatal(err)
+	}
+	if calls.drafts != 2 || calls.pickups[0]["shipment_id"] != "SH-2" {
+		t.Fatalf("a parcel edited after the quote was bought as quoted: %d drafts, %v", calls.drafts, calls.pickups)
+	}
+	pack := calls.packages[len(calls.packages)-1]
+	item := calls.parcels[len(calls.parcels)-1]["items"].([]any)[0].(map[string]any)
+	if pack["length"] != float64(55) || item["weight"] != 2.4 {
+		t.Fatalf("the edited parcel did not reach Terminal: packaging %v item %v", pack, item)
+	}
+}
+
+func TestTerminalBuysAgainWhenTheDraftIsGoneAndNeverBuysADearerRate(t *testing.T) {
+	calls := &terminalCalls{gonePickups: 1}
+	tm := newTerminal(t, terminalRates, calls)
+	l := terminalLabelRequest(tm, terminalRequest().Parcel, time.Hour)
+	if _, err := tm.BuyLabel(context.Background(), l); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls.pickups) != 2 || calls.pickups[1]["shipment_id"] != "SH-2" {
+		t.Fatalf("a 404 on the stale draft must re-quote once: %v", calls.pickups)
+	}
+	// What was paid is less than the fresh rate: the label is refused, not bought dearer.
+	l.Rate.AmountCents -= 1_000
+	l.Rate.ExpiresAt = tm.Now().Add(-time.Minute)
+	if _, err := tm.BuyLabel(context.Background(), l); !errors.Is(err, ErrRateGone) {
+		t.Fatalf("a dearer fresh rate: %v", err)
+	}
+}
+
+func TestTerminalSignsItsWebhooksInItsOwnHeader(t *testing.T) {
+	if NewTerminal(Config{}, nil).SignatureHeader() != "X-Terminal-Signature" {
+		t.Fatal("header")
 	}
 }
