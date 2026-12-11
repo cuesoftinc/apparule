@@ -122,22 +122,25 @@ function RowBody({
   const NoticeIcon = NOTICE_ICON[notification.kind];
   return (
     <>
-      {/* the dot sits in the row's left inset, so the avatar lines up
-          with the section heads and the page title (Figma 958:24881) */}
-      {unread ? (
+      {notification.actor || NoticeIcon ? (
+        <span className="relative shrink-0">
+          <Avatar
+            size={44}
+            name={notification.actor?.username ?? "Apparule"}
+            src={notification.actor?.avatar_url ?? null}
+          />
+          {unread ? (
+            <span
+              data-testid="unread-dot"
+              className="absolute -end-0.5 -top-0.5 size-3 rounded-pill border-2 border-bg bg-accent-gradient"
+            />
+          ) : null}
+        </span>
+      ) : unread ? (
         <span
           data-testid="unread-dot"
-          className="absolute start-1 top-1/2 size-2 -translate-y-1/2 rounded-pill bg-accent-gradient"
+          className="size-2 shrink-0 rounded-pill bg-accent-gradient"
         />
-      ) : null}
-      {notification.actor ? (
-        <Avatar
-          size={44}
-          name={notification.actor.username}
-          src={notification.actor.avatar_url}
-        />
-      ) : NoticeIcon ? (
-        <Avatar size={44} name="Apparule" src={null} />
       ) : null}
       <span className="min-w-0 flex-1">
         {/* Figma master (92:1208): the actor name is semibold, the action

@@ -42,7 +42,7 @@ const SPLIT = "(min-width: 880px)";
 
 function SectionHead({ children }: { children: string }) {
   return (
-    <h2 className="px-page pb-1 pt-4 text-body font-semibold text-text first:pt-0">
+    <h2 className="px-page pb-1 pt-4 text-body font-semibold text-text first:pt-4 md:first:pt-0">
       {children}
     </h2>
   );
