@@ -1,21 +1,24 @@
-import 'dart:async';
-
+import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
+import 'package:apparule/src/features/auth/domain/auth_exception.dart';
+import 'package:apparule/src/features/auth/domain/sign_in_identifier.dart';
 import 'package:apparule/src/features/auth/presentation/auth_error_copy.dart';
 import 'package:apparule/src/features/auth/presentation/auth_hero.dart';
-import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
+import 'package:apparule/src/features/auth/presentation/email_sign_in_view_model.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/gestures.dart';
@@ -25,9 +28,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// The Welcome screen (Figma `Welcome`, iOS 68:586 and Android 567:22985,
 /// Light and Dark): the full-width hero photo with its media pill, the mark,
-/// the promise, then Apple, Google and Email and the legal line. Apple is the
+/// the promise, then Apple and Google, "or", one field for an email or a phone
+/// number with one Continue button (R115) and the legal line. Apple is the
 /// system sheet on iPhone and iPad and a browser tab elsewhere, Google is the
-/// browser tab; Email pushes the emailed-code request (X-1: never a password).
+/// browser tab; Continue reads the kind of what was typed, sends the emailed
+/// or texted code and pushes the code step (X-1: never a password).
 /// On a medium or expanded window it fills the screen (C84,
 /// [AdaptiveMediaPage]): the hero across the top with the promise beside the
 /// buttons in portrait, the hero down the left with the promise and the
@@ -47,11 +52,42 @@ enum _Active { google, apple }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
   _Active? _active;
+  final TextEditingController _identifier = TextEditingController();
+  IdentifierProblem? _problem;
+
+  @override
+  void dispose() {
+    _identifier.dispose();
+    super.dispose();
+  }
 
   Future<void> _run(_Active which, Future<void> Function() action) async {
     setState(() => _active = which);
     await action();
     if (mounted) setState(() => _active = null);
+  }
+
+  /// Reads what was typed, and sends the emailed or texted code for it.
+  Future<void> _continue({required bool phoneEnabled}) async {
+    final resolved = resolveIdentifier(
+      _identifier.text,
+      region: ref.read(deviceRegionProvider),
+      phoneEnabled: phoneEnabled,
+    );
+    if (!resolved.ok) {
+      setState(() => _problem = resolved.problem);
+      return;
+    }
+    setState(() => _problem = null);
+    final sent = await ref
+        .read(emailSignInViewModelProvider.notifier)
+        .requestCode(resolved.value!, phone: resolved.isPhone);
+    if (sent && mounted) await const EmailCodeRoute().push<void>(context);
+  }
+
+  void _onChanged(String _) {
+    ref.read(emailSignInViewModelProvider.notifier).clearError();
+    if (_problem != null) setState(() => _problem = null);
   }
 
   @override
@@ -64,9 +100,24 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final state = ref.watch(signInViewModelProvider);
     final notice = state.hasError ? authErrorCopy(l10n, state.error) : null;
     final viewModel = ref.read(signInViewModelProvider.notifier);
+    final codeState = ref.watch(emailSignInViewModelProvider);
+    final codeError = codeState.hasError ? codeState.error : null;
+    final refusedAddress =
+        codeError is AuthException &&
+        codeError.code == AuthErrorCode.invalidEmail;
+    final codeNotice = codeError != null && !refusedAddress
+        ? authErrorCopy(l10n, codeError)
+        : null;
     // Until the server answers, no method is offered: a button that may
     // lead to an error is never drawn.
     final providers = ref.watch(authProvidersProvider).value;
+    final phoneEnabled = providers?.phone ?? false;
+    final fieldError = switch (_problem) {
+      IdentifierProblem.enter => l10n.signInErrorIdentifier,
+      IdentifierProblem.email => l10n.signInErrorEmailFormat,
+      IdentifierProblem.phone => l10n.signInErrorPhoneFormat,
+      null => refusedAddress ? l10n.signInErrorEmailFormat : null,
+    };
 
     final apple = ProviderAuthButton(
       label: l10n.signInContinueWithApple,
@@ -82,26 +133,26 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       loading: state.isLoading && _active == _Active.google,
       onPressed: () => _run(_Active.google, viewModel.continueWithGoogle),
     );
-    final email = Button(
-      label: l10n.signInContinueWithEmail,
-      kind: ButtonKind.secondary,
-      expand: true,
-      platform: platform,
-      onPressed: () => const EmailRequestRoute().push<void>(context),
+    final identifierField = AppTextField(
+      label: phoneEnabled ? l10n.signInIdentifierLabel : l10n.signInEmailLabel,
+      controller: _identifier,
+      errorText: fieldError,
+      keyboardType: TextInputType.emailAddress,
+      textInputAction: TextInputAction.go,
+      autofillHints: const <String>[
+        AutofillHints.email,
+        AutofillHints.telephoneNumber,
+      ],
+      onChanged: _onChanged,
+      onSubmitted: (_) => _continue(phoneEnabled: phoneEnabled),
     );
-
-    final phone = Button(
-      label: l10n.signInContinueWithPhone,
-      kind: ButtonKind.secondary,
+    final continueButton = Button(
+      label: l10n.signInContinue,
       expand: true,
       platform: platform,
-      onPressed: () => unawaited(
-        Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => const EmailRequestScreen(phone: true),
-          ),
-        ),
-      ),
+      loading: codeState.isLoading,
+      loadingLabel: l10n.emailRequestSending,
+      onPressed: () => _continue(phoneEnabled: phoneEnabled),
     );
 
     final promise = Column(
@@ -127,8 +178,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         if (providers != null) ...<Widget>[
           if (providers.apple) apple,
           if (providers.google) google,
-          if (providers.email) email,
-          if (providers.phone) phone,
+          if (providers.email || providers.phone) ...<Widget>[
+            if (providers.apple || providers.google) const _OrDivider(),
+            identifierField,
+            continueButton,
+          ],
           if (!providers.any)
             Text(
               l10n.signInUnavailable,
@@ -136,11 +190,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               style: typography.caption.copyWith(color: colors.textSecondary),
             ),
         ],
-        if (notice != null)
+        if (notice ?? codeNotice case final shown?)
           Semantics(
             liveRegion: true,
             child: Text(
-              notice,
+              shown,
               textAlign: TextAlign.center,
               style: typography.caption.copyWith(color: colors.stateDanger),
             ),
@@ -222,6 +276,30 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The "or" between the provider buttons and the one field: a hairline, the
+/// word, a hairline.
+class _OrDivider extends StatelessWidget {
+  const _OrDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        const Expanded(child: AppDivider()),
+        Text(
+          context.l10n.signInOr,
+          style: theme.extension<AppTypography>()!.caption.copyWith(
+            color: theme.extension<AppColors>()!.textSecondary,
+          ),
+        ),
+        const Expanded(child: AppDivider()),
+      ],
     );
   }
 }

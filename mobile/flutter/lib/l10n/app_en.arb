@@ -37,9 +37,25 @@
   "@signInContinueWithApple": {
     "description": "Welcome screen: Apple provider button, on iOS and Android."
   },
-  "signInContinueWithEmail": "Continue with Email",
-  "@signInContinueWithEmail": {
-    "description": "Welcome screen: opens the emailed-code request."
+  "signInIdentifierLabel": "Email or phone number",
+  "@signInIdentifierLabel": {
+    "description": "Welcome screen: the one sign-in field, which takes an email or a phone number."
+  },
+  "signInContinue": "Continue",
+  "@signInContinue": {
+    "description": "Welcome screen: the one Continue button; it sends the emailed or texted code for what was typed."
+  },
+  "signInErrorIdentifier": "Enter an email or a phone number.",
+  "@signInErrorIdentifier": {
+    "description": "Welcome screen: nothing typed, or something that is neither an email nor a phone number."
+  },
+  "signInEmailLabel": "Email address",
+  "@signInEmailLabel": {
+    "description": "Welcome screen: the sign-in field label where texted codes are off, so the field takes an email only."
+  },
+  "signInOr": "or",
+  "@signInOr": {
+    "description": "Welcome screen: the divider between the provider buttons and the email or phone field."
   },
   "signInUnavailable": "Sign-in is not available right now.",
   "@signInUnavailable": {
@@ -73,13 +89,6 @@
   "@signInLegalPrivacy": {
     "description": "Legal footer link text → https://privacy.cuesoft.io/apparule/."
   },
-  "emailRequestEyebrow": "Step 1 of 2",
-  "emailRequestHeading": "What’s Your Email?",
-  "emailRequestSubtitle": "We will send you a 6-digit code. No password needed.",
-  "emailRequestLabel": "Email Address",
-  "emailRequestHint": "you@example.com",
-  "emailRequestHelper": "We will email you a 6-digit code.",
-  "emailRequestSend": "Send Code",
   "emailCodeEyebrow": "Step 2 of 2",
   "emailCodeHeading": "Enter Your Code",
   "emailCodeSubtitle": "We sent a 6-digit code to {email}.",
@@ -2317,13 +2326,7 @@
     }
   },
   "emailRequestSending": "Sending…",
-  "signInContinueWithPhone": "Continue with Phone",
-  "phoneRequestHeading": "What’s Your Number?",
-  "phoneRequestSubtitle": "We will text you a 6-digit code. No password needed.",
-  "phoneRequestLabel": "Phone Number",
-  "phoneRequestHint": "+234 801 234 5678",
-  "phoneRequestHelper": "Start with your country code, like +234.",
-  "signInErrorPhoneFormat": "Enter your number with its country code, like +2348012345678.",
+  "signInErrorPhoneFormat": "Enter your number with its country code, starting with +.",
   "phoneCodeSubtitle": "We texted a 6-digit code to {phone}.",
   "@phoneCodeSubtitle": {
     "placeholders": {

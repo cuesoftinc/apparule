@@ -13,7 +13,6 @@ import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
 import 'package:apparule/src/features/ads/presentation/campaign_review_screen.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
-import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -283,17 +282,8 @@ class SignInRoute extends GoRouteData with $SignInRoute {
       const SignInScreen();
 }
 
-/// C1 step 1 — the emailed-code address, pushed from the Welcome screen.
-@TypedGoRoute<EmailRequestRoute>(path: '/signin/email')
-class EmailRequestRoute extends GoRouteData with $EmailRequestRoute {
-  const EmailRequestRoute();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const EmailRequestScreen();
-}
-
-/// C1 step 2 — the six-digit code, pushed from the address step.
+/// C1 step 2 — the six-digit code, pushed from the Welcome screen once the
+/// code is sent.
 @TypedGoRoute<EmailCodeRoute>(path: '/signin/code')
 class EmailCodeRoute extends GoRouteData with $EmailCodeRoute {
   const EmailCodeRoute();

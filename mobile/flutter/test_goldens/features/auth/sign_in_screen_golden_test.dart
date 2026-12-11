@@ -6,8 +6,8 @@ import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
 
 /// Welcome (Figma iOS 68:586 and Android 69:632): wordmark, hero photo with
-/// the Fit Read-out, promise, Apple, Google and Email in each platform's
-/// order, and the legal links; both themes.
+/// the Fit Read-out, promise, Apple and Google, "or", the one Email or phone
+/// number field with its Continue button, and the legal links; both themes.
 void main() {
   themedGoldenTest(
     'SignInScreen',

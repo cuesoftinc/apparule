@@ -68,7 +68,6 @@ final List<WholeScreenPage> wholeScreenPages = <WholeScreenPage>[
       before: _onboardingPage(page),
     ),
   const WholeScreenPage('sign-in', '/signin', signedIn: false),
-  const WholeScreenPage('email request', '/signin/email', signedIn: false),
   WholeScreenPage(
     'email code',
     '/signin/code',

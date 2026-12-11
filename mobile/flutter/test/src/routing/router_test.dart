@@ -8,7 +8,7 @@ import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
-import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
+import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
@@ -193,15 +193,16 @@ void main() {
       expect(find.byType(PostDetailScreen), findsNothing);
     });
 
-    testWidgets('the email steps stay reachable while signed out', (
+    testWidgets('the code step stays in the sign-in flow while signed out', (
       tester,
     ) async {
       await pumpBootedApp(tester);
 
-      routerOf(tester).go(const EmailRequestRoute().location);
+      await tester.enterText(find.byType(TextField), 'grace@example.com');
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(EmailRequestScreen), findsOneWidget);
+      expect(find.byType(EmailCodeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
 

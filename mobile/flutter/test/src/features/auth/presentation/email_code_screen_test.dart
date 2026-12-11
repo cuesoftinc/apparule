@@ -7,7 +7,6 @@ import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
-import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,10 +47,8 @@ Future<void> _bootToCodeStep(
           false,
     },
   );
-  await tester.tap(find.text('Continue with Email'));
-  await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), 'grace@example.com');
-  await tester.tap(find.text('Send Code'));
+  await tester.tap(find.text('Continue'));
   await tester.pumpAndSettle();
 }
 
@@ -210,7 +207,7 @@ void main() {
     expect(find.byType(EmailCodeScreen), findsNothing);
   });
 
-  testWidgets('Back returns to the address step', (tester) async {
+  testWidgets('Back returns to the Welcome screen', (tester) async {
     await _bootToCodeStep(tester);
 
     final semantics = tester.ensureSemantics();
@@ -218,7 +215,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(EmailRequestScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.byType(EmailCodeScreen), findsNothing);
     semantics.dispose();
   });

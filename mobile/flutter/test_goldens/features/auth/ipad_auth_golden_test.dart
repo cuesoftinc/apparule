@@ -5,7 +5,6 @@ import 'package:apparule/src/features/auth/data/email_sign_in_draft.dart';
 import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
-import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -62,11 +61,6 @@ void main() {
     'SignInScreen iPad',
     'ipad_sign_in_screen',
     const SignInScreen(platform: AppPlatform.ios),
-  );
-  _ipadGolden(
-    'EmailRequestScreen iPad',
-    'ipad_email_request_screen',
-    const EmailRequestScreen(platform: AppPlatform.ios),
   );
   _ipadGolden(
     'EmailCodeScreen iPad',
