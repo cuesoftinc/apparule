@@ -168,6 +168,7 @@
     "hide-distance": 56,
     "reveal-distance": 24,
     "shrink-distance": 72,
+    "shrink-scale": 0.8,
     "velocity-min": 120
   },
   "z": {

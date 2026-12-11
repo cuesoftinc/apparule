@@ -85,6 +85,7 @@
   --ap-scroll-hide-distance: 56px;
   --ap-scroll-reveal-distance: 24px;
   --ap-scroll-shrink-distance: 72px;
+  --ap-scroll-shrink-scale: 0.8;
   --ap-scroll-velocity-min: 120;
   --ap-type-display-size: 36px;
   --ap-type-display-line: 42px;
