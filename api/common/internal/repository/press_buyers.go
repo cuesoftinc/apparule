@@ -41,9 +41,10 @@ func HasRole(ctx context.Context, tx pgx.Tx, accountID, role string) (bool, erro
 // AccountPerson reads the public face of an account.
 func AccountPerson(ctx context.Context, tx pgx.Tx, accountID string) (*model.PersonRef, error) {
 	var p model.PersonRef
-	err := tx.QueryRow(ctx, `SELECT a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false)
+	err := tx.QueryRow(ctx, `SELECT a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false),
+			app_press_verified(a.id), app_buyer_verified(a.id)
 		FROM account a LEFT JOIN designer_profile d ON d.account_id = a.id WHERE a.id = $1`, accountID).
-		Scan(&p.ID, &p.Username, &p.DisplayName, &p.AvatarURL, &p.IsDesigner, &p.Verified)
+		Scan(&p.ID, &p.Username, &p.DisplayName, &p.AvatarURL, &p.IsDesigner, &p.Verified, &p.PressVerified, &p.BuyerVerified)
 	return &p, translate(err)
 }
 
@@ -94,9 +95,9 @@ func DecideVerification(ctx context.Context, tx pgx.Tx, table, accountID, status
 
 // VerificationQueue lists profiles of both kinds in a state, oldest request first.
 func VerificationQueue(ctx context.Context, tx pgx.Tx, kind, state string, offset, limit int) ([]model.VerificationItem, error) {
-	rows, err := tx.Query(ctx, `SELECT kind, name, account_id, `+verifyCols+` FROM (
-			SELECT 'press' AS kind, outlet AS name, account_id, `+verifyCols+` FROM press_profile
-			UNION ALL SELECT 'buyer', store_name, account_id, `+verifyCols+` FROM buyer_profile) q
+	rows, err := tx.Query(ctx, `SELECT kind, name, url, role, city, country, about, account_id, `+verifyCols+` FROM (
+			SELECT 'press' AS kind, outlet AS name, outlet_url AS url, job_title AS role, '' AS city, country, bio AS about, account_id, `+verifyCols+` FROM press_profile
+			UNION ALL SELECT 'buyer', store_name, website, store_type, city, country, about, account_id, `+verifyCols+` FROM buyer_profile) q
 		WHERE ($1 = '' OR kind = $1) AND status = $2 ORDER BY requested_at NULLS LAST, account_id OFFSET $3 LIMIT $4`, kind, state, offset, limit)
 	if err != nil {
 		return nil, err
@@ -107,7 +108,8 @@ func VerificationQueue(ctx context.Context, tx pgx.Tx, kind, state string, offse
 	}
 	list, err := collect(rows, func(r pgx.Row) (*raw, error) {
 		var it raw
-		v, err := scanVerification(r, &it.Kind, &it.Name, &it.account)
+		d := &it.Detail
+		v, err := scanVerification(r, &it.Kind, &it.Name, &d.URL, &d.Role, &d.City, &d.Country, &d.About, &it.account)
 		it.Verification = v
 		return &it, err
 	})
@@ -365,9 +367,10 @@ func kitConflict(designer bool) string {
 	return "event_id"
 }
 
-func KitImages(ctx context.Context, tx pgx.Tx, kitID string) ([]model.PressKitImage, error) {
-	rows, err := tx.Query(ctx, `SELECT i.id, i.caption, m.object_key FROM press_kit_image i JOIN media m ON m.id = i.media_id WHERE i.kit_id = $1
-		ORDER BY i.created_at, i.id`, kitID)
+// KitImages lists the photos (kind photo) or the lookbook pages (kind lookbook) of a kit in the order they were added.
+func KitImages(ctx context.Context, tx pgx.Tx, kitID, kind string) ([]model.PressKitImage, error) {
+	rows, err := tx.Query(ctx, `SELECT i.id, i.caption, m.object_key FROM press_kit_image i JOIN media m ON m.id = i.media_id WHERE i.kit_id = $1 AND i.kind = $2
+		ORDER BY i.created_at, i.id`, kitID, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -377,15 +380,23 @@ func KitImages(ctx context.Context, tx pgx.Tx, kitID string) ([]model.PressKitIm
 	})
 }
 
-func CountKitImages(ctx context.Context, tx pgx.Tx, kitID string) (n int, err error) {
-	err = tx.QueryRow(ctx, `SELECT count(*) FROM press_kit_image WHERE kit_id = $1`, kitID).Scan(&n)
+func CountKitImages(ctx context.Context, tx pgx.Tx, kitID, kind string) (n int, err error) {
+	err = tx.QueryRow(ctx, `SELECT count(*) FROM press_kit_image WHERE kit_id = $1 AND kind = $2`, kitID, kind).Scan(&n)
 	return n, err
 }
 
-func InsertKitImage(ctx context.Context, tx pgx.Tx, kitID, mediaID, caption string) (string, error) {
+func InsertKitImage(ctx context.Context, tx pgx.Tx, kitID, mediaID, caption, kind string) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO press_kit_image (kit_id, media_id, caption) VALUES ($1, $2, $3) RETURNING id`, kitID, mediaID, caption).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO press_kit_image (kit_id, media_id, caption, kind) VALUES ($1, $2, $3, $4) RETURNING id`, kitID, mediaID, caption, kind).Scan(&id)
 	return id, translate(err)
+}
+
+// KitByID reads a kit by its id.
+func KitByID(ctx context.Context, tx pgx.Tx, id string) (*KitRow, error) {
+	var k KitRow
+	err := tx.QueryRow(ctx, `SELECT id, owner_id, bio, contact_name, contact_email, contact_phone, published, updated_at FROM press_kit WHERE id = $1`, id).
+		Scan(&k.ID, &k.OwnerID, &k.Bio, &k.Contact.Name, &k.Contact.Email, &k.Contact.Phone, &k.Published, &k.UpdatedAt)
+	return &k, translate(err)
 }
 
 // DeleteKitImage removes an image of the kit; true when there was one.
