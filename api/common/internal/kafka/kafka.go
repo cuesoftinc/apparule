@@ -233,6 +233,23 @@ type Handler func(ctx context.Context, data json.RawMessage) error
 // handler kept failing; the message is then committed (rule 10).
 type Failure func(ctx context.Context, data json.RawMessage, cause error) error
 
+// DeadMessage is a message the consumer gave up on.
+type DeadMessage struct {
+	Topic, Event, RequestID string
+	// Data is the resolved payload when the handler kept failing; Envelope is
+	// the raw message, kept when it could not be unwrapped or loaded.
+	Data     json.RawMessage
+	Envelope []byte
+	Cause    error
+	Attempts int
+}
+
+// DeadLetter stores a DeadMessage durably; an error means it is not stored yet.
+type DeadLetter func(ctx context.Context, m DeadMessage) error
+
+// SetDeadLetter sets where a message that can never be handled is kept.
+func (c *Consumer) SetDeadLetter(d DeadLetter) { c.dead = d }
+
 type requestIDKey struct{}
 
 // RequestID is the request_id of the message being handled, or "".
@@ -273,7 +290,10 @@ type Consumer struct {
 	blobs    Blobs
 	attempts int
 	backoff  time.Duration
-	running  atomic.Bool
+	// dead receives a message that can never be handled, so it is kept
+	// instead of dropped; nil only where nothing stores it.
+	dead    DeadLetter
+	running atomic.Bool
 	// drainSlot keeps two settles from fetching on one reader at once; a settle waits for it no longer than its budget.
 	drainSlot     chan struct{}
 	drainSlotOnce sync.Once
@@ -494,16 +514,16 @@ func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
 	}
 	if err != nil {
 		// Can never succeed; never log the payload (never-log list).
-		slog.Error("dropping invalid message", "topic", c.topic, "offset", offset, "error", err)
-		return true
+		slog.Error("dead-lettering invalid message", "topic", c.topic, "offset", offset, "error", err)
+		return c.keep(ctx, DeadMessage{Topic: c.topic, Event: typeOf(raw), Envelope: raw, Cause: err, Attempts: 1})
 	}
 	ctx = WithRequestID(ctx, env.RequestID)
 	var data json.RawMessage
 	for attempt := 1; ; attempt++ {
 		data, err = c.load(ctx, env)
 		if errors.Is(err, ErrContract) {
-			slog.Error("dropping invalid message", "topic", c.topic, "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", err)
-			return true
+			slog.Error("dead-lettering invalid message", "topic", c.topic, "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", err)
+			return c.keep(ctx, DeadMessage{Topic: c.topic, Event: env.Type, RequestID: env.RequestID, Envelope: raw, Cause: err, Attempts: attempt})
 		}
 		if err == nil {
 			if err = c.handlers[env.Type](ctx, data); err == nil {
@@ -522,14 +542,45 @@ func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
 			return false
 		}
 	}
-	slog.Error("handler kept failing; recorded and skipped", "topic", c.topic, "event", env.Type, "offset", offset,
+	slog.Error("handler kept failing; dead-lettered and skipped", "topic", c.topic, "event", env.Type, "offset", offset,
 		"request_id", env.RequestID, "attempts", c.attempts, "error", err)
 	if fail := c.failures[env.Type]; fail != nil && data != nil {
 		if ferr := fail(ctx, data, err); ferr != nil {
 			slog.Error("recording the failure failed", "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", ferr)
 		}
 	}
-	return ctx.Err() == nil
+	return c.keep(ctx, DeadMessage{Topic: c.topic, Event: env.Type, RequestID: env.RequestID, Data: data, Cause: err, Attempts: c.attempts})
+}
+
+// keep stores a dead message and reports whether its offset may be committed.
+// A store that fails is retried until it works or ctx ends: committing first
+// would lose the message, and the database being away stops every handler too.
+func (c *Consumer) keep(ctx context.Context, m DeadMessage) bool {
+	if c.dead == nil {
+		return ctx.Err() == nil
+	}
+	for attempt := 1; ; attempt++ {
+		err := c.dead(ctx, m)
+		if err == nil {
+			return true
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+		slog.Error("keeping the dead message failed; retrying", "topic", m.Topic, "event", m.Event, "request_id", m.RequestID, "error", err)
+		if !sleep(ctx, min(time.Duration(attempt)*time.Second, 30*time.Second)) {
+			return false
+		}
+	}
+}
+
+// typeOf is the envelope type of a raw message, "" when unreadable.
+func typeOf(raw []byte) string {
+	var head struct {
+		Type string `json:"type"`
+	}
+	_ = json.Unmarshal(raw, &head)
+	return head.Type
 }
 
 func sleep(ctx context.Context, d time.Duration) bool {

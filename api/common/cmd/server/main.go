@@ -20,6 +20,7 @@ import (
 	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
 	"github.com/cuesoftinc/observability/go/ddlog"
 	"github.com/cuesoftinc/observability/go/obs"
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/app"
@@ -113,6 +114,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
+		c.SetDeadLetter(keepDeadMessage(a.DB))
 		running = append(running, c)
 	}
 
@@ -145,4 +147,20 @@ func run() error {
 	// Consumers return only when gctx ends: a failing message is retried,
 	// recorded and committed, never a reason to take the HTTP API down.
 	return g.Wait()
+}
+
+// keepDeadMessage stores a message a consumer gave up on, so it can be read
+// and replayed instead of lost.
+func keepDeadMessage(db *repository.DB) kafka.DeadLetter {
+	return func(ctx context.Context, m kafka.DeadMessage) error {
+		cause := ""
+		if m.Cause != nil {
+			cause = m.Cause.Error()
+		}
+		return db.AsSystem(ctx, func(tx pgx.Tx) error {
+			return repository.SaveDeadMessage(ctx, tx, repository.DeadMessage{
+				Topic: m.Topic, Event: m.Event, RequestID: m.RequestID, Data: m.Data, Envelope: m.Envelope, Cause: cause, Attempts: m.Attempts,
+			})
+		})
+	}
 }

@@ -59,7 +59,7 @@ type OutboxRow struct {
 // rows (SKIP LOCKED) and the statement holds no lock after it returns.
 func LeaseOutbox(ctx context.Context, tx pgx.Tx, limit int, lease time.Duration, owner string) ([]OutboxRow, error) {
 	rows, err := tx.Query(ctx, `UPDATE outbox SET lease_until = now() + make_interval(secs => $2), lease_owner = $3
-		WHERE id IN (SELECT id FROM outbox WHERE published_at IS NULL AND (lease_until IS NULL OR lease_until < now())
+		WHERE id IN (SELECT id FROM outbox WHERE published_at IS NULL AND dead_at IS NULL AND (lease_until IS NULL OR lease_until < now())
 			ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED)
 		RETURNING id, event, message_key, request_id, payload`, limit, lease.Seconds(), owner)
 	if err != nil {
@@ -78,6 +78,15 @@ func LeaseOutbox(ctx context.Context, tx pgx.Tx, limit int, lease time.Duration,
 func ReleaseOutbox(ctx context.Context, tx pgx.Tx, ids []int64, owner string) error {
 	_, err := tx.Exec(ctx, `UPDATE outbox SET lease_until = NULL, lease_owner = NULL
 		WHERE id = ANY($1) AND published_at IS NULL AND lease_owner = $2`, ids, owner)
+	return err
+}
+
+// ParkOutboxRow takes a row that can never be sent out of the queue and keeps
+// it with its cause, so it blocks nothing and is not lost. A row another pass
+// has leased since is left alone.
+func ParkOutboxRow(ctx context.Context, tx pgx.Tx, id int64, cause, owner string) error {
+	_, err := tx.Exec(ctx, `UPDATE outbox SET dead_at = now(), dead_cause = $3, lease_until = NULL, lease_owner = NULL
+		WHERE id = $1 AND published_at IS NULL AND lease_owner = $2`, id, owner, cause)
 	return err
 }
 
@@ -126,8 +135,11 @@ func MarkSettled(ctx context.Context, tx pgx.Tx, ids []int64) error {
 	return err
 }
 
+// PruneOutbox deletes rows published longer ago than olderThan and parked rows
+// older than 30 days.
 func PruneOutbox(ctx context.Context, tx pgx.Tx, olderThan time.Duration) (int64, error) {
-	tag, err := tx.Exec(ctx, `DELETE FROM outbox WHERE published_at < now() - make_interval(secs => $1)`, olderThan.Seconds())
+	tag, err := tx.Exec(ctx, `DELETE FROM outbox WHERE published_at < now() - make_interval(secs => $1)
+		OR dead_at < now() - interval '30 days'`, olderThan.Seconds())
 	return tag.RowsAffected(), err
 }
 
@@ -165,5 +177,31 @@ func SaveIdempotent(ctx context.Context, tx pgx.Tx, accountID, scope, key, hash 
 
 func PruneIdempotency(ctx context.Context, tx pgx.Tx, olderThan time.Duration) (int64, error) {
 	tag, err := tx.Exec(ctx, `DELETE FROM idempotency_key WHERE created_at < now() - make_interval(secs => $1)`, olderThan.Seconds())
+	return tag.RowsAffected(), err
+}
+
+// DeadMessage is a message a consumer gave up on. Data is the resolved payload
+// when it could be loaded; Envelope is the raw message, kept when it could not.
+type DeadMessage struct {
+	Topic, Event, RequestID string
+	Data                    json.RawMessage
+	Envelope                []byte
+	Cause                   string
+	Attempts                int
+}
+
+// SaveDeadMessage keeps a message its consumer gave up on.
+func SaveDeadMessage(ctx context.Context, tx pgx.Tx, m DeadMessage) error {
+	var data any
+	if len(m.Data) > 0 {
+		data = []byte(m.Data)
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO dead_message (topic, event, request_id, data, envelope, cause, attempts)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`, m.Topic, m.Event, m.RequestID, data, m.Envelope, m.Cause, m.Attempts)
+	return err
+}
+
+func PruneDeadMessages(ctx context.Context, tx pgx.Tx, olderThan time.Duration) (int64, error) {
+	tag, err := tx.Exec(ctx, `DELETE FROM dead_message WHERE created_at < now() - make_interval(secs => $1)`, olderThan.Seconds())
 	return tag.RowsAffected(), err
 }

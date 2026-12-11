@@ -234,3 +234,39 @@ func TestDrainWaitsForTheLoopWhileRunConsumes(t *testing.T) {
 		t.Fatalf("Drain fetched while Run owns the reader: handled %d", r.calls)
 	}
 }
+
+func TestAMessageThatKeepsFailingIsKeptNotDropped(t *testing.T) {
+	r := &recorder{}
+	c := testConsumer(t, r, 100)
+	var kept []DeadMessage
+	c.SetDeadLetter(func(_ context.Context, m DeadMessage) error { kept = append(kept, m); return nil })
+	if !c.process(context.Background(), 1, example(t, "capture.measured")) {
+		t.Fatal("a kept message is committed")
+	}
+	if len(kept) != 1 || kept[0].Event != EventCaptureMeasured || kept[0].Attempts != 3 || kept[0].Cause == nil || len(kept[0].Data) == 0 {
+		t.Fatalf("want one kept message with its payload, event and cause, got %+v", kept)
+	}
+}
+
+func TestAContractViolationIsKeptAsItsEnvelope(t *testing.T) {
+	r := &recorder{}
+	c := testConsumer(t, r, 0)
+	var kept []DeadMessage
+	c.SetDeadLetter(func(_ context.Context, m DeadMessage) error { kept = append(kept, m); return nil })
+	if !c.process(context.Background(), 1, withVersion(t, example(t, "capture.measured"), "2.0")) || r.calls != 0 {
+		t.Fatalf("an unsupported major is committed unhandled: %+v", r)
+	}
+	if len(kept) != 1 || kept[0].Event != EventCaptureMeasured || len(kept[0].Envelope) == 0 || kept[0].Data != nil {
+		t.Fatalf("want the envelope kept for inspection, got %+v", kept)
+	}
+}
+
+func TestADeadLetterThatCannotBeStoredIsNeverCommittedLost(t *testing.T) {
+	c := testConsumer(t, &recorder{}, 100)
+	c.SetDeadLetter(func(context.Context, DeadMessage) error { return errors.New("database away") })
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if c.process(ctx, 1, example(t, "capture.measured")) {
+		t.Fatal("a message not stored must stay uncommitted so it is redelivered")
+	}
+}

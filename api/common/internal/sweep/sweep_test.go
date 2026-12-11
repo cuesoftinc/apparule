@@ -310,3 +310,13 @@ func TestOrphanReferenceCheckFailureStopsTheOrphanPassAsFailure(t *testing.T) {
 		t.Fatalf("failures %d deleteCall %v, want 1 and none", failures, store.deleteCall)
 	}
 }
+
+func TestRetentionBudgetStopsNewPurgesOnlyWhenSet(t *testing.T) {
+	long := time.Now().Add(-time.Hour)
+	if (&Sweeper{}).overBudget(long) {
+		t.Fatal("no budget means a run is never cut")
+	}
+	if !(&Sweeper{Budget: time.Minute}).overBudget(long) || (&Sweeper{Budget: 2 * time.Hour}).overBudget(long) {
+		t.Fatal("a run past its budget starts no more purges, and one inside it carries on")
+	}
+}
