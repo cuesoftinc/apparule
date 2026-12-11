@@ -2,7 +2,6 @@
 import clsx from "clsx";
 import { HOW_PHONES } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
-import type { CSSProperties } from "react";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
 import { HowWalk } from "./HowWalk";
@@ -77,11 +76,6 @@ function HowSteps() {
             key={clip.alt}
             from="fan"
             plain={false}
-            style={
-              {
-                "--ln-fr": `${(index - (HOW_PHONES.length - 1) / 2) * 5}deg`,
-              } as CSSProperties
-            }
             className="w-[calc((100%-26px)/3)] min-w-0 min-[744px]:w-[calc((100%-64px)/3)] lg:w-auto lg:flex-1"
           >
             <LivePhone

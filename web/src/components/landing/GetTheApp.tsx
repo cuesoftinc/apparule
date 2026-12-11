@@ -1,5 +1,4 @@
 // ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
-import type { CSSProperties } from "react";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
 import { StoreBadges } from "./StoreBadge";
@@ -29,11 +28,6 @@ export function GetTheApp() {
               key={clip.alt}
               from="fan"
               plain={false}
-              style={
-                {
-                  "--ln-fr": `${(index - (GET_PHONES.length - 1) / 2) * 6}deg`,
-                } as CSSProperties
-              }
               className="min-w-0 flex-1"
             >
               <LivePhone
