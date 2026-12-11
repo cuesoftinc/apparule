@@ -225,8 +225,7 @@ class _PulsingSilhouetteState extends State<_PulsingSilhouette>
     return AnimatedBuilder(
       animation: _controller,
       // Pulse 0.7 -> 1.0; static states hold 0.8 (web `opacity-80`).
-      // Alpha rides the stroke color (not an Opacity layer) so the pulse
-      // level survives alchemist's blocked-text golden pass.
+      // Alpha rides the stroke color (not an Opacity layer).
       builder: (context, _) => CustomPaint(
         painter: _SilhouettePainter(
           pose: widget.pose,

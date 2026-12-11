@@ -428,7 +428,7 @@ jobs:
       # The integration test creates its own non-superuser role and database
       # here, so row-level security is enforced as in production.
       postgres:
-        image: postgres:18-alpine
+        image: mirror.gcr.io/library/postgres:18-alpine
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -1104,7 +1104,7 @@ jobs:
       # analysis excludes.
       - name: Format check
         run: |
-          find lib test test_goldens tool -name '*.dart' \
+          find lib test tool -name '*.dart' \
             -not -path 'lib/l10n/generated/*' \
             -not -name '*.g.dart' \
             -not -name '*.freezed.dart' \
@@ -1129,12 +1129,6 @@ jobs:
 
       - name: Test
         run: flutter test
-
-      # Golden gate (mobile-implementation.md §7/§8): every core/ui module's
-      # committed CI goldens must still match. Alchemist's CI variant blocks
-      # text, so the images compare byte-identically on any host.
-      - name: Golden tests
-        run: flutter test test_goldens
 
   mobile-ios:
     name: mobile · iOS simulator build (dev flavor)

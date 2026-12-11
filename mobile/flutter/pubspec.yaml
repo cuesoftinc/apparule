@@ -44,7 +44,7 @@ dependencies:
   # (ASWebAuthenticationSession / Custom Tabs) and returns on apparule://.
   flutter_web_auth_2: ^5.1.0
   freezed_annotation: ^3.1.0
-  go_router: ^18.1.4
+  go_router: ^18.2.0
   # Pin-ledger addition (live): the host's phone publishes camera and
   # microphone over RTMP behind the `BroadcastService` seam (SwiftPM on iOS,
   # Android API 24+); dev/CI ride `BroadcastServiceFake`.
@@ -78,7 +78,6 @@ dependencies:
   video_player: ^2.14.0
 
 dev_dependencies:
-  alchemist: ^0.15.0
   # Ledger pins 2.15.2, but that floor requires analyzer >=13.3 while
   # riverpod_generator 4.0.4 (latest) caps at ^12 — the solver settles on
   # the newest build_runner that co-resolves.

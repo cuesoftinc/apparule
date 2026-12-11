@@ -7,7 +7,8 @@ reads both photos' features (anny_fit/features.py) and predicts every measure di
 mean, whichever scored best on held-out training captures (never the benchmark sets).
 
 Every measure is taped with the arms hanging (anny_fit.tape), the way the truth it learnt is taped (meta `truth_pose`); a model whose truth was
-taped another way (`truth_pose`, `truth_definitions`) is not loaded. A typed weight is an input of the network (optional: without it a result is marked `weight_used` False, less accurate); a model that still carries a `weight_gate` (fitted on
+taped another way (`truth_pose`, `truth_definitions`) is not loaded.
+A typed weight is an input of the network (optional: without it a result is marked `weight_used` False, less accurate); a model that still carries a `weight_gate` (fitted on
 real people's tape, dataset_validation/accuracy.py) withholds a girth it does not release, or whose photo reading lies more than `sigmas`
 of the height-and-weight guess's spread from that guess: it could not be measured well.
 

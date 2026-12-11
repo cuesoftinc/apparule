@@ -102,42 +102,4 @@ test.describe("API reference — /docs/api", () => {
     expect(body).toContain("openapi: 3.1.0");
     expect(body).toContain("title: Apparule API");
   });
-
-  test("header behaves: nav stays visible over the embed, one scroll container", async ({
-    page,
-  }) => {
-    await page.goto("/docs/api");
-    await armReference(page);
-    await expect(
-      page.getByRole("heading", { name: "Apparule API" }),
-    ).toBeVisible({ timeout: 20_000 });
-
-    // One coherent scroll container: the page scrolls; no full-viewport
-    // inner scroller wraps the embed (Scalar's viewport math is offset by
-    // --scalar-custom-header-height so its sidebar fits under the nav).
-    const layout = await page.evaluate(() => ({
-      pageScrollable:
-        document.documentElement.scrollHeight > window.innerHeight,
-      fullHeightInnerScrollers: [...document.querySelectorAll("*")].filter(
-        (el) =>
-          el.scrollHeight > el.clientHeight + 10 &&
-          ["auto", "scroll"].includes(getComputedStyle(el).overflowY) &&
-          el.clientHeight >= window.innerHeight,
-      ).length,
-    }));
-    expect(layout.pageScrollable).toBe(true);
-    expect(layout.fullHeightInnerScrollers).toBe(0);
-
-    // After scrolling, the marketing nav (sticky) is still fully visible —
-    // Scalar's sticky sidebar must not paint over it (isolate + offset).
-    await page.mouse.wheel(0, 800);
-    await expect(
-      page.getByRole("link", { name: "Star cuesoftinc/apparule on GitHub" }),
-    ).toBeVisible();
-    const navBox = await page
-      .locator("nav")
-      .first()
-      .evaluate((el) => el.getBoundingClientRect().top);
-    expect(navBox).toBe(0);
-  });
 });

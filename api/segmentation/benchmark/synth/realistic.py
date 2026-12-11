@@ -26,7 +26,7 @@ from benchmark.body_truth import MeasureError
 from benchmark.fields import ALL_NAMES, out_of_range
 from benchmark.synth import variety as V
 from benchmark.synth.generate import TRAIN_WIDE, Profile, hanging_pose, sample_params
-from benchmark.synth.render import Look, render
+from benchmark.synth.render import render
 
 PROFILE = replace(TRAIN_WIDE, name="train-real", bmi=(13.5, 46.0), weight=(0.0, 3.3), slack=0.6)
 LIMB_BONES = (*ARM_BONES, "upperleg01.L", "lowerleg01.L", "upperleg01.R", "lowerleg01.R")
@@ -67,7 +67,7 @@ def limb_pose(model, shape: dict[str, torch.Tensor], pose: V.Pose, steps: int = 
         mats = dict(zip(LIMB_BONES, rotation_matrices(rv).unbind(dim=1), strict=True))
         _, poses = model.get_bone_transforms(mats, bones)
         loss = 0.0
-        for c, (idx, tgt) in enumerate(zip(chains, t, strict=True)):
+        for idx, tgt in zip(chains, t, strict=True):
             heads = poses[:, idx, :3, 3]
             for seg, want in ((heads[:, 1] - heads[:, 0], tgt[0]), (heads[:, 2] - heads[:, 1], tgt[1])):
                 loss = loss + (1 - torch.cosine_similarity(seg, want.expand_as(seg), dim=-1)).sum()
@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     import multiprocessing as mp
 
     with mp.get_context("spawn").Pool(args.workers, _init, (args.seed, args.photo_fraction, str(folder / "refine"))) as pool:
-        for job, res in zip(todo, pool.imap(_shard_to_file, [(j, str(folder)) for j in todo])):
+        for job, res in zip(todo, pool.imap(_shard_to_file, [(j, str(folder)) for j in todo]), strict=True):
             print(f"shard {job[0]}: {res} subjects, {time.time() - started:.0f} s", file=sys.stderr, flush=True)
     parts = [Arrays.load(folder / f"shard_{j[0]:07d}.npz") for j in jobs]
     Arrays.join(parts).save(args.out)

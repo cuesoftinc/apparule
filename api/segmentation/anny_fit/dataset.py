@@ -38,7 +38,15 @@ class Arrays:
 
     def save(self, path: Path) -> None:
         np.savez_compressed(
-            path, ids=np.array(self.ids), sex=self.sex, height_cm=self.height_cm, raw=self.raw, measures=self.measures, params=self.params, arm_deg=self.arm_deg, weight_kg=self.masses
+            path,
+            ids=np.array(self.ids),
+            sex=self.sex,
+            height_cm=self.height_cm,
+            raw=self.raw,
+            measures=self.measures,
+            params=self.params,
+            arm_deg=self.arm_deg,
+            weight_kg=self.masses
         )
 
     @property
@@ -66,7 +74,16 @@ class Arrays:
         return len(self.ids)
 
     def take(self, idx: np.ndarray) -> "Arrays":
-        return Arrays([self.ids[i] for i in idx], self.sex[idx], self.height_cm[idx], self.raw[idx], self.measures[idx], self.params[idx], self.arm_deg[idx], None if self.weight_kg is None else self.weight_kg[idx])
+        return Arrays(
+            [self.ids[i] for i in idx],
+            self.sex[idx],
+            self.height_cm[idx],
+            self.raw[idx],
+            self.measures[idx],
+            self.params[idx],
+            self.arm_deg[idx],
+            None if self.weight_kg is None else self.weight_kg[idx],
+        )
 
 
 def read_truth(folder: Path) -> dict:
