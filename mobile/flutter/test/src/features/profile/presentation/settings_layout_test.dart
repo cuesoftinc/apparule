@@ -106,8 +106,19 @@ void main() {
         expect(label.top - head.top, 32);
         expect(head.bottom - label.bottom, 8);
       }
+      // A row whose detail wraps (Body) grows with its text; every other
+      // row is exactly 60.
+      final body = tester.getSize(find.widgetWithText(AppFlatRow, 'Body'));
+      expect(body.height, greaterThanOrEqualTo(60));
       for (final w in rows) {
-        expect(tester.getSize(find.byWidget(w)), Size(size.width, 60));
+        final rowSize = tester.getSize(find.byWidget(w));
+        expect(rowSize.width, size.width);
+        if (find
+            .descendant(of: find.byWidget(w), matching: find.text('Body'))
+            .evaluate()
+            .isEmpty) {
+          expect(rowSize.height, 60);
+        }
       }
 
       // Edit Profile: the 24 px icon 20 px in, the text 60 px in and the
