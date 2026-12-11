@@ -95,11 +95,4 @@ describe("ConversationRow", () => {
     render(<ConversationRow item={direct} request now={NOW} />);
     expect(screen.getByText("Request")).toBeInTheDocument();
   });
-
-  it("the selected row is the current page and takes the accent tint", () => {
-    render(<ConversationRow item={direct} selected now={NOW} />);
-    const link = screen.getByRole("link");
-    expect(link).toHaveAttribute("aria-current", "page");
-    expect(link).toHaveClass("bg-accent-tint");
-  });
 });

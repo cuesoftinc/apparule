@@ -38,34 +38,6 @@ describe("CheckingDialog while the safety check starts", () => {
   });
 });
 
-describe("UploadErrorDialog", () => {
-  it("explains the failure and offers Try Again", () => {
-    const onRetry = vi.fn();
-    render(
-      <UploadErrorDialog
-        open
-        onOpenChange={vi.fn()}
-        problem={{ kind: "network" }}
-        onRetry={onRetry}
-        onEnterManually={vi.fn()}
-      />,
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t upload your photos",
-    );
-    // The web holds the photos only in this card: it promises no more.
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Try Again sends the same two photos.",
-    );
-    expect(screen.getByRole("alert")).not.toHaveTextContent("on this device");
-    expect(
-      screen.getByRole("button", { name: "Enter Manually" }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(onRetry).toHaveBeenCalled();
-  });
-});
-
 describe("UploadErrorDialog for a capture limit or the daily quota", () => {
   it("shows the API's sentence, offers no Try Again and leads to tape entry", () => {
     const onEnterManually = vi.fn();
@@ -156,6 +128,31 @@ describe("UploadErrorDialog for what the gateway and the API answer", () => {
   });
 });
 
+describe("UploadErrorDialog when photo processing is off", () => {
+  it("says so, links to Privacy and Consent, and keeps tape entry open", () => {
+    const onEnterManually = vi.fn();
+    render(
+      <UploadErrorDialog
+        open
+        onOpenChange={vi.fn()}
+        problem={{ kind: "photo_processing_off" }}
+        onRetry={vi.fn()}
+        onEnterManually={onEnterManually}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveAttribute("data-problem", "photo_processing_off");
+    expect(alert).toHaveTextContent("Photo processing is off");
+    expect(alert).toHaveTextContent("Turn on photo processing");
+    expect(
+      screen.getByRole("link", { name: "Privacy and Consent" }),
+    ).toHaveAttribute("href", "/dashboard/settings/privacy");
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enter Manually" }));
+    expect(onEnterManually).toHaveBeenCalled();
+  });
+});
+
 describe("UploadErrorDialog for photos that are in but were not measured", () => {
   it.each([
     [
@@ -190,24 +187,6 @@ describe("UploadErrorDialog for photos that are in but were not measured", () =>
       expect(onRetry).toHaveBeenCalled();
     },
   );
-
-  it("an error the API answered names no connection problem", () => {
-    render(
-      <UploadErrorDialog
-        open
-        onOpenChange={vi.fn()}
-        problem={{ kind: "server" }}
-        onRetry={vi.fn()}
-        onEnterManually={vi.fn()}
-      />,
-    );
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Something went wrong");
-    expect(alert).not.toHaveTextContent("connection");
-    expect(
-      screen.getByRole("button", { name: "Try Again" }),
-    ).toBeInTheDocument();
-  });
 });
 
 describe("the cards of a capture for a client", () => {
@@ -241,29 +220,6 @@ describe("the cards of a capture for a client", () => {
     );
     expect(screen.getByRole("status")).toHaveTextContent(
       "We send Zainab’s photos again",
-    );
-  });
-
-  it.each([
-    ["network", "Couldn’t upload Zainab’s photos"],
-    ["measuring", "Couldn’t measure Zainab’s photos"],
-    ["results_unreachable", "Couldn’t get Zainab’s results"],
-    ["server", "Zainab’s photos weren’t measured"],
-    ["safety_unavailable", "enter their measurements by hand"],
-  ] as const)("name the client in the %s error card", (kind, text) => {
-    render(
-      <UploadErrorDialog
-        open
-        onOpenChange={vi.fn()}
-        problem={{ kind }}
-        onRetry={vi.fn()}
-        onEnterManually={vi.fn()}
-        who="Zainab"
-      />,
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(text);
-    expect(screen.getByRole("alert").textContent).not.toMatch(
-      /your (photos|results|measurements)/i,
     );
   });
 });

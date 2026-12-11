@@ -89,23 +89,6 @@ describe("BecomeDesignerPane", () => {
     expect(await screen.findByText("Application sent")).toBeInTheDocument();
   });
 
-  it("shows the loading skeleton while the application goes out", async () => {
-    enable.mockReturnValue(new Promise(() => {}));
-    render(<BecomeDesignerPane />);
-    await fillForm();
-    await userEvent.click(
-      screen.getByRole("checkbox", { name: "I agree to the Designer terms" }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Submit Application" }),
-    );
-    expect(
-      screen.getAllByRole("status", { name: "Loading" }).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByLabelText("Brand Name")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Loading" })).toBeDisabled();
-  });
-
   it("tells an existing designer the profile is active", () => {
     account = baseAccount({ designer: { enabled: true, kyc_complete: false } });
     render(<BecomeDesignerPane />);

@@ -20,11 +20,9 @@
  * (store/source/feature-graphic.figma.json, read from file A node 1310:22,
  * rendered in store/source/feature-graphic.figma.png); its words are the
  * landing HERO (web/src/components/landing/landing-content.ts), and the run
- * fails when the frame's words differ from HERO. Like test/store/
- * store_graphics_test.dart, it compares the picture with the render element
+ * fails when the frame's words differ from HERO. It compares the picture with the render element
  * by element (ink box and ink count) and tile by tile, and fails when any
- * type, the wordmark's letters included, reads under 40 px. The test fails
- * when HERO, the frame or an input changes without a rerun.
+ * type, the wordmark's letters included, reads under 40 px.
  *
  * Run from mobile/flutter/:
  *   node tool/gen_store_graphics.mjs

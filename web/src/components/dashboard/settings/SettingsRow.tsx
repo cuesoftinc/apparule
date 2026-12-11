@@ -7,12 +7,12 @@
 import { Pressable } from "@/components/ui/Pressable";
 import Link from "next/link";
 import clsx from "clsx";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, type IconComponent } from "@/components/icons";
 import type { ReactNode } from "react";
 import { SELECTED_ROW } from "@/components/ui/selected-row";
 
 export interface SettingsRowProps {
-  icon?: LucideIcon;
+  icon?: IconComponent;
   title: string;
   subtitle?: string;
   /** The subtitle wraps at any character instead of truncating. */
@@ -56,7 +56,6 @@ export function SettingsRow({
       {Icon ? (
         <Icon
           size={24}
-          strokeWidth={1.5}
           aria-hidden
           className={clsx("shrink-0", danger ? "text-error" : "text-text")}
         />
@@ -64,7 +63,7 @@ export function SettingsRow({
       <span className="flex min-w-0 flex-1 flex-col">
         <span
           className={clsx(
-            "truncate text-body",
+            "truncate text-body-lg",
             danger ? "text-error" : "text-text",
           )}
         >
@@ -94,7 +93,7 @@ export function SettingsRow({
     </>
   );
   const classes = clsx(
-    "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start",
+    "flex min-h-14 w-full items-center gap-3 px-page py-2 text-start",
     "transition-colors duration-120 ease-standard motion-reduce:transition-none",
     interactive &&
       !disabled &&
@@ -147,7 +146,7 @@ export function SettingsRow({
 /** Section title above a group of rows. */
 export function GroupTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="px-4 pb-3 pt-4 text-body font-semibold text-text">
+    <h2 className="px-page pb-3 pt-4 text-body font-semibold text-text">
       {children}
     </h2>
   );

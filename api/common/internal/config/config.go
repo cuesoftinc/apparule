@@ -31,6 +31,8 @@ type Config struct {
 	Wake    Wake
 	// Playback serves Reel playlists from this API with signed segments.
 	Playback Playback
+	// LiveSigning is the Cloudflare Stream signing key common signs playback tokens with.
+	LiveSigning LiveSigning
 
 	// WebURL is where the browser lands after Google sign-in (the web app).
 	WebURL string
@@ -194,6 +196,13 @@ type Kafka struct {
 	SSLCA    string
 }
 
+// LiveSigning is CLOUDFLARE_STREAM_SIGNING_KEY_ID and CLOUDFLARE_STREAM_SIGNING_KEY_PEM
+// (the key Stream's POST /stream/keys returns: its id and its base64 PEM); both empty leaves live playback unsigned.
+type LiveSigning struct {
+	KeyID string
+	PEM   string
+}
+
 // Wake holds the base URLs of the services to settle after publishing for
 // them (scale to zero, shared-messaging.md). Empty where every service
 // always runs (compose, Helm).
@@ -247,13 +256,22 @@ type Ticket struct {
 
 // Shipping: SHIPPING_CARRIER is fake or a live carrier's name; the webhook secret signs its tracking events.
 type Shipping struct {
+	// Carrier is one adapter name or a comma list; the settings below are the single carrier's,
+	// and With holds each named adapter's own (SHIPPING_<NAME>_API_KEY and the rest).
 	Carrier       string
+	With          map[string]ShippingCarrier
 	WebhookSecret string
 	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's; BaseURL points an adapter at a sandbox.
 	APIKey        string
 	APISecret     string
 	AccountNumber string
 	BaseURL       string
+}
+
+// ShippingCarrier is one named adapter's settings; Origins is a comma list of origin countries.
+type ShippingCarrier struct {
+	APIKey, APISecret, AccountNumber, BaseURL, WebhookSecret string
+	Origins                                                  []string
 }
 
 // Paystack: common verifies webhook signatures with the secret key and
@@ -404,6 +422,10 @@ func Load() (*Config, error) {
 			UseSSL:    os.Getenv("STORAGE_USE_SSL") != "false",
 		},
 		Playback: playbackFromEnv(),
+		LiveSigning: LiveSigning{
+			KeyID: strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_ID")),
+			PEM:   strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM")),
+		},
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
@@ -418,6 +440,7 @@ func Load() (*Config, error) {
 			APISecret:     strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
 			AccountNumber: strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
 			BaseURL:       strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
+			With:          shippingCarriers(os.Getenv("SHIPPING_CARRIER")),
 		},
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
@@ -766,4 +789,26 @@ func playbackFromEnv() Playback {
 		}
 	}
 	return p
+}
+
+// shippingCarriers reads each named carrier's own settings: SHIPPING_<NAME>_API_KEY,
+// _API_SECRET, _ACCOUNT_NUMBER, _BASE_URL, _WEBHOOK_SECRET and _ORIGINS (country codes, comma separated).
+func shippingCarriers(list string) map[string]ShippingCarrier {
+	out := map[string]ShippingCarrier{}
+	for _, name := range strings.Split(strings.ToLower(list), ",") {
+		if name = strings.TrimSpace(name); name == "" {
+			continue
+		}
+		get := func(suffix string) string {
+			return strings.TrimSpace(os.Getenv("SHIPPING_" + strings.ToUpper(name) + "_" + suffix))
+		}
+		c := ShippingCarrier{APIKey: get("API_KEY"), APISecret: get("API_SECRET"), AccountNumber: get("ACCOUNT_NUMBER"), BaseURL: get("BASE_URL"), WebhookSecret: get("WEBHOOK_SECRET")}
+		for _, o := range strings.Split(get("ORIGINS"), ",") {
+			if o = strings.ToUpper(strings.TrimSpace(o)); o != "" {
+				c.Origins = append(c.Origins, o)
+			}
+		}
+		out[name] = c
+	}
+	return out
 }

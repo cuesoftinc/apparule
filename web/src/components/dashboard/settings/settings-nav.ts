@@ -1,14 +1,16 @@
 // The Settings list (Figma file A, Web pages 09): sections, rows and the
 // route each row opens. `pane` is the key the frame highlights.
 import {
-  BarChart3,
+  ChartNoAxesColumn,
   Bell,
+  Cloud,
   CreditCard,
   Eye,
   Lock,
   MapPin,
   MessageSquare,
   Newspaper,
+  Package,
   Ruler,
   ShoppingBag,
   Sparkles,
@@ -16,8 +18,9 @@ import {
   Tag,
   User,
   Users,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
+import { CLOUD_PATH } from "@/lib/cloud";
 import { SUPPORT_PATH } from "@/lib/support";
 import { N_ } from "@/i18n/marker";
 
@@ -32,10 +35,13 @@ export type SettingsPane =
   | "roles"
   | "press"
   | "buyer"
+  | "cloud"
   | "wholesale"
   | "press-kit"
   | "inquiries"
+  | "orders"
   | "appearance"
+  | "body"
   | "designer"
   | "payout"
   | "shop"
@@ -46,7 +52,7 @@ export interface SettingsNavItem {
   title: string;
   subtitle?: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconComponent;
 }
 
 export interface SettingsNavSection {
@@ -57,6 +63,13 @@ export interface SettingsNavSection {
 export const PARENT_APPROVAL_HREF = "/dashboard/settings/parent-approval";
 export const SETTINGS_HOME = "/dashboard/settings";
 export const SUPPORT_HREF = SUPPORT_PATH;
+
+/** The rows that need the deployment's press and buyer accounts (capability press_buyers). */
+export const PRESS_BUYER_PANES: readonly SettingsPane[] = [
+  "press",
+  "buyer",
+  "orders",
+];
 
 export const ACCOUNT_SECTION: SettingsNavSection = {
   title: N_("Account"),
@@ -124,6 +137,13 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
       href: "/dashboard/settings/buyer",
       icon: Store,
     },
+    {
+      pane: "cloud",
+      title: N_("Apparule Cloud"),
+      subtitle: N_("Ask for a hosted instance"),
+      href: CLOUD_PATH,
+      icon: Cloud,
+    },
   ],
 };
 
@@ -132,6 +152,14 @@ export const APPEARANCE_ITEM: SettingsNavItem = {
   title: N_("Appearance"),
   href: "/dashboard/settings/appearance",
   icon: Eye,
+};
+
+export const BODY_ITEM: SettingsNavItem = {
+  pane: "body",
+  title: N_("Body"),
+  subtitle: N_("The body your 3D models show"),
+  href: "/dashboard/settings/body",
+  icon: User,
 };
 
 export const HEIGHT_ICON = Ruler;
@@ -166,7 +194,7 @@ export const DESIGNER_SECTION: SettingsNavSection = {
       title: N_("Earnings"),
       subtitle: N_("Balance, escrow and payouts"),
       href: "/dashboard/earnings",
-      icon: BarChart3,
+      icon: ChartNoAxesColumn,
     },
     {
       pane: "wholesale",
@@ -189,6 +217,13 @@ export const DESIGNER_SECTION: SettingsNavSection = {
       href: "/dashboard/settings/inquiries",
       icon: MessageSquare,
     },
+    {
+      pane: "orders",
+      title: N_("Wholesale Orders"),
+      subtitle: N_("Orders and sample requests from buyers"),
+      href: "/dashboard/wholesale",
+      icon: Package,
+    },
   ],
 };
 
@@ -199,6 +234,8 @@ export const DESIGNER_SECTION: SettingsNavSection = {
  */
 export function paneForPath(pathname: string, designer = false): SettingsPane {
   if (pathname.startsWith("/dashboard/earnings")) return "earnings";
+  if (pathname.startsWith(CLOUD_PATH)) return "cloud";
+  if (pathname.startsWith("/dashboard/wholesale")) return "orders";
   if (pathname.startsWith("/dashboard/designer/onboarding")) {
     return designer ? "payout" : "designer";
   }
@@ -218,6 +255,7 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
     "press-kit",
     "inquiries",
     "appearance",
+    "body",
     "designer",
     "payout",
     "shop",

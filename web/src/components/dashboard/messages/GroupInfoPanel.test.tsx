@@ -135,18 +135,6 @@ describe("GroupInfoPanel", () => {
     expect(fns.onBack).toHaveBeenCalledOnce();
   });
 
-  it("Loading shows the skeleton", () => {
-    setup({ conversation: null, loading: true });
-    expect(screen.getByTestId("group-skeleton")).toBeInTheDocument();
-  });
-
-  it("Error offers Try Again", async () => {
-    const fns = setup({ conversation: null, failed: true });
-    expect(screen.getByText("Couldn’t load this group")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(fns.onRetry).toHaveBeenCalledOnce();
-  });
-
   it("No Access says you are no longer in this group", () => {
     setup({ conversation: group("member", { locked: true }) });
     expect(

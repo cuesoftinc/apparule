@@ -19,13 +19,61 @@ export function completeSessions(
     );
 }
 
+/** A correction row (flows/vault.md §2) stands in for the read it corrects. */
+export const isCorrection = (m: Measurement): boolean =>
+  m.source === "manual_correction";
+
+/** One measure of a session: the value in use and, once corrected, the original. */
+export interface MeasureRead {
+  name: string;
+  current: Measurement;
+  /** The pipeline read a correction stands in for; null until corrected. */
+  original: Measurement | null;
+}
+
+/**
+ * The session's measures in first-seen order. Corrections are appended after
+ * the pipeline rows and never overwrite them, so the latest correction is the
+ * value in use and the pipeline read is kept as the original.
+ */
+export function sessionReads(session: MeasurementSession): MeasureRead[] {
+  const order: string[] = [];
+  const current = new Map<string, Measurement>();
+  const original = new Map<string, Measurement>();
+  for (const m of session.measurements) {
+    if (!current.has(m.name)) order.push(m.name);
+    if (isCorrection(m)) {
+      current.set(m.name, m);
+      continue;
+    }
+    if (!original.has(m.name)) original.set(m.name, m);
+    const held = current.get(m.name);
+    if (held === undefined || !isCorrection(held)) current.set(m.name, m);
+  }
+  return order.map((name) => {
+    const value = current.get(name) as Measurement;
+    return {
+      name,
+      current: value,
+      original: isCorrection(value) ? (original.get(name) ?? null) : null,
+    };
+  });
+}
+
+/** The values in use for a session, one per measure. */
+export function currentMeasurements(
+  session: MeasurementSession,
+): Measurement[] {
+  return sessionReads(session).map((read) => read.current);
+}
+
 /** name to the newest value across the sessions given (newest first). */
 export function latestByName(
   sessions: MeasurementSession[],
 ): Map<string, Measurement> {
   const map = new Map<string, Measurement>();
   for (const session of sessions) {
-    for (const m of session.measurements) {
+    for (const m of currentMeasurements(session)) {
       if (!map.has(m.name)) map.set(m.name, m);
     }
   }
@@ -61,6 +109,20 @@ export function weightMissing(session: MeasurementSession): boolean {
   const flag = session.pipeline_meta?.weight_missing;
   if (typeof flag === "boolean") return flag;
   return (session.input_weight_kg ?? null) === null;
+}
+
+/**
+ * capture-qc.md §3: the API flags a scan whose results do not fit the typed
+ * height as `pipeline_meta.qc.height_suspect`. A tape entry has no height.
+ */
+export function heightSuspect(session: MeasurementSession): boolean {
+  if (session.method === "manual") return false;
+  const meta = session.pipeline_meta;
+  const qc = meta?.qc;
+  if (qc !== null && typeof qc === "object") {
+    return (qc as { height_suspect?: unknown }).height_suspect === true;
+  }
+  return meta?.height_suspect === true;
 }
 
 /** "Within 0.6 in" accuracy the confidence banner quotes. */

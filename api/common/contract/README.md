@@ -63,6 +63,8 @@ skip, without validating, anything that isn't an Apparule event they handle.
 | [tryon.garment_result](tryon.garment_result.schema.json)               | `cuelabs.results`  | job id                | tryon → common                 |
 | [tryon.render_requested](tryon.render_requested.schema.json)           | `cuelabs.requests` | job id                | common (outbox) → tryon        |
 | [tryon.render_result](tryon.render_result.schema.json)                 | `cuelabs.results`  | job id                | tryon → common                 |
+| [body.mesh_requested](body.mesh_requested.schema.json)                 | `cuelabs.requests` | customer id           | common (outbox) → segmentation |
+| [body.mesh_result](body.mesh_result.schema.json)                       | `cuelabs.results`  | customer id           | segmentation → common          |
 
 The social set (docs/social-contract.md) also widens three existing events,
 all additive and sent only after common accepts them: `media.uploaded` and

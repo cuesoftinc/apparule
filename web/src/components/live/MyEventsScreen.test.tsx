@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
-import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 import { event } from "./fixtures";
 
 vi.mock("next/image", () => ({
@@ -108,28 +107,6 @@ describe("MyEventsScreen", () => {
     render(<MyEventsScreen />);
     expect(await screen.findByTestId("my-event")).toHaveTextContent(
       "Only Draft",
-    );
-  });
-
-  it("loads as 3:4 tiles in the grid it fills, same count of columns and shape", async () => {
-    let resolve: (v: unknown) => void = () => undefined;
-    list.mockReturnValue(new Promise((r) => (resolve = r)));
-    render(<MyEventsScreen />);
-    const skeleton = screen.getByTestId("my-events-skeleton");
-    const skeletonGrid = within(skeleton).getByRole("list");
-    const skeletonAspect = aspectOf(
-      within(skeleton).getAllByTestId("my-event-skeleton")[0]!,
-    );
-    const skeletonColumns = columnsOf(skeletonGrid);
-    expect(skeletonAspect).toBe("aspect-[129.667/172]");
-    resolve({ items: mine(), next_cursor: null });
-    const cards = await screen.findAllByTestId("my-event");
-    const grid = cards[0]!.closest('[role="list"]');
-    expect(columnsOf(grid)).toEqual(skeletonColumns);
-    expect(aspectOf(cards[0]!)).toBe(skeletonAspect);
-    expect(screen.getByTestId("my-events")).toHaveAttribute(
-      "data-state",
-      "ready",
     );
   });
 

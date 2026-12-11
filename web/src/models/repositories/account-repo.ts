@@ -1,8 +1,10 @@
 // Account + consent repository — api.md §2 (auth & consent group) plus the
 // B7 Account & data rights endpoints (export / delete-all).
 import { apiFetch } from "@/lib/api";
+import type { Locale } from "@/i18n/config";
 import type {
   Account,
+  BodyChoice,
   ConsentRecord,
   NotificationPrefs,
   ConsentDecision,
@@ -19,8 +21,12 @@ export interface AccountPatch {
   profile_location?: ProfileLocation | null;
   notification_prefs?: Partial<NotificationPrefs>;
   privacy_prefs?: Partial<PrivacyPrefs>;
+  /** The profile photo: an uploaded square image's media id, or null for the initials. */
+  avatar_media_id?: string | null;
   /** A-10 one-time chooser / settings edit — persists the manual field set. */
   measurement_template?: MeasurementTemplate;
+  /** R118: the body the 3D models show; Woman, Man or the unisex body. */
+  body_choice?: BodyChoice;
 }
 
 /** The API's defaults: a switch an older API leaves out reads as these, never as undefined. */
@@ -37,6 +43,8 @@ const NOTIFICATION_DEFAULTS: NotificationPrefs = {
   ads_and_offers: false,
 };
 const PRIVACY_DEFAULTS: PrivacyPrefs = {
+  ai_processing: true,
+  nearby_recommendations: true,
   model_training: false,
   share_links: false,
 };
@@ -61,6 +69,13 @@ export const accountRepo = {
     apiFetch<Account>("/v1/me", { method: "PATCH", json: patch }).then(
       withPrefDefaults,
     ),
+
+  /** PATCH /api/v1/me/language — the interface language server text is written in. */
+  setLanguage: (language: Locale) =>
+    apiFetch<Account>("/v1/me/language", {
+      method: "PATCH",
+      json: { language },
+    }).then(withPrefDefaults),
 
   /** GET /api/v1/consent */
   consent: () => apiFetch<ConsentRecord[]>("/v1/consent"),

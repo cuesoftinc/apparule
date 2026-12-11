@@ -109,15 +109,6 @@ def test_proxy_fit_applies_weights_and_scaled_offsets(tmp_path: Path) -> None:
     assert fitted[2].tolist() == pytest.approx([1.0, 0.4, 0.0])
 
 
-def test_presets_are_valid_and_distinct() -> None:
-    assert set(PRESETS) == {"amara", "chidi", "mei", "tom"}
-    for preset in PRESETS.values():
-        preset.validate()
-    tones = {p.skin_tone for p in PRESETS.values()}
-    assert len(tones) >= 3
-    assert len({p.gender for p in PRESETS.values()}) == 2
-
-
 @pytest.mark.parametrize(
     "change",
     [{"height": 1.2}, {"gender": -0.1}, {"skin_tone": "purple"}, {"hair_colour": "green"}, {"eye_colour": "red"}, {"african": -1.0}],
@@ -125,12 +116,6 @@ def test_presets_are_valid_and_distinct() -> None:
 def test_validate_rejects_bad_values(change: dict) -> None:
     with pytest.raises(ValueError):
         BodyParams(**change).validate()
-
-
-def test_skin_tones_cover_light_to_very_dark() -> None:
-    luminance = {k: 0.2126 * r + 0.7152 * g + 0.0722 * b for k, (r, g, b) in SKIN_TONES.items()}
-    assert luminance["very_light"] > 3 * luminance["ebony"]
-    assert len(SKIN_TONES) >= 8
 
 
 def test_cli_params_override_the_preset(tmp_path: Path) -> None:

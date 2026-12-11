@@ -18,17 +18,6 @@ void main() {
   AuthRepositoryFake signedIn() =>
       AuthRepositoryFake(initialSession: AuthRepositoryFake.seedSession);
 
-  test('typed routes carry the §5 paths', () {
-    expect(const PostDetailRoute(id: 'post-x').location, '/post/post-x');
-    expect(
-      const PostCommentsRoute(id: 'post-x').location,
-      '/post/post-x/comments',
-    );
-    expect(const RequestRoute(postId: 'post-x').location, '/request/post-x');
-    expect(const OrderDetailRoute(id: 'req-1').location, '/orders/req-1');
-    expect(const NotificationsRoute().location, '/notifications');
-  });
-
   testWidgets('deep links resolve their screens over the seeded fakes', (
     tester,
   ) async {

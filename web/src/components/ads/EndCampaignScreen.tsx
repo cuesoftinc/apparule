@@ -2,7 +2,12 @@
 
 // AD14 · Campaign End: what ending a campaign does, then End Campaign or
 // Keep Running.
-import { CircleAlert, CreditCard, Eye, ChartNoAxesColumn } from "lucide-react";
+import {
+  CircleAlert,
+  CreditCard,
+  Eye,
+  ChartNoAxesColumn,
+} from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";

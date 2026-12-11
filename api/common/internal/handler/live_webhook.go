@@ -7,16 +7,23 @@ import (
 )
 
 // LiveWebhook is POST /webhooks/live: the channel provider's (Cloudflare
-// Stream) events, passed with their signature to the live provider service,
-// whose answer is returned. No signature is a 401 before anything is sent.
+// Stream) events, passed with their credential to the live provider service,
+// whose answer is returned. Cloudflare Notifications send the shared secret in
+// Cf-Webhook-Auth; Stream's own webhooks send Webhook-Signature. Neither is a
+// 401 before anything is sent.
 func (h *Handlers) LiveWebhook(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_body", "Body too large", nil)
 		return
 	}
-	sig := r.Header.Get("Webhook-Signature")
-	if sig == "" {
+	auth := http.Header{}
+	for _, name := range []string{"Webhook-Signature", "Cf-Webhook-Auth"} {
+		if v := r.Header.Get(name); v != "" {
+			auth.Set(name, v)
+		}
+	}
+	if len(auth) == 0 {
 		writeError(w, http.StatusUnauthorized, "invalid_signature", "Signature missing", nil)
 		return
 	}
@@ -24,7 +31,7 @@ func (h *Handlers) LiveWebhook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "live_unavailable", "Live isn't available on this site yet", nil)
 		return
 	}
-	answer, err := h.S.LiveWebhook(r.Context(), body, sig)
+	answer, err := h.S.LiveWebhook(r.Context(), body, auth)
 	if err != nil {
 		slog.Warn("live webhook not delivered", "step", "webhook", "error", err)
 		writeError(w, http.StatusBadGateway, "live_unreachable", "The live provider did not answer", nil)

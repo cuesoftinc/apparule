@@ -6,7 +6,7 @@
 // under 744), an item's title row on its own route under 880, a page that is
 // only a state (a live that has not started, has ended or failed), and the
 // list column of a split page.
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -45,7 +45,7 @@ export function LivePageHeader({
         backHref={back.href}
         backLabel={back.label}
         action={action}
-        className="px-4 md:hidden"
+        className="px-page md:hidden"
       />
       <PageHeader
         title={title}

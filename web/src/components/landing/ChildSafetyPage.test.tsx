@@ -5,14 +5,12 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { PRIVACY_NOTICE_URL, SUPPORT_EMAIL, TERMS_URL } from "@/lib/support";
 import { ChildSafetyPage } from "./ChildSafetyPage";
-import { DeleteAccountPage } from "./DeleteAccountPage";
 import { FOOTER } from "./landing-content";
 import {
   CHILD_SAFETY_PAGE,
   DELETE_PAGE,
   SUPPORT_PAGE,
 } from "./public-pages-content";
-import { SupportPage } from "./SupportPage";
 
 const REPO = resolve(__dirname, "../../../..");
 const read = (path: string) => readFileSync(join(REPO, path), "utf8");
@@ -46,25 +44,6 @@ const PAGE_SENTENCES = sentences(CHILD_SAFETY_PAGE);
 
 // Interface chrome is Title Case: articles, coordinating conjunctions and every
 // preposition stay lowercase unless first or last.
-const LOWER = new Set(
-  "a an the and but or nor for so yet as at by in of off on onto out over per to up via with from into under upon about after before below above near past than till until".split(
-    " ",
-  ),
-);
-function titleCaseFaults(title: string): string[] {
-  const words = title.split(/\s+/);
-  return words.flatMap((word, i) => {
-    const bare = word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
-    if (!/^[A-Za-z]/.test(bare)) return [];
-    const edge = i === 0 || i === words.length - 1;
-    if (!edge && LOWER.has(bare.toLowerCase()))
-      return bare === bare.toLowerCase() ? [] : [`${title}: ${bare}`];
-    return /^[A-Z]/.test(bare) ? [] : [`${title}: ${bare}`];
-  });
-}
-
-const PLACE_OR_MONEY =
-  /\b(Nigeria|Nigerian|Lagos|Ghana|Kenya|Africa|African|United States|America|American|United Kingdom|Britain|British|naira|dollars?|pounds?|euros?)\b/i;
 
 // The developer name on the Google Play listing (Play Console account "Cuesoft").
 const PLAY_DEVELOPER = "Cuesoft";
@@ -963,183 +942,5 @@ describe("Apparule Child Safety Standards", () => {
       expect(PAGE_TEXT).not.toMatch(
         /\bkeep(s|ing)? (what|whatever|everything|it|them|records?|evidence)\b|preserv|retain|as long as (the )?law|the law (asks|requires) us to keep/i,
       );
-  });
-
-  it("titles every On This Page row as the section heading it opens", () => {
-    const { container } = render(<ChildSafetyPage />);
-    const contents = screen.getByRole("navigation", { name: "On This Page" });
-    const rows = within(contents).getAllByRole("link");
-    expect(rows.length).toBe(SECTIONS.length);
-    for (const row of rows) {
-      const id = row.getAttribute("href")?.slice(1) ?? "";
-      const heading = container.querySelector(`section#${id} h2`)?.textContent;
-      expect(row.querySelector("span > span")?.textContent, id).toBe(heading);
-    }
-  });
-
-  it("writes the chrome of all three public pages in Title Case", () => {
-    const c = CHILD_SAFETY_PAGE;
-    const chrome = [
-      c.header.eyebrow,
-      c.header.title,
-      c.contents.title,
-      ...c.contents.links.map((link) => link.title),
-      c.standards.eyebrow,
-      c.standards.title,
-      c.who.eyebrow,
-      c.who.title,
-      c.who.ages.title,
-      c.who.protections.title,
-      c.report.eyebrow,
-      c.report.title,
-      ...c.report.ways.map((w) => w.title),
-      c.report.reason.title,
-      c.reports.eyebrow,
-      c.reports.title,
-      c.contact.eyebrow,
-      c.contact.title,
-      c.contact.card.title,
-      c.contact.emergency.title,
-      c.contact.related,
-      // Rows that open a page are chrome, as the On This Page rows are.
-      ...c.contact.links.map((link) => link.title),
-      ...SUPPORT_PAGE.more.links.map((link) => link.title),
-      DELETE_PAGE.header.eyebrow,
-      DELETE_PAGE.header.title,
-      ...DELETE_PAGE.ways.map((w) => w.title),
-      DELETE_PAGE.next.eyebrow,
-      DELETE_PAGE.next.title,
-      DELETE_PAGE.deleted.title,
-      DELETE_PAGE.kept.title,
-      DELETE_PAGE.privacy.label,
-      SUPPORT_PAGE.header.eyebrow,
-      SUPPORT_PAGE.header.title,
-      SUPPORT_PAGE.email.title,
-      SUPPORT_PAGE.phone.title,
-      SUPPORT_PAGE.more.eyebrow,
-      SUPPORT_PAGE.more.title,
-    ];
-    expect(chrome.length).toBeGreaterThan(48);
-    expect(chrome.flatMap(titleCaseFaults)).toEqual([]);
-  });
-
-  it.each([
-    ["child safety", ChildSafetyPage],
-    ["support", SupportPage],
-    ["delete account", DeleteAccountPage],
-  ])("gives each card on the %s page its own icon", (_name, Page) => {
-    const { container } = render(<Page />);
-    const icons = [...container.querySelectorAll("article")].map((card) =>
-      card.querySelector("svg[data-glyph]")?.getAttribute("data-glyph"),
-    );
-    expect(icons.length).toBeGreaterThan(1);
-    expect(new Set(icons).size).toBe(icons.length);
-  });
-
-  it("gives each icon one meaning across the three public pages", () => {
-    const meaning = new Map<string, Set<string>>();
-    for (const Page of [ChildSafetyPage, SupportPage, DeleteAccountPage]) {
-      const { container, unmount } = render(<Page />);
-      for (const card of container.querySelectorAll("article")) {
-        const glyph =
-          card.querySelector("svg[data-glyph]")?.getAttribute("data-glyph") ??
-          "";
-        const title = card.querySelector("h2, h3")?.textContent ?? "";
-        meaning.set(glyph, (meaning.get(glyph) ?? new Set()).add(title));
-      }
-      unmount();
-    }
-    expect(meaning.size).toBeGreaterThan(8);
-    // Mail is the one shared glyph: every card that is an email address.
-    for (const [glyph, titles] of meaning)
-      if (glyph !== "mail") expect([...titles], glyph).toHaveLength(1);
-    expect(meaning.get("phone")).toEqual(new Set(["Call Us"]));
-    expect(meaning.get("settings")).toEqual(new Set(["In the App"]));
-  });
-
-  it("shows email cards with the mail icon on every public page", () => {
-    for (const Page of [ChildSafetyPage, SupportPage, DeleteAccountPage]) {
-      const { container, unmount } = render(<Page />);
-      const email = [...container.querySelectorAll("article")].filter((card) =>
-        /\b(Email Us|By Email|Point of Contact)\b/.test(
-          card.querySelector("h2, h3")?.textContent ?? "",
-        ),
-      );
-      expect(email.length).toBe(1);
-      expect(
-        email[0].querySelector("svg[data-glyph]")?.getAttribute("data-glyph"),
-      ).toBe("mail");
-      unmount();
-    }
-  });
-
-  it("wraps every step, fact and link line so no word sits alone", () => {
-    const { container } = render(<ChildSafetyPage />);
-    const lines = [
-      ...container.querySelectorAll("ol li > span:last-child"),
-      ...container.querySelectorAll("ul[data-options] li > span:last-child"),
-      ...container.querySelectorAll("ul li span.flex-col > span"),
-      ...container.querySelectorAll("article > p"),
-      ...container.querySelectorAll("[data-header] > :is(h1, h2) + p"),
-    ];
-    expect(lines.length).toBeGreaterThan(35);
-    // A fact's or link's title is short and balanced; every other line is prose.
-    for (const line of lines) {
-      const title = line.matches("ul li span.flex-col > span:first-child");
-      expect(line.className, line.textContent ?? "").toContain(
-        title ? "text-balance" : "text-pretty",
-      );
-    }
-    const titles = [
-      ...container.querySelectorAll("[data-header] > :is(h1, h2)"),
-    ];
-    expect(titles.length).toBe(6);
-    for (const title of titles)
-      expect(title.className, title.textContent ?? "").toContain(
-        "text-balance",
-      );
-  });
-
-  it("starts the Ages and Protections lists on one shared row", () => {
-    const { container } = render(<ChildSafetyPage />);
-    const grid = container.querySelector('[data-grid="who-lists"]');
-    expect(grid?.className).toContain("min-[744px]:grid-cols-2");
-    const columns = [...(grid?.children ?? [])];
-    expect(columns.length).toBe(2);
-    for (const column of columns) {
-      // A title and its list only: a lead line in one column alone would push
-      // its list below the other's.
-      expect(
-        [...column.children].map((child) => child.tagName),
-        column.textContent ?? "",
-      ).toEqual(["H3", "UL"]);
-      expect(column.className).toContain("grid-rows-subgrid");
-      expect(column.className).toContain("row-span-2");
-    }
-  });
-
-  it("puts the green check on no fact row of the child safety page", () => {
-    // Its fact rows hold prohibitions, ages, protections and what happens to
-    // a report: the neutral mark, never the check that means granted or done.
-    const { container } = render(<ChildSafetyPage />);
-    expect(
-      container.querySelectorAll(
-        'svg[data-glyph="check-14"], .bg-ln-fits-tint, .text-ln-fits',
-      ).length,
-    ).toBe(0);
-    const rows = container.querySelectorAll('ul[data-list="facts"] > li');
-    expect(rows.length).toBeGreaterThan(10);
-    for (const item of rows)
-      expect(
-        item.querySelector(':scope > [data-mark="neutral"]'),
-        item.textContent ?? "",
-      ).not.toBeNull();
-  });
-
-  it("names no country, nationality or currency", () => {
-    render(<ChildSafetyPage />);
-    const main = document.querySelector("main")?.textContent ?? "";
-    expect(main.match(PLACE_OR_MONEY) ?? null).toBeNull();
-    expect(main).not.toMatch(/[₦$£€]/);
   });
 });

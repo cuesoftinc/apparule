@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "A Apparule usa a câmara para tirar as fotografias de corpo inteiro que se tornam as tuas medidas, e as fotografias e vídeos que escolhes publicar. As fotografias das medidas ficam privadas e são eliminadas ao fim de 30 dias; as medidas só são partilhadas dentro de uma encomenda que fizeres.";
+"NSMicrophoneUsageDescription" = "A Apparule usa o microfone para o som dos vídeos que gravas e partilhas.";
+"NSLocalNetworkUsageDescription" = "A Apparule liga-se ao servidor de desenvolvimento na tua rede local para carregar a tua conta e os teus looks.";
+"NSPhotoLibraryUsageDescription" = "A Apparule abre a tua fototeca para escolheres as fotografias e vídeos a publicar. Só são anexados os itens que selecionares.";

@@ -1,7 +1,9 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -9,7 +11,6 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The card a story plays in on a medium or expanded window: a 9:16 card
@@ -162,8 +163,8 @@ class StoryMetrics {
   final double safeBottom;
   late double mediaHeight;
 
-  double get progressTop => top + (card != null ? 12 : (ios ? 2 : 8));
-  double get headerTop => progressTop + 15;
+  double get progressTop => top + (card != null ? 12 : (ios ? 8 : 12));
+  double get headerTop => progressTop + 20;
   double get mediaBottom => top + mediaHeight;
   double get replyBottom => card != null
       ? 0
@@ -171,8 +172,8 @@ class StoryMetrics {
       ? (ios ? 32.0 : 40.0)
       : safeBottom - 2;
 
-  /// The reply bar spans the card; on a phone it sits 16 in.
-  double get replyInset => card != null ? 0 : 16;
+  /// The reply bar spans the card; on a phone it sits a bar margin in.
+  double get replyInset => card != null ? 0 : AppLayoutTokens.barMargin;
 
   /// The media's corners: the card's, none full screen.
   BorderRadius get mediaRadius => card != null
@@ -237,23 +238,23 @@ class StoryLoadingView extends StatelessWidget {
           ),
         ),
         Positioned(
-          left: 16,
-          right: 16,
+          left: AppLayoutTokens.pageMargin,
+          right: AppLayoutTokens.pageMargin,
           top: m.progressTop,
           child: const StoryProgressBar(count: 5, current: 2),
         ),
         PositionedDirectional(
-          start: 16,
+          start: AppLayoutTokens.pageMargin,
           top: m.headerTop + 2,
           child: const Skeleton.block(width: 44, height: 44, round: true),
         ),
         PositionedDirectional(
-          start: 68,
+          start: 76,
           top: m.headerTop + 8,
           child: const Skeleton.block(width: 120, height: 12),
         ),
         PositionedDirectional(
-          start: 68,
+          start: 76,
           top: m.headerTop + 26,
           child: const Skeleton.block(width: 80, height: 12),
         ),
@@ -263,7 +264,8 @@ class StoryLoadingView extends StatelessWidget {
 }
 
 /// The iPad State Card: a 409 wide surface card, every corner 20, 24 around
-/// the message, centred on the story card's slate.
+/// the message, centred on the story card's slate; a message taller than the
+/// card (large text) scrolls inside it.
 class StoryStateCard extends StatelessWidget {
   const StoryStateCard({
     required this.child,
@@ -287,7 +289,9 @@ class StoryStateCard extends StatelessWidget {
       color: context.appColors.bgSurface,
       borderRadius: BorderRadius.circular(StoryCard.radius),
     ),
-    child: Center(widthFactor: 1, heightFactor: 1, child: child),
+    child: SingleChildScrollView(
+      child: Center(widthFactor: 1, heightFactor: 1, child: child),
+    ),
   );
 }
 
@@ -318,7 +322,7 @@ class StoryProblemView extends StatelessWidget {
     final m = StoryMetrics(context);
     final message = StateMessage(
       kind: gone ? StateMessageKind.empty : StateMessageKind.error,
-      icon: gone ? LucideIcons.lock : LucideIcons.circleAlert,
+      icon: gone ? AppIcons.lock : AppIcons.alertCircle,
       title: title,
       body: body,
       actionLabel: actionLabel,

@@ -17,6 +17,7 @@ class AppChoiceRow extends StatelessWidget {
     required this.onChanged,
     this.detail,
     this.trailing,
+    this.leading,
     this.control = AppChoiceControl.radio,
     this.focusNode,
     super.key,
@@ -27,6 +28,9 @@ class AppChoiceRow extends StatelessWidget {
 
   /// A widget after the text, for example a status pill.
   final Widget? trailing;
+
+  /// A picture between the control and the text, for example a silhouette.
+  final Widget? leading;
   final bool selected;
   final AppChoiceControl control;
 
@@ -62,6 +66,10 @@ class AppChoiceRow extends StatelessWidget {
             children: <Widget>[
               _Control(selected: selected, radio: radio),
               const SizedBox(width: AppSpaceTokens.s12),
+              if (leading != null) ...<Widget>[
+                leading!,
+                const SizedBox(width: AppSpaceTokens.s12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

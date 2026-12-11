@@ -35,11 +35,13 @@ class VaultActions extends _$VaultActions {
 
   /// MI-13 manual-entry save.
   Future<MeasurementSession> saveManualEntry(
-    Map<String, double> valuesCm,
-  ) async {
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  }) async {
     final session = await ref
         .read(measurementRepositoryProvider)
-        .saveManualEntry(valuesCm);
+        .saveManualEntry(valuesCm, heightCm: heightCm, weightKg: weightKg);
     _fanOut();
     return session;
   }

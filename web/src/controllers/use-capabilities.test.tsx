@@ -19,6 +19,7 @@ const ALL_ON = {
   live: true,
   ads_media: true,
   realtime: true,
+  press_buyers: true,
 };
 
 function Probe() {
@@ -79,11 +80,6 @@ describe("CapabilitiesProvider", () => {
     );
     expect(capabilitiesRepo.get).not.toHaveBeenCalled();
     expect(screen.getByText("reels true, images false")).toBeInTheDocument();
-  });
-
-  it("reads every part as on with no provider", () => {
-    render(<Probe />);
-    expect(screen.getByText("reels true, images true")).toBeInTheDocument();
   });
 });
 

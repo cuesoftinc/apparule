@@ -9,8 +9,8 @@ import {
   CircleAlert,
   Megaphone,
   Users,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { useAdCampaign } from "@/controllers/use-ads";
@@ -38,7 +38,7 @@ function Notice({
   title,
   body,
 }: {
-  icon: LucideIcon;
+  icon: IconComponent;
   tone: "warn" | "accent";
   title: string;
   body: string;
@@ -63,7 +63,7 @@ function DetailRow({
   label,
   value,
 }: {
-  icon: LucideIcon;
+  icon: IconComponent;
   label: string;
   value: string;
 }) {

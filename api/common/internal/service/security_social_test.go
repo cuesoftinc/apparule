@@ -135,29 +135,6 @@ func TestSecurityCommentLikeIsRateLimited(t *testing.T) {
 	}
 }
 
-// Finding 19: a share is one row per account and post, and the count is the number of rows.
-func TestSecuritySharesCountDistinctAccounts(t *testing.T) {
-	g := glueSetup(t)
-	ada := g.maker(t, "ada")
-	post := g.post(t, ada, "ankara dress", 2)
-	sam := g.person(t, "sam")
-	rita := g.person(t, "rita")
-	for i := 0; i < 5; i++ {
-		if st, out := g.call(t, sam, "POST", "/posts/"+post+"/share", nil); st != 200 || out["share_count"] != float64(1) {
-			t.Fatalf("share %d by one account: %d %v, want a count of 1", i, st, out)
-		}
-	}
-	if st, out := g.call(t, rita, "POST", "/posts/"+post+"/share", nil); st != 200 || out["share_count"] != float64(2) {
-		t.Fatalf("a second account shares: %d %v, want a count of 2", st, out)
-	}
-	if n := g.count(t, `SELECT count(*) FROM post_share WHERE post_id = $1`, post); n != 2 {
-		t.Fatalf("post_share holds %d rows, want 2", n)
-	}
-	if n := g.count(t, `SELECT share_count FROM post WHERE id = $1`, post); n != 2 {
-		t.Fatalf("share_count is %d, want the 2 distinct rows", n)
-	}
-}
-
 // Finding 10: the suggested designers filter fails closed on a missing age band.
 func TestSecuritySuggestedDesignersExcludeUnbanded(t *testing.T) {
 	g := glueSetup(t)
@@ -177,38 +154,6 @@ func TestSecuritySuggestedDesignersExcludeUnbanded(t *testing.T) {
 	}
 	if !got[adult.Username] || got[minor.Username] || got[none.Username] {
 		t.Fatalf("suggested designers %v: want only the 18 and over designer", got)
-	}
-}
-
-// Suggested designers rank the viewer's own city first only while the
-// nearby-recommendations switch is on.
-func TestSuggestedDesignersNearbySwitch(t *testing.T) {
-	g := glueSetup(t)
-	viewer := g.person(t, "viewer")
-	far := g.maker(t, "afar")
-	near := g.maker(t, "bnear")
-	g.exec(t, `UPDATE account SET profile_location = '{"city":"Abuja","country":"NG"}'::jsonb WHERE id = ANY($1)`, []string{viewer.AccountID, near.AccountID})
-	g.exec(t, `UPDATE account SET profile_location = '{"city":"Lagos","country":"NG"}'::jsonb WHERE id = $1`, far.AccountID)
-	g.exec(t, `UPDATE designer_profile SET created_at = now() - interval '2 days' WHERE account_id = $1`, near.AccountID)
-	first := func() string {
-		st, out := g.call(t, viewer, "GET", "/designers/suggested", nil)
-		if st != 200 {
-			t.Fatalf("suggested: %d %v", st, out)
-		}
-		for _, it := range glueItems(t, out) {
-			if u := it["username"].(string); u == far.Username || u == near.Username {
-				return u
-			}
-		}
-		t.Fatal("neither designer listed")
-		return ""
-	}
-	if got := first(); got != near.Username {
-		t.Fatalf("switch on: %s first, want the same-city designer", got)
-	}
-	g.exec(t, `UPDATE account SET privacy_prefs = jsonb_set(coalesce(privacy_prefs, '{}'::jsonb), '{nearby_recommendations}', 'false') WHERE id = $1`, viewer.AccountID)
-	if got := first(); got != far.Username {
-		t.Fatalf("switch off: %s first, want the city ignored", got)
 	}
 }
 

@@ -12,15 +12,22 @@
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Image from "next/image";
-import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";
+import {
+  CircleAlert,
+  Clock,
+  ShieldCheck,
+  X,
+  type IconComponent,
+} from "@/components/icons";
 import type { Notification } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { useT } from "@/i18n/I18nProvider";
 
 /** The trailing icon of a parent approval notice. */
-const NOTICE_ICON: Partial<Record<Notification["kind"], LucideIcon>> = {
+const NOTICE_ICON: Partial<Record<Notification["kind"], IconComponent>> = {
   parent_consent_approved: ShieldCheck,
   parent_consent_declined: CircleAlert,
   parent_consent_expired: Clock,
@@ -32,6 +39,8 @@ export interface NotificationRowProps {
   onOpen?: () => void;
   /** follow-kind rows render the Follow Back trailing action (MI-7). */
   onFollowBack?: () => void;
+  /** Clears the row (the activity sheet's dismiss); without it the row has no clear control. */
+  onDismiss?: () => void;
   /** The row whose post is open beside the list. */
   selected?: boolean;
   className?: string;
@@ -41,6 +50,7 @@ export function NotificationRow({
   notification,
   onOpen,
   onFollowBack,
+  onDismiss,
   selected = false,
   className,
 }: NotificationRowProps) {
@@ -60,7 +70,7 @@ export function NotificationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "relative flex w-full items-center gap-3 rounded-card px-4 py-3",
+        "relative flex w-full items-center gap-3 rounded-card px-page py-3",
         selected && "bg-accent-tint",
         onOpen &&
           "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
@@ -83,6 +93,16 @@ export function NotificationRow({
         <Button kind="secondary" size="sm" onClick={onFollowBack}>
           {t("Follow Back")}
         </Button>
+      ) : null}
+      {onDismiss ? (
+        <IconButton
+          size="sm"
+          tone="muted"
+          aria-label={t("Clear notification")}
+          onClick={onDismiss}
+        >
+          <X size={20} aria-hidden />
+        </IconButton>
       ) : null}
     </div>
   );
@@ -144,7 +164,6 @@ function RowBody({
       {thumb && NoticeIcon ? (
         <NoticeIcon
           size={24}
-          strokeWidth={1.5}
           aria-hidden
           data-testid="notice-icon"
           className="shrink-0 text-text-2"

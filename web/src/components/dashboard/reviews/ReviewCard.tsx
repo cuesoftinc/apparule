@@ -3,7 +3,7 @@
 // ReviewCard — one review: who wrote it, the stars, the words, the photos and
 // the designer's one reply; Reply for the designer, Report for anyone else.
 import { Pressable } from "@/components/ui/Pressable";
-import { Flag, MessageSquareReply } from "lucide-react";
+import { Flag, MessageSquareReply } from "@/components/icons";
 import type { Review } from "@/models";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatAgoPhrase } from "@/lib/format";

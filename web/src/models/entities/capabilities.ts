@@ -10,6 +10,7 @@ export const CAPABILITY_NAMES = [
   "live",
   "ads_media",
   "realtime",
+  "press_buyers",
 ] as const;
 
 export type CapabilityName = (typeof CAPABILITY_NAMES)[number];
@@ -24,14 +25,19 @@ export const ALL_CAPABILITIES: Capabilities = {
   live: true,
   ads_media: true,
   realtime: true,
+  press_buyers: true,
 };
 
-/** Only a part the server says is off (`false`) is off; an absent key reads as on. */
+/** Parts a server without the key does not run: an older API reads as off. */
+const OFF_UNLESS_REPORTED: readonly CapabilityName[] = ["press_buyers"];
+
+/** Only a part the server says is off (`false`) is off; an absent key reads as on, except press_buyers, which reads as off until reported. */
 export function readCapabilities(body: unknown): Capabilities {
   const raw = (body ?? {}) as Partial<Record<CapabilityName, unknown>>;
   const out = { ...ALL_CAPABILITIES };
   for (const name of CAPABILITY_NAMES) {
-    if (raw[name] === false) out[name] = false;
+    if (OFF_UNLESS_REPORTED.includes(name)) out[name] = raw[name] === true;
+    else if (raw[name] === false) out[name] = false;
   }
   return out;
 }
@@ -60,5 +66,9 @@ export const CAPABILITY_COPY: Record<
   ads_media: {
     title: N_("Ads aren’t available on this site yet"),
     body: N_("Your existing campaigns and receipts stay as they are."),
+  },
+  press_buyers: {
+    title: N_("Press and buyer accounts aren’t available on this site yet"),
+    body: N_("Everything else works as usual."),
   },
 };

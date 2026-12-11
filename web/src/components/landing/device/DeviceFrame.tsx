@@ -35,9 +35,11 @@ const SCREEN_RADIUS: Record<DeviceKind, number> = { iphone: 55, android: 38 };
  * Designers, Get the App), 300, 280 and 260. No device is ever narrower than
  * 260, so in-screen 15 pt text never renders under 9 px.
  */
-export type DeviceSize = "single" | "pair";
+export type DeviceSize = "single" | "pair" | "fluid";
 
+/** "fluid" fills the width its row gives it (the phone strips of every section). */
 export const DEVICE_SIZES: Record<DeviceSize, string> = {
+  fluid: "(min-width: 1180px) 244px, (min-width: 744px) 200px, 112px",
   single: "(min-width: 1180px) 340px, (min-width: 744px) 300px, 260px",
   pair: "(min-width: 1180px) 300px, (min-width: 744px) 280px, 260px",
 };
@@ -111,8 +113,14 @@ export function DeviceFrame({
       data-device=""
       data-device-kind={kind}
       data-device-size={size}
-      className={clsx("relative flex shrink-0 flex-col", className)}
-      style={{ width: `var(--ln-device-${size})` }}
+      className={clsx(
+        "relative flex flex-col",
+        size === "fluid" ? "w-full min-w-0" : "shrink-0",
+        className,
+      )}
+      style={
+        size === "fluid" ? undefined : { width: `var(--ln-device-${size})` }
+      }
     >
       <div
         data-device-frame=""

@@ -332,7 +332,7 @@ func (s *Services) failTicketOrder(ctx context.Context, p *Principal, id string)
 }
 
 func (s *Services) notifyTicketsReady(ctx context.Context, tx pgx.Tx, buyerID string, e *model.Event) error {
-	return notify(ctx, tx, note{To: buyerID, Kind: "ticket_paid", PayloadRef: e.ID, RefKind: "event", Text: "Your ticket for " + e.Title + " is ready"})
+	return notify(ctx, tx, note{To: buyerID, Kind: "ticket_paid", PayloadRef: e.ID, RefKind: "event", Msg: say("n.ticket_ready", "event", e.Title)})
 }
 
 // orderOut reads an order's tier into the response.

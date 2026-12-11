@@ -37,6 +37,8 @@ async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, met
         pose_model_path="p",
         segmentation_model_path="s",
         contract_dir="c",
+        storage_prefix="apparule/test",
+        kafka_group="g",
         on_cloud_run=False,
         internal_audience="",
         internal_invoker_list=[],
@@ -69,6 +71,8 @@ async def test_every_result_sent_settles_common_after_it_is_sent(monkeypatch):
         pose_model_path="p",
         segmentation_model_path="s",
         contract_dir="c",
+        storage_prefix="apparule/test",
+        kafka_group="g",
         on_cloud_run=True,
         internal_audience="",
         internal_invoker_list=[],
@@ -86,7 +90,8 @@ async def test_every_result_sent_settles_common_after_it_is_sent(monkeypatch):
     class Consumer(Started):
         def __init__(self, group, on, *args, **kwargs):
             super().__init__()
-            handlers["ready"], handlers["failure"] = on["apparule.capture.ready"], args[-1]
+            if "apparule.capture.ready" in on:
+                handlers["ready"], handlers["failure"] = on["apparule.capture.ready"], args[-1]
 
         async def drain(self, budget):
             order.append(("drained at start", budget))

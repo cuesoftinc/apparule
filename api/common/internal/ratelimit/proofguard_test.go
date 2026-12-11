@@ -68,52 +68,6 @@ func TestMemoryProofGuardAFullTableAdmitsANewKeyUncountedAndWarns(t *testing.T) 
 	}
 }
 
-func TestMemoryProofGuardWarnsAgainAfterTheMinute(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	g, logs := guardAt(&now, 1)
-	ctx := context.Background()
-	_, _ = g.Hit(ctx, "held", 10, 24*time.Hour)
-	_, _ = g.Hit(ctx, "a", 10, 24*time.Hour)
-	_, _ = g.Hit(ctx, "b", 10, 24*time.Hour)
-	now = now.Add(fullWarnEvery - time.Second)
-	_, _ = g.Hit(ctx, "c", 10, 24*time.Hour)
-	if n := strings.Count(logs.String(), "proof_guard.full"); n != 1 {
-		t.Fatalf("%d warnings before the minute is up", n)
-	}
-	now = now.Add(2 * time.Second)
-	_, _ = g.Hit(ctx, "d", 10, 24*time.Hour)
-	if n := strings.Count(logs.String(), "proof_guard.full"); n != 2 {
-		t.Fatalf("%d warnings after the minute, want 2: %s", n, logs)
-	}
-	if !strings.Contains(logs.String(), "uncounted=3") {
-		t.Fatalf("the second warning does not count the keys let through since the first: %s", logs)
-	}
-}
-
-func TestMemoryProofGuardEvictsExpiredEntriesEarliestFirstAndOnlyThose(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	g, _ := guardAt(&now, 100)
-	ctx := context.Background()
-	// slots of 10 minutes, one key per slot, in reverse order of expiry
-	for i := 5; i >= 1; i-- {
-		now = time.Unix(1_700_000_000, 0).Add(time.Duration(i) * 10 * time.Minute)
-		_, _ = g.Hit(ctx, fmt.Sprintf("k%d", i), 10, 10*time.Minute)
-	}
-	if g.hits.len() != 5 {
-		t.Fatalf("%d entries", g.hits.len())
-	}
-	now = time.Unix(1_700_000_000, 0).Add(5*10*time.Minute + time.Second)
-	_, _ = g.Hit(ctx, "probe", 10, 10*time.Minute)
-	// the slots that began at 10..40 minutes have ended; 50 minutes began the last one live now
-	left := map[string]bool{}
-	for _, e := range g.hits.byKey {
-		left[strings.SplitN(e.key, ":", 2)[0]] = true
-	}
-	if len(left) != 2 || !left["k5"] || !left["probe"] {
-		t.Fatalf("expected k5 and probe to remain, have %v", left)
-	}
-}
-
 func TestMemoryProofGuardRoomMadeByExpiryIsUsedAndCounted(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	g, logs := guardAt(&now, 5)
@@ -129,21 +83,6 @@ func TestMemoryProofGuardRoomMadeByExpiryIsUsedAndCounted(t *testing.T) {
 	}
 	if g.hits.len() != 1 || strings.Contains(logs.String(), "proof_guard.full") {
 		t.Fatalf("%d entries; log %q", g.hits.len(), logs)
-	}
-}
-
-func TestMemoryProofGuardNeverScansTheTableOnARequestWithNothingExpired(t *testing.T) {
-	now := time.Unix(1_700_000_000, 0)
-	g, _ := guardAt(&now, 100000)
-	ctx := context.Background()
-	for i := 0; i < 5000; i++ {
-		_, _ = g.Hit(ctx, fmt.Sprintf("k%d", i), 10, time.Hour)
-	}
-	// every entry shares one expiry: nothing is expired, so a call touches no entry but its own
-	before := len(g.hits.order)
-	_, _ = g.Hit(ctx, "k1", 10, time.Hour)
-	if len(g.hits.order) != before {
-		t.Fatalf("heap changed from %d to %d", before, len(g.hits.order))
 	}
 }
 

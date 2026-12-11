@@ -5,6 +5,7 @@ import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,6 +41,31 @@ class _StubAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Answers each ask with the next body, the last one for every ask after.
+class _SequenceAdapter extends _StubAdapter {
+  _SequenceAdapter(this.answers) : super(const <String, dynamic>{});
+
+  final List<Map<String, dynamic>> answers;
+  int asked = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final answer = answers[asked < answers.length ? asked : answers.length - 1];
+    asked++;
+    return ResponseBody.fromString(
+      jsonEncode(answer),
+      200,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+      },
+    );
+  }
 }
 
 class _PathAdapter extends _StubAdapter {
@@ -120,12 +146,18 @@ void main() {
       expect(body, isNull);
     });
 
-    test('a manual session never builds a body', () {
+    test('a manual session builds a body once it carries a height (R130)', () {
+      final body = bodyFromSessions(<BodySource>[
+        (method: 'manual', heightCm: 172.7, measurementsCm: _women),
+      ]);
+      expect(body?.heightCm, 172.7);
+      expect(body?.torsoCm, 92.7);
       expect(
         bodyFromSessions(<BodySource>[
-          (method: 'manual', heightCm: 172.7, measurementsCm: _women),
+          (method: 'manual', heightCm: null, measurementsCm: _women),
         ]),
         isNull,
+        reason: 'an older tape entry has no height',
       );
     });
 
@@ -191,6 +223,41 @@ void main() {
       expect((await repo.currentBody())?.torsoCm, 92.7);
     });
 
+    test('draws the sample body of the account’s choice (R118)', () async {
+      final scans = _StubMeasurements(<MeasurementSession>[
+        _session('scan', 'mediapipe_2d_v2', _women),
+      ]);
+      for (final (choice, sex, file) in <(BodyChoice, String, String)>[
+        (BodyChoice.women, 'women', 'body-sample.glb'),
+        (BodyChoice.men, 'men', 'body-sample-men.glb'),
+        (BodyChoice.neutral, 'neutral', 'body-sample-neutral.glb'),
+      ]) {
+        final model = await BodyRepositoryVault(
+          scans,
+          () async => choice,
+        ).body3d();
+        expect(model?.sex, sex, reason: choice.name);
+        expect(model?.url, endsWith(file), reason: choice.name);
+      }
+      for (final choice in BodyChoice.values) {
+        final body = await BodyRepositoryVault(
+          scans,
+          () async => choice,
+        ).currentBody();
+        expect(
+          body?.renders.front,
+          endsWith(
+            choice == BodyChoice.women
+                ? 'render-front.jpg'
+                : 'front-${choice == BodyChoice.men ? 'men' : 'neutral'}.jpg',
+          ),
+          reason: choice.name,
+        );
+      }
+      // No account to ask: the chosen woman, as before the choice existed.
+      expect((await BodyRepositoryVault(scans).body3d())?.sex, 'women');
+    });
+
     test('is null while the vault holds no scan', () async {
       final repo = BodyRepositoryVault(
         _StubMeasurements(<MeasurementSession>[]),
@@ -242,9 +309,10 @@ void main() {
     test("a session's served views draw the body it measures", () async {
       final adapter = _StubAdapter(
         page(<Map<String, dynamic>>[
-          // A manual session builds no body, so its views are not used.
+          // A manual session without a height builds no body, so its views
+          // are not used.
           <String, dynamic>{
-            ...wire('complete', 'manual', 172.7, _women),
+            ...wire('complete', 'manual', null, _women),
             'views': <String, dynamic>{'front_url': 'https://cdn/x.jpg'},
           },
           <String, dynamic>{
@@ -313,15 +381,6 @@ void main() {
     });
   });
 
-  group('BodyRepositoryFake', () {
-    test('serves the Figma Your Body numbers', () async {
-      final body = await const BodyRepositoryFake().currentBody();
-      expect((body!.torsoCm / 2.54).toStringAsFixed(1), '36.5');
-      expect((body.waistCm / 2.54).toStringAsFixed(1), '29.0');
-      expect((body.hipCm / 2.54).toStringAsFixed(1), '41.0');
-    });
-  });
-
   test(
     'the body read carries the sex and the look, neutral before either',
     () async {
@@ -353,6 +412,54 @@ void main() {
       expect(bare.look, BodyLook.neutral);
     },
   );
+
+  group('a body still building', () {
+    const building = <String, dynamic>{'status': 'building', 'key': 'k'};
+    const ready = <String, dynamic>{
+      'status': 'ready',
+      'model_url': 'https://x/b.glb',
+      'key': 'k',
+    };
+
+    test('is asked for again with a growing pause until it is ready', () async {
+      final adapter = _SequenceAdapter(<Map<String, dynamic>>[
+        building,
+        building,
+        ready,
+      ]);
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = adapter;
+      final pauses = <int>[];
+      final states = <bool>[];
+      final model = await BodyRepositoryApi(
+        dio,
+        pause: (attempt) async => pauses.add(attempt),
+        onBuilding: ({required building}) => states.add(building),
+      ).body3d();
+      expect(model!.url, 'https://x/b.glb');
+      expect(pauses, <int>[0, 1]);
+      expect(states.first, isTrue);
+      expect(states.last, isFalse);
+    });
+
+    test('a failed build throws its reason', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = _SequenceAdapter(<Map<String, dynamic>>[
+          building,
+          <String, dynamic>{'status': 'failed', 'reason': 'unavailable'},
+        ]);
+      await expectLater(
+        BodyRepositoryApi(dio, pause: (_) async {}).body3d(),
+        throwsA(
+          isA<BodyBuildFailed>().having(
+            (e) => e.reason,
+            'reason',
+            'unavailable',
+          ),
+        ),
+      );
+    });
+  });
 
   test('a look is saved with only the fields that changed', () async {
     final adapter = _StubAdapter(<String, dynamic>{

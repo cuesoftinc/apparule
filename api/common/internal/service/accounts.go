@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
@@ -144,13 +145,24 @@ func randomHex(n int) string {
 
 // Me reads the caller's account.
 func (s *Services) Me(ctx context.Context, p *Principal) (*model.Account, error) {
-	var a *model.Account
+	return repository.ReadAccount(ctx, s.DB, p.AccountID)
+}
+
+// SetLanguage is PATCH /me/language: the language the account's notifications, push and email are written in.
+func (s *Services) SetLanguage(ctx context.Context, p *Principal, language string) (*model.Account, error) {
+	if !i18n.Valid(language) {
+		return nil, invalid("language must be en, fr, pt, sw or ar")
+	}
+	var out *model.Account
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := repository.UpdateAccount(ctx, tx, p.AccountID, repository.AccountPatch{Language: &language}); err != nil {
+			return err
+		}
 		var err error
-		a, err = repository.GetAccount(ctx, tx, p.AccountID)
+		out, err = repository.GetAccount(ctx, tx, p.AccountID)
 		return err
 	})
-	return a, err
+	return out, err
 }
 
 // MePatch is PATCH /me's body.
@@ -164,16 +176,43 @@ type MePatch struct {
 	PrivacyPrefs        *map[string]bool `json:"privacy_prefs"`
 	MeasurementTemplate *string          `json:"measurement_template"`
 	TemplateSet         bool             `json:"-"`
+	BodyChoice          *string          `json:"body_choice"`
+	// AvatarMediaID is an avatar upload of the caller's; AvatarSet with it nil removes the photo.
+	AvatarMediaID *string `json:"avatar_media_id"`
+	AvatarSet     bool    `json:"-"`
 }
 
 func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*model.Account, error) {
+	var photo *coverMove
+	if in.AvatarSet && in.AvatarMediaID != nil {
+		var unchanged bool
+		var err error
+		if photo, unchanged, err = s.prepareAvatar(ctx, p, *in.AvatarMediaID); err != nil {
+			return nil, err
+		}
+		if unchanged {
+			in.AvatarSet = false
+		}
+	}
 	var out *model.Account
+	var wore, wears *string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		current, err := repository.GetAccount(ctx, tx, p.AccountID)
 		if err != nil {
 			return err
 		}
+		wore = current.AvatarURL
 		var patch repository.AccountPatch
+		if in.AvatarSet {
+			var key *string
+			if photo != nil {
+				if err := photo.confirm(ctx, tx); err != nil {
+					return err
+				}
+				key = &photo.dst
+			}
+			patch.AvatarKey = &key
+		}
 		if in.Username != nil && *in.Username != current.Username {
 			name := *in.Username
 			if !usernameRe.MatchString(name) {
@@ -270,6 +309,15 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 				case "nearby_recommendations":
 					prefs.NearbyRecommendations = v
 				case "model_training":
+					// A change is a new consent record (a withdrawal too); the same answer adds none.
+					if v != current.PrivacyPrefs.ModelTraining {
+						if v && p.Minor() {
+							return minorTraining()
+						}
+						if _, err := repository.RecordConsent(ctx, tx, p.AccountID, repository.ModelTrainingDocument, modelTrainingVersion, v); err != nil {
+							return err
+						}
+					}
 					prefs.ModelTraining = v
 				case "share_links":
 					prefs.ShareLinks = v
@@ -286,16 +334,40 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 			}
 			patch.MeasurementTemplate = in.MeasurementTemplate
 		}
+		if in.BodyChoice != nil {
+			if !validBodyChoice(*in.BodyChoice) {
+				return invalid("body_choice must be women, men or neutral")
+			}
+			patch.BodyChoice = in.BodyChoice
+		}
 		if err := repository.UpdateAccount(ctx, tx, p.AccountID, patch); err != nil {
 			if errors.Is(err, repository.ErrConflict) {
 				return conflict("name_taken", "That username is taken")
 			}
 			return err
 		}
+		if in.AvatarSet && s.ownAvatarKey(wore) && !sameKey(wore, *patch.AvatarKey) {
+			if err := repository.RetireAvatarMedia(ctx, tx, p.AccountID, *wore); err != nil {
+				return err
+			}
+		}
 		out, err = repository.GetAccount(ctx, tx, p.AccountID)
+		if err == nil {
+			wears = out.AvatarURL
+		}
 		return err
 	})
-	return out, err
+	if err != nil {
+		if photo != nil {
+			s.dropUnreferenced(ctx, photo.dst)
+		}
+		return out, err
+	}
+	if photo != nil {
+		photo.finish(ctx, s)
+	}
+	s.afterAvatarChange(ctx, p.AccountID, wears, wore)
+	return out, nil
 }
 
 func (s *Services) Consent(ctx context.Context, p *Principal) ([]model.Consent, error) {
@@ -311,14 +383,35 @@ func (s *Services) Consent(ctx context.Context, p *Principal) ([]model.Consent, 
 	return out, err
 }
 
+// minorTraining refuses the grant of anyone not 18 or over: a parent's
+// approval does not cover it (R31, R51), so a minor is never in the training set.
+func minorTraining() *Error {
+	return forbidden("minor_not_eligible", "Model training is for accounts aged 18 and over")
+}
+
+// modelTrainingVersion is the version of the model_training document.
+const modelTrainingVersion = "1"
+
 func (s *Services) RecordConsent(ctx context.Context, p *Principal, document, version string) (*model.Consent, error) {
-	if (document != "tos" && document != "privacy") || strings.TrimSpace(version) == "" {
-		return nil, invalid("document (tos|privacy) and version are required")
+	return s.RecordConsentDecision(ctx, p, document, version, true)
+}
+
+// RecordConsentDecision adds a consent record. Only model_training can be
+// withdrawn (granted false); terms and privacy are accepted or absent.
+func (s *Services) RecordConsentDecision(ctx context.Context, p *Principal, document, version string, granted bool) (*model.Consent, error) {
+	if (document != "tos" && document != "privacy" && document != repository.ModelTrainingDocument) || strings.TrimSpace(version) == "" {
+		return nil, invalid("document (tos|privacy|model_training) and version are required")
+	}
+	if !granted && document != repository.ModelTrainingDocument {
+		return nil, invalid("only model_training can be withdrawn")
+	}
+	if document == repository.ModelTrainingDocument && granted && p.Minor() {
+		return nil, minorTraining()
 	}
 	var c *model.Consent
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		c, err = repository.RecordConsent(ctx, tx, p.AccountID, document, strings.TrimSpace(version))
+		c, err = repository.RecordConsent(ctx, tx, p.AccountID, document, strings.TrimSpace(version), granted)
 		return err
 	})
 	return c, err
@@ -327,7 +420,7 @@ func (s *Services) RecordConsent(ctx context.Context, p *Principal, document, ve
 // ExportData is "Download my data" (pages.md B7; data-model.md §4).
 func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any, error) {
 	out := map[string]any{}
-	var rows []*repository.OrderRow
+	var rows, designerRows []*repository.OrderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		account, err := repository.GetAccount(ctx, tx, p.AccountID)
 		if err != nil {
@@ -353,6 +446,30 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 		for i, ss := range sessions {
 			sessionOut[i] = ss.Session
 		}
+		designerID := ""
+		if d, err := repository.DesignerByAccount(ctx, tx, p.AccountID); err == nil {
+			designerID = d.ID
+		} else if !errors.Is(err, repository.ErrNotFound) {
+			return err
+		}
+		side, err := repository.ExportDesignerSide(ctx, tx, p.AccountID, designerID)
+		if err != nil {
+			return err
+		}
+		asDesigner, err := repository.ListOrders(ctx, tx, p.AccountID, "designer", 0, 10_000)
+		if err != nil {
+			return err
+		}
+		designerRows = asDesigner
+		out["designer_profile"] = side.DesignerProfile
+		out["posts"] = side.Posts
+		out["earnings"] = side.Earnings
+		out["payouts"] = side.Payouts
+		out["comments"] = side.Comments
+		out["messages"] = side.Messages
+		out["follows"] = side.Follows
+		out["blocks"] = side.Blocks
+		out["reports_filed"] = side.ReportsFiled
 		out["account"] = account
 		out["sessions"] = sessionOut
 		rows = orders
@@ -369,6 +486,11 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 		orderOut[i] = *s.orderOut(ctx, o)
 	}
 	out["orders"] = orderOut
+	designerOut := make([]model.Order, len(designerRows))
+	for i, o := range designerRows {
+		designerOut[i] = *s.orderOut(ctx, o)
+	}
+	out["orders_as_designer"] = designerOut
 	return out, nil
 }
 

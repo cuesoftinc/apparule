@@ -5,7 +5,7 @@
 import { IconButton } from "@/components/ui/IconButton";
 import { Button } from "@/components/ui/Button";
 import { BareInput } from "@/components/ui/Input";
-import { Lock, Search, SlidersHorizontal, Users } from "lucide-react";
+import { Lock, Search, SlidersHorizontal, Users } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";

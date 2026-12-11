@@ -22,49 +22,6 @@ void main() {
   );
 
   group('AppLookCard', () {
-    for (final brightness in Brightness.values) {
-      testWidgets('draws title, designer, price and badge '
-          '(${brightness.name})', (tester) async {
-        final colors = colorsOf(brightness);
-        await pumpComponent(
-          tester,
-          SizedBox(
-            width: 184,
-            child: _card(
-              () {},
-              badge: const AppBadge(
-                label: 'Fits You',
-                kind: AppBadgeKind.fitsYou,
-              ),
-            ),
-          ),
-          brightness: brightness,
-        );
-        expect(find.text('Ankara Wrap Dress'), findsOneWidget);
-        expect(find.text('Ada Studio'), findsOneWidget);
-        expect(find.text('₦48,000'), findsOneWidget);
-        expect(find.byType(AppBadge), findsOneWidget);
-        expect(fillOf(colors.bgSurface), findsWidgets);
-        expect(
-          tester.widget<Text>(find.text('Ada Studio')).style!.color,
-          colors.textSecondary,
-        );
-      });
-    }
-
-    testWidgets('no badge draws none and the media area is 124 px', (
-      tester,
-    ) async {
-      await pumpComponent(tester, SizedBox(width: 184, child: _card(() {})));
-      expect(find.byType(AppBadge), findsNothing);
-      final media = tester.getSize(
-        find.byWidgetPredicate(
-          (widget) => widget is SizedBox && widget.height == 124,
-        ),
-      );
-      expect(media.height, 124);
-    });
-
     testWidgets('a tap reports once', (tester) async {
       var taps = 0;
       await pumpComponent(

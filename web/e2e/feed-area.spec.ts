@@ -305,11 +305,16 @@ test.describe("desktop 1440", () => {
       .getByRole("button", { name: /Amara Designs, new story/ })
       .click();
     const fill = page.getByTestId("segment-current");
-    await expect(fill).toHaveCSS("width", /.+/);
-    const box = await fill.evaluate((el) => ({
-      w: el.getBoundingClientRect().width,
-      p: el.parentElement!.getBoundingClientRect().width,
-    }));
-    expect(box.w).toBeCloseTo(box.p, 0);
+    const gap = () =>
+      fill.evaluate((el) =>
+        Math.abs(
+          el.getBoundingClientRect().width -
+            el.parentElement!.getBoundingClientRect().width,
+        ),
+      );
+    // the first laid-out frame of the card can read the percentage width as 0; it is full from the next frame and holds
+    await expect.poll(gap, { timeout: 5_000 }).toBeLessThan(0.5);
+    await page.waitForTimeout(600);
+    expect(await gap()).toBeLessThan(0.5);
   });
 });

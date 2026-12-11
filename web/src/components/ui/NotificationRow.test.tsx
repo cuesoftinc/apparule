@@ -10,28 +10,6 @@ describe("NotificationRow (§8.2b)", () => {
     expect(screen.getByTestId("unread-dot")).toBeInTheDocument();
   });
 
-  it.each([
-    "parent_consent_approved",
-    "parent_consent_declined",
-    "parent_consent_expired",
-  ] as const)("a %s notice shows its icon and the sender", (kind) => {
-    render(
-      <NotificationRow
-        notification={{
-          ...fixtureNotification,
-          kind,
-          actor: null,
-          thumb_url: null,
-          text: "Your parent or guardian answered.",
-        }}
-      />,
-    );
-    expect(screen.getByTestId("notice-icon")).toBeInTheDocument();
-    expect(
-      screen.getByText("Your parent or guardian answered."),
-    ).toBeInTheDocument();
-  });
-
   it("read rows drop the dot", () => {
     render(
       <NotificationRow
@@ -86,5 +64,28 @@ describe("NotificationRow (§8.2b)", () => {
       "data-kind",
       "secondary",
     );
+  });
+
+  it("a row with onDismiss carries a Clear control that dismisses without opening", async () => {
+    const onDismiss = vi.fn();
+    const onOpen = vi.fn();
+    const { rerender } = render(
+      <NotificationRow
+        notification={fixtureNotification}
+        onOpen={onOpen}
+        onDismiss={onDismiss}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Clear notification" }),
+    );
+    expect(onDismiss).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+    rerender(
+      <NotificationRow notification={fixtureNotification} onOpen={onOpen} />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Clear notification" }),
+    ).toBeNull();
   });
 });

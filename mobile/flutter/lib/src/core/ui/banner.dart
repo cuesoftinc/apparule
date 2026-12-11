@@ -1,8 +1,9 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Banner` set's `tone` axis (95:1220).
@@ -60,9 +61,9 @@ class _AppBannerState extends State<AppBanner> {
 
     // Figma master: info=circled-i, warn/error=triangle, success=check.
     final icon = switch (widget.tone) {
-      BannerTone.info => LucideIcons.info,
-      BannerTone.warn || BannerTone.error => LucideIcons.triangleAlert,
-      BannerTone.success => LucideIcons.circleCheck,
+      BannerTone.info => AppIcons.info,
+      BannerTone.warn || BannerTone.error => AppIcons.alert,
+      BannerTone.success => AppIcons.circleCheck,
     };
     final hue = switch (widget.tone) {
       BannerTone.info => colors.link,
@@ -141,7 +142,7 @@ class _AppBannerState extends State<AppBanner> {
                       widget.onDismiss?.call();
                     },
                     radius: 16,
-                    child: Icon(LucideIcons.x, size: 16, color: colors.text2),
+                    child: Icon(AppIcons.close, size: 16, color: colors.text2),
                   ),
                 ),
               ),
@@ -188,28 +189,24 @@ class AppBannerRow extends StatelessWidget {
       BannerTone.info => (
         colors.accentTint,
         colors.accentPressed,
-        LucideIcons.info,
+        AppIcons.info,
       ),
       BannerTone.warn => (
         colors.stateTightTint,
         colors.stateTight,
-        LucideIcons.triangleAlert,
+        AppIcons.alert,
       ),
-      BannerTone.error => (
-        colors.bgRaised,
-        colors.stateDanger,
-        LucideIcons.triangleAlert,
-      ),
+      BannerTone.error => (colors.bgRaised, colors.stateDanger, AppIcons.alert),
       BannerTone.success => (
         colors.stateFitsTint,
         colors.stateFits,
-        LucideIcons.circleCheck,
+        AppIcons.circleCheck,
       ),
     };
     if (title != null) {
       return Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
+          horizontal: AppLayoutTokens.pageMargin,
           vertical: AppSpaceTokens.s4,
         ),
         child: DecoratedBox(
@@ -218,8 +215,7 @@ class AppBannerRow extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s16,
-              vertical: AppSpaceTokens.s10,
+              vertical: AppLayoutTokens.itemGap,
             ),
             child: Row(
               children: <Widget>[

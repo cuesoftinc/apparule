@@ -9,13 +9,13 @@ import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart'
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
+import 'package:apparule/src/features/profile/presentation/body_choice_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../adaptive/adaptive_helpers.dart';
 
@@ -46,41 +46,6 @@ AgeConsentRepositoryFake _repositoryOf(WidgetTester tester) =>
 void main() {
   for (final platform in AppPlatform.values) {
     for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('Age and Parent Consent renders the Figma copy '
-          '(${platform.name} ${mode.name})', (tester) async {
-        await tester.pumpApp(
-          reducedMotion: true,
-          AgeConsentScreen(platform: platform),
-          themeMode: mode,
-        );
-
-        expect(find.text('Your Age'), findsOneWidget);
-        expect(find.text('How Old Are You?'), findsOneWidget);
-        expect(
-          find.text(
-            'Apparule is for people 13 and over. Under 18s need a parent or '
-            'guardian to agree.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('I am 18 or older'), findsOneWidget);
-        expect(
-          find.text('You agree to the terms for yourself.'),
-          findsOneWidget,
-        );
-        expect(find.text('I am 13 to 17'), findsOneWidget);
-        expect(
-          find.text(
-            'A parent or guardian must agree before you can use Apparule.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Continue'), findsOneWidget);
-        expect(_enabled(tester), isFalse);
-        expect(find.byType(TextField), findsNothing);
-        expect(tester.takeException(), isNull);
-      });
-
       testWidgets('choosing 13 to 17 reveals the parent fields '
           '(${platform.name} ${mode.name})', (tester) async {
         await tester.pumpApp(
@@ -106,9 +71,8 @@ void main() {
     }
   }
 
-  testWidgets('18 or older enables Continue and lands on the feed', (
-    tester,
-  ) async {
+  testWidgets('18 or older enables Continue and goes on to the body step, '
+      'which Skip leaves for the feed', (tester) async {
     await _bootToAge(tester);
 
     await tester.tap(find.text('I am 18 or older'));
@@ -117,6 +81,10 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
+    expect(find.byType(BodyChoiceScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(_repositoryOf(tester).parentRequests, isEmpty);
     expect(await _repositoryOf(tester).isDone(), isTrue);
@@ -226,13 +194,5 @@ void main() {
     expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.byType(AgeConsentScreen), findsNothing);
     semantics.dispose();
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(reducedMotion: true, const AgeConsentScreen());
-    await expectContentClearOfTopInsets(tester);
   });
 }

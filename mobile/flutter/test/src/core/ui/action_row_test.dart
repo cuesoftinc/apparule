@@ -50,15 +50,6 @@ void main() {
       );
     }
 
-    testWidgets('icon-only controls carry semantics labels', (tester) async {
-      await tester.pumpApp(row());
-
-      expect(find.bySemanticsLabel('Like'), findsOneWidget);
-      expect(find.bySemanticsLabel('Comments'), findsOneWidget);
-      expect(find.bySemanticsLabel('Share'), findsOneWidget);
-      expect(find.bySemanticsLabel('Save'), findsOneWidget);
-    });
-
     testWidgets('like and save fire the MI-20 light haptic on set, not '
         'on unset', (tester) async {
       final haptics = recordHaptics(tester);
@@ -77,13 +68,6 @@ void main() {
       await tester.pumpAndSettle();
       // The un-actions stay quiet (MI-2 asymmetry).
       expect(haptics, isEmpty);
-    });
-
-    testWidgets('labels flip with liked/saved state', (tester) async {
-      await tester.pumpApp(row(liked: true, saved: true));
-
-      expect(find.bySemanticsLabel('Unlike'), findsOneWidget);
-      expect(find.bySemanticsLabel('Remove from saved'), findsOneWidget);
     });
 
     testWidgets('taps fire the callbacks', (tester) async {

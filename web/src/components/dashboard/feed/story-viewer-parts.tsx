@@ -5,7 +5,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
 
 export function Segments({
@@ -110,16 +110,4 @@ export function SideCard({
       <span aria-hidden className="absolute inset-0 bg-immersive/40" />
     </Pressable>
   );
-}
-
-export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return reduced;
 }

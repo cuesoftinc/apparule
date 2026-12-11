@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
 import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
+import 'package:apparule/src/features/profile/presentation/body_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
@@ -24,6 +25,7 @@ enum SettingsPage {
   notifications,
   privacy,
   appearance,
+  body,
   parentApproval,
   help,
   blockedAccounts;
@@ -34,6 +36,7 @@ enum SettingsPage {
     SettingsPage.notifications => const NotificationSettingsScreen(),
     SettingsPage.privacy => const PrivacySettingsScreen(),
     SettingsPage.appearance => const AppearanceScreen(),
+    SettingsPage.body => const BodySettingsScreen(),
     SettingsPage.parentApproval => const ParentConsentScreen(),
     SettingsPage.help => const HelpSupportScreen(),
     SettingsPage.blockedAccounts => const BlockedAccountsScreen(),

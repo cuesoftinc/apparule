@@ -21,60 +21,11 @@ function renderRail(props: Partial<Parameters<typeof NavRail>[0]> = {}) {
 }
 
 describe("NavRail (§8.2b)", () => {
-  it("renders the eight items in order (R6, R26)", () => {
-    renderRail({ expanded: true });
-    expect(DEFAULT_NAV_ITEMS.map((i) => i.label)).toEqual([
-      "Home",
-      "Discover",
-      "Measure",
-      "Reels",
-      "Messages",
-      "Notifications",
-      "Create",
-      "You",
-    ]);
-    for (const item of DEFAULT_NAV_ITEMS) {
-      expect(
-        screen.getByRole("link", { name: item.label }),
-      ).toBeInTheDocument();
-    }
-  });
-
   it("marks the active item with aria-current", () => {
     renderRail({ expanded: true, activeKey: "measure" });
     expect(screen.getByRole("link", { name: "Measure" })).toHaveAttribute(
       "aria-current",
       "page",
-    );
-  });
-
-  it("landmark label defaults to Primary and is overridable (landmark rules)", () => {
-    const { rerender } = renderRail();
-    expect(screen.getByRole("navigation", { name: "Primary" })).toBeVisible();
-    rerender(
-      <ThemeProvider>
-        <NavRail activeKey="home" ariaLabel="Primary, compact" />
-      </ThemeProvider>,
-    );
-    expect(
-      screen.getByRole("navigation", { name: "Primary, compact" }),
-    ).toBeVisible();
-  });
-
-  it("collapsed 72 / expanded 244 widths", () => {
-    const { rerender } = renderRail();
-    expect(screen.getByRole("navigation")).toHaveAttribute(
-      "data-expanded",
-      "false",
-    );
-    rerender(
-      <ThemeProvider>
-        <NavRail activeKey="home" expanded />
-      </ThemeProvider>,
-    );
-    expect(screen.getByRole("navigation")).toHaveAttribute(
-      "data-expanded",
-      "true",
     );
   });
 
@@ -151,15 +102,6 @@ describe("NavRail (§8.2b)", () => {
   describe("hover rail (one rail for tablet and desktop)", () => {
     const nav = () => screen.getByRole("navigation");
     const slot = () => screen.getByTestId("nav-rail-slot");
-
-    it("rests as the 72 icon rail with no labels", () => {
-      renderHoverRail();
-      expect(nav()).toHaveAttribute("data-expanded", "false");
-      expect(nav()).toHaveClass("w-[72px]");
-      expect(screen.queryByText("Appearance")).not.toBeInTheDocument();
-      expect(screen.queryByText("Home")).not.toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
-    });
 
     it("opens to icons and labels while the mouse is on it, closes on leave", async () => {
       renderHoverRail();

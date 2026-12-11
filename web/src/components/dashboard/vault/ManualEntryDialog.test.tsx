@@ -70,6 +70,7 @@ describe("ManualEntryDialog", () => {
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
     const entry = onSave.mock.calls[0]![0];
     expect(entry.heightCm).toBe(172.7);
+    expect(entry.weightKg).toBeNull();
     expect(entry.measurements).toEqual(
       expect.arrayContaining([
         { name: "waist", value_cm: 81.3 },
@@ -107,7 +108,7 @@ describe("ManualEntryDialog", () => {
   });
 
   it("an unusual value asks for a double-check and still saves", () => {
-    render(<Dialog values={{}} height={null} />);
+    render(<Dialog values={{}} />);
     fireEvent.change(screen.getByTestId("manual-waist"), {
       target: { value: "3" },
     });
@@ -119,7 +120,7 @@ describe("ManualEntryDialog", () => {
 
   it("nothing entered keeps Save off; a failed save says so and stays open", async () => {
     const onSave = vi.fn().mockRejectedValue(new Error("x"));
-    render(<Dialog values={{}} height={null} onSave={onSave} />);
+    render(<Dialog values={{}} onSave={onSave} />);
     expect(screen.getByTestId("manual-save")).toBeDisabled();
     fireEvent.change(screen.getByTestId("manual-hip"), {
       target: { value: "40" },
@@ -128,5 +129,59 @@ describe("ManualEntryDialog", () => {
     expect(
       await screen.findByText("Couldn’t save the session — try again."),
     ).toBeInTheDocument();
+  });
+
+  it("a height is required: Save stays off until one is typed (R130)", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<Dialog height={null} onSave={onSave} />);
+    expect(screen.getByTestId("manual-save")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("manual-height-ft"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByTestId("manual-height-in"), {
+      target: { value: "8" },
+    });
+    expect(screen.getByTestId("manual-save")).toBeEnabled();
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].heightCm).toBe(172.7);
+  });
+
+  it("the weight is optional and saves as canonical kilograms", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<Dialog onSave={onSave} />);
+    expect(screen.getByTestId("manual-weight")).toHaveTextContent(
+      "Weight (Optional)",
+    );
+    fireEvent.change(screen.getByTestId("manual-weight-input"), {
+      target: { value: "150" },
+    });
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].weightKg).toBe(68);
+  });
+
+  it("a weight outside 25 to 300 kg reads as an error and turns Save off", () => {
+    render(<Dialog />);
+    fireEvent.change(screen.getByTestId("manual-weight-input"), {
+      target: { value: "20" },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter a weight from 55 to 661 lb.",
+    );
+    expect(screen.getByTestId("manual-save")).toBeDisabled();
+  });
+
+  it("switching to cm keeps the same weight in kilograms", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<Dialog onSave={onSave} />);
+    fireEvent.change(screen.getByTestId("manual-weight-input"), {
+      target: { value: "150" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "cm" }));
+    expect(screen.getByTestId("manual-weight-input")).toHaveValue("68");
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].weightKg).toBe(68);
   });
 });

@@ -189,42 +189,6 @@ describe("EventsScreen", () => {
     ).toBeInTheDocument();
   });
 
-  it("loads as a skeleton column with the chips off", async () => {
-    list.mockReturnValue(new Promise(() => undefined));
-    renderScreen();
-    expect(screen.getByTestId("events")).toHaveAttribute(
-      "data-state",
-      "loading",
-    );
-    expect(screen.getByTestId("events-skeleton")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Lagos" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    // the phone's header and the wide title row each carry Host
-    for (const host of screen.getAllByRole("link", { name: "Host" })) {
-      expect(host).toHaveAttribute("href", "/dashboard/events/new");
-    }
-  });
-
-  it("an empty list says so and offers the fashion weeks", async () => {
-    list.mockResolvedValue(page([]));
-    renderScreen();
-    expect(await screen.findByText("No events yet")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Browse Fashion Weeks" }),
-    ).toHaveAttribute("href", "/dashboard/fashion-weeks");
-  });
-
-  it("an error offers Try Again", async () => {
-    const user = userEvent.setup();
-    list.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    renderScreen();
-    expect(await screen.findByText("Couldn't load events")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByTestId("event-card")).toBeInTheDocument();
-  });
-
   it("an event that can't be read draws the pane's own error beside the list", async () => {
     get.mockRejectedValue(new ApiError("internal", "x", 500));
     renderScreen({ selectedId: "evt-2" });

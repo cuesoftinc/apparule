@@ -2,11 +2,16 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -79,6 +84,7 @@ class MeasurementsView extends StatefulWidget {
     this.stage,
     this.footerBuilder,
     this.animate = false,
+    this.floatActions = false,
     super.key,
   });
 
@@ -130,6 +136,11 @@ class MeasurementsView extends StatefulWidget {
   /// Pinned under the list, drawn for the unit the rows show now; wins over
   /// [actions].
   final Widget Function(MeasureUnit unit)? actionsBuilder;
+
+  /// Float [actions] in a `FloatingActionBar` over the foot of the list on a
+  /// phone, instead of pinning them under it; a screen with no tab bar under
+  /// it sets this.
+  final bool floatActions;
 
   /// Rows rise in one after another (the capture result).
   final bool animate;
@@ -217,6 +228,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
 
     final actions = widget.actionsBuilder?.call(_unit) ?? widget.actions;
     final inline = actions != null && isYouWide(context);
+    final floating = widget.floatActions && actions != null && !inline;
     final footer = widget.footerBuilder?.call(_unit) ?? widget.footer;
     final stage = widget.stage;
     if (stage != null && !isYouWide(context)) {
@@ -229,6 +241,8 @@ class _MeasurementsViewState extends State<MeasurementsView> {
           ?readout,
           switches,
           for (final row in rows) _side(row),
+          const SizedBox(height: AppSpaceTokens.s12),
+          _side(const AccuracyDisclaimer()),
           if (footer != null) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s12),
             _side(footer),
@@ -238,7 +252,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
         actions: actions,
       );
     }
-    return Column(
+    final column = Column(
       children: <Widget>[
         if (stage != null)
           // A body stage on a wide window: the compact bar, with the
@@ -284,36 +298,38 @@ class _MeasurementsViewState extends State<MeasurementsView> {
         // ground (C84).
         Flexible(
           fit: inline ? FlexFit.loose : FlexFit.tight,
-          child: ListView(
-            shrinkWrap: inline,
-            // With [top] the read-out and the switches scroll too, at their
-            // own sides; the other parts keep the list's 20.
-            padding: top == null
-                ? const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20)
-                : EdgeInsets.zero,
-            children: <Widget>[
-              if (top != null) ...<Widget>[
-                if (stage != null) top else _side(top),
-                ?readout,
-                switches,
-              ],
-              // An iPad window: the rows in two columns where they fit.
-              if (isYouWide(context))
-                _side(
-                  YouColumns(minColumn: 280, maxColumns: 2, children: rows),
-                  when: top != null,
-                )
-              else
-                for (final row in rows) _side(row, when: top != null),
-              if (footer != null) ...<Widget>[
+          child: Builder(
+            builder: (context) => ListView(
+              shrinkWrap: inline,
+              // With [top] the read-out and the switches scroll too, at their
+              // own sides; the other parts keep the list's 20.
+              padding: _listPadding(context, top, floating),
+              children: <Widget>[
+                if (top != null) ...<Widget>[
+                  if (stage != null) top else _side(top),
+                  ?readout,
+                  switches,
+                ],
+                // An iPad window: the rows in two columns where they fit.
+                if (isYouWide(context))
+                  _side(
+                    YouColumns(minColumn: 280, maxColumns: 2, children: rows),
+                    when: top != null,
+                  )
+                else
+                  for (final row in rows) _side(row, when: top != null),
                 const SizedBox(height: AppSpaceTokens.s12),
-                _side(footer, when: top != null),
-                const SizedBox(height: AppSpaceTokens.s12),
+                _side(const AccuracyDisclaimer(), when: top != null),
+                if (footer != null) ...<Widget>[
+                  const SizedBox(height: AppSpaceTokens.s12),
+                  _side(footer, when: top != null),
+                  const SizedBox(height: AppSpaceTokens.s12),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-        if (actions != null)
+        if (actions != null && !floating)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s20,
@@ -325,6 +341,23 @@ class _MeasurementsViewState extends State<MeasurementsView> {
           ),
       ],
     );
+    return floating
+        ? FloatingBarHost(
+            body: column,
+            bar: FloatingActionBar(actions: <Widget>[actions]),
+          )
+        : column;
+  }
+
+  EdgeInsetsGeometry _listPadding(
+    BuildContext context,
+    Widget? top,
+    bool floating,
+  ) {
+    final base = top == null
+        ? const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20)
+        : EdgeInsets.zero;
+    return floating ? appScrollPadding(context, base) : base;
   }
 }
 
@@ -350,6 +383,9 @@ class _StageLayout extends StatelessWidget {
 
   static const double _peek = 64;
 
+  /// The room the Photo and 3D tabs and the photo note take around the stage.
+  static const double _chrome = 160;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -361,8 +397,12 @@ class _StageLayout extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               final peek = (_peek / box.maxHeight).clamp(0.05, 0.5);
-              // Tabs, the photo note and the peek stay clear of the stage.
-              final room = (box.maxHeight - _peek - 112).clamp(200.0, 560.0);
+              // The tabs (12 above, 44 high, 12 below) and the photo note
+              // stay clear of the stage and the peek.
+              final room = (box.maxHeight - _peek - _chrome).clamp(
+                200.0,
+                560.0,
+              );
               return Stack(
                 children: <Widget>[
                   Positioned.fill(
@@ -435,9 +475,9 @@ class _StageLayout extends StatelessWidget {
         if (actions != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
             ),
             child: actions,

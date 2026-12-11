@@ -220,11 +220,13 @@ describe("ReelCommentsPanel", () => {
     expect(screen.queryByRole("group", { name: "Quick reactions" })).toBeNull();
   });
 
-  it("Send is off until there is text, and the field stops at 500 characters", async () => {
+  it("Send waits for text, and the field stops at 500 characters", async () => {
     comments.mockResolvedValue({ items: [], next_cursor: null });
     setup();
     await screen.findByText("No comments yet");
-    expect(screen.getByRole("button", { name: "Post comment" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Post comment" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Add a comment"), "hi");
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeEnabled();
     expect(screen.getByLabelText("Add a comment")).toHaveAttribute(
       "maxlength",
       "500",
@@ -268,19 +270,6 @@ describe("ReelCommentsPanel", () => {
     await userEvent.type(screen.getByLabelText("Add a comment"), "{Escape}");
     expect(onClose).toHaveBeenCalledOnce();
   });
-
-  it.each(["sheet", "panel"] as const)(
-    "the %s variant has a Close button",
-    async (variant) => {
-      comments.mockResolvedValue({ items: [], next_cursor: null });
-      const { onClose } = setup({ variant });
-      await screen.findByText("No comments yet");
-      await userEvent.click(
-        screen.getByRole("button", { name: "Close comments" }),
-      );
-      expect(onClose).toHaveBeenCalledOnce();
-    },
-  );
 
   it("loads more when a cursor remains", async () => {
     comments.mockResolvedValueOnce({

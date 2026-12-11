@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -119,17 +120,20 @@ class UserRow extends StatelessWidget {
           // MI-7: the state swap cross-morphs 150ms (D55), labels off
           // the l10n catalog like every consumer surface (D69).
           AppTrailingCap(
-            child: MorphSwap(
-              child: Button(
-                key: ValueKey<UserRowTrailing>(trailing),
-                label: trailing == UserRowTrailing.follow
-                    ? context.l10n.exploreFollow
-                    : context.l10n.exploreFollowing,
-                kind: trailing == UserRowTrailing.follow
-                    ? ButtonKind.primary
-                    : ButtonKind.secondary,
-                size: ButtonSize.sm,
-                onPressed: _trailingHandler,
+            // The face is 36; the tap area is the 48 touch target.
+            child: ButtonTouchTarget(
+              child: MorphSwap(
+                child: Button(
+                  key: ValueKey<UserRowTrailing>(trailing),
+                  label: trailing == UserRowTrailing.follow
+                      ? context.l10n.exploreFollow
+                      : context.l10n.exploreFollowing,
+                  kind: trailing == UserRowTrailing.follow
+                      ? ButtonKind.primary
+                      : ButtonKind.secondary,
+                  size: ButtonSize.sm,
+                  onPressed: _trailingHandler,
+                ),
               ),
             ),
           ),
@@ -138,8 +142,8 @@ class UserRow extends StatelessWidget {
     );
 
     const padding = EdgeInsets.symmetric(
-      horizontal: AppSpaceTokens.s16,
-      vertical: AppSpaceTokens.s8,
+      horizontal: AppLayoutTokens.pageMargin,
+      vertical: AppSpaceTokens.s12,
     );
     if (onTap == null) {
       return Padding(padding: padding, child: rowOf());

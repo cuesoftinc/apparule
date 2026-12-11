@@ -7,7 +7,7 @@
 // Results at the foot. Edits stay a draft until Show Results.
 import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
-import { User } from "lucide-react";
+import { User } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Sheet } from "@/components/ui/Sheet";

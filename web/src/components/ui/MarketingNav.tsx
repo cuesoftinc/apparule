@@ -12,10 +12,11 @@
 // hamburger and the panel carries the links + ThemeToggle + Sign in
 // [Revised 2026-07-19 canon].
 import { Pressable } from "./Pressable";
+import { useHideOnScroll } from "./useHideOnScroll";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
-import { Menu, Star, X } from "lucide-react";
+import { Menu, Star, X } from "@/components/icons";
 import { BrandWordmark } from "./BrandWordmark";
 import { Button, ButtonLink } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";
@@ -36,7 +37,7 @@ export interface MarketingNavProps {
   starCount?: number | null;
   /** Analytics seam: `github_click` fires here (pages.md A1). */
   onGithubClick?: () => void;
-  /** Try Cloud handoff (→ /signin) — `try_cloud_click` fires here. */
+  /** Try Cloud handoff (sign in, then the Cloud page) — `try_cloud_click` fires here. */
   onTryCloud?: () => void;
   /**
    * Trailing slot before Sign in — the page mounts the theme toggle here
@@ -99,6 +100,7 @@ export function MarketingNav({
   const t = useT();
   const [stuck, setStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { barProps } = useHideOnScroll({ disabled: menuOpen });
   const githubAriaLabel = tNow("Star {githubRepoSlug} on GitHub", {
     githubRepoSlug: githubRepoSlug(githubHref),
   });
@@ -122,14 +124,14 @@ export function MarketingNav({
 
   return (
     <nav
+      {...barProps}
       data-state={stuck ? "stuck-blurred" : "top"}
       aria-label={t("Home")}
       className={clsx(
-        "sticky top-0 z-10 h-16 px-6 transition-colors duration-200 ease-standard",
+        "sticky top-0 z-10 h-16 px-6",
         stuck || menuOpen
           ? "border-b border-border bg-bg/80 backdrop-blur-md"
           : "bg-transparent",
-        "motion-reduce:transition-none",
         className,
       )}
     >

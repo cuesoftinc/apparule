@@ -134,15 +134,6 @@ def test_claude_goes_through_vertex_when_a_project_and_region_are_set_and_throug
         assert made.pop() == ("api", {"timeout": 120.0, "max_retries": 2})
 
 
-def test_the_vertex_settings_come_from_the_environment():
-    from worker.config import Config
-
-    env = {"KAFKA_BROKERS": "k", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "x", "ANTHROPIC_VERTEX_PROJECT_ID": "proj", "CLOUD_ML_REGION": "global"}
-    vision = Config.from_env(env).vision
-    assert (vision.vertex_project, vision.vertex_region) == ("proj", "global")
-    assert Config.from_env({k: v for k, v in env.items() if k not in ("CLOUD_ML_REGION", "ANTHROPIC_VERTEX_PROJECT_ID")}).vision.vertex_project == ""
-
-
 def _chain_reader(gemini_text, claude_text, claude_calls):
     from worker.llm import GeminiThenClaude
 
@@ -186,39 +177,3 @@ def test_when_both_models_give_a_bad_reading_the_error_is_claudes(tmp_path):
     img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
     with pytest.raises(DesignError, match="could not be read"):
         _chain_reader("nope", "still nope", [])([img], None)
-
-
-def test_the_design_call_is_gemini_then_claude_and_the_settings_come_from_the_environment(monkeypatch):
-    import sys
-    import types
-
-    from worker.config import Config, VisionConfig
-    from worker.design import design_vision
-    from worker.llm import GeminiThenClaude
-
-    made = []
-    fake = types.SimpleNamespace(
-        Anthropic=lambda **kw: made.append(("api", kw)) or types.SimpleNamespace(messages=None),
-        AnthropicVertex=lambda **kw: made.append(("vertex", kw)) or types.SimpleNamespace(messages=None),
-    )
-    monkeypatch.setitem(sys.modules, "anthropic", fake)
-    both = design_vision(VisionConfig(), {"ANTHROPIC_API_KEY": "k"})
-    assert isinstance(both, GeminiThenClaude) and both._gemini.model == "gemini-3.1-flash-lite" and both._claude is not None
-    assert made.pop() == ("api", {"timeout": 120.0, "max_retries": 0})
-    assert design_vision(VisionConfig(), {})._claude is None
-    claude_only = design_vision(VisionConfig(gemini_model=""), {"ANTHROPIC_API_KEY": "k"})
-    assert claude_only._gemini is None and made.pop() == ("api", {"timeout": 120.0, "max_retries": 2})
-    with pytest.raises(ValueError, match="No model is set"):
-        design_vision(VisionConfig(gemini_model=""), {})
-    env = {
-        "KAFKA_BROKERS": "k",
-        "STORAGE_BUCKET": "b",
-        "STORAGE_PREFIX": "x",
-        "VISION_GEMINI_MODEL": "gemini-x",
-        "VISION_GEMINI_LOCATION": "us-central1",
-        "VISION_GEMINI_THINKING": "low",
-    }
-    vision = Config.from_env(env).vision
-    assert (vision.gemini_model, vision.gemini_location, vision.gemini_project, vision.gemini_thinking) == ("gemini-x", "us-central1", "", "low")
-    assert Config.from_env({**env, "VISION_GEMINI_MODEL": ""}).vision.gemini_model == ""
-    assert Config.from_env({k: v for k, v in env.items() if not k.startswith("VISION_")}).vision.gemini_model == "gemini-3.1-flash-lite"

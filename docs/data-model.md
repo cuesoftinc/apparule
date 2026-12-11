@@ -33,6 +33,7 @@ erDiagram
         string username "unique (case-insensitive), 3-30 chars [a-z0-9._]; claimable on demand, required to enable a designer profile; rename max 1x/30d"
         json profile_location "optional, self-attested {city, state, country}, X-10 tier 1; powers near-me designer ranking + delivery pre-fill; sensitive PII (see section 4)"
         string deletion_state "active | deletion_pending"
+        string body_choice "women | men | neutral, nullable until chosen; the body the 3D models show, then the template's, else neutral (0114)"
         boolean is_private "default false; a private account's posts are not readable without signing in"
         datetime created_at
     }
@@ -95,8 +96,10 @@ erDiagram
     INSTANCE_REQUEST {
         uuid id PK
         uuid workspace_id FK
-        string status "queued | provisioning | active | rejected"
+        string status "queued | provisioning | active | rejected | cancelled | deprovisioned"
         string notes
+        string instance_url "set when staff make it active"
+        string staff_note "what staff tell the requester"
         datetime created_at
     }
     CONSENT_RECORD {
@@ -528,6 +531,12 @@ Every published photo post is converted to a 3D garment by the tryon worker, wit
 
 `post_garment3d` is written `queued` in the transaction that publishes the post (`POST /posts`, photo posts only: a Reel, story or replay has none until a sketch is attached), together with `apparule.tryon.garment_requested`; the job `garment3d_backfill` queues every published photo post that has no row. `apparule.tryon.garment_result` finishes the row whose current `job_id` it names, once per request id; a result for any other job (a sketch attached since) changes nothing. Result keys must sit under the environment's storage prefix, else the row fails as `result_rejected`. A sketch is an upload of kind `sketch` (safety check only), copied to `media/sketch/<id>/source.jpg`; its result finishes `designer_garment_sketch` the same way. Deleting a post or an account deletes the files its rows name.
 
+
+### 8.0 The 3D body build (migration 0123)
+
+| Table | Columns |
+| --- | --- |
+| `BODY_BUILD` | `customer_id` (`CUSTOMER`, primary key, cascade), `account_id` (cascade), `key` (the measurement set and look being built), `status` (`building \| failed`), `reason`, `requested_at`, `updated_at`: the build `GET /me/body` last started; deleted when `apparule.body.mesh_result` lands the mesh in storage |
 
 ### 8.1 Try On pictures and portraits (R59, R60; migration 0101) **[Built 2026-12-09]**
 

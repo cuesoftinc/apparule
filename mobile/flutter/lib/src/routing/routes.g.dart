@@ -10,7 +10,6 @@ List<RouteBase> get $appRoutes => [
   $appShellRoute,
   $legacyExploreRoute,
   $signInRoute,
-  $emailRequestRoute,
   $emailCodeRoute,
   $ageConsentRoute,
   $onboardingRoute,
@@ -34,6 +33,8 @@ List<RouteBase> get $appRoutes => [
   $blockedAccountsRoute,
   $accountDataRoute,
   $appearanceRoute,
+  $bodySettingsRoute,
+  $bodyChoiceRoute,
   $parentApprovalRoute,
   $parentHoldRoute,
   $helpSupportRoute,
@@ -76,10 +77,15 @@ List<RouteBase> get $appRoutes => [
   $rolesSettingsRoute,
   $pressRoute,
   $pressReplaysRoute,
+  $pressProfileRoute,
+  $staffVerificationsRoute,
   $designerPressKitRoute,
   $eventPressKitRoute,
   $eventPressRoute,
   $buyerRoute,
+  $wholesaleOrdersRoute,
+  $wholesaleOrderRoute,
+  $sampleRequestRoute,
   $inquiriesRoute,
   $inquiryRoute,
   $wholesaleSettingsRoute,
@@ -410,33 +416,6 @@ mixin $SignInRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/signin');
-
-  @override
-  void go(BuildContext context) => context.go(location);
-
-  @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
-
-  @override
-  void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
-
-  @override
-  void replace(BuildContext context) => context.replace(location);
-}
-
-RouteBase get $emailRequestRoute => GoRouteData.$route(
-  path: '/signin/email',
-  hasOverriddenOnExit: false,
-  factory: $EmailRequestRoute._fromState,
-);
-
-mixin $EmailRequestRoute on GoRouteData {
-  static EmailRequestRoute _fromState(GoRouterState state) =>
-      const EmailRequestRoute();
-
-  @override
-  String get location => GoRouteData.$location('/signin/email');
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -1201,6 +1180,60 @@ mixin $AppearanceRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/settings/appearance');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $bodySettingsRoute => GoRouteData.$route(
+  path: '/settings/body',
+  hasOverriddenOnExit: false,
+  factory: $BodySettingsRoute._fromState,
+);
+
+mixin $BodySettingsRoute on GoRouteData {
+  static BodySettingsRoute _fromState(GoRouterState state) =>
+      const BodySettingsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/settings/body');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $bodyChoiceRoute => GoRouteData.$route(
+  path: '/onboarding/body',
+  hasOverriddenOnExit: false,
+  factory: $BodyChoiceRoute._fromState,
+);
+
+mixin $BodyChoiceRoute on GoRouteData {
+  static BodyChoiceRoute _fromState(GoRouterState state) =>
+      const BodyChoiceRoute();
+
+  @override
+  String get location => GoRouteData.$location('/onboarding/body');
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -2458,6 +2491,64 @@ mixin $PressReplaysRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
+RouteBase get $pressProfileRoute => GoRouteData.$route(
+  path: '/press-profile/:username',
+  hasOverriddenOnExit: false,
+  factory: $PressProfileRoute._fromState,
+);
+
+mixin $PressProfileRoute on GoRouteData {
+  static PressProfileRoute _fromState(GoRouterState state) =>
+      PressProfileRoute(username: state.pathParameters['username']!);
+
+  PressProfileRoute get _self => this as PressProfileRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/press-profile/${Uri.encodeComponent(_self.username)}',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $staffVerificationsRoute => GoRouteData.$route(
+  path: '/staff/verifications',
+  hasOverriddenOnExit: false,
+  factory: $StaffVerificationsRoute._fromState,
+);
+
+mixin $StaffVerificationsRoute on GoRouteData {
+  static StaffVerificationsRoute _fromState(GoRouterState state) =>
+      const StaffVerificationsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/staff/verifications');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
 RouteBase get $designerPressKitRoute => GoRouteData.$route(
   path: '/press-kit/designer/:username',
   hasOverriddenOnExit: false,
@@ -2561,6 +2652,95 @@ mixin $BuyerRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/buyer');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $wholesaleOrdersRoute => GoRouteData.$route(
+  path: '/wholesale/orders',
+  hasOverriddenOnExit: false,
+  factory: $WholesaleOrdersRoute._fromState,
+);
+
+mixin $WholesaleOrdersRoute on GoRouteData {
+  static WholesaleOrdersRoute _fromState(GoRouterState state) =>
+      const WholesaleOrdersRoute();
+
+  @override
+  String get location => GoRouteData.$location('/wholesale/orders');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $wholesaleOrderRoute => GoRouteData.$route(
+  path: '/wholesale/orders/:id',
+  hasOverriddenOnExit: false,
+  factory: $WholesaleOrderRoute._fromState,
+);
+
+mixin $WholesaleOrderRoute on GoRouteData {
+  static WholesaleOrderRoute _fromState(GoRouterState state) =>
+      WholesaleOrderRoute(id: state.pathParameters['id']!);
+
+  WholesaleOrderRoute get _self => this as WholesaleOrderRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/wholesale/orders/${Uri.encodeComponent(_self.id)}',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $sampleRequestRoute => GoRouteData.$route(
+  path: '/wholesale/samples/:id',
+  hasOverriddenOnExit: false,
+  factory: $SampleRequestRoute._fromState,
+);
+
+mixin $SampleRequestRoute on GoRouteData {
+  static SampleRequestRoute _fromState(GoRouterState state) =>
+      SampleRequestRoute(id: state.pathParameters['id']!);
+
+  SampleRequestRoute get _self => this as SampleRequestRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/wholesale/samples/${Uri.encodeComponent(_self.id)}',
+  );
 
   @override
   void go(BuildContext context) => context.go(location);

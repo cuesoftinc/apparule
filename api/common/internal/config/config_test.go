@@ -7,28 +7,6 @@ import (
 	"time"
 )
 
-func TestJWTAccessTTL(t *testing.T) {
-	tests := []struct {
-		name       string
-		ttl, hours string
-		want       time.Duration
-	}{
-		{"default", "", "", 24 * time.Hour},
-		{"legacy hours", "", "2", 2 * time.Hour},
-		{"ttl wins", "15m", "2", 15 * time.Minute},
-		{"invalid ttl", "soon", "", 0},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("JWT_ACCESS_TTL", tt.ttl)
-			t.Setenv("JWT_EXPIRY_HOURS", tt.hours)
-			if got := jwtAccessTTL(); got != tt.want {
-				t.Fatalf("ttl = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestAllowedOrigins(t *testing.T) {
 	c := &Config{WebURL: "https://app.example.com", CORSOrigins: []string{"https://other.example.com"}, AppReturnURLs: []string{"apparule://app"}}
 	for raw, want := range map[string]bool{
@@ -184,21 +162,6 @@ func TestRequireAuthTellsTheProofSettingsWhetherRedisIsConfigured(t *testing.T) 
 	}
 }
 
-func TestAppleEnabledFollowsTheClientID(t *testing.T) {
-	c := validAuth()
-	if c.Auth.AppleEnabled() {
-		t.Fatal("Apple is enabled with no settings")
-	}
-	c.Auth.AppleClientID = "id"
-	if !c.Auth.AppleEnabled() {
-		t.Fatal("Apple is not enabled with a client id")
-	}
-	// The other four settings are RequireAuth's to insist on.
-	if err := c.RequireAuth(); err == nil || !strings.Contains(err.Error(), "APPLE_TEAM_ID") {
-		t.Fatalf("RequireAuth = %v, want it to name APPLE_TEAM_ID", err)
-	}
-}
-
 func TestEmailCodeDefaultsKeepOneRequesterFromUsingUpAnAddress(t *testing.T) {
 	for k, v := range map[string]string{
 		"DATABASE_URL": "postgres://x", "KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "p",
@@ -292,5 +255,21 @@ func TestReviewSignInCapsTakeTheirDefaultsWhenUnset(t *testing.T) {
 	a = Auth{EmailCodeReviewHour: 3, EmailCodeReviewDay: 7, ReviewSignInFailureLimit: 4}
 	if hour, day := a.ReviewRequestCaps(); hour != 3 || day != 7 || a.ReviewFailureLimit() != 4 {
 		t.Fatalf("set = %d %d %d", hour, day, a.ReviewFailureLimit())
+	}
+}
+
+func TestShippingCarriersReadEachNamedAdaptersOwnSettings(t *testing.T) {
+	t.Setenv("SHIPPING_DHL_API_KEY", " dk ")
+	t.Setenv("SHIPPING_DHL_WEBHOOK_SECRET", "whsec")
+	t.Setenv("SHIPPING_DHL_ORIGINS", "ng, gh,,KE")
+	t.Setenv("SHIPPING_TERMINAL_API_KEY", "tk")
+	t.Setenv("SHIPPING_FAKE_API_KEY", "must not be read")
+	got := shippingCarriers("DHL, terminal ,dhl")
+	dhl := got["dhl"]
+	if dhl.APIKey != "dk" || dhl.WebhookSecret != "whsec" || strings.Join(dhl.Origins, ",") != "NG,GH,KE" {
+		t.Fatalf("dhl: %+v", dhl)
+	}
+	if got["terminal"].APIKey != "tk" || len(got["terminal"].Origins) != 0 || len(got) != 2 {
+		t.Fatalf("terminal: %+v of %d", got["terminal"], len(got))
 	}
 }

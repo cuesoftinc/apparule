@@ -26,7 +26,7 @@ from tryon.body import Body  # noqa: E402
 
 # try-on body -> (body3d preset whose face it starts from, overrides). Four of six are deep-skinned (the Nigerian market).
 PERSONAS: dict[str, tuple[str, dict]] = {
-    "f_average": ("amara", {"skin_tone": "very_deep", "hair": "afro01"}),
+    "f_average": ("chosen", {}),
     "f_petite_curvy": (
         "amara",
         {

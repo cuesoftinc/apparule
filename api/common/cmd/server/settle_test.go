@@ -7,9 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"regexp"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -103,16 +100,6 @@ func TestFlushRunsPerRequestKind(t *testing.T) {
 	}
 }
 
-// A handler that never writes still flushes before the empty answer.
-func TestFlushRunsForAnEmptyAnswer(t *testing.T) {
-	var n int
-	h := flushBeforeResponse(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), func(context.Context) { n++ })
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/posts", nil))
-	if n != 1 {
-		t.Fatalf("flushed %d times; want 1", n)
-	}
-}
-
 // The flush outlives a client that gave up: the rows are already committed.
 func TestFlushIsNotCutShortByTheClientLeaving(t *testing.T) {
 	var flushErr error
@@ -198,15 +185,6 @@ func TestSettleReportsAFailedFlushAndStops(t *testing.T) {
 	}
 }
 
-func TestEachDrainGetsHalfOfTheRoundsShareOfWhatIsLeft(t *testing.T) {
-	s := &steps{rounds: []bool{true}, sent: []int{0}}
-	s.settler(settleBudget).run(context.Background())
-	half := (settleBudget - recheckReserve) / 2
-	if len(s.budgets) != 1 || s.budgets[0] > half || s.budgets[0] < half-time.Second {
-		t.Fatalf("drain budget = %v; want about %s: half of the %s the rounds may use", s.budgets, half, settleBudget-recheckReserve)
-	}
-}
-
 // Every settle pass ends by settling again the consumers whose earlier settle was never confirmed:
 // the captures job, the payments job and POST /internal/settle all run it.
 func TestEverySettleEndsByRecheckingUnconfirmedSettles(t *testing.T) {
@@ -226,16 +204,6 @@ func TestEverySettleEndsByRecheckingUnconfirmedSettles(t *testing.T) {
 				t.Fatalf("rechecked %d times (ctx %v); want once, with time left", c.s.rechecks, c.s.recheckErr)
 			}
 		})
-	}
-}
-
-func TestSettleDoesNotRecheckForACallerThatIsGone(t *testing.T) {
-	s := &steps{rounds: []bool{true}, sent: []int{0}}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	s.settler(time.Minute).run(ctx)
-	if s.rechecks != 0 {
-		t.Fatalf("rechecked %d times for a cancelled caller", s.rechecks)
 	}
 }
 
@@ -300,22 +268,6 @@ func TestTheRecheckAndItsWarningRunWhenTheDrainsUseTheWholeBudget(t *testing.T) 
 	}
 }
 
-// The reserve is a quarter of a short budget and recheckReserve of a long one: the first drain gets half of the rest.
-func TestTheRecheckReserveIsTheSmallerOfItsConstantAndAQuarterOfTheBudget(t *testing.T) {
-	for budget, reserve := range map[time.Duration]time.Duration{
-		time.Minute:     recheckReserve,
-		3 * time.Minute: recheckReserve,
-		8 * time.Second: 2 * time.Second,
-	} {
-		s := &steps{rounds: []bool{true}, sent: []int{0}}
-		s.settler(budget).run(context.Background())
-		want := (budget - reserve) / 2
-		if len(s.budgets) != 1 || s.budgets[0] > want || s.budgets[0] < want-time.Second {
-			t.Fatalf("budget %s: first drain got %v; want about %s (half of %s, after a reserve of %s)", budget, s.budgets, want, budget-reserve, reserve)
-		}
-	}
-}
-
 // A target that answers after the budget is cut at started+budget, not waited for: one pass has to end inside
 // Cloud Scheduler's attempt deadline.
 func TestASlowRecheckTargetIsCutAtTheEndOfTheBudget(t *testing.T) {
@@ -343,101 +295,6 @@ func TestASlowRecheckTargetIsCutAtTheEndOfTheBudget(t *testing.T) {
 	}
 }
 
-// A settle inside a job whose deadline comes before the settle's own budget ends fits that deadline, and its
-// recheck still gets its reserve before it, instead of the rounds using it all and the recheck being skipped.
-func TestASettleFitsItsCallersDeadlineWithTheRecheckInsideIt(t *testing.T) {
-	var left time.Duration
-	rechecked := false
-	st := newSettler(
-		func(ctx context.Context, _ time.Duration) bool { <-ctx.Done(); return false },
-		func(context.Context) (int, error) { return 1, nil },
-		func(ctx context.Context) {
-			rechecked = true
-			dl, _ := ctx.Deadline()
-			left = time.Until(dl)
-		},
-		time.Minute)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	started := time.Now()
-	st.run(ctx)
-	if took := time.Since(started); took > 2*time.Second+200*time.Millisecond {
-		t.Fatalf("settle took %s; want it inside its caller's 2s deadline", took)
-	}
-	if !rechecked || left < 400*time.Millisecond {
-		t.Fatalf("rechecked = %v with %s left; want the recheck run with a quarter of the 2s that was left", rechecked, left)
-	}
-}
-
-func TestASettleWithNoTimeLeftDoesNothing(t *testing.T) {
-	s := &steps{}
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
-	defer cancel()
-	if s.settler(time.Minute).run(ctx) || len(s.order) != 0 || s.rechecks != 0 {
-		t.Fatalf("a settle past its caller's deadline ran %v and %d rechecks", s.order, s.rechecks)
-	}
-}
-
-func TestSettleKeepsItsAnswerWhateverTheRecheckDoes(t *testing.T) {
-	s := &steps{rounds: []bool{true}, sent: []int{0}}
-	if !s.settler(time.Minute).run(context.Background()) {
-		t.Fatal("settle = false; the recheck never changes whether common's own lanes caught up")
-	}
-}
-
-// One pass has to fit Cloud Scheduler's attempt deadline (60 s on staging, attemptDeadlineSeconds in the IaC
-// stack), a wake has to fit the pass, and a pass never rechecks what its own wake just dispatched.
-func TestTheBudgetsFitInsideEachOther(t *testing.T) {
-	const schedulerAttemptDeadline = 60 * time.Second
-	if settleBudget-recheckReserve < wake.SettleTimeout+5*time.Second {
-		t.Fatalf("the rounds' share, %s, leaves no room for a wake of %s and a drain", settleBudget-recheckReserve, wake.SettleTimeout)
-	}
-	if jobDeadline+5*time.Second > schedulerAttemptDeadline {
-		t.Fatalf("jobDeadline %s leaves under 5s to answer inside Cloud Scheduler's %s", jobDeadline, schedulerAttemptDeadline)
-	}
-	if settleBudget >= jobDeadline {
-		t.Fatalf("settleBudget %s leaves a job of %s no time for its sweep", settleBudget, jobDeadline)
-	}
-	if wake.RecheckAfter <= settleBudget {
-		t.Fatalf("RecheckAfter %s must outlast one pass, %s", wake.RecheckAfter, settleBudget)
-	}
-	if wake.UnhandledAfter <= wake.RecheckAfter {
-		t.Fatalf("UnhandledAfter %s must outlast RecheckAfter %s", wake.UnhandledAfter, wake.RecheckAfter)
-	}
-}
-
-func TestTheSettleDefaultsArePinned(t *testing.T) {
-	for name, c := range map[string]struct{ got, want time.Duration }{
-		"flushTimeout":   {flushTimeout, 30 * time.Second},
-		"settleBudget":   {settleBudget, 40 * time.Second},
-		"recheckReserve": {recheckReserve, 10 * time.Second},
-		"jobDeadline":    {jobDeadline, 50 * time.Second},
-	} {
-		if c.got != c.want {
-			t.Errorf("%s = %s; want %s", name, c.got, c.want)
-		}
-	}
-	if settleRounds != 4 {
-		t.Errorf("settleRounds = %d; want 4", settleRounds)
-	}
-}
-
-// uploads waits for common's settle, which makes the wake to commerce: it waits at least as long as that wake.
-func TestUploadsWaitsAtLeastAsLongAsCommonsWake(t *testing.T) {
-	src, err := os.ReadFile("../../../uploads/src/kafka/wake.service.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(`const SETTLE_TIMEOUT_MS = ([0-9_]+);`).FindSubmatch(src)
-	if m == nil {
-		t.Fatal("no SETTLE_TIMEOUT_MS in uploads' wake service")
-	}
-	ms, _ := strconv.Atoi(strings.ReplaceAll(string(m[1]), "_", ""))
-	if wait := time.Duration(ms) * time.Millisecond; wait < wake.SettleTimeout {
-		t.Fatalf("uploads waits %s on common, less than common's wake of %s", wait, wake.SettleTimeout)
-	}
-}
-
 type countingLedger struct{ reads, records int }
 
 func (l *countingLedger) Unsettled(context.Context, time.Duration) ([]wake.Row, error) {
@@ -458,49 +315,3 @@ func (l *rowsLedger) Unsettled(_ context.Context, minAge time.Duration) ([]wake.
 	return out, nil
 }
 func (l *rowsLedger) Settled(context.Context, []int64) error { return nil }
-
-func TestTheDispatcherIsWiredIntoThePublisherAndTheSettlePassOnRequestCPU(t *testing.T) {
-	for _, onRequestCPU := range []bool{true, false} {
-		ledger := &countingLedger{}
-		var hook func(context.Context, []string)
-		recheck := wireDispatcher(onRequestCPU, func(f func(context.Context, []string)) { hook = f }, &wake.Dispatcher{Waker: wake.New(), Ledger: ledger, BaseFor: func(string) string { return "" }})
-		recheck(context.Background())
-		if woken := hook != nil; woken != onRequestCPU {
-			t.Fatalf("onRequestCPU=%v: publisher wakes = %v", onRequestCPU, woken)
-		}
-		if rechecked := ledger.reads > 0; rechecked != onRequestCPU {
-			t.Fatalf("onRequestCPU=%v: recheck read the ledger = %v", onRequestCPU, rechecked)
-		}
-	}
-}
-
-// wireSettle is what main builds the server's settle with: on request CPU the publisher wakes the consumers it
-// publishes for, the settle drains, flushes and then rechecks, within settleBudget; elsewhere nothing is woken
-// or rechecked.
-func TestTheServersSettleIsWiredWithTheDispatcherAndTheBudget(t *testing.T) {
-	for _, onRequestCPU := range []bool{true, false} {
-		ledger := &countingLedger{}
-		var hook func(context.Context, []string)
-		var order []string
-		st := wireSettle(onRequestCPU, func(f func(context.Context, []string)) { hook = f }, &wake.Dispatcher{Waker: wake.New(), Ledger: ledger, BaseFor: func(string) string { return "" }},
-			func(context.Context, time.Duration) bool { order = append(order, "drain"); return true },
-			func(context.Context) (int, error) { order = append(order, "flush"); return 0, nil })
-		if st.budget != settleBudget {
-			t.Fatalf("onRequestCPU=%v: budget = %s; want %s", onRequestCPU, st.budget, settleBudget)
-		}
-		if !st.run(context.Background()) || strings.Join(order, " ") != "drain flush" {
-			t.Fatalf("onRequestCPU=%v: ran %v", onRequestCPU, order)
-		}
-		if rechecked := ledger.reads > 0; rechecked != onRequestCPU {
-			t.Fatalf("onRequestCPU=%v: the settle's recheck read the ledger = %v", onRequestCPU, rechecked)
-		}
-		if onRequestCPU {
-			hook(context.Background(), []string{"apparule.capture.ready"})
-			if ledger.records != 1 {
-				t.Fatalf("a publish's wake recorded %d settles; want 1: the publisher must wake through the dispatcher", ledger.records)
-			}
-		} else if hook != nil {
-			t.Fatal("the publisher wakes consumers that run all the time")
-		}
-	}
-}

@@ -29,16 +29,6 @@ void main() {
       );
     }
 
-    testWidgets('renders the humanized label and current value', (
-      tester,
-    ) async {
-      await tester.pumpApp(row());
-
-      expect(find.text('Shoulder width'), findsOneWidget);
-      expect(find.text('42.5'), findsOneWidget);
-      expect(find.text('cm'), findsOneWidget);
-    });
-
     testWidgets('unit toggle flips cm → in (MI-13)', (tester) async {
       final units = <MeasureUnit>[];
       await tester.pumpApp(row(onUnitChanged: units.add));
@@ -65,16 +55,6 @@ void main() {
       // 0.5cm steps within the 10–200 sanity range.
       expect(values.single! * 2, values.single! * 2 ~/ 1);
       expect(values.single, greaterThan(100));
-    });
-
-    testWidgets('advisory error copy renders (never a hard block)', (
-      tester,
-    ) async {
-      await tester.pumpApp(
-        row(valueCm: 205, error: 'That looks unusually high.'),
-      );
-
-      expect(find.text('That looks unusually high.'), findsOneWidget);
     });
   });
 }

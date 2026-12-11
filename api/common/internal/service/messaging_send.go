@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -597,18 +598,21 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 		if blocked[o.AccountID] {
 			continue
 		}
-		var kind, text string
+		var kind string
+		var text func(string) string
 		push := false
 		who := actor
 		switch o.State {
 		case conversationStateRequest:
-			kind, text, who = "message_request", fmt.Sprintf("%s wants to message you", stripLinks(from.DisplayName)), plain
+			kind, text, who = "message_request", say("n.message_request", "name", stripLinks(from.DisplayName)), plain
 		case conversationStateActive:
 			kind = "message"
 			if c.Kind == conversationKindGroup {
-				text = fmt.Sprintf("%s sent a message in %s", from.DisplayName, groupLabel(c.Title))
+				text = func(lang string) string {
+					return i18n.T(lang, "n.message_group", "name", from.DisplayName, "group", groupLabel(lang, c.Title))
+				}
 			} else {
-				text = fmt.Sprintf("%s sent you a message", from.DisplayName)
+				text = say("n.message_direct", "name", from.DisplayName)
 			}
 			push = o.MutedUntil == nil || !o.MutedUntil.After(now)
 		default:
@@ -623,7 +627,7 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 				return nil
 			}
 			id, at, err := repository.PutMessageNotification(ctx, tx, repository.NewNotification{
-				AccountID: o.AccountID, Kind: kind, PayloadRef: c.ID, Text: text, Actor: who})
+				AccountID: o.AccountID, Kind: kind, PayloadRef: c.ID, Text: text(to.Language), Actor: who})
 			if err != nil || !push {
 				return err
 			}
@@ -636,8 +640,8 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 			}
 			return repository.Enqueue(ctx, tx, kafka.EventNotificationsCreated, o.AccountID, map[string]any{
 				"notification_id": id, "account_id": o.AccountID, "kind": kind, "created_at": at.UTC().Format(time.RFC3339Nano),
-				"ref": map[string]string{"kind": "conversation", "id": c.ID}, "text": text,
-				"recipient": map[string]any{"push_tokens": tokens, "display_name": to.DisplayName},
+				"ref": map[string]string{"kind": "conversation", "id": c.ID}, "text": text(to.Language),
+				"recipient": map[string]any{"push_tokens": tokens, "display_name": to.DisplayName, "language": i18n.Of(to.Language)},
 			})
 		}); err != nil {
 			return err
@@ -646,11 +650,11 @@ func (s *Services) notifyMembers(ctx context.Context, tx pgx.Tx, from repository
 	return nil
 }
 
-func groupLabel(title *string) string {
+func groupLabel(lang string, title *string) string {
 	if title != nil && *title != "" {
 		return *title
 	}
-	return "a group"
+	return i18n.T(lang, "n.group_untitled")
 }
 
 // ── Reading messages ────────────────────────────────────────────────────

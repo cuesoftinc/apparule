@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from .skin_model import MELANIN, tone_srgb
@@ -309,3 +309,6 @@ PRESETS: dict[str, BodyParams] = {
         freckles=0.5,
     ),
 }
+
+# The one chosen model (R108): the Live tile woman, short cropped black hair and deep brown skin, shown by every sample, demo and landing scene.
+PRESETS["chosen"] = replace(PRESETS["amara"], name="chosen", hair="low_cut", hair_colour="black", skin_tone="deep")

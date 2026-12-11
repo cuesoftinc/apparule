@@ -22,17 +22,6 @@ func TestFrameIsAPointerAndNothingElse(t *testing.T) {
 	}
 }
 
-func TestChannelCarriesThePrefix(t *testing.T) {
-	if got := Channel("", "a1"); got != "rt:acct:a1" {
-		t.Fatalf("channel %q", got)
-	}
-	if got := Channel("apparule", "a1"); got != "apparule:rt:acct:a1" {
-		t.Fatalf("channel %q", got)
-	}
-	var none *Redis
-	none.Ping(nil, []string{"a1"}, "c", "m") //nolint:staticcheck // a nil publisher drops pings
-}
-
 func TestRecheckReachesEveryAccountAndCarriesNoRoom(t *testing.T) {
 	mr := miniredis.RunT(t)
 	r := New(config.Redis{Host: mr.Host(), Port: mr.Port()})

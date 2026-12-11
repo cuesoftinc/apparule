@@ -4,9 +4,11 @@
 // pane each opens highlighted, the Height Unit switch and Log Out.
 import { Button } from "@/components/ui/Button";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
+import { useCapability } from "@/controllers/use-capabilities";
 import { payoutsAvailable } from "@/models";
+import { bodyChoiceOf } from "@/models/entities/account";
 import { useUnits } from "@/controllers/use-units";
 import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
@@ -22,15 +24,23 @@ import { GroupTitle, SettingsRow } from "./SettingsRow";
 import {
   ACCOUNT_SECTION,
   APPEARANCE_ITEM,
+  BODY_ITEM,
   DESIGNER_SECTION,
   HEIGHT_ICON,
   HELP_ICON,
   PARENT_APPROVAL_HREF,
+  PRESS_BUYER_PANES,
   SUPPORT_HREF,
   type SettingsNavItem,
   type SettingsPane,
 } from "./settings-nav";
 import { N_ } from "@/i18n/marker";
+
+const BODY_LABEL = {
+  women: N_("Woman"),
+  men: N_("Man"),
+  neutral: N_("Unisex Body"),
+} as const;
 
 const THEME_LABEL = {
   system: N_("System"),
@@ -82,6 +92,7 @@ export function SettingsList({
   const auth = useAuth();
   const { preference } = useTheme();
   const parentConsent = auth.account?.parent_consent ?? null;
+  const pressBuyers = useCapability("press_buyers");
   const t = useT();
   const row = (item: SettingsNavItem) => (
     <SettingsRow
@@ -93,6 +104,9 @@ export function SettingsList({
       selected={active === item.pane}
       testId={`settings-row-${item.pane}`}
     />
+  );
+  const designerItems = DESIGNER_SECTION.items.filter(
+    (item) => pressBuyers || !PRESS_BUYER_PANES.includes(item.pane),
   );
   const goBack = () => {
     const own = auth.account?.username;
@@ -110,7 +124,7 @@ export function SettingsList({
       ) : null}
       <div className="flex flex-col pb-6">
         {waitingForParent(parentConsent) ? (
-          <div className="px-4 pb-2">
+          <div className="px-page pb-2">
             <Banner tone="warn">
               {t(
                 "Your parent or guardian needs to approve your account first.",
@@ -129,7 +143,11 @@ export function SettingsList({
             testId="settings-row-parent"
           />
         ) : null}
-        {ACCOUNT_SECTION.items.map(row)}
+        {ACCOUNT_SECTION.items
+          .filter(
+            (item) => pressBuyers || !PRESS_BUYER_PANES.includes(item.pane),
+          )
+          .map(row)}
         <GroupTitle>{t("settingsAppSection")}</GroupTitle>
         <SettingsRow
           icon={APPEARANCE_ITEM.icon}
@@ -138,6 +156,15 @@ export function SettingsList({
           href={APPEARANCE_ITEM.href}
           selected={active === "appearance"}
           testId="settings-row-appearance"
+        />
+        <SettingsRow
+          icon={BODY_ITEM.icon}
+          title={t(BODY_ITEM.title)}
+          subtitle={BODY_ITEM.subtitle ? t(BODY_ITEM.subtitle) : undefined}
+          value={t(BODY_LABEL[bodyChoiceOf(auth.account)])}
+          href={BODY_ITEM.href}
+          selected={active === "body"}
+          testId="settings-row-body"
         />
         <SettingsRow
           icon={HEIGHT_ICON}
@@ -154,8 +181,8 @@ export function SettingsList({
         />
         <GroupTitle>{t(DESIGNER_SECTION.title)}</GroupTitle>
         {payoutsAvailable(auth.account)
-          ? DESIGNER_SECTION.items.map(row)
-          : DESIGNER_SECTION.items
+          ? designerItems.map(row)
+          : designerItems
               .filter((item) => item.pane !== "payout")
               .map((item) =>
                 item.pane === "designer" && auth.account?.designer.enabled

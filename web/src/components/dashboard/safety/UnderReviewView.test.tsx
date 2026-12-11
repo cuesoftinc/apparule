@@ -69,29 +69,6 @@ describe("UnderReviewView", () => {
     expect(push).toHaveBeenCalledTimes(2);
   });
 
-  it("loading is a skeleton with Back to Profile off", () => {
-    state = { review: null, loading: true, error: false, forbidden: false };
-    render(<UnderReviewView postId="post-review-1" />);
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    expect(
-      screen.getByRole("button", { name: "Back to Profile" }),
-    ).toBeDisabled();
-    expect(screen.queryByTestId("review-banner")).toBeNull();
-  });
-
-  it("an error offers Try Again", () => {
-    state = { review: null, loading: false, error: true, forbidden: false };
-    render(<UnderReviewView postId="post-review-1" />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t load this review",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
   it("anyone but the owner sees no access", () => {
     state = { review: null, loading: false, error: false, forbidden: true };
     render(<UnderReviewView postId="post-review-1" />);

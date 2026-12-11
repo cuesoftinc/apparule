@@ -347,3 +347,28 @@ func TestAnUnsentParentEmailLeavesNothingToApprove(t *testing.T) {
 		t.Fatalf("retry after failure: %d %v", st, body)
 	}
 }
+
+// An approval stores the terms and privacy versions the account had accepted
+// when the parent decided, and GET /me names them.
+func TestParentApprovalKeepsTheDocumentVersions(t *testing.T) {
+	g := glueSetup(t)
+	teen := g.teen(t, "tola", "mum@example.com")
+	ctx := context.Background()
+	for _, d := range []string{"tos", "privacy"} {
+		if _, err := g.s.RecordConsent(ctx, teen, d, "2026-07"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := g.s.RecordConsent(ctx, teen, "privacy", "2026-12"); err != nil {
+		t.Fatal(err)
+	}
+	token := g.consentLink(t, "mum@example.com")
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": token, "decision": "approve"}); st != 200 {
+		t.Fatalf("approve: %d %v", st, body)
+	}
+	_, me := g.call(t, teen, "GET", "/me", nil)
+	versions, _ := consentOf(t, me)["agreed_versions"].(map[string]any)
+	if versions["tos"] != "2026-07" || versions["privacy"] != "2026-12" {
+		t.Fatalf("agreed_versions = %v, want tos 2026-07 and privacy 2026-12", versions)
+	}
+}

@@ -67,14 +67,35 @@ export function useVault() {
   }, [sessions]);
 
   const addManualSession = useCallback(
-    async (measurements: { name: string; value_cm: number }[]) => {
-      // Manual sessions carry no height — input_height_cm is null for
-      // method: manual (flows/vault.md §2, data-model.md §2).
+    async (
+      measurements: { name: string; value_cm: number }[],
+      body: { heightCm?: number | null; weightKg?: number | null } = {},
+    ) => {
+      // R130: the height typed beside the values also builds the 3D body.
       const session = await vaultRepo.createManualSession(
-        { method: "manual", measurements },
+        {
+          method: "manual",
+          measurements,
+          ...(body.heightCm != null ? { input_height_cm: body.heightCm } : {}),
+          ...(body.weightKg != null ? { input_weight_kg: body.weightKg } : {}),
+        },
         uuid(),
       );
       setSessions((prev) => [session, ...prev]);
+      return session;
+    },
+    [],
+  );
+
+  /**
+   * F2-5: append tape values to a measured session (PATCH
+   * /sessions/{id}/measurements); the reply is the session with the
+   * corrections after the scan's own rows, which stay as the original.
+   */
+  const correctMeasurement = useCallback(
+    async (id: string, corrections: { name: string; value_cm: number }[]) => {
+      const session = await vaultRepo.appendCorrections(id, corrections);
+      setSessions((prev) => prev.map((s) => (s.id === id ? session : s)));
       return session;
     },
     [],
@@ -104,6 +125,7 @@ export function useVault() {
     reload,
     refresh,
     addManualSession,
+    correctMeasurement,
     deleteSession,
     exportSession,
   };

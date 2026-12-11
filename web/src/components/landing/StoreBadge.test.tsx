@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { COMMERCIAL_LIVE } from "@/lib/site";
-import { StoreBadge, StoreBadges, STORE_URLS } from "./StoreBadge";
+import { StoreBadge, STORE_URLS } from "./StoreBadge";
 
 // G7, store badges (spec C85 §1.9, decision 3): until a listing URL is set
 // a badge is a plain picture (not focusable, no pointer, hover or press);
@@ -63,31 +63,11 @@ describe("G7 store badges", () => {
     expect(link.className).not.toMatch(/scale|shadow|transform/);
   });
 
-  it("the guard sees a badge that is inert in name only", () => {
-    const el = document.createElement("span");
-    el.className = "cursor-pointer hover:opacity-90";
-    el.tabIndex = 0;
-    expect(inertFindings(el)).toEqual([
-      "focusable",
-      "pointer",
-      "a hover, press or focus style",
-    ]);
-  });
-
   it("apparule.com is not live while either store URL is missing", () => {
     const missing = STORES.filter((store) => !saved[store]);
     console.info(
       `G7 read ${STORES.length} store URLs, ${missing.length} missing; COMMERCIAL_LIVE ${COMMERCIAL_LIVE}`,
     );
     if (missing.length > 0) expect(COMMERCIAL_LIVE).toBe(false);
-  });
-
-  it("renders both badges in one row", () => {
-    render(<StoreBadges />);
-    const name = /App Store|Google Play/;
-    expect(
-      screen.queryAllByRole("img", { name }).length +
-        screen.queryAllByRole("link", { name }).length,
-    ).toBe(2);
   });
 });

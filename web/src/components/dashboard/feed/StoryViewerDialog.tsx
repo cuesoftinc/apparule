@@ -13,7 +13,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
-import { CircleAlert, ChevronRight, Heart, Send, Shirt, X } from "lucide-react";
+import {
+  CircleAlert,
+  ChevronRight,
+  Heart,
+  Send,
+  Shirt,
+  X,
+} from "@/components/icons";
 import type { Story, StoryStop } from "@/models";
 import { formatAgo, formatMoney } from "@/lib/format";
 import { storiesRepo } from "@/models/repositories/stories-repo";
@@ -28,12 +35,8 @@ import { useToasts } from "../toast-context";
 import { ReportDialog } from "../safety/ReportDialog";
 import { StoryViewersSheet } from "./StoryViewersSheet";
 import { StoryAdBody } from "./StoryAdBody";
-import {
-  IconControl,
-  Segments,
-  SideCard,
-  usePrefersReducedMotion,
-} from "./story-viewer-parts";
+import { IconControl, Segments, SideCard } from "./story-viewer-parts";
+import { usePrefersReducedMotion } from "@/components/reels/use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -540,11 +543,7 @@ function ViewerBody({
                 pressed={hearted}
                 onClick={() => void sendReply({ reaction: "heart" })}
               >
-                <Heart
-                  size={24}
-                  aria-hidden
-                  className={clsx(hearted && "fill-on-media")}
-                />
+                <Heart size={24} aria-hidden filled={hearted} />
               </IconControl>
               <IconControl
                 label={t("Send reply")}
@@ -563,7 +562,7 @@ function ViewerBody({
 
       {status === "error" || status === "unavailable" ? (
         <div
-          className="absolute start-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
+          className="absolute start-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 rtl:translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
           aria-hidden
         >
           <Segments count={5} current={2} progress={0.25} reduced floating />

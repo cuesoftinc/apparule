@@ -1,7 +1,7 @@
 # api/moderation. Build context = the repository root, so the image can copy
 # the JSON Schemas from api/common/contract:
 #   docker build -f api/moderation/Dockerfile .
-FROM python:3.12-slim
+FROM mirror.gcr.io/library/python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 CONTRACT_DIR=/app/contract
 WORKDIR /app
 

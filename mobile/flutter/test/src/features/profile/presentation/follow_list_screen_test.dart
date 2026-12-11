@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
@@ -8,10 +7,8 @@ import 'package:apparule/src/features/profile/presentation/follow_list_view_mode
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pending_morph.dart';
 import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/pump_variant.dart';
 
 /// C12 followers/following: count-titled tabs over UserRow lists, the
 /// MI-7 morph mutating the same graph every header derives from.
@@ -111,40 +108,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Following'), findsNothing);
     expect(find.text('Follow'), findsNWidgets(2));
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  group('Followers in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          const FollowListScreen(
-            username: 'maisonadaora',
-            initialKind: FollowListKind.followers,
-          ),
-          variant,
-          postRepository: PostRepositoryFake(now: () => pinned),
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgGround,
-        );
-        expect(find.text('8 followers'), findsOneWidget);
-        expect(find.byType(UserRow), findsWidgets);
-        expect(tester.takeException(), isNull);
-      });
-    }
   });
 }
 

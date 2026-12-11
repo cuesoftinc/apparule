@@ -424,14 +424,14 @@ remain interpretable after tuning.
 
 ## 6. Acceptance
 
-- [ ] Golden image set: ≥1 fixture per fail code + 5 passing fixtures per
-      pose; CI-run
+- [x] Golden image set: ≥1 fixture per fail code + 5 passing fixtures per
+      pose; synthetic (`api/segmentation/tests/fixtures/qc`, `make golden-qc`)
 - [ ] Threshold changes bump `thresholds_version`; old sessions untouched
-- [ ] First-failure-only reporting verified per pose (multi-fault fixture);
+- [x] First-failure-only reporting verified per pose (multi-fault fixture);
       a pose-2 failure leaves the accepted pose-1 image undisturbed
 - [ ] Confidence values populate and render; manual rows null
 - [ ] Height correction ships behind `pipeline_meta.method` rev with the
       benchmark harness comparing before/after against tape measurements
-- [ ] `height_suspect` hint ("double-check your height", §3) — **deferred
-      [Decided 2026-07-22]**: implemented by neither client; it ships
-      with the backend phase's pipeline work, not before
+- [x] `height_suspect` hint ("double-check your height", §3) — shown on
+      the web and mobile results from `pipeline_meta.qc.height_suspect`
+      [#381, #382]

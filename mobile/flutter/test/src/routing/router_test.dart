@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/session_ended.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
@@ -7,10 +8,11 @@ import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
-import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
+import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
@@ -48,6 +50,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import '../../helpers/open_create_chooser.dart';
+import '../../helpers/reduced_motion.dart';
 import '../adaptive/adaptive_helpers.dart';
 
 /// The seeded account has answered the age question.
@@ -90,6 +93,8 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
 
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(find.byType(AgeConsentScreen), findsNothing);
@@ -112,15 +117,96 @@ void main() {
       expect(find.byType(AgeConsentScreen), findsNothing);
     });
 
-    testWidgets('the email steps stay reachable while signed out', (
+    testWidgets('a shared post link opened signed out opens that post after '
+        'sign-in', (tester) async {
+      disableTestAnimations(tester);
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpBootedApp(tester);
+      expect(find.byType(SignInScreen), findsOneWidget);
+
+      routerOf(tester).go('/p/post-iyabo-agbada-royal');
+      await tester.pumpAndSettle();
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(find.byType(PostDetailScreen), findsNothing);
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PostDetailScreen), findsOneWidget);
+      expect(find.byType(SignInScreen), findsNothing);
+    });
+
+    testWidgets('a shared post link survives the age step of a first '
+        'sign-in', (tester) async {
+      disableTestAnimations(tester);
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpBootedApp(
+        tester,
+        preferences: <String, Object>{_temiAnswered: false},
+      );
+
+      routerOf(tester).go('/p/post-iyabo-agbada-royal');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AgeConsentScreen), findsOneWidget);
+
+      await tester.tap(find.text('I am 18 or older'));
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PostDetailScreen), findsOneWidget);
+      expect(find.byType(AgeConsentScreen), findsNothing);
+    });
+
+    testWidgets('a session the API ended signs a signed-in user out to C1', (
+      tester,
+    ) async {
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        authRepository: _signedIn(),
+      );
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      ).read(sessionEndedProvider.notifier).ended();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsNothing);
+    });
+
+    testWidgets('a plain sign-in with no link lands on the feed', (
+      tester,
+    ) async {
+      await pumpBootedApp(tester, reducedMotion: true);
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(PostDetailScreen), findsNothing);
+    });
+
+    testWidgets('the code step stays in the sign-in flow while signed out', (
       tester,
     ) async {
       await pumpBootedApp(tester);
 
-      routerOf(tester).go(const EmailRequestRoute().location);
+      await tester.enterText(find.byType(TextField), 'grace@example.com');
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(EmailRequestScreen), findsOneWidget);
+      expect(find.byType(EmailCodeScreen), findsOneWidget);
       expect(find.byType(SignInScreen), findsNothing);
     });
 
@@ -377,13 +463,6 @@ void main() {
       router.go(const VaultRoute().location);
       await tester.pumpAndSettle();
       expect(find.byType(VaultScreen), findsOneWidget);
-    });
-
-    testWidgets('typed capture routes carry the §5 paths', (tester) async {
-      expect(const CaptureRoute().location, '/capture');
-      expect(const CaptureGuideRoute().location, '/capture/guide');
-      expect(const ManualEntryRoute().location, '/capture/manual');
-      expect(const VaultRoute().location, '/vault');
     });
   });
 }

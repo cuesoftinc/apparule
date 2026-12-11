@@ -412,7 +412,7 @@ func TestReelViewsCountOncePerDay(t *testing.T) {
 	}
 }
 
-func TestTranscodeJobsAreResentThenFail(t *testing.T) {
+func TestTranscodeJobsAreResentWithBackoffThenFailAndLateResultRevives(t *testing.T) {
 	e := srSetup(t)
 	ctx := context.Background()
 	ada := e.designer(t, "ada")
@@ -422,8 +422,8 @@ func TestTranscodeJobsAreResentThenFail(t *testing.T) {
 		t.Fatalf("one request: %v", first)
 	}
 	var requestID string
-	age := func() {
-		e.exec(t, `UPDATE media_job SET created_at = now() - interval '11 minutes' WHERE post_id = $1`, id)
+	age := func(interval string) {
+		e.exec(t, `UPDATE media_job SET created_at = now() - $2::interval WHERE post_id = $1`, id, interval)
 	}
 	sweepOnce := func() { // the sweeper reads the clock of the database
 		if err := e.sweeper().Media(ctx); err != nil {
@@ -437,7 +437,7 @@ func TestTranscodeJobsAreResentThenFail(t *testing.T) {
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT request_id FROM media_job WHERE post_id = $1`, id).Scan(&requestID)
 	})
-	age()
+	age("11 minutes")
 	sweepOnce()
 	again := e.outbox(t, kafka.EventMediaTranscodeRequested)
 	if len(again) != 1 || again[0]["job_id"] != first[0]["job_id"] {
@@ -446,24 +446,44 @@ func TestTranscodeJobsAreResentThenFail(t *testing.T) {
 	if n := e.scalar(t, `SELECT count(*) FROM outbox WHERE event = $1 AND request_id = $2`, kafka.EventMediaTranscodeRequested, requestID); n != 2 {
 		t.Fatalf("the request id is kept on re-send: %d rows carry it", n)
 	}
-	age()
-	sweepOnce()
-	if got := e.outbox(t, kafka.EventMediaTranscodeRequested); len(got) != 1 {
-		t.Fatalf("a third send: %v", got)
-	}
-	age()
+	// The wait doubles with each send: eleven minutes is not enough for the second re-send.
+	age("11 minutes")
 	sweepOnce()
 	if got := e.outbox(t, kafka.EventMediaTranscodeRequested); len(got) != 0 {
-		t.Fatalf("no fourth send: %v", got)
+		t.Fatalf("a job is not resent before its backed-off wait: %v", got)
+	}
+	// Eight sends in all fit in the window; each wait is capped at two hours.
+	for send := 3; send <= 8; send++ {
+		age("3 hours")
+		sweepOnce()
+		if got := e.outbox(t, kafka.EventMediaTranscodeRequested); len(got) != 1 {
+			t.Fatalf("send %d: %v", send, got)
+		}
+	}
+	if pb := e.call(t, ada, "GET", "/api/v1/posts/"+id, nil).json(t)["playback"].(map[string]any); pb["state"] != "processing" {
+		t.Fatalf("a job still being sent is processing: %v", pb)
+	}
+	age("3 hours")
+	sweepOnce()
+	if got := e.outbox(t, kafka.EventMediaTranscodeRequested); len(got) != 0 {
+		t.Fatalf("no send beyond the last: %v", got)
 	}
 	pb := e.call(t, ada, "GET", "/api/v1/posts/"+id, nil).json(t)["playback"].(map[string]any)
 	if pb["state"] != "failed" || pb["error_code"] != "provider_unavailable" {
-		t.Fatalf("a job sent three times fails: %v", pb)
+		t.Fatalf("a job sent eight times fails: %v", pb)
 	}
-	// A late result for a failed job changes nothing.
+	// A late ready result revives a job that failed only because the provider was away.
 	e.transcoded(t, id, "ready", "late")
-	if pb := e.call(t, ada, "GET", "/api/v1/posts/"+id, nil).json(t)["playback"].(map[string]any); pb["state"] != "failed" {
-		t.Fatalf("a late result: %v", pb)
+	if pb := e.call(t, ada, "GET", "/api/v1/posts/"+id, nil).json(t)["playback"].(map[string]any); pb["state"] != "ready" || pb["error_code"] != nil {
+		t.Fatalf("a late ready result: %v", pb)
+	}
+
+	// A late failed result changes nothing, and a job that failed for its own reason stays failed.
+	bad := e.reel(t, ada, "r3", 20_000)
+	e.transcoded(t, bad, "failed", "bad1")
+	e.transcoded(t, bad, "ready", "bad2")
+	if pb := e.call(t, ada, "GET", "/api/v1/posts/"+bad, nil).json(t)["playback"].(map[string]any); pb["state"] != "failed" || pb["error_code"] == "provider_unavailable" {
+		t.Fatalf("a job that failed for its own reason is not revived: %v", pb)
 	}
 
 	// A ready job's source video goes a day later.

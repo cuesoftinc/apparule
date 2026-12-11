@@ -2,21 +2,23 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/features/feed/presentation/post_delete_confirm.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The PostCard ⋯ overflow sheet (design.md §3 Popover/MenuItem context
 /// "PostCard ⋯ overflow (report/share)"; web sibling `PostOptionsSheet`):
 /// copy link (the MI-9 copy target — the ActionRow share button owns the
 /// native sheet) and the SOC-009 report flow behind it. Report is left out on
-/// the signed-in account's own post. Returns whether the author was blocked
+/// the signed-in account's own post, which offers Delete Post behind a
+/// confirm instead. Returns whether the author was blocked
 /// from the report's Sent state.
 Future<bool> showPostOptionsSheet(
   BuildContext context, {
@@ -26,6 +28,7 @@ Future<bool> showPostOptionsSheet(
   VoidCallback? onRequest,
   VoidCallback? onBoost,
   VoidCallback? onEditTags,
+  VoidCallback? onDelete,
 }) async {
   final l10n = context.l10n;
   final own =
@@ -35,10 +38,11 @@ Future<bool> showPostOptionsSheet(
   final action = await Sheet.show<_PostOption>(
     context,
     title: l10n.postOptionsTitle,
-    child: _OptionsMenu(
+    child: PostOptionsMenu(
       canRequest: onRequest != null,
       canBoost: onBoost != null,
       canEditTags: own && onEditTags != null,
+      canDelete: own && onDelete != null,
       canReport: !own,
     ),
   );
@@ -52,6 +56,8 @@ Future<bool> showPostOptionsSheet(
       onEditTags?.call();
     case _PostOption.copyLink:
       await _copyPermalink(context, postId);
+    case _PostOption.delete:
+      if (await showPostDeleteConfirm(context)) onDelete?.call();
     case _PostOption.report:
       return showReportSheet(
         context,
@@ -79,19 +85,23 @@ Future<void> _copyPermalink(BuildContext context, String postId) async {
   showAppToastOn(messenger, copied, kind: ToastKind.success);
 }
 
-enum _PostOption { request, boost, editTags, copyLink, report }
+enum _PostOption { request, boost, editTags, copyLink, delete, report }
 
-class _OptionsMenu extends StatelessWidget {
-  const _OptionsMenu({
+/// The rows of the ⋯ sheet; public so the goldens draw each author's menu.
+class PostOptionsMenu extends StatelessWidget {
+  const PostOptionsMenu({
     required this.canRequest,
     required this.canBoost,
     required this.canEditTags,
+    required this.canDelete,
     required this.canReport,
+    super.key,
   });
 
   final bool canRequest;
   final bool canBoost;
   final bool canEditTags;
+  final bool canDelete;
   final bool canReport;
 
   @override
@@ -103,32 +113,39 @@ class _OptionsMenu extends StatelessWidget {
         if (canRequest)
           _MenuRow(
             label: l10n.postRequestCta,
-            icon: LucideIcons.ruler,
+            icon: AppIcons.ruler,
             onTap: () => Navigator.of(context).pop(_PostOption.request),
           ),
         if (canBoost)
           _MenuRow(
             label: context.l10n.copy053,
-            icon: LucideIcons.megaphone,
+            icon: AppIcons.megaphone,
             onTap: () => Navigator.of(context).pop(_PostOption.boost),
           ),
         if (canEditTags)
           _MenuRow(
             label: l10n.modelTagsEdit,
-            icon: LucideIcons.userPlus,
+            icon: AppIcons.userPlus,
             onTap: () => Navigator.of(context).pop(_PostOption.editTags),
           ),
         _MenuRow(
           label: l10n.postOptionsCopyLink,
-          icon: LucideIcons.copy,
+          icon: AppIcons.copy,
           onTap: () => Navigator.of(context).pop(_PostOption.copyLink),
         ),
         if (canReport)
           _MenuRow(
             label: l10n.postOptionsReport,
-            icon: LucideIcons.flag,
+            icon: AppIcons.flag,
             destructive: true,
             onTap: () => Navigator.of(context).pop(_PostOption.report),
+          ),
+        if (canDelete)
+          _MenuRow(
+            label: l10n.postDeleteAction,
+            icon: AppIcons.trash,
+            destructive: true,
+            onTap: () => Navigator.of(context).pop(_PostOption.delete),
           ),
       ],
     );

@@ -24,7 +24,11 @@ flowchart TD
   designers build a portfolio before banking details.
 - KYC lapse (provider invalidates account): posts stop accepting requests
   (same `post_unavailable`), open orders continue, payouts queue until
-  re-verification; designer sees a persistent banner.
+  re-verification; designer sees a persistent banner. A payout the provider
+  refuses because it no longer accepts the account (commerce reason
+  `account_invalid`) sets `kyc_state` to `lapsed` once and sends the designer a
+  `payout` notice; delivered orders are not paid or retried while the state is
+  `lapsed` or `pending`, and verifying the account again sends them all.
 
 ## 2. Quoting
 
@@ -65,11 +69,11 @@ from serial ghosting without permanent bans.
 Events: `request_quoted`, `request_declined{reason}`, `payout_released`, **must be added to the master event registry before
 implementation** (registry-first rule).
 
-- [ ] Non-KYC designer's posts serve `post_unavailable` to request attempts
-- [ ] Quote expiry + requote semantics proven by fixture tests
-- [ ] Auto-refund at T+14 fires with strike recording; 3-strike pause works
-- [ ] Snapshot visible only within the order; purged post-terminal
-- [ ] Earnings math ties to the money invariant (engineering §4)
+- [ ] Non-KYC designer's posts serve `post_unavailable` to request attempts: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go)
+- [ ] Quote expiry + requote semantics proven by fixture tests. Requote while quoted: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (a started checkout keeps its quote) and [`TestChangingTheParcelOrTheDeclaredValueQuotesAgain`](../../api/common/internal/service/shipping_integration_test.go); expiry: [#317](https://github.com/cuesoftinc/apparule/issues/317)
+- [ ] Auto-refund at T+14 fires with strike recording; 3-strike pause works: [#317](https://github.com/cuesoftinc/apparule/issues/317)
+- [ ] Snapshot visible only within the order; purged post-terminal: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (party only); the purge after a terminal state: [`TestAWithdrawnOrdersMeasurementsLeaveThirtyDaysAfterItCloses`](../../api/common/internal/service/snapshot_purge_integration_test.go)
+- [ ] Earnings math ties to the money invariant (engineering §4): [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (escrow empty once the payout is released) and [`TestEarningsTotalsAreInTheNewestPaymentsCurrency`](../../api/common/internal/service/orders_stripe_integration_test.go)
 
 ## 6. Post to 3D and sketch to 3D (R4, R10) **[Built 2026-12-09]**
 

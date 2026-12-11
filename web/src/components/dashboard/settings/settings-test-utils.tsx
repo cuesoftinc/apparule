@@ -32,7 +32,12 @@ export function baseAccount(overrides: Partial<Account> = {}): Account {
       event_reminders: true,
       ads_and_offers: false,
     },
-    privacy_prefs: { model_training: false, share_links: false },
+    privacy_prefs: {
+      ai_processing: true,
+      nearby_recommendations: true,
+      model_training: false,
+      share_links: false,
+    },
     consent: [],
     created_at: "2026-01-01T00:00:00Z",
     ...overrides,

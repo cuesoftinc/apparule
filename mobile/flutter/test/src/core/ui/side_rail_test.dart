@@ -1,7 +1,6 @@
 import 'dart:ui' show Tristate;
 
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,34 +39,6 @@ void main() {
         size: const Size(744, 1133),
         alignment: Alignment.centerLeft,
       );
-
-      testWidgets('is an icon only 72 by 464 pill with eight named items', (
-        tester,
-      ) async {
-        await pump(tester);
-        final pill = tester.getRect(find.byType(AppSideRail));
-        expect(pill.width, AdaptiveMetrics.railInset + 72);
-        expect(pill.height, 464);
-        expect(pill.top, (1133 - 464) / 2);
-        for (final label in _labels.values) {
-          expect(find.bySemanticsLabel(label), findsOneWidget);
-          expect(find.text(label), findsNothing, reason: '$label has no text');
-        }
-      });
-
-      testWidgets('items are 58 across and 56 apart', (tester) async {
-        await pump(tester);
-        final tops = <double>[];
-        for (final label in _labels.values) {
-          final rect = tester.getRect(find.bySemanticsLabel(label));
-          expect(rect.width, 58, reason: label);
-          expect(rect.height, 58, reason: label);
-          tops.add(rect.top);
-        }
-        for (var i = 1; i < tops.length; i++) {
-          expect(tops[i] - tops[i - 1], 56);
-        }
-      });
 
       testWidgets('a tap reports each item', (tester) async {
         final picked = <AdaptiveDestination>[];

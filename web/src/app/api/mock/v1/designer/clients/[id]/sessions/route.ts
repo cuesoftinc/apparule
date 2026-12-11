@@ -53,14 +53,19 @@ export async function POST(request: Request, { params }: Ctx) {
       input_weight_kg?: number;
     }>(request);
     if (body.method === "manual" || !body.input_height_cm) {
-      return jsonResponse(
-        store.createManualSession(
-          actor,
-          { measurements: body.measurements ?? [] },
-          client.id,
-        ),
-        201,
+      const typed = store.createManualSession(
+        actor,
+        {
+          measurements: body.measurements ?? [],
+          input_height_cm: body.input_height_cm,
+          input_weight_kg: body.input_weight_kg,
+        },
+        client.id,
       );
+      if (typed.input_weight_kg != null) {
+        store.clientBook.setWeight(typed.id, typed.input_weight_kg);
+      }
+      return jsonResponse(typed, 201);
     }
     const weight = weightOf(body.input_weight_kg);
     if (weight !== null) store.clientBook.checkWeight(weight);

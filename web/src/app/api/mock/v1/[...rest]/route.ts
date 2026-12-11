@@ -21,8 +21,18 @@ async function serve(request: Request, { params }: Ctx): Promise<NextResponse> {
       rest.map(decodeURIComponent).join("/"),
       actorUsername(request),
       body,
+      new URL(request.url).searchParams,
     );
     if (!reply) return new NextResponse(null, { status: 404 });
+    if (reply.csv !== undefined) {
+      return new NextResponse(reply.csv, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv",
+          "Content-Disposition": 'attachment; filename="line-sheet.csv"',
+        },
+      });
+    }
     return reply.status === 204
       ? noContent()
       : jsonResponse(reply.body, reply.status);

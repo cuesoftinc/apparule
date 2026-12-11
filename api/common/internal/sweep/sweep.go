@@ -15,6 +15,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -154,6 +155,8 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 		return err
 	}
 	slog.Log(ctx, idleLevel(expired, resent, failed), "captures swept", "step", "sweep", "expired", expired, "resent", resent, "failed", failed)
+	metrics.Count(metrics.PipelineBusy, failed)
+	s.Observe(ctx)
 	s.settle(ctx)
 	return nil
 }
@@ -197,6 +200,32 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 			return err
 		}
 		if err := run("paid", "paid", 14*day, "escrow_timeout", func(id string) error { return s.Services.EscrowTimeout(ctx, tx, id) }); err != nil {
+			return err
+		}
+		overdue := func(age time.Duration, name string, fn func(id string) error) error {
+			ids, err := repository.OverdueOrders(ctx, tx, age)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				if err := fn(id); err != nil {
+					var apiErr *service.Error
+					if errors.As(err, &apiErr) {
+						continue // the order moved since the lookup
+					}
+					return err
+				}
+				counts[name]++
+			}
+			return nil
+		}
+		if err := overdue(0, "due_reminder", func(id string) error { return s.Services.Remind(ctx, tx, id, "due_reminder") }); err != nil {
+			return err
+		}
+		if err := overdue(7*day, "due_reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "due_reminder_7") }); err != nil {
+			return err
+		}
+		if err := overdue(service.RefundOpenAfter, "refund_open", func(id string) error { return s.Services.OpenRefund(ctx, tx, id) }); err != nil {
 			return err
 		}
 		if err := run("shipped", "release_clock", service.AutoReleaseAfter, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
@@ -261,6 +290,14 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		}
 		keys = append(keys, k...)
 		counts["capture_images"] = int64(len(k))
+
+		// A withdrawn model_training consent takes that person's items out of the training set.
+		k, err = repository.DropWithdrawnTraining(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("training set: %w", err)
+		}
+		keys = append(keys, k...)
+		counts["training_items"] = int64(len(k))
 
 		// Unused uploads (composer batches never posted, attachments never sent).
 		stale, err := repository.StaleMedia(ctx, tx, 24*time.Hour)

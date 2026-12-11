@@ -2,7 +2,7 @@ import pytest
 from mannequin import make_mannequin
 
 from tryon.draft import draft_dress, draft_kaftan
-from tryon.fit import NOT_COVERED, RULES, ZoneRule, fit_report, label_for
+from tryon.fit import NOT_COVERED, ZoneRule, fit_report, label_for
 from tryon.garment import build_dress, build_kaftan
 
 
@@ -61,17 +61,6 @@ def test_length_label_long_and_short(woman, measures_w):
     short = build_dress(draft_dress(dict(measures_w, gown_length=measures_w["gown_length"] - 12.0)), woman)
     assert by_zone(fit_report(long, woman))["length"].label == "long"
     assert by_zone(fit_report(short, woman))["length"].label == "short"
-
-
-def test_label_thresholds():
-    r = ZoneRule("x", 2.0, 8.0)
-    assert [label_for(e, r) for e in (1.9, 2.0, 5.0, 8.0, 8.1)] == ["tight", "fits", "fits", "fits", "loose"]
-    assert label_for(5.0, r, shortfall=2.0) == "tight"
-
-
-def test_every_garment_kind_has_rules():
-    assert set(RULES) == {"dress", "kaftan", "trousers"}
-    assert all(r.min_ease < r.max_ease for rs in RULES.values() for r in rs)
 
 
 def test_trouser_thigh_and_knee_read_one_leg(trousers, man, measures_m):

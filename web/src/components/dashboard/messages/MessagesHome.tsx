@@ -7,7 +7,7 @@
 // stays put when the inbox changes folder or filter.
 import clsx from "clsx";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Composer } from "./Composer";
+import { Composer } from "@/components/ui/Composer";
 import { ChatSkeleton } from "./ChatStates";
 import { NoChatSelected } from "./InboxPane";
 import { MESSAGES_FRAME } from "./messages-frame";
@@ -58,7 +58,7 @@ export function MessagesHome() {
       >
         <header
           aria-hidden="true"
-          className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4"
+          className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-page"
         >
           <span className="size-8 rounded-pill bg-border" />
           <span className="flex flex-col gap-1.5">

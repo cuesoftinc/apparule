@@ -34,6 +34,7 @@ import {
   PageToolbar,
 } from "@/components/dashboard/page-scaffold";
 import { moneyOptionsFor } from "@/lib/format";
+import { PausedBanner } from "../safety/PausedBanner";
 import { OrderPaneLoading } from "./OrderPane";
 import { OrdersListSkeleton } from "./OrdersSkeletons";
 import {
@@ -93,7 +94,7 @@ function OrdersList({
     return (
       // From 880 the filter's empty line is the page's: centred across the
       // whole content area (the pane beside it is empty), as Ads does it.
-      <p className="px-4 py-12 text-center text-body text-text-2 md:px-0 min-[880px]:pointer-events-none min-[880px]:absolute min-[880px]:inset-0 min-[880px]:flex min-[880px]:items-center min-[880px]:justify-center min-[880px]:py-0">
+      <p className="px-page py-12 text-center text-body text-text-2 md:px-0 min-[880px]:pointer-events-none min-[880px]:absolute min-[880px]:inset-0 min-[880px]:flex min-[880px]:items-center min-[880px]:justify-center min-[880px]:py-0">
         {t("Nothing here yet.")}
       </p>
     );
@@ -101,7 +102,7 @@ function OrdersList({
   return (
     <ul data-testid="orders-list" className="flex flex-col md:gap-2">
       {visible.map((order) => (
-        <li key={order.id} className="px-4 py-2 md:px-0 md:py-0">
+        <li key={order.id} className="px-page py-2 md:px-0 md:py-0">
           <RequestCard
             order={order}
             role={role}
@@ -172,7 +173,7 @@ function FrameBody({ children }: { children: ReactNode }) {
       <div
         role="group"
         aria-label={t("Filter orders")}
-        className="flex gap-2 px-4 py-4 md:p-0"
+        className="flex gap-2 px-page py-4 md:p-0"
       >
         {FILTERS.map((f) => (
           <Chip
@@ -200,6 +201,7 @@ function FrameBody({ children }: { children: ReactNode }) {
             title={t("Orders")}
             phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
           />
+          <PausedBanner className="mx-4 mb-2 md:mx-0" />
           {listless ? toolbar : null}
         </div>
         {listless ? (
@@ -255,7 +257,7 @@ function FrameBody({ children }: { children: ReactNode }) {
                 index ? "block" : "hidden",
               )}
             >
-              <div className="md:px-4">{toolbar}</div>
+              <div className="md:px-page">{toolbar}</div>
               <div className="md:mt-6">
                 {loading ? (
                   <OrdersListSkeleton />

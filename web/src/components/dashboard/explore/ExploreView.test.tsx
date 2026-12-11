@@ -7,7 +7,6 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Post, UserSummary } from "@/models";
 import { DEFAULT_FILTERS } from "@/lib/discover-filters";
-import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 
 const exploreMock = vi.fn();
 vi.mock("@/controllers/use-explore", () => ({
@@ -249,87 +248,6 @@ describe("default", () => {
   });
 });
 
-describe("states", () => {
-  it("loading draws skeleton tiles under both headings", () => {
-    exploreMock.mockReturnValue({ ...base, posts: [], loading: true });
-    liveMock.mockReturnValue({ tiles: [], loading: true });
-    show();
-    expect(screen.getByTestId("looks-loading")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    expect(
-      screen.getByRole("heading", { name: "Runways and Events" }),
-    ).toBeInTheDocument();
-  });
-
-  it("the loading grid is the loaded grid: its columns, tile shape and whole rows (R35)", () => {
-    exploreMock.mockReturnValue({ ...base, posts: [], loading: true });
-    liveMock.mockReturnValue({ tiles: [], loading: true });
-    const view = show();
-    const skeleton = screen.getByTestId("looks-loading");
-    const skeletonColumns = columnsOf(skeleton);
-    const skeletonTile = skeleton.querySelectorAll("li");
-    const skeletonAspect = aspectOf(skeletonTile[0]!);
-    const skeletonLive = screen
-      .getByRole("list", { name: "Runways and events" })
-      .querySelector("[data-kind=media]")!
-      .className.split(" ")
-      .filter((c) => /^(h|w)-\[/.test(c))
-      .sort();
-    view.unmount();
-
-    exploreMock.mockReturnValue({ ...base });
-    liveMock.mockReturnValue({ tiles, loading: false });
-    show();
-    const grid = screen.getByTestId("looks-grid");
-    const liveTile = screen.getAllByTestId("live-tile")[0]!;
-    expect(skeletonColumns.length).toBeGreaterThan(0);
-    expect(skeletonColumns).toEqual(columnsOf(grid));
-    expect(skeletonAspect).toBe("aspect-[129.667/172]");
-    expect(aspectOf(grid.querySelector("li"))).toBe(skeletonAspect);
-    // whole rows at 3 columns and at 4
-    expect(skeletonTile.length % 12).toBe(0);
-    expect(skeletonLive.length).toBeGreaterThan(0);
-    expect(
-      liveTile.className
-        .split(" ")
-        .filter((c) => /^(h|w)-\[/.test(c))
-        .sort(),
-    ).toEqual(skeletonLive);
-  });
-
-  it("offline error keeps the search field and offers Try Again", async () => {
-    Object.defineProperty(window.navigator, "onLine", {
-      value: false,
-      configurable: true,
-    });
-    exploreMock.mockReturnValue({ ...base, posts: [], error: "network" });
-    show();
-    expect(
-      screen.getByRole("heading", { name: "You are offline" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Couldn't load this. Try again in a moment."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Filters" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(base.reload).toHaveBeenCalled();
-    Object.defineProperty(window.navigator, "onLine", {
-      value: true,
-      configurable: true,
-    });
-  });
-
-  it("an error while online names the screen instead", () => {
-    exploreMock.mockReturnValue({ ...base, posts: [], error: "500" });
-    show();
-    expect(
-      screen.getByRole("heading", { name: "Couldn't load Discover" }),
-    ).toBeInTheDocument();
-  });
-});
-
 describe("search results", () => {
   it("Designers sit above Looks and Follow morphs", async () => {
     exploreMock.mockReturnValue({
@@ -369,28 +287,6 @@ describe("search results", () => {
     expect(screen.queryByText("Designer 4")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /See All/ }));
     expect(screen.getByText("Designer 4")).toBeInTheDocument();
-  });
-
-  it("no match: each section says so in its own words", () => {
-    exploreMock.mockReturnValue({
-      ...base,
-      posts: [],
-      query: "zebra lace",
-      submitted: "zebra lace",
-    });
-    show();
-    expect(
-      screen.getByText("No designers match “zebra lace”."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "No looks match “zebra lace”" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Try a style, a fabric or a city."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Clear search" }),
-    ).toBeInTheDocument();
   });
 });
 

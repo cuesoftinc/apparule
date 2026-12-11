@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/body.mesh_result.schema.json",
+  "title": "apparule.body.mesh_result",
+  "description": "api/segmentation -> common, on cuelabs.results. The end of a body build: ready with the key of the .glb under compute/ in common's bucket (common moves it into the customer's folder), or failed with a reason. key repeats the request's. common keeps the first result per request_id and ignores one whose key is not the customer's current build. Key: customer id.",
+  "type": "object",
+  "required": ["customer_id", "key", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "customer_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "key": { "type": "string", "pattern": "^[0-9a-f]{32}-[0-9a-f]{12}$" },
+    "status": { "enum": ["ready", "failed"] },
+    "glb_key": { "type": ["string", "null"], "pattern": "^([A-Za-z0-9_-]+/)*compute/body-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.glb$" },
+    "reason": { "type": ["string", "null"], "maxLength": 200 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "ready" } } },
+      "then": { "required": ["glb_key"], "properties": { "glb_key": { "type": "string" } } }
+    }
+  ]
+}

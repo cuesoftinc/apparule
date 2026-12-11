@@ -1,13 +1,14 @@
-# Release: API services only (X-6, docs/deployment.md §3).
+# Release: API services and the web image (X-6, docs/deployment.md §3).
 #
-# Fires on every merge to main that touches the API services, and on a manual run from main (a merge carrying
-# [skip ci] starts nothing); the deploy job runs in the `Sandbox` environment. No version tags: images carry the sha.
+# Fires on every merge to main that touches the API services or the web app, and on a manual run from main (a merge carrying
+# [skip ci] starts nothing); the deploy job runs in the `Sandbox` environment. Images carry the sha.
 # common, moderation, uploads, segmentation, commerce and media are always deployed (media runs in staging with the Transcoder, so a project without it fails). realtime and tryon (own images; the tryon image also
 # rolls the apparule-tryon-drape and apparule-tryon-body jobs) and live-provider (the common image's /app/liveprovider) are deployed only once the stack declares them in the project;
 # until then they are built and skipped.
 # Only services whose inputs changed since the last successful release run are rebuilt;
 # the rest are retagged to the new sha from that run, so every service has an image at it.
-# The web app is not here: it rides Firebase App Hosting rollouts from main.
+# The web image (cuesoft/apparule-web, built with no TEST_MODE) is built and pushed here for the self-hosted Helm chart and docker compose;
+# nothing deploys it to Cloud Run: the hosted web app rides Firebase App Hosting rollouts from main.
 #
 # The Cloud Run resources (services, jobs, env, secrets, IAM) are created by
 # the infrastructure-as-code stack (docs/deploy-runbook.md). This workflow only builds
@@ -17,7 +18,14 @@ name: release
 on:
   push:
     branches: [main]
-    paths: ["api/**", ".github/workflows/release.yml", ".github/scripts/**"]
+    paths:
+      [
+        "api/**",
+        "web/**",
+        "docs/api/openapi.yaml",
+        ".github/workflows/release.yml",
+        ".github/scripts/**",
+      ]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +45,8 @@ env:
       {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]},
       {"service":"media","image":"cuesoft/apparule-api-media","context":".","file":"api/media/Dockerfile","paths":["api/media","api/common/contract"]},
       {"service":"realtime","image":"cuesoft/apparule-api-realtime","context":".","file":"api/realtime/Dockerfile","paths":["api/realtime"]},
-      {"service":"tryon","image":"cuesoft/apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/common/contract"]}
+      {"service":"tryon","image":"cuesoft/apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/common/contract"]},
+      {"service":"web","image":"cuesoft/apparule-web","context":".","file":"web/Dockerfile","paths":["web","docs/api/openapi.yaml"]}
     ]
 
 jobs:
@@ -111,6 +120,8 @@ jobs:
     if: needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
+      max-parallel: 4
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.build) }}
     steps:
@@ -156,6 +167,7 @@ jobs:
       media: ${{ steps.digests.outputs.media }}
       realtime: ${{ steps.digests.outputs.realtime }}
       tryon: ${{ steps.digests.outputs.tryon }}
+      web: ${{ steps.digests.outputs.web }}
     steps:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
@@ -260,6 +272,16 @@ jobs:
       - name: Copy the images to Artifact Registry
         run: .github/scripts/copy-to-artifact-registry.sh "sha-${GITHUB_SHA::7}" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE" "$MEDIA" "$REALTIME" "$TRYON"
 
+      # The rollback target: what every Apparule service runs now, read before the first deploy statement. A service not created yet, or still on
+      # Google's hello image, has nothing to go back to.
+      - name: Record the images Cloud Run runs now
+        id: previous
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          .github/scripts/previous-cloud-run-images.sh "$GCP_PROJECT_ID" "$REGION" apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce apparule-api-media apparule-api-realtime apparule-api-tryon apparule-api-live-provider > "${RUNNER_TEMP}/previous-images.txt"
+          echo "PREVIOUS_FILE=${RUNNER_TEMP}/previous-images.txt" >> "$GITHUB_ENV"
+
       # Deploy by digest from Artifact Registry, never by tag and never from Docker Hub.
       # common first: it runs the database migrations on start.
       - name: Deploy api-common
@@ -318,6 +340,29 @@ jobs:
           done
           url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
           curl -fsS "$url/ready" && echo
+
+      # One capture and one feed read through the new revisions with a test session (docs/engineering.md E2E smoke). The session is the
+      # SMOKE_SESSION_TOKEN secret of the Sandbox environment; without it the journey is reported as not run, not as passed.
+      - name: Smoke journey (one capture, one feed read)
+        env:
+          SMOKE_SESSION_TOKEN: ${{ secrets.SMOKE_SESSION_TOKEN }}
+        run: |
+          if [ -z "$SMOKE_SESSION_TOKEN" ]; then
+            echo "::warning::The smoke journey did not run: the Sandbox environment has no SMOKE_SESSION_TOKEN secret"
+            echo "The smoke journey did not run: no SMOKE_SESSION_TOKEN secret in the Sandbox environment." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
+          .github/scripts/smoke-journey.sh "$url"
+
+      # A failure from the first deploy statement on, the smoke journey included, puts every service back on the image, DD_VERSION and commit it
+      # ran before; the job still fails, so nothing below records or promotes these digests. The tryon jobs are not rolled back (they only
+      # run when the worker starts one) and database migrations are forward only (docs/deploy-runbook.md).
+      - name: Roll back to the previous digests
+        if: ${{ failure() && steps.previous.outcome == 'success' }}
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/rollback-cloud-run.sh "$PREVIOUS_FILE" "$REGION"
 
       # Production promotes only the digests recorded here (release-production.yml); written once every revision runs them.
       # An optional service this project does not declare is recorded as built at this commit (built:), so production, which

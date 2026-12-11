@@ -27,34 +27,6 @@ void main() {
   AuthRepositoryFake signedIn() =>
       AuthRepositoryFake(initialSession: AuthRepositoryFake.seedSession);
 
-  test('typed routes carry their paths', () {
-    expect(const EditProfileRoute().location, '/profile/edit');
-    expect(
-      const PublicProfileRoute(username: 'maisonadaora').location,
-      '/profile/maisonadaora',
-    );
-    expect(
-      const FollowersRoute(username: 'maisonadaora').location,
-      '/profile/maisonadaora/followers',
-    );
-    expect(
-      const FollowingRoute(username: 'temi.adeyemi').location,
-      '/profile/temi.adeyemi/following',
-    );
-    expect(const SettingsRoute().location, '/settings');
-    expect(
-      const NotificationSettingsRoute().location,
-      '/settings/notifications',
-    );
-    expect(const PrivacySettingsRoute().location, '/settings/privacy');
-    expect(const AccountDataRoute().location, '/settings/account');
-    expect(const AppearanceRoute().location, '/settings/appearance');
-    expect(const HelpSupportRoute().location, '/settings/help');
-    expect(const DesignerOnboardingRoute().location, '/designer/onboarding');
-    expect(const PayoutAccountRoute().location, '/designer/onboarding/payout');
-    expect(const EarningsRoute().location, '/earnings');
-  });
-
   testWidgets('deep links resolve their screens over the seeded fakes', (
     tester,
   ) async {

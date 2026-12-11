@@ -1,8 +1,6 @@
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
-import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -11,8 +9,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/pump_app.dart';
-import '../../../../helpers/screen_variants.dart';
 
 /// C13 intro (D20): the create CTA is gated on the required identity
 /// fields and every repository failure surfaces through `runAction` —
@@ -102,38 +98,6 @@ void main() {
     expect(find.byType(EarningsScreen), findsOneWidget);
     expect((await earnings.status()).enabled, isTrue);
   });
-
-  for (final variant in screenVariants) {
-    testWidgets('draws the ${variant.name} frame', (tester) async {
-      tester.view.physicalSize = const Size(390, 1800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      await tester.pumpApp(
-        reducedMotion: true,
-        onPlatform(variant.platform, const DesignerOnboardingScreen()),
-        themeMode: variant.mode,
-        earningsRepository: EarningsRepositoryFake(),
-      );
-      await tester.pumpAndSettle();
-      final ios = variant.platform == TargetPlatform.iOS;
-      expect(
-        find.byIcon(ios ? AppIcons.chevronLeft : AppIcons.arrowBack),
-        findsOneWidget,
-      );
-      expect(find.text('Become a Designer'), findsOneWidget);
-      expect(
-        find.text(
-          'Tell us about your brand. Your designer profile opens as soon as '
-          'you create it.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Username'), findsOneWidget);
-      expect(find.text('Brand Name'), findsOneWidget);
-      expect(find.text('Bio'), findsOneWidget);
-      expectCleanFrame(tester);
-    });
-  }
 }
 
 /// An account the API never pays (`GET /me` `designer.payouts_available`

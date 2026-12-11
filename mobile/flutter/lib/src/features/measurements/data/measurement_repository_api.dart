@@ -166,6 +166,18 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         : null;
   }
 
+  /// `pipeline_meta.qc.height_suspect` (capture-qc.md §3); a plain
+  /// `height_suspect` beside the other meta flags reads the same.
+  static bool? _heightSuspect(Map<String, dynamic> json) {
+    final meta = json['pipeline_meta'] ?? json['meta'];
+    if (meta is! Map<String, dynamic>) return null;
+    final qc = meta['qc'];
+    final flag = qc is Map<String, dynamic>
+        ? qc['height_suspect']
+        : meta['height_suspect'];
+    return flag is bool ? flag : null;
+  }
+
   MeasurementSession _session(Map<String, dynamic> json) {
     final rows = <String, Measurement>{};
     for (final raw in json['measurements'] as List<dynamic>? ?? <dynamic>[]) {
@@ -196,6 +208,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       inputHeightCm: (json['input_height_cm'] as num?)?.toDouble(),
       inputWeightKg: (json['input_weight_kg'] as num?)?.toDouble(),
       weightMissingFlag: _weightMissing(json),
+      heightSuspectFlag: _heightSuspect(json),
       createdAt: DateTime.parse(json['created_at'] as String),
       measurements: rows.values.toList(),
     );
@@ -395,6 +408,12 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         _errorMessage(error),
       );
     }
+    if (code == 'ai_processing_off') {
+      return CaptureUnavailableException(
+        code,
+        CaptureProblem.photoProcessingOff,
+      );
+    }
     if (code == 'capability_unavailable') {
       return CaptureUnavailableException(code, CaptureProblem.uploadsOff);
     }
@@ -533,14 +552,18 @@ class MeasurementRepositoryApi implements MeasurementRepository {
 
   @override
   Future<MeasurementSession> saveManualEntry(
-    Map<String, double> valuesCm,
-  ) async => _session(
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  }) async => _session(
     await _create(<String, Object?>{
       'method': 'manual',
       'measurements': <Map<String, Object?>>[
         for (final MapEntry(key: name, :value) in valuesCm.entries)
           <String, Object?>{'name': name, 'value_cm': value},
       ],
+      'input_height_cm': ?heightCm,
+      'input_weight_kg': ?weightKg,
     }),
   );
 

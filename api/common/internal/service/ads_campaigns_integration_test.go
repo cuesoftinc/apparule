@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
-	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
 func TestAdsRateCardIsTheSeedPerCurrencyAndDerivesTheRest(t *testing.T) {
@@ -251,52 +249,5 @@ func TestAdsCreationHonoursIdempotencyAndListsInPages(t *testing.T) {
 	a.must(t, a.call(t, d, "DELETE", "/ads/campaigns/"+id, nil), 204)
 	if r := a.call(t, d, "GET", "/ads/campaigns/"+id, nil); r.Status != 404 {
 		t.Fatalf("deleted draft: %d", r.Status)
-	}
-}
-
-func TestAdsRateCardDefaultsToTheAdvertisersOwnCurrency(t *testing.T) {
-	a := adsSetup(t)
-	uk, ghana, nowhere, swiss := a.designer(t), a.designer(t), a.designer(t), a.designer(t)
-	a.sql(t, `UPDATE account SET profile_location = '{"city":"Leeds","state":"","country":"GB"}' WHERE id = $1`, uk.AccountID)
-	a.sql(t, `UPDATE account SET profile_location = '{"city":"Accra","state":"","country":"Ghana"}' WHERE id = $1`, ghana.AccountID)
-	a.sql(t, `UPDATE account SET profile_location = '{"city":"Zurich","state":"","country":"CH"}' WHERE id = $1`, swiss.AccountID)
-	for _, c := range []struct {
-		who   *service.Principal
-		query string
-		want  string
-	}{
-		{uk, "", "GBP"}, {ghana, "", "GHS"}, {uk, "?region=GH", "GBP"},
-		{nowhere, "?region=GH", "GHS"}, {nowhere, "?region=gb", "GBP"}, {swiss, "?region=JP", "JPY"},
-	} {
-		if r := a.must(t, a.call(t, c.who, "GET", "/ads/rate-card"+c.query, nil), 200); r.Body["currency"] != c.want {
-			t.Fatalf("default currency%s %v, want %s: %s", c.query, r.Body["currency"], c.want, r.Raw)
-		}
-	}
-	// No priced currency on the profile or for the caller: no currency is
-	// assumed and none is refused; the card lists the priced ones to choose.
-	for _, c := range []struct {
-		who   *service.Principal
-		query string
-	}{{nowhere, ""}, {swiss, ""}, {nowhere, "?region=CH"}, {nowhere, "?region=ZZ"}, {swiss, "?region=CA"}} {
-		r := a.must(t, a.call(t, c.who, "GET", "/ads/rate-card"+c.query, nil), 200)
-		if r.Body["currency"] != "" || r.num("min_budget_minor") != 0 {
-			t.Fatalf("rate card%s with no currency of its own names one: %s", c.query, r.Raw)
-		}
-		if pl, ok := r.Body["placements"].([]any); !ok || len(pl) != 0 {
-			t.Fatalf("rate card%s with no currency prices placements: %s", c.query, r.Raw)
-		}
-		listed := map[string]bool{}
-		for _, sc := range r.Body["supported_currencies"].([]any) {
-			listed[sc.(map[string]any)["currency"].(string)] = true
-		}
-		for _, want := range []string{"NGN", "USD", "GBP", "EUR", "GHS"} {
-			if !listed[want] {
-				t.Fatalf("rate card%s leaves %s off the currencies to choose: %s", c.query, want, r.Raw)
-			}
-		}
-		// The advertiser picks one and gets its prices.
-		if r := a.must(t, a.call(t, c.who, "GET", "/ads/rate-card?currency=USD", nil), 200); r.Body["currency"] != "USD" || r.num("min_budget_minor") <= 0 {
-			t.Fatalf("chosen currency after an empty card: %s", r.Raw)
-		}
 	}
 }

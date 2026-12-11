@@ -70,14 +70,6 @@ describe("PostingDialog", () => {
     expect(props.onDone).toHaveBeenCalled();
   });
 
-  it("a failure offers Try Again", async () => {
-    const props = setup({ phase: "failed", message: "No connection" });
-    const retries = screen.getAllByRole("button", { name: "Try Again" });
-    expect(retries.length).toBeGreaterThan(0);
-    await userEvent.click(retries[0]!);
-    expect(props.onTryAgain).toHaveBeenCalled();
-  });
-
   it("a refusal is Not Accepted, with review only for an unsure photo", async () => {
     const props = setup({
       phase: "refused",

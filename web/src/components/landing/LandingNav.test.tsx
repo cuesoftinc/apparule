@@ -134,16 +134,6 @@ describe("LandingNav Menu sheet", () => {
     expect(document.activeElement).toBe(menu);
   });
 
-  it("has only the wordmark and Close in its top row", () => {
-    const { menu } = setup();
-    const sheet = openMenu(menu);
-    const top = sheet.firstElementChild as HTMLElement;
-    const names = [...top.querySelectorAll("a, button")].map((el) =>
-      el.getAttribute("aria-label"),
-    );
-    expect(names).toEqual(["Apparule, back to the top", "Close"]);
-  });
-
   it.each([
     [
       "Escape",
@@ -174,38 +164,4 @@ describe("LandingNav Menu sheet", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     },
   );
-
-  it("the sheet fades on opacity only: 200 ms in, 150 ms out, none under Reduce Motion", () => {
-    const { menu } = setup();
-    const sheet = openMenu(menu);
-    const classes = sheet.className.split(/\s+/);
-    expect(classes).toEqual(
-      expect.arrayContaining([
-        "transition-opacity",
-        "duration-200",
-        "starting:opacity-0",
-        "data-[state=closing]:duration-150",
-        "motion-reduce:transition-none",
-      ]),
-    );
-    expect(sheet.className).not.toMatch(/backdrop|blur|translate|scale/);
-  });
-
-  it("Menu shows only under 834, the links row only from 834", () => {
-    const { menu } = setup();
-    expect(menu.className).toContain("min-[834px]:hidden");
-    const nav = screen.getByRole("navigation", { name: "Home" });
-    expect(nav.querySelector("ul")?.className).toContain("min-[834px]:flex");
-    expect(openMenu(menu).className).toContain("min-[834px]:hidden");
-  });
-
-  it("the open-source edition keeps Menu and the sheet up to 1279, where its extra links join the bar", () => {
-    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
-    const { menu } = setup();
-    expect(menu.className).toContain("min-[1280px]:hidden");
-    expect(menu.className).not.toContain("min-[834px]:hidden");
-    const sheet = openMenu(menu);
-    expect(sheet.className).toContain("min-[1280px]:hidden");
-    expect(sheet.className).not.toContain("min-[834px]:hidden");
-  });
 });

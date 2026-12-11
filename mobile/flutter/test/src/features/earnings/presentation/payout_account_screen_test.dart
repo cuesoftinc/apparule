@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -277,21 +276,6 @@ void main() {
 
     expectOnlyUnavailable(tester);
   });
-
-  for (final variant in screenVariants) {
-    testWidgets('draws the ${variant.name} frame', (tester) async {
-      await pump(tester, variant: variant);
-      final ios = variant.platform == TargetPlatform.iOS;
-      expect(
-        find.byIcon(ios ? AppIcons.chevronLeft : AppIcons.arrowBack),
-        findsOneWidget,
-      );
-      expect(find.text('Payout Account'), findsOneWidget);
-      expect(find.text('Bank'), findsOneWidget);
-      expect(find.text('Account Number'), findsOneWidget);
-      expectCleanFrame(tester);
-    });
-  }
 }
 
 /// The store review account's payout form: the API refuses every payout

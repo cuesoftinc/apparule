@@ -4,17 +4,19 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/profile/presentation/edit_profile_avatar.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -22,16 +24,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// C9 — edit profile (canvas 532:2): display name, bio (designer
-/// accounts ONLY, following web: web has no
-/// account-level bio edit, the bio is the C9 designer meta line), and
-/// the optional X-10 tier-1 profile location ("used to recommend nearby
-/// designers", pages.md B7) — the same label + field + helper form
-/// idiom as the C13 create-designer frame. The country is the person's
-/// own pick from `GET /countries` (the account's, when it has one; a first
-/// city or state takes the phone's region), and a city or state waits for
-/// one before Save. Username and email are
-/// Google-identity facts and not editable here.
+/// C9 — edit profile (canvas 532:2): the profile photo (the large avatar with
+/// its Change Photo action, saved the moment it is chosen), display name, bio
+/// (designer accounts ONLY, following web: web has no account-level bio
+/// edit, the bio is the C9 designer meta line), and the optional X-10 tier-1
+/// profile location ("used to recommend nearby designers", pages.md B7) —
+/// the same label + field + helper form idiom as the C13 create-designer
+/// frame. The country is the person's own pick from `GET /countries` (the
+/// account's, when it has one; a first city or state takes the phone's
+/// region), and a city or state waits for one before Save. Username and email
+/// are Google-identity facts and not editable here.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -196,7 +198,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             expand: true,
             onPressed: canSave ? _save : null,
           );
-    final page = AppHeaderPage(
+    final page = AppScreen(
       heading: l10n.profileEditProfile,
       backLabel: l10n.settingsBack,
       onBack: () {
@@ -207,48 +209,52 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           const ProfileRoute().go(context);
         }
       },
-      body: switch (state) {
-        AsyncData(:final value?) => _EditForm(
-          profile: value,
-          displayName: _displayName,
-          bio: _bio,
-          city: _city,
-          state: _state,
-          countryName: country == null
-              ? null
-              : countryByCode(
-                      ref.watch(countriesProvider).value,
+      body: Builder(
+        builder: (context) => switch (state) {
+          AsyncData(:final value?) => _EditForm(
+            profile: value,
+            displayName: _displayName,
+            bio: _bio,
+            city: _city,
+            state: _state,
+            countryName: country == null
+                ? null
+                : countryByCode(
+                        ref.watch(countriesProvider).value,
+                        country,
+                      )?.name ??
                       country,
-                    )?.name ??
-                    country,
-          onCountry: () => unawaited(_pickCountry()),
-          showBio: isDesigner,
-          onHydrate: _hydrate,
-          wide: wide,
-          save: inline && save != null
-              ? youInlineActions(<Widget>[save])
-              : null,
-        ),
-        AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError() => YouLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(editProfileViewModelProvider),
-        ),
-        _ => ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s24,
-            ),
+            onCountry: () => unawaited(_pickCountry()),
+            showBio: isDesigner,
+            onHydrate: _hydrate,
+            wide: wide,
+            save: inline && save != null
+                ? youInlineActions(<Widget>[save])
+                : null,
           ),
-          children: const <Widget>[SkeletonForm()],
-        ),
-      },
+          AsyncData() => Center(child: Text(l10n.profileSignedOut)),
+          AsyncError() => YouLoadFailed(
+            message: l10n.screenLoadFailed,
+            retryLabel: l10n.screenRetry,
+            onRetry: () => ref.invalidate(editProfileViewModelProvider),
+          ),
+          _ => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(
+                AppLayoutTokens.pageMargin,
+                AppSpaceTokens.s8,
+                AppLayoutTokens.pageMargin,
+                AppSpaceTokens.s24,
+              ),
+            ),
+            children: const <Widget>[
+              SkeletonForm(gap: AppLayoutTokens.blockGap),
+            ],
+          ),
+        },
+      ),
       // An iPad window: Save directly under the fields at its designed size
       // (pinned only while the form loads); a phone pins it at the foot.
       actions: youActions(context, <Widget>[
@@ -262,8 +268,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // across the page, on the region's margins (the Settings pane already
     // places it).
     return wide && !PaneBack.inPane(context)
-        // The form's own sides are 20.
-        ? YouInset(partSide: AppSpaceTokens.s20, child: page)
+        // The form's own sides are the 20 page margin.
+        ? YouInset(child: page)
         : page;
   }
 }
@@ -311,7 +317,7 @@ class _EditForm extends StatelessWidget {
     onHydrate(profile);
     final l10n = context.l10n;
 
-    const gap = SizedBox(height: AppSpaceTokens.s16);
+    const gap = SizedBox(height: AppLayoutTokens.blockGap);
     final name = AppTextField(
       label: l10n.editProfileDisplayName,
       controller: displayName,
@@ -345,16 +351,21 @@ class _EditForm extends StatelessWidget {
     final padding = appScrollPadding(
       context,
       const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s8,
-        AppSpaceTokens.s20,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s24,
       ),
+    );
+    final photo = Padding(
+      padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
+      child: EditProfileAvatar(profile: profile),
     );
     if (!wide) {
       return ListView(
         padding: padding,
         children: <Widget>[
+          photo,
           name,
           gap,
           if (showBio) ...<Widget>[bioField, gap],
@@ -371,16 +382,16 @@ class _EditForm extends StatelessWidget {
     // rows its own), else one over the other; City and State share a row.
     final about = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppLayoutTokens.blockGap,
       children: <Widget>[name, if (showBio) bioField],
     );
     final location = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppLayoutTokens.blockGap,
       children: <Widget>[
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpaceTokens.s16,
+          spacing: AppLayoutTokens.blockGap,
           children: <Widget>[
             Expanded(child: cityField),
             Expanded(child: stateField),
@@ -392,13 +403,14 @@ class _EditForm extends StatelessWidget {
     return ListView(
       padding: padding,
       children: <Widget>[
+        photo,
         LayoutBuilder(
           builder: (context, box) {
             final min = YouMetrics.scaledMin(context, 300);
             if (box.maxWidth < 2 * min + AppSpaceTokens.s24) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpaceTokens.s16,
+                spacing: AppLayoutTokens.blockGap,
                 children: <Widget>[about, location],
               );
             }

@@ -30,6 +30,10 @@ part 'router.g.dart';
 /// A held account (13 to 17, no parent's approval yet) is kept on its Parent
 /// Approval screen from every route, and leaves it once a parent approves.
 ///
+/// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+/// opened while signed out is remembered through sign-in and the age step,
+/// then opened in place of the feed.
+///
 /// A signed-out launch that has not yet left the first-run onboarding
 /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
 /// and the redirect then lands on `/signin`. A signed-in user is never
@@ -37,14 +41,19 @@ part 'router.g.dart';
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final sessionRefresh = ValueNotifier<int>(0);
+  // The age answer read for the account that is signed in now; it is false from
+  // the moment the session changes until the gate has read again.
+  var ageRead = false;
   ref
     ..onDispose(sessionRefresh.dispose)
     ..listen(authSessionProvider, (previous, next) {
+      ageRead = false;
       sessionRefresh.value++;
     })
     // The age answer is read for each account that signs in; the sign-in
     // redirect waits for it, so its landing re-evaluates the redirect.
     ..listen(ageGateProvider, (previous, next) {
+      if (next.hasValue && !next.isLoading) ageRead = true;
       sessionRefresh.value++;
     })
     // The hold follows the account's approval as it is read again, and the
@@ -77,17 +86,21 @@ GoRouter router(Ref ref) {
       sessionRefresh.value++;
     });
   final signInLocation = const SignInRoute().location;
-  // The sign-in steps (Welcome, address, code) are one flow for the redirect.
+  // The sign-in steps (Welcome, code) are one flow for the redirect.
   final signInLocations = <String>{
     signInLocation,
-    const EmailRequestRoute().location,
     const EmailCodeRoute().location,
   };
   final ageLocation = const AgeConsentRoute().location;
   final homeLocation = const HomeRoute().location;
   final onboardingLocation = const OnboardingRoute().location;
   final holdLocation = const ParentHoldRoute().location;
-  return GoRouter(
+  // A shared link opened while signed out, kept until the visitor is in.
+  String? pendingLink;
+  late final GoRouter goRouter;
+  // The redirect reads the router it belongs to.
+  // ignore: join_return_with_assignment
+  goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
@@ -104,6 +117,9 @@ GoRouter router(Ref ref) {
       final signedIn = ref.read(authSessionProvider).value != null;
       final signingIn = signInLocations.contains(state.matchedLocation);
       if (!signedIn) {
+        if (isShareLinkPath(state.matchedLocation)) {
+          pendingLink = state.uri.toString();
+        }
         // An unresolved flag reads as seen — the boot gate normally holds
         // the router until it lands, and a stranded onboarding is worse
         // than a skipped one.
@@ -133,10 +149,23 @@ GoRouter router(Ref ref) {
         // A sign-in waits while this account's answer loads (a previous
         // account's answer may still be held).
         if (age.isLoading) return null;
-        // A shopper lands on the feed after sign-up (R3).
-        return homeLocation;
+        // A shopper lands on the feed after sign-up (R3), or on the link
+        // they opened while signed out.
+        return pendingLink ?? homeLocation;
+      }
+      // The link is reached: from here the router's own location is the link,
+      // since a redirect leaves it at the sign-in and every refresh reads that.
+      final link = pendingLink;
+      if (link != null &&
+          ageRead &&
+          (state.uri.toString() == link ||
+              state.matchedLocation == homeLocation)) {
+        pendingLink = null;
+        scheduleMicrotask(() => goRouter.go(link));
+        return null;
       }
       return null;
     },
   );
+  return goRouter;
 }

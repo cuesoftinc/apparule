@@ -3,12 +3,15 @@ import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart'
+    show UploadSource;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'edit_profile_view_model.g.dart';
 
 /// The C9 edit-profile ViewModel — loads the current account for the
-/// form's initial values; [save] persists and re-derives the C9 header.
+/// form's initial values; [save] persists and re-derives the C9 header;
+/// [setAvatar] and [removeAvatar] change the photo at once, apart from Save.
 @riverpod
 class EditProfileViewModel extends _$EditProfileViewModel {
   @override
@@ -63,5 +66,43 @@ class EditProfileViewModel extends _$EditProfileViewModel {
       // Payouts follow the profile's country: a payout screen still open
       // under this one reads its banks again.
       ..invalidate(payoutBanksProvider);
+  }
+
+  /// Uploads [photo] and makes it the account photo; [onProgress] gets the
+  /// share sent. The form keeps what the person typed: only the account's
+  /// photo changes under it, and every screen that shows the account reads
+  /// it again.
+  Future<void> setAvatar(
+    UploadSource photo, {
+    void Function(double fraction)? onProgress,
+  }) async {
+    // The upload outlives the screen that began it.
+    final link = ref.keepAlive();
+    try {
+      final profile = await ref
+          .read(profileRepositoryProvider)
+          .setAvatar(photo, onProgress: onProgress);
+      _photoChanged(profile);
+    } finally {
+      link.close();
+    }
+  }
+
+  /// Removes the account photo; the initials show again everywhere.
+  Future<void> removeAvatar() async {
+    final link = ref.keepAlive();
+    try {
+      final profile = await ref.read(profileRepositoryProvider).removeAvatar();
+      _photoChanged(profile);
+    } finally {
+      link.close();
+    }
+  }
+
+  void _photoChanged(Profile profile) {
+    if (ref.mounted) state = AsyncData<Profile?>(profile);
+    ref
+      ..invalidate(profileViewModelProvider)
+      ..invalidate(signedInViewerProvider);
   }
 }

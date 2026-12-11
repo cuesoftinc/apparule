@@ -7,7 +7,7 @@
 // exception (web-implementation.md §3 note).
 import clsx from "clsx";
 import Image from "next/image";
-import { Check, X } from "lucide-react";
+import { Check, X } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 

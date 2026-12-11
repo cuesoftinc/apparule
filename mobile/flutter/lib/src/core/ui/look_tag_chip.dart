@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -41,12 +42,15 @@ class LookTagChip extends StatelessWidget {
       semanticLabel: label,
       hoverColor: colors.overlayHover,
       builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        constraints: const BoxConstraints(
+          minWidth: AppLayoutTokens.touchTarget,
+          minHeight: AppLayoutTokens.touchTarget,
+        ),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
           child: Container(
-            height: look ? 32 : 28,
+            height: look ? 36 : 32,
             padding: EdgeInsets.symmetric(
               horizontal: look ? AppSpaceTokens.s12 : AppSpaceTokens.s16,
             ),

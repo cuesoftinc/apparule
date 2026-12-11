@@ -205,17 +205,26 @@ func (r *run) putReviewObjects(store storage.Store) error {
 	return nil
 }
 
+// reviewBase finds or makes the marked account and makes it an adult: all a
+// production run writes besides its designer profile.
+func (r *run) reviewBase(tx pgx.Tx) (string, *ReviewSeed, error) {
+	id, created, err := r.reviewAccount(tx)
+	if err != nil {
+		return "", nil, err
+	}
+	r.account[ReviewUsername] = id
+	if _, err := tx.Exec(r.ctx, `UPDATE account SET age_band = '18_plus', age_checked_at = $2 WHERE id = $1 AND age_band IS NULL`, id, r.now); err != nil {
+		return "", nil, err
+	}
+	return id, &ReviewSeed{Username: ReviewUsername, Created: created}, nil
+}
+
 func (r *run) review(tx pgx.Tx) error {
 	if r.o.ReviewEmail == "" {
 		return nil
 	}
-	id, created, err := r.reviewAccount(tx)
+	id, out, err := r.reviewBase(tx)
 	if err != nil {
-		return err
-	}
-	r.account[ReviewUsername] = id
-	out := &ReviewSeed{Username: ReviewUsername, Created: created}
-	if _, err := tx.Exec(r.ctx, `UPDATE account SET age_band = '18_plus', age_checked_at = $2 WHERE id = $1 AND age_band IS NULL`, id, r.now); err != nil {
 		return err
 	}
 	h := reviewHeightCM
@@ -388,8 +397,8 @@ func (r *run) reviewAccount(tx pgx.Tx) (id string, created bool, err error) {
 	id, err = repository.FindAccountByEmail(r.ctx, tx, email)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
-		if _, other, err := repository.ReviewAccount(r.ctx, tx); err == nil {
-			return "", false, fmt.Errorf("the review account already has another address (%s): set REVIEW_SIGNIN_EMAIL back, or remove that account first", other)
+		if _, _, err := repository.ReviewAccount(r.ctx, tx); err == nil {
+			return "", false, errors.New("the review account already has another address: set REVIEW_SIGNIN_EMAIL back, or remove that account first")
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return "", false, err
 		}

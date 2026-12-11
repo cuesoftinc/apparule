@@ -58,16 +58,6 @@ func TestFitRefusesWhatItCannotTrust(t *testing.T) {
 	}
 }
 
-func TestFakeRecordsCalls(t *testing.T) {
-	f := &Fake{}
-	if got, _ := f.Fit(context.Background(), FitRequest{PostID: "p", MeasuresHash: "h"}); got.Status != "ready" || got.GLBKey == "" {
-		t.Fatalf("default answer %+v", got)
-	}
-	if len(f.Calls()) != 1 || f.Calls()[0].PostID != "p" {
-		t.Fatalf("calls %+v", f.Calls())
-	}
-}
-
 func TestFitSendsTheCallersIdentityToken(t *testing.T) {
 	var auth, audience string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

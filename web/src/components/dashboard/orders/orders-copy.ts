@@ -41,8 +41,16 @@ const statusWords = (status: string): string =>
 // Every order status, so its label has catalog text.
 ORDER_STATUSES.forEach((status) => N_(statusWords(status)));
 
+/** Timeline rows the sweep records between statuses. */
+const CLOCK_EVENTS: Record<string, string> = {
+  due_reminder: N_("Due Date Reached"),
+  due_reminder_7: N_("One Week Overdue"),
+  refund_open: N_("Refund Opened"),
+};
+
 export function statusLabel(status: string): string {
-  return translateMarked(statusWords(status));
+  const clock = CLOCK_EVENTS[status];
+  return translateMarked(clock ?? statusWords(status));
 }
 
 export const HAPPY_PATH: OrderStatus[] = [
@@ -75,6 +83,73 @@ function releaseWhen(order: CommissionRequest): string {
   return tNow("14 days after shipping");
 }
 
+/**
+ * One line on what a settlement or a card dispute did to the payment, under the
+ * banner; null when neither touched it.
+ */
+export function settlementNote(
+  order: CommissionRequest,
+  role: OrdersRole,
+): string | null {
+  const payment = order.payment;
+  if (!payment) return null;
+  const customer = order.customer.username;
+  if (payment.chargeback === "open") {
+    return role === "customer"
+      ? tNow(
+          "Your card issuer has an open dispute on this payment. The payout stays frozen until it is settled.",
+        )
+      : tNow(
+          "The customer’s card issuer opened a dispute on this payment. The payout is frozen until it is settled.",
+        );
+  }
+  if (payment.chargeback === "lost") {
+    return role === "customer"
+      ? tNow("The card dispute was settled and this payment went back to you.")
+      : tNow(
+          "The card dispute was settled in the customer’s favour, so this payment went back to them.",
+        );
+  }
+  if (payment.chargeback === "won") {
+    return tNow("The card dispute was settled and the payment stands.");
+  }
+  const refunded = payment.refunded_cents ?? order.refund_cents ?? 0;
+  if (refunded > 0 && order.status !== "refunded") {
+    const amount = formatMoney(refunded, order.currency);
+    return role === "customer"
+      ? tNow("{amount} of your payment was returned to you.", { amount })
+      : tNow("{amount} of the payment was returned to {customer}.", {
+          amount,
+          customer,
+        });
+  }
+  return null;
+}
+
+/** The customer's banner once the order is 14 days past its due date. */
+function overdueBanner(designer: string): BannerCopy {
+  return {
+    icon: "alert",
+    title: N_("Refund available"),
+    line: tNow(
+      "This order is more than 14 days past its due date. You can ask for your payment back, or keep waiting for {name}.",
+      { name: designer },
+    ),
+  };
+}
+
+/** The designer's banner once the customer may ask for a refund. */
+function refundOpenBanner(customer: string): BannerCopy {
+  return {
+    icon: "alert",
+    title: N_("Refund open"),
+    line: tNow(
+      "This order is more than 14 days past its due date, so {customer} can ask for a refund. Ship it, or message them.",
+      { customer: customer },
+    ),
+  };
+}
+
 export function bannerFor(
   order: CommissionRequest,
   role: OrdersRole,
@@ -98,6 +173,7 @@ export function bannerFor(
           line: N_("Pay in Apparule so your money stays protected."),
         };
       case "paid":
+        if (order.refund_open) return overdueBanner(designer);
         return {
           icon: "check",
           title: N_("Payment received"),
@@ -107,6 +183,7 @@ export function bannerFor(
           ),
         };
       case "in_progress":
+        if (order.refund_open) return overdueBanner(designer);
         return {
           icon: "bell",
           title: N_("In progress"),
@@ -176,6 +253,7 @@ export function bannerFor(
         line: tNow("Waiting for {customer} to pay.", { customer: customer }),
       };
     case "paid":
+      if (order.refund_open) return refundOpenBanner(customer);
       return {
         icon: "check",
         title: N_("Payment received"),
@@ -184,6 +262,7 @@ export function bannerFor(
         ),
       };
     case "in_progress":
+      if (order.refund_open) return refundOpenBanner(customer);
       return {
         icon: "bell",
         title: N_("In progress"),
@@ -249,7 +328,8 @@ export type OrderActionKey =
   | "ship"
   | "message"
   | "support"
-  | "review";
+  | "review"
+  | "refund";
 
 export interface OrderAction {
   key: OrderActionKey;
@@ -287,7 +367,12 @@ export function actionsFor(
       }
       case "paid":
       case "in_progress":
-        return [message];
+        return order.refund_open
+          ? [
+              { key: "refund", label: N_("Request Refund"), primary: true },
+              message,
+            ]
+          : [message];
       case "shipped":
         return [
           { key: "confirm", label: N_("Confirm Delivery"), primary: true },

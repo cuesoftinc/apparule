@@ -52,6 +52,8 @@ export interface BodyFigures {
   valuesCm: Record<string, number>;
   heightCm: number | null;
   photoCount: number | null;
+  /** Typed with a tape, not photographed: the photo count is left out. */
+  fromTape?: boolean;
 }
 
 export interface BodyPanelProps {
@@ -159,13 +161,19 @@ export function BodyPanel({
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-caption text-text-2">
-            <span>{measuredLabel}</span> ·{" "}
-            <span className="md:hidden">
-              {t("From Your")} {built?.photoCount ?? 2} {t("Photos")}
-            </span>
-            <span className="hidden md:inline">
-              {t("Built from Your")} {built?.photoCount ?? 2} {t("Photos")}
-            </span>
+            <span>{measuredLabel}</span>
+            {built?.fromTape ? null : (
+              <>
+                {" "}
+                ·{" "}
+                <span className="md:hidden">
+                  {t("From Your")} {built?.photoCount ?? 2} {t("Photos")}
+                </span>
+                <span className="hidden md:inline">
+                  {t("Built from Your")} {built?.photoCount ?? 2} {t("Photos")}
+                </span>
+              </>
+            )}
           </span>
         </div>
       </div>

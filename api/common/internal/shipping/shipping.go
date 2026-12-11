@@ -4,7 +4,13 @@ package shipping
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -36,6 +42,10 @@ type Address struct {
 	State      string  `json:"state"`
 	PostalCode string  `json:"postal_code"`
 	Country    string  `json:"country"`
+	// Email, Company and TaxID go on the carrier's customs forms; none is required.
+	Email   string `json:"email,omitempty"`
+	Company string `json:"company,omitempty"`
+	TaxID   string `json:"tax_id,omitempty"`
 }
 
 type Parcel struct {
@@ -90,6 +100,9 @@ type QuoteRequest struct {
 	Customs       []Item
 	Currency      string
 	International bool
+	// ContentsType and Incoterm go on the customs declaration; empty means merchandise and DAP.
+	ContentsType string
+	Incoterm     string
 }
 
 type LabelRequest struct {
@@ -99,21 +112,88 @@ type LabelRequest struct {
 	Parcel        Parcel
 	Customs       []Item
 	International bool
+	ContentsType  string
+	Incoterm      string
+	// Key is the idempotency key of this purchase, the same on every try for one order; an adapter
+	// whose carrier takes one sends it.
+	Key string
+	// Tried lists the carrier's own ids of drafts an earlier try made, so a lookup can find a purchase
+	// bought from a draft the rate does not name.
+	Tried []string
+	// Progress, when set, is called with the carrier's id of a draft the adapter is about to buy, before it
+	// buys, so the caller can keep it for a lookup after a crash. An error from it stops the purchase.
+	Progress func(carrierRef string) error
 }
 
 type Label struct {
+	// Adapter is the adapter that bought the label; the router sets it. Carrier is the courier's name.
+	Adapter        string
 	Carrier        string
 	CarrierRef     string
 	TrackingNumber string
 	LabelURL       string
 	CostCents      int64
+	// InvoiceURL is the commercial invoice, TrackingURL the carrier's public tracking page and
+	// LabelFormat the label's file type (PDF, PNG or ZPL); each is empty when the carrier gives none.
+	InvoiceURL  string
+	TrackingURL string
+	LabelFormat string
 }
 
 var (
 	ErrUnavailable  = errors.New("shipping: carrier unavailable")
 	ErrNoRates      = errors.New("shipping: no rates for this route")
 	ErrBadSignature = errors.New("shipping: bad webhook signature")
+	// ErrRateGone says a quoted rate can no longer be bought and no equal or cheaper rate
+	// of the same carrier and service replaces it.
+	ErrRateGone = errors.New("shipping: the quoted rate is no longer available")
+	// ErrNoLookup says the carrier cannot be asked whether a purchase went through.
+	ErrNoLookup = errors.New("shipping: this carrier cannot look a purchase up")
 )
+
+// LabelFinder is implemented by an adapter that can read back a purchase: the label bought for a request
+// from the drafts its rate and its earlier tries name. It answers nil and no error only when the carrier
+// confirms nothing was bought; an answer it cannot get is an error.
+type LabelFinder interface {
+	FindLabel(ctx context.Context, l LabelRequest) (*Label, error)
+}
+
+// FindLabelWith asks the carrier whether the purchase of l went through.
+func FindLabelWith(ctx context.Context, c Carrier, l LabelRequest) (*Label, error) {
+	if f, ok := c.(LabelFinder); ok {
+		return f.FindLabel(ctx, l)
+	}
+	return nil, ErrNoLookup
+}
+
+// Definite says a purchase error means the carrier bought nothing: it refused the request or the
+// rate was gone. Any other failure (a timeout, a server error) leaves the purchase unknown.
+func Definite(err error) bool {
+	if errors.Is(err, ErrRateGone) || errors.Is(err, ErrNoRates) {
+		return true
+	}
+	var ae *apiError
+	return errors.As(err, &ae) && ae.Status >= 400 && ae.Status < 500 && ae.Status != http.StatusRequestTimeout && ae.Status != http.StatusTooManyRequests
+}
+
+// Contents types and incoterms a declaration may carry.
+var (
+	ContentsTypes = []string{"merchandise", "gift", "sample", "returned_goods", "documents", "other"}
+	Incoterms     = []string{"DAP"} // DDP waits for a duty calculator: until the duty is priced the buyer pays it at delivery
+)
+
+// ValidContents and ValidIncoterm accept the empty string, which means the default.
+func ValidContents(v string) bool { return v == "" || contains(ContentsTypes, v) }
+func ValidIncoterm(v string) bool { return v == "" || contains(Incoterms, v) }
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
 
 // Carrier is what a live adapter (DHL Express, Terminal Africa) implements.
 // Amounts come back in the currency asked for.
@@ -125,6 +205,68 @@ type Carrier interface {
 	Track(ctx context.Context, trackingNumber, carrierRef string) ([]Event, error)
 	// ParseWebhook checks the signature and returns the tracking number and its events.
 	ParseWebhook(body []byte, signature string) (string, []Event, error)
+}
+
+// fingerprint is a short hash of what a rate was quoted for, the parcel and the
+// customs lines; an adapter that finds it changed at label time quotes again.
+func fingerprint(p Parcel, items []Item) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%s|%d|%d|%d|%d", p.GarmentType, p.WeightG, p.LengthCM, p.WidthCM, p.HeightCM)
+	for _, it := range items {
+		fmt.Fprintf(h, "|%s/%s/%s/%d/%d", it.Description, it.HSCode, it.OriginCountry, it.Quantity, it.DeclaredCents)
+	}
+	return hex.EncodeToString(h.Sum(nil))[:10]
+}
+
+// Coverer is implemented by an adapter that knows the routes it can quote; an
+// adapter without it is asked about every route.
+type Coverer interface {
+	Covers(origin, destination string) bool
+}
+
+// SignatureHeader is implemented by an adapter whose webhook carries its
+// signature in a header of its own.
+type SignatureHeader interface {
+	SignatureHeader() string
+}
+
+// legacySignatureHeader is what the first webhook sender used, and the fake still uses.
+const legacySignatureHeader = "X-Shipping-Signature"
+
+// Routed is a Carrier that fronts several adapters and sends label, tracking
+// and webhooks to the one that issued the shipment.
+type Routed interface {
+	Carrier
+	// TrackVia reads a shipment's events from the named adapter.
+	TrackVia(ctx context.Context, adapter, tracking, carrierRef string) ([]Event, error)
+	// WebhookVia checks a push from the named adapter ("" is the default one) against its own signature header.
+	WebhookVia(adapter string, body []byte, h http.Header) (string, []Event, error)
+}
+
+// TrackWith reads tracking through the adapter that bought the label.
+func TrackWith(ctx context.Context, c Carrier, adapter, tracking, carrierRef string) ([]Event, error) {
+	if r, ok := c.(Routed); ok {
+		return r.TrackVia(ctx, adapter, tracking, carrierRef)
+	}
+	return c.Track(ctx, tracking, carrierRef)
+}
+
+// WebhookWith verifies and reads a carrier push from its HTTP headers.
+func WebhookWith(c Carrier, adapter string, body []byte, h http.Header) (string, []Event, error) {
+	if r, ok := c.(Routed); ok {
+		return r.WebhookVia(adapter, body, h)
+	}
+	return c.ParseWebhook(body, signatureOf(c, h))
+}
+
+// signatureOf reads the signature from the header the adapter names, then from the legacy one.
+func signatureOf(c Carrier, h http.Header) string {
+	if s, ok := c.(SignatureHeader); ok {
+		if v := h.Get(s.SignatureHeader()); v != "" {
+			return v
+		}
+	}
+	return h.Get(legacySignatureHeader)
 }
 
 // Order ranks statuses so an older event never moves a shipment back.
@@ -162,56 +304,127 @@ func Latest(events []Event) string {
 	return status
 }
 
-// Config is how a deployment names its carrier. Adapters marked unverified
-// have only been run against fixtures written from the carrier's published
-// documentation, never against the live service.
-type Config struct {
-	Carrier       string // "", "fake", "dhl" or "terminal"
+// Credentials are one adapter's settings.
+type Credentials struct {
 	APIKey        string
 	APISecret     string
 	AccountNumber string // DHL Express account number
 	BaseURL       string // overrides the carrier's production URL (a sandbox)
 	WebhookSecret string
+	// Origins lists the origin countries the adapter is asked about; empty asks it about every one.
+	Origins []string
+}
+
+// Config is how a deployment names its carriers. Adapters marked unverified
+// have only been run against fixtures written from the carrier's published
+// documentation, never against the live service.
+type Config struct {
+	// Carrier is one adapter name or a comma list: "fake", "dhl" or "terminal".
+	Carrier string
+	// The flat fields are the settings of a deployment with one carrier; With holds
+	// the settings of each adapter by name and wins over them.
+	APIKey        string
+	APISecret     string
+	AccountNumber string
+	BaseURL       string
+	WebhookSecret string
+	With          map[string]Credentials
+}
+
+// Names lists the adapters a deployment runs, in the order named, without repeats.
+func (c Config) Names() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, n := range strings.Split(c.Carrier, ",") {
+		if n = strings.ToLower(strings.TrimSpace(n)); n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// credentials is an adapter's settings: its own, else the flat ones when it is the only carrier.
+func (c Config) credentials(name string, only bool) Credentials {
+	cr := Credentials{}
+	if only {
+		cr = Credentials{APIKey: c.APIKey, APISecret: c.APISecret, AccountNumber: c.AccountNumber, BaseURL: c.BaseURL, WebhookSecret: c.WebhookSecret}
+	}
+	w := c.With[name]
+	for _, f := range []struct {
+		dst *string
+		src string
+	}{{&cr.APIKey, w.APIKey}, {&cr.APISecret, w.APISecret}, {&cr.AccountNumber, w.AccountNumber}, {&cr.BaseURL, w.BaseURL}, {&cr.WebhookSecret, w.WebhookSecret}} {
+		if f.src != "" {
+			*f.dst = f.src
+		}
+	}
+	cr.Origins = w.Origins
+	return cr
 }
 
 // Unverified is implemented by adapters not yet exercised against the live
 // carrier; the server says so in its log at start.
 type Unverified interface{ Unverified() bool }
 
-// Open picks the carrier a deployment runs: "" is off, "fake" the local fake,
-// "dhl" and "terminal" the live adapters, anything else a carrier that
-// answers unavailable.
-func Open(c Config) Carrier {
-	switch c.Carrier {
-	case "":
-		return nil
-	case "fake":
-		return NewFake(c.WebhookSecret)
-	case "dhl":
-		return NewDHL(c, nil)
-	case "terminal":
-		return NewTerminal(c, nil)
+// Known lists the adapter names Open accepts.
+var Known = []string{"dhl", "fake", "terminal"}
+
+// Open builds the carrier a deployment runs: "" is off; a name or a comma list
+// picks adapters, put behind a router. An unknown name, or a live adapter with
+// no API key, is an error the server stops at start with.
+func Open(c Config) (Carrier, error) {
+	names := c.Names()
+	if len(names) == 0 {
+		return nil, nil
 	}
-	return unavailable{c.Carrier}
+	var adapters []Carrier
+	origins := map[string][]string{}
+	for _, n := range names {
+		cr := c.credentials(n, len(names) == 1)
+		a, err := openAdapter(n, cr, c)
+		if err != nil {
+			return nil, err
+		}
+		adapters = append(adapters, a)
+		origins[n] = cr.Origins
+	}
+	r, err := NewRouter(origins, adapters...)
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
-// New is Open for the carriers that need only a webhook secret.
-func New(name, webhookSecret string) Carrier {
-	return Open(Config{Carrier: name, WebhookSecret: webhookSecret})
-}
-
-type unavailable struct{ name string }
-
-func (u unavailable) Name() string { return u.name }
-func (unavailable) Quote(context.Context, QuoteRequest) ([]Rate, error) {
-	return nil, ErrUnavailable
-}
-func (unavailable) BuyLabel(context.Context, LabelRequest) (Label, error) {
-	return Label{}, ErrUnavailable
-}
-func (unavailable) Track(context.Context, string, string) ([]Event, error) {
-	return nil, ErrUnavailable
-}
-func (unavailable) ParseWebhook([]byte, string) (string, []Event, error) {
-	return "", nil, ErrUnavailable
+func openAdapter(name string, cr Credentials, c Config) (Carrier, error) {
+	need := func(env string, vals ...string) error {
+		for _, v := range vals {
+			if v == "" {
+				return fmt.Errorf("shipping: carrier %q needs its API key (%s)", name, env)
+			}
+		}
+		return nil
+	}
+	flat := cr.APIKey
+	envKey := "SHIPPING_API_KEY or SHIPPING_" + strings.ToUpper(name) + "_API_KEY"
+	switch name {
+	case "fake":
+		return NewFake(cr.WebhookSecret), nil
+	case "dhl":
+		if err := need(envKey, flat); err != nil {
+			return nil, err
+		}
+		if cr.APISecret == "" || cr.AccountNumber == "" {
+			return nil, fmt.Errorf("shipping: carrier %q needs its API secret and account number", name)
+		}
+		return NewDHL(Config{Carrier: name, APIKey: cr.APIKey, APISecret: cr.APISecret, AccountNumber: cr.AccountNumber, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil), nil
+	case "terminal":
+		if err := need(envKey, flat); err != nil {
+			return nil, err
+		}
+		return NewTerminal(Config{Carrier: name, APIKey: cr.APIKey, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil), nil
+	}
+	known := append([]string(nil), Known...)
+	sort.Strings(known)
+	return nil, fmt.Errorf("shipping: unknown carrier %q (known: %s)", name, strings.Join(known, ", "))
 }

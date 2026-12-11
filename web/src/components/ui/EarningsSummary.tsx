@@ -4,7 +4,7 @@
 // pending (held escrow) cards · TransactionRow kind payout / escrow-held /
 // fee-line (10%) · amount tabular + provider ref.
 import clsx from "clsx";
-import { CreditCard, Info, ShieldCheck } from "lucide-react";
+import { CreditCard, Info, ShieldCheck } from "@/components/icons";
 import type { Earnings, EarningsEntry } from "@/models";
 import { formatAgo, formatMoney, type MoneyOptions } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";

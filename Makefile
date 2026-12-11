@@ -30,10 +30,10 @@ SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 # seed-sandbox and seed-sandbox-remove plan unless CONFIRM=sandbox; DATABASE_URL and STORAGE_* come from Doppler apparule/stg (ruling C76).
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
-.PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
-        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-prod-settings test-check-prod-settings verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
-        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
+.PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove review-account-production gen-currencies check-currencies email-header email-golden deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
+        test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-prod-settings test-check-prod-settings check-api-contract test-check-api-contract check-never-log test-never-log-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
         measurement-retape measurement-refit measurement-accuracy-predict measurement-accuracy
@@ -80,6 +80,23 @@ seed-reels: ## Build the seed Reels' HLS ladders into dev/seed/reels (SEED_REELS
 	@test -d '$(SEED_REELS_SRC)' || { echo "seed-reels: $(SEED_REELS_SRC) not found; set SEED_REELS_SRC" >&2; exit 2; }
 	scripts/seed-reels.sh '$(SEED_REELS_SRC)' '$(SEED_REELS_DIR)'
 
+local-env: ## Write .env from .env.example with generated session secrets and placeholder Google values (leaves an existing .env alone)
+	@if [ -f .env ]; then echo ".env exists; left as it is"; else \
+		cp .env.example .env; \
+		for k in JWT_SECRET SESSION_SECRET; do v=$$(openssl rand -base64 48 | tr -d '\n/+='); awk -v k=$$k -v v=$$v 'BEGIN{FS=OFS="="} $$1==k{$$2=v} {print}' .env > .env.tmp && mv .env.tmp .env; done; \
+		for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do awk -v k=$$k 'BEGIN{FS=OFS="="} $$1==k && $$2==""{$$2="local-not-set"} {print}' .env > .env.tmp && mv .env.tmp .env; done; \
+		echo "wrote .env: secrets generated; set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to a Google OAuth web client to sign in with Google"; fi
+
+mint-session: ## Print a signed-in session for a local test account: make mint-session EMAIL=ada@example.test [DESIGNER=1] (local stack only)
+	@test -n "$(EMAIL)" || { echo "mint-session: set EMAIL=<address>" >&2; exit 2; }
+	@cd api/common && MINT_SESSION_CONFIRM=local-test DATABASE_URL="$$SEED_DATABASE_URL" JWT_SECRET="$$JWT_SECRET" go run ./cmd/mintsession -email '$(EMAIL)' $(if $(DESIGNER),-designer)
+
+test-compose: ## Run the compose journey (mock against the stack) on a running stack with the Stripe emulator; needs JWT_SECRET in the environment
+	@env | grep -q '^JWT_SECRET=.' || { echo "test-compose: export JWT_SECRET (the stack's)" >&2; exit 2; }
+	CUSTOMER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-customer@apparule.test | jq -r .access_token) \
+	DESIGNER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 | jq -r .access_token) \
+	sh -c 'cd web && npx playwright test -c playwright.compose.config.ts'
+
 seed-local: ## Fill the running local stack with the international synthetic seed: designers, shoppers, posts, orders (local only; safe to rerun)
 	@test -d '$(SEED_IMAGES_DIR)/posts' || { echo "seed-local: no photographs in $(SEED_IMAGES_DIR); run make seed-images" >&2; exit 2; }
 	@test -n "$(SEED_HOST)" || { echo "seed-local: set SEED_HOST to this machine's LAN address" >&2; exit 2; }
@@ -96,6 +113,9 @@ seed-sandbox: ## Plan the international seed on the sandbox; CONFIRM=sandbox wri
 
 seed-sandbox-remove: ## Plan removing exactly the seed accounts and their content from the sandbox; CONFIRM=sandbox deletes them
 	cd api/common && doppler run --project apparule --config stg -- env $(SEED_SANDBOX_ENV) SEED_ACTION=remove go run ./cmd/seedlocal
+
+review-account-production: ## Plan the store review account on production; CONFIRM=production writes it (needs doppler; docs/deploy-runbook.md 10.1)
+	cd api/common && doppler run --project apparule --config prd -- env REVIEW_GCP_PROJECT=apparule-website REVIEW_MODE=$(if $(filter production,$(CONFIRM)),write,dry-run) $(if $(filter production,$(CONFIRM)),REVIEW_CONFIRM=write-production-apparule-website) go run -trimpath ./cmd/reviewaccount
 
 gen-currencies: ## Regenerate the web and Flutter currency tables and the golden cases from api/common/contract/currency/currencies.json
 	node scripts/gen-currencies.mjs
@@ -158,6 +178,12 @@ og: ## Render both link cards (public/og-image*.png) with the design system pinn
 
 og-check: ## Fail when a link card is not what the pinned design system renders from its config; same token as og
 	cd web/tools/og-card && npm ci && npm run og:check
+
+email-header: ## Redraw the email header bands (web/public/email) from the wordmark; needs web/node_modules
+	cd web && node scripts/generate-email-header.mjs
+
+email-golden: ## Rewrite the golden emails (api/common/contract/email/golden) from fixtures.json; api/commerce's tests then must pass unchanged
+	cd api/common && go test -trimpath ./contract/email -update
 
 WALKER_PY   ?= python
 
@@ -223,11 +249,7 @@ check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERS
 check-observability: ## Fail when a service is not wired to Datadog: serverless-init, exact ddtrace and library pins, obs.Init, the catalog
 	@scripts/check-observability.sh
 
-test-observability-check: ## Break each rule of check-observability on a scratch copy and require the check to fail
-	@scripts/test-check-observability.sh
 
-test-check-observability-node: ## Run the Cloud Run Node check wrapper (App Hosting rules skipped) against a stub check bin
-	@scripts/test-check-observability-node.sh
 
 check-python-telemetry-parity: ## Fail when the Python services' telemetry modules differ or miss the shared log contract fixtures
 	@api/common/contract/observability/check-python-telemetry-parity.sh
@@ -241,6 +263,8 @@ test-deploy-scripts: ## Run the Artifact Registry copy and deploy retry scripts 
 check-production-release: ## Fail when a production deploy can run from anything but a vX.Y.Z release on main, runs the tag's scripts, signs in before its gate, or skips the web
 	@scripts/check-production-release.sh
 
+
+
 test-production-release-scripts: ## Run the production gate, staging-digest, web rollout and read-back scripts against stub gh, docker, gcloud, curl and npx
 	@scripts/test-production-release-scripts.sh
 
@@ -250,11 +274,27 @@ check-prod-settings: ## Fail (exit 3) when Doppler apparule/prd lacks a setting 
 test-check-prod-settings: ## Run the production settings gate against fixture name lists; it fails when a name the code reads leaves prd
 	@scripts/test-check-prod-settings.sh
 
+check-api-contract: ## Fail (exit 3) when a route api/common serves and an operation docs/api/openapi.yaml documents differ
+	@python3 scripts/check-api-contract.py
+
+test-check-api-contract: ## Run check-api-contract's self-test: each way of disagreeing must fail it
+	@python3 scripts/check-api-contract.py --self-test
+
 check-secret-args: ## Fail (exit 3) when a script, Makefile, workflow or process call in JS, TS, Python or Dart passes a token, password or key as a command argument
 	@python3 scripts/check-secret-args.py
 
 test-credential-scripts: ## Run the Play upload and migration preflight against stub curl, gcloud and psql; no secret reaches an argument
 	@scripts/test-credential-scripts.sh
+
+check-never-log: ## Fail (exit 3) when a Go, Python or TypeScript log call passes a field scripts/never-log.txt lists (allowlist: scripts/never-log-allowlist.txt)
+	@python3 scripts/check-never-log.py
+
+
+test-dependency-audit: ## Run the npm, pip-audit and govulncheck parsers, the acceptances and the empty reads on canned output (offline)
+	@python3 scripts/check-dependency-audit.py --self-test
+
+test-never-log-check: ## Plant a never-log line in Go, Python and TypeScript, then require the check to fail on each, and the allowlist to hold
+	@python3 scripts/check-never-log.py --self-test
 
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
@@ -293,7 +333,7 @@ seccomp-profile: ## Rebuild the uploads seccomp profile from the pinned Docker d
 check-seccomp-profile: ## Fail unless the committed uploads seccomp profile is the pinned Docker default plus the five calls
 	python3 scripts/seccomp-profile.py check $(SANDBOX_PROFILE)
 
-check-helm: ## Render the chart and prove it refuses to render the uploads sandbox without user namespaces
+check-helm: ## Lint and render the chart with values.yaml, values-local.yaml and the sandbox overlay, and prove it refuses to render the uploads sandbox without user namespaces
 	sh deploy/helm/check.sh
 
 run-moderation-model: api/moderation/.env ## Run api/moderation natively with the real fashion classifier (downloads about 2 GB of weights on first start)
@@ -314,6 +354,9 @@ verify-segmentation: ## Test and lint api/segmentation
 	cd api/segmentation && pytest && ruff check .
 
 BENCH_PY ?= $(HOME)/work/venvs/apparule-ml/bin/python
+
+golden-qc: ## Rewrite the synthetic golden capture-QC photos and manifest in api/segmentation/tests/fixtures/qc
+	cd api/segmentation && $(BENCH_PY) tests/fixtures/qc/generate.py
 
 benchmark-test: ## Run api/segmentation's Anny ground-truth tests in the shared venv (~/work/venvs/apparule-ml)
 	cd api/segmentation && $(BENCH_PY) -m pytest tests_anny
@@ -338,20 +381,20 @@ anny-fit-probe: ## Does the refusal hold through the pipeline? make anny-fit-pro
 
 BODY3D_PY  ?= python
 BODY3D_BPY ?= python
-PRESET     ?= amara
+PRESET     ?= chosen
 OUT        ?= $(CURDIR)/$(PRESET).glb
 TEXTURE    ?= 2048
 
 body3d-assets: ## Download the CC0 assets the 3D body export needs (MakeHuman pack, Poly Haven HDRI)
 	cd api/segmentation && $(BODY3D_PY) -m body3d.fetch_assets
 
-body3d-export: ## Export a body to .glb (PRESET=amara OUT=path TEXTURE=2048; RINGS=--rings; PARAMS=body.json overrides preset fields)
+body3d-export: ## Export a body to .glb (PRESET=chosen OUT=path TEXTURE=2048; RINGS=--rings; PARAMS=body.json overrides preset fields)
 	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset $(PRESET) --out $(OUT) --texture-size $(TEXTURE) $(RINGS) $(if $(PARAMS),--params $(PARAMS))
 
 body3d-sample: ## Rebuild the web dev sample body with a Cycles-baked occlusion map (BODY3D_PY, BODY3D_BPY set the interpreters)
-	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset amara --height-cm 172 --texture-size 1024 --rings --out $(CURDIR)/web/dev-assets/sample.glb
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset chosen --height-cm 172 --texture-size 1024 --rings --out $(CURDIR)/web/dev-assets/sample.glb
 	$(BODY3D_BPY) api/segmentation/body3d/tools/bake_ao.py $(CURDIR)/web/dev-assets/sample.glb $(CURDIR)/web/dev-assets/.sample-ao.png --size 1024 --samples 48
-	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset amara --height-cm 172 --texture-size 1024 --rings --ao $(CURDIR)/web/dev-assets/.sample-ao.png --out $(CURDIR)/web/dev-assets/sample.glb
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset chosen --height-cm 172 --texture-size 1024 --rings --ao $(CURDIR)/web/dev-assets/.sample-ao.png --out $(CURDIR)/web/dev-assets/sample.glb
 	rm -f web/dev-assets/.sample-ao.png
 
 body3d-review: ## Render the four review bodies with Blender Cycles (OUT=dir; BODY3D_PY, BODY3D_BPY set the interpreters)

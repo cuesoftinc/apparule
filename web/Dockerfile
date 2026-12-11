@@ -6,7 +6,7 @@
 # ship into the context alongside web/. Context contents are pruned by
 # web/Dockerfile.dockerignore (BuildKit per-Dockerfile ignore).
 # ---- deps ----
-FROM node:24-slim AS deps
+FROM mirror.gcr.io/library/node:24-slim AS deps
 WORKDIR /app/web
 COPY web/package*.json web/.npmrc ./
 # @cuesoftinc packages come from GitHub Packages: docker build --secret id=node_auth_token,env=NODE_AUTH_TOKEN
@@ -14,7 +14,7 @@ RUN --mount=type=secret,id=node_auth_token \
     NODE_AUTH_TOKEN="$(cat /run/secrets/node_auth_token 2>/dev/null)" npm ci
 
 # ---- builder ----
-FROM node:24-slim AS builder
+FROM mirror.gcr.io/library/node:24-slim AS builder
 WORKDIR /app/web
 COPY --from=deps /app/web/node_modules ./node_modules
 COPY web/ ./
@@ -50,7 +50,7 @@ RUN mkdir -p public
 RUN npm run build
 
 # ---- runner ----
-FROM node:24-slim AS runner
+FROM mirror.gcr.io/library/node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000

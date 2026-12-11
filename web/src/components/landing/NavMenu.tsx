@@ -310,7 +310,7 @@ export function NavMenu({
                   data-text-edge=""
                   onClick={close}
                   className={clsx(
-                    ty("chapter"),
+                    ty("menuRow"),
                     "flex h-16 items-center px-(--ln-margin) min-[744px]:h-20 min-[744px]:px-0",
                     CONTROL,
                     // the ring inside the row, between its hairlines

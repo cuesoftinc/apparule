@@ -60,6 +60,11 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		case "measurement_template":
 			in.TemplateSet = true
 			err = json.Unmarshal(v, &in.MeasurementTemplate)
+		case "body_choice":
+			err = json.Unmarshal(v, &in.BodyChoice)
+		case "avatar_media_id":
+			in.AvatarSet = true
+			err = json.Unmarshal(v, &in.AvatarMediaID)
 		}
 		if err != nil {
 			writeError(w, http.StatusUnprocessableEntity, "validation_failed", "Invalid "+k, nil)
@@ -70,17 +75,33 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, a, err)
 }
 
+// SetLanguage is PATCH /me/language {language}: the interface language server text is written in.
+func (h *Handlers) SetLanguage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Language string `json:"language"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	a, err := h.S.SetLanguage(r.Context(), principal(r), in.Language)
+	h.respond(w, r, http.StatusOK, a, err)
+}
+
 func (h *Handlers) Consent(w http.ResponseWriter, r *http.Request) {
 	c, err := h.S.Consent(r.Context(), principal(r))
 	h.respond(w, r, http.StatusOK, c, err)
 }
 
 func (h *Handlers) RecordConsent(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Document, Version string }
+	var in struct {
+		Document, Version string
+		// Granted is true when left out; false withdraws model_training.
+		Granted *bool
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	c, err := h.S.RecordConsent(r.Context(), principal(r), in.Document, in.Version)
+	c, err := h.S.RecordConsentDecision(r.Context(), principal(r), in.Document, in.Version, in.Granted == nil || *in.Granted)
 	h.respond(w, r, http.StatusCreated, c, err)
 }
 
@@ -349,12 +370,27 @@ func (h *Handlers) Block(on bool) http.HandlerFunc {
 	}
 }
 
+// Profile serves a profile: signing in is optional, and a reader who has not
+// gets only what anyone may read.
 func (h *Handlers) Profile(w http.ResponseWriter, r *http.Request) {
+	if principal(r) == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		p, err := h.S.PublicProfile(r.Context(), h.anonymousSource(r), r.PathValue("username"))
+		h.respond(w, r, http.StatusOK, p, err)
+		return
+	}
 	p, err := h.S.Profile(r.Context(), principal(r), r.PathValue("username"))
 	h.respond(w, r, http.StatusOK, p, err)
 }
 
+// ProfilePosts serves a profile's looks, with the same optional sign-in as Profile.
 func (h *Handlers) ProfilePosts(w http.ResponseWriter, r *http.Request) {
+	if principal(r) == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		out, err := h.S.PublicProfilePosts(r.Context(), h.anonymousSource(r), r.PathValue("username"), paging(r))
+		h.respond(w, r, http.StatusOK, out, err)
+		return
+	}
 	out, err := h.S.ProfilePosts(r.Context(), principal(r), r.PathValue("username"), paging(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
@@ -536,6 +572,16 @@ func (h *Handlers) Disputes(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+func (h *Handlers) PausedDesigners(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.PausedDesigners(r.Context(), principal(r), paging(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) ClearDesignerPause(w http.ResponseWriter, r *http.Request) {
+	err := h.S.ClearDesignerPause(r.Context(), principal(r), r.PathValue("username"))
+	h.respond(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+}
+
 func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Outcome     string `json:"outcome"`
@@ -638,6 +684,12 @@ func (h *Handlers) MarkRead(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(body, &in)
 	}
 	noContent(w, r, h.S.MarkNotificationsRead(r.Context(), principal(r), in.IDs))
+}
+
+// DismissNotification is DELETE /api/v1/notifications/{id}: own rows only, 204
+// whether or not the row is still there.
+func (h *Handlers) DismissNotification(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.DismissNotification(r.Context(), principal(r), r.PathValue("id")))
 }
 
 // ── Trust and safety ────────────────────────────────────────────────────

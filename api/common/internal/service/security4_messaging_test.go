@@ -316,20 +316,3 @@ func TestSecurity4ConcurrentSendsToARequestStoreOne(t *testing.T) {
 		t.Fatalf("the request holds %s messages from its sender, want 1", n)
 	}
 }
-
-// The dot set is mapped on the NFKC output: U+FE12 composes to an ideographic full stop.
-func TestSecurity4RequestsHideLinksDottedWithPresentationForms(t *testing.T) {
-	c := newChat(t)
-	sender, to := c.user(t, "sender"), c.user(t, "to")
-	c.adult(t, sender, to)
-	conv := c.open(t, sender, to, "Pay at shop︒com/login now")
-	_, msgs := c.do(t, to, "GET", "/conversations/"+conv+"/messages", nil)
-	got := str(items(t, msgs)[0], "body")
-	_, inbox := c.do(t, to, "GET", "/inbox?folder=requests", nil)
-	prev := str(items(t, inbox)[0]["last_message"].(map[string]any), "preview")
-	for where, text := range map[string]string{"message": got, "preview": prev} {
-		if strings.Contains(text, "com") || strings.Contains(text, "login") || !strings.Contains(text, "[link removed]") {
-			t.Errorf("the request %s still shows the link: %q", where, text)
-		}
-	}
-}

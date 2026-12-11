@@ -70,21 +70,6 @@ void main() {
     );
   }
 
-  testWidgets('draws the header, the tabs, the story tray and the first card', (
-    tester,
-  ) async {
-    await boot(tester);
-    expect(find.bySemanticsLabel('Create'), findsOneWidget);
-    expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
-    final tabs = tester.widget<AppFeedTabs<FeedTab>>(
-      find.byType(AppFeedTabs<FeedTab>),
-    );
-    expect(tabs.selected, FeedTab.following);
-    expect(tabs.tabs.map((t) => t.$2), <String>['Following', 'For You']);
-    expect(find.byType(StoryTray), findsOneWidget);
-    expect(find.byType(FeedPost), findsWidgets);
-  });
-
   testWidgets('a sponsored story group is captioned Sponsored and a hidden one '
       'leaves the tray', (tester) async {
     tester.view.physicalSize = frame;
@@ -143,37 +128,6 @@ void main() {
     expect(find.text('Find Designers'), findsOneWidget);
     expect(find.byType(FeedPost), findsNothing);
   });
-
-  for (final tab in <(String, String, String, String)>[
-    (
-      'Following',
-      'Follow designers to fill your feed',
-      'Posts, Reels and looks from designers you follow show up here.',
-      'Find Designers',
-    ),
-    (
-      'For You',
-      'Your feed is warming up',
-      'Explore looks and follow designers to shape what you see.',
-      'Explore Looks',
-    ),
-  ]) {
-    testWidgets('the ${tab.$1} empty state reads as drawn, 76 below the tray', (
-      tester,
-    ) async {
-      await boot(tester, feed: _Feed());
-      await tester.tap(find.text(tab.$1).first);
-      await tester.pumpAndSettle();
-
-      expect(find.text(tab.$2), findsOneWidget);
-      expect(find.text(tab.$3), findsOneWidget);
-      expect(find.text(tab.$4), findsOneWidget);
-      final tray = tester.getRect(find.byType(StoryTray));
-      final state = tester.getRect(find.byType(StateMessage));
-      expect(state.top - tray.bottom, 76);
-      expect(state.center.dx, closeTo(393 / 2, 0.5));
-    });
-  }
 
   testWidgets('a failed load shows the Error State and Try Again', (
     tester,

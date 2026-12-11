@@ -43,7 +43,11 @@ class Body3D extends ConsumerWidget {
     return ref
         .watch(body3dProvider)
         .when(
-          loading: () => _Body3DSkeleton(height: height, flat: flat),
+          loading: () => _Body3DSkeleton(
+            height: height,
+            flat: flat,
+            building: ref.watch(bodyBuildingProvider),
+          ),
           error: (_, _) => AppBanner(
             message: context.l10n.yourBodyErrorLine,
             tone: BannerTone.warn,
@@ -109,16 +113,24 @@ class BodyLookRow extends ConsumerWidget {
 /// row of the Front, Side, Back and Reset View controls, so the loaded view
 /// lands on the same boxes.
 class _Body3DSkeleton extends StatelessWidget {
-  const _Body3DSkeleton({required this.height, this.flat = false});
+  const _Body3DSkeleton({
+    required this.height,
+    this.flat = false,
+    this.building = false,
+  });
 
   final double height;
   final bool flat;
+
+  /// The server is fitting the body: the stage says so.
+  final bool building;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
+    final typography = theme.extension<AppTypography>()!;
     final stage = Container(
       key: const Key('body3d-loading'),
       height: height,
@@ -132,7 +144,24 @@ class _Body3DSkeleton extends StatelessWidget {
             ),
       child: Column(
         children: <Widget>[
-          const Expanded(child: BodyFigureSkeleton()),
+          Expanded(
+            child: building
+                ? Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      const BodyFigureSkeleton(),
+                      Text(
+                        context.l10n.yourBodyBuilding,
+                        key: const Key('body3d-building'),
+                        textAlign: TextAlign.center,
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  )
+                : const BodyFigureSkeleton(),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s12,

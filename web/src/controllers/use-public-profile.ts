@@ -19,6 +19,7 @@ import { ApiError } from "@/lib/api";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import { useOnBlockChange } from "./block-events";
+import { useOnPostDeleted } from "./post-events";
 
 export type ProfileLoadError = "not_found" | "failed";
 
@@ -112,6 +113,13 @@ export function usePublicProfile(username: string) {
 
   // The post-block step: a blocked profile reads as unavailable.
   useOnBlockChange(() => setAttempt((n) => n + 1));
+
+  // A deleted look leaves the grids and the post count of the header.
+  useOnPostDeleted((postId) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    setSaved((prev) => prev.filter((p) => p.id !== postId));
+    setAttempt((n) => n + 1);
+  });
 
   /** Re-read the header counts without a loading state (after a list follow). */
   const refresh = useCallback(async () => {
@@ -209,6 +217,7 @@ export function useProfileTiles(
   // A block or unblock re-reads the tab: the server drops the blocked pair's
   // Reels and reposted looks.
   useOnBlockChange(() => setAttempt((n) => n + 1));
+  useOnPostDeleted(() => setAttempt((n) => n + 1));
 
   useEffect(() => {
     if (!wanted) return;

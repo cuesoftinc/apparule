@@ -5,7 +5,7 @@
 // adds a client here and opens one to measure them or ask them to share.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, UserRound } from "lucide-react";
+import { Plus, UserRound } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useClientList } from "@/controllers/use-client-book";
 import type { ClientSort } from "@/models/entities/client-book";
@@ -78,7 +78,7 @@ export function ClientBookView() {
 
   if (status !== "loading" && account && !account.designer.enabled) {
     return (
-      <AppPage className="px-4">
+      <AppPage className="px-page">
         <PageHeader title={t("Client Book")} back={back} />
         <PageState>
           <EmptyState
@@ -96,7 +96,7 @@ export function ClientBookView() {
   return (
     <AppPage>
       <PageHeader title={t("Client Book")} back={back} actions={addButton} />
-      <PageToolbar className="gap-3 px-4 md:px-0">
+      <PageToolbar className="gap-3 px-page md:px-0">
         <div className="flex w-full flex-col gap-3 md:flex-row md:items-center">
           <Input
             kind="search"

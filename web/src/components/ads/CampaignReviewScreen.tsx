@@ -14,7 +14,7 @@ import {
   Send,
   Shirt,
   Users,
-} from "lucide-react";
+} from "@/components/icons";
 import { useAdReview } from "@/controllers/use-ads";
 import type { AdCampaign, AdRejectionReason } from "@/models/entities/ads";
 import { AdsStateMessage } from "./AdsStateMessage";

@@ -1,12 +1,12 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens the designed date picker in a sheet and returns the chosen day
@@ -168,7 +168,7 @@ class _AppDateGridState extends State<AppDateGrid> {
         Row(
           children: <Widget>[
             AppIconButton(
-              icon: LucideIcons.chevronLeft,
+              icon: AppIcons.chevronLeft,
               semanticLabel: widget.previousMonthLabel,
               size: AppIconButtonSize.s,
               onPressed: _canGoBack ? () => _shift(-1) : null,
@@ -183,7 +183,7 @@ class _AppDateGridState extends State<AppDateGrid> {
               ),
             ),
             AppIconButton(
-              icon: LucideIcons.chevronRight,
+              icon: AppIcons.chevronRight,
               semanticLabel: widget.nextMonthLabel,
               size: AppIconButtonSize.s,
               onPressed: _canGoForward ? () => _shift(1) : null,

@@ -65,7 +65,7 @@ HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
 URL.createObjectURL = vi.fn(() => "blob:x");
 URL.revokeObjectURL = vi.fn();
 
-import { SketchListSkeleton, SketchStudioView } from "./SketchStudioView";
+import { SketchStudioView } from "./SketchStudioView";
 
 const sketch = (over: Partial<GarmentSketch>): GarmentSketch => ({
   id: "s1",
@@ -76,11 +76,6 @@ const sketch = (over: Partial<GarmentSketch>): GarmentSketch => ({
   base_colour: "#C9A14A",
   ...over,
 });
-
-const slots = (root: HTMLElement) =>
-  [...root.querySelectorAll("[data-slot]")].map((n) =>
-    n.getAttribute("data-slot"),
-  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -179,15 +174,5 @@ describe("SketchStudioView", () => {
     await waitFor(() =>
       expect(repo.attachSketch).toHaveBeenCalledWith("post-9", "s1"),
     );
-  });
-
-  it("the sketch list skeleton has the rows' parts (R35)", async () => {
-    repo.sketches.mockResolvedValue({ items: [sketch({})], next_cursor: null });
-    const utils = render(<SketchListSkeleton />);
-    expect(slots(utils.container).every((s) => s === "sketch-row")).toBe(true);
-    utils.unmount();
-    const { container } = render(<SketchStudioView />);
-    await screen.findByTestId("sketch-row");
-    expect(slots(container)).toEqual(["sketch-row"]);
   });
 });

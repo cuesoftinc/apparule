@@ -3,7 +3,7 @@
 // Reel Creator details (Figma "New Reel", its Loading, Error and No Access
 // frames): the trim bar, the cover, the caption, the tagged look with its
 // price, the rules note and Post Reel. Designers only.
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { currencySymbol, formatMoney } from "@/lib/format";

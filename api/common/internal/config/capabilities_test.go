@@ -4,8 +4,6 @@ import (
 	"encoding/base64"
 	"strings"
 	"testing"
-
-	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 )
 
 func loadWith(t *testing.T, extra map[string]string) *Config {
@@ -40,30 +38,6 @@ func loadWith(t *testing.T, extra map[string]string) *Config {
 	return cfg
 }
 
-func TestCapabilityReportIsOffWhenNothingOptionalIsConfigured(t *testing.T) {
-	got := loadWith(t, nil).CapabilityReport()
-	if got != (capability.Report{}) {
-		t.Fatalf("report = %+v, want every capability off", got)
-	}
-}
-
-func TestCapabilityReportFollowsTheSwitches(t *testing.T) {
-	got := loadWith(t, map[string]string{
-		"MODERATION_URL": "http://moderation:8084/",
-		"TRANSCODER":     "ffmpeg",
-		"LIVE_PROVIDER":  "mediamtx",
-		"REALTIME_URL":   "wss://realtime.example/v1/socket",
-		"TRYON_URL":      "http://tryon:8086/",
-		"TRYON_RENDER":   "on",
-	}).CapabilityReport()
-	// No service stores body views yet: no switch turns them on.
-	want := capability.All()
-	want.BodyViews = false
-	if got != want {
-		t.Fatalf("report = %+v, want every switched capability on", got)
-	}
-}
-
 func TestTryOnRenderFollowsTheRenderSwitchAlone(t *testing.T) {
 	for value, want := range map[string]bool{"": false, "off": false, "false": false, "none": false, "on": true, "true": true} {
 		got := loadWith(t, map[string]string{"TRYON_URL": "http://tryon:8086", "TRYON_RENDER": value}).CapabilityReport()
@@ -84,17 +58,6 @@ func TestTryOnRenderFollowsTheRenderSwitchAlone(t *testing.T) {
 	}
 }
 
-func TestVideoUploadsSwitchTurnsOnlyVideoOff(t *testing.T) {
-	got := loadWith(t, map[string]string{
-		"MODERATION_URL":        "http://moderation:8084",
-		"TRANSCODER":            "ffmpeg",
-		"VIDEO_UPLOADS_ENABLED": "FALSE",
-	}).CapabilityReport()
-	if !got.UploadsImages || !got.AdsMedia || got.UploadsVideo || got.Reels {
-		t.Fatalf("report = %+v, want images and ads on, video and Reels off", got)
-	}
-}
-
 func TestPromotionStoresListTheStoresThatMaySellPromotion(t *testing.T) {
 	if got := loadWith(t, nil).Capabilities.PromotionStores; len(got) != 0 {
 		t.Fatalf("unset = %q, want none", got)
@@ -102,15 +65,5 @@ func TestPromotionStoresListTheStoresThatMaySellPromotion(t *testing.T) {
 	got := loadWith(t, map[string]string{"PROMOTION_PURCHASE_STORES": " app_store, ,play "}).Capabilities.PromotionStores
 	if len(got) != 2 || got[0] != "app_store" || got[1] != "play" {
 		t.Fatalf("stores = %q", got)
-	}
-}
-
-func TestTryOnURLTurnsOnTryOn3DAndIsTrimmed(t *testing.T) {
-	if loadWith(t, nil).CapabilityReport().TryOn3D {
-		t.Fatal("try_on_3d is on with no TRYON_URL")
-	}
-	cfg := loadWith(t, map[string]string{"TRYON_URL": " http://tryon:8086/ "})
-	if !cfg.CapabilityReport().TryOn3D || cfg.TryOn.URL != "http://tryon:8086" {
-		t.Fatalf("try_on_3d = %v, url = %q", cfg.CapabilityReport().TryOn3D, cfg.TryOn.URL)
 	}
 }

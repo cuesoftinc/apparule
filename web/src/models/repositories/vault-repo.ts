@@ -178,9 +178,10 @@ async function captureOnBackend(
 
 export interface ManualSessionCreate {
   method: "manual";
-  // No height field: manual sessions carry `input_height_cm: null`
-  // (flows/vault.md §2 — height is a capture-pipeline input).
   measurements: { name: string; value_cm: number }[];
+  /** R130: the form requires it; the API accepts a session without one. */
+  input_height_cm?: number;
+  input_weight_kg?: number;
 }
 
 export const vaultRepo = {

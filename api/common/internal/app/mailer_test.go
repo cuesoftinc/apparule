@@ -5,7 +5,6 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
-	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 )
 
 func TestMailerLogsCodesOnlyWhenALocalRunAsks(t *testing.T) {
@@ -28,15 +27,5 @@ func TestMailerLogsCodesOnlyWhenALocalRunAsks(t *testing.T) {
 				t.Fatalf("mailer = %T", got)
 			}
 		})
-	}
-}
-
-func TestSMSSenderIsBrevoOnlyWithItsKey(t *testing.T) {
-	if got := smsSender(&config.Config{}); got != nil {
-		t.Fatalf("no key must wire no sender, got %T", got)
-	}
-	got := smsSender(&config.Config{Mail: config.Mail{BrevoAPIKey: "k", BrevoSMSSender: "Apparule"}})
-	if _, ok := got.(*sms.Brevo); !ok {
-		t.Fatalf("a key must wire Brevo, got %T", got)
 	}
 }

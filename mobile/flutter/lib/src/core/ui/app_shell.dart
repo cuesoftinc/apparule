@@ -1,15 +1,20 @@
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The persistent five-tab shell: Home, Discover, Measure, Reels, You
 /// (R6; Figma `Tab Bar`, C43), hosting the StatefulShellRoute's branch
-/// navigators over [AppTabBar]. Branch order equals [AppTab] order. On iOS
-/// the body extends behind the floating glass pill (C42).
-class AppShell extends StatelessWidget {
+/// navigators over [AppTabBar]. Branch order equals [AppTab] order. The body
+/// extends behind the floating pill on both platforms (C42, R113).
+///
+/// The shell owns the one [BarScrollController] the tab screens' scrollers
+/// report into: the screen's top bar hides on scroll down and floats back,
+/// and the iOS tab bar tightens and returns; a tab change shows both.
+class AppShell extends StatefulWidget {
   const AppShell({
     required this.navigationShell,
     this.tabs = AppTab.values,
@@ -30,17 +35,39 @@ class AppShell extends StatelessWidget {
   final AppPlatform? platform;
 
   @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
+  late final BarScrollController _scroll = BarScrollController(vsync: this);
+
+  @override
+  void didUpdateWidget(AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.navigationShell.currentIndex !=
+        widget.navigationShell.currentIndex) {
+      _scroll.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final ios = AppPlatform.resolve(context, platform).isIos;
+    final navigationShell = widget.navigationShell;
     final active = AppTab.values[navigationShell.currentIndex];
     final onMedia = active == AppTab.reels;
     final bar = AppTabBar(
       active: active,
-      tabs: tabs,
-      youImage: youImage,
-      youName: youName,
+      tabs: widget.tabs,
+      youImage: widget.youImage,
+      youName: widget.youName,
       onMedia: onMedia,
-      platform: platform,
+      platform: widget.platform,
       onSelect: (tab) {
         final branch = tab.index;
         navigationShell.goBranch(
@@ -52,18 +79,21 @@ class AppShell extends StatelessWidget {
     );
     // From medium up the side rail replaces the bottom bar.
     final rail = context.windowClass.hasRail;
-    return Scaffold(
-      // Reels keeps its player at size under the keyboard; its comments
-      // panel lifts its own composer.
-      resizeToAvoidBottomInset: !(rail && onMedia),
-      extendBody: ios && !rail,
-      body: navigationShell,
-      // Reels is always drawn on its dark immersive ground, in Light too.
-      bottomNavigationBar: rail
-          ? null
-          : onMedia
-          ? Theme(data: AppTheme.dark(), child: bar)
-          : bar,
+    return BarScrollScope(
+      controller: _scroll,
+      child: Scaffold(
+        // Reels keeps its player at size under the keyboard; its comments
+        // panel lifts its own composer.
+        resizeToAvoidBottomInset: !(rail && onMedia),
+        extendBody: !rail,
+        body: navigationShell,
+        // Reels is always drawn on its dark immersive ground, in Light too.
+        bottomNavigationBar: rail
+            ? null
+            : onMedia
+            ? Theme(data: AppTheme.dark(), child: bar)
+            : bar,
+      ),
     );
   }
 }

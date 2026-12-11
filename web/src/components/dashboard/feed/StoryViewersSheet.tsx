@@ -11,7 +11,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
-import { CircleAlert, Eye, Heart, X } from "lucide-react";
+import { CircleAlert, Eye, Heart, X } from "@/components/icons";
 import { formatAgoPhrase } from "@/lib/format";
 import { useStoryViewers } from "@/controllers/use-story-viewer";
 import { Button } from "@/components/ui/Button";
@@ -50,7 +50,7 @@ export function StoryViewersSheet({
           className={clsx(
             "fixed z-[42] flex max-h-[85vh] w-full flex-col overflow-hidden bg-bg-elev text-text outline-none",
             "inset-x-0 bottom-0 rounded-t-card",
-            "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[540px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card",
+            "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[540px] md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card",
           )}
         >
           <RadixDialog.Close

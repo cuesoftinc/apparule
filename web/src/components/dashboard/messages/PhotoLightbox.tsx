@@ -4,7 +4,7 @@
 // the arrow keys and buttons to move and Escape or the close button to leave.
 import { IconButton } from "@/components/ui/IconButton";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { useState } from "react";
 import type { MessageAttachment } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
@@ -67,7 +67,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
             <>
               <span
                 data-testid="lightbox-count"
-                className="absolute start-1/2 top-5 -translate-x-1/2 text-caption text-white"
+                className="absolute start-1/2 top-5 -translate-x-1/2 rtl:translate-x-1/2 text-caption text-white"
               >
                 {at + 1} {t("of")} {photos.length}
               </span>

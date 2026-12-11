@@ -146,7 +146,18 @@ func (s *Services) playbackOf(ctx context.Context, r *repository.LiveRow) *model
 	if r.Status != "live" || r.Manifest == nil || *r.Manifest == "" {
 		return nil
 	}
-	return &model.LivePlayback{ManifestURL: s.manifestURL(ctx, *r.Manifest)}
+	return &model.LivePlayback{ManifestURL: s.signedLiveManifest(s.manifestURL(ctx, *r.Manifest))}
+}
+
+// liveTokenTTL outlives the longest show (the 4 hour cap) so a viewer who joined late keeps playing.
+const liveTokenTTL = 5 * time.Hour
+
+// signedLiveManifest gives a viewer's manifest a playback token where Cloudflare signed playback is set up.
+func (s *Services) signedLiveManifest(manifest string) string {
+	if s.LiveSigner == nil {
+		return manifest
+	}
+	return s.LiveSigner.SignManifest(manifest, s.Now(), liveTokenTTL)
 }
 
 func (s *Services) liveOne(ctx context.Context, p *Principal, r *repository.LiveRow) *model.LiveStream {
@@ -554,7 +565,7 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 		return err
 	}
 	actor := &model.Actor{Username: host.Username, AvatarURL: host.AvatarURL, AccountID: row.HostAccountID}
-	text := host.DisplayName + " is live: " + row.Title
+	text := say("n.live_started", "host", host.DisplayName, "title", row.Title)
 	ok, err := false, error(nil)
 	if row.HostDesignerID != "" {
 		ok, err = repository.LiveClaimFollowerPush(ctx, tx, row.ID, row.HostDesignerID)
@@ -567,7 +578,7 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 			return err
 		}
 		for _, a := range accounts {
-			if err := notify(ctx, tx, note{To: a, Kind: "live_started", PayloadRef: row.ID, RefKind: "live", Text: text, Actor: actor}); err != nil {
+			if err := notify(ctx, tx, note{To: a, Kind: "live_started", PayloadRef: row.ID, RefKind: "live", Msg: text, Actor: actor}); err != nil {
 				return err
 			}
 		}
@@ -589,7 +600,7 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 			return err
 		}
 		if first {
-			if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Text: e.Title + " is live now", Actor: actor}); err != nil {
+			if err := notify(ctx, tx, note{To: a, Kind: "event_reminder", PayloadRef: e.ID, RefKind: "event", Msg: say("n.event_live_now", "event", e.Title), Params: eventParams(e.Title, "today"), Actor: actor}); err != nil {
 				return err
 			}
 		}

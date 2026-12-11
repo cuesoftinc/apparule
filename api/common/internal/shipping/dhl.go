@@ -232,10 +232,11 @@ func dhlAddress(a Address) map[string]any {
 	if len(lines) > 1 {
 		addr["addressLine2"] = lines[1]
 	}
-	return map[string]any{
-		"postalAddress":      addr,
-		"contactInformation": map[string]string{"phone": a.Phone, "companyName": a.Name, "fullName": a.Name},
+	contact := map[string]string{"phone": a.Phone, "companyName": a.Name, "fullName": a.Name}
+	if a.Email != "" {
+		contact["email"] = a.Email
 	}
+	return map[string]any{"postalAddress": addr, "contactInformation": contact}
 }
 
 // BuyLabel creates the shipment: the label, the commercial invoice and the
@@ -297,10 +298,14 @@ func (d *DHL) BuyLabel(ctx context.Context, l LabelRequest) (Label, error) {
 	if res.ShipmentTrackingNumber == "" {
 		return Label{}, fmt.Errorf("%w: DHL answered with no tracking number", ErrUnavailable)
 	}
-	label := Label{Carrier: "dhl", CarrierRef: res.ShipmentTrackingNumber, TrackingNumber: res.ShipmentTrackingNumber, CostCents: l.Rate.Total()}
+	label := Label{Carrier: "dhl", CarrierRef: res.ShipmentTrackingNumber, TrackingNumber: res.ShipmentTrackingNumber, TrackingURL: res.TrackingURL, CostCents: l.Rate.Total()}
+	// DHL answers with the documents themselves, base64: they are kept as data URLs and stored by the service.
 	for _, doc := range res.Documents {
-		if doc.TypeCode == "label" && doc.Content != "" {
-			label.LabelURL = "data:application/pdf;base64," + doc.Content
+		switch {
+		case doc.TypeCode == "label" && doc.Content != "":
+			label.LabelURL, label.LabelFormat = "data:application/pdf;base64,"+doc.Content, "PDF"
+		case doc.TypeCode == "invoice" && doc.Content != "":
+			label.InvoiceURL = "data:application/pdf;base64," + doc.Content
 		}
 	}
 	// What DHL charged, when it says: the difference from the rate is booked as variance.

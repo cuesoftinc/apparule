@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -72,12 +72,14 @@ class _OrderReviewSectionState extends ConsumerState<OrderReviewSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         if (canRate)
-          Button(
-            label: l10n.reviewRateOrder,
-            expand: true,
-            onPressed: () => unawaited(_rate()),
+          ButtonTouchTarget(
+            child: Button(
+              label: l10n.reviewRateOrder,
+              expand: true,
+              onPressed: () => unawaited(_rate()),
+            ),
           ),
         if (review != null) ...<Widget>[
           Text(l10n.reviewYourReview, style: context.appType.bodyStrong),

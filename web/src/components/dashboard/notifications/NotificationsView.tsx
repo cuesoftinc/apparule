@@ -42,7 +42,7 @@ const SPLIT = "(min-width: 880px)";
 
 function SectionHead({ children }: { children: string }) {
   return (
-    <h2 className="px-4 pb-1 pt-4 text-body font-semibold text-text first:pt-0">
+    <h2 className="px-page pb-1 pt-4 text-body font-semibold text-text first:pt-0">
       {children}
     </h2>
   );
@@ -92,8 +92,15 @@ export function NotificationsView() {
   const router = useRouter();
   const split = useMediaQuery(SPLIT);
   const { showToast } = useToasts();
-  const { notifications, loading, error, reload, markVisited, followBack } =
-    useNotifications();
+  const {
+    notifications,
+    loading,
+    error,
+    reload,
+    markVisited,
+    dismiss,
+    followBack,
+  } = useNotifications();
   const [chosen, setChosen] = useState<string | null>(null);
   const [dialogPost, setDialogPost] = useState<string | null>(null);
   const [followed, setFollowed] = useState<Set<string>>(() => new Set());
@@ -139,11 +146,21 @@ export function NotificationsView() {
     });
   };
 
+  const clear = (n: Notification) => {
+    dismiss(n.id).catch(() => {
+      showToast({
+        kind: "error",
+        message: N_("Something went wrong — try again."),
+      });
+    });
+  };
+
   const row = (n: Notification) => (
     <li key={n.id}>
       <NotificationRow
         notification={n}
         onOpen={() => open(n)}
+        onDismiss={() => clear(n)}
         selected={split && postOf(n) !== null && postOf(n) === openPost}
         onFollowBack={
           n.kind === "follow" && n.actor && !followed.has(n.actor.username)
@@ -233,7 +250,7 @@ export function NotificationsView() {
           {paneless ? null : (
             <div
               data-testid="notifications-pane"
-              className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:-me-4 min-[880px]:block min-[880px]:px-4"
+              className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:-me-4 min-[880px]:block min-[880px]:px-page"
             >
               {loading || !openPost ? (
                 <PostCard skeleton />

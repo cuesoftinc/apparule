@@ -3,7 +3,7 @@
 // AD15 · Ad Receipts: one row per payment, in the currency it was paid in,
 // filtered by currency.
 import { useState } from "react";
-import { CreditCard, Megaphone, Receipt } from "lucide-react";
+import { CreditCard, Megaphone, Receipt } from "@/components/icons";
 import { useAdReceipts } from "@/controllers/use-ads";
 import { currencySymbol } from "@/lib/format";
 import { PageToolbar } from "@/components/dashboard/page-scaffold";

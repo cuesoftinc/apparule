@@ -20,6 +20,10 @@ part of 'router.dart';
 /// A held account (13 to 17, no parent's approval yet) is kept on its Parent
 /// Approval screen from every route, and leaves it once a parent approves.
 ///
+/// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+/// opened while signed out is remembered through sign-in and the age step,
+/// then opened in place of the feed.
+///
 /// A signed-out launch that has not yet left the first-run onboarding
 /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
 /// and the redirect then lands on `/signin`. A signed-in user is never
@@ -40,6 +44,10 @@ final routerProvider = RouterProvider._();
 /// A held account (13 to 17, no parent's approval yet) is kept on its Parent
 /// Approval screen from every route, and leaves it once a parent approves.
 ///
+/// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+/// opened while signed out is remembered through sign-in and the age step,
+/// then opened in place of the feed.
+///
 /// A signed-out launch that has not yet left the first-run onboarding
 /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
 /// and the redirect then lands on `/signin`. A signed-in user is never
@@ -59,6 +67,10 @@ final class RouterProvider
   ///
   /// A held account (13 to 17, no parent's approval yet) is kept on its Parent
   /// Approval screen from every route, and leaves it once a parent approves.
+  ///
+  /// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+  /// opened while signed out is remembered through sign-in and the age step,
+  /// then opened in place of the feed.
   ///
   /// A signed-out launch that has not yet left the first-run onboarding
   /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
@@ -97,4 +109,4 @@ final class RouterProvider
   }
 }
 
-String _$routerHash() => r'632b15bfe9a4f788c8caa88f65f8a3379e321720';
+String _$routerHash() => r'4d0bf6678ab085800562bf7f63b4bb7586cfb3cc';

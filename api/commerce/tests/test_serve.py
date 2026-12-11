@@ -27,7 +27,7 @@ def test_uvicorn_starts_without_its_own_log_config(monkeypatch):
     monkeypatch.setattr(serve.uvicorn, "run", lambda app, **kwargs: calls.append((app, kwargs)))
     serve.main()
     [(app, kwargs)] = calls
-    assert app == "app.main:app" and kwargs["port"] == 8080
+    assert app == "app.main:asgi" and kwargs["port"] == 8080
     assert kwargs["log_config"] is None and kwargs["access_log"] is False
 
 

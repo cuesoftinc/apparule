@@ -43,7 +43,6 @@ import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The least gap between the player card and the window edge or the rail's
@@ -590,7 +589,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         child: empty
             ? StateMessage(
                 kind: StateMessageKind.empty,
-                icon: LucideIcons.video,
+                icon: AppIcons.video,
                 title: l10n.reelsEmptyTitle,
                 body: l10n.reelsEmptyBody,
                 actionLabel: l10n.reelsFindDesigners,
@@ -598,7 +597,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               )
             : StateMessage(
                 kind: StateMessageKind.error,
-                icon: LucideIcons.circleAlert,
+                icon: AppIcons.alertCircle,
                 title: l10n.reelsErrorTitle,
                 body: l10n.reelsErrorBody,
                 actionLabel: l10n.homeTryAgain,

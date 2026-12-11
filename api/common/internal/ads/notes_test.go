@@ -3,9 +3,10 @@ package ads
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 )
 
 func TestStoreTextDropsThePayPromptAndTheAmount(t *testing.T) {
@@ -62,30 +63,17 @@ func promotionSources(t *testing.T) map[string]string {
 	return out
 }
 
-// Every notification that asks to pay for promotion is built from PayToStart,
-// so StoreText removes it for a store build; a new pay prompt written as its
-// own literal fails here.
-func TestNoOtherPromotionNoteAsksToPay(t *testing.T) {
-	pay := regexp.MustCompile(`"[^"\n]*\b[Pp]ay (to|now|for)\b[^"\n]*"`)
-	for f, src := range promotionSources(t) {
-		if m := pay.FindAllString(src, -1); len(m) > 0 {
-			t.Errorf("%s asks to pay in its own words: %q", f, m)
+// A store build reads the notification in the language it was written in without the prompt to pay or the amount.
+func TestStoreTextDropsThePayPromptAndTheAmountInEveryLanguage(t *testing.T) {
+	for _, lang := range i18n.Languages {
+		if got, want := StoreText("ad_review", ApprovedUnpaidIn(lang, "Adire shirt")), i18n.T(lang, "n.ad_approved_name", "name", "Adire shirt"); got != want {
+			t.Errorf("%s approval = %q, want %q", lang, got, want)
 		}
-	}
-}
-
-// An ad notification that names an amount is built from Refunded, so
-// StoreText removes the amount for a store build; one that formats an amount
-// into its own words fails here.
-func TestNoOtherPromotionNoteNamesAnAmount(t *testing.T) {
-	amount := regexp.MustCompile(`Kind: "ad_[a-z_]+"[^\n]*\n?[^\n]*Text: fmt\.Sprintf\(`)
-	note := regexp.MustCompile(`adNote\([^\n]*"ad_[a-z_]+",\s*fmt\.Sprintf\("[^"]*%s[^"]*", [^\n]*(shown|adMoney|Amount|Minor)`)
-	for f, src := range promotionSources(t) {
-		if m := amount.FindAllString(src, -1); len(m) > 0 {
-			t.Errorf("%s words an ad amount itself: %q", f, m)
+		if got, want := StoreText("ad_ended", RefundedIn(lang, "₦8,400", "Ivory")), i18n.T(lang, "n.ad_refunded_store", "name", "Ivory"); got != want {
+			t.Errorf("%s refund = %q, want %q", lang, got, want)
 		}
-		if m := note.FindAllString(src, -1); len(m) > 0 {
-			t.Errorf("%s words an ad amount itself: %q", f, m)
+		if got := StoreText("ad_ended", RefundedIn(lang, "₦8,400", "Ivory")); strings.Contains(got, "₦") {
+			t.Errorf("%s refund still names the amount: %q", lang, got)
 		}
 	}
 }

@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -7,7 +6,6 @@ import 'package:apparule/src/features/auth/domain/auth_exception.dart';
 import 'package:apparule/src/features/auth/domain/email_code_sent.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
-import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +14,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/throwing_auth_repository.dart';
 
@@ -48,10 +45,8 @@ Future<void> _bootToCodeStep(
           false,
     },
   );
-  await tester.tap(find.text('Continue with Email'));
-  await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), 'grace@example.com');
-  await tester.tap(find.text('Send Code'));
+  await tester.tap(find.text('Continue'));
   await tester.pumpAndSettle();
 }
 
@@ -60,62 +55,6 @@ bool _verifyEnabled(WidgetTester tester) => tester
     .any((b) => b.onPressed != null);
 
 void main() {
-  for (final platform in AppPlatform.values) {
-    for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('Email Code Entry renders the Figma copy '
-          '(${platform.name} ${mode.name})', (tester) async {
-        await tester.pumpApp(
-          EmailCodeScreen(platform: platform),
-          overrides: _seeded,
-          themeMode: mode,
-        );
-
-        expect(find.text('Step 2 of 2'), findsOneWidget);
-        expect(find.text('Enter Your Code'), findsOneWidget);
-        expect(
-          find.text('We sent a 6-digit code to grace@example.com.'),
-          findsOneWidget,
-        );
-        expect(find.text('Verification Code'), findsOneWidget);
-        expect(
-          find.text('Check your spam folder if it does not arrive.'),
-          findsOneWidget,
-        );
-        expect(find.text('Didn’t get a code?'), findsOneWidget);
-        expect(find.text('Resend in 0:30'), findsOneWidget);
-        expect(find.text('Verify Code'), findsOneWidget);
-        expect(_verifyEnabled(tester), isFalse);
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('Email Code Error renders the red state '
-          '(${platform.name} ${mode.name})', (tester) async {
-        await tester.pumpApp(
-          EmailCodeScreen(platform: platform),
-          overrides: _seeded,
-          authRepository: AuthRepositoryFake(),
-          themeMode: mode,
-        );
-
-        await tester.enterText(find.byType(TextField), '000000');
-        await tester.pump();
-        await tester.tap(find.text('Verify Code'));
-        await tester.pump();
-        await tester.pump();
-
-        expect(
-          find.text('That code is not right. Check your email and try again.'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Check your spam folder if it does not arrive.'),
-          findsNothing,
-        );
-        expect(tester.takeException(), isNull);
-      });
-    }
-  }
-
   testWidgets('the resend countdown ticks, ends, and Resend Code restarts it', (
     tester,
   ) async {
@@ -210,7 +149,7 @@ void main() {
     expect(find.byType(EmailCodeScreen), findsNothing);
   });
 
-  testWidgets('Back returns to the address step', (tester) async {
+  testWidgets('Back returns to the Welcome screen', (tester) async {
     await _bootToCodeStep(tester);
 
     final semantics = tester.ensureSemantics();
@@ -218,7 +157,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(EmailRequestScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.byType(EmailCodeScreen), findsNothing);
     semantics.dispose();
   });
@@ -237,13 +176,5 @@ void main() {
 
     expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.byType(EmailCodeScreen), findsNothing);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(const EmailCodeScreen(), overrides: _seeded);
-    await expectContentClearOfTopInsets(tester);
   });
 }

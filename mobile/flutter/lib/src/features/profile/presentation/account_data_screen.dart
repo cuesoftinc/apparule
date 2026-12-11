@@ -1,10 +1,11 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -67,7 +68,7 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.settingsAccountDataRow,
       backLabel: l10n.settingsBack,
@@ -129,9 +130,9 @@ class _AccountDataBody extends ConsumerWidget {
         if (profile.deletionPending)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
             ),
             child: AppBanner(
@@ -183,7 +184,7 @@ class _AccountDataBody extends ConsumerWidget {
           detail: l10n.settingsMeasurementSharingMeta,
           onPressed: () => const MeasurementSharingRoute().push<void>(context),
         ),
-        AppSectionHead(l10n.accountDataDeleteSection),
+        AppSectionHead(l10n.accountDataDeleteSection, spaced: true),
         AppFlatRow(
           icon: AppIcons.block,
           title: l10n.accountDataDelete,

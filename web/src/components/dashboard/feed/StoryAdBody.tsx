@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { Megaphone, X } from "lucide-react";
+import { Megaphone, X } from "@/components/icons";
 import type { StoryAdServe, StoryStop } from "@/models";
 import {
   AD_DWELL_MS,
@@ -20,12 +20,8 @@ import {
 import { StoryRing } from "@/components/ui/StoryRing";
 import { useT } from "@/i18n/I18nProvider";
 import { AdMenuSheet } from "./AdMenuSheet";
-import {
-  IconControl,
-  Segments,
-  SideCard,
-  usePrefersReducedMotion,
-} from "./story-viewer-parts";
+import { IconControl, Segments, SideCard } from "./story-viewer-parts";
+import { usePrefersReducedMotion } from "@/components/reels/use-media-query";
 
 const AD_MS = 6000;
 const TICK_MS = 50;

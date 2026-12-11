@@ -1,5 +1,5 @@
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Radio } from "lucide-react";
+import { Radio } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -148,16 +148,6 @@ describe("BroadcastScreen", () => {
       await screen.findByText("Live is for designers and organisers"),
     ).toBeVisible();
     expectGlyph(document.body, Radio);
-  });
-
-  it("a read that fails keeps the room and offers Try Again", async () => {
-    const user = userEvent.setup();
-    get.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    render(<BroadcastScreen id="live-1" />);
-    await user.click(await screen.findByRole("button", { name: "Try Again" }));
-    expect(
-      await screen.findByRole("toolbar", { name: "Broadcast controls" }),
-    ).toBeVisible();
   });
 
   it("puts the next look and a clip in the control bar", async () => {

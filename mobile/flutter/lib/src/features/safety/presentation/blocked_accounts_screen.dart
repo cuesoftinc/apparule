@@ -1,12 +1,13 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -32,7 +33,7 @@ class BlockedAccountsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(blockedAccountsProvider);
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.blockedAccountsTitle,
       backLabel: l10n.settingsBack,
@@ -44,45 +45,47 @@ class BlockedAccountsScreen extends ConsumerWidget {
           const PrivacySettingsRoute().go(context);
         }
       },
-      body: switch (state) {
-        AsyncData(:final value) when value.isEmpty => Center(
-          child: StateMessage(
-            kind: StateMessageKind.empty,
-            icon: AppIcons.block,
-            title: l10n.blockedAccountsEmptyTitle,
-            body: l10n.blockedAccountsEmptyBody,
+      body: Builder(
+        builder: (context) => switch (state) {
+          AsyncData(:final value) when value.isEmpty => Center(
+            child: StateMessage(
+              kind: StateMessageKind.empty,
+              icon: AppIcons.block,
+              title: l10n.blockedAccountsEmptyTitle,
+              body: l10n.blockedAccountsEmptyBody,
+            ),
           ),
-        ),
-        AsyncData(:final value) => ListView(
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-          ),
-          children: <Widget>[
-            for (final account in value)
-              _BlockedRow(key: ValueKey(account.username), account: account),
-          ],
-        ),
-        AsyncError() => Center(
-          child: StateMessage(
-            kind: StateMessageKind.error,
-            icon: AppIcons.alertCircle,
-            title: l10n.blockedAccountsErrorTitle,
-            body: l10n.reportSheetErrorBody,
-            actionLabel: l10n.reportSheetTryAgain,
-            onAction: () => ref.invalidate(blockedAccountsProvider),
-          ),
-        ),
-        _ => SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          child: Column(
+          AsyncData(:final value) => ListView(
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            ),
             children: <Widget>[
-              for (var i = 0; i < 6; i++)
-                const SkeletonRow(kind: SkeletonRowKind.person),
+              for (final account in value)
+                _BlockedRow(key: ValueKey(account.username), account: account),
             ],
           ),
-        ),
-      },
+          AsyncError() => Center(
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: AppIcons.alertCircle,
+              title: l10n.blockedAccountsErrorTitle,
+              body: l10n.reportSheetErrorBody,
+              actionLabel: l10n.reportSheetTryAgain,
+              onAction: () => ref.invalidate(blockedAccountsProvider),
+            ),
+          ),
+          _ => SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            child: Column(
+              children: <Widget>[
+                for (var i = 0; i < 6; i++)
+                  const SkeletonRow(kind: SkeletonRowKind.person),
+              ],
+            ),
+          ),
+        },
+      ),
     );
   }
 }
@@ -132,8 +135,8 @@ class _BlockedRowState extends ConsumerState<_BlockedRow> {
     final account = widget.account;
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
-        vertical: AppSpaceTokens.s8,
+        horizontal: AppLayoutTokens.pageMargin,
+        vertical: AppSpaceTokens.s12,
       ),
       child: Row(
         spacing: AppSpaceTokens.s12,
@@ -163,12 +166,15 @@ class _BlockedRowState extends ConsumerState<_BlockedRow> {
               ],
             ),
           ),
-          Button(
-            label: l10n.unblockAction,
-            kind: ButtonKind.secondary,
-            size: ButtonSize.sm,
-            loading: _working,
-            onPressed: _working ? null : () => unawaited(_unblock()),
+          // The face is 36; the tap area is the 48 touch target.
+          ButtonTouchTarget(
+            child: Button(
+              label: l10n.unblockAction,
+              kind: ButtonKind.secondary,
+              size: ButtonSize.sm,
+              loading: _working,
+              onPressed: _working ? null : () => unawaited(_unblock()),
+            ),
           ),
         ],
       ),

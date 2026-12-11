@@ -9,7 +9,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
-import { Ban, CircleAlert, Ellipsis, Reply } from "lucide-react";
+import { Ban, CircleAlert, Ellipsis, Reply } from "@/components/icons";
 import { useRef, useState } from "react";
 import type { ChatMessage } from "@/models";
 import type { ChatEntry } from "@/controllers/use-conversation";
@@ -208,7 +208,7 @@ export function ChatBubble({
 
   if (message.kind === "system") {
     return (
-      <div className="flex justify-center px-4 py-1.5">
+      <div className="flex justify-center px-page py-1.5">
         <span
           data-testid="system-line"
           className="rounded-pill bg-raised px-3 py-1 text-micro text-text-2"
@@ -295,7 +295,7 @@ export function ChatBubble({
       data-kind={message.kind}
       data-state={state}
       className={clsx(
-        "group relative flex flex-col gap-1 px-4 py-0.5",
+        "group relative flex flex-col gap-1 px-page py-0.5",
         mine ? "items-end" : "items-start",
       )}
     >
@@ -440,7 +440,7 @@ export function TypingBubble({
       data-testid="typing-bubble"
       role="status"
       aria-label={t("{name} is typing", { name: name })}
-      className="flex items-end gap-2 px-4 py-1"
+      className="flex items-end gap-2 px-page py-1"
     >
       <Face src={src} name={name} size={24} />
       <span

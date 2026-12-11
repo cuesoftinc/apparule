@@ -7,7 +7,7 @@ import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState } from "react";
 import { blobSrc } from "@/lib/blob-url";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, X } from "@/components/icons";
 import type { Review } from "@/models";
 import { REVIEW_MAX_CHARS, REVIEW_MAX_PHOTOS } from "@/models";
 import { reviewsRepo } from "@/models/repositories/reviews-repo";

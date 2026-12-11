@@ -768,7 +768,7 @@ func (r *run) vault(tx pgx.Tx, account, template string, height *float64, values
 	}
 	if !ok {
 		for _, doc := range []string{"tos", "privacy"} {
-			if _, err := repository.RecordConsent(r.ctx, tx, account, doc, "seed"); err != nil {
+			if _, err := repository.RecordConsent(r.ctx, tx, account, doc, "seed", true); err != nil {
 				return err
 			}
 		}

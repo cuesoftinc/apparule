@@ -114,19 +114,11 @@ func (s *Services) RedeemSSOHandoff(ctx context.Context, code, channel, verifier
 // match, so a revoke ends every older token. It returns auth.ErrSessionInvalid
 // for a stale token and the principal otherwise.
 func (s *Services) ResolveSession(ctx context.Context, claims *auth.Claims) (*Principal, error) {
-	var p *Principal
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		state, err := repository.GetSessionState(ctx, tx, claims.Subject)
-		if err != nil {
-			return err
-		}
-		if state.Epoch != claims.SessionEpoch {
-			return auth.ErrSessionInvalid
-		}
-		p, err = repository.LoadPrincipal(ctx, tx, claims.Subject)
-		return err
-	})
+	state, p, err := repository.ReadSession(ctx, s.DB, claims.Subject)
 	if errors.Is(err, repository.ErrNotFound) {
+		return nil, auth.ErrSessionInvalid
+	}
+	if err == nil && state.Epoch != claims.SessionEpoch {
 		return nil, auth.ErrSessionInvalid
 	}
 	return p, err

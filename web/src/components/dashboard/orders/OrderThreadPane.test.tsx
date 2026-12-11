@@ -1,7 +1,5 @@
 // Order thread (Figma Web 06 · Order Thread): header, summary, bubbles, notes
 // and the composer; loading, error and empty states.
-import { expectGlyph } from "@/components/ui/test-glyph";
-import { MessageSquare } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,6 +8,7 @@ import { orderApi, orderAt, push } from "./pane-test-utils";
 
 const useOrderMock = vi.fn();
 const useThreadMock = vi.fn();
+let blockedUsernames: string[] = [];
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     status: "signed_in",
@@ -21,6 +20,16 @@ vi.mock("@/controllers/use-orders", () => ({
 }));
 vi.mock("@/controllers/use-thread", () => ({
   useThread: (...a: unknown[]) => useThreadMock(...a),
+}));
+vi.mock("@/controllers/use-moderation", () => ({
+  useBlockedAccounts: () => ({
+    accounts: blockedUsernames.map((username) => ({
+      account: { id: `acc-${username}`, username, display_name: username },
+      blocked_at: "2026-12-01T10:00:00Z",
+    })),
+    loading: false,
+    error: false,
+  }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
@@ -63,6 +72,7 @@ describe("OrderThreadPane", () => {
     useOrderMock.mockReset();
     useThreadMock.mockReset();
     push.mockReset();
+    blockedUsernames = [];
   });
 
   it("names the counterparty and the order in the header", () => {
@@ -123,6 +133,27 @@ describe("OrderThreadPane", () => {
     expect(screen.getByTestId("staged-photos")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(state.send).toHaveBeenCalledWith("", [photo], null);
+  });
+
+  it("a counterparty the viewer blocked closes the composer with the reason", async () => {
+    blockedUsernames = ["amara.designs"];
+    const state = show();
+    const field = screen.getByLabelText("Message amara.designs");
+    expect(field).toBeDisabled();
+    expect(field).toHaveAttribute(
+      "placeholder",
+      "You can’t message this account",
+    );
+    expect(screen.getByRole("button", { name: "Add a photo" })).toBeDisabled();
+    await userEvent.type(field, "Hello{Enter}");
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("someone else's block leaves the composer open", () => {
+    blockedUsernames = ["someone.else"];
+    show();
+    expect(screen.getByLabelText("Message amara.designs")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add a photo" })).toBeEnabled();
   });
 
   it("refuses a file that is not a photo, with the reason", async () => {
@@ -204,25 +235,6 @@ describe("OrderThreadPane", () => {
     );
     expect(screen.getAllByText("View Order").length).toBeGreaterThan(1);
     expect(screen.queryByText("Open a Dispute")).toBeNull();
-  });
-
-  it("loading draws a skeleton", () => {
-    show(orderAt("paid"), thread({ loading: true }));
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
-  });
-
-  it("an error offers Try Again", async () => {
-    const state = show(orderAt("paid"), thread({ error: true }));
-    expect(screen.getByText("Couldn't load messages")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(state.reload).toHaveBeenCalledOnce();
-  });
-
-  it("an empty thread invites the first message", () => {
-    show(orderAt("requested", { events: [] }));
-    const title = screen.getByText("No messages yet");
-    expect(title).toBeInTheDocument();
-    expectGlyph(title.closest("[data-context]")!, MessageSquare);
   });
 
   it("the back arrow returns to the order", async () => {

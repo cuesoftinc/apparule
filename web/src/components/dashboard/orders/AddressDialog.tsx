@@ -37,6 +37,9 @@ export function toShipping(a: Partial<DeliveryAddress>): ShippingAddress {
     state: a.state ?? "",
     postal_code: a.postal_code ?? "",
     country: a.country ?? "",
+    ...(a.email ? { email: a.email } : {}),
+    ...(a.company ? { company: a.company } : {}),
+    ...(a.tax_id ? { tax_id: a.tax_id } : {}),
   };
 }
 
@@ -53,6 +56,9 @@ export function fromShipping(
     state: a.state,
     postal_code: a.postal_code,
     country: a.country,
+    email: a.email,
+    company: a.company,
+    tax_id: a.tax_id,
   };
 }
 
@@ -63,6 +69,7 @@ export function AddressDialog({
   initial,
   recipientLabel,
   note,
+  carrierDetails,
   submitLabel = N_("Save Address"),
   initialErrors,
   onSubmit,
@@ -73,6 +80,7 @@ export function AddressDialog({
   initial: Partial<DeliveryAddress>;
   recipientLabel?: string;
   note?: string;
+  carrierDetails?: boolean;
   submitLabel?: string;
   initialErrors?: Errors;
   onSubmit: (address: DeliveryAddress) => Promise<void>;
@@ -102,6 +110,7 @@ export function AddressDialog({
           errors={errors}
           recipientLabel={recipientLabel}
           note={note}
+          carrierDetails={carrierDetails}
         />
         <footer className="flex gap-2 pt-1">
           <Button

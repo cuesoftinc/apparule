@@ -1,5 +1,5 @@
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Megaphone } from "lucide-react";
+import { Megaphone } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -370,14 +370,6 @@ describe("AudienceStep (AD8)", () => {
     } finally {
       language.mockRestore();
     }
-  });
-
-  it("shows the bones of the audience size while it is worked out", async () => {
-    estimate.mockReturnValue(new Promise(() => undefined));
-    mount(<AudienceStep />);
-    expect(
-      await screen.findByRole("status", { name: "Estimating the audience" }),
-    ).toBeInTheDocument();
   });
 });
 

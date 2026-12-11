@@ -92,6 +92,17 @@ func FindAccountByEmail(ctx context.Context, tx pgx.Tx, email string) (string, e
 	return id, translate(err)
 }
 
+// SetStaff sets is_staff on the account with this email (any case) and returns
+// its id, and whether the flag changed.
+func SetStaff(ctx context.Context, tx pgx.Tx, email string, staff bool) (string, bool, error) {
+	id, err := FindAccountByEmail(ctx, tx, email)
+	if err != nil {
+		return "", false, err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE account SET is_staff = $2 WHERE id = $1 AND is_staff <> $2`, id, staff)
+	return id, tag.RowsAffected() > 0, translate(err)
+}
+
 // BindGoogleSub links an existing account to the Google subject that proved its email.
 func BindGoogleSub(ctx context.Context, tx pgx.Tx, accountID, sub string) error {
 	_, err := tx.Exec(ctx, `UPDATE account SET google_sub = $2 WHERE id = $1`, accountID, sub)
@@ -142,14 +153,46 @@ type SessionState struct {
 // account (seed_set) always reads as suspended, so no session is ever issued
 // or accepted for it.
 func GetSessionState(ctx context.Context, tx pgx.Tx, accountID string) (SessionState, error) {
+	return scanSessionState(tx.QueryRow(ctx, sessionStateSQL, accountID))
+}
+
+const sessionStateSQL = `SELECT session_epoch, suspended_at, deletion_state, seed_set IS NOT NULL FROM account WHERE id = $1`
+
+func scanSessionState(row pgx.Row) (SessionState, error) {
 	var s SessionState
 	var suspended *time.Time
 	var deletion string
 	var seeded bool
-	err := tx.QueryRow(ctx, `SELECT session_epoch, suspended_at, deletion_state, seed_set IS NOT NULL FROM account WHERE id = $1`, accountID).Scan(&s.Epoch, &suspended, &deletion, &seeded)
+	err := row.Scan(&s.Epoch, &suspended, &deletion, &seeded)
 	s.Suspended = suspended != nil || seeded
 	s.DeletionPending = deletion == "deletion_pending"
 	return s, translate(err)
+}
+
+// ReadSession is GetSessionState and LoadPrincipal in one round trip, for the check every request makes: the account's session
+// state and the principal it signs in as; ErrNotFound when the account is gone.
+func ReadSession(ctx context.Context, db *DB, accountID string) (SessionState, *Principal, error) {
+	var state SessionState
+	var p *Principal
+	err := db.AsSystemPipelined(ctx, func(b *pgx.Batch) {
+		b.Queue(sessionStateSQL, accountID)
+		b.Queue(principalSQL, accountID)
+		b.Queue(rolesSQL, accountID)
+	}, func(br pgx.BatchResults) (err error) {
+		if state, err = scanSessionState(br.QueryRow()); err != nil {
+			return err
+		}
+		if p, err = scanPrincipal(br.QueryRow(), accountID); err != nil {
+			return err
+		}
+		rows, err := br.Query()
+		if err != nil {
+			return err
+		}
+		p.Roles, err = scanIDs(rows)
+		return err
+	})
+	return state, p, err
 }
 
 // BumpSessionEpoch invalidates every session token issued for the account.
@@ -214,32 +257,50 @@ func UsernameTaken(ctx context.Context, tx pgx.Tx, username string) (bool, error
 
 // LoadPrincipal reads the caller's authorization facts.
 func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal, error) {
-	p := &Principal{AccountID: accountID}
-	var suspended *time.Time
-	var deletion string
-	err := tx.QueryRow(ctx, `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
-			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
-			coalesce(a.age_band, ''), coalesce(a.parent_consent_state, ''), a.messaging_restricted_until, a.live_suspended_until, a.review_account
-		FROM account a
-		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
-		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
-		WHERE a.id = $1`, accountID).
-		Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
-			&p.AgeBand, &p.ParentConsent, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil, &p.ReviewAccount)
+	p, err := scanPrincipal(tx.QueryRow(ctx, principalSQL, accountID), accountID)
 	if err != nil {
-		return nil, translate(err)
+		return nil, err
 	}
-	p.Suspended = suspended != nil
-	p.DeletionPending = deletion == "deletion_pending"
 	if p.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
 		return nil, err
 	}
 	return p, nil
 }
 
+const principalSQL = `SELECT coalesce(a.email, ''), a.username, a.is_staff, a.suspended_at, a.deletion_state,
+			c.workspace_id, c.id, d.id, coalesce(d.kyc_state = 'verified', false),
+			coalesce(a.age_band, ''), coalesce(a.parent_consent_state, ''), a.messaging_restricted_until, a.live_suspended_until, a.review_account
+		FROM account a
+		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
+		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
+		WHERE a.id = $1`
+
+func scanPrincipal(row pgx.Row, accountID string) (*Principal, error) {
+	p := &Principal{AccountID: accountID}
+	var suspended *time.Time
+	var deletion string
+	err := row.Scan(&p.Email, &p.Username, &p.IsStaff, &suspended, &deletion, &p.WorkspaceID, &p.SelfCustomerID, &p.DesignerID, &p.KYCVerified,
+		&p.AgeBand, &p.ParentConsent, &p.MessagingRestrictedUntil, &p.LiveSuspendedUntil, &p.ReviewAccount)
+	if err != nil {
+		return nil, translate(err)
+	}
+	p.Suspended = suspended != nil
+	p.DeletionPending = deletion == "deletion_pending"
+	return p, nil
+}
+
 // RolesOf lists the account's organiser and model roles, sorted.
 func RolesOf(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
-	return ids(ctx, tx, `SELECT role FROM account_role WHERE account_id = $1 ORDER BY role`, accountID)
+	return ids(ctx, tx, rolesSQL, accountID)
+}
+
+const rolesSQL = `SELECT role FROM account_role WHERE account_id = $1 ORDER BY role`
+
+func scanIDs(rows pgx.Rows) ([]string, error) {
+	return collect(rows, func(r pgx.Row) (*string, error) {
+		var s string
+		return &s, r.Scan(&s)
+	})
 }
 
 // SetRole adds or removes a role; adding one the account holds is fine.
@@ -254,22 +315,97 @@ func SetRole(ctx context.Context, tx pgx.Tx, accountID, role string, on bool) er
 
 // GetAccount reads the caller's own account (GET /me).
 func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Account, error) {
-	var a model.Account
-	var location, prefs, privacy []byte
-	var designerID *string
-	var kyc *string
-	var hasApple, review bool
-	// A designer's name and bio are the designer profile's: the ones their profile, posts and search show.
-	err := tx.QueryRow(ctx, `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
+	a, err := scanAccount(tx.QueryRow(ctx, accountSQL, accountID))
+	if err != nil {
+		return nil, err
+	}
+	if a.designerID != nil {
+		if a.Designer.PausedAt, err = DesignerPausedAt(ctx, tx, *a.designerID); err != nil {
+			return nil, err
+		}
+	}
+	if a.Consent, err = ListConsent(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	if a.PrivacyPrefs.ModelTraining, err = ModelTrainingConsented(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	if a.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	if err := a.finish(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
+	return &a.Account, nil
+}
+
+// ReadAccount is GetAccount in one round trip (two for a 13 to 17 account, whose parent's consent is read after): the answer
+// to GET /me.
+func ReadAccount(ctx context.Context, db *DB, accountID string) (*model.Account, error) {
+	var a *readAccount
+	err := db.AsAccountPipelined(ctx, accountID, func(b *pgx.Batch) {
+		b.Queue(accountSQL, accountID)
+		b.Queue(designerPausedByAccountSQL, accountID)
+		b.Queue(consentListSQL, accountID)
+		b.Queue(modelTrainingSQL, accountID, ModelTrainingDocument, AgeBand18Plus)
+		b.Queue(rolesSQL, accountID)
+	}, func(br pgx.BatchResults) (err error) {
+		if a, err = scanAccount(br.QueryRow()); err != nil {
+			return err
+		}
+		if err = br.QueryRow().Scan(&a.Designer.PausedAt); err != nil {
+			return err
+		}
+		rows, err := br.Query()
+		if err != nil {
+			return err
+		}
+		if a.Consent, err = scanConsents(rows); err != nil {
+			return err
+		}
+		if err = br.QueryRow().Scan(&a.PrivacyPrefs.ModelTraining); err != nil {
+			return err
+		}
+		if rows, err = br.Query(); err != nil {
+			return err
+		}
+		a.Roles, err = scanIDs(rows)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
+		if err := db.AsAccount(ctx, accountID, func(tx pgx.Tx) error { return a.finish(ctx, tx, accountID) }); err != nil {
+			return nil, err
+		}
+	}
+	return &a.Account, nil
+}
+
+// A designer's name and bio are the designer profile's: the ones their profile, posts and search show.
+const accountSQL = `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.language
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
-		WHERE a.id = $1`, accountID).
-		Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-			&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review)
+		WHERE a.id = $1`
+
+// readAccount is an account read in two steps: its own row first, the rows of other tables next, and finish for the teen's parent consent.
+type readAccount struct {
+	model.Account
+	designerID *string
+}
+
+func scanAccount(row pgx.Row) (*readAccount, error) {
+	var a readAccount
+	var location, prefs, privacy []byte
+	var kyc *string
+	var hasApple, review bool
+	err := row.Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
+		&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &a.designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.Language)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -280,21 +416,16 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 	}
 	_ = json.Unmarshal(prefs, &a.NotificationPrefs)
 	_ = json.Unmarshal(privacy, &a.PrivacyPrefs)
-	a.Designer = model.DesignerFlags{Enabled: designerID != nil, KYCComplete: kyc != nil && *kyc == "verified", PayoutsAvailable: !review}
-	consent, err := ListConsent(ctx, tx, accountID)
-	if err != nil {
-		return nil, err
-	}
-	a.Consent = consent
-	if a.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
-		return nil, err
-	}
-	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
-		if a.ParentConsent, err = parentConsentOf(ctx, tx, accountID); err != nil {
-			return nil, err
-		}
-	}
+	a.Designer = model.DesignerFlags{Enabled: a.designerID != nil, KYCComplete: kyc != nil && *kyc == "verified", PayoutsAvailable: !review}
 	return &a, nil
+}
+
+// finish reads what only a 13 to 17 account has: the parent's consent.
+func (a *readAccount) finish(ctx context.Context, tx pgx.Tx, accountID string) (err error) {
+	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
+		a.ParentConsent, err = parentConsentOf(ctx, tx, accountID)
+	}
+	return err
 }
 
 // parentConsentOf is GET /me's parent_consent for a 13 to 17 account. It
@@ -309,6 +440,11 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 		state = ParentConsentPending
 	}
 	out := &model.ParentConsent{State: state}
+	if state == ParentConsentApproved {
+		if out.AgreedVersions, err = ParentAgreedVersions(ctx, tx, accountID); err != nil {
+			return nil, err
+		}
+	}
 	req, err := CurrentConsentRequest(ctx, tx, accountID)
 	switch {
 	case errors.Is(err, ErrNotFound):
@@ -335,22 +471,118 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 
 // ListConsent returns the latest record per document.
 func ListConsent(ctx context.Context, tx pgx.Tx, accountID string) ([]model.Consent, error) {
-	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (document) document, version, accepted_at FROM consent_record
-		WHERE account_id = $1 ORDER BY document, accepted_at DESC`, accountID)
+	rows, err := tx.Query(ctx, consentListSQL, accountID)
 	if err != nil {
 		return nil, err
 	}
+	return scanConsents(rows)
+}
+
+const consentListSQL = `SELECT DISTINCT ON (document) document, version, granted, accepted_at FROM consent_record
+		WHERE account_id = $1 ORDER BY document, seq DESC`
+
+func scanConsents(rows pgx.Rows) ([]model.Consent, error) {
 	return collect(rows, func(r pgx.Row) (*model.Consent, error) {
 		var c model.Consent
-		return &c, r.Scan(&c.Document, &c.Version, &c.AcceptedAt)
+		return &c, r.Scan(&c.Document, &c.Version, &c.Granted, &c.AcceptedAt)
 	})
 }
 
-func RecordConsent(ctx context.Context, tx pgx.Tx, accountID, document, version string) (*model.Consent, error) {
+// RecordConsent adds a record; a withdrawal is a record with granted false.
+func RecordConsent(ctx context.Context, tx pgx.Tx, accountID, document, version string, granted bool) (*model.Consent, error) {
 	var c model.Consent
-	err := tx.QueryRow(ctx, `INSERT INTO consent_record (account_id, document, version) VALUES ($1, $2, $3)
-		RETURNING document, version, accepted_at`, accountID, document, version).Scan(&c.Document, &c.Version, &c.AcceptedAt)
+	err := tx.QueryRow(ctx, `INSERT INTO consent_record (account_id, document, version, granted) VALUES ($1, $2, $3, $4)
+		RETURNING document, version, granted, accepted_at`, accountID, document, version, granted).
+		Scan(&c.Document, &c.Version, &c.Granted, &c.AcceptedAt)
 	return &c, err
+}
+
+// ModelTrainingDocument is the consent document for tuning the measurement model.
+const ModelTrainingDocument = "model_training"
+
+// ModelTrainingConsented reports whether the account's latest model_training
+// record is a grant; no record is no consent.
+func ModelTrainingConsented(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
+	var granted bool
+	err := tx.QueryRow(ctx, modelTrainingSQL, accountID, ModelTrainingDocument, AgeBand18Plus).Scan(&granted)
+	return granted, err
+}
+
+const modelTrainingSQL = `SELECT coalesce((SELECT c.granted FROM consent_record c JOIN account a ON a.id = c.account_id
+		WHERE c.account_id = $1 AND c.document = $2 AND a.age_band = $3
+		ORDER BY c.seq DESC LIMIT 1), false)`
+
+// SessionSubject is the account a session is about: the owner of a personal
+// vault, or the account a shared client entry points at. A client with no
+// account has none ("").
+func SessionSubject(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	var id *string
+	err := tx.QueryRow(ctx, `SELECT coalesce(account_id, source_account_id)::text FROM customer WHERE id = $1`, customerID).Scan(&id)
+	if err != nil || id == nil {
+		return "", translate(err)
+	}
+	return *id, nil
+}
+
+// DeleteTrainingForSessions removes the set's copies of the sessions and
+// returns their object keys.
+func DeleteTrainingForSessions(ctx context.Context, tx pgx.Tx, sessionIDs []string) ([]string, error) {
+	return trainingKeys(ctx, tx, `DELETE FROM training_item WHERE session_id = ANY($1::uuid[]) RETURNING object_key`, sessionIDs)
+}
+
+// DeleteTrainingForCustomer removes the set's copies of every session of a
+// customer entry and returns their object keys.
+func DeleteTrainingForCustomer(ctx context.Context, tx pgx.Tx, customerID string) ([]string, error) {
+	return trainingKeys(ctx, tx, `DELETE FROM training_item WHERE session_id IN (SELECT id FROM measurement_session WHERE customer_id = $1) RETURNING object_key`, customerID)
+}
+
+func trainingKeys(ctx context.Context, tx pgx.Tx, q string, arg any) ([]string, error) {
+	rows, err := tx.Query(ctx, q, arg)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		keys = append(keys, k)
+	}
+	return keys, rows.Err()
+}
+
+// TrainingItem is a capture image copied into the training set.
+type TrainingItem struct {
+	SessionID, Pose, Key string
+}
+
+// AddTrainingItems puts the copies in the set; a session already in it keeps
+// the copy it has.
+func AddTrainingItems(ctx context.Context, tx pgx.Tx, accountID string, items []TrainingItem) error {
+	for _, it := range items {
+		if _, err := tx.Exec(ctx, `INSERT INTO training_item (account_id, session_id, pose, object_key) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (session_id, pose) DO NOTHING`, accountID, it.SessionID, it.Pose, it.Key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DropWithdrawnTraining removes the set's copies of every account whose latest
+// model_training record is not a grant, and returns their object keys.
+func DropWithdrawnTraining(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	return trainingKeys(ctx, tx, `DELETE FROM training_item t WHERE NOT coalesce((SELECT c.granted FROM consent_record c JOIN account a ON a.id = c.account_id
+		WHERE c.account_id = t.account_id AND c.document = $1 AND a.age_band = '18_plus'
+		ORDER BY c.seq DESC LIMIT 1), false) RETURNING t.object_key`, ModelTrainingDocument)
+}
+
+// TrainingItemExists reports whether the set still holds the copy.
+func TrainingItemExists(ctx context.Context, tx pgx.Tx, sessionID, pose string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM training_item WHERE session_id = $1 AND pose = $2)`, sessionID, pose).Scan(&ok)
+	return ok, err
 }
 
 // AccountPatch is a partial update of the caller's own account.
@@ -362,6 +594,10 @@ type AccountPatch struct {
 	NotificationPrefs   *model.NotificationPrefs
 	PrivacyPrefs        *model.PrivacyPrefs
 	MeasurementTemplate *string
+	BodyChoice          *string
+	Language            *string
+	// AvatarKey is the stored photo's object key; a pointer to nil clears it.
+	AvatarKey **string
 }
 
 func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPatch) error {
@@ -398,7 +634,15 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 		}
 	}
 	if p.PrivacyPrefs != nil {
-		if _, err := tx.Exec(ctx, `UPDATE account SET privacy_prefs = $2 WHERE id = $1`, accountID, mustJSON(p.PrivacyPrefs)); err != nil {
+		// Model training lives in the consent records, not in this column.
+		stored := *p.PrivacyPrefs
+		stored.ModelTraining = false
+		if _, err := tx.Exec(ctx, `UPDATE account SET privacy_prefs = $2 WHERE id = $1`, accountID, mustJSON(&stored)); err != nil {
+			return err
+		}
+	}
+	if p.AvatarKey != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET avatar_url = $2 WHERE id = $1`, accountID, *p.AvatarKey); err != nil {
 			return err
 		}
 	}
@@ -408,7 +652,40 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 			return err
 		}
 	}
+	if p.Language != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET language = $2 WHERE id = $1`, accountID, *p.Language); err != nil {
+			return err
+		}
+	}
+	if p.BodyChoice != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET body_choice = $2 WHERE id = $1`, accountID, *p.BodyChoice); err != nil {
+			return err
+		}
+		// The measurement set starts from the body chosen; one already set stays.
+		if *p.BodyChoice != "neutral" {
+			if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE account_id = $1 AND kind = 'self' AND measurement_template IS NULL`,
+				accountID, *p.BodyChoice); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
+}
+
+// RetireAvatarMedia drops the upload rows of a profile photo the account no
+// longer wears; their batch goes with them.
+func RetireAvatarMedia(ctx context.Context, tx pgx.Tx, accountID, key string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM media_batch WHERE id IN (
+		SELECT batch_id FROM media WHERE account_id = $1 AND kind = 'avatar' AND object_key = $2)`, accountID, key)
+	return err
+}
+
+// RewriteActorAvatar points the picture copied into the account's
+// notifications at its current photo; nil is none.
+func RewriteActorAvatar(ctx context.Context, tx pgx.Tx, accountID string, key *string) error {
+	_, err := tx.Exec(ctx, `UPDATE notification SET actor = jsonb_set(actor, '{avatar_url}', coalesce(to_jsonb($2::text), 'null'::jsonb))
+		WHERE actor_account_id = $1 AND actor IS NOT NULL`, accountID, key)
+	return err
 }
 
 // UsernameChangedAt is when the caller last renamed (max once per 30 days).
@@ -452,13 +729,15 @@ type AccountNotify struct {
 	Email       string
 	AvatarURL   *string
 	Prefs       model.NotificationPrefs
+	// Language is the interface language the account picked, "" until it does.
+	Language string
 }
 
 func LoadAccountNotify(ctx context.Context, tx pgx.Tx, accountID string) (*AccountNotify, error) {
 	var a AccountNotify
 	var prefs []byte
-	err := tx.QueryRow(ctx, `SELECT id, username, display_name, coalesce(email, ''), avatar_url, notification_prefs FROM account WHERE id = $1`, accountID).
-		Scan(&a.ID, &a.Username, &a.DisplayName, &a.Email, &a.AvatarURL, &prefs)
+	err := tx.QueryRow(ctx, `SELECT id, username, display_name, coalesce(email, ''), avatar_url, notification_prefs, coalesce(language, '') FROM account WHERE id = $1`, accountID).
+		Scan(&a.ID, &a.Username, &a.DisplayName, &a.Email, &a.AvatarURL, &prefs, &a.Language)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -480,11 +759,16 @@ func AccountByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	return id, translate(err)
 }
 
+// SetDeviceToken gives the phone's token to accountID. A token held by another
+// account (the last person on this phone never signed out) moves over, which
+// the owner's row policy alone would refuse.
 func SetDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token, platform string) error {
-	_, err := tx.Exec(ctx, `INSERT INTO device_token (token, account_id, platform) VALUES ($1, $2, $3)
-		ON CONFLICT (token) DO UPDATE SET account_id = EXCLUDED.account_id, platform = EXCLUDED.platform, updated_at = now()`,
-		token, accountID, platform)
-	return err
+	return Bypass(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `INSERT INTO device_token (token, account_id, platform) VALUES ($1, $2, $3)
+			ON CONFLICT (token) DO UPDATE SET account_id = EXCLUDED.account_id, platform = EXCLUDED.platform, updated_at = now()`,
+			token, accountID, platform)
+		return err
+	})
 }
 
 func DeleteDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token string) error {
@@ -516,5 +800,11 @@ func Bypass(ctx context.Context, tx pgx.Tx, fn func() error) error {
 		return err // the transaction is aborted; it rolls back with the setting
 	}
 	_, err := tx.Exec(ctx, `SELECT set_config('app.bypass_rls', $1, true)`, prev)
+	return err
+}
+
+// SetLanguageIfNone gives the account the language when it has none; one it already picked stays.
+func SetLanguageIfNone(ctx context.Context, tx pgx.Tx, accountID, language string) error {
+	_, err := tx.Exec(ctx, `UPDATE account SET language = $2 WHERE id = $1 AND language IS NULL`, accountID, language)
 	return err
 }

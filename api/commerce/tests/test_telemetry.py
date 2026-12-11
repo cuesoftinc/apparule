@@ -162,18 +162,34 @@ def _run_asgi(middleware, scope, messages):
     return sent
 
 
-def test_traces_are_flushed_before_the_last_byte_of_the_response():
+def test_traces_are_flushed_after_the_app_returns_and_before_the_last_byte_of_the_response():
+    import asyncio
+
     FlushBeforeResponseEnd = telemetry.FlushBeforeResponseEnd
 
     events = []
-    middleware = lambda app: FlushBeforeResponseEnd(app, flush=lambda: events.append("flush"))  # noqa: E731
     messages = [
         {"type": "http.response.start", "status": 200},
         {"type": "http.response.body", "body": b"a", "more_body": True},
         {"type": "http.response.body", "body": b"b"},
     ]
-    sent = _run_asgi(middleware, {"type": "http", "path": "/internal/settle"}, messages)
-    assert events == ["flush"]
+    sent = []
+
+    async def send(message):
+        sent.append(message["type"] + (":more" if message.get("more_body") else ""))
+        events.append("send " + sent[-1])
+
+    async def app(_scope, _receive, send_):
+        for message in messages:
+            await send_(message)
+        events.append("app returned")
+
+    async def receive():
+        return {"type": "http.request"}
+
+    wrapped = FlushBeforeResponseEnd(app, flush=lambda: events.append("flush"))
+    asyncio.run(wrapped({"type": "http", "path": "/internal/settle"}, receive, send))
+    assert events == ["send http.response.start", "send http.response.body:more", "app returned", "flush", "send http.response.body"]
     assert sent == ["http.response.start", "http.response.body:more", "http.response.body"]
 
 

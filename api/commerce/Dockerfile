@@ -1,7 +1,7 @@
 # api/commerce. Build context = the repository root, so the image can copy
 # the Kafka JSON Schemas from api/common/contract:
 #   docker build -f api/commerce/Dockerfile .
-FROM python:3.12-slim
+FROM mirror.gcr.io/library/python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 CONTRACT_DIR=/app/contract
 WORKDIR /app
 
@@ -10,6 +10,9 @@ RUN pip install -r requirements.txt
 
 COPY api/commerce/ ./
 COPY api/common/contract/*.schema.json ./contract/
+COPY api/common/contract/email/layout.html.mustache api/common/contract/email/layout.txt.mustache api/common/contract/email/brand.json ./contract/email/
+COPY api/common/contract/currency/currencies.json ./contract/currency/
+COPY api/common/contract/i18n/messages.json ./contract/i18n/
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
 COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser

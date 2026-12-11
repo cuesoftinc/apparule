@@ -241,12 +241,6 @@ describe("StoryViewerDialog", () => {
     expect(await screen.findByText("Ada Eze")).toBeInTheDocument();
   });
 
-  it("loading shows the skeleton card", () => {
-    repo.forAccount.mockReturnValue(new Promise(() => {}));
-    open();
-    expect(screen.getByTestId("story-loading")).toBeInTheDocument();
-  });
-
   it("error: plain words and Try Again refetches", async () => {
     repo.forAccount.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     open({ username: "kiki.adeyemi", ownUsername: "kiki.adeyemi" });

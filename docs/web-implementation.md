@@ -68,9 +68,10 @@
   headless behavior primitives (Radix/Base UI class, dialog, popover,
   select, tabs, switch, checkbox, tooltip, accordion semantics with focus
   traps, keyboard nav, ARIA), positioning engines (Floating UI),
-  `lucide-react` (the design system's own icon set, design.md §2, matches
-  by construction; brand glyphs like the Google 'G' and GitHub mark as
-  local SVGs per the §8.1 icon note), and math/format utilities (d3-scale,
+  Phosphor (`@phosphor-icons/react`, the one icon set, imported only in
+  `web/src/components/icons` and used through `@/components/icons`; brand
+  glyphs like the Google 'G' and GitHub mark as local SVGs per the §8.1
+  icon note), and math/format utilities (d3-scale,
   date-fns, clsx). Fidelity is verified against the Figma file in the stage
   QA loops (screenshot comparison + token/geometry checks).
 - **Command palette**: Apparule ships none — per-product scope (2026-07-21). The ⌘K convention applies when one exists.
@@ -424,9 +425,8 @@ fallback only).
 **Theme contract as-built (2026-07-20, ratified, identical across
 the sibling products).** The preference is tri-state
 light | dark | system: `ThemeProvider` persists it at `apparule.theme`
-("light"/"dark"/"system" all stored explicitly; KEY ABSENT = light,
-apparule's design default, the cross-product storage convention;
-"system" is never modeled as key-absent), and `data-theme` on `<html>`
+("light"/"dark"/"system" all stored explicitly; KEY ABSENT = system, so a
+first visit follows the OS theme (R127) and a stored choice overrides it), and `data-theme` on `<html>`
 always carries the RESOLVED theme, system resolves via `prefers-color-scheme`
 and tracks it live (a matchMedia listener updates `data-theme` on an OS
 flip, no reload). The pre-paint init script applies the resolved theme
@@ -609,7 +609,7 @@ the designs:
 `ATTRIBUTIONS.md`) alongside pre-generated responsive WebP variants
 (`<base>.w128/.w384/.w640/.w960.webp`, from
 `web/scripts/generate-demo-image-variants.mjs`; rerun it when the pool
-changes, and `src/lib/demo-image-variants.test.ts` fails until it is). All
+changes). All
 pool imagery renders through `next/image` with a custom
 loader (`src/lib/demo-image-loader.ts`) that maps srcset widths onto those
 variant buckets — the deploy target (Firebase App Hosting adapter)
@@ -708,8 +708,7 @@ Discoverability layer (per-product values only):
   and the a of `public/brand/mark.svg` into `src/app/icon.svg`, then draws
   the two icon binaries from it (config keyed by package name; the sibling
   products still render Inter via `INTER_WOFF2` or the official distribution,
-  and their cards there); `src/app/brand-assets.test.ts` fails when an icon
-  is not the last run's or a copy of the mark (web and mobile) drifts.
+  and their cards there). The web and mobile icons are drawn from the mark.
 - **Logo in the UI** — `src/components/ui/BrandWordmark.tsx` draws the
   wordmark and the ring-a mark as inline outlined SVG (paths in
   `brandArt.ts`, checked against `public/brand/` by its test), filled from

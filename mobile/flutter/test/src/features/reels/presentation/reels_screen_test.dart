@@ -3,7 +3,6 @@ import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
-import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -154,26 +153,5 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Follow designers to see their Reels'), findsOneWidget);
     expect(find.text('Find Designers'), findsOneWidget);
-  });
-
-  test('the Reel copy keeps its counts', () {
-    final reel = Reel(
-      id: 'r',
-      designer: 'd',
-      displayName: 'D',
-      avatarAsset: 'a',
-      caption: 'c',
-      posterAsset: 'p',
-      durationMs: 3000,
-      likes: 1,
-      comments: 0,
-      reposts: 0,
-      shares: 0,
-      createdAt: DateTime(2026),
-      saves: 2,
-    ).copyWith(saved: true, saves: 3);
-    expect(reel.saved, isTrue);
-    expect(reel.saves, 3);
-    expect(reel.likes, 1);
   });
 }

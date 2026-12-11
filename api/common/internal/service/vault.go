@@ -15,6 +15,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -387,7 +388,7 @@ func (s *Services) issueTicket(ctx context.Context, tx pgx.Tx, r ticket.Request)
 func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*model.Session, error) {
 	// pending reads the session under its row lock and lists the assets that
 	// still sit in tmp/ with the key each one moves to.
-	var workspaceID string
+	var workspaceID, customerID string
 	pending := func(tx pgx.Tx) (map[string]repository.Asset, error) {
 		row, err := repository.LockSession(ctx, tx, id)
 		if err != nil {
@@ -397,6 +398,7 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 			return nil, conflict("invalid_transition", "Only unsaved capture results can be saved")
 		}
 		workspaceID = row.WorkspaceID
+		customerID = row.CustomerID
 		assets, err := repository.ListAssets(ctx, tx, id)
 		if err != nil {
 			return nil, err
@@ -427,6 +429,8 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 	}
 	var out model.Session
 	var tmpKeys []string
+	var trainKeys []trainCopy
+	var trainSubject string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		assets, err := pending(tx)
 		if err != nil {
@@ -434,6 +438,23 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 		}
 		until := s.Now().Add(CaptureRetention)
 		tmpKeys = tmpKeys[:0]
+		trainKeys = trainKeys[:0]
+		// The copy needs the consent of the person in the photos: the vault's
+		// owner, or the account a shared client entry points at. A client with
+		// no account has no one to consent, so the designer's own choice never counts.
+		var subject string
+		training := false
+		if err := repository.Bypass(ctx, tx, func() (err error) {
+			if subject, err = repository.SessionSubject(ctx, tx, customerID); err != nil || subject == "" {
+				return err
+			}
+			training, err = repository.ModelTrainingConsented(ctx, tx, subject)
+			return err
+		}); err != nil {
+			return err
+		}
+		trainSubject = subject
+		var items []repository.TrainingItem
 		for pose, a := range assets {
 			dst, ok := dsts[pose]
 			if !ok {
@@ -443,6 +464,18 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 				return err
 			}
 			tmpKeys = append(tmpKeys, a.Key)
+			if training {
+				// A copy under its own key outlives the 30-day capture image.
+				key := fmt.Sprintf("%s%s/%s/%s.jpg", storage.TrainingPrefix(s.Store), subject, id, pose)
+				items = append(items, repository.TrainingItem{SessionID: id, Pose: pose, Key: key})
+				trainKeys = append(trainKeys, trainCopy{src: dst, key: key, pose: pose})
+			}
+		}
+		// The set is closed to every role but the system's.
+		if err := repository.Bypass(ctx, tx, func() error {
+			return repository.AddTrainingItems(ctx, tx, subject, items)
+		}); err != nil {
+			return err
 		}
 		if err := repository.UpdateSession(ctx, tx, id, repository.SessionUpdate{Status: "complete", Saved: true}); err != nil {
 			return err
@@ -464,7 +497,59 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 	for _, k := range tmpKeys {
 		_ = s.Store.Delete(ctx, k)
 	}
+	// The training copies are made once the save is committed. A withdrawal can
+	// land while a copy runs, so each is re-checked afterwards and removed when
+	// its row is gone or the person no longer consents.
+	for _, c := range trainKeys {
+		if err := s.Store.Copy(ctx, c.src, c.key); err != nil && !errors.Is(err, storage.ErrMissing) {
+			slog.Warn("training copy failed", "step", "save", "error", err)
+			continue
+		}
+		s.recheckTraining(ctx, p, trainSubject, id, c)
+	}
 	return &out, nil
+}
+
+// trainCopy is one capture image on its way into the training set.
+type trainCopy struct{ src, key, pose string }
+
+// recheckTraining drops a training copy, row and object, when the set no
+// longer holds its row or its person has withdrawn since the save.
+func (s *Services) recheckTraining(ctx context.Context, p *Principal, subject, sessionID string, c trainCopy) {
+	drop := false
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		return repository.Bypass(ctx, tx, func() error {
+			held, err := repository.TrainingItemExists(ctx, tx, sessionID, c.pose)
+			if err != nil {
+				return err
+			}
+			consented, err := repository.ModelTrainingConsented(ctx, tx, subject)
+			if err != nil {
+				return err
+			}
+			if drop = !held || !consented; drop && held {
+				_, err = tx.Exec(ctx, `DELETE FROM training_item WHERE session_id = $1 AND pose = $2`, sessionID, c.pose)
+			}
+			return err
+		})
+	})
+	if err != nil {
+		slog.Warn("training re-check failed; the sweep retries", "error", err)
+		return
+	}
+	if drop {
+		_ = s.Store.Delete(ctx, c.key)
+	}
+}
+
+// dropTraining removes the set's copies of sessions being deleted, rows first.
+func (s *Services) dropTraining(ctx context.Context, tx pgx.Tx, drop func() ([]string, error)) ([]string, error) {
+	var keys []string
+	err := repository.Bypass(ctx, tx, func() (err error) {
+		keys, err = drop()
+		return err
+	})
+	return keys, err
 }
 
 // AppendCorrections adds manual_correction rows; pipeline values are never
@@ -518,6 +603,13 @@ func (s *Services) DeleteSession(ctx context.Context, p *Principal, id string) e
 		if err := repository.DeleteSession(ctx, tx, id); err != nil {
 			return err
 		}
+		trainKeys, err := s.dropTraining(ctx, tx, func() ([]string, error) {
+			return repository.DeleteTrainingForSessions(ctx, tx, []string{id})
+		})
+		if err != nil {
+			return err
+		}
+		keys = append(keys, trainKeys...)
 		left, err = repository.ListSessions(ctx, tx, p.SelfCustomerID, 0, bodyScan)
 		return err
 	})
@@ -535,11 +627,18 @@ func (s *Services) DeleteSession(ctx context.Context, p *Principal, id string) e
 	return nil
 }
 
+// exportsPerDay bounds one account's session exports (a dated default,
+// 10 Dec 2026).
+const exportsPerDay = 20
+
 // ExportSession renders a PDF or CSV (formatting, not a decision, so it
 // stays here: open question 4) and returns a signed URL (PLAT-004).
 func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format string) (*model.Export, error) {
 	if format != "csv" && format != "pdf" {
 		return nil, invalid("format must be csv or pdf")
+	}
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "exports", Max: exportsPerDay, Window: 24 * time.Hour}); err != nil {
+		return nil, err
 	}
 	var row *repository.SessionRow
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
@@ -774,7 +873,9 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 	if err := json.Unmarshal(raw, &msg); err != nil {
 		return err
 	}
-	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	var timeToResult time.Duration
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		timeToResult = 0
 		if first, err := s.firstResult(ctx, tx, kafka.EventCaptureMeasured); err != nil || !first {
 			return err
 		}
@@ -827,13 +928,21 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		if err := repository.UpdateSession(ctx, tx, row.ID, update); err != nil {
 			return err
 		}
+		if row.Processing != nil && !late {
+			timeToResult = s.now().Sub(*row.Processing)
+		}
 		owner, err := sessionOwner(ctx, tx, row.CustomerID)
 		if err != nil || owner == "" {
 			return err
 		}
 		// A silent push so a backgrounded app refreshes (§6.1).
-		return notify(ctx, tx, note{To: owner, Kind: "capture_result", PayloadRef: row.ID, RefKind: "session", Text: "Your measurements are ready"})
+		return notify(ctx, tx, note{To: owner, Kind: "capture_result", PayloadRef: row.ID, RefKind: "session", Msg: say("n.capture_ready")})
 	})
+	if err == nil && timeToResult > 0 {
+		// Only a result that was stored counts, once the transaction committed (SLO of system-design.md §9.1).
+		metrics.Observe(metrics.CaptureTimeToResult, timeToResult.Seconds(), "outcome:"+msg.Status)
+	}
+	return err
 }
 
 // OnCaptureUploadedFailed fails a session whose upload could not be stored

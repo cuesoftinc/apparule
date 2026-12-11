@@ -1,15 +1,23 @@
 // Mock: GET /api/v1/me/body — the 3D body of the viewer's newest saved session
 // with a waist; the sample body stands in for the fitted glb. The sex is the
-// account's template and the look the saved choices over that sex's defaults.
+// account's body choice (else its template) and the look the saved choices over that sex's defaults.
 import { bodyLookOf } from "@/mocks/body-look";
+import { bodyChoiceOf } from "@/models/entities/account";
 import { actorUsername, handle, jsonResponse } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
+
+/** The sample body of each choice: the landing's chosen woman, and the same look on a man and on the unisex body. */
+const SAMPLE_BODY = {
+  women: "/landing/models/chosen.glb",
+  men: "/dev-assets/body-men.glb",
+  neutral: "/dev-assets/body-neutral.glb",
+} as const;
 
 export async function GET(request: Request) {
   return handle(() => {
     const username = actorUsername(request);
     const store = getStore();
-    const sex = store.me(username).measurement_template ?? "neutral";
+    const sex = bodyChoiceOf(store.me(username));
     const look = bodyLookOf(username, sex);
     const session = store
       .sessionsFor(username)
@@ -22,7 +30,7 @@ export async function GET(request: Request) {
     const key = [session.id, sex, look.hair, look.hair_colour, look.skin_tone];
     return jsonResponse({
       status: "ready",
-      model_url: "/landing/models/amara.glb",
+      model_url: SAMPLE_BODY[sex],
       key: key.join("-"),
       session_id: session.id,
       measured_at: session.created_at,

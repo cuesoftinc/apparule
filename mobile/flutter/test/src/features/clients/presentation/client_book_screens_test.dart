@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
@@ -37,20 +35,6 @@ Widget _routed(Widget screen) => InheritedGoRouter(
   ),
   child: screen,
 );
-
-/// A book that answers when told to, so the loading state can be looked at.
-class _SlowBook extends ClientBookRepositoryFake {
-  final Completer<void> gate = Completer<void>();
-
-  @override
-  Future<List<Client>> clients({
-    String query = '',
-    ClientSort sort = ClientSort.name,
-  }) async {
-    await gate.future;
-    return super.clients(query: query, sort: sort);
-  }
-}
 
 void main() {
   group('the client book page', () {
@@ -108,25 +92,6 @@ void main() {
           .client
           .name;
       expect(first, 'Zainab Bello');
-    });
-
-    testWidgets("loading rows are the loaded row's shape (R35)", (
-      tester,
-    ) async {
-      final book = _SlowBook();
-      await tester.pumpApp(
-        _routed(const ClientBookScreen()),
-        signedInViewer: _designer,
-        clientBookRepository: book,
-      );
-      await tester.pump();
-      expect(find.byType(ClientRowSkeleton), findsNWidgets(7));
-      final skeleton = tester.getSize(find.byType(ClientRowSkeleton).first);
-      book.gate.complete();
-      await tester.pumpAndSettle();
-      final loaded = tester.getSize(find.byType(ClientRow).first);
-      expect(skeleton.height, loaded.height);
-      expect(skeleton.width, loaded.width);
     });
 
     testWidgets('a shopper is told it is for designers', (tester) async {

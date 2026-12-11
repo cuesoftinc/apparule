@@ -4,7 +4,7 @@
 // left of the console. Done steps and the current one are links; later steps
 // wait until the ones before them are answered.
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import Link from "next/link";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";

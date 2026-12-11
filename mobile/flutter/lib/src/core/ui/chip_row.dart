@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/chip.dart';
@@ -71,15 +72,17 @@ class ChipRow extends StatelessWidget {
           ),
     ];
     return SizedBox(
-      height: 44,
+      height: AppLayoutTokens.touchTarget,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+        ),
         itemCount: children.length,
         separatorBuilder: (_, _) => SizedBox(
           width: kind == ChipRowKind.short
-              ? AppSpaceTokens.s6
-              : AppSpaceTokens.s8,
+              ? AppSpaceTokens.s8
+              : AppSpaceTokens.s10,
         ),
         itemBuilder: (_, i) => Center(child: children[i]),
       ),

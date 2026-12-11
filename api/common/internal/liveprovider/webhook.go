@@ -3,6 +3,7 @@ package liveprovider
 import (
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"io"
 	"net/http"
@@ -15,7 +16,21 @@ func hmacHex(secret, msg string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-// WebhookHandler serves the provider's webhook: a body whose signature does
+// WebhookAuthOK accepts either credential Cloudflare uses: the shared secret
+// in Cf-Webhook-Auth (Notifications, which carry live_input.connected,
+// disconnected and errored) or the Webhook-Signature HMAC (Stream's own
+// webhooks).
+func WebhookAuthOK(secret string, h http.Header, body []byte, now time.Time) bool {
+	if secret == "" {
+		return false
+	}
+	if v := h.Get("Cf-Webhook-Auth"); v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(secret)) == 1 {
+		return true
+	}
+	return WebhookSignatureOK(secret, h.Get("Webhook-Signature"), body, now)
+}
+
+// WebhookHandler serves the provider's webhook: a body whose credential does
 // not check is refused before anything reads it.
 func WebhookHandler(g *Gateway, secret string, now func() time.Time) http.Handler {
 	if now == nil {
@@ -27,7 +42,7 @@ func WebhookHandler(g *Gateway, secret string, now func() time.Time) http.Handle
 			http.Error(w, "unreadable", http.StatusBadRequest)
 			return
 		}
-		if !WebhookSignatureOK(secret, r.Header.Get("Webhook-Signature"), body, now()) {
+		if !WebhookAuthOK(secret, r.Header, body, now()) {
 			http.Error(w, "bad signature", http.StatusUnauthorized)
 			return
 		}

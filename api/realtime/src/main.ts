@@ -17,6 +17,7 @@ const gateway = createGateway({
 gateway.server.listen(cfg.port, () =>
   log.info("realtime listening", { port: cfg.port }),
 );
+void bus.start();
 
 let stopping = false;
 const stop = (signal: string) => {

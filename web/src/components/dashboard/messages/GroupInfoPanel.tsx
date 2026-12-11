@@ -16,7 +16,7 @@ import {
   Flag,
   Plus,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { useState } from "react";
 import type { Conversation } from "@/models";
 import { Button } from "@/components/ui/Button";
@@ -76,7 +76,7 @@ function PanelHeader({ onBack }: { onBack: () => void }) {
 }
 
 const ITEM =
-  "flex h-12 w-full items-center gap-3 px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+  "flex h-12 w-full items-center gap-3 px-page text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
 export function GroupInfoPanel({
   conversation,
@@ -112,7 +112,10 @@ export function GroupInfoPanel({
           <span className="h-3 w-32 rounded-pill bg-border" />
           <span className="h-2.5 w-48 rounded-pill bg-border" />
           {[0, 1, 2].map((i) => (
-            <span key={i} className="mt-3 flex w-full items-center gap-3 px-4">
+            <span
+              key={i}
+              className="mt-3 flex w-full items-center gap-3 px-page"
+            >
               <span className="size-11 rounded-pill bg-border" />
               <span className="h-2.5 w-28 rounded-pill bg-border" />
             </span>
@@ -235,7 +238,7 @@ export function GroupInfoPanel({
           </Pressable>
         ) : null}
         <div className="flex items-center pe-4">
-          <span className="flex h-12 flex-1 items-center gap-3 px-4 text-body text-text">
+          <span className="flex h-12 flex-1 items-center gap-3 px-page text-body text-text">
             <Bell size={20} aria-hidden />
 
             {t("Mute Notifications")}
@@ -246,10 +249,10 @@ export function GroupInfoPanel({
             onCheckedChange={onMute}
           />
         </div>
-        <h3 className="flex h-12 items-center px-4 font-display text-body font-bold text-text">
+        <h3 className="flex h-12 items-center px-page font-display text-body font-bold text-text">
           {t("Members")}
         </h3>
-        <ul className="flex flex-col px-4">
+        <ul className="flex flex-col px-page">
           {others.map((m) => (
             <li
               key={m.account.id}
@@ -325,7 +328,7 @@ export function GroupInfoPanel({
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
           <RadixDialog.Content
             aria-describedby={undefined}
-            className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-3xl bg-bg-elev p-6 shadow-lg"
+            className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-3xl bg-bg-elev p-6 shadow-lg"
           >
             <RadixDialog.Title className="font-display text-body-lg font-bold text-text">
               {t("Leave this group?")}

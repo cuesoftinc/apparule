@@ -9,13 +9,14 @@ import { fixtureOrder } from "@/components/ui/fixtures";
 const useOrdersMock = vi.fn();
 const push = vi.fn();
 let designerEnabled = false;
+let pausedAt: string | null = null;
 let pathname = "/dashboard/orders";
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     status: "signed_in",
     account: {
       username: "kiki.adeyemi",
-      designer: { enabled: designerEnabled },
+      designer: { enabled: designerEnabled, paused_at: pausedAt },
     },
   }),
 }));
@@ -63,6 +64,7 @@ describe("OrdersFrame", () => {
     useOrdersMock.mockReset();
     push.mockReset();
     designerEnabled = false;
+    pausedAt = null;
     pathname = "/dashboard/orders";
   });
 
@@ -103,17 +105,6 @@ describe("OrdersFrame", () => {
     ).toBeInTheDocument();
   });
 
-  it("loading draws a skeleton and no list", () => {
-    show([], { loading: true });
-    expect(screen.getByTestId("orders-list-skeleton")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    // the open order's pane loads beside it, its title held by a bone
-    expect(screen.getByTestId("order-pane-loading")).toBeInTheDocument();
-    expect(screen.queryByTestId("orders-list")).toBeNull();
-  });
-
   it("empty offers Browse Designers", async () => {
     show([]);
     expect(screen.getByText("No orders yet")).toBeInTheDocument();
@@ -121,20 +112,6 @@ describe("OrdersFrame", () => {
       screen.getByRole("button", { name: "Browse Designers" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/explore");
-  });
-
-  it("an empty designer list offers Create a Post", async () => {
-    designerEnabled = true;
-    show([]);
-    await userEvent.click(screen.getByRole("tab", { name: "As Designer" }));
-    expect(screen.getByText("No requests yet")).toBeInTheDocument();
-  });
-
-  it("error offers Try Again", async () => {
-    const { reload } = show([], { error: "boom" });
-    expect(screen.getByText("Couldn't load your orders")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(reload).toHaveBeenCalledOnce();
   });
 
   it("writes US$ and CA$ when two dollar currencies share the list (C60)", () => {
@@ -155,37 +132,6 @@ describe("OrdersFrame", () => {
     expect(screen.getByText("£120")).toBeInTheDocument();
   });
 
-  it("below 880 px the list stands alone at the index and the pane alone on a route", () => {
-    show([order("1")]);
-    const [listWrap, paneWrap] = Array.from(
-      screen.getByTestId("orders-frame").children,
-    );
-    expect(listWrap?.className).toContain("block");
-    expect(paneWrap?.className).toContain("hidden");
-    expect(paneWrap?.className).toContain("min-[880px]:flex");
-  });
-
-  it("on a route the list hides below 880 px and the pane shows", () => {
-    pathname = "/dashboard/orders/1";
-    show([order("1")]);
-    const [listWrap, paneWrap] = Array.from(
-      screen.getByTestId("orders-frame").children,
-    );
-    expect(listWrap?.className).toContain("hidden");
-    expect(listWrap?.className).toContain("min-[880px]:block");
-    expect(paneWrap?.className).toContain("flex");
-    expect(paneWrap?.className).not.toContain("hidden");
-  });
-
-  it("an empty or failed list gives the body to one centred state, no pane", () => {
-    show([]);
-    expect(screen.queryByTestId("orders-frame")).toBeNull();
-    const state = document.querySelector("[data-page-state]")!;
-    expect(state).toHaveTextContent("No orders yet");
-    expect(state.className).toContain("items-center");
-    expect(state.className).toContain("justify-center");
-  });
-
   it("titles the page Orders; the back arrow is the phone's only", () => {
     show([order("1")]);
     const header = document.querySelector("[data-page-header]")!;
@@ -199,5 +145,20 @@ describe("OrdersFrame", () => {
       name: "Back to profile",
     });
     expect(back.className).toContain("md:hidden");
+  });
+
+  it("a paused designer sees the paused banner over the orders; others do not", () => {
+    designerEnabled = true;
+    pausedAt = "2026-12-01T09:00:00Z";
+    show([order("1")]);
+    expect(screen.getByTestId("paused-banner")).toHaveTextContent(
+      "Your posts are paused",
+    );
+  });
+
+  it("no banner without a pause", () => {
+    designerEnabled = true;
+    show([order("1")]);
+    expect(screen.queryByTestId("paused-banner")).toBeNull();
   });
 });

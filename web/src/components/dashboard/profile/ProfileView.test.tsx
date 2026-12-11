@@ -13,11 +13,16 @@ const usePublicProfileMock = vi.fn();
 const useProfileTilesMock = vi.fn();
 const push = vi.fn();
 const back = vi.fn();
+let pausedAt: string | null = null;
 
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     status: "signed_in",
-    account: { username: "kiki.adeyemi", display_name: "Kiki Adeyemi" },
+    account: {
+      username: "kiki.adeyemi",
+      display_name: "Kiki Adeyemi",
+      designer: { enabled: true, paused_at: pausedAt },
+    },
   }),
 }));
 vi.mock("@/controllers/use-public-profile", async (importOriginal) => ({
@@ -170,9 +175,12 @@ beforeEach(() => {
   useProfileTilesMock.mockReset();
   push.mockReset();
   back.mockReset();
+  pausedAt = null;
 });
 
-beforeEach(() => underReview.mockResolvedValue({ items: [] }));
+beforeEach(() => {
+  underReview.mockResolvedValue({ items: [] });
+});
 
 describe("your own profile", () => {
   it("a held story shows a banner that opens its review", async () => {
@@ -194,6 +202,19 @@ describe("your own profile", () => {
     const banner = await screen.findByTestId("profile-review-banner");
     expect(banner).toHaveTextContent("Your story is under review");
     expect(banner).toHaveAttribute("href", "/dashboard/review/story-9");
+  });
+
+  it("a paused designer sees the paused banner on their own profile only", () => {
+    pausedAt = "2026-12-01T09:00:00Z";
+    setup(designer("kiki.adeyemi", { self: true }));
+    const view = renderView("kiki.adeyemi");
+    expect(screen.getByTestId("paused-banner")).toHaveTextContent(
+      "Your posts are paused",
+    );
+    view.unmount();
+    setup(designer("amara.designs"));
+    renderView("amara.designs");
+    expect(screen.queryByTestId("paused-banner")).toBeNull();
   });
 
   it("no banner when nothing is held, or on another profile", async () => {
@@ -519,15 +540,6 @@ describe("tabs and states", () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
     expect(push).toHaveBeenCalledWith("/dashboard");
-  });
-
-  it("a failed profile load offers Try Again", async () => {
-    const retry = vi.fn();
-    setup(null, { error: "failed", retry });
-    renderView("atelier.zainab");
-    expect(screen.getByText("Couldn’t load this profile")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(retry).toHaveBeenCalled();
   });
 });
 

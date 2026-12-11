@@ -9,8 +9,8 @@ import {
   CircleAlert,
   Eye,
   Play,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import type { AdStatus } from "@/models/entities/ads";
 import { STATUS_META, type AdStatusTone } from "./ads-format";
 
@@ -25,7 +25,7 @@ const TONE: Record<AdStatusTone, string> = {
 // Budget Used and Ended sit on the raised ground with no border.
 const TONE_RETIRED = "bg-raised text-text-2";
 
-const ICONS: Partial<Record<AdStatus, LucideIcon>> = {
+const ICONS: Partial<Record<AdStatus, IconComponent>> = {
   active: Play,
   scheduled: CalendarDays,
   in_review: Eye,

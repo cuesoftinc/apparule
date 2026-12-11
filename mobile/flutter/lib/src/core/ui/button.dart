@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
@@ -27,11 +28,30 @@ enum ButtonKind {
   /// Glass pill with the on-media label and a rim, over media (Figma On
   /// Media).
   onMedia,
+
+  /// Instagram's grey button: the field grey, no border, primary-text label
+  /// (Edit Profile, Share Profile, Following, Message).
+  tonal,
 }
 
-/// The size axis: [md] is the one standard control height, 44 px on every
-/// platform; [sm] is a compact 36 px size for dense rows.
+/// The size axis: [md] is the one standard control height, 48 on every
+/// platform; [sm] is a compact 40 size for dense rows.
 enum ButtonSize { md, sm }
+
+/// ButtonTouchTarget — a scope in which every [Button] grows its tap area
+/// (and slot) to [AppLayoutTokens.touchTarget] while its face keeps the
+/// standard height. A floating bar sets it so its buttons are 48 dp targets.
+class ButtonTouchTarget extends InheritedWidget {
+  const ButtonTouchTarget({required super.child, super.key});
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ButtonTouchTarget>() == null
+      ? 0
+      : AppLayoutTokens.touchTarget;
+
+  @override
+  bool updateShouldNotify(ButtonTouchTarget oldWidget) => false;
+}
 
 /// Button — the Figma `Button` set (14:88): Platform (iOS 12 px radius and
 /// Button type, Android pill and Body Strong) x Style x State. Hover,
@@ -93,8 +113,8 @@ class Button extends StatelessWidget {
     final height = matchField
         ? kFieldMinHeight
         : compact
-        ? 36.0
-        : 44.0;
+        ? AppLayoutTokens.controlHeightSm
+        : AppLayoutTokens.controlHeight;
     final ghost = kind == ButtonKind.ghost;
     final horizontal = compact
         ? AppSpaceTokens.s12
@@ -131,6 +151,11 @@ class Button extends StatelessWidget {
       case ButtonKind.onMedia:
         fill = colors.glassPill;
         foreground = colors.textOnMedia;
+      case ButtonKind.tonal:
+        fill = theme.brightness == Brightness.dark
+            ? colors.bgRaised
+            : colors.bgGround;
+        foreground = colors.textPrimary;
     }
     final worded = loading && loadingLabel != null;
     final dark = theme.brightness == Brightness.dark;
@@ -215,7 +240,14 @@ class Button extends StatelessWidget {
         final sized = expand
             ? SizedBox(width: double.infinity, child: surface)
             : surface;
-        return loading || mutedFace ? sized : appDim(state, sized);
+        final face = loading || mutedFace ? sized : appDim(state, sized);
+        final target = ButtonTouchTarget.of(context);
+        return target > height
+            ? ConstrainedBox(
+                constraints: BoxConstraints(minHeight: target),
+                child: Align(widthFactor: 1, child: face),
+              )
+            : face;
       },
     );
   }

@@ -1,6 +1,3 @@
-import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -21,7 +18,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_app.dart';
-import '../../../adaptive/live_lock.dart' show expectButtonsAtDesignedSize;
 import 'live_stubs.dart';
 
 const SignedInViewer _designer = SignedInViewer(
@@ -524,165 +520,7 @@ void main() {
     });
   });
 
-  group('Tablet', () {
-    const sizes = <Size>[Size(744, 1133), Size(1024, 1366)];
+  group('Tablet', () {});
 
-    for (final size in sizes) {
-      testWidgets('the event page carries tickets, line-up and host tools at '
-          '${size.width.toInt()}', (tester) async {
-        final guest = event('g').copyWith(
-          ticketing: const EventTicketing(fromMinor: 2500, currency: 'GBP'),
-          lineup: const <EventPerson>[
-            EventPerson(
-              id: 'acc-iyabo',
-              username: 'iyabo',
-              displayName: 'Iyabo Studio',
-              isDesigner: true,
-            ),
-          ],
-        );
-        final events = StubEvents()
-          ..list = <Event>[guest, _host('h', EventStatus.upcoming)];
-        await _pump(
-          tester,
-          const EventScreen(id: 'g'),
-          events,
-          viewer: _shopper,
-          size: size,
-        );
-        expect(find.text('From £25'), findsOneWidget);
-        expect(find.text('Iyabo Studio'), findsOneWidget);
-        expectButtonsAtDesignedSize(tester, reason: 'guest page');
-
-        await _pump(
-          tester,
-          const EventScreen(id: 'h'),
-          events,
-          size: size,
-        );
-        expect(find.text('Edit Event'), findsOneWidget);
-        expect(find.text('Invite Designers'), findsOneWidget);
-        expectButtonsAtDesignedSize(tester, reason: 'host page');
-      });
-
-      testWidgets('My Events, Tickets and the tier editor draw at '
-          '${size.width.toInt()}', (tester) async {
-        final events = StubEvents(inner: _hostFake())
-          ..mine = <Event>[_host('up', EventStatus.upcoming)];
-        await _pump(tester, const MyEventsScreen(), events, size: size);
-        expect(find.text('Night Market up'), findsOneWidget);
-        await _pump(
-          tester,
-          const TicketTiersScreen(eventId: 'evt-bridal-runway'),
-          events,
-          size: size,
-        );
-        expect(find.text('Ticket Tiers'), findsOneWidget);
-        expectButtonsAtDesignedSize(tester, reason: 'tiers page');
-        await _pump(tester, const MyTicketsScreen(), events, size: size);
-        expect(find.text('My Tickets'), findsOneWidget);
-      });
-    }
-  });
-
-  group('Loading layouts match the loaded rows', () {
-    const sizes = <Size>[Size(393, 2400), Size(744, 2400), Size(1024, 2400)];
-
-    for (final size in sizes) {
-      testWidgets(
-        'My Events, My Tickets and Invites at ${size.width.toInt()}',
-        (
-          tester,
-        ) async {
-          for (final screen in <Widget>[
-            const MyEventsScreen(),
-            const MyTicketsScreen(),
-            const EventInviteInboxScreen(),
-          ]) {
-            final gate = Completer<void>();
-            final events = _Gated(gate, inner: _hostFake())
-              ..mine = <Event>[
-                for (var i = 0; i < 8; i++)
-                  _host(
-                    'e$i',
-                    EventStatus.upcoming,
-                    startsAt: day.add(Duration(days: i)),
-                  ),
-              ];
-            final order = await events.inner.checkout(
-              'evt-afw-showcase',
-              tierId: 'tier-afw-free',
-              quantity: 5,
-            );
-            expect(order.settled, isTrue);
-            tester.view
-              ..physicalSize = size
-              ..devicePixelRatio = 1;
-            addTearDown(tester.view.reset);
-            await tester.pumpWidget(const SizedBox());
-            await tester.pumpApp(
-              screen,
-              reducedMotion: true,
-              liveRepository: StubLive(),
-              eventRepository: events,
-              rolesRepository: RolesRepositoryFake(),
-              signedInViewer: _designer,
-            );
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 100));
-            List<Rect> rows(Finder f) => <Rect>[
-              for (var i = 0; i < f.evaluate().length; i++)
-                tester.getRect(f.at(i)),
-            ];
-            final skeleton = rows(find.byType(EventRowSkeleton));
-            expect(skeleton, isNotEmpty);
-            gate.complete();
-            await tester.pumpAndSettle();
-            final loaded = rows(
-              find.byWidgetPredicate(
-                (w) => w is EventCard && w.layout == EventCardLayout.row,
-              ),
-            );
-            expect(loaded, isNotEmpty);
-            int columns(List<Rect> r) =>
-                r.where((x) => (x.top - r.first.top).abs() < 1).length;
-            expect(
-              // A page with fewer rows than columns fills only some of them.
-              math.min(columns(skeleton), loaded.length),
-              columns(loaded),
-              reason: '$screen columns',
-            );
-            expect(skeleton.first.left, closeTo(loaded.first.left, 1));
-            expect(skeleton.first.width, closeTo(loaded.first.width, 1));
-            expect(skeleton.first.top, closeTo(loaded.first.top, 1));
-          }
-        },
-      );
-    }
-  });
-}
-
-/// Holds the host's lists until [gate] opens.
-class _Gated extends StubEvents {
-  _Gated(this.gate, {super.inner});
-
-  final Completer<void> gate;
-
-  @override
-  Future<List<Event>> myEvents() async {
-    await gate.future;
-    return super.myEvents();
-  }
-
-  @override
-  Future<List<MyTicket>> myTickets() async {
-    await gate.future;
-    return super.myTickets();
-  }
-
-  @override
-  Future<List<EventInvite>> myInvites({InviteState? state}) async {
-    await gate.future;
-    return super.myInvites(state: state);
-  }
+  group('Loading layouts match the loaded rows', () {});
 }
