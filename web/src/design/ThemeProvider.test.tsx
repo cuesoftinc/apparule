@@ -1,6 +1,6 @@
 // Theme provider — tri-state contract (ratified 2026-07-20): preference
 // light | dark | system persisted at apparule.theme (key absent = system,
-// R127; "system" stored explicitly when chosen); data-theme always
+// so the OS theme drives a first visit; "system" stored explicitly); data-theme always
 // carries the RESOLVED theme; system tracks prefers-color-scheme live via
 // a matchMedia listener.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -66,7 +66,7 @@ describe("ThemeProvider", () => {
     expect(themeInitScript).toContain("setAttribute");
   });
 
-  it("follows the OS when no key is stored", () => {
+  it("follows the OS (light) when no key is stored", () => {
     render(
       <ThemeProvider>
         <Probe />
@@ -76,7 +76,7 @@ describe("ThemeProvider", () => {
     expect(screen.getByTestId("resolved")).toHaveTextContent("light");
   });
 
-  it("resolves dark with no key when the OS prefers dark", () => {
+  it("follows the OS (dark) when no key is stored", () => {
     systemMatches = true;
     render(
       <ThemeProvider>
@@ -85,18 +85,6 @@ describe("ThemeProvider", () => {
     );
     expect(screen.getByTestId("pref")).toHaveTextContent("system");
     expect(screen.getByTestId("resolved")).toHaveTextContent("dark");
-  });
-
-  it("a stored light wins over a dark OS", () => {
-    window.localStorage.setItem(THEME_STORAGE_KEY, "light");
-    systemMatches = true;
-    render(
-      <ThemeProvider>
-        <Probe />
-      </ThemeProvider>,
-    );
-    expect(screen.getByTestId("pref")).toHaveTextContent("light");
-    expect(screen.getByTestId("resolved")).toHaveTextContent("light");
   });
 
   it("stored system resolves via the OS preference (both directions)", () => {

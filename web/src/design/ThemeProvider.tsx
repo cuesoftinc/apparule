@@ -5,9 +5,9 @@
  * theme contract ratified 2026-07-20, shared across products):
  *
  * - `preference` is what the user chose; persisted at `apparule.theme`
- *   ("light"/"dark"/"system" all stored explicitly). KEY ABSENT = system
- *   (R127: the OS decides until the user chooses; the user's own setting
- *   always wins); "system" is still stored explicitly when chosen.
+ *   ("light"/"dark"/"system" all stored explicitly; KEY ABSENT = system,
+ *   so a first visit follows the OS theme (R127) and a manual choice
+ *   overrides it).
  * - `data-theme` on <html> always carries the RESOLVED theme ("light" or
  *   "dark"): explicit preferences resolve to themselves; system resolves
  *   via `prefers-color-scheme` and tracks it LIVE (matchMedia listener —
@@ -83,7 +83,7 @@ function readStoredPreference(): ThemePreference {
   } catch {
     // storage unavailable (private mode etc.) — fall through to the default
   }
-  // Key absent = follow the OS until the user chooses (R127).
+  // Key absent = follow the OS (R127); a stored choice overrides it.
   return "system";
 }
 

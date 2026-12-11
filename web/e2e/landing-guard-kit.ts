@@ -50,7 +50,7 @@ export const VIEWS: Record<number, View> = {
 
 /** The band of a viewport width (§1.1). */
 export function band(width: number) {
-  if (width < 744) return { cols: 4, gutter: 16, margin: 16 };
+  if (width < 744) return { cols: 4, gutter: 16, margin: 20 };
   if (width < 1180) return { cols: 8, gutter: 20, margin: 40 };
   return { cols: 12, gutter: 24, margin: 40 };
 }
@@ -61,7 +61,7 @@ export function band(width: number) {
  * sheet's rows sit on the band margin instead (`band().margin`, 40 from 744).
  */
 export function containerMargin(width: number): number {
-  return width < 744 ? 16 : 32;
+  return width < 744 ? 20 : 32;
 }
 
 export async function newView(

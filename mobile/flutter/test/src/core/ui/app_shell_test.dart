@@ -129,7 +129,7 @@ void main() {
     await _scroll(tester, AppTab.home, 300);
     expect(_topBarOpacity(tester, AppTab.home), 0);
     expect(_pillWidth(tester), lessThan(full));
-    await _scroll(tester, AppTab.home, -60);
+    await _scroll(tester, AppTab.home, -120);
     expect(_topBarOpacity(tester, AppTab.home), 1);
     expect(_pillWidth(tester), full);
   });

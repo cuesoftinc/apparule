@@ -21,12 +21,15 @@ export const SCENE_PHOTO_FLIP_CLASS = "min-[1024px]:order-2";
 export const SCENE_TEXT_CLASS =
   "flex min-w-0 flex-col gap-3 min-[744px]:gap-4 min-[1024px]:gap-5";
 export const SCENE_STAGE_CLASS =
-  "sticky top-[calc(var(--landing-nav-h)+1rem)] min-[744px]:top-[calc(var(--landing-nav-h)+1.5rem)] motion-reduce:static";
+  "sticky top-0 flex h-screen items-center pt-(--landing-nav-h) pb-3 supports-[height:100svh]:h-svh motion-reduce:static motion-reduce:h-auto motion-reduce:pt-0 motion-reduce:pb-0";
 export const SCENE_SCRUB_CLASS =
   "h-[140svh] min-[744px]:h-[200svh] motion-reduce:hidden";
 
 // One scene: a tall track whose scroll position plays a three.js scene in a
-// sticky canvas. Only the title and the caption of the moment show.
+// sticky canvas. The stage is pinned one screen tall (100svh, 100vh where svh
+// is not supported) with the glass nav floating over it and the card centred
+// in the room under the nav, as Apple pins its product stages; only the title
+// and the caption of the moment show.
 function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
   const track = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);

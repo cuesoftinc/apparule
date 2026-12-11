@@ -1,7 +1,7 @@
 // G5, lengths, one at a time (spec C85 §1.9, §1.10): at 1440, 834 and 393 in
 // the edition the server was built for, every pinned or sticky track is its
 // spec height (±1 px): the Fashion Weeks track is 30svh per show plus 60svh,
-// and each scroll scene is its stage (the card's own height) plus 140svh of
+// and each scroll scene is its stage (one screen tall, R127) plus 140svh of
 // scrub under 744 and 200svh from 744; and while the page is walked no more
 // than one video plays and no more than one WebGL context is live at any stop.
 // The largest paint is the hero film's poster (C94: the film alone, large,

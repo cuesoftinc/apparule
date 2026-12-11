@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -64,7 +65,7 @@ class Sheet extends StatelessWidget {
     this.glass = false,
     this.cardWidth,
     this.compactHead = false,
-    this.bodyPadding = const EdgeInsets.all(AppSpaceTokens.s16),
+    this.bodyPadding = const EdgeInsets.all(AppLayoutTokens.pageMargin),
     super.key,
   });
 
@@ -112,7 +113,7 @@ class Sheet extends StatelessWidget {
     bool glass = false,
     double? cardWidth,
     bool compactHead = false,
-    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(AppSpaceTokens.s16),
+    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(AppLayoutTokens.pageMargin),
   }) => showBuilt<T>(
     context,
     (context) => Sheet(
@@ -263,14 +264,17 @@ class Sheet extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s16,
-                    vertical: AppSpaceTokens.s12,
+                    horizontal: AppSpaceTokens.s12,
+                    vertical: AppSpaceTokens.s8,
                   ),
                   child: Row(
                     children: <Widget>[
                       // Leading spacer balances the close button so the
                       // title centres optically (web sibling geometry).
-                      const SizedBox(width: 36, height: 36),
+                      const SizedBox(
+                        width: AppLayoutTokens.touchTarget,
+                        height: AppLayoutTokens.touchTarget,
+                      ),
                       Expanded(
                         child: Text(
                           title,
@@ -287,10 +291,10 @@ class Sheet extends StatelessWidget {
                         button: true,
                         child: InkResponse(
                           onTap: onClose ?? () => Navigator.of(context).pop(),
-                          radius: 18,
+                          radius: 24,
                           child: SizedBox(
-                            width: 36,
-                            height: 36,
+                            width: AppLayoutTokens.touchTarget,
+                            height: AppLayoutTokens.touchTarget,
                             child: Icon(
                               AppIcons.close,
                               size: 24,
@@ -432,7 +436,7 @@ class _SheetCardState extends State<_SheetCard> {
               top: sheet.compactHead ? 0 : AppSpaceTokens.s12,
             ),
             child: SizedBox(
-              height: 38,
+              height: 52,
               child: Center(
                 child: Text(
                   sheet.title,
@@ -597,7 +601,7 @@ class _Popover extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
                 child: SizedBox(
-                  height: 38,
+                  height: 52,
                   child: Center(
                     child: Text(
                       title,
@@ -613,7 +617,7 @@ class _Popover extends StatelessWidget {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpaceTokens.s16),
+                  padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
                   child: child,
                 ),
               ),

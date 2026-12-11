@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
@@ -63,21 +64,21 @@ class StoryTray extends StatelessWidget {
         : items;
     // The caption line grows with the text scale; the tray grows with it.
     final captionLine =
-        (type.caption.fontSize ?? 12) * (type.caption.height ?? 1);
+        (type.micro12.fontSize ?? 12) * (type.micro12.height ?? 1);
     final extra =
         MediaQuery.textScalerOf(context).scale(captionLine) - captionLine;
     return SizedBox(
       height:
-          100 +
+          116 +
           (captionLine - AppSpaceTokens.s16) +
           (extra > 0 ? extra.ceilToDouble() : 0),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s4,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s2,
+          AppLayoutTokens.pageMargin,
+          AppSpaceTokens.s8,
+          AppLayoutTokens.pageMargin,
+          AppSpaceTokens.s12,
         ),
         itemCount: loading ? 5 : shown.length + (_showHint ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s12),
@@ -105,17 +106,17 @@ class StoryTray extends StatelessWidget {
                   addBadge: item.addBadge,
                   onPressed: () => onOpen(item),
                 ),
-                const SizedBox(height: AppSpaceTokens.s6),
+                const SizedBox(height: AppSpaceTokens.s8),
                 Text(
                   item.label ?? item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   strutStyle: StrutStyle.fromTextStyle(
-                    type.caption,
+                    type.micro12,
                     forceStrutHeight: true,
                   ),
-                  style: type.caption.copyWith(
+                  style: type.micro12.copyWith(
                     color: seen ? colors.textSecondary : colors.textPrimary,
                   ),
                 ),
@@ -141,7 +142,7 @@ class _TrayItemSkeleton extends StatelessWidget {
             dimension: 72,
             child: ClipOval(child: Skeleton(kind: SkeletonKind.media)),
           ),
-          SizedBox(height: AppSpaceTokens.s6),
+          SizedBox(height: AppSpaceTokens.s8),
           SizedBox(width: 48, child: Skeleton()),
         ],
       ),

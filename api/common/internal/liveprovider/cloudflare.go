@@ -28,6 +28,8 @@ type Cloudflare struct {
 	PlaybackBase string
 	// Wait bounds a clip or download made ready by Cloudflare; Pause is the gap between asks.
 	Wait, Pause time.Duration
+	// SignedPlayback makes new live inputs require a signed token to play; common signs one per viewer.
+	SignedPlayback bool
 }
 
 func NewCloudflare(account, token, customerCode string) *Cloudflare {
@@ -115,7 +117,7 @@ func (c *Cloudflare) Open(ctx context.Context, spec ChannelSpec) (Channel, error
 	var in cfLiveInput
 	err := c.do(ctx, http.MethodPost, "/live_inputs", map[string]any{
 		"meta":             map[string]string{"name": spec.StreamID},
-		"recording":        map[string]any{"mode": "automatic", "requireSignedURLs": false},
+		"recording":        map[string]any{"mode": "automatic", "requireSignedURLs": c.SignedPlayback},
 		"preferLowLatency": true,
 		"timeoutSeconds":   spec.IdleEndSeconds,
 	}, &in)
@@ -156,15 +158,27 @@ type cfVideo struct {
 	} `json:"status"`
 }
 
-func (c *Cloudflare) latestVideo(ctx context.Context, channel string) (*cfVideo, error) {
+// newestVideo is the input's newest recording in any state, including live-inprogress.
+func (c *Cloudflare) newestVideo(ctx context.Context, channel string) (*cfVideo, error) {
 	var list []cfVideo
 	if err := c.do(ctx, http.MethodGet, "/live_inputs/"+channel+"/videos", nil, &list); err != nil {
 		return nil, err
 	}
-	if len(list) == 0 || list[0].Status.State != "ready" {
+	if len(list) == 0 {
 		return nil, ErrNotReady
 	}
 	return &list[0], nil
+}
+
+func (c *Cloudflare) latestVideo(ctx context.Context, channel string) (*cfVideo, error) {
+	v, err := c.newestVideo(ctx, channel)
+	if err != nil {
+		return nil, err
+	}
+	if v.Status.State != "ready" {
+		return nil, ErrNotReady
+	}
+	return v, nil
 }
 
 func (c *Cloudflare) Recording(ctx context.Context, channel string) (Video, error) {
@@ -172,13 +186,14 @@ func (c *Cloudflare) Recording(ctx context.Context, channel string) (Video, erro
 	if err != nil {
 		return Video{}, err
 	}
-	data, err := c.download(ctx, v.UID)
-	return Video{MP4: data, DurationS: int(v.Duration)}, err
+	body, err := c.download(ctx, v.UID)
+	return Video{Body: body, DurationS: int(v.Duration)}, err
 }
 
 func (c *Cloudflare) Clip(ctx context.Context, channel string, startS, endS int) (Video, error) {
+	// A show in progress is cut from its live recording, whose uid is the input's newest video.
 	source := channel
-	if v, err := c.latestVideo(ctx, channel); err == nil {
+	if v, err := c.newestVideo(ctx, channel); err == nil {
 		source = v.UID
 	}
 	var clip cfVideo
@@ -186,12 +201,13 @@ func (c *Cloudflare) Clip(ctx context.Context, channel string, startS, endS int)
 		"clippedFromVideoUID": source, "startTimeSeconds": startS, "endTimeSeconds": endS}, &clip); err != nil {
 		return Video{}, err
 	}
-	data, err := c.download(ctx, clip.UID)
-	return Video{MP4: data, DurationS: endS - startS}, err
+	body, err := c.download(ctx, clip.UID)
+	return Video{Body: body, DurationS: endS - startS}, err
 }
 
-// download turns on the MP4 download of a video, waits for it, and reads it.
-func (c *Cloudflare) download(ctx context.Context, uid string) ([]byte, error) {
+// download turns on the MP4 download of a video, waits for it, and returns the
+// body to stream: the caller closes it. The file is never read into memory.
+func (c *Cloudflare) download(ctx context.Context, uid string) (io.ReadCloser, error) {
 	var d struct {
 		Default struct {
 			Status string `json:"status"`
@@ -219,15 +235,16 @@ func (c *Cloudflare) download(ctx context.Context, uid string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, err := c.Client.Do(req)
+	// The API client's 20 s timeout would cut a long file off, so the body is fetched on a client without one.
+	res, err := (&http.Client{Transport: c.Client.Transport}).Do(req)
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
+		res.Body.Close()
 		return nil, fmt.Errorf("cloudflare download: %s", res.Status)
 	}
-	return io.ReadAll(io.LimitReader(res.Body, 2<<30))
+	return res.Body, nil
 }
 
 // WebhookEvent is the part of a Cloudflare Stream live webhook the gateway reads.

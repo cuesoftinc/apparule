@@ -1,11 +1,12 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppChip — the Figma `Chip` set (48:1115): a 32 px selectable pill.
+/// AppChip — the Figma `Chip` set (48:1115): a 36 px selectable pill.
 /// iOS Selected is a solid accent fill; Android Selected is the accent tint
 /// with a leading check.
 class AppChip extends StatelessWidget {
@@ -64,7 +65,7 @@ class AppChip extends StatelessWidget {
           clipBehavior: Clip.none,
           children: <Widget>[
             Container(
-              height: 32,
+              height: AppLayoutTokens.controlHeightSm - AppSpaceTokens.s4,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpaceTokens.s12,
               ),
