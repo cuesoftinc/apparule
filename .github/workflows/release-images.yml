@@ -1,6 +1,8 @@
 # Release images: on a published release of a tag vX.Y.Z on a commit of main, tags the images staging ran (release.yml) with X.Y.Z on Docker Hub.
 # It builds nothing and deploys nothing: each version tag points at the digest the staging run read back from Cloud Run
 # (the web image at the tested commit's sha tag), so a version names exactly the images that were tested and promoted.
+# Docker Hub is the self-hosted images' home and is rate limited, so this job is best effort and never fails the workflow; production
+# deploys from Artifact Registry (release-production.yml) and reads nothing from here.
 # The Helm chart's version and appVersion in deploy/helm/Chart.yaml are bumped in the release commit with the CHANGELOG section
 # (deploy/helm/check.sh fails a chart older than the newest CHANGELOG release).
 name: release-images
@@ -20,6 +22,7 @@ jobs:
   tag:
     name: images · tag with the version
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Runs .github/scripts/copy-to-artifact-registry.sh and deploy-with-retry.sh against stub docker, gcloud and sleep.
+# Runs .github/scripts/copy-to-artifact-registry.sh, copy-to-docker-hub.sh and deploy-with-retry.sh against stub docker, gcloud and sleep.
 # Exit 3 when a case fails, 1 when the harness itself cannot run.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 copy="$root/.github/scripts/copy-to-artifact-registry.sh"
+hub="$root/.github/scripts/copy-to-docker-hub.sh"
 retry="$root/.github/scripts/deploy-with-retry.sh"
 exists="$root/.github/scripts/deploy-if-exists.sh"
-[ -x "$copy" ] && [ -x "$retry" ] && [ -x "$exists" ] || { echo "missing deploy scripts" >&2; exit 1; }
+[ -x "$copy" ] && [ -x "$hub" ] && [ -x "$retry" ] && [ -x "$exists" ] || { echo "missing deploy scripts" >&2; exit 1; }
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
@@ -86,7 +87,7 @@ expect() {
   fi
 }
 fresh() { STATE=$(mktemp -d "$work/case.XXXX"); export STATE; : >"$STATE/registry"; }
-run_copy() { env PATH="$work/bin:$PATH" OTHER="$OTHER" FAKE_CHILD="$CHILD" GITHUB_STEP_SUMMARY= "$@" >"$STATE/out" 2>&1; }
+run_copy() { env PATH="$work/bin:$PATH" OTHER="$OTHER" FAKE_CHILD="$CHILD" GITHUB_STEP_SUMMARY= SOURCE_PREFIX=us-central1-docker.pkg.dev/stage/cuesoft "$@" >"$STATE/out" 2>&1; }
 run_retry() { env PATH="$work/bin:$PATH" "$retry" fakecmd run services update >"$STATE/out" 2>&1; }
 
 fresh; run_copy "$copy" sha-b441072 "$AR/apparule-api-common@$D1" "$AR/apparule-api-uploads@$D2"; s=$?
@@ -115,6 +116,30 @@ expect "copy: a reference without a digest fails" 1 $s 0 "$(count docker.calls)"
 
 fresh; run_copy "$copy" sha-b441072; s=$?
 expect "copy: no images fails" 1 $s 0 "$(count docker.calls)" "no images to copy"
+
+fresh; run_copy env SOURCE_PREFIX= "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
+expect "copy: no source registry fails before any call" 1 $s 0 "$(count docker.calls)" "SOURCE_PREFIX names no registry"
+
+fresh
+printf '%s\n' "$AR/apparule-api-common@$D1 $D1" "$AR/apparule-api-common@$CHILD $CHILD" >>"$STATE/registry"
+run_copy env SOURCE_PREFIX= VERIFY_ONLY=1 "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
+expect "verify only: an image already in the registry is proven and nothing is pushed" 0 $s 0 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "verified 1 of 1 images"
+
+fresh; run_copy env SOURCE_PREFIX= VERIFY_ONLY=1 "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
+expect "verify only: an image the registry does not serve fails and nothing is pushed" 1 $s 0 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "not the built digest"
+
+run_hub() { env PATH="$work/bin:$PATH" REGISTRY="$AR" HUB_RETRY_DELAY=0 GITHUB_STEP_SUMMARY= "$@" >"$STATE/out" 2>&1; }
+fresh; run_hub "$hub" b441072aaaaa "apparule-api-common@$D1" "apparule-web@$D2"; s=$?
+expect "hub: both images are copied from Artifact Registry with their sha and latest tags" 0 $s 2 "$(grep -c '^buildx imagetools create --tag docker.io/cuesoft/.*:b441072aaaaa --tag docker.io/cuesoft/.*:latest '"$AR"'/' "$STATE/docker.calls")" "copied 2 of 2 images to Docker Hub, 0 failed"
+
+fresh; echo 2 >"$STATE/create.failures"; run_hub "$hub" b441072aaaaa "apparule-api-common@$D1"; s=$?
+expect "hub: a rate limited copy is retried until it lands" 0 $s 3 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "copied 1 of 1 images to Docker Hub, 0 failed"
+
+fresh; echo 99 >"$STATE/create.failures"; run_hub env HUB_ATTEMPTS=2 "$hub" b441072aaaaa "apparule-api-common@$D1"; s=$?
+expect "hub: a copy that never lands is reported and exits non-zero for the job to tolerate" 1 $s 2 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "1 failed"
+
+fresh; run_hub env -u REGISTRY "$hub" b441072aaaaa "apparule-api-common@$D1"; s=$?
+expect "hub: no source registry fails before any call" 1 $s 0 "$(count docker.calls)" "REGISTRY names the Artifact Registry"
 
 fresh; printf '0|Done.\n' >"$STATE/script"; run_retry; s=$?
 expect "retry: a clean deploy runs once" 0 $s 1 "$(count cmd.calls)" "Done."

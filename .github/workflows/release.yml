@@ -7,8 +7,11 @@
 # until then they are built and skipped.
 # Only services whose inputs changed since the last successful release run are rebuilt;
 # the rest are retagged to the new sha from that run, so every service has an image at it.
-# The web image (cuesoft/apparule-web, built with no TEST_MODE) is built and pushed here for the self-hosted Helm chart and docker compose;
+# The web image (apparule-web, built with no TEST_MODE) is built and pushed here for the self-hosted Helm chart and docker compose;
 # nothing deploys it to Cloud Run: the hosted web app rides Firebase App Hosting rollouts from main.
+# Every image is built and pushed to the project's Artifact Registry repository (cuesoft), and Cloud Run deploys from there by digest.
+# Docker Hub (cuesoft/apparule-*, for the self-hosted images) is a separate best-effort copy that never fails or blocks a release:
+# the Docker Hub login is shared across the org and rate limited (429).
 #
 # The Cloud Run resources (services, jobs, env, secrets, IAM) are created by
 # the infrastructure-as-code stack (docs/deploy-runbook.md). This workflow only builds
@@ -38,15 +41,15 @@ concurrency:
 env:
   SERVICES: |
     [
-      {"service":"common","image":"cuesoft/apparule-api-common","context":"api/common","file":"api/common/Dockerfile","paths":["api/common"]},
-      {"service":"moderation","image":"cuesoft/apparule-api-moderation","context":".","file":"api/moderation/Dockerfile","paths":["api/moderation","api/common/contract"]},
-      {"service":"uploads","image":"cuesoft/apparule-api-uploads","context":".","file":"api/uploads/Dockerfile","paths":["api/uploads","api/common/contract"]},
-      {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"],"build_args":"WITH_ANNY=true"},
-      {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]},
-      {"service":"media","image":"cuesoft/apparule-api-media","context":".","file":"api/media/Dockerfile","paths":["api/media","api/common/contract"]},
-      {"service":"realtime","image":"cuesoft/apparule-api-realtime","context":".","file":"api/realtime/Dockerfile","paths":["api/realtime"]},
-      {"service":"tryon","image":"cuesoft/apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/common/contract"]},
-      {"service":"web","image":"cuesoft/apparule-web","context":".","file":"web/Dockerfile","paths":["web","docs/api/openapi.yaml"]}
+      {"service":"common","image":"apparule-api-common","context":"api/common","file":"api/common/Dockerfile","paths":["api/common"]},
+      {"service":"moderation","image":"apparule-api-moderation","context":".","file":"api/moderation/Dockerfile","paths":["api/moderation","api/common/contract"]},
+      {"service":"uploads","image":"apparule-api-uploads","context":".","file":"api/uploads/Dockerfile","paths":["api/uploads","api/common/contract"]},
+      {"service":"segmentation","image":"apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"],"build_args":"WITH_ANNY=true"},
+      {"service":"commerce","image":"apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]},
+      {"service":"media","image":"apparule-api-media","context":".","file":"api/media/Dockerfile","paths":["api/media","api/common/contract"]},
+      {"service":"realtime","image":"apparule-api-realtime","context":".","file":"api/realtime/Dockerfile","paths":["api/realtime"]},
+      {"service":"tryon","image":"apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/common/contract"]},
+      {"service":"web","image":"apparule-web","context":".","file":"web/Dockerfile","paths":["web","docs/api/openapi.yaml"]}
     ]
 
 jobs:
@@ -55,9 +58,13 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: Sandbox
     permissions:
       contents: read
       actions: read
+      id-token: write # Workload Identity Federation: no JSON keys
+    env:
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
       build: ${{ steps.plan.outputs.build }}
@@ -69,14 +76,24 @@ jobs:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log in to Docker Hub
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          token_format: access_token
+
+      - name: Log in to Artifact Registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ${{ vars.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
 
       # A service is retagged, not rebuilt, only when its inputs match the last successful release run and that
-      # run's image exists; any doubt builds it.
+      # run's image exists in Artifact Registry; any doubt builds it.
       - name: Plan builds and retags
         id: plan
         env:
@@ -103,7 +120,7 @@ jobs:
             name=$(jq -r .service <<<"$svc")
             image=$(jq -r .image <<<"$svc")
             mapfile -t paths < <(jq -r '.paths[]' <<<"$svc")
-            if unchanged "${paths[@]}" && docker buildx imagetools inspect "$image:${base::12}" >/dev/null 2>&1; then
+            if unchanged "${paths[@]}" && docker buildx imagetools inspect "$REGISTRY/$image:${base::12}" >/dev/null 2>&1; then
               echo "$name: unchanged since ${base::12}; retagging"
               retag=$(jq -c --argjson s "$svc" --arg from "${base::12}" '. + [$s + {from: $from}]' <<<"$retag")
             else
@@ -119,6 +136,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
+    environment: Sandbox
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation: no JSON keys
+    env:
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -131,21 +154,44 @@ jobs:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log in to Docker Hub
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          token_format: access_token
+
+      - name: Log in to Artifact Registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ${{ vars.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      # The registry's tags are immutable: a re-run of the same commit keeps the image an earlier attempt pushed.
+      - name: Look for an image already built at this commit
+        id: built
+        env:
+          IMAGE: ${{ matrix.image }}
+          SHA12: ${{ needs.changes.outputs.sha }}
+        run: |
+          if docker buildx imagetools inspect "$REGISTRY/$IMAGE:$SHA12" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "$IMAGE:$SHA12 is already in Artifact Registry; not rebuilding"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build + push ${{ matrix.service }}
+        if: steps.built.outputs.found != 'true'
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           push: true
-          tags: |
-            ${{ matrix.image }}:${{ needs.changes.outputs.sha }}
-            ${{ matrix.image }}:latest
+          tags: ${{ env.REGISTRY }}/${{ matrix.image }}:${{ needs.changes.outputs.sha }}
           build-args: ${{ matrix.build_args }}
           secrets: |
             gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
@@ -158,6 +204,12 @@ jobs:
     needs: [changes, build]
     if: ${{ !cancelled() && needs.changes.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.build.result) }}
     runs-on: ubuntu-latest
+    environment: Sandbox
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation: no JSON keys
+    env:
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft
     outputs:
       common: ${{ steps.digests.outputs.common }}
       moderation: ${{ steps.digests.outputs.moderation }}
@@ -172,11 +224,21 @@ jobs:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log in to Docker Hub
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          token_format: access_token
+
+      - name: Log in to Artifact Registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ${{ vars.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
 
       # Every service ends with an image at the new sha tag: built above or retagged from the last release.
       - name: Retag unchanged services
@@ -188,9 +250,10 @@ jobs:
           while read -r svc; do
             image=$(jq -r .image <<<"$svc")
             from=$(jq -r .from <<<"$svc")
-            digest=$(docker buildx imagetools inspect "$image:$from" --format '{{json .Manifest}}' | jq -r .digest)
+            digest=$(docker buildx imagetools inspect "$REGISTRY/$image:$from" --format '{{json .Manifest}}' | jq -r .digest)
             [ -n "$digest" ] && [ "$digest" != null ] || { echo "::error::no digest for $image:$from"; exit 1; }
-            docker buildx imagetools create --tag "$image:$SHA12" --tag "$image:latest" "$image@$digest"
+            held=$(docker buildx imagetools inspect "$REGISTRY/$image:$SHA12" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty' || true)
+            [ "$held" = "$digest" ] || docker buildx imagetools create --tag "$REGISTRY/$image:$SHA12" "$REGISTRY/$image@$digest"
           done < <(jq -c '.[]' <<<"$RETAG")
 
       - name: Resolve digests
@@ -202,10 +265,69 @@ jobs:
           while read -r svc; do
             name=$(jq -r .service <<<"$svc")
             image=$(jq -r .image <<<"$svc")
-            digest=$(docker buildx imagetools inspect "$image:$SHA12" --format '{{json .Manifest}}' | jq -r .digest)
-            [ -n "$digest" ] && [ "$digest" != null ] || { echo "::error::no digest for $image:$SHA12"; exit 1; }
+            digest=$(docker buildx imagetools inspect "$REGISTRY/$image:$SHA12" --format '{{json .Manifest}}' | jq -r .digest)
+            [ -n "$digest" ] && [ "$digest" != null ] || { echo "::error::no digest for $REGISTRY/$image:$SHA12"; exit 1; }
             echo "$name=$digest" >> "$GITHUB_OUTPUT"
           done < <(jq -c '.[]' <<<"$SERVICES")
+
+  # Best effort: the Docker Hub login is shared by every repository of the org and answers 429 under load, so this copy never fails or blocks a release.
+  dockerhub:
+    name: images · copy to Docker Hub (best effort)
+    needs: [changes, images]
+    if: ${{ !cancelled() && needs.images.result == 'success' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: Sandbox
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation: no JSON keys
+    env:
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          token_format: access_token
+
+      - name: Log in to Artifact Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Copy the images to Docker Hub
+        env:
+          SHA12: ${{ needs.changes.outputs.sha }}
+          COMMON_DIGEST: ${{ needs.images.outputs.common }}
+          MODERATION_DIGEST: ${{ needs.images.outputs.moderation }}
+          UPLOADS_DIGEST: ${{ needs.images.outputs.uploads }}
+          SEGMENTATION_DIGEST: ${{ needs.images.outputs.segmentation }}
+          COMMERCE_DIGEST: ${{ needs.images.outputs.commerce }}
+          MEDIA_DIGEST: ${{ needs.images.outputs.media }}
+          REALTIME_DIGEST: ${{ needs.images.outputs.realtime }}
+          TRYON_DIGEST: ${{ needs.images.outputs.tryon }}
+          WEB_DIGEST: ${{ needs.images.outputs.web }}
+        run: .github/scripts/copy-to-docker-hub.sh "$SHA12" "apparule-api-common@$COMMON_DIGEST" "apparule-api-moderation@$MODERATION_DIGEST" "apparule-api-uploads@$UPLOADS_DIGEST" "apparule-api-segmentation@$SEGMENTATION_DIGEST" "apparule-api-commerce@$COMMERCE_DIGEST" "apparule-api-media@$MEDIA_DIGEST" "apparule-api-realtime@$REALTIME_DIGEST" "apparule-api-tryon@$TRYON_DIGEST" "apparule-web@$WEB_DIGEST"
 
   deploy:
     name: deploy · Cloud Run (Sandbox)
@@ -217,7 +339,7 @@ jobs:
       id-token: write # Workload Identity Federation: no JSON keys
     env:
       REGION: ${{ vars.GCP_REGION }}
-      # The project's Artifact Registry repository (cuesoft-iac gcp.artifactRegistry), copied into from Docker Hub below.
+      # The project's Artifact Registry repository (cuesoft-iac gcp.artifactRegistry), pushed to by the build jobs above.
       COMMON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
       MODERATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-moderation@${{ needs.images.outputs.moderation }}
       UPLOADS: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-uploads@${{ needs.images.outputs.uploads }}
@@ -261,15 +383,10 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.auth.outputs.access_token }}
 
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      # Cloud Run pulls Docker Hub through mirror.gcr.io, which lags fresh digests: deploy only from the project's registry.
-      # Each tag names its commit and digest, so the registry's immutable tags are never re-pointed.
-      - name: Copy the images to Artifact Registry
+      # Deploy only from the project's registry: prove the exact digest and its linux/amd64 image are served there before any service changes.
+      - name: Verify the images in Artifact Registry
+        env:
+          VERIFY_ONLY: "1"
         run: .github/scripts/copy-to-artifact-registry.sh "sha-${GITHUB_SHA::7}" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE" "$MEDIA" "$REALTIME" "$TRYON"
 
       # The rollback target: what every Apparule service runs now, read before the first deploy statement. A service not created yet, or still on
