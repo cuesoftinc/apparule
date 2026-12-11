@@ -22,6 +22,7 @@ import { useFxRates } from "./use-fx-rates";
 
 const RECENT_KEY = "apparule.explore.recent";
 const RECENT_MAX = 5;
+const SEARCH_PAUSE_MS = 350;
 
 export type RecentKind = "search" | "designer" | "place";
 export interface RecentSearch {
@@ -171,6 +172,18 @@ export function useExplore() {
     },
     [remember],
   );
+
+  // Typing searches after a short pause; Enter and a recent term submit at once.
+  useEffect(() => {
+    const q = query.trim();
+    if (q === (submitted ?? "")) return;
+    const id = setTimeout(() => {
+      setSubmitted(q.length > 0 ? q : null);
+      setDesigners([]);
+      setDesignersLoading(q.length > 0);
+    }, SEARCH_PAUSE_MS);
+    return () => clearTimeout(id);
+  }, [query, submitted]);
 
   /** A designer row opened from the results joins the recent list as a person. */
   const rememberDesigner = useCallback(

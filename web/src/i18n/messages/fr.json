@@ -5129,5 +5129,6 @@
   "bodyViewerLoadTitle": "Impossible de charger votre corps en 3D",
   "bodyViewerBuildHint": "Cela peut prendre une minute.",
   "bodyViewerShowTitle": "Impossible d’afficher votre corps en 3D",
-  "bodyViewerStuckBody": "Le corps en 3D met trop de temps à se charger. Réessayez."
+  "bodyViewerStuckBody": "Le corps en 3D met trop de temps à se charger. Réessayez.",
+  "webText1694": "Toutes les tenues"
 }

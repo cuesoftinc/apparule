@@ -6,7 +6,7 @@
 // chips from the designers in the results, Sort By chips; Reset and Show
 // Results at the foot. Edits stay a draft until Show Results.
 import { Pressable } from "@/components/ui/Pressable";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { User } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -41,6 +41,41 @@ function currencyName(code: string): string {
   }
 }
 const BANDS: PriceBand[] = ["budget", "mid", "premium"];
+
+/** Wraps a row of chips into equal lines, so the last line is never a lone chip. */
+function BalancedRow({
+  className,
+  children,
+  ...rest
+}: React.HTMLAttributes<HTMLDivElement>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    const parent = row?.parentElement;
+    if (!row || !parent) return;
+    const fit = () => {
+      row.style.maxWidth = "";
+      const kids = [...row.children] as HTMLElement[];
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const widths = kids.map((k) => k.offsetWidth);
+      const total = widths.reduce((a, b) => a + b, 0) + gap * (kids.length - 1);
+      const room = row.clientWidth;
+      if (total <= room) return;
+      const lines = Math.ceil(total / room);
+      const widest = Math.max(...widths);
+      row.style.maxWidth = `${Math.min(room, total / lines + widest + gap)}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [children]);
+  return (
+    <div ref={ref} className={className} {...rest}>
+      {children}
+    </div>
+  );
+}
 const SORTS = Object.keys(SORT_LABELS) as ExploreSort[];
 
 function Section({
@@ -95,6 +130,7 @@ export function DiscoverFiltersDialog({
       onOpenChange={onOpenChange}
       title={t("Filters")}
       centered
+      fullOnPhone
       size="filters"
     >
       {open ? (
@@ -181,7 +217,7 @@ function FiltersBody({
 
       {currencies.length > 0 ? (
         <Section title={t("Price")}>
-          <div
+          <BalancedRow
             role="group"
             aria-label={t("Currency")}
             className="flex flex-wrap gap-x-2 gap-y-5"
@@ -202,7 +238,7 @@ function FiltersBody({
                 <span aria-hidden>{currencySymbol(code)}</span>
               </Pressable>
             ))}
-          </div>
+          </BalancedRow>
           {draft.currency ? (
             <div className="flex flex-wrap gap-x-2 gap-y-5">
               {BANDS.map((band) => {
