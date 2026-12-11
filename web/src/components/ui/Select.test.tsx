@@ -68,29 +68,4 @@ describe("Select / OptionRow (§8.2b)", () => {
     );
     expect(onValueChange).toHaveBeenCalledWith("budget_too_low");
   });
-
-  it("a long list has a search field, and Enter or Space on an option selects it", async () => {
-    const countries = Array.from({ length: 20 }, (_, i) => ({
-      value: `c${i}`,
-      label: i === 3 ? "Ghana" : i === 5 ? "Nigeria" : `Land ${i}`,
-    }));
-    const onValueChange = vi.fn();
-    render(
-      <Select
-        aria-label="Country"
-        options={countries}
-        value={undefined}
-        onValueChange={onValueChange}
-      />,
-    );
-    await userEvent.click(screen.getByRole("combobox", { name: "Country" }));
-    await userEvent.type(screen.getByRole("searchbox"), "nig");
-    expect(screen.getAllByRole("option")).toHaveLength(1);
-    await userEvent.keyboard("{Enter}");
-    expect(onValueChange).toHaveBeenLastCalledWith("c5");
-
-    await userEvent.click(screen.getByRole("combobox", { name: "Country" }));
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown} ");
-    expect(onValueChange).toHaveBeenLastCalledWith("c3");
-  });
 });

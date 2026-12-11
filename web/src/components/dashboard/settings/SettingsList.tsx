@@ -94,17 +94,30 @@ export function SettingsList({
   const parentConsent = auth.account?.parent_consent ?? null;
   const pressBuyers = useCapability("press_buyers");
   const t = useT();
-  const row = (item: SettingsNavItem) => (
-    <SettingsRow
-      key={item.pane}
-      icon={item.icon}
-      title={t(item.title)}
-      subtitle={item.subtitle ? t(item.subtitle) : undefined}
-      href={item.href}
-      selected={active === item.pane}
-      testId={`settings-row-${item.pane}`}
-    />
-  );
+  // A designer sees Designer Profile where a shopper sees Become a Designer.
+  const row = (listed: SettingsNavItem) => {
+    const item =
+      listed.pane === "designer" &&
+      auth.account?.designer.enabled &&
+      payoutsAvailable(auth.account)
+        ? {
+            ...listed,
+            title: N_("Designer Profile"),
+            subtitle: N_("Your brand details and payouts"),
+          }
+        : listed;
+    return (
+      <SettingsRow
+        key={item.pane}
+        icon={item.icon}
+        title={t(item.title)}
+        subtitle={item.subtitle ? t(item.subtitle) : undefined}
+        href={item.href}
+        selected={active === item.pane}
+        testId={`settings-row-${item.pane}`}
+      />
+    );
+  };
   const designerItems = DESIGNER_SECTION.items.filter(
     (item) => pressBuyers || !PRESS_BUYER_PANES.includes(item.pane),
   );
@@ -180,22 +193,19 @@ export function SettingsList({
           external
         />
         <GroupTitle>{t(DESIGNER_SECTION.title)}</GroupTitle>
-        {designerItems
-          .filter(
-            (item) => item.pane !== "payout" || payoutsAvailable(auth.account),
-          )
-          .map((item) =>
-            // A designer sees Designer Profile where a shopper sees Become a Designer.
-            item.pane === "designer" && auth.account?.designer.enabled
-              ? row({
-                  ...item,
-                  title: N_("Designer Profile"),
-                  subtitle: payoutsAvailable(auth.account)
-                    ? N_("Your brand details and payouts")
-                    : N_("Payouts aren't available on this account"),
-                })
-              : row(item),
-          )}
+        {payoutsAvailable(auth.account)
+          ? designerItems.map(row)
+          : designerItems
+              .filter((item) => item.pane !== "payout")
+              .map((item) =>
+                item.pane === "designer" && auth.account?.designer.enabled
+                  ? row({
+                      ...item,
+                      title: N_("Designer Profile"),
+                      subtitle: N_("Payouts aren't available on this account"),
+                    })
+                  : row(item),
+              )}
         {/* From 880 the list scrolls inside a viewport-tall column, so on a
             short window Log Out rests at the column's foot, whole and in
             view, while the rows above it scroll. */}

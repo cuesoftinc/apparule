@@ -128,6 +128,7 @@ export function LocationPane() {
           <Field label={t("Country")}>
             {() => (
               <Select
+                searchable
                 aria-label={t("Country")}
                 options={[
                   { value: NO_COUNTRY, label: N_("Not set") },
