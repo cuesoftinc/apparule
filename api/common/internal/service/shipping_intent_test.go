@@ -225,7 +225,16 @@ func TestTheLookupInTheSameCallCoversTheDraftThatCallUsed(t *testing.T) {
 	if got, _ := e.s.Order(ctx, r.designer, id); got.Status != "shipped" || got.Tracking == nil {
 		t.Fatalf("order %s", got.Status)
 	}
-	// With the label saved on the shipment, the intent keeps only that it was bought.
+}
+
+func TestTheIntentKeepsNoCopyOfTheLabelOnceTheShipmentHoldsIt(t *testing.T) {
+	e, r := labelRig(t, "shipd4")
+	ctx := context.Background()
+	id := r.order.ID
+	r.fake.DraftRef = "draft_9" // the purchase is made from a draft the intent keeps
+	if _, err := e.s.SetStatus(ctx, r.designer, id, "shipped", nil, nil); err != nil {
+		t.Fatal(err)
+	}
 	var label *string
 	var tried []string
 	var state string
