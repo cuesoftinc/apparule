@@ -121,9 +121,6 @@ import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 import { XCircleIcon } from "@phosphor-icons/react/dist/ssr/XCircle";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOut";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr/DownloadSimple";
-import { ImagesIcon } from "@phosphor-icons/react/dist/ssr/Images";
-import { MagnifyingGlassMinusIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlassMinus";
-import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlassPlus";
 import { defineIcon } from "./Icon";
 
 export const AlertTriangle = defineIcon(WarningIcon, "AlertTriangle");
@@ -252,6 +249,3 @@ export const X = defineIcon(XIcon, "X");
 export const Zap = defineIcon(LightningIcon, "Zap");
 export const ExternalLink = defineIcon(ArrowSquareOutIcon, "ExternalLink");
 export const Download = defineIcon(DownloadSimpleIcon, "Download");
-export const Images = defineIcon(ImagesIcon, "Images");
-export const ZoomIn = defineIcon(MagnifyingGlassPlusIcon, "ZoomIn");
-export const ZoomOut = defineIcon(MagnifyingGlassMinusIcon, "ZoomOut");
