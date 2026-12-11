@@ -93,7 +93,17 @@ GoRouter router(Ref ref) {
   final holdLocation = const ParentHoldRoute().location;
   // A shared link opened while signed out, kept until the visitor is in.
   String? pendingLink;
-  return GoRouter(
+  late final GoRouter goRouter;
+  // A redirect leaves the router's own location where the visitor started, and
+  // every later refresh reads that again; going to the link makes it the location.
+  void openPendingLink() {
+    final link = pendingLink;
+    if (link == null) return;
+    pendingLink = null;
+    scheduleMicrotask(() => goRouter.go(link));
+  }
+
+  goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
@@ -142,17 +152,16 @@ GoRouter router(Ref ref) {
         // A sign-in waits while this account's answer loads (a previous
         // account's answer may still be held).
         if (age.isLoading) return null;
-        // A shopper lands on the feed after sign-up (R3).
+        // A shopper lands on the feed after sign-up (R3), or on the link
+        // they opened while signed out.
+        openPendingLink();
         return homeLocation;
       }
-      // Past sign-in and the age step, a link opened while signed out is
-      // the first place the visitor lands.
-      if (state.matchedLocation == homeLocation && pendingLink != null) {
-        final link = pendingLink!;
-        pendingLink = null;
-        return link;
-      }
+      // Past the age step, a link opened while signed out is the first place
+      // the visitor lands.
+      if (state.matchedLocation == homeLocation) openPendingLink();
       return null;
     },
   );
+  return goRouter;
 }

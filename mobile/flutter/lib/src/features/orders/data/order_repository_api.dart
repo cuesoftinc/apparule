@@ -357,7 +357,7 @@ class OrderRepositoryApi implements OrderRepository {
     String? detail,
   }) => _act(id, 'dispute', <String, Object?>{
     'reason': reason.wireName,
-    'detail': detail,
+    'detail': ?detail,
   });
 
   @override
