@@ -36,7 +36,7 @@ export function Marketplace() {
         >
           <Reveal
             tilt
-            radius={0}
+            radius={20}
             fill
             className="col-span-2 min-[744px]:col-span-1 min-[744px]:row-span-2"
           >

@@ -263,6 +263,8 @@ function Stage() {
   const walkers = useRef(new Map<number, Walker>());
   const counter = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState(0);
+  // the shows whose walks are loaded: the active show and its neighbours, kept until they are two shows away so a scroll back and forth never fetches a file again
+  const [kept, setKept] = useState<ReadonlySet<number>>(() => new Set());
   const [live, setLive] = useState(false);
   const [inView, setInView] = useState(false);
   // far ahead of the pin: the pictures of the first shows start loading while the visitor is still several screens away
@@ -412,6 +414,23 @@ function Stage() {
     };
   }, [apply]);
 
+  useEffect(() => {
+    setKept((previous) => {
+      const next = new Set<number>();
+      for (let i = active - 2; i <= active + 2; i++)
+        if (
+          i >= 0 &&
+          i < total &&
+          (Math.abs(i - active) <= 1 || previous.has(i))
+        )
+          next.add(i);
+      return next.size === previous.size &&
+        [...next].every((i) => previous.has(i))
+        ? previous
+        : next;
+    });
+  }, [active, total]);
+
   // walks that mount while the page sits still are told where they stand
   useEffect(() => {
     if (live && inView) apply();
@@ -453,7 +472,7 @@ function Stage() {
         style={{ height: STAGE_HEIGHT }}
       >
         {RUNWAY_EVENTS.map((event, i) => {
-          const near = live && inView && Math.abs(i - active) <= 1;
+          const near = live && inView && kept.has(i);
           const file = source(event);
           return (
             <div
@@ -578,7 +597,7 @@ function StreamingOnMedia({
           href="#get-the-app"
           aria-label={tNow("Remind Me about {event}", { event: event.name })}
           className={clsx(
-            "inline-flex h-10 min-w-11 items-center justify-center rounded-(--ln-radius-button) bg-white/90 px-5 text-black hover:bg-white active:bg-white/80",
+            "inline-flex h-10 pointer-coarse:h-11 min-w-11 items-center justify-center rounded-(--ln-radius-button) bg-white/90 px-5 text-black hover:bg-white active:bg-white/80",
             ty("button"),
             CONTROL,
           )}

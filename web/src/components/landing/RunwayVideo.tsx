@@ -281,7 +281,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           }
           onClick={toggle}
           className={clsx(
-            "-m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full",
+            "-m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full pointer-coarse:-m-2 pointer-coarse:size-11",
             CONTROL,
             STATE.ghost,
           )}
@@ -320,7 +320,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           }}
           onPointerCancel={() => setScrubbing(false)}
           className={clsx(
-            "group relative -my-1.5 -mx-1 flex h-7 w-16 shrink-0 cursor-pointer touch-none items-center rounded-full px-1",
+            "group relative -my-1.5 -mx-1 flex h-7 w-16 pointer-coarse:-my-2 pointer-coarse:h-11 shrink-0 cursor-pointer touch-none items-center rounded-full px-1",
             FOCUS,
           )}
         >

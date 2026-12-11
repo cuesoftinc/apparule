@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { N_ } from "@/i18n/marker";
 import { track } from "@/controllers/use-analytics";
 import { GITBOOK_DEPLOYMENT_URL, SELF_HOST } from "../open-source-content";
@@ -7,6 +8,7 @@ import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { LandingButton, Pill, Section, SectionHeader } from "../parts";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
+import { NODES, iconSrc } from "./architecture/services";
 import { CodeSnippet } from "./CodeSnippet";
 import { keepDash } from "./dash";
 import { OBJECTS } from "../landing-objects";
@@ -20,6 +22,25 @@ import { OBJECTS } from "../landing-objects";
 // guide link, 24 in from every edge (CARD_INSET).
 export function SelfHostSection() {
   const copy = SELF_HOST;
+  // the map's illustrations are fetched while the section is still two screens away, so no tile is blank when the map arrives
+  useEffect(() => {
+    const section = document.getElementById("self-host");
+    if (!section || typeof IntersectionObserver !== "function") return;
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        seen.disconnect();
+        for (const icon of new Set(NODES.map((node) => node.icon)))
+          for (const dark of [false, true]) {
+            const image = new Image();
+            image.src = iconSrc(icon, dark);
+          }
+      },
+      { rootMargin: "200% 0px 200% 0px" },
+    );
+    seen.observe(section);
+    return () => seen.disconnect();
+  }, []);
   return (
     <Section
       id="self-host"

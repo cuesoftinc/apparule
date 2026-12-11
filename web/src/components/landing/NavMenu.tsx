@@ -33,7 +33,7 @@ export const BAR_CTA = "whitespace-nowrap max-[360px]:hidden";
  * ring.
  */
 export const MENU_CONTROL = clsx(
-  "relative grid size-[40px] shrink-0 place-items-center rounded-(--ln-radius-button)",
+  "relative grid size-[40px] shrink-0 place-items-center rounded-(--ln-radius-button) pointer-coarse:size-11",
   "before:absolute before:-inset-[2px] before:content-['']",
   CONTROL,
   STATE.control,
@@ -273,7 +273,11 @@ export function NavMenu({
             href={`${homeHref}#top`}
             aria-label={N_("Apparule, back to the top")}
             onClick={close}
-            className={clsx("rounded-lg", CONTROL, STATE.ghost)}
+            className={clsx(
+              "inline-flex min-h-11 items-center rounded-lg",
+              CONTROL,
+              STATE.ghost,
+            )}
           >
             <BrandWordmark className="block h-7 w-auto" />
           </a>

@@ -112,7 +112,11 @@ export function LandingNav({
           <a
             href={`${homeHref}#top`}
             aria-label={N_("Apparule, back to the top")}
-            className={clsx("rounded-lg", CONTROL, STATE.ghost)}
+            className={clsx(
+              "inline-flex min-h-11 items-center rounded-lg",
+              CONTROL,
+              STATE.ghost,
+            )}
           >
             <BrandWordmark className="block h-[28px] w-auto" />
           </a>

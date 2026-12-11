@@ -30,7 +30,10 @@ export function LandingFooter({
             <a
               href={`${homeHref}#top`}
               aria-label={N_("Apparule, back to the top")}
-              className={clsx("rounded-lg", CONTROL)}
+              className={clsx(
+                "inline-flex min-h-11 items-center rounded-lg",
+                CONTROL,
+              )}
             >
               <BrandWordmark className="block h-7 w-auto" />
             </a>

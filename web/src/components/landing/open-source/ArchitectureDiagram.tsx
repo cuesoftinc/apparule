@@ -677,7 +677,7 @@ export function ArchitectureDiagram() {
                       TYPE.label,
                       FOCUS,
                       MOTION,
-                      "pointer-events-auto absolute start-0 top-0 h-7 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
+                      "pointer-events-auto absolute start-0 top-0 h-7 pointer-coarse:h-11 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
                       pinned === node.id && "bg-ln-accent-tint",
                       status !== "ready" && "opacity-0",
                     )}

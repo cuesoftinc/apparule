@@ -142,7 +142,7 @@ export function LandingButton({
             )
           : clsx(
               "inline-flex min-w-11 items-center justify-center gap-2 rounded-(--ln-radius-button) px-5",
-              size === "nav" ? "h-[40px]" : "h-[52px]",
+              size === "nav" ? "h-[40px] pointer-coarse:h-11" : "h-[52px]",
               ty("button"),
               "active:scale-[0.98] motion-reduce:active:scale-100",
               CONTROL,
@@ -311,9 +311,8 @@ export function FeedPost({
         designer: post.designer,
       })}
       className={clsx(
-        "flex min-w-0 flex-col bg-ln-surface",
-        peek &&
-          "overflow-hidden rounded-(--ap-radius-xl) shadow-(--ln-card-shadow)",
+        "flex min-w-0 flex-col overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)",
+        !peek && "border border-(color:--ln-card-edge)",
         className,
       )}
     >
@@ -620,6 +619,8 @@ export function Section({
         padding && "py-16 min-[744px]:py-24 min-[1180px]:py-32",
         screen &&
           "flex min-h-screen flex-col justify-center supports-[height:100svh]:min-h-svh",
+        // on a portrait tablet a section is its content, not a screen of its own (the hero stays one)
+        !fill && "min-[744px]:portrait:min-h-0!",
         own ? "bg-ln-ground text-ln-text" : TONES[ground],
         className,
       )}
