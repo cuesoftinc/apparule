@@ -73,21 +73,19 @@
   --ease-standard: var(--ap-ease-standard);
   --ease-exit: var(--ap-ease-exit);
 
-  /* Type scale 12/13/14(base)/16/20/24/32 — names mirror the Figma styles:
-     Micro/12 · Caption/13 · Body/14 · Body/16 · Title/20 · Title/24 · Display/32.
-     The two largest sizes carry the styles' negative tracking (Title/24
-     −0.25px · Display/32 −0.5px) so the utilities pin it — every other
-     ramp entry is 0 (Figma type styles, design.md §2). */
-  --text-micro: 12px;
-  --text-micro--line-height: 16px;
-  --text-caption: 13px;
-  --text-caption--line-height: 18px;
-  --text-body: 14px;
-  --text-body--line-height: 20px;
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 22px;
-  --text-title: 20px;
-  --text-title--line-height: 26px;
+  /* Type scale: micro, caption, body, body-lg and title come from
+     language.generated.css (apparule.tokens.json); title-lg and display are
+     web-only and carry the negative tracking. */
+  --text-micro: var(--ap-type-micro-size);
+  --text-micro--line-height: var(--ap-type-micro-line);
+  --text-caption: var(--ap-type-caption-size);
+  --text-caption--line-height: var(--ap-type-caption-line);
+  --text-body: var(--ap-type-body-size);
+  --text-body--line-height: var(--ap-type-body-line);
+  --text-body-lg: var(--ap-type-body-lg-size);
+  --text-body-lg--line-height: var(--ap-type-body-lg-line);
+  --text-title: var(--ap-type-heading-size);
+  --text-title--line-height: var(--ap-type-heading-line);
   --text-title-lg: 24px;
   --text-title-lg--line-height: 30px;
   --text-title-lg--letter-spacing: -0.25px;
