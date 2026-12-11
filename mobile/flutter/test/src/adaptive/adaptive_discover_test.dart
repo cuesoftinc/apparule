@@ -75,7 +75,7 @@ Future<Finder> _firstTile(WidgetTester tester) async {
   final tiles = find.byType(ReelGridTile);
   if (tiles.evaluate().isEmpty) {
     await tester.dragUntilVisible(
-      tiles,
+      tiles.first,
       find.byType(CustomScrollView),
       const Offset(0, -100),
     );
