@@ -145,6 +145,25 @@ void main() {
       },
     );
 
+    testWidgets('saves a running order the host reordered', (tester) async {
+      final repo = await _pump(
+        tester,
+        const HostRunwayControls(streamId: 's1', startedAt: null),
+      );
+      await tester.tap(find.bySemanticsLabel('Running Order'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Move Agbada Suit · £240 down'));
+      await tester.pump();
+      await tester.tap(find.text('Save Order'));
+      await tester.pumpAndSettle();
+      expect(repo.orders.single, <String>[
+        'post-ifeoma-lace-gown',
+        'post-marchetti-agbada-suit',
+        'post-kemi-lace-asoebi',
+      ]);
+      expect(find.text('Running order saved'), findsOneWidget);
+    });
+
     testWidgets('a show with no looks has nothing to advance', (tester) async {
       await _pump(
         tester,

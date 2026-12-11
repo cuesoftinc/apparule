@@ -333,8 +333,13 @@ jobs:
         run: |
           optional=$(cut -d' ' -f1 "$DEPLOYED_FILE")
           for svc in apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce $optional; do
-            ready=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestReadyRevisionName)')
-            created=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestCreatedRevisionName)')
+            # A revision waiting for its database inside the startup window is not Ready yet: look again for up to 2 minutes.
+            for _ in $(seq 1 24); do
+              ready=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestReadyRevisionName)')
+              created=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestCreatedRevisionName)')
+              [ -n "$ready" ] && [ "$ready" = "$created" ] && break
+              sleep 5
+            done
             echo "$svc: created=$created ready=$ready"
             [ -n "$ready" ] && [ "$ready" = "$created" ] || { echo "::error::$svc did not become ready"; exit 1; }
           done

@@ -4,30 +4,40 @@ import sitemap from "./sitemap";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("sitemap.xml", () => {
-  it("lists the home page, the API reference, support, account deletion and child safety on the open-source host", () => {
+  it("lists the API reference once and every other page in all five languages on the open-source host", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
-    expect(sitemap().map(({ url }) => url)).toEqual([
-      "https://apparule.cuesoft.io",
+    const urls = sitemap().map(({ url }) => url);
+    expect(urls).toHaveLength(1 + 5 * 5);
+    expect(urls.filter((url) => url.includes("/docs/api"))).toEqual([
       "https://apparule.cuesoft.io/docs/api",
-      "https://apparule.cuesoft.io/support",
-      "https://apparule.cuesoft.io/delete-account",
-      "https://apparule.cuesoft.io/privacy",
-      "https://apparule.cuesoft.io/child-safety",
     ]);
+    expect(urls.slice(0, 5)).toEqual([
+      "https://apparule.cuesoft.io",
+      "https://apparule.cuesoft.io/?lang=fr",
+      "https://apparule.cuesoft.io/?lang=pt",
+      "https://apparule.cuesoft.io/?lang=sw",
+      "https://apparule.cuesoft.io/?lang=ar",
+    ]);
+    expect(urls).toContain("https://apparule.cuesoft.io/privacy?lang=ar");
+    expect(urls).toContain("https://apparule.cuesoft.io/child-safety");
   });
 
-  it("lists the same routes on the commercial host, never the open-source one", () => {
+  it("names every language and x-default on each language's entry", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "");
-    const urls = sitemap().map(({ url }) => url);
-    expect(urls).toEqual([
-      "https://apparule.com",
-      "https://apparule.com/docs/api",
-      "https://apparule.com/support",
-      "https://apparule.com/delete-account",
-      "https://apparule.com/privacy",
-      "https://apparule.com/child-safety",
-    ]);
-    expect(urls.join()).not.toContain("cuesoft.io");
+    const entries = sitemap();
+    const privacy = entries.filter(({ url }) => url.includes("/privacy"));
+    expect(privacy).toHaveLength(5);
+    for (const entry of privacy) {
+      expect(entry.alternates?.languages).toEqual({
+        en: "https://apparule.com/privacy",
+        fr: "https://apparule.com/privacy?lang=fr",
+        pt: "https://apparule.com/privacy?lang=pt",
+        sw: "https://apparule.com/privacy?lang=sw",
+        ar: "https://apparule.com/privacy?lang=ar",
+        "x-default": "https://apparule.com/privacy",
+      });
+    }
+    expect(JSON.stringify(entries)).not.toContain("cuesoft.io");
   });
 
   it("keeps the app shell and sign-in out and dates no entry", () => {

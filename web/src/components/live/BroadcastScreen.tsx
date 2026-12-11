@@ -23,10 +23,16 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
-import { useHostRunway } from "@/controllers/use-live-scale";
+import { useHostModeration, useHostRunway } from "@/controllers/use-live-scale";
+import { useOwnLooks } from "@/controllers/use-live";
 import { LiveColumn, ViewerCount } from "./live-parts";
 import { LiveBadge } from "@/components/ui/StoryRing";
 import { RunwayControls, RunwayNote } from "./LiveScale";
+import {
+  RunningOrderSheet,
+  entryOfPost,
+  type OrderEntry,
+} from "./RunningOrderSheet";
 import {
   CameraVideo,
   REACTIONS,
@@ -61,6 +67,19 @@ export function BroadcastScreen({ id }: { id: string }) {
     id,
     stream?.started_at ?? null,
     state.phase === "live",
+  );
+  const moderation = useHostModeration(id, runway.notify);
+  const own = useOwnLooks(stream?.host.username ?? null);
+  const [ordering, setOrdering] = useState(false);
+  const order: OrderEntry[] = runway.looks.map((look) => ({
+    postId: look.post_id,
+    caption: look.caption,
+    coverUrl: look.cover_url,
+  }));
+  const candidates =
+    own.state.status === "ready" ? own.state.data.map(entryOfPost) : [];
+  const visibleComments = state.comments.filter(
+    (c) => !moderation.hidden.has(c.id) && !moderation.muted.has(c.author.id),
   );
 
   const summary = `/dashboard/live/go/${id}/summary`;
@@ -158,7 +177,7 @@ export function BroadcastScreen({ id }: { id: string }) {
                 </li>
               ))}
             </ul>
-            {state.comments.length === 0 ? (
+            {visibleComments.length === 0 ? (
               <p
                 data-testid="broadcast-empty"
                 className="absolute inset-x-4 bottom-[100px] z-10 text-caption text-on-media"
@@ -169,8 +188,10 @@ export function BroadcastScreen({ id }: { id: string }) {
               </p>
             ) : (
               <RoomComments
-                comments={state.comments}
+                comments={visibleComments}
                 hostUsername={stream.host.username}
+                onHide={(c) => void moderation.hide(c.id)}
+                onMute={(c) => void moderation.mute(c.author.id)}
                 className="bottom-[96px]"
               />
             )}
@@ -217,7 +238,10 @@ export function BroadcastScreen({ id }: { id: string }) {
                   <Video size={22} aria-hidden />
                 )}
               </Pressable>
-              <RunwayControls runway={runway} />
+              <RunwayControls
+                runway={runway}
+                onOpenOrder={() => setOrdering(true)}
+              />
               <span className="flex-1" />
               <Pressable
                 type="button"
@@ -230,6 +254,15 @@ export function BroadcastScreen({ id }: { id: string }) {
           </>
         )}
       </RoomCard>
+      {ordering ? (
+        <RunningOrderSheet
+          open
+          onOpenChange={setOrdering}
+          initial={order}
+          candidates={candidates}
+          onSave={runway.setOrder}
+        />
+      ) : null}
       <Sheet
         open={confirming}
         onOpenChange={setConfirming}

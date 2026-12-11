@@ -6,6 +6,8 @@ export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_COOKIE = "apparule_lang";
 export const LOCALE_STORAGE_KEY = "apparule.lang";
+/** ?lang=fr opens a page in French; the one address each language of a public page has. */
+export const LANG_PARAM = "lang";
 
 /** Each language written in itself, as a language picker shows it. */
 export const ENDONYMS: Record<Locale, string> = {
@@ -26,6 +28,12 @@ export function isLocale(value: unknown): value is Locale {
 
 export function dirOf(locale: Locale): "ltr" | "rtl" {
   return RTL.includes(locale) ? "rtl" : "ltr";
+}
+
+/** The language a `?lang=` value names, English when it names none. */
+export function localeFromParam(value: unknown): Locale {
+  const first = Array.isArray(value) ? value[0] : value;
+  return isLocale(first) ? first : DEFAULT_LOCALE;
 }
 
 /**
@@ -55,8 +63,8 @@ export function negotiate(
 }
 
 /**
- * Runs before first paint: sets <html lang dir> from the pick on this device,
- * else the browser's languages, so a right-to-left page never flashes left to
- * right. Kept in step with `negotiate` and `dirOf`.
+ * Runs before first paint: sets <html lang dir> from `?lang=` in the address,
+ * else the pick on this device, else the browser's languages, so a right-to-left
+ * page never flashes left to right. Kept in step with `negotiate` and `dirOf`.
  */
-export const localeInitScript = `(function(){try{var s=["en","fr","pt","sw","ar"],l=null;try{l=localStorage.getItem("${LOCALE_STORAGE_KEY}")}catch(e){}if(s.indexOf(l)<0){l="en";var n=navigator.languages||[navigator.language];for(var i=0;i<n.length;i++){var b=String(n[i]).toLowerCase().split("-")[0];if(s.indexOf(b)>=0){l=b;break}}}var d=document.documentElement;d.lang=l;d.dir=l==="ar"?"rtl":"ltr"}catch(e){}})()`;
+export const localeInitScript = `(function(){try{var s=["en","fr","pt","sw","ar"],l=null,q=/[?&]${LANG_PARAM}=([a-z]+)(?:&|$)/.exec(location.search);if(q&&s.indexOf(q[1])>=0)l=q[1];else{try{l=localStorage.getItem("${LOCALE_STORAGE_KEY}")}catch(e){}}if(s.indexOf(l)<0){l="en";var n=navigator.languages||[navigator.language];for(var i=0;i<n.length;i++){var b=String(n[i]).toLowerCase().split("-")[0];if(s.indexOf(b)>=0){l=b;break}}}var d=document.documentElement;d.lang=l;d.dir=l==="ar"?"rtl":"ltr"}catch(e){}})()`;

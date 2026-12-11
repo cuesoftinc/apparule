@@ -19,8 +19,13 @@ var ErrConsentLinkInvalid = errors.New("parent consent link invalid")
 const consentLinkLength = 16 + 8 + sha256.Size
 
 func consentMAC(secret string, payload []byte) []byte {
+	return linkMAC("parent-consent", secret, payload)
+}
+
+// linkMAC signs a link payload for one purpose; a token signed for one purpose never opens another's.
+func linkMAC(purpose, secret string, payload []byte) []byte {
 	m := hmac.New(sha256.New, []byte(secret))
-	m.Write([]byte("parent-consent\x00"))
+	m.Write([]byte(purpose + "\x00"))
 	m.Write(payload)
 	return m.Sum(nil)
 }

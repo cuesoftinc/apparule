@@ -329,7 +329,18 @@ func (s *Services) UpdateClient(ctx context.Context, p *Principal, id string, in
 		return nil, err
 	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		return repository.UpdateClient(ctx, tx, p.WorkspaceID, id, repository.ClientPatch{Name: in.Name, Contact: in.Contact, Notes: in.Notes, Template: in.Template})
+		before, err := repository.GetClient(ctx, tx, p.WorkspaceID, id)
+		if err != nil {
+			return err
+		}
+		if err := repository.UpdateClient(ctx, tx, p.WorkspaceID, id, repository.ClientPatch{Name: in.Name, Contact: in.Contact, Notes: in.Notes, Template: in.Template}); err != nil {
+			return err
+		}
+		// Links sent to the old contact must not keep showing the measurements to whoever holds it now.
+		if in.Contact != nil && *in.Contact != before.Contact {
+			return repository.Bypass(ctx, tx, func() error { return repository.RevokeClientCopies(ctx, tx, id, s.Now()) })
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

@@ -15,6 +15,7 @@ import {
   Section,
   SectionHeader,
 } from "./parts";
+import { OBJECTS } from "./landing-objects";
 
 const SPONSORED_SIZES =
   "(min-width: 1024px) 226px, (min-width: 640px) 180px, 311px";
@@ -25,7 +26,13 @@ const SPONSORED_SIZES =
 export function ForDesigners() {
   const { cta, ...copy } = SECTION_COPY.designers;
   return (
-    <Section id="designers" tone="ground" screen labelledBy="designers-heading">
+    <Section
+      id="designers"
+      ground="ink"
+      objects={OBJECTS.designers}
+      screen
+      labelledBy="designers-heading"
+    >
       <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
         <div className="flex flex-col items-start gap-6 lg:self-start">
           <SectionHeader {...copy} titleId="designers-heading" />
@@ -54,7 +61,6 @@ export function ForDesigners() {
                   index={index}
                   sizes="(min-width: 744px) 183px, 162px"
                   group="designers"
-                  order={index}
                 />
               </Reveal>
             ))}

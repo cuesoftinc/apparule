@@ -48,6 +48,7 @@ abstract final class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colors.bgGround,
       fontFamily: AppTypography.bodyFamily,
+      fontFamilyFallback: const <String>[AppTypography.arabicFamily],
       textTheme: textTheme,
       dividerTheme: DividerThemeData(
         color: colors.lineHairline,

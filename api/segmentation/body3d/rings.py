@@ -3,8 +3,9 @@
 A girth is what a tape measure reads: the plane cuts the body, and the taut tape bridges every
 hollow of that cut (the gluteal cleft, the gap between the thighs, the navel), so the girth is
 the perimeter of the cut's convex hull. Ring planes are horizontal for the torso and legs and
-perpendicular to the bone for the arms. The waist is Anny's own waist loop, so `waist_cm`
-equals Anny's `waist_circumference`.
+perpendicular to the bone for the arms. The chest ring is the fullest girth at the bust (the level of the
+largest front protrusion), the waist ring the narrowest girth between the bust and the seat, the hip ring the
+fullest seat girth. `worn_ring` lifts a ring onto the cloth so the drawn tape lies on what the body wears.
 """
 
 from __future__ import annotations
@@ -169,55 +170,79 @@ def crotch_apex(vertices: np.ndarray) -> float:
     return float(vertices[midline, 1].min())
 
 
-def seat_band(vertices: np.ndarray, waist_loop: np.ndarray) -> tuple[float, float]:
-    """Heights between which the hip tape can sit: 2 cm above the crotch (below that it falls between the legs) up to the waist."""
-    height = float(vertices[:, 1].max())
-    apex = crotch_apex(vertices)
-    return apex + 0.02, min(float(vertices[waist_loop, 1].min()), apex + 0.14 * height)
+def torso_rings(vertices: np.ndarray, faces: np.ndarray, height: float, torso_z: float, crotch: float) -> dict[str, Ring]:
+    """The bust, waist and seat tapes read off the mesh itself, never off a template height.
 
+    chest: the fullest girth within 3 cm of the bust level (the level where the torso protrudes furthest to the front);
+    waist: the narrowest girth between the seat and 3% of stature under the bust;
+    hip: the fullest girth from 2 cm above the crotch up to the waist.
+    """
 
-def measure_rings(vertices: np.ndarray, faces: np.ndarray, bone_heads: dict[str, np.ndarray], waist_loop: np.ndarray) -> dict[str, Ring]:
-    """Girth rings for the standard tailoring measures, from a body mesh, its skeleton and Anny's waist loop (glTF frame, metres)."""
-    height = float(vertices[:, 1].max())
-    torso_z = float(bone_heads["spine03"][2]) if "spine03" in bone_heads else 0.0
-    torso_width = 0.24 * height
+    def torso(y: float) -> Ring | None:
+        return _horizontal(vertices, faces, y, 0.0, torso_z, 0.24 * height)
+
+    found = [(float(y), torso(float(y))) for y in np.arange(0.70 * height, 0.78 * height, 0.004)]
+    found = [(y, r) for y, r in found if r is not None]
     rings: dict[str, Ring] = {}
+    if not found:
+        return rings
+    # the arms merge with the torso above the armpit, so the valid levels stop there
+    bust_y = max(found, key=lambda yr: float(yr[1].loop[:, 2].max()))[0]
+    near = [(y, r) for y, r in found if abs(y - bust_y) <= 0.03]
+    top = max(r.circumference_m for _, r in near)
+    chest_y, chest = min(((y, r) for y, r in near if r.circumference_m >= top - 0.003), key=lambda yr: abs(yr[0] - bust_y))
+    chest.name = "chest"
+    rings["chest"] = chest
 
-    def torso(y: float, name: str) -> Ring | None:
-        ring = _horizontal(vertices, faces, y, 0.0, torso_z, torso_width)
-        if ring:
-            ring.name = name
-        return ring
+    waist = None
+    for y in np.arange(crotch + 0.10 * height, chest_y - 0.03 * height, 0.004):
+        ring = torso(float(y))
+        if ring is not None and (waist is None or ring.circumference_m < waist.circumference_m):
+            waist = ring
+    if waist is not None:
+        waist.name = "waist"
+        rings["waist"] = waist
+    waist_y = float(waist.loop[:, 1].mean()) if waist is not None else crotch + 0.14 * height
 
-    crotch_y = _crotch_height(vertices, faces, height)
-    # Hip: the fullest seat girth, the largest tape girth between the crotch and the waist.
-    lo, hi = seat_band(vertices, waist_loop)
     hip = None
-    for y in np.arange(lo, hi, 0.005):
+    for y in np.arange(crotch + 0.02, waist_y, 0.004):
         ring = _horizontal(vertices, faces, float(y), 0.0, torso_z)
         if ring and (hip is None or ring.circumference_m > hip.circumference_m):
             hip = ring
-    if hip:
+    if hip is not None:
         hip.name = "hip"
         rings["hip"] = hip
-    # Waist: Anny's waist loop, a fixed edge loop of the base mesh, so the figure matches Anny's own waist_circumference.
-    waist = vertices[waist_loop]
-    normal = np.linalg.svd(waist - waist.mean(axis=0))[2][2]
-    rings["waist"] = Ring("waist", waist, normal if normal[1] > 0 else -normal, perimeter(waist))
-    # Chest: widest torso contour below the armpits, where the loop has not yet merged with the arms.
-    chest = None
-    for y in np.linspace(0.76 * height, 0.68 * height, 25):
-        ring = torso(float(y), "chest")
-        if ring is not None:
-            chest = ring
-            break
-    if chest:
-        best = chest
-        for y in np.linspace(chest.loop[:, 1].mean(), chest.loop[:, 1].mean() - 0.05 * height, 12):
-            ring = torso(float(y), "chest")
-            if ring and ring.circumference_m > best.circumference_m:
-                best = ring
-        rings["chest"] = best
+    return rings
+
+
+def worn_ring(ring: Ring, pieces: list[tuple[np.ndarray, np.ndarray]]) -> Ring:
+    """The ring as a tape lies over the clothes: the taut hull of the cloth's cut at the ring's plane.
+
+    `pieces` are (vertices, faces) of each garment. The measured circumference stays the skin's; only the drawn loop moves.
+    Where no cloth covers the plane the ring is returned unchanged.
+    """
+    y = float(ring.loop[:, 1].mean())
+    centre = ring.loop.mean(axis=0)
+    width = float(ring.loop[:, 0].max() - ring.loop[:, 0].min())
+    best: np.ndarray | None = None
+    for vertices, faces in pieces:
+        welded, inverse = np.unique(np.round(vertices, 6), axis=0, return_inverse=True)
+        for loop in slice_loops(welded, inverse.reshape(-1)[faces], np.array([0.0, y, 0.0]), np.array([0.0, 1.0, 0.0])):
+            if np.linalg.norm(loop.mean(axis=0) - centre) < 0.08 and (loop[:, 0].max() - loop[:, 0].min()) < width + 0.08 and (best is None or perimeter(loop) > perimeter(best)):
+                best = loop
+    if best is None:
+        return ring
+    up = np.array([0.0, 1.0, 0.0])
+    return Ring(ring.name, tape_loop(best, up), up, ring.circumference_m)
+
+
+def measure_rings(vertices: np.ndarray, faces: np.ndarray, bone_heads: dict[str, np.ndarray]) -> dict[str, Ring]:
+    """Girth rings for the standard tailoring measures, from a body mesh and its skeleton (glTF frame, metres)."""
+    height = float(vertices[:, 1].max())
+    torso_z = float(bone_heads["spine03"][2]) if "spine03" in bone_heads else 0.0
+    rings: dict[str, Ring] = {}
+    crotch_y = _crotch_height(vertices, faces, height)
+    rings.update(torso_rings(vertices, faces, height, torso_z, crotch_apex(vertices)))
     # Neck: smallest contour between the chin and the shoulders.
     neck_lo = bone_heads["neck01"][1]
     neck_hi = bone_heads["neck03"][1]

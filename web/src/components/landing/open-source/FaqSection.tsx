@@ -10,6 +10,7 @@ import { MOTION, STATE, ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { Section, SectionHeader } from "../parts";
 import { keepDash } from "./dash";
+import { OBJECTS } from "../landing-objects";
 
 // An answer runs at most about 62 characters a line (62ch of this face is 770 px, near 94).
 const ANSWER = "max-w-[520px]";
@@ -101,7 +102,13 @@ export function FaqSection() {
   }, [deepLink]);
 
   return (
-    <Section id="faq" screen labelledBy="faq-heading">
+    <Section
+      id="faq"
+      ground="soft"
+      objects={OBJECTS.faq}
+      screen
+      labelledBy="faq-heading"
+    >
       <div
         data-grid="faq"
         className="ln-grid items-start gap-y-(--ln-header-gap)"

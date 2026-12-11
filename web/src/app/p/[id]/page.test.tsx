@@ -14,7 +14,10 @@ vi.mock("./PostPermalink", () => ({
 
 import PostPermalinkPage, { generateMetadata } from "./page";
 
-const params = (id: string) => ({ params: Promise.resolve({ id }) });
+const params = (id: string, lang?: string) => ({
+  params: Promise.resolve({ id }),
+  searchParams: Promise.resolve(lang ? { lang } : {}),
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -37,6 +40,18 @@ describe("/p/{id} metadata", () => {
       images: [{ url: "https://cdn.example/look.jpg" }],
     });
     expect(m.twitter).toMatchObject({ card: "summary_large_image" });
+    expect(m.alternates).toMatchObject({
+      canonical: "/p/post-1",
+      languages: { en: "/p/post-1", ar: "/p/post-1?lang=ar" },
+    });
+  });
+
+  it("is its own canonical in the language its address names", async () => {
+    repoGet.mockResolvedValue({
+      designer: { username: "zainab", display_name: "Atelier Zainab" },
+    });
+    const m = await generateMetadata(params("post-1", "sw"));
+    expect(m.alternates?.canonical).toBe("/p/post-1?lang=sw");
   });
 
   it("a post that cannot be read leaves the plain title and no preview of it", async () => {

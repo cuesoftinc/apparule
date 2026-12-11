@@ -495,6 +495,8 @@ export class LiveStore {
   private events: StoredEvent[];
   private weeks: FashionWeek[];
   private counter = 100;
+  /** Account ids the host muted, by stream. */
+  private muted = new Map<string, Set<string>>();
   private followed = new Map<string, Set<string>>();
   private tiers: TicketTier[] = [];
   private orders: StoredOrder[] = [];
@@ -662,6 +664,9 @@ export class LiveStore {
     if (s.stream.status !== "live") {
       throw new MockApiError("live_ended", "This live has ended", 410);
     }
+    if (this.muted.get(id)?.has(this.ref(viewer).id)) {
+      throw new MockApiError("muted", "The host muted you in this live", 403);
+    }
     const text = body.trim();
     if (!text || text.length > 200) {
       throw new MockApiError("validation_failed", "1 to 200 characters", 422);
@@ -674,6 +679,39 @@ export class LiveStore {
     };
     s.comments.push(comment);
     return comment;
+  }
+
+  private hostOnly(viewer: string, id: string): StoredStream {
+    const s = this.find(id);
+    if (viewer !== s.stream.host.username) {
+      throw new MockApiError("not_found", "Live not found", 404);
+    }
+    if (s.stream.status !== "live") {
+      throw new MockApiError("live_ended", "This live has ended", 410);
+    }
+    return s;
+  }
+
+  hideComment(viewer: string, id: string, commentId: string) {
+    const s = this.hostOnly(viewer, id);
+    if (!s.comments.some((c) => c.id === commentId)) {
+      throw new MockApiError("not_found", "Comment not found", 404);
+    }
+    s.comments = s.comments.filter((c) => c.id !== commentId);
+  }
+
+  /** The viewer can't post here again and the comments they wrote are hidden. */
+  muteViewer(viewer: string, id: string, accountId: string) {
+    const s = this.hostOnly(viewer, id);
+    if (accountId === s.stream.host.id) {
+      throw new MockApiError(
+        "validation_failed",
+        "You can't mute yourself",
+        422,
+      );
+    }
+    this.muted.set(id, (this.muted.get(id) ?? new Set()).add(accountId));
+    s.comments = s.comments.filter((c) => c.author.id !== accountId);
   }
 
   react(id: string, count: number) {

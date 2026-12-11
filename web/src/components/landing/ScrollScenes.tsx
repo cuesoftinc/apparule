@@ -7,6 +7,7 @@ import { SCENES, SECTION_COPY, type Scene } from "./landing-content";
 import { ty } from "./landing-type";
 import { Section, SectionHeader } from "./parts";
 import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
+import { OBJECTS } from "./landing-objects";
 
 // The card stacks photo over text below 1024; from 1024 the photo takes 58% of the card with the text beside it.
 // The photo keeps the master's 520:512 ratio and never outgrows the room under the pinned stage.
@@ -110,7 +111,13 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
 export function ScrollScenes() {
   const copy = SECTION_COPY.scenes;
   return (
-    <Section id="scenes" tone="surface" screen labelledBy="scenes-heading">
+    <Section
+      id="scenes"
+      ground="soft"
+      objects={OBJECTS.scenes}
+      screen
+      labelledBy="scenes-heading"
+    >
       <div className="flex flex-col gap-10">
         <SectionHeader {...copy} titleId="scenes-heading" />
         {SCENES.map((scene, index) => (

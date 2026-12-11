@@ -11,7 +11,6 @@ import { motionMode, slowConnection } from "./env";
 import { watchedCount } from "./reveal-observer";
 import { scrollSubscribers } from "./scroll-loop";
 import { formatCount, parseCount } from "./useCounter";
-import { exitCount } from "./useExit";
 import { wiggle } from "./wiggle";
 
 type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
@@ -180,112 +179,75 @@ describe("Reveal", () => {
     unmount();
   });
 
-  it("an element already on screen at mount stays as painted and watches nothing", () => {
-    const { container, unmount } = render(<Reveal>x</Reveal>);
-    expect((container.firstElementChild as HTMLElement).dataset.state).toBe(
-      "done",
-    );
-    expect(FakeObserver.instances).toHaveLength(0);
-    unmount();
-  });
-
-  it("waits below the fold, then runs in reading order and settles", () => {
-    belowTheFold();
-    vi.useFakeTimers();
-    const { container, unmount } = render(
-      <>
-        <Reveal data-testid="a">a</Reveal>
-        <Reveal data-testid="b">b</Reveal>
-      </>,
-    );
-    const [a, b] = [...container.children] as HTMLElement[];
-    expect(a.dataset.state).toBeUndefined();
-    expect(FakeObserver.instances).toHaveLength(1);
-    act(() =>
-      observer().emit([
-        { target: b, top: 300, left: 400 },
-        { target: a, top: 300, left: 0 },
-      ]),
-    );
-    expect(a.dataset.state).toBe("in");
-    expect(a.style.getPropertyValue("--ln-i")).toBe("0");
-    expect(b.style.getPropertyValue("--ln-i")).toBe("1");
-    act(() => {
-      vi.advanceTimersByTime(3000);
+  it("is scrubbed: on screen it is as painted, below the fold it waits at zero, and it follows the scroll both ways", () => {
+    vi.useFakeTimers({
+      toFake: ["requestAnimationFrame", "cancelAnimationFrame"],
     });
-    expect(a.dataset.state).toBe("done");
+    let top = 5000;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      () =>
+        ({
+          top,
+          bottom: top + 200,
+          left: 0,
+          right: 200,
+          width: 200,
+          height: 200,
+        }) as DOMRect,
+    );
+    const { container, unmount } = render(<Reveal>x</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    const read = (name: string) => Number(el.style.getPropertyValue(name));
+    expect(el.dataset.state).toBe("scrub");
+    expect(read("--ln-in")).toBe(0);
+    act(() => observer().emit([{ target: el }]));
+    const at = (y: number) => {
+      top = y;
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+        vi.advanceTimersByTime(20);
+      });
+      return [read("--ln-in"), read("--ln-out")];
+    };
+    expect(at(300)).toEqual([1, 1]);
+    const [halfway] = at(window.innerHeight * 0.8);
+    expect(halfway).toBeGreaterThan(0);
+    expect(halfway).toBeLessThan(1);
+    expect(at(-190)[1]).toBeLessThan(0.5);
+    expect(at(300)).toEqual([1, 1]);
     unmount();
+    expect(el.dataset.state).toBeUndefined();
     vi.useRealTimers();
   });
 
-  it("one observer serves every reveal and disconnects with the last", () => {
+  it("Reduce Motion and the off switch leave it static and watch nothing", () => {
     belowTheFold();
-    const { container, unmount } = render(
-      <>
-        <Reveal>a</Reveal>
-        <Reveal>b</Reveal>
-        <Reveal>c</Reveal>
-      </>,
-    );
-    expect(FakeObserver.instances).toHaveLength(1);
-    expect(watchedCount()).toBe(3);
-    act(() =>
-      observer().emit([...container.children].map((target) => ({ target }))),
-    );
-    expect(watchedCount()).toBe(0);
-    expect(observer().disconnected).toBe(true);
-    unmount();
-  });
-
-  it("ignores the first report of an element that is not in view", () => {
-    belowTheFold();
-    const { container, unmount } = render(<Reveal>a</Reveal>);
-    const el = container.firstElementChild as HTMLElement;
-    act(() =>
-      observer().callback([
-        {
-          target: el,
-          isIntersecting: false,
-        } as unknown as IntersectionObserverEntry,
-      ]),
-    );
-    expect(el.dataset.state).toBeUndefined();
-    expect(watchedCount()).toBe(1);
-    unmount();
-  });
-
-  it("Reduce Motion still reveals (the stylesheet turns it into a short fade)", () => {
     setMedia({ reduced: true });
-    belowTheFold();
-    const { container, unmount } = render(<Reveal>a</Reveal>);
-    act(() =>
-      observer().emit([{ target: container.firstElementChild as Element }]),
-    );
-    expect((container.firstElementChild as HTMLElement).dataset.state).toBe(
-      "in",
-    );
-    unmount();
-  });
-
-  it("the off switch watches nothing and leaves everything visible", () => {
+    const view = render(<Reveal>a</Reveal>);
+    expect(
+      (view.container.firstElementChild as HTMLElement).dataset.state,
+    ).toBeUndefined();
+    view.unmount();
+    setMedia();
     document.documentElement.dataset.lnMotion = "off";
-    belowTheFold();
-    const { container, unmount } = render(<Reveal>a</Reveal>);
-    expect((container.firstElementChild as HTMLElement).dataset.state).toBe(
-      undefined,
-    );
+    const utils = render(<Reveal>a</Reveal>);
+    expect(
+      (utils.container.firstElementChild as HTMLElement).dataset.state,
+    ).toBeUndefined();
     expect(FakeObserver.instances).toHaveLength(0);
-    unmount();
+    utils.unmount();
   });
 
-  it("a load reveal is pure CSS: no observer, no state", () => {
+  it("a load reveal arrives in CSS with no state and only leaves with the scroll", () => {
     belowTheFold();
     const { container, unmount } = render(<Reveal on="load">a</Reveal>);
     const el = container.firstElementChild as HTMLElement;
     expect(el.dataset.reveal).toBe("load");
     expect(el.dataset.state).toBeUndefined();
-    expect(FakeObserver.instances).toHaveLength(0);
+    expect(el.dataset.leave).toBe("");
+    expect(el.style.getPropertyValue("--ln-in")).toBe("");
     unmount();
+    expect(el.dataset.leave).toBeUndefined();
   });
 
   it("splits a text child into masked words and keeps the text", () => {
@@ -458,12 +420,10 @@ describe("wiggle", () => {
     const animate = stubAnimate();
     const { container, unmount } = render(<Reveal tilt>card</Reveal>);
     const el = container.firstElementChild as HTMLElement;
-    expect(el.dataset.leave).toBe("true");
     expect(el.dataset.alt).toBe("true");
     fireEvent.pointerEnter(el, { pointerType: "mouse" });
     expect(animate).toHaveBeenCalledTimes(1);
     unmount();
-    expect(exitCount()).toBe(0);
   });
 
   it("a tap shakes a card that hover never reached (touch)", () => {
@@ -474,55 +434,6 @@ describe("wiggle", () => {
     expect(animate).not.toHaveBeenCalled();
     fireEvent.pointerDown(el, { pointerType: "touch" });
     expect(animate).toHaveBeenCalledTimes(1);
-    unmount();
-  });
-});
-
-describe("slide out", () => {
-  it("marks a card out once it is above the line and back in when it returns", () => {
-    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
-    const el = container.firstElementChild as HTMLElement;
-    const io = FakeObserver.instances.find((o) =>
-      o.options?.rootMargin?.startsWith("-"),
-    );
-    expect(io).toBeDefined();
-    const send = (isIntersecting: boolean, bottom: number) =>
-      io!.callback([
-        {
-          target: el,
-          isIntersecting,
-          boundingClientRect: { bottom } as DOMRectReadOnly,
-          rootBounds: { top: 100 } as DOMRectReadOnly,
-        },
-      ]);
-    act(() => send(false, 40));
-    expect(el.dataset.exit).toBe("out");
-    act(() => send(true, 300));
-    expect(el.dataset.exit).toBeUndefined();
-    act(() => send(false, 900));
-    expect(el.dataset.exit).toBeUndefined();
-    unmount();
-    expect(io!.disconnected).toBe(true);
-  });
-
-  it("marks a card out even while its reveal is still running", () => {
-    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
-    const el = container.firstElementChild as HTMLElement;
-    el.dataset.state = "in";
-    const io = FakeObserver.instances.find((o) =>
-      o.options?.rootMargin?.startsWith("-"),
-    )!;
-    act(() =>
-      io.callback([
-        {
-          target: el,
-          isIntersecting: false,
-          boundingClientRect: { bottom: 0 } as DOMRectReadOnly,
-          rootBounds: { top: 100 } as DOMRectReadOnly,
-        },
-      ]),
-    );
-    expect(el.dataset.exit).toBe("out");
     unmount();
   });
 });

@@ -48,7 +48,7 @@ function Runway({ startedAt }: { startedAt: string | null }) {
   const runway = useHostRunway("live-1", startedAt);
   return (
     <>
-      <RunwayControls runway={runway} />
+      <RunwayControls runway={runway} onOpenOrder={() => undefined} />
       <RunwayNote runway={runway} />
     </>
   );

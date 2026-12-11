@@ -70,8 +70,8 @@ const contentSecurityPolicy = (development: boolean): string => {
     ]),
     "font-src 'self' data:",
     // The landing scenes and the body viewer fetch a file, then hand the loaders its blob. The open-source
-    // edition reads its star count from GitHub; the show media hosts sit beside the build's own NEXT_PUBLIC_MEDIA_URL.
-    `connect-src 'self' blob: https://*.run.app wss://*.run.app https://api.paystack.co https://checkout.paystack.com https://api.github.com https://media.apparule.com https://staging-media.apparule.com https://*.browser-intake-datadoghq.com ${more(extra)}`,
+    // edition reads its star count from GitHub; the show media hosts sit beside the build's own NEXT_PUBLIC_MEDIA_URL. hls.js fetches playlists from the API and signed segments from the CDN or the bucket.
+    `connect-src 'self' blob: https://*.run.app wss://*.run.app https://api.paystack.co https://checkout.paystack.com https://api.github.com https://media.apparule.com https://staging-media.apparule.com https://*.apparule.com https://storage.googleapis.com https://*.browser-intake-datadoghq.com ${more(extra)}`,
     "frame-src https://checkout.paystack.com https://standard.paystack.co https://challenges.cloudflare.com",
     // Datadog session replay compresses in a blob worker.
     "worker-src 'self' blob:",

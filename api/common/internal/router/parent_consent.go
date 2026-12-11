@@ -5,7 +5,7 @@ package router
 // Parent Approval screen needs to show the state and the parent's answer (the
 // notices list only the parent approval kinds for it), send the link again,
 // keep the push that tells it the answer, read its measurement share requests (pending until the parent answers), and delete the account. Signing out is
-// outside /api/v1. The parent's own link needs no session. Every other route
+// outside /api/v1. The parent's own link and a client's copy link need no session. Every other route
 // refuses a held account with parent_consent_pending (handler.AwaitingParent);
 // TestOnlyTheParentApprovalScreenIsOpenToAHeldAccount locks this list.
 var parentOpen = map[string]bool{
@@ -20,4 +20,6 @@ var parentOpen = map[string]bool{
 	"POST /api/v1/notifications/read":      true,
 	"POST /api/v1/parent-consent/open":     true,
 	"POST /api/v1/parent-consent/decision": true,
+	"POST /api/v1/client-copy/open":        true,
+	"POST /api/v1/client-copy/opt-out":     true,
 }

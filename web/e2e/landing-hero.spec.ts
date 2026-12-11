@@ -12,8 +12,8 @@
 // - the badges are not 143.6 and 161 by 48, on one line 16 apart where 316.6
 //   fits; See How It Works is not 52 tall; or the copy's gaps are off the
 //   rhythm.
-// It also plays the film to its end (muted, inline, no loop, the last frame
-// held, Replay offered) and checks Reduce Motion keeps the poster and Play.
+// It also plays the film (muted, inline, looping, Pause and Play) and checks
+// Reduce Motion keeps the poster and Play.
 // The largest paint (§1.10, the film's poster under C94) is G5's rule, in
 // landing-length.spec.ts. It prints what it read and fails when a rule reads
 // nothing.
@@ -219,7 +219,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   return { counts, out };
 }
 
-test(`P2 ${EDITION}: the film plays once, muted and inline, holds its last frame and offers Replay`, async ({
+test(`P2 ${EDITION}: the film loops, muted and inline, and the cue pauses and plays it`, async ({
   browser,
 }) => {
   const { context, page } = await newView(browser, VIEWS[1440], "light");
@@ -227,36 +227,24 @@ test(`P2 ${EDITION}: the film plays once, muted and inline, holds its last frame
   await openLanding(page);
   const video = page.locator("#top video[data-testid='runway-video']");
   const play = page.locator("#top [data-testid='runway-play']");
-  expect(await video.getAttribute("loop")).toBeNull();
+  expect(await video.getAttribute("loop")).not.toBeNull();
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
   expect(await video.getAttribute("playsinline")).not.toBeNull();
   await expect(play).toHaveAccessibleName("Pause Runway Walk", {
     timeout: 10_000,
   });
-  // skip to the last half second, then let it play out
+  // skip to the last half second: it wraps round and keeps playing
   await video.evaluate((v: HTMLVideoElement) => {
     v.currentTime = Math.max(0, v.duration - 0.5);
   });
-  await expect(play).toHaveAccessibleName("Replay Runway Walk", {
-    timeout: 10_000,
-  });
-  const end = await video.evaluate((v: HTMLVideoElement) => ({
-    paused: v.paused,
-    ended: v.ended,
-    at: v.duration - v.currentTime,
-  }));
-  console.info(`P2 ${EDITION}: the film ended ${JSON.stringify(end)}`);
-  expect(end.paused).toBe(true);
-  expect(end.ended).toBe(true);
-  expect(end.at).toBeLessThan(0.1);
-  // it holds the last frame: nothing restarts it a second later
-  await page.waitForTimeout(1000);
-  expect(
-    await video.evaluate((v: HTMLVideoElement) => [v.paused, v.ended]),
-  ).toEqual([true, true]);
-  // Replay plays it again from the start
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), {
+      timeout: 10_000,
+    })
+    .toBeLessThan(2);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
   await play.click();
-  await expect(play).toHaveAccessibleName("Pause Runway Walk");
+  await expect(play).toHaveAccessibleName("Play Runway Walk");
   await context.close();
 });
 

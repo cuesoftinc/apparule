@@ -1,4 +1,10 @@
 // The public origin of this deployment: one source for every canonical, sitemap entry, card and JSON-LD url.
+import {
+  DEFAULT_LOCALE,
+  LANG_PARAM,
+  LOCALES,
+  type Locale,
+} from "@/i18n/config";
 import { isOpenSourceEdition } from "@/lib/edition";
 
 export const OPEN_SOURCE_URL = "https://apparule.cuesoft.io";
@@ -26,6 +32,29 @@ export function siteHost(): string {
 /** A path on this deployment, absolute; "/" is the origin itself. */
 export function absoluteUrl(path = "/"): string {
   return path === "/" ? siteUrl() : `${siteUrl()}${path}`;
+}
+
+/** One language's address of a public page: English is the bare path, the rest carry ?lang=. */
+export function localePath(path: string, locale: Locale): string {
+  return locale === DEFAULT_LOCALE ? path : `${path}?${LANG_PARAM}=${locale}`;
+}
+
+/** `localePath`, absolute. */
+export function localeUrl(path: string, locale: Locale): string {
+  return absoluteUrl(localePath(path, locale));
+}
+
+/** Every language's address of a page, plus x-default (English), as hreflang lists them. */
+export function languageUrls(
+  path: string,
+  resolve: (path: string, locale: Locale) => string,
+): Record<string, string> {
+  return {
+    ...Object.fromEntries(
+      LOCALES.map((locale) => [locale, resolve(path, locale)]),
+    ),
+    "x-default": resolve(path, DEFAULT_LOCALE),
+  };
 }
 
 /** Whether this deployment invites crawlers. */

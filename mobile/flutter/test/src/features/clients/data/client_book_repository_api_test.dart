@@ -223,6 +223,28 @@ void main() {
       expect(request.options.method, 'DELETE');
     });
 
+    test(
+      "sends the client their copy with the designer's confirmation",
+      () async {
+        reply = <String, Object?>{
+          'channel': 'email',
+          'sent_to': 'z***@example.com',
+          'expires_at': '2026-12-25T00:00:00Z',
+        };
+        await repository.sendCopy('c-1');
+        final request = adapter.requests.single;
+        expect(request.options.method, 'POST');
+        expect(request.options.path, '/api/v1/designer/clients/c-1/copy');
+        expect(jsonDecode(request.body), <String, Object?>{
+          'consent_confirmed': true,
+        });
+        await repository.revokeCopies('c-1');
+        final stop = adapter.requests.last.options;
+        expect(stop.method, 'DELETE');
+        expect(stop.path, '/api/v1/designer/clients/c-1/copy');
+      },
+    );
+
     test('a client reads, shares, accepts and revokes', () async {
       final share = <String, Object?>{
         'id': 's-1',
@@ -239,10 +261,9 @@ void main() {
       expect(mine.single.requestedByDesigner, isTrue);
       reply = share;
       await repository.shareWith('amara.designs');
-      expect(
-        jsonDecode(adapter.requests.last.body),
-        <String, Object?>{'designer': 'amara.designs'},
-      );
+      expect(jsonDecode(adapter.requests.last.body), <String, Object?>{
+        'designer': 'amara.designs',
+      });
       await repository.acceptShare('s-1');
       expect(
         adapter.requests.last.options.path,

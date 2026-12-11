@@ -185,6 +185,8 @@ flutter:
 
   # Space Grotesk and Plus Jakarta Sans are bundled, never fetched at runtime
   # (mobile-implementation.md §7). Weights follow Figma file A's text styles.
+  # IBM Plex Sans Arabic is the Arabic fallback of every text style (neither
+  # brand face has Arabic glyphs), so Latin keeps the brand faces.
   # License: assets/fonts/OFL.txt.
   fonts:
     - family: PhosphorRegular
@@ -206,4 +208,14 @@ flutter:
         - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
           weight: 600
         - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+    - family: IBM Plex Sans Arabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700

@@ -128,6 +128,19 @@ class ClientBookRepositoryApi implements ClientBookRepository {
   });
 
   @override
+  Future<void> sendCopy(String id) => mapApiErrors(() async {
+    await _dio.post<Map<String, dynamic>>(
+      '${_client(id)}/copy',
+      data: <String, Object?>{'consent_confirmed': true},
+    );
+  });
+
+  @override
+  Future<void> revokeCopies(String id) => mapApiErrors(() async {
+    await _dio.delete<void>('${_client(id)}/copy');
+  });
+
+  @override
   Future<List<MeasurementShare>> myShares() => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>(_shares);
     return <MeasurementShare>[

@@ -3,6 +3,8 @@
 import { apiFetch, type Page } from "@/lib/api";
 import type {
   Client,
+  ClientCopy,
+  ClientCopySent,
   ClientDetail,
   ClientInput,
   ClientSort,
@@ -69,6 +71,31 @@ export const clientsRepo = {
   stopShare: (id: string) =>
     apiFetch<ClientDetail>(`/v1/designer/clients/${id}/share`, {
       method: "DELETE",
+    }),
+
+  /** Email or text the client their copy; the designer confirms the client agreed. */
+  sendCopy: (id: string) =>
+    apiFetch<ClientCopySent>(`/v1/designer/clients/${id}/copy`, {
+      method: "POST",
+      json: { consent_confirmed: true },
+    }),
+
+  /** Stop every link already sent for the client. */
+  revokeCopies: (id: string) =>
+    apiFetch<void>(`/v1/designer/clients/${id}/copy`, { method: "DELETE" }),
+
+  /** POST /client-copy/open: the client's page; no session. The token goes in the body, never the URL. */
+  copyLink: (token: string) =>
+    apiFetch<ClientCopy>("/v1/client-copy/open", {
+      method: "POST",
+      json: { token },
+    }),
+
+  /** POST /client-copy/opt-out: no more copies from any designer to this contact. */
+  stopCopies: (token: string) =>
+    apiFetch<ClientCopy>("/v1/client-copy/opt-out", {
+      method: "POST",
+      json: { token },
     }),
 
   /** GET /me/measurement-shares: the client's side. */

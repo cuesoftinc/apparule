@@ -608,6 +608,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
 
   static const String displayFamily = 'Space Grotesk'; // l10n-ok
   static const String bodyFamily = 'Plus Jakarta Sans'; // l10n-ok
+  static const String arabicFamily = 'IBM Plex Sans Arabic'; // l10n-ok
 
   static const AppTypography standard = AppTypography(
     display: AppTypeTokens.display,

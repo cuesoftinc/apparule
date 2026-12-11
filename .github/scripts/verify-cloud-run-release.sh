@@ -22,10 +22,19 @@ while [ "$#" -gt 0 ]; do
   shift 2
   digest=${image##*@}
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "$image is not <image>@sha256:<digest>"
-  svc=$(timeout 60 gcloud run services describe "$service" --project "$project" --region "$region" --format json) ||
-    fail "cannot read $project/$service"
-  ready=$(jq -r '.status.latestReadyRevisionName // empty' <<<"$svc")
-  created=$(jq -r '.status.latestCreatedRevisionName // empty' <<<"$svc")
+  # A revision that waits for its database inside the startup window is not Ready yet: look again for up to
+  # READY_WAIT_SECONDS (default 120) before calling it failed.
+  waited=0
+  while :; do
+    svc=$(timeout 60 gcloud run services describe "$service" --project "$project" --region "$region" --format json) ||
+      fail "cannot read $project/$service"
+    ready=$(jq -r '.status.latestReadyRevisionName // empty' <<<"$svc")
+    created=$(jq -r '.status.latestCreatedRevisionName // empty' <<<"$svc")
+    { [ -n "$ready" ] && [ "$ready" = "$created" ]; } && break
+    [ "$waited" -lt "${READY_WAIT_SECONDS:-120}" ] || break
+    sleep 5
+    waited=$((waited + 5))
+  done
   [ -n "$ready" ] && [ "$ready" = "$created" ] || fail "$service: newest revision '$created' is not Ready (Ready: '$ready')"
   serving=$(jq -r --arg r "$ready" '[.status.traffic[]? | select(.revisionName == $r) | .percent // 0] | add // 0' <<<"$svc")
   [ "$serving" = 100 ] || fail "$service: $ready takes ${serving}% of traffic, not 100%"

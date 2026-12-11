@@ -19,7 +19,13 @@ export async function requestLocale(): Promise<Locale> {
 
 /** `t()` for a server component: the same lookup as `useT()`, from the request. */
 export async function getT(): Promise<(text: string, args?: Args) => string> {
-  const locale = await requestLocale();
+  return translatorFor(await requestLocale());
+}
+
+/** `t()` for one named language, as a page's metadata needs for the language its address names. */
+export async function translatorFor(
+  locale: Locale,
+): Promise<(text: string, args?: Args) => string> {
   const messages = await loadMessages(locale);
   return (text, args) => {
     const key = Object.hasOwn(ENGLISH, text) ? text : keyForEnglish(text);

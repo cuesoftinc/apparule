@@ -80,3 +80,22 @@ export interface ClientInput {
   notes: string;
   template: MeasurementTemplate | null;
 }
+
+/** POST /designer/clients/{id}/copy: where the client's copy went and until when its link works. */
+export interface ClientCopySent {
+  channel: "email" | "sms";
+  /** The contact, masked. */
+  sent_to: string;
+  expires_at: string;
+}
+
+/** The client's page behind the link of their copy (POST /client-copy/open). */
+export interface ClientCopy {
+  /** open: shows the values; expired and stopped show none. */
+  state: "open" | "expired" | "stopped";
+  client_name: string;
+  designer: { username: string; display_name: string };
+  expires_at: string;
+  measured_at: string | null;
+  measurements: { name: string; value_cm: number }[];
+}

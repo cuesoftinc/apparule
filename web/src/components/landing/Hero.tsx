@@ -4,6 +4,7 @@ import { StoreBadges } from "./StoreBadge";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
 import { ty } from "./landing-type";
 import { HeroArt } from "./HeroArt";
+import { OBJECTS } from "./landing-objects";
 import { Reveal } from "./motion/Reveal";
 import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
 
@@ -19,7 +20,7 @@ function RunwayTile() {
   return (
     <div
       data-span
-      className="relative h-full min-h-0 overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)"
+      className="group/film relative h-full min-h-0 overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)"
     >
       <RunwayVideo poster={RUNWAY_POSTER} alt={FILM_ALT} />
     </div>
@@ -35,15 +36,16 @@ export function Hero() {
   return (
     <Section
       id="top"
-      tone="ground"
+      ground="purple"
+      objects={OBJECTS.hero}
       screen
       fill
       padding={false}
       labelledBy="hero-heading"
-      className="pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] pb-(--ap-space-24)"
+      className="pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] pb-0"
     >
-      <div className="grid flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 min-[744px]:gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1 lg:gap-12">
-        <div className="flex max-w-[560px] flex-col items-start gap-6 min-[744px]:gap-8 lg:self-center">
+      <div className="flex flex-1 flex-col items-center gap-10 min-[744px]:gap-14">
+        <div className="flex max-w-[860px] flex-col items-center gap-6 text-center min-[744px]:gap-8">
           <Reveal as="p" on="load" index={0} className={ty("eyebrow")}>
             {HERO.eyebrow}
           </Reveal>
@@ -61,7 +63,7 @@ export function Hero() {
           <Reveal as="p" on="load" index={3} className={ty("lead")}>
             {HERO.lead}
           </Reveal>
-          <div className="flex w-full flex-col items-start gap-4 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:items-center min-[744px]:gap-6">
+          <div className="flex w-full flex-col items-center gap-4 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:justify-center min-[744px]:gap-6">
             <Reveal on="load" index={4}>
               <StoreBadges />
             </Reveal>
@@ -79,7 +81,7 @@ export function Hero() {
             from="left"
             tilt
             fill
-            className="w-[64%] shrink-0 snap-start min-[744px]:row-span-2 min-[744px]:w-auto min-[744px]:shrink"
+            className="w-[64%] shrink-0 snap-start min-[744px]:col-start-2 min-[744px]:row-start-1 min-[744px]:h-full min-[744px]:w-auto min-[744px]:shrink"
           >
             <RunwayTile />
           </Reveal>
@@ -90,7 +92,7 @@ export function Hero() {
             tilt
             radius={20}
             fill
-            className="w-[78%] shrink-0 snap-start min-[744px]:w-auto min-[744px]:shrink"
+            className="w-[78%] shrink-0 snap-start min-[744px]:col-start-1 min-[744px]:row-start-1 min-[744px]:h-[76%] min-[744px]:w-auto min-[744px]:shrink"
           >
             <FeedPost
               post={HERO_POST}
@@ -105,7 +107,7 @@ export function Hero() {
             from="right"
             tilt
             fill
-            className="w-[64%] shrink-0 snap-start min-[744px]:col-start-2 min-[744px]:w-auto min-[744px]:shrink"
+            className="w-[64%] shrink-0 snap-start min-[744px]:col-start-3 min-[744px]:row-start-1 min-[744px]:h-[64%] min-[744px]:w-auto min-[744px]:shrink"
           >
             <DesignerCard
               designer={HERO_DESIGNER}

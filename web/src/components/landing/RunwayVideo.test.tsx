@@ -141,7 +141,7 @@ describe("RunwayVideo", () => {
     expect(video.getAttribute("src")).toBeNull();
     expect(video.muted).toBe(true);
     expect(video).toHaveAttribute("playsinline");
-    expect(video).not.toHaveAttribute("loop");
+    expect(video).toHaveAttribute("loop");
     // the poster is the clip's first frame: the video is never hidden or faded
     expect(video.className).not.toMatch(/opacity|transition|duration-/);
     expect(play).toHaveAccessibleName("Play Runway Walk");
@@ -185,20 +185,13 @@ describe("RunwayVideo", () => {
     expect(playSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("plays once: it holds its last frame, offers Replay and never restarts on its own", () => {
+  it("loops while in view, with no Replay state", () => {
     const { video, play } = setup();
     inView(true);
+    expect(video).toHaveAttribute("loop");
     expect(playSpy).toHaveBeenCalledTimes(1);
-    media(video).paused = true;
-    fireEvent.pause(video);
-    fireEvent.ended(video);
-    expect(play).toHaveAccessibleName("Replay Runway Walk");
-    inView(false);
-    inView(true);
-    expect(playSpy).toHaveBeenCalledTimes(1);
-    fireEvent.click(play);
-    expect(playSpy).toHaveBeenCalledTimes(2);
     expect(play).toHaveAccessibleName("Pause Runway Walk");
+    expect(screen.queryByLabelText(/Replay/)).toBeNull();
   });
 
   it("shows the real elapsed time against the real length", () => {

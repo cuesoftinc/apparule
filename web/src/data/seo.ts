@@ -40,11 +40,12 @@ export function openGraph(
   path: string,
   title: string,
   description: string,
+  locale = "en_GB",
 ): NonNullable<Metadata["openGraph"]> {
   return {
     type: "website",
     siteName: SITE_NAME,
-    locale: "en_GB",
+    locale,
     url: absoluteUrl(path),
     title,
     description,

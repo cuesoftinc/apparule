@@ -80,7 +80,7 @@ export function deviceMin(size: "single" | "pair", height: number): number {
 /**
  * The length budget (§1.11, L74), px of the commercial edition: the heights
  * measured on the merged redesign (9 Dec 2026, check/redesign-web: Fashion
- * Weeks at 30svh per event, decision 2, and the hero one screen tall, C106),
+ * Weeks at 60svh per event from 30svh (+2,970 px at 900 tall, 11 Dec 2026), and the hero one screen tall, C106),
  * against the spec's estimates of 22,050, 24,480 and 23,840. G5 fails on more
  * than 5% over. The open-source edition's lock adds the chapter's measured
  * height (Developers to the end of the Final call): the open-source page less
@@ -89,7 +89,7 @@ export function deviceMin(size: "single" | "pair", height: number): number {
  */
 export const LENGTH_BUDGET = {
   locked: true,
-  commercial: { 1440: 22489 } as Record<number, number>,
+  commercial: { 1440: 25459 } as Record<number, number>,
   // measured on the merged page: the open-source page less the commercial one
   openSourceChapter: { 1440: 4728 } as Record<number, number>,
   tolerance: 0.05,
@@ -97,11 +97,11 @@ export const LENGTH_BUDGET = {
 
 /** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh; a scene or show track is its stage (the card's own height) plus 70svh of scrub. */
 export const TRACKS: Record<string, (events: number) => number> = {
-  "how-it-works": () => 5 * 55,
+  "how-it-works": () => 640,
   "scene-garment": () => 70,
   "scene-body": () => 70,
-  // Fashion Weeks: one pinned stage, 30svh of scroll per show plus 60svh (the stage's own height is in the 60)
-  "fashion-weeks": (events) => events * 30 + 60,
+  // Fashion Weeks: one pinned stage, 60svh of scroll per show plus 60svh (the stage's own height is in the 60)
+  "fashion-weeks": (events) => events * 60 + 60,
 };
 
 export async function newView(

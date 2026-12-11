@@ -4167,6 +4167,41 @@
   "@liveHostOnRunway": {
     "placeholders": {"look": {"type": "String"}}
   },
+  "liveHostRunningOrder": "Running Order",
+  "liveHostOrderEmpty": "No looks in the order yet",
+  "liveHostOrderAdd": "Add a Look",
+  "liveHostOrderSave": "Save Order",
+  "liveHostOrderUp": "Move {look} up",
+  "@liveHostOrderUp": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveHostOrderDown": "Move {look} down",
+  "@liveHostOrderDown": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveHostOrderRemove": "Remove {look}",
+  "@liveHostOrderRemove": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveHostOrderInclude": "Add {look}",
+  "@liveHostOrderInclude": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveHostOrderSaved": "Running order saved",
+  "liveHostHideComment": "Hide {name}’s comment",
+  "@liveHostHideComment": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "liveHostMuteViewer": "Mute {name}",
+  "@liveHostMuteViewer": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "liveHostCommentActions": "Manage {name}’s comment",
+  "@liveHostCommentActions": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "liveHostCommentHidden": "Comment hidden",
+  "liveHostViewerMuted": "Viewer muted",
   "liveViewerNotLiveTitle": "{host} is not live yet",
   "@liveViewerNotLiveTitle": {
     "placeholders": {
@@ -6714,5 +6749,51 @@
   "sampleShipNote": "Shipping Note or Tracking",
   "sampleApprovedToast": "Sample approved",
   "sampleDeclinedToast": "Sample declined",
-  "sampleShippedToast": "Sample marked shipped"
+  "sampleShippedToast": "Sample marked shipped",
+  "clientCopySend": "Send Their Copy",
+  "clientCopySent": "Copy sent",
+  "clientCopyFailed": "Couldn’t send the copy — try again.",
+  "clientCopyEmailBody": "We email {name} their newest measurements at {contact}, with a link that opens without an account for 14 days.",
+  "@clientCopyEmailBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCopyTextBody": "We text {name} a link to their newest measurements at {contact}. It opens without an account for 14 days.",
+  "@clientCopyTextBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCopyNoContact": "Edit this client to save an email address or a phone number with its country code first.",
+  "clientCopyAgreed": "{name} agreed to receive their measurements here",
+  "@clientCopyAgreed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCopyStopSharing": "Stop Sharing",
+  "clientCopyStopSharingTitle": "Stop Sharing Their Copy?",
+  "clientCopyStopSharingBody": "Links already sent to {name} stop showing their measurements. You can send a new copy any time.",
+  "@clientCopyStopSharingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCopyStopSharingFailed": "Couldn’t stop sharing — try again.",
+  "clientCopySharingStopped": "Sharing stopped"
 }
