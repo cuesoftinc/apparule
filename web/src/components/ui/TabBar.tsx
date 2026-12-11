@@ -1,10 +1,11 @@
 "use client";
 
-// TabBar — design.md §8.2: active tab ×5 · Orders badge: none / count.
-// Bottom tab bar Home · Explore · ➕ · Orders · Profile (design.md §3,
-// pages.md Part C chrome — shared component naming web ⇄ Flutter).
-// MI-16: the Orders badge increments with a springy scale pop and clears
-// on tab visit (clearing is the page shell's job).
+// TabBar — the one tab bar: a floating glass pill (FloatingBar) of tabs, as
+// the app draws it, with the active tab on an accent tint · Orders badge:
+// none / count (MI-16: it increments with a springy scale pop and clears on
+// tab visit, the page shell's job). `dock` rests it fixed at the screen's
+// foot, keyboard aware, and publishes the room it takes (FloatingBarDock);
+// without it the bar sits in the flow.
 import Link from "next/link";
 import clsx from "clsx";
 import {
@@ -15,18 +16,27 @@ import {
   User,
   type IconComponent,
 } from "@/components/icons";
+import type { ComponentType, ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { FloatingBar, FloatingBarDock } from "./FloatingBar";
+
+type TabIcon = ComponentType<{ size?: number; strokeWidth?: number }>;
 
 export interface TabBarItemSpec {
   key: string;
   label: string;
   href: string;
-  icon: IconComponent;
+  icon?: IconComponent | TabIcon;
+  /** The glyph while this tab is active (a filled house). */
+  activeIcon?: TabIcon;
+  /** A glyph of its own (the avatar), in place of the icon. */
+  render?: () => ReactNode;
+  /** `fab`: the accent-gradient create button. */
+  emphasis?: "fab";
 }
 
-// Figma master (49:384): explore uses the search glyph; create renders the
-// 40px gradient FAB.
+// Explore uses the search glyph; create renders the gradient FAB.
 export const DEFAULT_TAB_ITEMS: TabBarItemSpec[] = [
   { key: "home", label: N_("Home"), href: "/dashboard", icon: Home },
   {
@@ -35,7 +45,13 @@ export const DEFAULT_TAB_ITEMS: TabBarItemSpec[] = [
     href: "/dashboard/explore",
     icon: Search,
   },
-  { key: "create", label: N_("Create"), href: "/dashboard/create", icon: Plus },
+  {
+    key: "create",
+    label: N_("Create"),
+    href: "/dashboard/create",
+    icon: Plus,
+    emphasis: "fab",
+  },
   {
     key: "orders",
     label: N_("Orders"),
@@ -58,6 +74,8 @@ export interface TabBarProps {
   /** Landmark label — instances on one page must be distinct (landmark
    * rules; 2026-07-21 audit: 4× "Tabs" landmarks on home). */
   ariaLabel?: string;
+  /** Rest fixed at the screen's foot (the dock takes `className`). */
+  dock?: boolean;
   className?: string;
 }
 
@@ -66,19 +84,24 @@ export function TabBar({
   activeKey,
   ordersBadge,
   ariaLabel = N_("Tabs"),
+  dock = false,
   className,
 }: TabBarProps) {
   const t = useT();
-  return (
-    <nav
-      aria-label={ariaLabel}
+  const bar = (
+    <FloatingBar
+      as="nav"
+      aria-label={t(ariaLabel)}
       className={clsx(
-        "flex h-14 items-stretch border-t border-border bg-bg",
-        className,
+        "flex h-(--ap-layout-bar-height) items-center justify-between p-(--ap-layout-bar-inset)",
+        !dock && className,
       )}
     >
       {items.map((item) => {
-        const Icon = item.icon;
+        const Icon =
+          item.key === activeKey && item.activeIcon
+            ? item.activeIcon
+            : item.icon;
         const label = t(item.label);
         const active = item.key === activeKey;
         const badge = item.key === "orders" ? ordersBadge : undefined;
@@ -86,28 +109,29 @@ export function TabBar({
           <Link
             key={item.key}
             href={item.href}
-            // Same rationale as NavRail: decorative home-page thumbs must
-            // not viewport-prefetch /dashboard/* (W2.1 live-QA).
+            // Decorative home-page thumbs must not viewport-prefetch
+            // /dashboard/* (W2.1 live-QA).
             prefetch={false}
             aria-label={label}
             aria-current={active ? "page" : undefined}
             data-state={active ? "active" : "default"}
             className={clsx(
-              "relative flex flex-1 items-center justify-center",
+              "relative grid h-(--ap-layout-touch-target) w-(--ap-layout-bar-item-width) min-w-0 shrink place-items-center rounded-pill text-text",
               "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-              active ? "text-text" : "text-text-2 hover:text-text",
+              "hover:bg-hover active:bg-pressed",
+              active && "bg-accent-tint",
             )}
           >
-            <span className="relative flex flex-col items-center gap-1">
-              {item.key === "create" ? (
-                // Figma master: 40px accent-gradient FAB with a white plus
-                // and the pink glow shadow.
-                <span className="grid size-10 place-items-center rounded-pill bg-accent-gradient text-on-accent shadow-[0_3px_8px_rgba(224,48,107,0.35)]">
-                  <Icon size={20} />
+            <span className="relative grid place-items-center">
+              {item.render ? (
+                item.render()
+              ) : item.emphasis === "fab" && Icon ? (
+                <span className="grid size-10 place-items-center rounded-pill bg-accent-gradient text-on-accent">
+                  <Icon size={20} strokeWidth={2.5} />
                 </span>
-              ) : (
+              ) : Icon ? (
                 <Icon size={24} />
-              )}
+              ) : null}
               {badge ? (
                 <span
                   key={badge}
@@ -120,16 +144,17 @@ export function TabBar({
                   {badge}
                 </span>
               ) : null}
-              {active ? (
-                <span
-                  data-testid="active-dot"
-                  className="absolute -bottom-[7px] size-1 rounded-pill bg-accent-gradient"
-                />
-              ) : null}
             </span>
           </Link>
         );
       })}
-    </nav>
+    </FloatingBar>
+  );
+  return dock ? (
+    <FloatingBarDock placement="fixed" className={className}>
+      {bar}
+    </FloatingBarDock>
+  ) : (
+    bar
   );
 }

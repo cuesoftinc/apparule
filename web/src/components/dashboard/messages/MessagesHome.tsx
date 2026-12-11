@@ -7,7 +7,7 @@
 // stays put when the inbox changes folder or filter.
 import clsx from "clsx";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Composer } from "./Composer";
+import { Composer } from "@/components/ui/Composer";
 import { ChatSkeleton } from "./ChatStates";
 import { NoChatSelected } from "./InboxPane";
 import { MESSAGES_FRAME } from "./messages-frame";

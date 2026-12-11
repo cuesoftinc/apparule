@@ -195,6 +195,161 @@
   }
 }
 
+/* Floating bars (the web twin of mobile FloatingGlass, FloatingBarHost and
+   HideOnScrollBar): every number is a language token. */
+:root {
+  /* Where a resting bar sits above the screen edge: the safe-area inset less
+     the dip the bar makes into it, never under the bar-bottom token. */
+  --ap-dock-rest: max(
+    var(--ap-layout-bar-bottom),
+    calc(env(safe-area-inset-bottom, 0px) - var(--ap-layout-bar-safe-overlap))
+  );
+}
+
+/* The room a docked bar takes at the foot of its scroller, published by
+   FloatingBarDock so the last item rests clear of the bar. */
+@utility pb-bar-inset {
+  padding-bottom: var(--ap-floating-bar-inset, 0px);
+}
+@utility bottom-bar-inset {
+  bottom: var(--ap-floating-bar-inset, var(--ap-layout-bar-bottom));
+}
+
+@layer components {
+  /* The glass surface: content shows through and around it. A solid ground
+     stands in where backdrop blur is missing or transparency is reduced. */
+  .ap-glass {
+    border: var(--ap-glass-rim-width) solid var(--ap-glass-edge);
+    border-radius: var(--ap-radius-pill);
+    background: var(--ap-glass-bar);
+    box-shadow: 0 var(--ap-elevation-float-y) var(--ap-elevation-float-blur)
+      var(--ap-elevation-float-spread) var(--ap-shadow);
+  }
+  .ap-glass-flat {
+    box-shadow: none;
+  }
+  .ap-glass-media {
+    border-color: var(--ap-glass-rim);
+    background: var(--ap-glass-pill);
+  }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .ap-glass {
+      background: var(--ap-glass-tint);
+      -webkit-backdrop-filter: blur(var(--ap-glass-blur))
+        saturate(var(--ap-glass-saturation));
+      backdrop-filter: blur(var(--ap-glass-blur))
+        saturate(var(--ap-glass-saturation));
+    }
+    .ap-glass-media {
+      background: var(--ap-glass-pill);
+      -webkit-backdrop-filter: blur(var(--ap-glass-blur-media))
+        saturate(var(--ap-glass-saturation));
+      backdrop-filter: blur(var(--ap-glass-blur-media))
+        saturate(var(--ap-glass-saturation));
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .ap-glass,
+    .ap-glass-media {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .ap-glass {
+      background: var(--ap-glass-bar);
+    }
+  }
+
+  /* Where a bar docks. fixed: the screen's foot; absolute: the foot of its
+     positioned parent; sticky: held above the foot of its scroller; inline:
+     in the flow with the bar margins. */
+  .ap-dock {
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: var(--ap-z-sticky);
+  }
+  .ap-dock > * {
+    pointer-events: auto;
+    max-width: var(--ap-layout-feed-max-width);
+  }
+  .ap-dock[data-placement="fixed"] {
+    position: fixed;
+    inset-inline: var(--ap-layout-bar-margin);
+    bottom: var(--ap-dock-rest);
+    z-index: var(--ap-z-dropdown);
+  }
+  .ap-dock[data-placement="fixed"][data-keyboard] {
+    bottom: calc(var(--ap-dock-keyboard, 0px) + var(--ap-layout-bar-bottom));
+  }
+  .ap-dock[data-placement="absolute"] {
+    position: absolute;
+    inset-inline: var(--ap-layout-bar-margin);
+    bottom: var(--ap-layout-bar-bottom);
+  }
+  .ap-dock[data-placement="sticky"] {
+    position: sticky;
+    bottom: var(--ap-floating-bar-inset, var(--ap-layout-bar-bottom));
+    margin-inline: var(--ap-layout-bar-margin);
+  }
+  .ap-dock[data-placement="inline"] {
+    position: relative;
+    margin-inline: var(--ap-layout-bar-margin);
+    margin-bottom: var(--ap-layout-bar-bottom);
+  }
+
+  /* A top or bottom bar that slides off its edge while the page scrolls away
+     (useHideOnScroll) and takes no taps while hidden. */
+  [data-hide-on-scroll] {
+    transition:
+      transform var(--ap-duration-bar) var(--ap-ease-standard),
+      opacity var(--ap-duration-bar) var(--ap-ease-standard),
+      background-color var(--ap-duration-bar) var(--ap-ease-standard),
+      border-color var(--ap-duration-bar) var(--ap-ease-standard),
+      visibility 0s linear;
+  }
+  [data-hide-on-scroll][data-hidden] {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform var(--ap-duration-bar) var(--ap-ease-standard),
+      opacity var(--ap-duration-bar) var(--ap-ease-standard),
+      background-color var(--ap-duration-bar) var(--ap-ease-standard),
+      border-color var(--ap-duration-bar) var(--ap-ease-standard),
+      visibility 0s linear var(--ap-duration-bar);
+  }
+  [data-hide-on-scroll="top"][data-hidden] {
+    transform: translateY(calc(-1 * var(--ap-scroll-hide-distance)));
+  }
+  [data-hide-on-scroll="bottom"][data-hidden] {
+    transform: translateY(var(--ap-scroll-hide-distance));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-hide-on-scroll],
+    [data-hide-on-scroll][data-hidden] {
+      transition: none;
+    }
+  }
+
+  /* The composer's growing text field: one line to composer-max-lines. */
+  .ap-composer-field {
+    --ap-composer-field-height: calc(
+      var(--ap-layout-composer-height) - 2 * var(--ap-space-4)
+    );
+    --ap-composer-field-pad: calc(
+      (var(--ap-composer-field-height) - var(--ap-type-body-line)) / 2
+    );
+    box-sizing: border-box;
+    min-height: var(--ap-composer-field-height);
+    max-height: calc(
+      var(--ap-layout-composer-max-lines) * var(--ap-type-body-line) + 2 *
+        var(--ap-composer-field-pad)
+    );
+    padding-block: var(--ap-composer-field-pad);
+    line-height: var(--ap-type-body-line);
+  }
+}
+
 /* Tabular numerals for measurements and money (design.md §2 Type) */
 .tnum {
   font-variant-numeric: tabular-nums;

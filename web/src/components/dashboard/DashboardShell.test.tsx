@@ -36,7 +36,7 @@ vi.mock("@/components/ui/NavRail", () => ({
   NavRail: () => <nav aria-label="Rail" />,
   DEFAULT_NAV_ITEMS: [],
 }));
-vi.mock("./PhoneChrome", () => ({ PhoneTabBar: () => null }));
+vi.mock("./PhoneChrome", () => ({ phoneTabItems: () => [] }));
 
 import { DashboardShell } from "./DashboardShell";
 import { parentConsentAs } from "@/mocks/parent-consent-fixtures";

@@ -321,3 +321,21 @@ export function BareTextarea({
     />
   );
 }
+
+/** MediaTextarea — BareTextarea for text over a photograph. */
+export function MediaTextarea({
+  className,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  ref?: Ref<HTMLTextAreaElement>;
+}) {
+  return (
+    <textarea
+      className={clsx(
+        "min-w-0 resize-none text-body text-on-media outline-none placeholder:text-on-media-soft disabled:cursor-not-allowed",
+        className,
+      )}
+      {...rest}
+    />
+  );
+}

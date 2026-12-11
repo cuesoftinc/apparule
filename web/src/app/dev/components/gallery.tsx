@@ -25,6 +25,7 @@ import { CaptureResults } from "@/components/ui/CaptureResults";
 import { CaughtUpDivider } from "@/components/ui/CaughtUpDivider";
 import { CountdownRing } from "@/components/ui/CountdownRing";
 import { Chip } from "@/components/ui/Chip";
+import { Composer } from "@/components/ui/Composer";
 import { CodeSnippetBlock } from "@/components/ui/CodeSnippetBlock";
 import { CodeSnippetTabs } from "@/components/ui/CodeSnippetTabs";
 import { CommentRow } from "@/components/ui/CommentRow";
@@ -52,10 +53,7 @@ import {
   ChoiceList,
   ChoiceListSkeleton,
 } from "@/components/dashboard/safety/ChoiceList";
-import {
-  MessagingRestrictedBanner,
-  RestrictedComposer,
-} from "@/components/dashboard/safety/MessagingRestricted";
+import { MessagingRestrictedBanner } from "@/components/dashboard/safety/MessagingRestricted";
 import { StatePanel } from "@/components/dashboard/safety/StatePanel";
 import { NavRail } from "@/components/ui/NavRail";
 import { NotificationRow } from "@/components/ui/NotificationRow";
@@ -639,7 +637,7 @@ export function ComponentGallery() {
       </Section>
 
       <Section title="TabBar">
-        <div className="max-w-sm overflow-hidden rounded-card border border-border">
+        <div className="max-w-sm">
           <TabBar activeKey={tabBarKey} ordersBadge={2} />
         </div>
         <Row label="active tab ×5 — click to move; Orders badge: count">
@@ -656,6 +654,22 @@ export function ComponentGallery() {
             ),
           )}
         </Row>
+      </Section>
+
+      <Section title="Composer">
+        <div className="flex max-w-sm flex-col gap-4">
+          <Composer onSend={() => {}} />
+          <Composer
+            variant="comment"
+            label="Add a comment"
+            placeholder="Add a comment…"
+            sendLabel="Post comment"
+            onSend={() => {}}
+          />
+          <div className="rounded-card bg-immersive p-4">
+            <Composer variant="media" onSend={() => {}} />
+          </div>
+        </div>
       </Section>
 
       <Section title="Tabs">
@@ -828,7 +842,7 @@ export function ComponentGallery() {
             until="2026-12-12T09:00:00Z"
             onAskForReview={() => {}}
           />
-          <RestrictedComposer />
+          <Composer lockedReason="Messaging is restricted" onSend={() => {}} />
           <ChoiceList
             label="Reason"
             choices={[

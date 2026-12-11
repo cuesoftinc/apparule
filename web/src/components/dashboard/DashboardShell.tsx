@@ -22,7 +22,8 @@ import { AgeStep } from "@/components/parent-consent/AgeStep";
 import { ParentHold } from "@/components/parent-consent/ParentHold";
 import { waitingForParent } from "@/components/parent-consent/parent-consent-copy";
 import { CreatorsProvider } from "@/components/create/CreatorsProvider";
-import { PhoneTabBar } from "./PhoneChrome";
+import { TabBar } from "@/components/ui/TabBar";
+import { phoneTabItems } from "./PhoneChrome";
 import { SessionExpiryGuard } from "./SessionExpiryGuard";
 import { takeSignInLocation } from "@/lib/session-expiry";
 import { ToastProvider } from "./toast-context";
@@ -228,7 +229,7 @@ function ShellLoading() {
         id="main"
         tabIndex={-1}
         aria-busy="true"
-        className="min-w-0 flex-1 pb-24 md:pb-0"
+        className="min-w-0 flex-1 pb-bar-inset"
       >
         {Frame ? <Frame /> : <ContentSpinner />}
       </main>
@@ -308,27 +309,25 @@ function ShellFrame({ children }: { children: ReactNode }) {
           messagesUnread: ordersBadge > 0,
         }}
       >
-        <main
-          id="main"
-          tabIndex={-1}
-          className={
-            phoneChat ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-24 md:pb-0"
-          }
-        >
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-bar-inset">
           {children}
         </main>
       </ShellChromeProvider>
       {phoneChat ? null : (
-        <PhoneTabBar
+        <TabBar
+          dock
+          className="md:hidden"
+          items={phoneTabItems({
+            reels: reelsOn,
+            profileHref: account
+              ? `/dashboard/${account.username}`
+              : "/dashboard/profile",
+            avatarUrl: account?.avatar_url ?? null,
+            name: account?.display_name ?? "You",
+          })}
           activeKey={
             pathname.startsWith("/dashboard/admin") ? "profile" : activeKey
           }
-          hiddenKeys={reelsOn ? [] : ["reels"]}
-          profileHref={
-            account ? `/dashboard/${account.username}` : "/dashboard/profile"
-          }
-          avatarUrl={account?.avatar_url ?? null}
-          name={account?.display_name ?? "You"}
         />
       )}
     </div>
