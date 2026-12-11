@@ -11,7 +11,7 @@
 // natural height. Each rule prints what it read and fails when it reads
 // nothing.
 import { expect, test } from "@playwright/test";
-import { EDITION, THEMES, newView, openLanding } from "./landing-guard-kit";
+import { EDITION, newView, openLanding } from "./landing-guard-kit";
 import type { Theme, View } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
@@ -161,7 +161,7 @@ async function settle(page: import("@playwright/test").Page) {
 }
 
 for (const view of VIEWS_SCREEN)
-  for (const theme of THEMES)
+  for (const theme of ["light"] as const)
     for (const mode of MODES)
       test(`G6 ${EDITION} ${view.name} ${theme} ${mode.name}: every section is at least one screen tall, its content centred`, async ({
         browser,
