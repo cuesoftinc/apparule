@@ -1,6 +1,6 @@
 // New Message, New Group and Add People: selection rules and every state.
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Search, Users } from "lucide-react";
+import { Search, Users } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

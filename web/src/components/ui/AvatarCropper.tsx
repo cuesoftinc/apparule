@@ -19,7 +19,7 @@ import {
   type SquareRequest,
 } from "@/lib/avatar-crop";
 import { useT } from "@/i18n/I18nProvider";
-import { ZoomIn, ZoomOut } from "lucide-react";
+import { ZoomIn, ZoomOut } from "@/components/icons";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 /** The stage's side in CSS px; it fits a 320 px phone with 16 px edges. */

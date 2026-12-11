@@ -4,7 +4,7 @@
 // tabs and one row per reported subject.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { ChevronRight, User } from "lucide-react";
+import { ChevronRight, User } from "@/components/icons";
 import Link from "next/link";
 import type { Report } from "@/models";
 import { Bone } from "@/components/ui/Skeleton";
@@ -39,7 +39,7 @@ export function QueueTabs({
     <div
       role="tablist"
       aria-label={t("Reports")}
-      className="flex gap-6 px-4 pt-3 md:-ms-2.5 md:px-0 md:pt-0"
+      className="flex gap-6 px-page pt-3 md:-ms-2.5 md:px-0 md:pt-0"
     >
       {items.map((item) => {
         const active = tab === item.key;
@@ -81,7 +81,7 @@ export function QueueRows({
   return (
     <ul
       data-testid="moderation-queue"
-      className="flex flex-col gap-1 px-4 pt-5 md:px-0 md:pt-0"
+      className="flex flex-col gap-1 px-page pt-5 md:px-0 md:pt-0"
     >
       {reports.map((report) => {
         const selected = report.id === selectedId;
@@ -93,7 +93,7 @@ export function QueueRows({
               aria-current={selected ? "true" : undefined}
               data-testid="queue-row"
               className={clsx(
-                "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2 min-[880px]:rounded-2xl",
+                "flex min-h-14 w-full items-center gap-3.5 rounded-card px-page py-2 min-[880px]:rounded-2xl",
                 "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
                 selected && SELECTED_ROW,
                 // under 880 the list is alone: the phone's tint, as it was (C87)
@@ -101,12 +101,7 @@ export function QueueRows({
                   "max-[879px]:bg-accent-start/12 max-[879px]:hover:bg-accent-start/16",
               )}
             >
-              <User
-                size={24}
-                strokeWidth={1.5}
-                aria-hidden
-                className="shrink-0 text-text"
-              />
+              <User size={24} aria-hidden className="shrink-0 text-text" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-body text-text">{rowTitle(report)}</span>
                 <span className="truncate text-micro text-text-2">
@@ -164,7 +159,7 @@ export function QueueSkeleton() {
   const t = useT();
   return (
     <div role="status" aria-busy="true" aria-label={t("Loading")}>
-      <div className="flex flex-col gap-5 px-4 pt-5 md:hidden">
+      <div className="flex flex-col gap-5 px-page pt-5 md:hidden">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="flex items-center gap-3">
             <Bone className="size-11 shrink-0 rounded-pill" />
@@ -180,7 +175,10 @@ export function QueueSkeleton() {
         className="hidden flex-col gap-1 md:flex"
       >
         {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="flex min-h-14 items-center gap-3.5 px-4 py-2">
+          <div
+            key={i}
+            className="flex min-h-14 items-center gap-3.5 px-page py-2"
+          >
             <Bone className="size-6 shrink-0 rounded-md" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <LineBone line="h-5" bone="w-40 max-w-full" />

@@ -60,7 +60,7 @@ export function ChoiceList({
               }
             }}
             className={clsx(
-              "flex h-[53px] w-full cursor-pointer items-center gap-3 border-b border-border px-4 text-start",
+              "flex h-[53px] w-full cursor-pointer items-center gap-3 border-b border-border px-page text-start",
               "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
             )}
           >
@@ -99,7 +99,7 @@ export function ChoiceListSkeleton({ rows }: { rows: number }) {
       className="flex flex-col"
     >
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-[54px] items-center gap-3 px-4">
+        <div key={i} className="flex h-[54px] items-center gap-3 px-page">
           <Bone className="size-6 shrink-0 rounded-pill" />
           <Bone className="h-3 w-[190px] max-w-full rounded-pill" />
         </div>

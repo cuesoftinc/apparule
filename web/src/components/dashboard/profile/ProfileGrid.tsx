@@ -6,7 +6,14 @@
 // Again, or the private-account message. A state makes the panel the page's
 // state area (the scaffold's PageState rule), centred in the space left.
 import clsx from "clsx";
-import { Bookmark, Lock, Play, Repeat2, ShoppingBag, User } from "lucide-react";
+import {
+  Bookmark,
+  Lock,
+  Play,
+  Repeat2,
+  ShoppingBag,
+  User,
+} from "@/components/icons";
 import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";

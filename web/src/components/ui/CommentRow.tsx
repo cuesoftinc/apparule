@@ -8,10 +8,11 @@
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Link from "next/link";
-import { Heart } from "lucide-react";
+import { Heart } from "@/components/icons";
 import type { Comment } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
+import { RoleBadges } from "./VerifiedBadge";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface CommentRowProps {
@@ -80,6 +81,7 @@ export function CommentRow({
           ) : (
             <span className="font-semibold">{comment.author.username}</span>
           )}{" "}
+          <RoleBadges person={comment.author} className="align-text-bottom" />{" "}
           {comment.body}
         </p>
         <div className="mt-1 flex items-center gap-4 text-micro text-text-2">
@@ -118,7 +120,8 @@ export function CommentRow({
       >
         <Heart
           size={14}
-          className={comment.liked ? "fill-like text-like" : undefined}
+          filled={comment.liked}
+          className={comment.liked ? "text-like" : undefined}
         />
       </Pressable>
     </div>

@@ -63,7 +63,8 @@ void main() {
           tester
               .getSize(find.widgetWithText(Button, 'Delete My Account'))
               .height,
-          44,
+          48,
+          reason: 'a 44 px face in a 48 px touch slot of the floating bar',
         );
       });
     }

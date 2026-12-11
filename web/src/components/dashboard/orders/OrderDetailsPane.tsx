@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
-  AlertCircle,
+  CircleAlert,
   Ban,
   CalendarDays,
   FileText,
@@ -20,7 +20,7 @@ import {
   Shirt,
   StickyNote,
   Truck,
-} from "lucide-react";
+} from "@/components/icons";
 import { useOrder } from "@/controllers/use-orders";
 import { formatCm, formatMoney } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
@@ -166,7 +166,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
                 </li>
               ))}
             </ul>
-            <AccuracyDisclaimer className="px-4 py-2" />
+            <AccuracyDisclaimer className="px-page py-2" />
           </>
         )}
         {order.fabric || order.colour || order.target_date ? (
@@ -278,7 +278,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
               subtitle={order.tracking}
             />
             {order.shipping?.tracking_number ? (
-              <div className="md:px-4">
+              <div className="md:px-page">
                 <TrackingTimeline shipment={order.shipping} />
               </div>
             ) : null}
@@ -294,7 +294,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
           <>
             <PaneSection bled>{t("Dispute")}</PaneSection>
             <SettingsRow
-              icon={AlertCircle}
+              icon={CircleAlert}
               title={t("Dispute")}
               subtitle={dispute}
             />

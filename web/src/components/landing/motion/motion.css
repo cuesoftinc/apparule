@@ -328,36 +328,6 @@
     transition: opacity 1200ms var(--ln-ease);
   }
 
-  /* nav: gains blur and a shadow once the page scrolls past the hero */
-  .landing[data-motion="on"]
-    nav[data-state="scrolled"]:not([data-over="hero"]) {
-    background-color: color-mix(in srgb, var(--ln-surface) 78%, transparent);
-  }
-  .landing[data-motion="on"] nav[data-state]::before,
-  .landing[data-motion="on"] nav[data-state]::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--ap-duration-slow, 300ms) var(--ln-ease);
-  }
-  .landing[data-motion="on"] nav[data-state]::before {
-    -webkit-backdrop-filter: blur(16px) saturate(1.5);
-    backdrop-filter: blur(16px) saturate(1.5);
-  }
-  .landing[data-motion="on"] nav[data-state]::after {
-    box-shadow: 0 14px 28px -20px
-      color-mix(in srgb, var(--ln-scrim) 55%, transparent);
-  }
-  .landing[data-motion="on"]
-    nav[data-state="scrolled"]:not([data-over="hero"])::before,
-  .landing[data-motion="on"]
-    nav[data-state="scrolled"]:not([data-over="hero"])::after {
-    opacity: 1;
-  }
-
   /* scroll progress hairline */
   .landing .ln-progress {
     position: fixed;

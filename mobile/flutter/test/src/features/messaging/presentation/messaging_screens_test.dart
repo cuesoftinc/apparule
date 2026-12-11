@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/member_row.dart';
@@ -25,6 +28,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
+
+final double _bodyLine =
+    AppTypeTokens.body.fontSize! * AppTypeTokens.body.height!;
+final double _captionLine =
+    AppTypeTokens.caption.fontSize! * AppTypeTokens.caption.height!;
 
 /// A fake whose reads can be held, emptied or failed per test.
 class _Repo extends ConversationRepositoryFake {
@@ -154,8 +162,32 @@ void main() {
         expect(segments.left, 16);
         expect(segments.top, search.bottom + 12);
         expect(segments.height, 44);
-        // Figma: Segmented Control 172 x 44 (iOS), 207 x 44 (Android).
-        expect((segments.width - (ios ? 172 : 207)).abs() < 2, isTrue);
+        // The control hugs its labels: iOS a 14 pill pad and 4 between
+        // segments each side, Android 16 each side, a tick and its 8 gap on
+        // the selected one, a 1 px divider between and a 1 px border.
+        final labelWidths = <double>[
+          for (final label
+              in find
+                  .descendant(
+                    of: find.byType(AppSegmentedControl<MessagesFolder>),
+                    matching: find.byType(Text),
+                  )
+                  .evaluate())
+            tester.getSize(find.byWidget(label.widget)).width,
+        ];
+        final hug = ios
+            ? 2 * (AppSpaceTokens.s14 + AppSpaceTokens.s4)
+            : 2 * AppSpaceTokens.s16;
+        final extras = ios
+            ? 0
+            : 18 + AppSpaceTokens.s8 + (labelWidths.length - 1) + 2;
+        expect(
+          segments.width,
+          closeTo(
+            labelWidths.fold<double>(0, (sum, w) => sum + w + hug) + extras,
+            1,
+          ),
+        );
         final rows = find.byType(ui.ConversationRow);
         expect(rows, findsNWidgets(7));
         final first = tester.getRect(rows.first);
@@ -234,23 +266,31 @@ void main() {
         final header = tester.getRect(find.byType(AppHeader));
         expect(header.height, 56);
         final bubbles = find.byType(MessageBubble);
-        // Figma: bubbles at 60, 130, 220 under the content top, 66, 86 and
-        // 159 tall, the first under a 56 px date wrap.
+        // Figma: the first bubble 60 under the content top (a 56 px date
+        // wrap), then 4 between bubbles. Each is its text lines in Body in
+        // a 10 px padded bubble in a 2 px padded row, a sent one with its 4
+        // px and Caption delivery line; the story reply is received, with
+        // its Caption line, 86 px thumb and two 6 px gaps over the text.
+        double bubble(int lines, {bool sent = false, bool story = false}) =>
+            2 * AppSpaceTokens.s2 +
+            (story ? _captionLine + 2 * AppSpaceTokens.s6 + 86 : 0) +
+            lines * _bodyLine +
+            2 * AppSpaceTokens.s10 +
+            (sent ? AppSpaceTokens.s4 + _captionLine : 0);
         final first = tester.getRect(bubbles.at(0));
         expect(first.top, header.bottom + 60);
-        expect(first.height, 66);
+        expect(first.height, closeTo(bubble(1, sent: true), 0.01));
         final second = tester.getRect(bubbles.at(1));
-        expect(second.top, header.bottom + 130);
-        expect(second.height, 86);
+        expect(second.top, closeTo(first.bottom + AppSpaceTokens.s4, 0.01));
+        expect(second.height, closeTo(bubble(2, sent: true), 0.01));
         final story = tester.getRect(bubbles.at(2));
-        expect(story.top, header.bottom + 220);
-        expect(story.height, 159);
+        expect(story.top, closeTo(second.bottom + AppSpaceTokens.s4, 0.01));
+        expect(story.height, closeTo(bubble(1, story: true), 0.01));
         // The sent bubble hugs the right edge, the received the left.
+        // The floating composer is one pill, a touch target and a line tall.
         expect(
-          (tester.getRect(find.byType(ChatComposer)).height - (ios ? 64 : 65))
-                  .abs() <
-              2,
-          isTrue,
+          tester.getRect(find.byType(AppComposer)).height,
+          AppLayoutTokens.composerHeight,
         );
         expect(find.text('Active now'), findsOneWidget);
         expect(find.text('Sent'), findsOneWidget);
@@ -323,8 +363,8 @@ void main() {
           ),
           findsOneWidget,
         );
-        final composer = tester.widget<ChatComposer>(find.byType(ChatComposer));
-        expect(composer.state, ChatComposerState.disabled);
+        final composer = tester.widget<AppComposer>(find.byType(AppComposer));
+        expect(composer.state, AppComposerState.disabled);
         await tester.tap(find.text('Ask for Review'));
         await tester.pumpAndSettle();
         expect(safety.reviewRequests, 1);
@@ -372,7 +412,7 @@ void main() {
           variant: variant,
         );
         expect(find.byType(RequestBanner), findsOneWidget);
-        expect(find.byType(ChatComposer), findsNothing);
+        expect(find.byType(AppComposer), findsNothing);
         expect(find.text('Message request'), findsOneWidget);
         await tester.tap(find.text('Accept'));
         await tester.pumpAndSettle();

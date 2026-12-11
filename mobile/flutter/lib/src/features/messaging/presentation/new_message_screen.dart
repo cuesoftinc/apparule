@@ -23,7 +23,6 @@ import 'package:apparule/src/features/messaging/presentation/new_message_card.da
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// New Message: the Figma `New Message` frames. Chosen recipients as chips,
@@ -204,7 +203,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                           )
                         : StateMessage(
                             kind: StateMessageKind.empty,
-                            icon: LucideIcons.search,
+                            icon: AppIcons.search,
                             title: l10n.newMessageEmptyTitle,
                             body: l10n.newMessageEmptyBody,
                           ),
@@ -266,7 +265,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                   child: SingleChildScrollView(
                     child: StateMessage(
                       kind: StateMessageKind.error,
-                      icon: LucideIcons.circleAlert,
+                      icon: AppIcons.alertCircle,
                       title: l10n.newMessageErrorTitle,
                       body: l10n.newMessageErrorBody,
                       actionLabel: l10n.newMessageErrorAction,

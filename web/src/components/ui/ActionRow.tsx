@@ -7,7 +7,7 @@
 import { Pressable } from "./Pressable";
 import { useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { Heart, MessageCircle, Repeat2, Send } from "lucide-react";
+import { Heart, MessageCircle, Repeat2, Send } from "@/components/icons";
 import { HangerIcon } from "@/components/icons/HangerIcon";
 import { formatCount } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
@@ -105,8 +105,9 @@ export function ActionRow({
       >
         <Heart
           size={24}
+          filled={liked}
           className={clsx(
-            liked ? "fill-like text-like" : "text-text",
+            liked ? "text-like" : "text-text",
             likeBurst &&
               "animate-[like-burst_240ms_var(--ap-ease-standard)] motion-reduce:animate-none",
           )}

@@ -6,7 +6,14 @@
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Mic, MicOff, Radio, RefreshCw, Video, VideoOff } from "lucide-react";
+import {
+  Mic,
+  MicOff,
+  Radio,
+  RefreshCw,
+  Video,
+  VideoOff,
+} from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";

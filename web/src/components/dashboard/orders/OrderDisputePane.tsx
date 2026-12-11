@@ -96,7 +96,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
       }
     >
       <form
-        className="flex flex-col gap-3 px-4 md:px-0 md:pt-2"
+        className="flex flex-col gap-3 px-page md:px-0 md:pt-2"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -109,7 +109,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
             role="alert"
             title={t("Couldn't submit your dispute")}
             line={t("Check your connection and try again.")}
-            className="-mx-4 py-0 md:mx-0"
+            className="-mx-page py-0 md:mx-0"
             flush
           />
         ) : null}

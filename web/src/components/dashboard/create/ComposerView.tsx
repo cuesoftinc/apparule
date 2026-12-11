@@ -10,7 +10,7 @@
 import { Chip } from "@/components/ui/Chip";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { CircleAlert, User } from "lucide-react";
+import { CircleAlert, User } from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
@@ -31,7 +31,7 @@ import {
 import { CreatorDialog } from "@/components/create/CreatorDialog";
 import { CreatorState } from "@/components/create/CreatorState";
 import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
-import { Hanger } from "@/components/create/icons";
+import { HangerIcon } from "@/components/icons/HangerIcon";
 import { TextAreaField, TextField } from "@/components/ui/FormFields";
 import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
@@ -96,7 +96,7 @@ export function ComposerLoading() {
     <AppPage>
       <PhoneHeader />
       <ComposerHeader />
-      <PageBody className="px-4 pt-2 md:px-0 md:pt-0">
+      <PageBody className="px-page pt-2 md:px-0 md:pt-0">
         <div
           aria-busy="true"
           data-testid="composer-loading"
@@ -157,7 +157,7 @@ export function ComposerView() {
         <PageState>
           <CreatorState
             kind="locked"
-            icon={Hanger}
+            icon={HangerIcon}
             state="designer-upsell"
             title={t("Become a designer")}
             body={t(
@@ -183,7 +183,7 @@ export function ComposerView() {
     <AppPage>
       <PhoneHeader />
       <ComposerHeader />
-      <PageBody className="gap-4 px-4 pb-6 max-md:pt-1 md:px-0 md:pb-0">
+      <PageBody className="gap-4 px-page pb-6 max-md:pt-1 md:px-0 md:pb-0">
         {kycPending ? (
           <Banner
             tone="warn"

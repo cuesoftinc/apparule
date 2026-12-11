@@ -58,16 +58,14 @@ const box = async (page: Page, selector: string): Promise<Box> => {
 const right = (b: Box) => b.x + b.width;
 const bottom = (b: Box) => b.y + b.height;
 
-/** The visible left of a lucide glyph: its path less half the stroke. */
+/** The visible left of an icon glyph: its filled path. */
 const glyphLeft = (page: Page, selector: string) =>
   page
     .locator(selector)
     .first()
-    .evaluate((el) => {
-      const path = el.querySelector("svg path, svg polyline")!;
-      const stroke = parseFloat(getComputedStyle(path).strokeWidth || "0");
-      return path.getBoundingClientRect().left - stroke / 2;
-    });
+    .evaluate(
+      (el) => el.querySelector("svg path")!.getBoundingClientRect().left,
+    );
 
 const pageEdges = async (page: Page) => {
   const c = await box(page, "[data-page-content]");
@@ -133,7 +131,7 @@ test.describe("the open item is marked beside its list", () => {
       expect(await rowBg(0)).not.toBe(await rowBg(1));
       // the detail opens beside the row: no drill-in chevron on any row
       await expect(
-        rows.locator("svg.lucide-chevron-right:visible"),
+        rows.locator('svg[data-app-icon="ChevronRight"]:visible'),
       ).toHaveCount(0);
       // a status filter opens its own first campaign, marked in the list
       await page.getByRole("button", { name: "Ended", exact: true }).click();
@@ -154,9 +152,9 @@ test.describe("the open item is marked beside its list", () => {
       'section[aria-label="Your campaigns"] [data-testid=campaign-row]',
     );
     await expect(rows.first()).toBeVisible();
-    expect(await rows.locator("svg.lucide-chevron-right:visible").count()).toBe(
-      await rows.count(),
-    );
+    expect(
+      await rows.locator('svg[data-app-icon="ChevronRight"]:visible').count(),
+    ).toBe(await rows.count());
   });
 });
 

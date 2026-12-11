@@ -4,7 +4,7 @@
 // minimum order and the lead time.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Tag } from "lucide-react";
+import { Tag } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
@@ -27,16 +27,16 @@ function TermsForm({ initial }: { initial: WholesaleTerms }) {
   const [invalid, setInvalid] = useState(false);
   return (
     <div className="flex flex-col pb-6">
-      <p className="px-4 pt-2 text-body text-text-2">
+      <p className="px-page pt-2 text-body text-text-2">
         {t("wholesaleSettingsIntro")}
       </p>
       {invalid ? (
-        <div className="px-4 pt-2">
+        <div className="px-page pt-2">
           <Banner tone="warn">{t("wholesaleSettingsInvalid")}</Banner>
         </div>
       ) : null}
       {settings.failure ? (
-        <div className="px-4 pt-2">
+        <div className="px-page pt-2">
           <Banner tone="warn">{t("wholesaleSettingsSaveFailed")}</Banner>
         </div>
       ) : null}
@@ -53,7 +53,7 @@ function TermsForm({ initial }: { initial: WholesaleTerms }) {
           />
         }
       />
-      <div className="flex flex-col gap-3 px-4 pt-3">
+      <div className="flex flex-col gap-3 px-page pt-3">
         <TextLine
           label={t("wholesaleMinOrderField")}
           value={units}

@@ -11,8 +11,8 @@ import {
   Radio,
   Send,
   Users,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import type { NotificationPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
@@ -25,7 +25,7 @@ import { N_ } from "@/i18n/marker";
 
 const GROUPS: {
   title: string;
-  rows: { key: keyof NotificationPrefs; title: string; icon: LucideIcon }[];
+  rows: { key: keyof NotificationPrefs; title: string; icon: IconComponent }[];
 }[] = [
   {
     title: N_("Activity"),

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -155,7 +156,10 @@ void main() {
           platform: AppPlatform.ios,
         ),
       );
-      expect(tester.widget<Text>(find.text('Help')).style!.fontSize, 15);
+      expect(
+        tester.widget<Text>(find.text('Help')).style!.fontSize,
+        AppTypeTokens.button.fontSize,
+      );
       await pumpComponent(
         tester,
         const AppHeaderAction(
@@ -164,7 +168,10 @@ void main() {
           platform: AppPlatform.android,
         ),
       );
-      expect(tester.widget<Text>(find.text('Help')).style!.fontSize, 14);
+      expect(
+        tester.widget<Text>(find.text('Help')).style!.fontSize,
+        AppTypeTokens.bodyStrong.fontSize,
+      );
     });
   });
 }

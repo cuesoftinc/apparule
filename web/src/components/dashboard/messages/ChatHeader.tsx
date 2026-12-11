@@ -5,7 +5,14 @@
 // stacked group photos, name over a status line (Active now, Message request,
 // Request sent, or "12 members"), and the more control. A group's more
 // control opens Group Info; a direct chat's opens View Profile, Report, Block, Delete Conversation.
-import { ChevronLeft, Ellipsis, Flag, Ban, Trash2, User } from "lucide-react";
+import {
+  ChevronLeft,
+  Ellipsis,
+  Flag,
+  Ban,
+  Trash2,
+  User,
+} from "@/components/icons";
 import Link from "next/link";
 import type { AccountRef } from "@/models";
 import { MenuItem, Popover } from "@/components/ui/Popover";
@@ -63,7 +70,7 @@ export function ChatHeader({
       <Face src={people[0]?.avatar_url} name={title} size={32} />
     );
   return (
-    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-bg ps-1 pe-2 backdrop-blur-[12px] min-[880px]:gap-2 min-[880px]:ps-4">
+    <header className="ap-glass-top flex h-top-bar shrink-0 items-center gap-1 ps-2 pe-3 min-[880px]:gap-2 min-[880px]:ps-4">
       <RoundButton
         label={t("Back")}
         className={MESSAGES_FRAME.backToInbox}
@@ -92,7 +99,7 @@ export function ChatHeader({
             <Link
               href={profileHref}
               role="menuitem"
-              className="flex w-full items-center gap-3 px-4 py-2.5 text-start text-body text-text hover:bg-border/30"
+              className="flex w-full items-center gap-3 px-page py-2.5 text-start text-body text-text hover:bg-border/30"
             >
               <User size={18} aria-hidden className="shrink-0" />
 

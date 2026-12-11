@@ -22,6 +22,8 @@ import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -127,9 +129,13 @@ void main() {
               of: find.bySemanticsLabel('Home'),
               matching: find.byType(SizedBox),
             )
-            .last,
+            .first,
       );
-      expect(pill.width, 2 * 9 + 4 * 68);
+      expect(
+        pill.width,
+        2 * AppLayoutTokens.barInset +
+            4 * (AppSpaceTokens.s64 + AppSpaceTokens.s8),
+      );
       expect(pill.center.dx, closeTo(393 / 2, 0.5));
     });
 

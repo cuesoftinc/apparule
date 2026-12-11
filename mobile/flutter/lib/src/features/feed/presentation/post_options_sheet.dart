@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/feed/presentation/post_delete_confirm.dart';
@@ -10,7 +11,6 @@ import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The PostCard ⋯ overflow sheet (design.md §3 Popover/MenuItem context
@@ -113,37 +113,37 @@ class PostOptionsMenu extends StatelessWidget {
         if (canRequest)
           _MenuRow(
             label: l10n.postRequestCta,
-            icon: LucideIcons.ruler,
+            icon: AppIcons.ruler,
             onTap: () => Navigator.of(context).pop(_PostOption.request),
           ),
         if (canBoost)
           _MenuRow(
             label: context.l10n.copy053,
-            icon: LucideIcons.megaphone,
+            icon: AppIcons.megaphone,
             onTap: () => Navigator.of(context).pop(_PostOption.boost),
           ),
         if (canEditTags)
           _MenuRow(
             label: l10n.modelTagsEdit,
-            icon: LucideIcons.userPlus,
+            icon: AppIcons.userPlus,
             onTap: () => Navigator.of(context).pop(_PostOption.editTags),
           ),
         _MenuRow(
           label: l10n.postOptionsCopyLink,
-          icon: LucideIcons.copy,
+          icon: AppIcons.copy,
           onTap: () => Navigator.of(context).pop(_PostOption.copyLink),
         ),
         if (canReport)
           _MenuRow(
             label: l10n.postOptionsReport,
-            icon: LucideIcons.flag,
+            icon: AppIcons.flag,
             destructive: true,
             onTap: () => Navigator.of(context).pop(_PostOption.report),
           ),
         if (canDelete)
           _MenuRow(
             label: l10n.postDeleteAction,
-            icon: LucideIcons.trash2,
+            icon: AppIcons.trash,
             destructive: true,
             onTap: () => Navigator.of(context).pop(_PostOption.delete),
           ),

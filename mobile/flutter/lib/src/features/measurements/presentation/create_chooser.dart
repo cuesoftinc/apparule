@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -11,7 +12,6 @@ import 'package:apparule/src/features/measurements/presentation/capture_launcher
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The ➕ tab's unified create chooser (M-11, canvas 548:2725): a
@@ -52,7 +52,7 @@ class _CreateChooserBody extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           ChoiceCard(
-            icon: LucideIcons.camera,
+            icon: AppIcons.camera,
             title: l10n.createChooserMeasureTitle,
             subtitle: l10n.createChooserMeasureMeta,
             primary: true,
@@ -66,7 +66,7 @@ class _CreateChooserBody extends ConsumerWidget {
           if (ref.capabilityAllows(Capability.uploadsImages)) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s12),
             ChoiceCard(
-              icon: LucideIcons.shirt,
+              icon: AppIcons.shirt,
               title: l10n.createChooserPostTitle,
               subtitle: designer
                   ? l10n.createChooserPostMetaDesigner
@@ -86,7 +86,7 @@ class _CreateChooserBody extends ConsumerWidget {
           if (access != null && access.events) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s12),
             ChoiceCard(
-              icon: LucideIcons.calendarPlus,
+              icon: AppIcons.calendarPlus,
               title: l10n.organiserHostEventTitle,
               subtitle: l10n.organiserHostEventMeta,
               onTap: () {
@@ -101,7 +101,7 @@ class _CreateChooserBody extends ConsumerWidget {
             const SizedBox(height: AppSpaceTokens.s12),
             if (access != null && access.live)
               ChoiceCard(
-                icon: LucideIcons.radio,
+                icon: AppIcons.radio,
                 title: l10n.organiserGoLiveTitle,
                 subtitle: l10n.organiserGoLiveMeta,
                 onTap: () {
@@ -113,7 +113,7 @@ class _CreateChooserBody extends ConsumerWidget {
               Opacity(
                 opacity: 0.6,
                 child: ChoiceCard(
-                  icon: LucideIcons.radio,
+                  icon: AppIcons.radio,
                   title: l10n.organiserGoLiveTitle,
                   subtitle: access != null && !access.adult
                       ? l10n.organiserGoLiveMinor
@@ -123,7 +123,7 @@ class _CreateChooserBody extends ConsumerWidget {
           ],
           const SizedBox(height: AppSpaceTokens.s12),
           ChoiceCard(
-            icon: LucideIcons.radio,
+            icon: AppIcons.radio,
             title: l10n.createChooserMoreTitle,
             subtitle: l10n.createChooserMoreMeta,
             onTap: () {

@@ -83,7 +83,7 @@ export function VerificationBlock({
   return (
     <section data-testid="verification-block" className="flex flex-col">
       <GroupTitle>{t("verificationSection")}</GroupTitle>
-      <div className="flex flex-col gap-3 px-4 pb-4">
+      <div className="flex flex-col gap-3 px-page pb-4">
         <p
           className="text-body-lg font-semibold text-text"
           data-testid="verification-status"

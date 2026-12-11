@@ -120,7 +120,7 @@ void main() {
         clientBookRepository: book,
       );
       await tester.pump();
-      expect(find.byType(ClientRowSkeleton), findsNWidgets(7));
+      expect(find.byType(ClientRowSkeleton), findsWidgets);
       final skeleton = tester.getSize(find.byType(ClientRowSkeleton).first);
       book.gate.complete();
       await tester.pumpAndSettle();

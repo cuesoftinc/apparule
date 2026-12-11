@@ -36,7 +36,7 @@ func newOrderRig(t *testing.T, e *env, tag string) orderRig {
 	designer = e.refresh(t, designer)
 	customer := e.signIn(t, "uid-"+tag+"-customer", tag+"-customer@example.com")
 	ready(e, t, customer)
-	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}, {Name: "waist", ValueCM: 70}}, "")
+	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}, {Name: "waist", ValueCM: 70}}, nil, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

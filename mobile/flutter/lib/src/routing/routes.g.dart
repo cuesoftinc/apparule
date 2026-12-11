@@ -78,10 +78,15 @@ List<RouteBase> get $appRoutes => [
   $rolesSettingsRoute,
   $pressRoute,
   $pressReplaysRoute,
+  $pressProfileRoute,
+  $staffVerificationsRoute,
   $designerPressKitRoute,
   $eventPressKitRoute,
   $eventPressRoute,
   $buyerRoute,
+  $wholesaleOrdersRoute,
+  $wholesaleOrderRoute,
+  $sampleRequestRoute,
   $inquiriesRoute,
   $inquiryRoute,
   $wholesaleSettingsRoute,
@@ -2514,6 +2519,64 @@ mixin $PressReplaysRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
+RouteBase get $pressProfileRoute => GoRouteData.$route(
+  path: '/press-profile/:username',
+  hasOverriddenOnExit: false,
+  factory: $PressProfileRoute._fromState,
+);
+
+mixin $PressProfileRoute on GoRouteData {
+  static PressProfileRoute _fromState(GoRouterState state) =>
+      PressProfileRoute(username: state.pathParameters['username']!);
+
+  PressProfileRoute get _self => this as PressProfileRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/press-profile/${Uri.encodeComponent(_self.username)}',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $staffVerificationsRoute => GoRouteData.$route(
+  path: '/staff/verifications',
+  hasOverriddenOnExit: false,
+  factory: $StaffVerificationsRoute._fromState,
+);
+
+mixin $StaffVerificationsRoute on GoRouteData {
+  static StaffVerificationsRoute _fromState(GoRouterState state) =>
+      const StaffVerificationsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/staff/verifications');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
 RouteBase get $designerPressKitRoute => GoRouteData.$route(
   path: '/press-kit/designer/:username',
   hasOverriddenOnExit: false,
@@ -2617,6 +2680,95 @@ mixin $BuyerRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/buyer');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $wholesaleOrdersRoute => GoRouteData.$route(
+  path: '/wholesale/orders',
+  hasOverriddenOnExit: false,
+  factory: $WholesaleOrdersRoute._fromState,
+);
+
+mixin $WholesaleOrdersRoute on GoRouteData {
+  static WholesaleOrdersRoute _fromState(GoRouterState state) =>
+      const WholesaleOrdersRoute();
+
+  @override
+  String get location => GoRouteData.$location('/wholesale/orders');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $wholesaleOrderRoute => GoRouteData.$route(
+  path: '/wholesale/orders/:id',
+  hasOverriddenOnExit: false,
+  factory: $WholesaleOrderRoute._fromState,
+);
+
+mixin $WholesaleOrderRoute on GoRouteData {
+  static WholesaleOrderRoute _fromState(GoRouterState state) =>
+      WholesaleOrderRoute(id: state.pathParameters['id']!);
+
+  WholesaleOrderRoute get _self => this as WholesaleOrderRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/wholesale/orders/${Uri.encodeComponent(_self.id)}',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $sampleRequestRoute => GoRouteData.$route(
+  path: '/wholesale/samples/:id',
+  hasOverriddenOnExit: false,
+  factory: $SampleRequestRoute._fromState,
+);
+
+mixin $SampleRequestRoute on GoRouteData {
+  static SampleRequestRoute _fromState(GoRouterState state) =>
+      SampleRequestRoute(id: state.pathParameters['id']!);
+
+  SampleRequestRoute get _self => this as SampleRequestRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/wholesale/samples/${Uri.encodeComponent(_self.id)}',
+  );
 
   @override
   void go(BuildContext context) => context.go(location);

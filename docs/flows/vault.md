@@ -72,9 +72,10 @@ flowchart TD
   field set; when it is null the sheet interposes a one-time Women/Men
   chooser and persists the answer (editable later in profile settings).
   Values validated 10–200 cm per measure with the advisory ranges below, out-of-range prompts a "double-check" confirm, not a hard block (bodies
-  vary). Manual sessions carry **no height** — `input_height_cm` is null
-  for `method: manual` (data-model.md §2; height is a capture-pipeline
-  input, not a property of tape values).
+  vary). The form asks for a height (required) and a weight (optional) above the
+  measures (R130); a manual session stores both (`input_height_cm`,
+  `input_weight_kg`) and, with a height, builds the 3D body. The API keeps the
+  height optional so older builds keep working.
 
   **Women** (18):
 

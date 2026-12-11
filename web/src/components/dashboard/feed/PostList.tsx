@@ -145,7 +145,7 @@ export function PostList({
 
   if (feed.loading) {
     return (
-      <div aria-busy="true" className="flex flex-col gap-6">
+      <div aria-busy="true" className="flex flex-col gap-8">
         <PostCard skeleton />
         <PostCard skeleton />
       </div>
@@ -164,7 +164,7 @@ export function PostList({
     <>
       <ul
         ref={listRef}
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-8"
         data-testid={`${testId}-list`}
       >
         {feed.posts

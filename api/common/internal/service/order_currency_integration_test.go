@@ -17,7 +17,7 @@ func TestRequestCurrencyIsThePostsOrItsDesignersNeverAssumed(t *testing.T) {
 	ctx := context.Background()
 	customer := e.signIn(t, "uid-cur-customer", "cur-customer@example.com")
 	ready(e, t, customer)
-	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}}, "")
+	sess, err := e.s.CreateManualSession(ctx, customer, []service.ManualInput{{Name: "bust", ValueCM: 92}}, nil, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

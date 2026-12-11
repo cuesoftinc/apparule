@@ -4,7 +4,7 @@
 // form uses (five radio buttons, pointer cursor, visible focus ring).
 import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 
 export function Stars({
@@ -28,11 +28,8 @@ export function Stars({
           key={n}
           size={size}
           aria-hidden
-          className={
-            n <= Math.round(value)
-              ? "fill-warn text-warn"
-              : "fill-transparent text-text-2/50"
-          }
+          filled={n <= Math.round(value)}
+          className={n <= Math.round(value) ? "text-warn" : "text-text-2/50"}
         />
       ))}
     </span>
@@ -70,11 +67,8 @@ export function StarPicker({
             <Star
               size={28}
               aria-hidden
-              className={
-                n <= value
-                  ? "fill-warn text-warn"
-                  : "fill-transparent text-text-2/60"
-              }
+              filled={n <= value}
+              className={n <= value ? "text-warn" : "text-text-2/60"}
             />
           </IconButton>
         ))}

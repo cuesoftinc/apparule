@@ -1,7 +1,7 @@
 // B1 feed — screen-state parity (three-frame rule): loading skeletons,
 // empty with explore CTA, default with posts + caught-up divider (MI-6).
 import { expectGlyph } from "@/components/ui/test-glyph";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/icons";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

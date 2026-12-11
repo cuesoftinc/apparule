@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -29,7 +30,6 @@ import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -287,14 +287,14 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
         if (_failed)
           AppBannerRow(
             message: l10n.sendToFailed,
-            icon: LucideIcons.circleAlert,
+            icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s4,
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s8,
           ),
           child: SearchField(
@@ -307,7 +307,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
         ),
         if (_selected.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
+            ),
             child: Wrap(
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
@@ -350,9 +352,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
     final pin = !searching && designer != null;
     Widget head(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s12,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s4,
       ),
       child: Text(
@@ -385,7 +387,7 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
             padding: const EdgeInsets.all(AppSpaceTokens.s16),
             child: StateMessage(
               kind: StateMessageKind.error,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               title: l10n.sendToLoadFailed,
               actionLabel: l10n.newMessageErrorAction,
               onAction: () =>
@@ -448,9 +450,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
     final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s8,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s12,
       ),
       child: Column(
@@ -484,13 +486,13 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
       children: <Widget>[
         MenuItem(
           dense: true,
-          icon: LucideIcons.link,
+          icon: AppIcons.link,
           label: l10n.shareLinkOnly,
           onPressed: () => pick(_Outside.link),
         ),
         MenuItem(
           dense: true,
-          icon: LucideIcons.ruler,
+          icon: AppIcons.ruler,
           label: l10n.shareLinkWithMeasurements,
           onPressed: () => pick(_Outside.measurements),
         ),

@@ -4,7 +4,7 @@
 // the total, then "Submit for Review". The card is entered on Campaign
 // Payment once the review has passed (flows/ads.md §5: nobody is charged for
 // an ad that is rejected).
-import { Bell } from "lucide-react";
+import { Bell } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";

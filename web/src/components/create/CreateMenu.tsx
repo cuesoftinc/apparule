@@ -12,8 +12,8 @@ import {
   Radio,
   Shirt,
   Video,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
@@ -22,7 +22,7 @@ import { N_ } from "@/i18n/marker";
 
 export type CreateChoice = "story" | "look" | "reel" | "sketch" | "live";
 
-const ROWS: { key: CreateChoice; label: string; icon: LucideIcon }[] = [
+const ROWS: { key: CreateChoice; label: string; icon: IconComponent }[] = [
   { key: "story", label: N_("Story"), icon: Camera },
   { key: "look", label: N_("Look"), icon: Shirt },
   { key: "reel", label: N_("Reel"), icon: Video },
@@ -125,7 +125,7 @@ export function CreateMenu({
                 onClick={() => onChoose(key)}
                 className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-card px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
-                <Icon size={20} strokeWidth={1.8} aria-hidden />
+                <Icon size={20} aria-hidden />
                 {label}
               </Pressable>
             ))}

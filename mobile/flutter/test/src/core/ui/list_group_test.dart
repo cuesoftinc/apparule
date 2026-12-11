@@ -1,7 +1,7 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_component.dart';
@@ -102,7 +102,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+      expect(find.byIcon(AppIcons.chevronRight), findsOneWidget);
     });
 
     testWidgets('a toggle row carries a switch that reports the flip', (

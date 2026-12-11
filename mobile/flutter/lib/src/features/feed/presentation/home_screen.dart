@@ -2,10 +2,12 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
@@ -47,7 +49,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Home: the Figma `Feed` frames. The header (R16: create plus on the left,
@@ -88,61 +89,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       backgroundColor: context.appColors.bgSurface,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: <Widget>[
-            AppHeader(
-              style: AppHeaderStyle.home,
-              sideSlot: 88,
-              leading: context.windowClass.hasRail
-                  ? null
-                  : AppIconButton(
-                      icon: AppIcons.plus,
-                      size: AppIconButtonSize.l,
-                      style: AppIconButtonStyle.bare,
-                      semanticLabel: l10n.homeCreateLabel,
-                      onPressed: () => unawaited(showCreateChooser(context)),
-                    ),
-              center: const BrandWordmark(height: 20),
-              trailing: context.windowClass.hasRail
-                  ? null
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        AppIconButton(
-                          icon: AppIcons.heart,
-                          size: AppIconButtonSize.l,
-                          style: AppIconButtonStyle.bare,
-                          unreadDot: unread,
-                          semanticLabel: l10n.feedNotificationsLabel,
-                          onPressed: () =>
-                              const NotificationsRoute().push<void>(context),
-                        ),
-                        AppIconButton(
-                          icon: AppIcons.messages,
-                          size: AppIconButtonSize.l,
-                          style: AppIconButtonStyle.bare,
-                          unreadDot: ordersBadge > 0 || unreadChats > 0,
-                          semanticLabel: ordersBadge > 0 || unreadChats > 0
-                              ? l10n.homeMessagesUnreadLabel
-                              : l10n.homeMessagesLabel,
-                          onPressed: () =>
-                              const MessagesRoute().push<void>(context),
-                        ),
-                      ],
-                    ),
-              bottom: AppFeedTabs<FeedTab>(
-                tabs: <(FeedTab, String)>[
-                  (FeedTab.following, l10n.feedTabFollowing),
-                  (FeedTab.forYou, l10n.feedTabForYou),
-                ],
-                selected: _tab,
-                onChanged: (tab) => setState(() => _tab = tab),
-              ),
+        child: TopBarHost(
+          ground: context.appColors.bgSurface,
+          hides: context.windowClass.isCompact,
+          bar: AppHeader(
+            style: AppHeaderStyle.home,
+            sideSlot: 2 * AppLayoutTokens.touchTarget,
+            leading: context.windowClass.hasRail
+                ? null
+                : AppIconButton(
+                    icon: AppIcons.plus,
+                    size: AppIconButtonSize.l,
+                    style: AppIconButtonStyle.bare,
+                    semanticLabel: l10n.homeCreateLabel,
+                    onPressed: () => unawaited(showCreateChooser(context)),
+                  ),
+            center: const BrandWordmark(height: 20),
+            trailing: context.windowClass.hasRail
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      AppIconButton(
+                        icon: AppIcons.heart,
+                        size: AppIconButtonSize.l,
+                        style: AppIconButtonStyle.bare,
+                        unreadDot: unread,
+                        semanticLabel: l10n.feedNotificationsLabel,
+                        onPressed: () =>
+                            const NotificationsRoute().push<void>(context),
+                      ),
+                      AppIconButton(
+                        icon: AppIcons.messages,
+                        size: AppIconButtonSize.l,
+                        style: AppIconButtonStyle.bare,
+                        unreadDot: ordersBadge > 0 || unreadChats > 0,
+                        semanticLabel: ordersBadge > 0 || unreadChats > 0
+                            ? l10n.homeMessagesUnreadLabel
+                            : l10n.homeMessagesLabel,
+                        onPressed: () =>
+                            const MessagesRoute().push<void>(context),
+                      ),
+                    ],
+                  ),
+            bottom: AppFeedTabs<FeedTab>(
+              tabs: <(FeedTab, String)>[
+                (FeedTab.following, l10n.feedTabFollowing),
+                (FeedTab.forYou, l10n.feedTabForYou),
+              ],
+              selected: _tab,
+              onChanged: (tab) => setState(() => _tab = tab),
             ),
-            Expanded(
-              child: _HomeList(key: ValueKey<FeedTab>(_tab), tab: _tab),
-            ),
-          ],
+          ),
+          body: _HomeList(key: ValueKey<FeedTab>(_tab), tab: _tab),
         ),
       ),
     );
@@ -220,8 +219,8 @@ class _HomeList extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(
               top: 76,
-              left: AppSpaceTokens.s16,
-              right: AppSpaceTokens.s16,
+              left: AppLayoutTokens.pageMargin,
+              right: AppLayoutTokens.pageMargin,
             ),
             child: EmptyState(
               kind: tab == FeedTab.forYou
@@ -257,12 +256,12 @@ class _HomeList extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(
               top: 106,
-              left: AppSpaceTokens.s16,
-              right: AppSpaceTokens.s16,
+              left: AppLayoutTokens.pageMargin,
+              right: AppLayoutTokens.pageMargin,
             ),
             child: StateMessage(
               kind: StateMessageKind.error,
-              icon: LucideIcons.circleAlert,
+              icon: AppIcons.alertCircle,
               title: l10n.homeErrorTitle,
               body: l10n.homeErrorBody,
               actionLabel: l10n.homeTryAgain,
@@ -328,7 +327,7 @@ class _WideHomeList extends ConsumerWidget {
     final l10n = context.l10n;
     Widget trayRow(StoryTrayState state) => tray(state);
     Widget centred(Widget child) => SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpaceTokens.s16),
+      padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
       child: child,
     );
 
@@ -388,7 +387,7 @@ class _WideHomeList extends ConsumerWidget {
             child: centred(
               StateMessage(
                 kind: StateMessageKind.error,
-                icon: LucideIcons.circleAlert,
+                icon: AppIcons.alertCircle,
                 title: l10n.homeErrorTitle,
                 body: l10n.homeErrorBody,
                 actionLabel: l10n.homeTryAgain,

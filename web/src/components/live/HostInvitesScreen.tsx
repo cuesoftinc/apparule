@@ -5,7 +5,7 @@
 // Withdraw on a pending one.
 import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
-import { Lock, Search } from "lucide-react";
+import { Lock, Search } from "@/components/icons";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { TextField } from "@/components/ui/FormFields";
@@ -125,7 +125,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
         className="flex flex-1 flex-col"
       >
         <LivePageHeader title={t("Invite Designers")} back={back} />
-        <div className="grid items-start gap-x-10 gap-y-8 px-4 pb-10 pt-3 md:px-0 md:pt-6 min-[900px]:grid-cols-2">
+        <div className="grid items-start gap-x-10 gap-y-8 px-page pb-10 pt-3 md:px-0 md:pt-6 min-[900px]:grid-cols-2">
           <section aria-labelledby="invite-new-heading" className="min-w-0">
             <h2
               id="invite-new-heading"

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,8 +22,19 @@ void main() {
 
       for (final (platform, size, weight, line)
           in <(AppPlatform, double, FontWeight, double)>[
-            (AppPlatform.android, 14, FontWeight.w600, 20),
-            (AppPlatform.ios, 15, FontWeight.w700, 20),
+            (
+              AppPlatform.android,
+              AppTypeTokens.bodyStrong.fontSize!,
+              AppTypeTokens.bodyStrong.fontWeight!,
+              AppTypeTokens.bodyStrong.fontSize! *
+                  AppTypeTokens.bodyStrong.height!,
+            ),
+            (
+              AppPlatform.ios,
+              AppTypeTokens.button.fontSize!,
+              AppTypeTokens.button.fontWeight!,
+              AppTypeTokens.button.fontSize! * AppTypeTokens.button.height!,
+            ),
           ]) {
         await tester.pumpApp(
           Center(

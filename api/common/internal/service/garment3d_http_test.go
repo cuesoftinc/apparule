@@ -221,7 +221,7 @@ func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) 
 
 	ready(e.env, t, viewer)
 	measure := func(bust float64) {
-		if _, err := e.s.CreateManualSession(context.Background(), viewer, []service.ManualInput{{Name: "bust", ValueCM: bust}, {Name: "waist", ValueCM: 74}}, ""); err != nil {
+		if _, err := e.s.CreateManualSession(context.Background(), viewer, []service.ManualInput{{Name: "bust", ValueCM: bust}, {Name: "waist", ValueCM: 74}}, nil, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

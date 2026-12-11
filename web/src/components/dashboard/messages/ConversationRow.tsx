@@ -8,7 +8,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "@/components/icons";
 import type { InboxItem } from "@/models";
 import { Face, UnreadDot, formatInboxAge } from "./parts";
 import { useT } from "@/i18n/I18nProvider";
@@ -103,7 +103,7 @@ export function ConversationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "flex h-[72px] w-full items-center gap-3 rounded-card px-4 py-2 text-start",
+        "flex h-[72px] w-full items-center gap-3 rounded-card px-page py-2 text-start",
         "transition-colors duration-120 ease-standard motion-reduce:transition-none",
         selected ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
       )}
@@ -155,7 +155,7 @@ export function ConversationRowSkeleton() {
     <div
       aria-hidden="true"
       data-testid="conversation-skeleton"
-      className="flex h-[72px] w-full items-center gap-3 px-4 py-2"
+      className="flex h-[72px] w-full items-center gap-3 px-page py-2"
     >
       <span className="size-14 shrink-0 rounded-pill bg-border" />
       <span className="flex min-w-0 flex-1 flex-col gap-2">

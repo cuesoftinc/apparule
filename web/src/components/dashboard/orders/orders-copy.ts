@@ -100,14 +100,14 @@ export function settlementNote(
           "Your card issuer has an open dispute on this payment. The payout stays frozen until it is settled.",
         )
       : tNow(
-          "The customer's card issuer opened a dispute on this payment. The payout is frozen until it is settled.",
+          "The customer’s card issuer opened a dispute on this payment. The payout is frozen until it is settled.",
         );
   }
   if (payment.chargeback === "lost") {
     return role === "customer"
       ? tNow("The card dispute was settled and this payment went back to you.")
       : tNow(
-          "The card dispute was settled in the customer's favour, so this payment went back to them.",
+          "The card dispute was settled in the customer’s favour, so this payment went back to them.",
         );
   }
   if (payment.chargeback === "won") {

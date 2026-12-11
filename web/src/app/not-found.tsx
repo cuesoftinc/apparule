@@ -4,7 +4,7 @@
 // error shell (system QA finding: off-brand, no tokens, no way home).
 // Same anatomy as the EmptyState masters: icon · one-line · one CTA; the CTA
 // takes a signed-in visitor back to the feed, anyone else to the landing.
-import { Compass } from "lucide-react";
+import { Compass } from "@/components/icons";
 import { AppHomeLink } from "@/components/auth/AppHomeLink";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { useT } from "@/i18n/I18nProvider";

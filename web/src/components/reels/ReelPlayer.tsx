@@ -31,7 +31,7 @@ import {
   SlidersHorizontal,
   Volume2,
   VolumeX,
-} from "lucide-react";
+} from "@/components/icons";
 import { useShellChrome } from "@/components/dashboard/shell-chrome";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatMoney } from "@/lib/format";
@@ -363,7 +363,7 @@ export function ReelPlayer({
               styles.heart,
             )}
           >
-            <Heart size={96} className="fill-white text-white drop-shadow-lg" />
+            <Heart size={96} filled className="text-white drop-shadow-lg" />
           </span>
         ) : null}
 
@@ -378,11 +378,7 @@ export function ReelPlayer({
               playing && "opacity-60",
             )}
           >
-            {playing ? (
-              <Pause size={28} className="fill-current" />
-            ) : (
-              <Play size={28} className="fill-current" />
-            )}
+            {playing ? <Pause size={28} filled /> : <Play size={28} filled />}
           </Pressable>
         ) : null}
 
@@ -394,7 +390,7 @@ export function ReelPlayer({
             <Pressable
               type="button"
               onClick={() => setPlayError(false)}
-              className="inline-flex h-9 items-center gap-2 rounded-pill bg-media-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35"
+              className="inline-flex h-9 items-center gap-2 rounded-pill bg-media-pill px-page text-caption font-semibold transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35"
             >
               <RotateCw size={14} />
 
@@ -427,12 +423,12 @@ export function ReelPlayer({
 
       <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pe-3 max-md:max-w-[300px]">
         {reel.reposted_by ? (
-          <p className="mb-1 flex items-center gap-1.5 px-4 text-caption text-on-media-soft">
+          <p className="mb-1 flex items-center gap-1.5 px-page text-caption text-on-media-soft">
             {t("Reposted by")} {reel.reposted_by.account.display_name}
           </p>
         ) : null}
         {label ? (
-          <div className="px-4">
+          <div className="px-page">
             <Link
               href={`/p/${reel.id}`}
               className="inline-flex h-8 items-center gap-2 rounded-pill bg-media-pill px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-immersive/90 active:bg-immersive"
@@ -480,7 +476,7 @@ export function ReelPlayer({
           </Pressable>
         </div>
         {reel.caption ? (
-          <p className="mt-2 px-4 text-body leading-[21px]">
+          <p className="mt-2 px-page text-body leading-[21px]">
             {expanded ? reel.caption : caption.head}
             {caption.truncated && !expanded ? (
               <>
@@ -496,7 +492,7 @@ export function ReelPlayer({
             ) : null}
           </p>
         ) : null}
-        <p className="mt-1.5 flex items-center gap-2 px-4 text-micro text-on-media-soft">
+        <p className="mt-1.5 flex items-center gap-2 px-page text-micro text-on-media-soft">
           <NotepadText size={14} aria-hidden="true" />
           <span className="truncate">
             {t("Original audio ·")} {designer.display_name}

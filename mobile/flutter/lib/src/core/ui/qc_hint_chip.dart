@@ -2,8 +2,8 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `QCHintChip` set's `code` axis (62:634) — 1:1 with the
@@ -14,23 +14,23 @@ import 'package:material_ui/material_ui.dart';
 /// naming the failure family; `arms_position` copy is pose-contextual
 /// (front clearance vs side relaxed) via [guidanceFor].
 enum QcFailCode {
-  noBody('no_body', LucideIcons.user),
-  multipleBodies('multiple_bodies', LucideIcons.user),
-  partialBody('partial_body', LucideIcons.ruler),
-  undecodableImage('undecodable_image', LucideIcons.x),
-  lowResolution('low_resolution', LucideIcons.camera),
-  poorLighting('poor_lighting', LucideIcons.camera),
-  blurry('blurry', LucideIcons.camera),
-  notFrontal('not_frontal', LucideIcons.user),
-  cameraTilt('camera_tilt', LucideIcons.camera),
-  armsPosition('arms_position', LucideIcons.user),
-  tooFar('too_far', LucideIcons.search),
-  notSideProfile('not_side_profile', LucideIcons.user),
-  notMeasurable('not_measurable', LucideIcons.camera),
+  noBody('no_body', AppIcons.user),
+  multipleBodies('multiple_bodies', AppIcons.user),
+  partialBody('partial_body', AppIcons.ruler),
+  undecodableImage('undecodable_image', AppIcons.close),
+  lowResolution('low_resolution', AppIcons.camera),
+  poorLighting('poor_lighting', AppIcons.camera),
+  blurry('blurry', AppIcons.camera),
+  notFrontal('not_frontal', AppIcons.user),
+  cameraTilt('camera_tilt', AppIcons.camera),
+  armsPosition('arms_position', AppIcons.user),
+  tooFar('too_far', AppIcons.search),
+  notSideProfile('not_side_profile', AppIcons.user),
+  notMeasurable('not_measurable', AppIcons.camera),
 
   /// The upload gate's safety check refused the photo (flows/upload-gate.md);
   /// the copy is the gateway's sentence for a measurement photo.
-  refusedUnsafe('refused_unsafe', LucideIcons.x);
+  refusedUnsafe('refused_unsafe', AppIcons.close);
 
   const QcFailCode(this.wireName, this.icon);
 

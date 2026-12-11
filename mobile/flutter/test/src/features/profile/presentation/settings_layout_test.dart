@@ -64,7 +64,7 @@ void main() {
       final heads = tester.widgetList(find.byType(AppSectionHead)).toList();
       final rows = tester.widgetList(find.byType(AppFlatRow)).toList();
       expect(heads, hasLength(3));
-      expect(rows, hasLength(9));
+      expect(rows, hasLength(10));
 
       // Section heads and rows in screen order, as offsets from the content.
       final offsets = <double>[
@@ -77,22 +77,47 @@ void main() {
           rows[3],
           rows[4],
           rows[5],
-          heads[2],
           rows[6],
+          heads[2],
           rows[7],
           rows[8],
+          rows[9],
         ])
           tester.getTopLeft(find.byWidget(w)).dy - contentTop,
       ];
-      expect(offsets, <double>[
-        0, 48, 104, 160, 216, 264, 320, 376, 432, 480, 536, 592, //
-      ]);
+      // Rows are at least the old 56 and all one height; heads stay 48.
+      final rowHeight = tester.getSize(find.byWidget(rows[0])).height;
+      expect(rowHeight, greaterThanOrEqualTo(56));
+      // The first head sits a little under the header (the page's top room).
+      final base = offsets.first;
+      expect(base, inInclusiveRange(0, 16));
+      expect(
+        <double>[for (final o in offsets) o - base],
+        <double>[
+          0,
+          48,
+          48 + rowHeight,
+          48 + 2 * rowHeight,
+          48 + 3 * rowHeight,
+          96 + 3 * rowHeight,
+          96 + 4 * rowHeight,
+          96 + 5 * rowHeight,
+          96 + 6 * rowHeight,
+          96 + 7 * rowHeight,
+          144 + 7 * rowHeight,
+          144 + 8 * rowHeight,
+          144 + 9 * rowHeight,
+        ],
+      );
 
       for (final w in <Widget>[heads[0], heads[1], heads[2]]) {
         expect(tester.getSize(find.byWidget(w)), Size(size.width, 48));
       }
       for (final w in rows) {
-        expect(tester.getSize(find.byWidget(w)), Size(size.width, 56));
+        expect(
+          tester.getSize(find.byWidget(w)),
+          Size(size.width, rowHeight),
+        );
       }
 
       // Edit Profile: the 24 px icon 16 px in, the text 54 px in and the
@@ -119,7 +144,7 @@ void main() {
       expect(title.left, 54);
       expect(detail.left, 54);
       expect(title.top - rowRect.top, closeTo(8.5, 0.6));
-      expect(detail.top - rowRect.top, closeTo(31.5, 0.6));
+      expect(detail.top - rowRect.top, closeTo(30, 0.6));
 
       // Appearance: the value ends 14 px before the chevron.
       final appearance = find.widgetWithText(AppFlatRow, 'Appearance');

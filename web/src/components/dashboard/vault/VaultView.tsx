@@ -305,7 +305,7 @@ export function VaultView({
 
   if (vault.loading) {
     return (
-      <AppPage className="px-4 pb-32">
+      <AppPage className="px-page pb-32">
         {header}
         <PageBody>
           <VaultSkeleton />
@@ -317,7 +317,7 @@ export function VaultView({
 
   if (vault.error || (complete.length === 0 && !pending)) {
     return (
-      <AppPage className="px-4">
+      <AppPage className="px-page">
         {header}
         <PageState>
           {vault.error ? (
@@ -340,7 +340,7 @@ export function VaultView({
   }
 
   return (
-    <AppPage className="px-4 pb-32">
+    <AppPage className="px-page pb-32">
       {header}
       <PageBody>
         <div className="grid gap-x-9 gap-y-4 md:gap-y-10 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]">

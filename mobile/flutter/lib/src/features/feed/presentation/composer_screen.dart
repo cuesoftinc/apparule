@@ -8,13 +8,17 @@ import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show photoGridDelegate;
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -31,7 +35,6 @@ import 'package:apparule/src/features/models/presentation/models_providers.dart'
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// C15 — the designer post composer (M-11; canvas 551:2866 empty /
@@ -481,46 +484,48 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         title: l10n.composerTitle,
         onBack: back,
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s24,
-        ),
-        children: <Widget>[
-          photosLabel,
-          const SizedBox(height: AppSpaceTokens.s8),
-          if (_media.isEmpty) ...<Widget>[
-            _AddZone(
-              label: l10n.composerAddPhotos,
-              onTap: _posting ? null : _addPhotos,
+      resizeToAvoidBottomInset: false,
+      body: FloatingBarHost(
+        body: KeyboardFit(
+          child: Builder(
+            builder: (context) => ListView(
+              padding: appScrollPadding(
+                context,
+                const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s24,
+                ),
+              ),
+              children: <Widget>[
+                photosLabel,
+                const SizedBox(height: AppSpaceTokens.s8),
+                if (_media.isEmpty) ...<Widget>[
+                  _AddZone(
+                    label: l10n.composerAddPhotos,
+                    onTap: _posting ? null : _addPhotos,
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s12),
+                  limits,
+                ] else
+                  grid(),
+                ...refusalCards,
+                const SizedBox(height: AppSpaceTokens.s24),
+                captionLabel,
+                const SizedBox(height: AppSpaceTokens.s8),
+                captionField(),
+                if (snapshotOffered) ...<Widget>[
+                  const SizedBox(height: AppSpaceTokens.s24),
+                  snapshot,
+                ],
+                const SizedBox(height: AppSpaceTokens.s24),
+                modelTags,
+              ],
             ),
-            const SizedBox(height: AppSpaceTokens.s12),
-            limits,
-          ] else
-            grid(),
-          ...refusalCards,
-          const SizedBox(height: AppSpaceTokens.s24),
-          captionLabel,
-          const SizedBox(height: AppSpaceTokens.s8),
-          captionField(),
-          if (snapshotOffered) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s24),
-            snapshot,
-          ],
-          const SizedBox(height: AppSpaceTokens.s24),
-          modelTags,
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s8,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s16,
+          ),
         ),
-        child: postButton,
+        bar: FloatingActionBar(actions: <Widget>[postButton]),
       ),
     );
   }
@@ -582,7 +587,7 @@ class _AddZone extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  Icon(LucideIcons.plus, size: 24, color: colors.textPrimary),
+                  Icon(AppIcons.plus, size: 24, color: colors.textPrimary),
                   const SizedBox(height: AppSpaceTokens.s14),
                   Text(
                     label,
@@ -627,11 +632,7 @@ class _AddTile extends StatelessWidget {
           CustomPaint(
             painter: _DashedBorderPainter(color: colors.lineStrong, radius: 0),
             child: SizedBox.expand(
-              child: Icon(
-                LucideIcons.plus,
-                size: 24,
-                color: colors.textPrimary,
-              ),
+              child: Icon(AppIcons.plus, size: 24, color: colors.textPrimary),
             ),
           ),
           ...appControlOverlays(context, state, radius: BorderRadius.zero),
@@ -727,7 +728,7 @@ class _MediaTile extends StatelessWidget {
                         ),
                         child: SizedBox.expand(
                           child: Icon(
-                            LucideIcons.x,
+                            AppIcons.close,
                             size: 12,
                             color: colors.textOnMedia,
                           ),
@@ -865,7 +866,7 @@ class _SnapshotToggleCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpaceTokens.s2),
                   child: Icon(
-                    LucideIcons.ruler,
+                    AppIcons.ruler,
                     size: 24,
                     color: colors.textPrimary,
                   ),

@@ -42,8 +42,8 @@ func loadWith(t *testing.T, extra map[string]string) *Config {
 
 func TestCapabilityReportIsOffWhenNothingOptionalIsConfigured(t *testing.T) {
 	got := loadWith(t, nil).CapabilityReport()
-	if got != (capability.Report{}) {
-		t.Fatalf("report = %+v, want every capability off", got)
+	if got != (capability.Report{PressBuyers: true}) {
+		t.Fatalf("report = %+v, want every optional capability off", got)
 	}
 }
 
