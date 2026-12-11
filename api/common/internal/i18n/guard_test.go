@@ -33,7 +33,7 @@ func serviceSources(t *testing.T) map[string]string {
 
 // Every catalog key a call site names exists: a typo would otherwise show the key itself to a person.
 func TestEveryKeyAServiceNamesIsInTheCatalog(t *testing.T) {
-	literal := regexp.MustCompile(`(?:say|i18n\.T|i18n\.TN)\((?:lang, )?"([a-z0-9_.]+)"[,)]`)
+	literal := regexp.MustCompile(`(?:say|i18n\.T|i18n\.TN)\((?:lang, )?"([A-Za-z0-9_.]+)"[,)]`)
 	seen := 0
 	for f, src := range serviceSources(t) {
 		for _, m := range literal.FindAllStringSubmatch(src, -1) {
