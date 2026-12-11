@@ -121,8 +121,8 @@ type LabelRequest struct {
 	// bought from a draft the rate does not name.
 	Tried []string
 	// Progress, when set, is called with the carrier's id of a draft the adapter is about to buy, before it
-	// buys, so the caller can keep it for a lookup after a crash.
-	Progress func(carrierRef string)
+	// buys, so the caller can keep it for a lookup after a crash. An error from it stops the purchase.
+	Progress func(carrierRef string) error
 }
 
 type Label struct {

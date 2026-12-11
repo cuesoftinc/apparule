@@ -358,11 +358,29 @@ func TestEasyPostReportsTheDraftItBuysFromBeforeBuying(t *testing.T) {
 	var reported []string
 	var buysThen int
 	l := LabelRequest{Reference: "o", Key: "k", Rate: rates[0], From: q.From, To: q.To, Parcel: q.Parcel, Customs: q.Customs, International: true,
-		Progress: func(ref string) { reported = append(reported, ref); buysThen = d.Count("POST /shipments/shp_2/buy") }}
+		Progress: func(ref string) error {
+			reported = append(reported, ref)
+			buysThen = d.Count("POST /shipments/shp_2/buy")
+			return nil
+		}}
 	if _, err := e.BuyLabel(context.Background(), l); err != nil {
 		t.Fatal(err)
 	}
 	if len(reported) != 1 || reported[0] != "shp_2" || buysThen != 0 {
 		t.Fatalf("reported %v with %d buys at the time", reported, buysThen)
+	}
+}
+
+func TestEasyPostDoesNotBuyWhenTheDraftCannotBeKept(t *testing.T) {
+	d := eptest.New(t, epRates, []eptest.Rate{{ID: "rate_x", Carrier: "DHLExpress", Service: "ExpressWorldwide", Amount: "118.00", Currency: "USD", Days: 3}})
+	d.Gone = true
+	e := newEP(t, d)
+	q := epRequest()
+	rates, _ := e.Quote(context.Background(), q)
+	keep := errors.New("database down")
+	l := LabelRequest{Reference: "o", Rate: rates[0], From: q.From, To: q.To, Parcel: q.Parcel, Customs: q.Customs, International: true,
+		Progress: func(string) error { return keep }}
+	if _, err := e.BuyLabel(context.Background(), l); !errors.Is(err, keep) || d.Count("POST /shipments/shp_2/buy") != 0 {
+		t.Fatalf("%v after %d buys", err, d.Count("POST /shipments/shp_2/buy"))
 	}
 }

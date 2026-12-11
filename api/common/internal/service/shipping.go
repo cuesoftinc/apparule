@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -513,11 +514,17 @@ func (s *Services) purchaseLabel(ctx context.Context, req shipping.LabelRequest)
 	}); err != nil {
 		return shipping.Label{}, err
 	}
-	req.Tried = intent.Tried
-	req.Progress = func(ref string) {
+	// The drafts this purchase has used: kept in the intent and in memory, so a lookup in this very call covers them.
+	tried := &triedDrafts{refs: append([]string(nil), intent.Tried...)}
+	req.Tried = tried.list()
+	req.Progress = func(ref string) error {
 		if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.AddTriedDraft(ctx, tx, id, ref) }); err != nil {
+			// Not kept, so a lookup after a crash could not cover it: the purchase does not go ahead.
 			slog.ErrorContext(ctx, "label draft not kept", "step", "shipping.intent", "request_id", id, "error", err)
+			return err
 		}
+		tried.add(ref)
+		return nil
 	}
 	mark := func(fn func(tx pgx.Tx) error) {
 		if err := s.DB.AsSystem(ctx, fn); err != nil {
@@ -533,10 +540,11 @@ func (s *Services) purchaseLabel(ctx context.Context, req shipping.LabelRequest)
 	case intent.State == "bought" && intent.Label != nil: // bought on an earlier try, never recorded
 		return *intent.Label, nil
 	case claimed:
-		return s.buyClaimed(ctx, req, bought, mark)
+		return s.buyClaimed(ctx, req, tried, bought, mark)
 	}
 
 	// Another try wrote the purchase down and did not finish it: ask the carrier what happened to it.
+	req.Tried = tried.list()
 	found, err := shipping.FindLabelWith(ctx, s.Shipping, req)
 	switch {
 	case err == nil && found != nil:
@@ -562,12 +570,30 @@ func (s *Services) purchaseLabel(ctx context.Context, req shipping.LabelRequest)
 	if !took {
 		return shipping.Label{}, errLabelInProgress
 	}
-	return s.buyClaimed(ctx, req, bought, mark)
+	return s.buyClaimed(ctx, req, tried, bought, mark)
+}
+
+// triedDrafts is the carrier's ids of the drafts a purchase has used so far.
+type triedDrafts struct {
+	mu   sync.Mutex
+	refs []string
+}
+
+func (t *triedDrafts) add(ref string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.refs = append(t.refs, ref)
+}
+
+func (t *triedDrafts) list() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]string(nil), t.refs...)
 }
 
 // buyClaimed asks the carrier to sell the label for an intent this call owns, and settles the intent by what
 // came back: bought, failed for certain, or looked up when the answer is unknown.
-func (s *Services) buyClaimed(ctx context.Context, req shipping.LabelRequest, bought func(shipping.Label) shipping.Label, mark func(func(pgx.Tx) error)) (shipping.Label, error) {
+func (s *Services) buyClaimed(ctx context.Context, req shipping.LabelRequest, tried *triedDrafts, bought func(shipping.Label) shipping.Label, mark func(func(pgx.Tx) error)) (shipping.Label, error) {
 	label, err := s.Shipping.BuyLabel(ctx, req)
 	if err == nil {
 		return bought(label), nil
@@ -576,7 +602,9 @@ func (s *Services) buyClaimed(ctx context.Context, req shipping.LabelRequest, bo
 		mark(func(tx pgx.Tx) error { return repository.MarkLabelFailed(ctx, tx, req.Reference) })
 		return shipping.Label{}, err
 	}
-	// The answer is unknown: the carrier may have sold the label before the failure.
+	// The answer is unknown: the carrier may have sold the label before the failure. The lookup covers every
+	// draft this call used, and an intent is marked failed only when it came back empty over all of them.
+	req.Tried = tried.list()
 	found, ferr := shipping.FindLabelWith(ctx, s.Shipping, req)
 	switch {
 	case ferr == nil && found != nil:

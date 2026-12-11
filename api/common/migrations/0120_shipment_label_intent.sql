@@ -14,8 +14,7 @@ CREATE TABLE shipment_label_intent (
   attempts        integer NOT NULL DEFAULT 1,
   claimed_at      timestamptz NOT NULL DEFAULT now(),
   created_at      timestamptz NOT NULL DEFAULT now(),
-  updated_at      timestamptz NOT NULL DEFAULT now(),
-  CHECK (state <> 'bought' OR label IS NOT NULL)
+  updated_at      timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE shipment_label_intent ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shipment_label_intent FORCE ROW LEVEL SECURITY;

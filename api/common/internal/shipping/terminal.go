@@ -260,7 +260,9 @@ func (t *Terminal) BuyLabel(ctx context.Context, l LabelRequest) (Label, error) 
 			return err
 		}
 		if l.Progress != nil {
-			l.Progress(shipment) // kept before the purchase, so a lookup after a crash can find it
+			if err := l.Progress(shipment); err != nil { // kept before the purchase, so a lookup after a crash can find it
+				return err
+			}
 		}
 		requoted = true
 		return nil

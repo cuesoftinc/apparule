@@ -339,11 +339,22 @@ func TestTerminalReportsTheDraftItBuysFromBeforeBuying(t *testing.T) {
 	var reported []string
 	var pickupsThen int
 	l := terminalLabelRequest(tm, terminalRequest().Parcel, -time.Minute)
-	l.Progress = func(ref string) { reported = append(reported, ref); pickupsThen = len(calls.pickups) }
+	l.Progress = func(ref string) error { reported = append(reported, ref); pickupsThen = len(calls.pickups); return nil }
 	if _, err := tm.BuyLabel(context.Background(), l); err != nil {
 		t.Fatal(err)
 	}
 	if len(reported) != 1 || reported[0] != "SH-2" || pickupsThen != 0 {
 		t.Fatalf("reported %v with %d pickups at the time", reported, pickupsThen)
+	}
+}
+
+func TestTerminalDoesNotBookWhenTheDraftCannotBeKept(t *testing.T) {
+	calls := &terminalCalls{}
+	tm := newTerminal(t, terminalRates, calls)
+	keep := errors.New("database down")
+	l := terminalLabelRequest(tm, terminalRequest().Parcel, -time.Minute)
+	l.Progress = func(string) error { return keep }
+	if _, err := tm.BuyLabel(context.Background(), l); !errors.Is(err, keep) || len(calls.pickups) != 0 {
+		t.Fatalf("%v after %d pickups", err, len(calls.pickups))
 	}
 }

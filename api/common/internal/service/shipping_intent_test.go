@@ -209,3 +209,47 @@ func TestTheReceiversEmailIsTheShoppersAccountEmailAndStaysOffTheShipment(t *tes
 		t.Fatalf("the email was kept on the shipment: %q %q", mine.Shipping.ShipTo.Email, theirs.Shipping.ShipTo.Email)
 	}
 }
+
+func TestTheLookupInTheSameCallCoversTheDraftThatCallUsed(t *testing.T) {
+	e, r := labelRig(t, "shipd2")
+	ctx := context.Background()
+	id := r.order.ID
+	// The purchase comes from a draft the carrier files it under, and the answer is lost on the way back.
+	r.fake.DraftRef, r.fake.DropReply = "draft_7", errors.New("connection reset")
+	if _, err := e.s.SetStatus(ctx, r.designer, id, "shipped", nil, nil); err != nil {
+		t.Fatalf("the lookup should have found the label bought from draft_7: %v", err)
+	}
+	if r.fake.Purchases != 1 {
+		t.Fatalf("%d labels bought", r.fake.Purchases)
+	}
+	if got, _ := e.s.Order(ctx, r.designer, id); got.Status != "shipped" || got.Tracking == nil {
+		t.Fatalf("order %s", got.Status)
+	}
+	// With the label saved on the shipment, the intent keeps only that it was bought.
+	var label *string
+	var tried []string
+	var state string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT state, label::text, tried FROM shipment_label_intent WHERE request_id = $1`, id).Scan(&state, &label, &tried)
+	})
+	if state != "bought" || label != nil || len(tried) != 0 {
+		t.Fatalf("the intent kept a copy: %s %v %v", state, label, tried)
+	}
+}
+
+func TestADraftThatCannotBeKeptStopsThePurchaseBeforeTheCarrierIsAsked(t *testing.T) {
+	e, r := labelRig(t, "shipd3")
+	ctx := context.Background()
+	id := r.order.ID
+	r.fake.DraftRef = "draft_8"
+	// A database that cannot take the draft: the intent row is gone, so adding to it affects nothing, and the
+	// write is made to fail by a trigger.
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `CREATE FUNCTION refuse_tried() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no'; END $$;
+			CREATE TRIGGER refuse_tried BEFORE UPDATE OF tried ON shipment_label_intent FOR EACH ROW EXECUTE FUNCTION refuse_tried()`)
+		return err
+	})
+	if _, err := e.s.SetStatus(ctx, r.designer, id, "shipped", nil, nil); err == nil || r.fake.Purchases != 0 {
+		t.Fatalf("%v after %d purchases", err, r.fake.Purchases)
+	}
+}

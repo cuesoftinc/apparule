@@ -32,6 +32,9 @@ type Fake struct {
 	Purchases int
 	// BuyDelay holds every purchase for this long before it is made.
 	BuyDelay time.Duration
+	// DraftRef, when set, makes a purchase come from a draft of that id: the fake reports it through Progress
+	// before buying and keeps the purchase under it, so FindLabel finds it only when the draft is in Tried.
+	DraftRef string
 	// DropReply makes a purchase go through at the carrier and then fail on the way back, as a timeout does.
 	DropReply error
 	// FailFind, when set, makes FindLabel return it.
@@ -49,14 +52,15 @@ type Fake struct {
 	Origins []string
 	Now     func() time.Time
 
-	mu     sync.Mutex
-	events map[string][]Event
-	bought map[string]Label
-	byRef  map[string]Label
+	mu      sync.Mutex
+	events  map[string][]Event
+	bought  map[string]Label
+	byRef   map[string]Label
+	byDraft map[string]Label
 }
 
 func NewFake(webhookSecret string) *Fake {
-	return &Fake{secret: webhookSecret, Now: time.Now, events: map[string][]Event{}, bought: map[string]Label{}, byRef: map[string]Label{}}
+	return &Fake{secret: webhookSecret, Now: time.Now, events: map[string][]Event{}, bought: map[string]Label{}, byRef: map[string]Label{}, byDraft: map[string]Label{}}
 }
 
 func (f *Fake) Name() string {
@@ -146,6 +150,11 @@ func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 	if f.BuyDelay > 0 {
 		time.Sleep(f.BuyDelay)
 	}
+	if f.DraftRef != "" && l.Progress != nil {
+		if err := l.Progress(f.DraftRef); err != nil {
+			return Label{}, err
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if got, ok := f.bought[l.Reference]; ok && !f.NoDedupe {
@@ -170,7 +179,11 @@ func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 		}
 	}
 	f.bought[l.Reference] = label
-	f.byRef[l.Reference] = label
+	if f.DraftRef != "" {
+		f.byDraft[f.DraftRef] = label
+	} else {
+		f.byRef[l.Reference] = label
+	}
 	if f.DropReply != nil {
 		return Label{}, f.DropReply
 	}
@@ -186,6 +199,11 @@ func (f *Fake) FindLabel(_ context.Context, l LabelRequest) (*Label, error) {
 	defer f.mu.Unlock()
 	if got, ok := f.byRef[l.Reference]; ok {
 		return &got, nil
+	}
+	for _, d := range l.Tried {
+		if got, ok := f.byDraft[d]; ok {
+			return &got, nil
+		}
 	}
 	return nil, nil
 }

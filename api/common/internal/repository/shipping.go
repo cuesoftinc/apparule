@@ -133,11 +133,15 @@ func SetCustoms(ctx context.Context, tx pgx.Tx, requestID string, items []shippi
 
 // RecordLabel stores the bought label and moves the shipment to label_created.
 func RecordLabel(ctx context.Context, tx pgx.Tx, requestID string, l shipping.Label) error {
-	_, err := tx.Exec(ctx, `UPDATE shipment SET carrier = $2, carrier_ref = $3, tracking_number = $4, label_url = $5, label_cents = $6,
+	if _, err := tx.Exec(ctx, `UPDATE shipment SET carrier = $2, carrier_ref = $3, tracking_number = $4, label_url = $5, label_cents = $6,
 		adapter = $7, invoice_url = $8, tracking_url = $9, label_format = $10,
 		status = 'label_created', labelled_at = now(), updated_at = now() WHERE request_id = $1 AND status = 'selected'`,
 		requestID, l.Carrier, l.CarrierRef, l.TrackingNumber, l.LabelURL, l.CostCents,
-		nullIfEmpty(l.Adapter), nullIfEmpty(l.InvoiceURL), nullIfEmpty(l.TrackingURL), nullIfEmpty(l.LabelFormat))
+		nullIfEmpty(l.Adapter), nullIfEmpty(l.InvoiceURL), nullIfEmpty(l.TrackingURL), nullIfEmpty(l.LabelFormat)); err != nil {
+		return err
+	}
+	// The shipment holds the label now: the intent keeps only that the purchase was made.
+	_, err := tx.Exec(ctx, `UPDATE shipment_label_intent SET state = 'bought', label = NULL, tried = '{}', updated_at = now() WHERE request_id = $1`, requestID)
 	return err
 }
 

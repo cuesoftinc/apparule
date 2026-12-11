@@ -471,7 +471,9 @@ func (e *EasyPost) rebuy(ctx context.Context, l LabelRequest) (epShipment, error
 	}
 	s, rate, _, _ := splitEPRate(best.ID)
 	if l.Progress != nil {
-		l.Progress(s) // kept before the purchase, so a lookup after a crash can find it
+		if err := l.Progress(s); err != nil { // kept before the purchase, so a lookup after a crash can find it
+			return epShipment{}, err
+		}
 	}
 	return e.buy(ctx, s, rate, *best, l.Key)
 }
