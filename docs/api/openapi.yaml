@@ -3169,6 +3169,7 @@ components:
         email: { type: string }
         bio: { type: string, description: "at most 300 characters; set by PATCH /me" }
         body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (Measure, Try On, Vault) with its default hair and measurement set; set by PATCH /me. neutral is the unisex body; an account that never chose reads its measurement_template's body, else neutral" }
+        body_chosen: { type: boolean, description: "false until the account picks a body (the body step after the age step, or Settings); the apps ask an adult account that has not" }
         language: { enum: [en, fr, pt, sw, ar, null], description: "the interface language the account picked, set by PATCH /me/language; null until it picks one or signs in (the first sign-in takes the Accept-Language header's). Notifications, push and email are written in it, English when null" }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }

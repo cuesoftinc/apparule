@@ -192,4 +192,46 @@ describe("useRequestStepper", () => {
     expect(result.current.step).toBe(0);
     expect(result.current.failure?.code).toBe("snapshot_invalid");
   });
+
+  it("address_invalid returns to the delivery step with the API's field errors", async () => {
+    createRequest.mockRejectedValue(
+      new ApiError(
+        "address_invalid",
+        "The delivery address needs fixing",
+        422,
+        {
+          fields: [
+            { field: "postal_code", message: "Required, for example 100001" },
+          ],
+        },
+      ),
+    );
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    act(() =>
+      result.current.setDetails({ ...result.current.details, delivery }),
+    );
+    act(() => result.current.next());
+    act(() => result.current.next());
+    await act(() => result.current.submit());
+    expect(result.current.step).toBe(1);
+    expect(result.current.addressErrors).toEqual({
+      postal_code: "Required, for example 100001",
+    });
+    act(() =>
+      result.current.setDelivery({ ...delivery, postal_code: "100001" }),
+    );
+    expect(result.current.addressErrors).toEqual({});
+  });
+
+  it("a country an earlier order typed as a name is sent as its ISO code", async () => {
+    listOrders.mockResolvedValue({
+      items: [{ delivery: { ...delivery, country: "Nigeria" } }],
+      next_cursor: null,
+    });
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() =>
+      expect(result.current.details.delivery.country).toBe("NG"),
+    );
+  });
 });

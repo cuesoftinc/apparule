@@ -62,3 +62,30 @@ export function regionName(code: string): string {
     return code;
   }
 }
+
+let namesToCodes: Map<string, string> | null = null;
+
+/**
+ * The ISO 3166-1 alpha-2 code a country text names: a code as it is (upper
+ * case), an English name ("Nigeria") as its code; any other text unchanged.
+ */
+export function isoCountryCode(text: string): string {
+  const value = text.trim();
+  if (/^[a-z]{2}$/i.test(value)) return value.toUpperCase();
+  if (!namesToCodes) {
+    namesToCodes = new Map();
+    try {
+      const names = new Intl.DisplayNames(["en"], { type: "region" });
+      for (let a = 65; a <= 90; a++) {
+        for (let b = 65; b <= 90; b++) {
+          const code = String.fromCharCode(a, b);
+          const name = names.of(code);
+          if (name && name !== code) namesToCodes.set(name.toLowerCase(), code);
+        }
+      }
+    } catch {
+      // no region names in this runtime: the text stays as typed
+    }
+  }
+  return namesToCodes.get(value.toLowerCase()) ?? text;
+}

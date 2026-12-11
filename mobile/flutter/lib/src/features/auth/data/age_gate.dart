@@ -1,6 +1,7 @@
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'age_gate.g.dart';
@@ -21,6 +22,7 @@ class AgeGate extends _$AgeGate {
   Future<void> confirmAdult() async {
     await ref.read(ageConsentRepositoryProvider).confirmAdult();
     state = const AsyncData<bool>(true);
+    ref.invalidate(bodyGateProvider);
   }
 
   /// 13 to 17, with the parent's address: the account is held from here,
@@ -33,4 +35,24 @@ class AgeGate extends _$AgeGate {
     state = const AsyncData<bool>(true);
     ref.invalidate(parentConsentStatusProvider);
   }
+}
+
+/// Whether the signed-in adult account still owes the body step (R118): read
+/// from the account, so it runs for every account that has not chosen a body,
+/// however it reached the app. A failed read lets the account go on.
+final bodyGateProvider = AsyncNotifierProvider<BodyGate, bool>(BodyGate.new);
+
+class BodyGate extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    if (ref.watch(authSessionProvider).value == null) return false;
+    try {
+      return await ref.watch(ageConsentRepositoryProvider).bodyOwed();
+    } on Object {
+      return false;
+    }
+  }
+
+  /// The step ended: the body is chosen, or the one already read was kept.
+  void done() => state = const AsyncData<bool>(false);
 }

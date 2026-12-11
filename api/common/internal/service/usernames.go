@@ -9,7 +9,7 @@ import "strings"
 // (web/src/lib/reserved-usernames.ts).
 var reservedUsernames = map[string]bool{
 	"_next": true, "admin": true, "ads": true, "api": true, "auth": true, "bookings": true, "cloud": true, "create": true,
-	"dashboard": true, "designer": true, "designers": true, "dev": true, "docs": true, "earnings": true,
+	"dashboard": true, "designer": true, "designers": true, "dev": true, "discover": true, "docs": true, "earnings": true,
 	"events": true, "explore": true, "favicon.ico": true, "icon.svg": true, "live": true,
 	"llms.txt": true, "manifest.webmanifest": true, "measure": true, "messages": true, "models": true, "notifications": true,
 	"orders": true, "press": true, "privacy": true, "profile": true, "reels": true, "review": true, "robots.txt": true,

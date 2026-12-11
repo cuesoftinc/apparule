@@ -5,27 +5,13 @@
 // the designer's pickup address.
 import { useState } from "react";
 import type { DeliveryAddress, ShippingAddress } from "@/models";
-import { ApiError } from "@/lib/api";
+import { fieldErrors, type AddressErrors } from "@/lib/address-errors";
 import { AddressFieldset } from "@/components/ui/AddressFieldset";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { tNow, N_ } from "@/i18n/marker";
 
-type Errors = Partial<Record<keyof DeliveryAddress, string>>;
-
-/** The API names the contact `name`; the fieldset calls it `recipient_name`. */
-export function fieldErrors(error: unknown): Errors {
-  const out: Errors = {};
-  const fields = (error as ApiError | undefined)?.details?.fields;
-  if (!Array.isArray(fields)) return out;
-  for (const f of fields as { field: string; message: string }[]) {
-    const key = (
-      f.field === "name" ? "recipient_name" : f.field
-    ) as keyof DeliveryAddress;
-    out[key] = f.message;
-  }
-  return out;
-}
+type Errors = AddressErrors;
 
 export function toShipping(a: Partial<DeliveryAddress>): ShippingAddress {
   return {

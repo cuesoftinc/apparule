@@ -5097,5 +5097,6 @@
   "webCopyStopSharingTitle": "Arrêter de partager sa copie ?",
   "webCopyStopSharingBody": "Les liens déjà envoyés à {name} n’affichent plus ses mesures. Vous pouvez envoyer une nouvelle copie à tout moment.",
   "webCopyStopSharingFailed": "Impossible d’arrêter le partage — réessayez.",
-  "webCopySharingStopped": "Partage arrêté"
+  "webCopySharingStopped": "Partage arrêté",
+  "webCopyManualSharedOnly": "Vos mesures ne sont partagées qu’avec ce styliste, pour cette commande."
 }

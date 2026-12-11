@@ -140,6 +140,8 @@ type Account struct {
 	ParentConsent *ParentConsent `json:"parent_consent"`
 	// BodyChoice is the body the account's 3D models show: women, men or neutral (the unisex body). An account that never chose reads its measurement template's body, else neutral.
 	BodyChoice string `json:"body_choice"`
+	// BodyChosen is false until the account picks a body (the body step of onboarding, or Settings).
+	BodyChosen bool `json:"body_chosen"`
 	// Language is the interface language the account picked (en, fr, pt, sw or ar); null until it picks one. Server text is written in it.
 	Language  *string   `json:"language"`
 	CreatedAt time.Time `json:"created_at"`

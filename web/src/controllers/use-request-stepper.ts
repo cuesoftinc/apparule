@@ -21,7 +21,9 @@ import {
 } from "@/models/repositories/orders-repo";
 import { vaultRepo } from "@/models/repositories/vault-repo";
 import { choiceLine } from "@/lib/order-choice";
+import { fieldErrors, type AddressErrors } from "@/lib/address-errors";
 import { uuid } from "@/lib/uuid";
+import { isoCountryCode } from "@/models/entities/reference";
 import { N_ } from "@/i18n/marker";
 
 export type StepperStep = 0 | 1 | 2;
@@ -48,6 +50,15 @@ const REQUIRED_DELIVERY: (keyof DeliveryAddress)[] = [
   "state",
   "country",
 ];
+
+/** An earlier order's or the account's country text as its ISO code, which the API checks. */
+function withCountryCode(
+  delivery: Partial<DeliveryAddress>,
+): Partial<DeliveryAddress> {
+  return delivery.country
+    ? { ...delivery, country: isoCountryCode(delivery.country) }
+    : delivery;
+}
 
 /** Soft warning: target date earlier than the designer's turnaround —
  * module fn keeps the clock read out of render scope. */
@@ -87,6 +98,8 @@ export function useRequestStepper(
   const [look, setLook] = useState<LookOptions>({ fabrics: [], colours: [] });
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<StepperFailure | null>(null);
+  // The API's per-field answer to a refused address, kept until a field is edited.
+  const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
   const [createdOrder, setCreatedOrder] = useState<CommissionRequest | null>(
     null,
   );
@@ -138,7 +151,12 @@ export function useRequestStepper(
         const last = page.items[0];
         setDetails((d) =>
           Object.keys(d.delivery).length === 0
-            ? { ...d, delivery: last ? last.delivery : accountDelivery }
+            ? {
+                ...d,
+                delivery: withCountryCode(
+                  last ? last.delivery : accountDelivery,
+                ),
+              }
             : d,
         );
       },
@@ -146,7 +164,7 @@ export function useRequestStepper(
         if (cancelled) return;
         setDetails((d) =>
           Object.keys(d.delivery).length === 0
-            ? { ...d, delivery: accountDelivery }
+            ? { ...d, delivery: withCountryCode(accountDelivery) }
             : d,
         );
       },
@@ -204,6 +222,16 @@ export function useRequestStepper(
     setStep((s) => (s > 0 ? ((s - 1) as StepperStep) : s));
   }, []);
 
+  /** Writes the delivery fields; an edited field loses its error. */
+  const setDelivery = (delivery: Partial<DeliveryAddress>) => {
+    const kept = { ...addressErrors };
+    for (const key of Object.keys(kept) as (keyof DeliveryAddress)[]) {
+      if (delivery[key] !== details.delivery[key]) delete kept[key];
+    }
+    setAddressErrors(kept);
+    setDetails({ ...details, delivery });
+  };
+
   const reset = useCallback(() => {
     setStep(0);
     setFailure(null);
@@ -216,6 +244,7 @@ export function useRequestStepper(
     if (!post || !selectedSessionId || submitting) return;
     setSubmitting(true);
     setFailure(null);
+    setAddressErrors({});
     try {
       const order = await ordersRepo.create(
         post.id,
@@ -239,6 +268,11 @@ export function useRequestStepper(
       // Failure taxonomy per flows/request.md §1.
       if (e instanceof ApiError) {
         setFailure({ code: e.code, message: e.message });
+        if (e.code === "address_invalid") {
+          // The fields the API named are corrected where they are drawn.
+          setAddressErrors(fieldErrors(e));
+          setStep(1);
+        }
         if (e.code === "snapshot_invalid") {
           // Session vanished between steps — back to the picker, refreshed.
           setStep(0);
@@ -272,6 +306,8 @@ export function useRequestStepper(
     selectedSession,
     details,
     setDetails,
+    setDelivery,
+    addressErrors,
     look,
     staleWarning,
     budgetWarning,
