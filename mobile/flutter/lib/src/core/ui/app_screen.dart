@@ -100,8 +100,7 @@ class AppScreen extends StatefulWidget {
 
 enum _Slot { body, header }
 
-class _AppScreenState extends State<AppScreen>
-    with TickerProviderStateMixin {
+class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
   late final BarScrollController _bar = BarScrollController(vsync: this);
   final GlobalKey _bodyKey = GlobalKey();
   double _headerHeight = 0;
