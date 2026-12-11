@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-11
+
+### Fixed
+
+- Hand-entered measurements store height and weight and build the 3D body.
+
 ## [1.1.5] - 2026-12-11
 
 ### Fixed

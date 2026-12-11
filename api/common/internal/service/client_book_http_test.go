@@ -29,7 +29,7 @@ func (e *srEnv) cbDesigner(t *testing.T, name string) *service.Principal {
 
 func (e *srEnv) tape(t *testing.T, who *service.Principal, waist float64) {
 	t.Helper()
-	if _, err := e.s.CreateManualSession(context.Background(), who, []service.ManualInput{{Name: "waist", ValueCM: waist}, {Name: "bust", ValueCM: 90}}, ""); err != nil {
+	if _, err := e.s.CreateManualSession(context.Background(), who, []service.ManualInput{{Name: "waist", ValueCM: waist}, {Name: "bust", ValueCM: 90}}, nil, nil, ""); err != nil {
 		t.Fatal(err)
 	}
 }
