@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings
-from transcode.ffmpeg import FAILED, UNSUPPORTED, TranscodeError, bitrate, make_ladder, rungs, scale
+from transcode.ffmpeg import FAILED, UNSUPPORTED, TranscodeError, bitrate, make_ladder, prepare_clip, rungs, scale
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
 
@@ -67,14 +67,50 @@ async def test_a_portrait_clip_becomes_a_three_rung_ladder_with_a_poster(tmp_pat
     assert (stream["width"], stream["height"]) == (720, 1280)
 
 
+def streams(data: bytes, tmp_path: Path) -> list[str]:
+    path = tmp_path / "read.mp4"
+    path.write_bytes(data)
+    out = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", str(path)], check=True, capture_output=True).stdout
+    return [s["codec_type"] for s in json.loads(out)["streams"]]
+
+
 @needs_ffmpeg
 async def test_a_poster_and_a_duration_come_from_one_read_of_the_clip(tmp_path):
-    from transcode.ffmpeg import make_poster
-
-    poster, duration_ms = await make_poster(settings(), clip(tmp_path, 360, 640, 2.0), "reel")
-    assert poster[:3] == b"\xff\xd8\xff" and 1800 <= duration_ms <= 2300
+    prepared = await prepare_clip(settings(), clip(tmp_path, 360, 640, 2.0), "reel")
+    assert prepared.poster[:3] == b"\xff\xd8\xff" and 1800 <= prepared.duration_ms <= 2300
     with pytest.raises(TranscodeError):
-        await make_poster(settings(), b"not a video", "reel")
+        await prepare_clip(settings(), b"not a video", "reel")
+
+
+@needs_ffmpeg
+async def test_a_clip_without_sound_gets_a_silent_audio_track_for_the_transcoder(tmp_path):
+    source = clip(tmp_path, 360, 640, 2.0)
+    prepared = await prepare_clip(settings(), source, "reel")
+    assert streams(source, tmp_path) == ["video"]
+    assert sorted(streams(prepared.clip, tmp_path)) == ["audio", "video"]
+    assert prepared.content_type == "video/mp4" and 1800 <= prepared.duration_ms <= 2300
+
+
+@needs_ffmpeg
+async def test_a_clip_with_sound_goes_to_the_transcoder_untouched(tmp_path):
+    source = clip(tmp_path, 360, 640, 2.0, audio=True)
+    prepared = await prepare_clip(settings(), source, "reel")
+    assert prepared.clip == source and prepared.content_type is None
+
+
+@needs_ffmpeg
+async def test_a_portrait_clip_is_told_apart_from_a_landscape_one(tmp_path):
+    assert (await prepare_clip(settings(), clip(tmp_path, 360, 640, 2.0), "reel")).portrait is True
+    assert (await prepare_clip(settings(), clip(tmp_path, 640, 360, 2.0), "reel")).portrait is False
+
+
+@needs_ffmpeg
+async def test_a_landscape_frame_rotated_by_the_phone_is_portrait(tmp_path):
+    source = tmp_path / "landscape.mp4"
+    source.write_bytes(clip(tmp_path, 640, 360, 2.0))
+    turned = tmp_path / "turned.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-display_rotation:v", "90", "-i", str(source), "-c", "copy", str(turned)], check=True)
+    assert (await prepare_clip(settings(), turned.read_bytes(), "reel")).portrait is True
 
 
 @needs_ffmpeg

@@ -69,13 +69,16 @@ func Logger(next http.Handler) http.Handler {
 		if rt.account != "" {
 			attrs = append(attrs, "account_id", rt.account)
 		}
-		slog.Log(r.Context(), requestLevel(r.Method, sw.status), "request", attrs...)
+		slog.Log(r.Context(), requestLevel(r.Method, sw.status, route), "request", attrs...)
 	})
 }
 
-// requestLevel: a 5xx is an error, a 4xx a warning, a CORS preflight debug and any other request info.
-func requestLevel(method string, status int) slog.Level {
+// requestLevel: a 5xx is an error, a 4xx a warning, a CORS preflight debug and any other request info;
+// a 404 on no route is a scanner probe and info.
+func requestLevel(method string, status int, route string) slog.Level {
 	switch {
+	case status == http.StatusNotFound && route == "":
+		return slog.LevelInfo
 	case status >= http.StatusInternalServerError:
 		return slog.LevelError
 	case status >= http.StatusBadRequest:

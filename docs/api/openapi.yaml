@@ -296,11 +296,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
     patch:
       tags: [auth]
-      summary: Update profile incl. username claim/rename (1x/30d)
-      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" } } } } } }
+      summary: Update profile incl. username claim/rename (1x/30d), the profile photo and its removal
+      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" }, avatar_media_id: { type: [string, "null"], format: uuid, description: "The profile photo: the id of a ready, unused upload of kind avatar that the caller made (POST /media/tickets, one square image, safety check only). The API stores it, signs it into avatar_url and deletes the photo it replaces. null removes the photo (the app shows initials again); the same id sent again leaves the photo as it is." } } } } } }
       responses:
-        "200": { description: Account }
+        "200": { description: Account (avatar_url is the signed photo, or null), content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
         "409": { description: name_taken (also for a reserved app page name), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed: avatar_media_id is not a ready, unused avatar upload of the caller (someone else's, another kind, unknown, still in review), or the photo is not square (\"Choose a square photo\")", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/consent:
     get: { tags: [auth], summary: Accepted document versions, responses: { "200": { description: Consent list } } }
     post:
@@ -554,9 +555,9 @@ paths:
   /api/v1/media/tickets:
     post:
       tags: ["social", "stories", "reels"]
-      summary: "Reserve an upload: a composer batch (designers), a story (1 item), a Reel (1 video) or an ad creative; the gate runs on upload exactly as for posts"
+      summary: "Reserve an upload: a composer batch (designers), a story (1 item), a Reel (1 video), an ad creative or a profile photo (kind avatar, any account, one square image, safety check only); the gate runs on upload exactly as for posts"
       x-domain: "stories-reels"
-      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["count"], "properties": {"kind": {"enum": ["post", "story", "reel", "ad_creative"], "default": "post"}, "count": {"type": "integer", "minimum": 1, "maximum": 10}}}}}}
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["count"], "properties": {"kind": {"enum": ["post", "story", "reel", "ad_creative", "event_cover", "live_cover", "sketch", "avatar"], "default": "post"}, "count": {"type": "integer", "minimum": 1, "maximum": 10}}}}}}
       responses:
         "201": {"description": "Media batch with an upload ticket"}
         "403": {"description": "forbidden designer_required (reel, ad_creative)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}

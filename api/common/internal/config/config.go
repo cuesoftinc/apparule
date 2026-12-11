@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"slices"
@@ -28,6 +29,8 @@ type Config struct {
 	Redis   Redis
 	Storage Storage
 	Wake    Wake
+	// Playback serves Reel playlists from this API with signed segments.
+	Playback Playback
 
 	// WebURL is where the browser lands after Google sign-in (the web app).
 	WebURL string
@@ -222,6 +225,15 @@ type Storage struct {
 	UseSSL    bool
 }
 
+// Playback: API_PUBLIC_URL (https://api.apparule.com) turns on API-served playlists; CDN_HOST, CDN_KEY_NAME and
+// CDN_SIGNING_KEY (base64url, 128 bit) then sign their segments for Cloud CDN, else the store signs each one.
+type Playback struct {
+	APIURL     string
+	CDNHost    string
+	CDNKeyName string
+	CDNKey     []byte
+}
+
 type Ticket struct {
 	KeyID      string
 	PrivateKey ed25519.PrivateKey
@@ -400,6 +412,7 @@ func Load() (*Config, error) {
 			SecretKey: os.Getenv("STORAGE_SECRET_KEY"),
 			UseSSL:    os.Getenv("STORAGE_USE_SSL") != "false",
 		},
+		Playback: playbackFromEnv(),
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
@@ -744,4 +757,24 @@ func atoi(v string, fallback int) int {
 		return n
 	}
 	return fallback
+}
+
+func playbackFromEnv() Playback {
+	p := Playback{
+		APIURL:     strings.TrimRight(strings.TrimSpace(os.Getenv("API_PUBLIC_URL")), "/"),
+		CDNHost:    strings.TrimSpace(os.Getenv("CDN_HOST")),
+		CDNKeyName: strings.TrimSpace(os.Getenv("CDN_KEY_NAME")),
+	}
+	if raw := strings.TrimSpace(os.Getenv("CDN_SIGNING_KEY")); raw != "" {
+		key, err := base64.URLEncoding.DecodeString(raw)
+		if err != nil {
+			key, err = base64.RawURLEncoding.DecodeString(raw)
+		}
+		if err != nil || len(key) != 16 {
+			slog.Warn("CDN_SIGNING_KEY is not a base64url 128 bit key; segments are signed by the store", "step", "startup")
+		} else {
+			p.CDNKey = key
+		}
+	}
+	return p
 }

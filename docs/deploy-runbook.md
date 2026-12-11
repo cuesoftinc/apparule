@@ -482,8 +482,8 @@ last 2 days.
 
 ### 6.2 api/realtime (WebSocket gateway)
 
-Declared in the stack behind the `realtime` flag; the release workflows deploy it only once the stack has created the service
-(`deploy-if-exists.sh`). Port 8086, request timeout 3600 s (the app reconnects with a new ticket before 55 minutes), `maxInstances` 2,
+Declared in the stack behind the `realtime` flag; staging deploys it only once the stack has created the service
+(`deploy-if-exists.sh`), and production requires it (`REQUIRE_DECLARED`). Port 8086, request timeout 3600 s (the app reconnects with a new ticket before 55 minutes), `maxInstances` 2,
 512 Mi, session affinity on. It scales on connections, so a connection cap per instance (`MAX_CONNECTIONS`, default 1000) answers 503 and the app polls.
 
 | Variable | Where | Meaning |
@@ -601,7 +601,10 @@ registry or cloud sign-in comes before the gate:
    (`assert-production-target.sh`).
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
    requires `api/` unchanged between that commit and the tag, and downloads that run's `staging-digests`: the digests
-   its services ran, for that commit (`production-release-images.sh`). Nothing is rebuilt. It refuses when `api/` changed
+   its services ran, for that commit (`production-release-images.sh`), plus the image it built for any service staging does
+   not run (media today; the record's `unstaged=` line). Every service is required: a record without one refuses the
+   release, and the deploy fails a service that exists with no digest or that the stack does not declare
+   (`deploy-if-exists.sh`, `REQUIRE_DECLARED`), so nothing is skipped silently. Nothing is rebuilt. It refuses when `api/` changed
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
    it never falls back to an older run. Then, signed in to Docker Hub, it refuses when a tag staging deployed
    (`cuesoft/apparule-api-<svc>:<sha12>`) now resolves to another digest (`confirm-staging-digests.sh`).
@@ -611,7 +614,7 @@ registry or cloud sign-in comes before the gate:
    deployer may act as the account the backend runs as (`iam.serviceAccounts.actAs`, tested on that account through
    `serviceAccounts.testIamPermissions`) (`app-hosting-release.sh preflight`), so a release that could not roll the web
    out stops before the first service.
-4. **Copy.** Copies the five digests into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
+4. **Copy.** Copies every digest into `us-central1-docker.pkg.dev/apparule-website/cuesoft` as
    `vX.Y.Z-<digest12>` and proves the registry serves them. The registry keeps every `v` tag, so each release stays
    restorable.
 5. **Deploy.** `gcloud run services update --image <registry>@<digest>` with `DD_VERSION=vX.Y.Z`, retried only on CPU
@@ -729,6 +732,10 @@ Proof that commerce sends (ticket "Prove pushes and money emails on sandbox"; pa
 3. Push: sign in on a phone with a build carrying the Firebase values (a `stg` build installed from the integration commit) as a test account; confirm the token reached the account (`POST /me/devices` returned 204 in the API logs). Place one request, quote it from a second test account, and read the `notification delivered` log (`kind=quote`) plus the banner on the phone; tap it and confirm C8 opens. Send nothing to a seed account: the seed's addresses are reserved and skipped.
 4. Money email: complete one test payout on the sandbox Stripe account, then read the `notification delivered` log (`kind=payout`) and the message in the Brevo log (Transactional, Logs) for the test inbox; Brevo shows delivered, not only accepted. The email goes only to an address the owner controls; reserved `.test` addresses are dropped on purpose (`email not sent: reserved address`).
 5. Record in this section: date, commit, the `push=true email=true` log line, the phone banner time, the Brevo message id. Remove the test requests and the test device token (sign out drops it) the same turn.
+
+Staging device builds (11 Dec 2026): the `stg` Doppler values name the store identity (`io.cuesoft.apparule`) in the staging Firebase project, so a prod-flavor build takes them as they are (`STORE_API_URL=https://apparule.cuesoft.io APPARULE_MOBILE_DOPPLER_CONFIG=stg make mobile-store-env`, then `flutter build ... --flavor prod --dart-define-from-file=env/prod.json`). The Android dev flavor installs as `io.cuesoft.apparule.dev` beside the Play app and needs the staging Firebase app `apparule-dev` (`FIREBASE_APP_ID_ANDROID` of that app in a `--dart-define-from-file` of its own). The iOS dev flavor signs under the personal team `SK94285H2A`, which cannot hold Push Notifications or an APNs key: iPhone push is proved with the prod flavor signed under `NRV8VYHXC8` (its development profile carries `aps-environment`). `device_token` is under row-level security: read it in a transaction that sets `app.bypass_rls` (an unset session sees 0 rows).
+
+Run of 11 Dec 2026 on staging (sandbox-e306a), Samsung SM-S928B, integration `9f4186723`: permission prompt after sign-in, `POST /me/devices` 204, one `device_token` row (android, 142 characters); a message from a second account arrived as a push with the app in the background and with the phone locked, and its tap opened the chat. Production `device_token` held 0 rows (read with the bypass). Commerce `notification delivered` log lines carried `kind=message`. The shipped TestFlight 3400 and Play 3323 builds carry no push code, no `aps-environment` and no `POST_NOTIFICATIONS` (checked in the source branch and with `dumpsys package`).
 
 ### 9.4 The live journeys on the sandbox
 

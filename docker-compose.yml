@@ -382,6 +382,8 @@ services:
       GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-}
+      # Where the email buttons open the order, the ad and earnings.
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
     depends_on:
       common:
         condition: service_healthy

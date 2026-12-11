@@ -116,12 +116,11 @@ void main() {
               ),
             ),
           );
-          final ios = platform == TargetPlatform.iOS;
           final audio = tester.getRect(
             find.text('Original audio · Atelier Ifeoma'),
           );
-          final stackEnd = 852 - ReelPlayer.stackBottom(ios: ios);
-          expect(ReelPlayer.stackBottom(ios: ios), ios ? 112 : 35);
+          const stackEnd = 852 - ReelPlayer.stackBottom;
+          expect(ReelPlayer.stackBottom, 112);
           expect(audio.bottom, lessThanOrEqualTo(stackEnd + 0.5));
           expect(audio.bottom, greaterThan(stackEnd - 24));
         });

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:apparule/src/features/push/data/device_repository.dart';
 import 'package:apparule/src/features/push/data/push_registrar.dart';
 import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/push/data/push_service_fake.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FailingDevices extends DeviceRepositoryFake {
@@ -85,6 +88,66 @@ void main() {
       expect(flaky.registered.keys, <String>['fake-device-token']);
     },
   );
+
+  test('a refused registration is retried after the delays, then stops', () {
+    fakeAsync((async) {
+      final flaky = _FailingDevices();
+      final registrar = PushRegistrar(
+        service: service,
+        devices: flaky,
+        platform: () => 'ios',
+        retryDelays: const <Duration>[
+          Duration(seconds: 5),
+          Duration(seconds: 30),
+        ],
+      );
+
+      unawaited(registrar.start());
+      async.flushMicrotasks();
+      expect(registrar.registeredToken, isNull);
+
+      flaky.fail = false;
+      async
+        ..elapse(const Duration(seconds: 5))
+        ..flushMicrotasks();
+      expect(registrar.registeredToken, 'fake-device-token');
+      expect(flaky.registered.keys, <String>['fake-device-token']);
+
+      // Nothing is left to retry once it is registered.
+      async.elapse(const Duration(minutes: 5));
+      expect(flaky.registered.length, 1);
+    });
+  });
+
+  test('retries stop after the last delay and when the person signs out', () {
+    fakeAsync((async) {
+      final flaky = _FailingDevices();
+      final registrar = PushRegistrar(
+        service: service,
+        devices: flaky,
+        platform: () => 'ios',
+        retryDelays: const <Duration>[Duration(seconds: 5)],
+      );
+
+      unawaited(registrar.start());
+      async
+        ..flushMicrotasks()
+        ..elapse(const Duration(minutes: 1));
+      flaky.fail = false;
+      async
+        ..elapse(const Duration(minutes: 5))
+        ..flushMicrotasks();
+      expect(registrar.registeredToken, isNull);
+
+      flaky.fail = true;
+      unawaited(registrar.start());
+      async.flushMicrotasks();
+      expect(async.pendingTimers, hasLength(1));
+      unawaited(registrar.forget());
+      async.flushMicrotasks();
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
 
   test('forget drops the token from the account and the platform', () async {
     final registrar = build();

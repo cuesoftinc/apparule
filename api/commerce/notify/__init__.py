@@ -3,7 +3,8 @@
 The NOTIFICATION row in common is the source of truth; delivery here is
 best-effort and never retried into a stuck consumer. Push goes to every
 device token through FCM, silent (data only) for capture results so a
-backgrounded app refreshes. Money events also go by email through Brevo.
+backgrounded app refreshes. Money events also go by email through Brevo, drawn
+in the Apparule email layout (notify/emails.py).
 Social pushes (likes, follows, comments) coalesce per account over a window:
 the first goes at once, the rest become one "N new …" push when it closes.
 Nothing runs between requests (S-14), so a closed window is flushed inside a
@@ -16,6 +17,7 @@ import time
 from collections import OrderedDict, defaultdict
 
 from notify.brevo import Brevo
+from notify.emails import Composer
 from notify.fcm import FCM
 
 log = logging.getLogger(__name__)
@@ -41,10 +43,16 @@ SEEN_TTL = 3600
 SEEN_LIMIT = 20_000
 
 
+def composer(contract_dir: str, web_url: str) -> Composer:
+    """The email composer: subjects are the push titles, and any other kind is just "Apparule"."""
+    return Composer(contract_dir, web_url, TITLES, "Apparule")
+
+
 class Notifier:
-    def __init__(self, fcm: FCM | None, brevo: Brevo | None, window_seconds: int = 300):
+    def __init__(self, fcm: FCM | None, brevo: Brevo | None, composer: Composer, window_seconds: int = 300):
         self._fcm = fcm
         self._brevo = brevo
+        self._composer = composer
         self._window = window_seconds
         # account -> kind -> (window start, pending count, tokens)
         self._social: dict[str, dict[str, list]] = defaultdict(dict)
@@ -59,12 +67,14 @@ class Notifier:
 
     async def deliver(self, msg: dict) -> None:
         notification_id = msg["notification_id"]
-        if self._delivered(notification_id):
+        # A chat keeps one unread row that each new message moves to the top with a new created_at, so the id alone would swallow every push after the first.
+        delivery = f"{notification_id}@{msg.get('created_at', '')}"
+        if self._delivered(delivery):
             log.info("duplicate notification skipped", extra={"notification_id": notification_id})
             return
         await self._deliver(msg)
         # Recorded after delivery: a handler that raised is retried, not skipped.
-        self._seen[notification_id] = time.monotonic()
+        self._seen[delivery] = time.monotonic()
 
     async def _deliver(self, msg: dict) -> None:
         kind = msg["kind"]
@@ -84,7 +94,8 @@ class Notifier:
                 await self._fcm.send(tokens, title=TITLES.get(kind, "Apparule"), body=msg.get("push_text") or msg.get("text", ""), data=data)
         email = msg["recipient"].get("email")
         if self._brevo and email and (msg.get("money") or kind in EMAILED):
-            await self._brevo.send(email, msg["recipient"].get("display_name", ""), TITLES.get(kind, "Apparule"), msg.get("text", ""))
+            subject, html, text = self._composer.compose(msg)
+            await self._brevo.send(email, msg["recipient"].get("display_name", ""), subject, text, html)
 
     def _coalesce(self, account: str, kind: str, tokens: list[str]) -> bool:
         """True when the push was absorbed into an open window."""

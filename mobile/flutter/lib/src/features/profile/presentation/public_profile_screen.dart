@@ -7,7 +7,6 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
@@ -192,8 +191,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
     return Scaffold(
       backgroundColor: context.appColors.bgSurface,
-      extendBody:
-          AppPlatform.resolve(context).isIos && !context.windowClass.hasRail,
+      extendBody: !context.windowClass.hasRail,
       // From medium up the side rail replaces the bottom bar.
       bottomNavigationBar: context.windowClass.hasRail
           ? null
