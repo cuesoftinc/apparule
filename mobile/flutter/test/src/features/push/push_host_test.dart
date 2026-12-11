@@ -4,6 +4,7 @@ import 'package:apparule/src/features/profile/presentation/notifications_screen.
 import 'package:apparule/src/features/push/data/device_repository.dart';
 import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/push/data/push_service_fake.dart';
+import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/boot_app.dart';
@@ -15,15 +16,21 @@ void main() {
     WidgetTester tester,
     PushServiceFake push,
     DeviceRepositoryFake devices,
-  ) => pumpBootedApp(
-    tester,
-    reducedMotion: true,
-    authRepository: AuthRepositoryFake(
-      initialSession: AuthRepositoryFake.seedSession,
-    ),
-    pushService: push,
-    deviceRepository: devices,
-  );
+  ) async {
+    // A phone: a wider window shows the activity list in a pane as well.
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: AuthRepositoryFake(
+        initialSession: AuthRepositoryFake.seedSession,
+      ),
+      pushService: push,
+      deviceRepository: devices,
+    );
+  }
 
   testWidgets('sign-in registers this phone and a rotated token follows', (
     tester,

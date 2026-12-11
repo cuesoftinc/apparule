@@ -93,10 +93,13 @@ GoRouter router(Ref ref) {
   final holdLocation = const ParentHoldRoute().location;
   // A shared link opened while signed out, kept until the visitor is in.
   String? pendingLink;
+  // The link the visitor was just sent to; refreshes of the same sign-in that
+  // start before it lands are sent there too.
+  String? sentLink;
   String? takePendingLink() {
-    final link = pendingLink;
+    if (pendingLink != null) sentLink = pendingLink;
     pendingLink = null;
-    return link;
+    return sentLink;
   }
 
   GoRouter? created;
@@ -122,6 +125,7 @@ GoRouter router(Ref ref) {
       final signedIn = ref.read(authSessionProvider).value != null;
       final signingIn = signInLocations.contains(state.matchedLocation);
       if (!signedIn) {
+        sentLink = null;
         if (isShareLinkPath(state.matchedLocation)) {
           pendingLink = state.uri.toString();
         }
@@ -177,5 +181,21 @@ GoRouter router(Ref ref) {
     },
   );
   created = goRouter;
+  final settled = <String>{
+    ...signInLocations,
+    ageLocation,
+    holdLocation,
+    onboardingLocation,
+    homeLocation,
+  };
+  void forgetSentLink() {
+    final path = goRouter.routerDelegate.currentConfiguration.uri.path;
+    if (sentLink != null && path.isNotEmpty && !settled.contains(path)) {
+      sentLink = null;
+    }
+  }
+
+  goRouter.routerDelegate.addListener(forgetSentLink);
+  ref.onDispose(() => goRouter.routerDelegate.removeListener(forgetSentLink));
   return goRouter;
 }
