@@ -51,6 +51,7 @@ import { ClientBook } from "./client-book";
 import { MoneyOutcomes } from "./money-outcomes";
 import { CloudRequests } from "./cloud-requests";
 import { MockApiError } from "./http";
+import { inCategory, type PostCategory } from "./post-category";
 import { modelTagsFor } from "./model-tags";
 import {
   addressError,
@@ -1276,6 +1277,7 @@ export class MockStore {
     priceBand?: "budget" | "mid" | "premium",
     maxTurnaroundDays?: number,
     nearMe?: boolean,
+    category?: PostCategory,
   ): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
     let posts = this.posts.filter(
@@ -1296,6 +1298,9 @@ export class MockStore {
     }
     if (tags && tags.length > 0) {
       posts = posts.filter((p) => tags.some((t) => p.style_tags.includes(t)));
+    }
+    if (category) {
+      posts = posts.filter((p) => inCategory(p.style_tags, category));
     }
     if (priceBand) {
       // bands: budget <25k, mid 25–100k, premium >100k NGN (api.md §5)

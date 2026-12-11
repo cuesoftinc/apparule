@@ -3,9 +3,15 @@
 import { apiFetch, type Page } from "@/lib/api";
 import type { Post } from "../entities/post";
 
+/** The category chips GET /explore takes (R120); the server filters in SQL. */
+export type ExploreCategoryParam =
+  "women" | "men" | "ankara" | "aso_oke" | "lagos";
+
 export interface ExploreFilters {
   q?: string;
   tags?: string[];
+  /** A category chip: the server keeps the posts of that category. */
+  category?: ExploreCategoryParam;
   price_band?: "budget" | "mid" | "premium";
   /** The currency a band is read in; a band without one filters nothing. */
   price_currency?: string;
@@ -35,12 +41,13 @@ export const feedRepo = {
       `/v1/feed${query({ tab, cursor, limit: limit?.toString() })}`,
     ),
 
-  /** GET /api/v1/explore?q&tags&price_band&price_currency&max_turnaround_days&near_me */
+  /** GET /api/v1/explore?q&tags&category&price_band&price_currency&max_turnaround_days&near_me */
   explore: (filters: ExploreFilters = {}, cursor?: string) =>
     apiFetch<Page<Post>>(
       `/v1/explore${query({
         q: filters.q,
         tags: filters.tags?.join(","),
+        category: filters.category,
         price_band: filters.price_band,
         price_currency: filters.price_currency,
         max_turnaround_days: filters.max_turnaround_days?.toString(),

@@ -464,7 +464,7 @@ export const seedPosts: Post[] = [
     designerId: "des-eniola",
     caption:
       "Cutting for the September calendar at the Abuja atelier — corporate and occasion pieces, made to your vault numbers.",
-    tags: ["bespoke", "workwear"],
+    tags: ["unisex", "bespoke", "workwear"],
     priceCents: 3_800_000,
     turnaround: 10,
     media: [
@@ -482,7 +482,7 @@ export const seedPosts: Post[] = [
     designerId: "des-amara",
     caption:
       "Ankara maxi skirt with structured waistband — made to your exact measurements. DM slots open for June.",
-    tags: ["ankara", "skirt", "occasion"],
+    tags: ["women", "ankara", "skirt", "occasion"],
     priceCents: 4_500_000,
     turnaround: 14,
     media: [
@@ -500,7 +500,7 @@ export const seedPosts: Post[] = [
     designerId: "des-bisi",
     caption:
       "Little senator — ceremonial set for the youngest guest. Aso-oke trim, custom-sized, hand-finished.",
-    tags: ["senator", "kids", "traditional"],
+    tags: ["men", "aso-oke", "senator", "kids", "traditional"],
     priceCents: 6_200_000,
     turnaround: 21,
     media: [
@@ -518,7 +518,7 @@ export const seedPosts: Post[] = [
     designerId: "des-bisi",
     caption:
       "Bridal second-look dress — blush layered organza, hand-finished. Booked per season, two fittings included.",
-    tags: ["bridal", "gown", "wedding"],
+    tags: ["women", "bridal", "gown", "wedding"],
     priceCents: 15_000_000,
     turnaround: 30,
     media: [
@@ -536,7 +536,7 @@ export const seedPosts: Post[] = [
     designerId: "des-amara",
     caption:
       "Matching African print set for two — coordination without the costume feel.",
-    tags: ["print", "couple", "casual"],
+    tags: ["unisex", "print", "couple", "casual"],
     priceCents: 3_800_000,
     turnaround: 10,
     media: [
@@ -554,7 +554,7 @@ export const seedPosts: Post[] = [
     designerId: "des-tunde",
     caption:
       "Ceremonial robe set — traditional cut, made for movement. Ceremony-ready in three weeks.",
-    tags: ["ceremonial", "menswear", "traditional"],
+    tags: ["men", "ceremonial", "menswear", "traditional"],
     priceCents: 5_500_000,
     turnaround: 21,
     media: [
@@ -572,7 +572,7 @@ export const seedPosts: Post[] = [
     designerId: "des-tunde",
     caption:
       "African print shirts — brothers edition. Casual fit, sharp collars.",
-    tags: ["print", "menswear", "casual"],
+    tags: ["men", "print", "menswear", "casual"],
     priceCents: 2_200_000,
     turnaround: 7,
     media: [
@@ -590,7 +590,7 @@ export const seedPosts: Post[] = [
     designerId: "des-bisi",
     caption:
       "Resort one-piece from the new capsule — palm print, runway sample available made-to-measure.",
-    tags: ["resort", "runway", "swim"],
+    tags: ["women", "resort", "runway", "swim"],
     priceCents: null,
     turnaround: 18,
     media: [
@@ -608,7 +608,7 @@ export const seedPosts: Post[] = [
     designerId: "des-amara",
     caption:
       "New fabric drop — bring your vault measurements and pick a silhouette.",
-    tags: ["fabric", "ankara"],
+    tags: ["unisex", "fabric", "ankara"],
     priceCents: null,
     turnaround: 14,
     media: [
@@ -624,7 +624,7 @@ export const seedPosts: Post[] = [
     designerId: "des-bisi",
     caption:
       "Statement eveningwear commission from last season — silhouettes like this start at ₦80k.",
-    tags: ["evening", "occasion"],
+    tags: ["women", "evening", "occasion"],
     priceCents: 8_000_000,
     turnaround: 28,
     media: [
@@ -642,7 +642,7 @@ export const seedPosts: Post[] = [
     designerId: "des-tunde",
     caption:
       "Costume set delivered for a university culture showcase — 12 pieces, one week.",
-    tags: ["traditional", "group"],
+    tags: ["unisex", "traditional", "group"],
     priceCents: null,
     turnaround: 7,
     media: [

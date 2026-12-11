@@ -4535,5 +4535,8 @@
   "webText1666": "Write to the shopper and the designer",
   "webText1667": "Couldn’t send — try again.",
   "webText1668": "Opening this order is kept in the audit trail.",
-  "webText1669": "This cannot be undone. Settle order {orderNumber} this way?"
+  "webText1669": "This cannot be undone. Settle order {orderNumber} this way?",
+  "webText1670": "Unisex",
+  "webText1671": "Add Tags",
+  "webText1672": "Suggested from your photos. Change any of it before you publish."
 }
