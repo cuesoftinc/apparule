@@ -598,6 +598,21 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
 
+  moderation-decode-memory:
+    name: api/moderation · decode memory of the longest clip (x86-64)
+    needs: changes
+    if: needs.changes.outputs.moderation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # ubuntu-latest is x86-64, where the decode child's address space differs from arm64's. Fails when the longest clip
+      # the gate accepts (20 s, 30 fps, 1280 x 1280) needs over 85% of the child's 1.5 GiB cap.
+      - name: Build the image and measure the decode child
+        run: make check-decode-memory
+
   segmentation:
     name: api/segmentation · lint + test
     needs: changes
@@ -1207,7 +1222,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, image-plan, images, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
+    needs: [changes, image-plan, images, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

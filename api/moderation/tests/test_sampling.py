@@ -14,7 +14,9 @@ LIMITS = {
     "sample_fps": 2.0,
     "max_cuts": 120,
     "max_lookalikes": 120,
-    "cut_threshold": 8.0,
+    "cut_threshold": 2.0,
+    "cut_adapt": 3.0,
+    "cut_ceiling": 8.0,
     "cut_distinct": 3.0,
     "frame_edge": 512,
     "max_pixels": 2_073_600,
@@ -93,6 +95,7 @@ def test_a_frame_off_its_packets_time_stops_the_decode_at_that_frame(monkeypatch
     stream = SimpleNamespace(codec_context=SimpleNamespace(width=64, height=96))
     monkeypatch.setattr(decode_worker, "_open", lambda *_: (Clip(), stream, 4))
     monkeypatch.setattr(decode_worker, "_thumb", lambda _frame: np.zeros((16, 16, 3), np.int16))
+    monkeypatch.setattr(decode_worker, "_detail", lambda _frame: np.zeros((64, 64, 3), np.int16))
     monkeypatch.setattr(decode_worker, "_fit", lambda _frame, _edge: np.zeros((4, 4, 3), np.uint8))
     with pytest.raises(decode_worker.Refused, match="timestamps of their packets"):
         decode_worker._decode("clip.mp4", media.MP4, LIMITS, [0.0, 0.1, 0.2, 0.3], 0)

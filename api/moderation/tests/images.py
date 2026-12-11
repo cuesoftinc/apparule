@@ -53,6 +53,20 @@ def video(scenarios: list[str], fps: int = 10, per_scenario_frames: int = 10) ->
     return data
 
 
+def video_of(pictures: list[np.ndarray], fps: int = 10) -> bytes:
+    """A clip of the given RGB pictures, one frame each (MPEG-4 part 2 in an MP4); all the same size."""
+    path = Path(tempfile.mkdtemp()) / "clip.mp4"
+    h, w = pictures[0].shape[:2]
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    assert writer.isOpened()
+    for picture in pictures:
+        writer.write(cv2.cvtColor(picture, cv2.COLOR_RGB2BGR))
+    writer.release()
+    data = path.read_bytes()
+    path.unlink()
+    return data
+
+
 def claim(data: bytes, frames: int) -> bytes:
     """An MP4 whose header says it holds `frames` frames: the sample count of its time-to-sample table."""
     out = bytearray(data)
