@@ -357,17 +357,32 @@ func (p *Provider) Poll(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// Run polls until ctx ends.
+// pollWarnEvery is how many consecutive failed polls pass between repeats of
+// the same warning.
+const pollWarnEvery = 300
+
+// shouldReport is true for the first failed poll of a streak and every
+// pollWarnEvery-th one after it.
+func shouldReport(streak int) bool { return streak == 1 || streak%pollWarnEvery == 0 }
+
+// Run polls until ctx ends; onError hears the first failure of a streak and
+// then one in every pollWarnEvery.
 func (p *Provider) Run(ctx context.Context, every time.Duration, onError func(error)) {
 	t := time.NewTicker(every)
 	defer t.Stop()
+	streak := 0
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if err := p.Poll(ctx); err != nil && onError != nil {
-				onError(err)
+			if err := p.Poll(ctx); err != nil {
+				streak++
+				if onError != nil && shouldReport(streak) {
+					onError(err)
+				}
+			} else {
+				streak = 0
 			}
 		}
 	}

@@ -386,3 +386,15 @@ func TestAStreamThatNeverSentMediaHasNoRecording(t *testing.T) {
 		}
 	}
 }
+
+func TestAFailingPollIsReportedOnceThenRarely(t *testing.T) {
+	var got []int
+	for streak := 1; streak <= 2*pollWarnEvery; streak++ {
+		if shouldReport(streak) {
+			got = append(got, streak)
+		}
+	}
+	if len(got) != 3 || got[0] != 1 || got[1] != pollWarnEvery || got[2] != 2*pollWarnEvery {
+		t.Fatalf("reported at %v", got)
+	}
+}
