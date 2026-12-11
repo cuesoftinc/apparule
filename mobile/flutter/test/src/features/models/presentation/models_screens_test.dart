@@ -241,6 +241,17 @@ void main() {
         size: const Size(320, 700),
       );
 
+      // At 2.5 times the text the stats stand below the list's built range.
+      await tester.scrollUntilVisible(
+        find.text('Walks'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(find.text('Walks'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

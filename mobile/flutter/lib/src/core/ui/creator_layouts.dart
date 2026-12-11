@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -57,7 +58,7 @@ class CreatorFormPage extends StatelessWidget {
   final Color? previewGround;
 
   /// The phone header's own side inset.
-  static const double partInset = AppSpaceTokens.s16;
+  static const double partInset = AppLayoutTokens.pageMargin;
 
   /// The least room under the pinned actions (the phone Actions floor).
   static const double actionsFloor = 34;

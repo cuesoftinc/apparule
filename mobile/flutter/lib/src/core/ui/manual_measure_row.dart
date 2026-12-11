@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/flip_unit_toggle.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -78,7 +79,7 @@ class ManualMeasureRow extends StatelessWidget {
     return AnimatedContainer(
       duration: motion.fast,
       curve: motion.standardEasing,
-      padding: const EdgeInsets.all(AppSpaceTokens.s16),
+      padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
       decoration: BoxDecoration(
         border: Border.all(color: borderColor),
         borderRadius: BorderRadius.circular(radii.card),
@@ -109,7 +110,7 @@ class ManualMeasureRow extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpaceTokens.s8),
+          const SizedBox(height: AppLayoutTokens.itemGap),
           // Tape-measure ruler (Figma 66:695): tick marks under a
           // transparent track, accent-dot thumb. Bespoke (not Material
           // Slider) — the master's ruler look, no overlay machinery.
@@ -125,7 +126,7 @@ class ManualMeasureRow extends StatelessWidget {
             thumbColor: colors.accentStart,
           ),
           if (history.isNotEmpty && valueCm != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s8),
+            const SizedBox(height: AppLayoutTokens.itemGap),
             // MI-13: the sparkline preview — prior sessions' values with
             // the entered value as the animated last point.
             Align(
@@ -139,7 +140,7 @@ class ManualMeasureRow extends StatelessWidget {
             ),
           ],
           if (error != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s8),
+            const SizedBox(height: AppLayoutTokens.itemGap),
             Text(
               error!,
               style: typography.micro12.copyWith(color: colors.error),
@@ -215,7 +216,7 @@ class _ValueFieldState extends State<_ValueField> {
 
     return Container(
       width: 144,
-      height: 40,
+      height: AppLayoutTokens.controlHeight,
       padding: const EdgeInsetsDirectional.only(
         start: AppSpaceTokens.s12,
         end: AppSpaceTokens.s4,
@@ -242,7 +243,9 @@ class _ValueFieldState extends State<_ValueField> {
                 decoration: const InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: AppSpaceTokens.s14,
+                  ),
                 ),
                 style: typography.body14.copyWith(
                   color: colors.text,
@@ -273,9 +276,10 @@ class _ValueFieldState extends State<_ValueField> {
               onTap: () => widget.onUnitChanged(nextUnit),
               radius: 16,
               child: Container(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s8,
-                  vertical: AppSpaceTokens.s4,
                 ),
                 // MI-13: the label flips with the 200ms x-rotation
                 // (shared primitive — keyed by unit so the switcher

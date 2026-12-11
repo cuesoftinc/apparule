@@ -240,7 +240,7 @@ void main() {
     final line = find.byWidgetPredicate(
       (w) => w is Skeleton && w.kind == SkeletonKind.block,
     );
-    expect(avatar, findsNWidgets(3));
+    expect(avatar, findsNWidgets(5));
     expect(
       tester.getTopLeft(line.first).dy,
       tester.getTopLeft(avatar.first).dy,

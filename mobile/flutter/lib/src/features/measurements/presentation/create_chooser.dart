@@ -25,6 +25,7 @@ Future<void> showCreateChooser(BuildContext context) {
   return Sheet.show<void>(
     context,
     title: context.l10n.createChooserTitle,
+    bodyPadding: EdgeInsets.zero,
     child: const _CreateChooserBody(),
   );
 }

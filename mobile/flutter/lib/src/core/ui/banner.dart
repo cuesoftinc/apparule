@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
@@ -205,7 +206,7 @@ class AppBannerRow extends StatelessWidget {
     if (title != null) {
       return Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
+          horizontal: AppLayoutTokens.pageMargin,
           vertical: AppSpaceTokens.s4,
         ),
         child: DecoratedBox(
@@ -214,8 +215,7 @@ class AppBannerRow extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s16,
-              vertical: AppSpaceTokens.s10,
+              vertical: AppLayoutTokens.itemGap,
             ),
             child: Row(
               children: <Widget>[

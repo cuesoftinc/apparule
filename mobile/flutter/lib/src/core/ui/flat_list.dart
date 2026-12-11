@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
@@ -6,21 +7,26 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppSectionHead — the Figma `Section Head` (527:3538): a 48 px row with the
-/// Body Strong [title], 16 px sides, centred in its height. With
+/// Body Strong [title], 20 px sides, centred in its height. With
 /// [actionLabel] and [onAction] it ends in the action variant (527:3544):
-/// the Label text then a 16 px chevron, such as See All.
+/// the Label text then a 16 px chevron, such as See All. A [spaced] head is
+/// one that follows another section: 32 above it and 8 below.
 class AppSectionHead extends StatelessWidget {
   const AppSectionHead(
     this.title, {
     this.actionLabel,
     this.onAction,
-    this.inset = AppSpaceTokens.s16,
+    this.spaced = false,
+    this.inset = AppLayoutTokens.pageMargin,
     super.key,
   });
 
   final String title;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// A later section of a page: the section gap above, 8 below.
+  final bool spaced;
 
   /// The row's side padding; a roomy page passes its page margin.
   final double inset;
@@ -38,8 +44,12 @@ class AppSectionHead extends StatelessWidget {
           padding: EdgeInsetsDirectional.only(
             start: inset,
             end: action ? 0 : inset,
-            top: action ? 0 : AppSpaceTokens.s8,
-            bottom: action ? 0 : AppSpaceTokens.s8,
+            top: spaced
+                ? AppLayoutTokens.sectionGap
+                : action
+                ? 0
+                : AppSpaceTokens.s8,
+            bottom: action && !spaced ? 0 : AppSpaceTokens.s8,
           ),
           child: Row(
             children: <Widget>[
@@ -97,9 +107,9 @@ class AppSectionHead extends StatelessWidget {
   }
 }
 
-/// AppFlatRow — the Figma `List Row` (527:3552): a flat 56 px row with a 24 px
+/// AppFlatRow — the Figma `List Row` (527:3552): a flat 60 px row with a 24 px
 /// [icon], a Body [title] over an optional Caption [detail], an optional
-/// secondary [value], and a 20 px chevron, 16 px sides and 14 px between the
+/// secondary [value], and a 20 px chevron, 20 px sides and 16 px between the
 /// parts. No card, no fill. [AppFlatRow.toggle] ends in a switch,
 /// [AppFlatRow.choice] in a check when [selected]; [destructive] draws the
 /// danger ink.
@@ -115,7 +125,7 @@ class AppFlatRow extends StatelessWidget {
     this.plainIcon = false,
     this.focusNode,
     this.open = false,
-    this.inset = AppSpaceTokens.s16,
+    this.inset = AppLayoutTokens.pageMargin,
     super.key,
   }) : _kind = _FlatRowKind.navigate,
        selected = false,
@@ -132,7 +142,7 @@ class AppFlatRow extends StatelessWidget {
     this.detail,
     super.key,
   }) : _kind = _FlatRowKind.trailing,
-       inset = AppSpaceTokens.s16,
+       inset = AppLayoutTokens.pageMargin,
        value = null,
        onPressed = null,
        chevron = false,
@@ -154,7 +164,7 @@ class AppFlatRow extends StatelessWidget {
     this.focusNode,
     super.key,
   }) : _kind = _FlatRowKind.toggle,
-       inset = AppSpaceTokens.s16,
+       inset = AppLayoutTokens.pageMargin,
        toggled = value,
        onToggle = onChanged,
        trailing = null,
@@ -176,7 +186,7 @@ class AppFlatRow extends StatelessWidget {
     this.focusNode,
     super.key,
   }) : _kind = _FlatRowKind.choice,
-       inset = AppSpaceTokens.s16,
+       inset = AppLayoutTokens.pageMargin,
        onPressed = onSelect,
        value = null,
        chevron = false,
@@ -222,17 +232,15 @@ class AppFlatRow extends StatelessWidget {
     Widget content(Widget? end) => DecoratedBox(
       decoration: BoxDecoration(color: open ? colors.accentTint : null),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
         child: Padding(
-          // A row ending in a 44 px control keeps the 56 px row (6 px sides).
+          // A row ending in a 44 px control keeps the 60 px row (8 px sides).
           padding: EdgeInsets.symmetric(
             horizontal: inset,
-            vertical: _kind == _FlatRowKind.trailing
-                ? AppSpaceTokens.s6
-                : AppSpaceTokens.s8,
+            vertical: AppSpaceTokens.s8,
           ),
           child: Row(
-            spacing: AppSpaceTokens.s14,
+            spacing: AppSpaceTokens.s16,
             children: <Widget>[
               if (icon != null)
                 Icon(

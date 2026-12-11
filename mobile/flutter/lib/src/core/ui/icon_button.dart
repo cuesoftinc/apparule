@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Icon Button size axis: S 40 (dense rows), M 44, L 48 (the touch
-/// target), each with a larger glyph.
+/// target), each with a larger glyph. The face is that size; the tap area is
+/// never under [AppIconButton.touchTarget].
 enum AppIconButtonSize {
   s(40, 20),
   m(44, 22),
@@ -48,6 +51,9 @@ class AppIconButton extends StatelessWidget {
     this.unreadDot = false,
     super.key,
   });
+
+  /// The least tap area of any icon button, its slot in a row.
+  static const double touchTarget = 44;
 
   final IconData icon;
 
@@ -107,47 +113,56 @@ class AppIconButton extends StatelessWidget {
                     ? colors.accentDefault
                     : colors.lineStrong,
               );
-        return appDim(
-          state,
-          SizedBox.square(
-            dimension: size.box,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: <Widget>[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: fill,
-                    border: border,
-                    borderRadius: radius,
-                  ),
-                  child: Center(
-                    child: Icon(icon, size: size.glyph, color: glyphColor),
-                  ),
-                ),
-                ...appControlOverlays(
-                  context,
-                  state,
-                  radius: radius,
-                  layerInset: bare ? 0 : 1,
-                  ringInset: bare ? 0 : 1,
-                ),
-                if (unreadDot)
-                  PositionedDirectional(
-                    start: size.box / 2 + 6,
-                    top: size.box / 2 - 13,
-                    child: ExcludeSemantics(
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: colors.accentDefault,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: colors.bgSurface, width: 2),
-                        ),
+        final slot = math.max(size.box, touchTarget);
+        return SizedBox.square(
+          dimension: slot,
+          child: Center(
+            child: appDim(
+              state,
+              SizedBox.square(
+                dimension: size.box,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: fill,
+                        border: border,
+                        borderRadius: radius,
+                      ),
+                      child: Center(
+                        child: Icon(icon, size: size.glyph, color: glyphColor),
                       ),
                     ),
-                  ),
-              ],
+                    ...appControlOverlays(
+                      context,
+                      state,
+                      radius: radius,
+                      layerInset: bare ? 0 : 1,
+                      ringInset: bare ? 0 : 1,
+                    ),
+                    if (unreadDot)
+                      PositionedDirectional(
+                        start: size.box / 2 + 6,
+                        top: size.box / 2 - 13,
+                        child: ExcludeSemantics(
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: colors.accentDefault,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: colors.bgSurface,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         );

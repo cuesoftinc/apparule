@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/chip.dart';
@@ -60,7 +61,10 @@ void main() {
           const left = AdaptiveMetrics.railClearAndroid;
           final region = size.width - left;
           expect(first.left, left + kPadInset);
-          expect(first.width, (region - 2 * kPadInset - 16) / 2);
+          expect(
+            first.width,
+            (region - 2 * kPadInset - AppLayoutTokens.itemGap) / 2,
+          );
           final second = tester.getRect(find.byType(PadOrderCard).at(1));
           expect(second.top, first.top);
           expect(second.right, size.width - kPadInset);
@@ -184,6 +188,8 @@ void main() {
         await settle(tester);
         await _back(tester);
         expect(find.text('Progress'), findsOneWidget);
+        await tester.ensureVisible(find.text('Something Wrong?'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Something Wrong?'));
         await settle(tester);
         expect(find.text('Open a Dispute'), findsWidgets);
@@ -248,6 +254,8 @@ void main() {
 
       testWidgets('confirming delivery from the shipped order', (tester) async {
         await bootOrders(tester, size, '/orders/${orderIds['shipped']}');
+        await tester.ensureVisible(find.text('Confirm Delivery'));
+        await tester.pump();
         await tester.tap(find.text('Confirm Delivery'));
         await settle(tester);
         expect(find.byType(Sheet), findsOneWidget);

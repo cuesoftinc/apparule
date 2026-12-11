@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
@@ -78,11 +79,19 @@ void main() {
           expect(list.center.dx, closeTo(305, 3));
           final detail = tester.getCenter(find.text('Account and Data').last);
           expect(detail.dx, closeTo(width - 16 - (width - 16 - 500) / 2, 3));
+          // The row's 20 inset, its 24 icon and the 16 gap put the text 60
+          // in; the detail pane's head sits its 20 inset in from the 389 list.
           expect(
             tester.getRect(find.text('Edit Profile')).left,
-            closeTo(165, 1),
+            closeTo(AdaptiveMetrics.splitStart + 60, 1),
           );
-          expect(tester.getRect(find.text('Your Data')).left, closeTo(516, 1));
+          expect(
+            tester.getRect(find.text('Your Data')).left,
+            closeTo(
+              AdaptiveMetrics.splitStart + 389 + AppLayoutTokens.pageMargin,
+              1,
+            ),
+          );
           expect(find.bySemanticsLabel('Back'), findsOneWidget);
         } else {
           // C84: the page fills the region beside the rail.

@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -116,7 +117,9 @@ class _KitReader extends ConsumerWidget {
     WidgetRef ref,
     List<PressKitImage> images,
   ) => SizedBox(
-    height: kit.downloadable ? 148 : 104,
+    height: kit.downloadable
+        ? 104 + AppSpaceTokens.s8 + AppLayoutTokens.controlHeightSm
+        : 104,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: images.length,

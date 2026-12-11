@@ -113,7 +113,9 @@ class Sheet extends StatelessWidget {
     bool glass = false,
     double? cardWidth,
     bool compactHead = false,
-    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(AppLayoutTokens.pageMargin),
+    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(
+      AppLayoutTokens.pageMargin,
+    ),
   }) => showBuilt<T>(
     context,
     (context) => Sheet(

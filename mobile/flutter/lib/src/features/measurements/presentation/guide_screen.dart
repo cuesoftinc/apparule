@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -127,15 +129,17 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
     // Skippable only on a REVISIT (529:9015 — persisted-flag re-entry).
     final seenBefore = ref.watch(captureGuideFlagProvider).value ?? false;
 
+    void onBack() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        const HomeRoute().go(context);
+      }
+    }
+
     final header = AppHeader(
       title: l10n.guideTitle,
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          const HomeRoute().go(context);
-        }
-      },
+      onBack: onBack,
       backLabel: l10n.captureBack,
       trailing: seenBefore
           ? AppHeaderAction(label: l10n.guideSkip, onPressed: _finish)
@@ -198,51 +202,48 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: colors.bgGround,
-      body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            header,
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: steps.length,
-                onPageChanged: (index) => setState(() => _currentIndex = index),
-                itemBuilder: (context, index) {
-                  final step = steps[index];
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(AppSpaceTokens.s20),
-                    child: GuidePage(
-                      step: step.step,
-                      title: step.title,
-                      bullets: step.bullets,
-                    ),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s16,
-              ),
-              child: Column(
-                spacing: AppSpaceTokens.s16,
-                children: <Widget>[
-                  dots,
-                  Button(
-                    label: lastPage ? l10n.guideStartCapture : l10n.guideNext,
-                    expand: true,
-                    onPressed: lastPage ? _finish : next,
-                  ),
-                ],
-              ),
-            ),
-          ],
+    // The header and Skip, the pages and their dots; Next floats over the
+    // foot of the page, under the dots.
+    return AppScreen(
+      title: l10n.guideTitle,
+      onBack: onBack,
+      backLabel: l10n.captureBack,
+      headerAction: seenBefore
+          ? AppHeaderAction(label: l10n.guideSkip, onPressed: _finish)
+          : null,
+      hideHeaderOnScroll: false,
+      actions: <Widget>[
+        Button(
+          label: lastPage ? l10n.guideStartCapture : l10n.guideNext,
+          expand: true,
+          onPressed: lastPage ? _finish : next,
         ),
+      ],
+      body: Column(
+        children: <Widget>[
+          Expanded(
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: steps.length,
+              onPageChanged: (index) => setState(() => _currentIndex = index),
+              itemBuilder: (context, index) {
+                final step = steps[index];
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
+                  child: GuidePage(
+                    step: step.step,
+                    title: step.title,
+                    bullets: step.bullets,
+                  ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
+            child: dots,
+          ),
+        ],
       ),
     );
   }

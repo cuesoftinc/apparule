@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -48,11 +49,13 @@ class PersonRow extends StatelessWidget {
       semanticLabel: meta == null ? name : '$name, $meta',
       excludeSemantics: false,
       dim: false,
-      // 64 high, taller where a larger text size needs it.
+      // 68 high, taller where a larger text size needs it.
       builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
+        constraints: const BoxConstraints(minHeight: 68),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayoutTokens.pageMargin,
+          ),
           child: Row(
             children: <Widget>[
               Avatar(
@@ -63,7 +66,7 @@ class PersonRow extends StatelessWidget {
                     ? AvatarBadge.designerVerified
                     : AvatarBadge.none,
               ),
-              const SizedBox(width: AppSpaceTokens.s12),
+              const SizedBox(width: AppSpaceTokens.s16),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

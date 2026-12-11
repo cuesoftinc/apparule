@@ -57,7 +57,6 @@ class EarningsScreen extends ConsumerWidget {
     }
 
     return YouInset(
-      partSide: AppSpaceTokens.s20,
       child: AppScreen(
         heading: l10n.earningsTitle,
         subtitle: switch (state) {

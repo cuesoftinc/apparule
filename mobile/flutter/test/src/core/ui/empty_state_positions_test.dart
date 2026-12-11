@@ -3,8 +3,8 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -45,6 +45,11 @@ typedef _Figma = ({double ios, double android, double height, _Place place});
 
 enum _Place { top, centre, tab }
 
+/// The search field and folder switch of Inbox, Requests and New Message take
+/// the 12 item gap above, between and below (8 and 8 in Figma): the gap under
+/// them is 8 shorter, so the centred state sits 4 lower.
+const double _controlsRise = 4;
+
 const _Figma _following = (
   ios: 352,
   android: 322,
@@ -76,20 +81,20 @@ const _Figma _request = (
   place: _Place.centre,
 );
 const _Figma _inbox = (
-  ios: 348,
-  android: 371.5,
+  ios: 348 + _controlsRise,
+  android: 371.5 + _controlsRise,
   height: 272,
   place: _Place.tab,
 );
 const _Figma _requests = (
-  ios: 376,
-  android: 399.5,
+  ios: 376 + _controlsRise,
+  android: 399.5 + _controlsRise,
   height: 216,
   place: _Place.tab,
 );
 const _Figma _newMessage = (
-  ios: 395.5,
-  android: 414,
+  ios: 395.5 + _controlsRise,
+  android: 414 + _controlsRise,
   height: 195,
   place: _Place.centre,
 );

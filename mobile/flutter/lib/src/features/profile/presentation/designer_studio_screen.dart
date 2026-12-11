@@ -77,7 +77,7 @@ class DesignerStudioScreen extends ConsumerWidget {
                   detail: l10n.studioGoLiveMeta,
                   onPressed: () => open(const GoLiveRoute()),
                 ),
-              AppSectionHead(l10n.studioBusinessSection),
+              AppSectionHead(l10n.studioBusinessSection, spaced: true),
               AppFlatRow(
                 icon: AppIcons.users,
                 title: l10n.clientBookTitle,

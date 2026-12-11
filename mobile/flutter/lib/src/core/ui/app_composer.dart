@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -355,12 +356,14 @@ class AppComposerAvatar extends StatelessWidget {
 }
 
 /// AppComposerReplyChip — the "Replying to" line above a composer: a glass
-/// chip with the label and a cancel button, drawn on the composer's variant.
+/// chip with the label, an optional [detail] line (the quoted message) and a
+/// cancel button, drawn on the composer's variant.
 class AppComposerReplyChip extends StatelessWidget {
   const AppComposerReplyChip({
     required this.label,
     required this.cancelLabel,
     required this.onCancel,
+    this.detail,
     this.variant = AppComposerVariant.surface,
     super.key,
   });
@@ -368,12 +371,18 @@ class AppComposerReplyChip extends StatelessWidget {
   final String label;
   final String cancelLabel;
   final VoidCallback onCancel;
+
+  /// A second line under [label], such as the message being answered.
+  final String? detail;
   final AppComposerVariant variant;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final type = context.appType;
     final media = variant == AppComposerVariant.onMedia;
+    final soft = media ? colors.textOnMediaSoft : colors.textSecondary;
+    final ink = media ? colors.textOnMedia : colors.textPrimary;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: FloatingGlass(
@@ -387,14 +396,31 @@ class AppComposerReplyChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.appType.caption.copyWith(
-                    color: media
-                        ? colors.textOnMediaSoft
-                        : colors.textSecondary,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpaceTokens.s8,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(
+                          color: detail == null ? soft : ink,
+                          fontWeight: detail == null ? null : FontWeight.w600,
+                        ),
+                      ),
+                      if (detail case final detail?)
+                        Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.caption.copyWith(color: soft),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -411,4 +437,112 @@ class AppComposerReplyChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// AppComposerStrip — a rounded glass card in the composer's bar, over the
+/// pill: photos waiting to go, the look attached to the next message, a
+/// restricted notice. It floats with the composer (same bar, same width), so
+/// the thread shows through and around it and nothing docks to the screen.
+class AppComposerStrip extends StatelessWidget {
+  const AppComposerStrip({
+    required this.child,
+    this.variant = AppComposerVariant.surface,
+    this.padding = const EdgeInsets.all(AppLayoutTokens.itemGap),
+    super.key,
+  });
+
+  final Widget child;
+  final AppComposerVariant variant;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => FloatingGlass(
+    media: variant == AppComposerVariant.onMedia,
+    radius: BorderRadius.circular(context.appRadii.xl),
+    child: Padding(padding: padding, child: child),
+  );
+}
+
+/// AppComposerPhotos — the photos waiting to be sent, as a strip of 60 px
+/// thumbnails each with a remove button, on an [AppComposerStrip].
+class AppComposerPhotos extends StatelessWidget {
+  const AppComposerPhotos({
+    required this.images,
+    required this.removeLabel,
+    required this.onRemove,
+    super.key,
+  });
+
+  final List<ImageProvider<Object>> images;
+  final String removeLabel;
+  final ValueChanged<int> onRemove;
+
+  static const double _thumb = 60;
+
+  @override
+  Widget build(BuildContext context) => AppComposerStrip(
+    padding: EdgeInsets.zero,
+    child: SizedBox(
+      height: _thumb + 2 * AppLayoutTokens.itemGap,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.all(AppLayoutTokens.itemGap),
+        itemCount: images.length,
+        separatorBuilder: (_, _) =>
+            const SizedBox(width: AppLayoutTokens.itemGap),
+        itemBuilder: (context, i) => Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            AppPhoto(
+              image: images[i],
+              width: _thumb,
+              height: _thumb,
+              radius: context.appRadii.md,
+            ),
+            PositionedDirectional(
+              top: -AppSpaceTokens.s6,
+              end: -AppSpaceTokens.s6,
+              child: AppIconButton(
+                icon: AppIcons.close,
+                size: AppIconButtonSize.s,
+                semanticLabel: removeLabel,
+                onPressed: () => onRemove(i),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// AppComposerReactions — the quick reaction emoji above a comment composer,
+/// on a glass pill of the composer's variant.
+class AppComposerReactions extends StatelessWidget {
+  const AppComposerReactions({
+    required this.reactions,
+    required this.onReact,
+    this.variant = AppComposerVariant.surface,
+    super.key,
+  });
+
+  final List<String> reactions;
+  final ValueChanged<String> onReact;
+  final AppComposerVariant variant;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    child: FloatingGlass(
+      media: variant == AppComposerVariant.onMedia,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
+        child: QuickReactions(
+          reactions: reactions,
+          emojiSize: 20,
+          packed: true,
+          onReact: onReact,
+        ),
+      ),
+    ),
+  );
 }

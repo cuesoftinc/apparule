@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -126,9 +127,10 @@ class ReviewCard extends StatelessWidget {
           radius: BorderRadius.circular(AppRadiusTokens.lg),
           semanticLabel: label,
           builder: (context, state) => Padding(
+            // 20 of text and 12 above and below: a 44 target.
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpaceTokens.s8,
-              vertical: AppSpaceTokens.s10,
+              vertical: AppSpaceTokens.s12,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -144,13 +146,13 @@ class ReviewCard extends StatelessWidget {
           ),
         );
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s16),
+      padding: const EdgeInsets.symmetric(vertical: AppLayoutTokens.blockGap),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.lineHairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s8,
+        spacing: AppLayoutTokens.itemGap,
         children: <Widget>[
           Row(
             spacing: AppSpaceTokens.s12,
@@ -259,10 +261,10 @@ class ReviewCardSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s16),
+      padding: EdgeInsets.symmetric(vertical: AppLayoutTokens.blockGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s8,
+        spacing: AppLayoutTokens.itemGap,
         children: <Widget>[
           Row(
             spacing: AppSpaceTokens.s12,

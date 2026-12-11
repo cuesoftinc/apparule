@@ -31,6 +31,7 @@ Future<void> showMeasurementEditSheet(
   return Sheet.show<void>(
     context,
     title: context.l10n.resultsEdit(humanizeMeasureName(name, context.l10n)),
+    bodyPadding: EdgeInsets.zero,
     child: _EditBody(
       name: name,
       valueCm: valueCm,

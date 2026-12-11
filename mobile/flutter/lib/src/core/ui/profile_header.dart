@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -25,14 +26,14 @@ class ProfileStat {
   final VoidCallback? onPressed;
 }
 
-/// ProfileHeader — the Figma `Profile Header` set (528:4038): the 72 px
+/// ProfileHeader — the Figma `Profile Header` set (528:4038): the 86 px
 /// Story Ring avatar, three stats (Looks, Followers, Following) 20 px beside
 /// it, name, one-line bio, a meta line (city, Made to Measure, lead time) and
-/// two 44 px buttons. Own: Edit Profile and Share Profile, the avatar with
-/// the add badge. Designer: Follow (or Following) and Message, the avatar
-/// ringed when a story is live. A null [primaryLabel] draws the second
-/// button alone (a shopper has nothing to follow). Platform changes the
-/// button radius (iOS 12, Android pill).
+/// two 44 px buttons, all on the 20 page margin. Own: Edit Profile and Share
+/// Profile, the avatar with the add badge. Designer: Follow (or Following)
+/// and Message, the avatar ringed when a story is live. A null
+/// [primaryLabel] draws the second button alone (a shopper has nothing to
+/// follow). Platform changes the button radius (iOS 12, Android pill).
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     required this.kind,
@@ -94,10 +95,10 @@ class ProfileHeader extends StatelessWidget {
     final designer = kind == ProfileHeaderKind.designer;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s8,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s12,
+        AppLayoutTokens.pageMargin,
+        AppLayoutTokens.itemGap,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,6 +108,7 @@ class ProfileHeader extends StatelessWidget {
               StoryRing(
                 name: name,
                 image: image,
+                size: StoryRingSize.xl,
                 kind: designer
                     ? (hasStory ? StoryRingKind.unseen : StoryRingKind.seen)
                     : StoryRingKind.ownAdd,
@@ -124,26 +126,30 @@ class ProfileHeader extends StatelessWidget {
                           radius: BorderRadius.circular(context.appRadii.md),
                           semanticLabel: '${stat.figure} ${stat.label}',
                           dim: false,
-                          builder: (context, state) => Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Text(
-                                stat.figure,
-                                maxLines: 1,
-                                style: type.price.copyWith(
-                                  color: colors.textPrimary,
+                          builder: (context, state) => ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: <Widget>[
+                                Text(
+                                  stat.figure,
+                                  maxLines: 1,
+                                  style: type.price.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: AppSpaceTokens.s2),
-                              Text(
-                                stat.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.caption.copyWith(
-                                  color: colors.textSecondary,
+                                const SizedBox(height: AppSpaceTokens.s2),
+                                Text(
+                                  stat.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.caption.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -152,7 +158,7 @@ class ProfileHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpaceTokens.s12),
+          const SizedBox(height: AppLayoutTokens.itemGap),
           if (nameMarks == null)
             UserText(
               name,
@@ -176,7 +182,7 @@ class ProfileHeader extends StatelessWidget {
               ],
             ),
           if (bio != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s2),
+            const SizedBox(height: AppSpaceTokens.s4),
             UserText(
               bio!,
               maxLines: 1,
@@ -185,7 +191,7 @@ class ProfileHeader extends StatelessWidget {
             ),
           ],
           if (meta != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s2),
+            const SizedBox(height: AppSpaceTokens.s4),
             Row(
               children: <Widget>[
                 Icon(metaIcon, size: 16, color: colors.textSecondary),
@@ -201,7 +207,7 @@ class ProfileHeader extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: AppSpaceTokens.s12),
+          const SizedBox(height: AppLayoutTokens.blockGap),
           Row(
             children: <Widget>[
               if (primaryLabel != null) ...<Widget>[
@@ -219,7 +225,7 @@ class ProfileHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpaceTokens.s8),
+                const SizedBox(width: AppLayoutTokens.itemGap),
               ],
               Expanded(
                 child: Button(

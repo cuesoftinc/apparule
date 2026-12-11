@@ -18,33 +18,51 @@ void main() {
   );
 
   group('AppIconButton variants', () {
-    testWidgets('sizes are 40, 44 and 48 with 20, 22 and 24 glyphs', (
-      tester,
-    ) async {
-      for (final size in AppIconButtonSize.values) {
-        await pumpComponent(
-          tester,
-          AppIconButton(
-            icon: AppIcons.heart,
-            size: size,
-            semanticLabel: 'Like',
-            onPressed: () {},
-          ),
-        );
+    testWidgets(
+      'faces are 40, 44 and 48 with 20, 22 and 24 glyphs, taps at least 44',
+      (
+        tester,
+      ) async {
+        for (final size in AppIconButtonSize.values) {
+          await pumpComponent(
+            tester,
+            AppIconButton(
+              icon: AppIcons.heart,
+              size: size,
+              semanticLabel: 'Like',
+              onPressed: () {},
+            ),
+          );
+          expect(
+            tester.getSize(find.byType(AppIconButton)),
+            Size.square(
+              size.box < AppIconButton.touchTarget
+                  ? AppIconButton.touchTarget
+                  : size.box,
+            ),
+          );
+          expect(
+            tester
+                .getSize(
+                  find.descendant(
+                    of: find.byType(AppIconButton),
+                    matching: find.byType(DecoratedBox),
+                  ),
+                )
+                .width,
+            size.box,
+          );
+          expect(
+            tester.widget<Icon>(find.byIcon(AppIcons.heart)).size,
+            size.glyph,
+          );
+        }
         expect(
-          tester.getSize(find.byType(AppIconButton)),
-          Size.square(size.box),
+          AppIconButtonSize.values.map((s) => (s.box, s.glyph)),
+          <(double, double)>[(40, 20), (44, 22), (48, 24)],
         );
-        expect(
-          tester.widget<Icon>(find.byIcon(AppIcons.heart)).size,
-          size.glyph,
-        );
-      }
-      expect(
-        AppIconButtonSize.values.map((s) => (s.box, s.glyph)),
-        <(double, double)>[(40, 20), (44, 22), (48, 24)],
-      );
-    });
+      },
+    );
 
     for (final brightness in Brightness.values) {
       testWidgets('default, plain and selected fills (${brightness.name})', (

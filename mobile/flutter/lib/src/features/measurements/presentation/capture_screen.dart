@@ -7,6 +7,7 @@ import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
@@ -848,9 +849,9 @@ class _HeightSheet extends StatelessWidget {
         : 0.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         below,
       ),
       child: Column(
@@ -938,9 +939,9 @@ class _HeightStep extends StatelessWidget {
         ),
         lead: Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s4,
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s16,
           ),
           child: Column(
@@ -980,9 +981,9 @@ class _HeightStep extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: _HeightEntry(viewModel: viewModel),
@@ -990,7 +991,7 @@ class _HeightStep extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
+            horizontal: AppLayoutTokens.pageMargin,
             vertical: AppSpaceTokens.s4,
           ),
           child: Button(
