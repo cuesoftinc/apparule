@@ -261,7 +261,7 @@ class WholesaleRepositoryFake with FailNextSeam implements WholesaleRepository {
     return _inquiries[index] = _make(_inquiries[index], open: false);
   }
 
-  // -- Orders and samples ------------------------------------------------------
+  // -- Orders and samples ---------------------------------------------------
 
   /// One incoming order and one incoming sample request, so the designer's
   /// screens have something to act on, plus an order the account sent.

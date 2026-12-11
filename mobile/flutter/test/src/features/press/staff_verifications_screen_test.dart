@@ -6,8 +6,8 @@ import 'package:apparule/src/features/press/domain/press_models.dart';
 import 'package:apparule/src/features/press/presentation/staff_verifications_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../helpers/capabilities_override.dart';
 import '../../../helpers/pump_app.dart';
