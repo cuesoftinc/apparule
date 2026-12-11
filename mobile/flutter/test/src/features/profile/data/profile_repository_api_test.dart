@@ -194,7 +194,8 @@ void main() {
     });
     expect(saved.bodyChoice, BodyChoice.men);
     expect(BodyChoice.fromWire('women'), BodyChoice.women);
-    // An account the API says nothing of (or a value it does not know) is Unisex.
+    // An account the API says nothing of, or a value it does not know, is
+    // Unisex.
     expect(BodyChoice.fromWire(null), BodyChoice.neutral);
     expect(BodyChoice.fromWire('other'), BodyChoice.neutral);
     final plain = RecordingDio((options, body) => jsonReply(200, _account));
