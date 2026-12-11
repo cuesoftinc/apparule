@@ -85,7 +85,7 @@ export function ProfileView({ username }: { username: string }) {
     refresh,
     toggleFollow,
     syncPost,
-  } = usePublicProfile(username);
+  } = usePublicProfile(username, account?.username === username);
   const [tab, setTab] = useState<ProfileTab>("looks");
   const [dialog, setDialog] = useState<FollowListKind | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);

@@ -72,6 +72,7 @@ function post(id: string, overrides: Partial<Post> = {}): Post {
 beforeEach(() => {
   profileGet.mockReset();
   profilePosts.mockReset();
+  profilePosts.mockResolvedValue({ items: [], next_cursor: null });
   profileSaved.mockReset();
   profileReels.mockReset();
   profileReposts.mockReset();
