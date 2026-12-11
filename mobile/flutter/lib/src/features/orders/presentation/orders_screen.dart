@@ -380,27 +380,35 @@ class _OrderCard extends StatelessWidget {
                         color: colors.textSecondary,
                       ),
                     ),
-                    if (amount != null) ...<Widget>[
-                      const SizedBox(height: AppSpaceTokens.s4),
-                      Text(
-                        formatMoney(
-                          amount,
-                          currency: order.currency,
-                          disambiguate: disambiguate,
+                    const SizedBox(height: AppSpaceTokens.s8),
+                    // The price and the state share a line, so the title and
+                    // the counterparty keep the card's width.
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            amount == null
+                                ? ''
+                                : formatMoney(
+                                    amount,
+                                    currency: order.currency,
+                                    disambiguate: disambiguate,
+                                  ),
+                            style: typography.bodyStrong.copyWith(
+                              color: colors.textPrimary,
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
                         ),
-                        style: typography.bodyStrong.copyWith(
-                          color: colors.textPrimary,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
+                        AppTrailingCap(
+                          child: StatusPill(status: statusPillOf(order.status)),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ],
                 ),
-              ),
-              AppTrailingCap(
-                child: StatusPill(status: statusPillOf(order.status)),
               ),
             ],
           ),

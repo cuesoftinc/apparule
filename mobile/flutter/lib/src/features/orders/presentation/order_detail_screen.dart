@@ -668,23 +668,37 @@ class _SummaryCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (order.displayAmountCents case final amount?) ...<Widget>[
-                  const SizedBox(height: AppSpaceTokens.s4),
-                  Text(
-                    formatMoney(amount, currency: order.currency),
-                    style: typography.bodyStrong.copyWith(
-                      color: colors.textPrimary,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
+                const SizedBox(height: AppSpaceTokens.s8),
+                // The price and the state share a line, so the title and the
+                // counterparty keep the card's width.
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        order.displayAmountCents == null
+                            ? ''
+                            : formatMoney(
+                                order.displayAmountCents!,
+                                currency: order.currency,
+                              ),
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    AppTrailingCap(
+                      child: StatusPill(status: statusPillOf(order.status)),
+                    ),
+                  ],
+                ),
+                if (order.displayAmountCents case final amount?)
                   OrderCurrencyNote(cents: amount, currency: order.currency),
-                ],
               ],
             ),
           ),
-          AppTrailingCap(child: StatusPill(status: statusPillOf(order.status))),
         ],
       ),
     );
