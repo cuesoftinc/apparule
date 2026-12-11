@@ -44,7 +44,7 @@ final class AgeGateProvider extends $AsyncNotifierProvider<AgeGate, bool> {
   AgeGate create() => AgeGate();
 }
 
-String _$ageGateHash() => r'e120ec376c4015028dd2c828f6d97cd035ecb455';
+String _$ageGateHash() => r'12fd0a836854abd346bbed904033675bb9e07ba8';
 
 /// Whether the signed-in account has answered the age question (D72): the
 /// answer is the account's, read again for every session, so a second
