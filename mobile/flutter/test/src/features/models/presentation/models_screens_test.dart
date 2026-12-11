@@ -241,6 +241,7 @@ void main() {
         size: const Size(320, 700),
       );
 
+      await tester.scrollUntilVisible(find.text('Walks'), 200);
       expect(find.text('Walks'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
