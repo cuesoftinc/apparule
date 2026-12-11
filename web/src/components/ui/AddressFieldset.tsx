@@ -216,7 +216,7 @@ export function AddressFieldset({
                   type="email"
                   value={value.email ?? ""}
                   onChange={(e) => set({ email: e.target.value })}
-                  placeholder="studio@example.com"
+                  placeholder={t("you@example.com")}
                   autoComplete="email"
                   error={errors.email}
                 />
