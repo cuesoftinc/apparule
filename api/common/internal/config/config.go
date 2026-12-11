@@ -36,6 +36,9 @@ type Config struct {
 
 	// WebURL is where the browser lands after Google sign-in (the web app).
 	WebURL string
+	// WebOrigins are further first-party origins of the web app (exact scheme
+	// and host) trusted like WebURL by the cookie CSRF check.
+	WebOrigins []string
 	// AppReturnURLs are the exact mobile return URLs sign-in may hand back to.
 	AppReturnURLs []string
 	Auth          Auth
@@ -533,6 +536,11 @@ func Load() (*Config, error) {
 		webURL = cfg.CORSOrigins[0]
 	}
 	cfg.WebURL = strings.TrimRight(or(os.Getenv("WEB_URL"), webURL), "/")
+	webOrigins, webOriginsErr := parseWebOrigins(os.Getenv("WEB_ORIGINS"))
+	if webOriginsErr != nil {
+		missing = append(missing, "WEB_ORIGINS ("+webOriginsErr.Error()+")")
+	}
+	cfg.WebOrigins = webOrigins
 	cfg.AppReturnURLs = split(or(os.Getenv("APP_RETURN_URLS"), "apparule://app"))
 	cfg.Auth = Auth{
 		GoogleClientID:     strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
@@ -708,10 +716,33 @@ func (c *Config) RequireAuth() error {
 // SecureCookies is true when the web app is served over https.
 func (c *Config) SecureCookies() bool { return strings.HasPrefix(c.WebURL, "https://") }
 
-// IsAllowedOrigin reports whether origin is the web app or a CORS origin.
+// IsFirstPartyOrigin reports whether origin is the web app (WEB_URL or a
+// WEB_ORIGINS entry); CORS_ORIGINS entries are not first party.
+func (c *Config) IsFirstPartyOrigin(origin string) bool {
+	origin = strings.TrimRight(origin, "/")
+	return origin != "" && (origin == c.WebURL || slices.Contains(c.WebOrigins, origin))
+}
+
+// IsAllowedOrigin reports whether origin is a first-party or CORS origin.
 func (c *Config) IsAllowedOrigin(origin string) bool {
 	origin = strings.TrimRight(origin, "/")
-	return origin != "" && (origin == c.WebURL || slices.Contains(c.CORSOrigins, origin))
+	return c.IsFirstPartyOrigin(origin) || (origin != "" && slices.Contains(c.CORSOrigins, origin))
+}
+
+// parseWebOrigins reads WEB_ORIGINS: comma-separated exact http(s) origins,
+// no wildcard, path, query or credentials.
+func parseWebOrigins(raw string) ([]string, error) {
+	var out []string
+	for _, entry := range split(raw) {
+		entry = strings.TrimRight(entry, "/")
+		u, err := url.Parse(entry)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||
+			u.Path != "" || u.RawQuery != "" || u.Fragment != "" || strings.Contains(entry, "*") {
+			return nil, fmt.Errorf("%q is not an exact http(s) origin", entry)
+		}
+		out = append(out, u.Scheme+"://"+u.Host)
+	}
+	return out, nil
 }
 
 // IsAppReturnURL reports whether raw is exactly one of the mobile return URLs.

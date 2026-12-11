@@ -14,12 +14,14 @@ import (
 )
 
 const (
-	testWeb   = "https://app.apparule.test"
-	accountID = "0b1c2d3e-0000-4000-8000-000000000001"
+	testWeb       = "https://app.apparule.test"
+	testWebListed = "https://staging.apparule.test"
+	testCORSOnly  = "https://partner.example.com"
+	accountID     = "0b1c2d3e-0000-4000-8000-000000000001"
 )
 
 func testConfig() *config.Config {
-	return &config.Config{WebURL: testWeb, Auth: config.Auth{JWTSecret: "secret", SessionCookieName: "sess"}}
+	return &config.Config{WebURL: testWeb, WebOrigins: []string{testWebListed}, CORSOrigins: []string{testCORSOnly}, Auth: config.Auth{JWTSecret: "secret", SessionCookieName: "sess"}}
 }
 
 func cookieRequest(headers map[string]string) *http.Request {
@@ -45,6 +47,14 @@ func TestCookieRequestAllowed(t *testing.T) {
 		{"web origin, same-site fetch", map[string]string{"Origin": testWeb, "Sec-Fetch-Site": "same-site"}, true},
 		{"web origin, fetch metadata in another case", map[string]string{"Origin": testWeb, "Sec-Fetch-Site": " Same-Origin "}, true},
 		{"no Origin, same-origin fetch", map[string]string{"Sec-Fetch-Site": "same-origin"}, true},
+
+		{"WEB_ORIGINS entry", map[string]string{"Origin": testWebListed}, true},
+		{"WEB_ORIGINS entry, same-site fetch", map[string]string{"Origin": testWebListed, "Sec-Fetch-Site": "same-site"}, true},
+		{"WEB_ORIGINS entry with a trailing slash", map[string]string{"Origin": testWebListed + "/"}, true},
+		{"unlisted origin", map[string]string{"Origin": "https://other.apparule.test"}, false},
+		{"CORS-only origin is not first party", map[string]string{"Origin": testCORSOnly}, false},
+		{"WEB_ORIGINS entry, cross-site fetch", map[string]string{"Origin": testWebListed, "Sec-Fetch-Site": "cross-site"}, false},
+		{"WEB_ORIGINS entry on another scheme", map[string]string{"Origin": "http://staging.apparule.test"}, false},
 
 		{"foreign origin", map[string]string{"Origin": "https://evil.example.com"}, false},
 		{"foreign origin, same-origin fetch claim", map[string]string{"Origin": "https://evil.example.com", "Sec-Fetch-Site": "same-origin"}, false},

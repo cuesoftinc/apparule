@@ -273,3 +273,29 @@ func TestShippingCarriersReadEachNamedAdaptersOwnSettings(t *testing.T) {
 		t.Fatalf("terminal: %+v of %d", got["terminal"], len(got))
 	}
 }
+
+func TestWebOrigins(t *testing.T) {
+	got, err := parseWebOrigins(" https://staging.apparule.com/ , http://localhost:3000 ,")
+	if err != nil || len(got) != 2 || got[0] != "https://staging.apparule.com" || got[1] != "http://localhost:3000" {
+		t.Fatalf("parseWebOrigins = %v, %v", got, err)
+	}
+	if got, err := parseWebOrigins(""); err != nil || len(got) != 0 {
+		t.Fatalf("empty WEB_ORIGINS = %v, %v", got, err)
+	}
+	for _, bad := range []string{"*", "https://*.apparule.com", "staging.apparule.com", "https://staging.apparule.com/app", "https://u@staging.apparule.com", "ftp://apparule.com", "https://a.com?x=1"} {
+		if _, err := parseWebOrigins(bad); err == nil {
+			t.Errorf("parseWebOrigins(%q) accepted", bad)
+		}
+	}
+	c := &Config{WebURL: "https://app.example.com", WebOrigins: []string{"https://staging.example.com"}, CORSOrigins: []string{"https://cors.example.com"}}
+	for origin, want := range map[string]bool{
+		"https://app.example.com": true, "https://staging.example.com": true, "https://cors.example.com": false, "": false,
+	} {
+		if got := c.IsFirstPartyOrigin(origin); got != want {
+			t.Errorf("IsFirstPartyOrigin(%q) = %v, want %v", origin, got, want)
+		}
+	}
+	if !c.IsAllowedOrigin("https://staging.example.com") || !c.IsAllowedOrigin("https://cors.example.com") || c.IsAllowedOrigin("https://evil.example.com") {
+		t.Fatal("IsAllowedOrigin must cover first-party and CORS origins only")
+	}
+}

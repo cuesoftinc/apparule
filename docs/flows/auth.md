@@ -43,7 +43,7 @@
   `SESSION_SECRET`. A handoff is single use; a replay is `401 handoff_invalid`.
 - API calls send `Authorization: Bearer <JWT>` (HS256, `JWT_SECRET`, lifetime
   `JWT_ACCESS_TTL`) or the session cookie. Cookie requests must come from
-  `WEB_URL` (Origin and Fetch Metadata check).
+  `WEB_URL` or a `WEB_ORIGINS` entry (Origin and Fetch Metadata check).
 - `POST /api/v1/auth/logout` clears the cookie and ends the session (the
   account's session epoch moves on, only if the token's epoch is still the
   account's: a token an earlier logout already ended clears the cookie and

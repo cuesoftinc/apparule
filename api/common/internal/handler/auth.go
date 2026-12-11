@@ -420,10 +420,10 @@ func (h *AuthHandler) exchangeAllowed(r *http.Request, viaBody bool) bool {
 	return middleware.CookieRequestAllowed(h.cfg, r)
 }
 
-// secondaryOrigin reports an allowlisted Origin other than the web app.
+// secondaryOrigin reports an allowlisted Origin that is not first party.
 func (h *AuthHandler) secondaryOrigin(r *http.Request) bool {
 	origin := strings.TrimRight(strings.TrimSpace(r.Header.Get("Origin")), "/")
-	return origin != "" && origin != h.cfg.WebURL && h.cfg.IsAllowedOrigin(origin)
+	return origin != "" && !h.cfg.IsFirstPartyOrigin(origin) && h.cfg.IsAllowedOrigin(origin)
 }
 
 func (h *AuthHandler) discardState(ctx context.Context, state string) ssoState {
