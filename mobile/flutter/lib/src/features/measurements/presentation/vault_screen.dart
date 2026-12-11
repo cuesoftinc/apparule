@@ -24,6 +24,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
@@ -78,7 +79,7 @@ class VaultScreen extends ConsumerWidget {
     // medium one (portrait) fills the region with the list alone (C84).
     if (context.windowClass.isCompact) return scaffold;
     if (!context.windowClass.isExpanded) {
-      return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+      return YouInset(child: scaffold);
     }
     // An empty or failed vault has no body to draw: one state across the
     // region, its bar the full width (C84), not two half states.
@@ -87,7 +88,7 @@ class VaultScreen extends ConsumerWidget {
       AsyncError() => true,
       _ => false,
     };
-    if (alone) return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+    if (alone) return YouInset(child: scaffold);
     // One back in the window, at the page's start on the 3D body pane; the
     // measurements beside it carry none.
     return SplitPanes(
