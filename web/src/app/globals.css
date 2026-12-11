@@ -69,7 +69,7 @@
      min-h-control and the rest read the one token source. */
   --spacing-page: var(--page-inset, var(--ap-layout-page-margin));
   --spacing-section: var(--ap-layout-section-gap);
-  --spacing-block: var(--ap-layout-block-gap);
+  --spacing-stack: var(--ap-layout-block-gap);
   --spacing-item: var(--ap-layout-item-gap);
   --spacing-card: var(--ap-layout-card-padding);
   --spacing-row: var(--ap-layout-row-height);
