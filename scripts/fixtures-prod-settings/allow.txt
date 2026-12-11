@@ -1,0 +1,2 @@
+# fixture list
+STAGING_ONLY_MODE # staging runs the stand-in

@@ -200,6 +200,9 @@ jobs:
       - name: Run the credential scripts against stub curl, gcloud and psql
         run: make test-credential-scripts
 
+      - name: Run the production settings gate against fixture name lists
+        run: make test-check-prod-settings
+
   common:
     name: api/common · vet + test + build
     needs: changes
