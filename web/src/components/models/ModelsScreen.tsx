@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Users } from "lucide-react";
+import { Users } from "@/components/icons";
 import {
   AppPage,
   PageBody,

@@ -5,7 +5,7 @@
 // the status changes. Loading, empty, error and consent-required states.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/icons";
 import { useCloudRequests } from "@/controllers/use-cloud-requests";
 import { INSTANCE_NOTES_MAX, type InstanceRequest } from "@/models";
 import { Button } from "@/components/ui/Button";

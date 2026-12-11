@@ -4,7 +4,7 @@
 // biography, the approved pictures and the contacts. Its owner edits it and
 // decides whether it shows; a reader sees the contacts only as verified press.
 import { useRouter } from "next/navigation";
-import { UserRound } from "lucide-react";
+import { UserRound } from "@/components/icons";
 import { KitForm } from "@/components/dashboard/settings/PressKitPane";
 import {
   PaneError,

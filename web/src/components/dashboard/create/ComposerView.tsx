@@ -10,7 +10,7 @@
 import { Chip } from "@/components/ui/Chip";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { CircleAlert, User } from "lucide-react";
+import { CircleAlert, User } from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
@@ -31,7 +31,7 @@ import {
 import { CreatorDialog } from "@/components/create/CreatorDialog";
 import { CreatorState } from "@/components/create/CreatorState";
 import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
-import { Hanger } from "@/components/create/icons";
+import { HangerIcon } from "@/components/icons/HangerIcon";
 import { TextAreaField, TextField } from "@/components/ui/FormFields";
 import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
@@ -157,7 +157,7 @@ export function ComposerView() {
         <PageState>
           <CreatorState
             kind="locked"
-            icon={Hanger}
+            icon={HangerIcon}
             state="designer-upsell"
             title={t("Become a designer")}
             body={t(

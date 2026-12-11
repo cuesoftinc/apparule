@@ -1,7 +1,7 @@
 // The Settings list (Figma file A, Web pages 09): sections, rows and the
 // route each row opens. `pane` is the key the frame highlights.
 import {
-  BarChart3,
+  ChartNoAxesColumn,
   Bell,
   Cloud,
   CreditCard,
@@ -17,8 +17,8 @@ import {
   Tag,
   User,
   Users,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { CLOUD_PATH } from "@/lib/cloud";
 import { SUPPORT_PATH } from "@/lib/support";
 import { N_ } from "@/i18n/marker";
@@ -49,7 +49,7 @@ export interface SettingsNavItem {
   title: string;
   subtitle?: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconComponent;
 }
 
 export interface SettingsNavSection {
@@ -176,7 +176,7 @@ export const DESIGNER_SECTION: SettingsNavSection = {
       title: N_("Earnings"),
       subtitle: N_("Balance, escrow and payouts"),
       href: "/dashboard/earnings",
-      icon: BarChart3,
+      icon: ChartNoAxesColumn,
     },
     {
       pane: "wholesale",

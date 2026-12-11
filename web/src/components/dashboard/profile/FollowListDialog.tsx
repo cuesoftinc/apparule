@@ -6,7 +6,7 @@
 // the empty state and the error with Try Again are the list's own states.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Users } from "lucide-react";
+import { Users } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useRef, type KeyboardEvent } from "react";
 import type { UserSummary } from "@/models";

@@ -23,7 +23,7 @@ import {
   Megaphone,
   Repeat2,
   Shirt,
-} from "lucide-react";
+} from "@/components/icons";
 import type { Post } from "@/models";
 import { useFxRates } from "@/controllers/use-fx-rates";
 import { ModelChips } from "@/components/models/ModelChips";
@@ -218,7 +218,8 @@ export function PostCard({
             <Heart
               size={96}
               data-testid="big-heart"
-              className="fill-white text-white drop-shadow-lg animate-[big-heart_700ms_var(--ap-ease-standard)_forwards] motion-reduce:animate-none"
+              filled
+              className="text-white drop-shadow-lg animate-[big-heart_700ms_var(--ap-ease-standard)_forwards] motion-reduce:animate-none"
             />
           </span>
         ) : null}

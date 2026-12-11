@@ -439,17 +439,6 @@
 
 /* Right to left: arrows and chevrons that point along the reading direction
    turn around; icons that point up or down are left alone. */
-[dir="rtl"] .lucide-chevron-left,
-[dir="rtl"] .lucide-chevron-right,
-[dir="rtl"] .lucide-chevrons-left,
-[dir="rtl"] .lucide-chevrons-right,
-[dir="rtl"] .lucide-arrow-left,
-[dir="rtl"] .lucide-arrow-right,
-[dir="rtl"] .lucide-arrow-left-to-line,
-[dir="rtl"] .lucide-arrow-right-to-line,
-[dir="rtl"] .lucide-corner-up-left,
-[dir="rtl"] .lucide-corner-up-right,
-[dir="rtl"] .lucide-undo-2,
-[dir="rtl"] .lucide-redo-2 {
+[dir="rtl"] [data-app-icon-flip] {
   scale: -1 1;
 }

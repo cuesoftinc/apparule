@@ -9,7 +9,7 @@ import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { useId, useState, type FormEvent } from "react";
 import clsx from "clsx";
-import { MapPin, Search, SlidersHorizontal, User } from "lucide-react";
+import { MapPin, Search, SlidersHorizontal, User } from "@/components/icons";
 import type { RecentKind, RecentSearch } from "@/controllers/use-explore";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { useT } from "@/i18n/I18nProvider";

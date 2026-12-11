@@ -5,7 +5,7 @@
 // Loading, error and no-access (anyone but the owner) have their own frames.
 import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
-import { Bell, Eye, Flag, type LucideIcon } from "lucide-react";
+import { Bell, Eye, Flag, type IconComponent } from "@/components/icons";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -29,7 +29,7 @@ import { N_, tNow } from "@/i18n/marker";
 const STAGES = ["Submitted", "In Review", "Decision", "Done"];
 export const GUIDELINES_HREF = "https://cuesoft.gitbook.io/apparule";
 
-const NEXT: { icon: LucideIcon; text: string }[] = [
+const NEXT: { icon: IconComponent; text: string }[] = [
   {
     icon: Eye,
     text: N_("A person checks your post against the Community Guidelines."),
@@ -236,12 +236,7 @@ function Status({
         <ul className="flex flex-col gap-3 pt-3">
           {NEXT.map(({ icon: Icon, text }) => (
             <li key={text} className="flex items-center gap-3">
-              <Icon
-                size={20}
-                strokeWidth={1.5}
-                aria-hidden
-                className="shrink-0 text-text"
-              />
+              <Icon size={20} aria-hidden className="shrink-0 text-text" />
               <span className="text-body text-text-2">{text}</span>
             </li>
           ))}

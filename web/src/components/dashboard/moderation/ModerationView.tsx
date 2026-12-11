@@ -5,7 +5,7 @@
 // below that the list alone, and a row opens the report on its own screen.
 // Loading, empty, error and no-access panels take the list's place.
 import clsx from "clsx";
-import { ChevronLeft, Shield } from "lucide-react";
+import { ChevronLeft, Shield } from "@/components/icons";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";

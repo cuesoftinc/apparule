@@ -3,7 +3,7 @@
 // Replays held for verified press: the list, and the one being played.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Play } from "lucide-react";
+import { Play } from "@/components/icons";
 import {
   PaneError,
   PaneHeader,

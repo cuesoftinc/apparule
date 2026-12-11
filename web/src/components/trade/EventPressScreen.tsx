@@ -4,7 +4,7 @@
 // declines the requests.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Newspaper } from "lucide-react";
+import { Newspaper } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import {

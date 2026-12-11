@@ -10,7 +10,7 @@ import { useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "@/components/icons";
 import type {
   FashionWeekPicture,
   FashionWeekPictureKind,

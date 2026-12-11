@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { useInquiries, useInquiry } from "@/controllers/use-trade";
 import { formatAgo, formatMoney, formatTimeUtc } from "@/lib/format";

@@ -8,7 +8,7 @@
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Image from "next/image";
-import { Reply } from "lucide-react";
+import { Reply } from "@/components/icons";
 import { useState } from "react";
 import { formatDateTimeUtc, formatTimeUtc, isSameUtcDay } from "@/lib/format";
 import {

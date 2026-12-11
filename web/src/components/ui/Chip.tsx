@@ -4,7 +4,7 @@
 // removable. Removable renders a trailing ✕ affordance (filter chips, tags).
 import { type ButtonHTMLAttributes } from "react";
 import clsx from "clsx";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 
 export type ChipKind = "default" | "selected" | "removable";
@@ -71,7 +71,7 @@ export function Chip({
           }}
           className="-me-1 grid size-4 place-items-center rounded-pill text-text-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <X size={14} strokeWidth={2.5} />
+          <X size={14} />
         </button>
       </span>
     );

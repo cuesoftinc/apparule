@@ -5,7 +5,7 @@
 import { Button } from "./Button";
 import { useState } from "react";
 import clsx from "clsx";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/components/icons";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
 

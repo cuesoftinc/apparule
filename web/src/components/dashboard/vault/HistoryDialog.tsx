@@ -6,7 +6,7 @@
 // Session under the list, and a skeleton while the list loads.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Play, Trash2 } from "lucide-react";
+import { Play, Trash2 } from "@/components/icons";
 import type { UnitSystem } from "@/lib/height";
 import type { MeasurementSession } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";

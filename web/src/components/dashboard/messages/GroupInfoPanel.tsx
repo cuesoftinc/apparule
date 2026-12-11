@@ -16,7 +16,7 @@ import {
   Flag,
   Plus,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { useState } from "react";
 import type { Conversation } from "@/models";
 import { Button } from "@/components/ui/Button";

@@ -4,7 +4,7 @@
 // blocked accounts with Unblock, the consent history and the capture-data
 // retention note.
 import { useRouter } from "next/navigation";
-import { User } from "lucide-react";
+import { User } from "@/components/icons";
 import type { ConsentRecord, PrivacyPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";

@@ -4,7 +4,7 @@
 // pane each opens highlighted, the Height Unit switch and Log Out.
 import { Button } from "@/components/ui/Button";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
 import { useUnits } from "@/controllers/use-units";

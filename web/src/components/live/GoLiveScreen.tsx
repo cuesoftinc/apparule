@@ -5,7 +5,12 @@
 // and over only; the preview is the browser's camera, else the host's still.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { CircleAlert, MessageSquare, Radio, RefreshCw } from "lucide-react";
+import {
+  CircleAlert,
+  MessageSquare,
+  Radio,
+  RefreshCw,
+} from "@/components/icons";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

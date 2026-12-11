@@ -3,7 +3,7 @@
 // The QA-loop gallery body — renders every W1 component in its variant
 // axes. Sample data mirrors the mock-server seed narrative.
 import { useState, type ReactNode } from "react";
-import { MoreHorizontal, Ruler } from "lucide-react";
+import { Ellipsis, Ruler } from "@/components/icons";
 import type {
   Comment,
   CommissionRequest,
@@ -410,13 +410,13 @@ export function ComponentGallery() {
       <Section title="IconButton">
         <Row>
           <IconButton aria-label="More options">
-            <MoreHorizontal size={24} />
+            <Ellipsis size={24} />
           </IconButton>
           <IconButton aria-label="More options" size="sm">
-            <MoreHorizontal size={24} />
+            <Ellipsis size={24} />
           </IconButton>
           <IconButton aria-label="Disabled" disabled>
-            <MoreHorizontal size={24} />
+            <Ellipsis size={24} />
           </IconButton>
         </Row>
       </Section>
@@ -615,7 +615,7 @@ export function ComponentGallery() {
               title="Apparule"
               trailing={
                 <IconButton aria-label="More">
-                  <MoreHorizontal size={24} />
+                  <Ellipsis size={24} />
                 </IconButton>
               }
             />
@@ -627,7 +627,7 @@ export function ComponentGallery() {
               onBack={() => {}}
               trailing={
                 <IconButton aria-label="More">
-                  <MoreHorizontal size={24} />
+                  <Ellipsis size={24} />
                 </IconButton>
               }
             />

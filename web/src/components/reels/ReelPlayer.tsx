@@ -31,7 +31,7 @@ import {
   SlidersHorizontal,
   Volume2,
   VolumeX,
-} from "lucide-react";
+} from "@/components/icons";
 import { useShellChrome } from "@/components/dashboard/shell-chrome";
 import { Avatar } from "@/components/ui/Avatar";
 import { formatMoney } from "@/lib/format";
@@ -363,7 +363,7 @@ export function ReelPlayer({
               styles.heart,
             )}
           >
-            <Heart size={96} className="fill-white text-white drop-shadow-lg" />
+            <Heart size={96} filled className="text-white drop-shadow-lg" />
           </span>
         ) : null}
 
@@ -378,11 +378,7 @@ export function ReelPlayer({
               playing && "opacity-60",
             )}
           >
-            {playing ? (
-              <Pause size={28} className="fill-current" />
-            ) : (
-              <Play size={28} className="fill-current" />
-            )}
+            {playing ? <Pause size={28} filled /> : <Play size={28} filled />}
           </Pressable>
         ) : null}
 

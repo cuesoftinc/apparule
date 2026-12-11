@@ -4,7 +4,7 @@
 // minimum order and the lead time.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Tag } from "lucide-react";
+import { Tag } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";

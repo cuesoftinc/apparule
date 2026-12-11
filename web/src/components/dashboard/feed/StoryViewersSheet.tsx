@@ -11,7 +11,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
-import { CircleAlert, Eye, Heart, X } from "lucide-react";
+import { CircleAlert, Eye, Heart, X } from "@/components/icons";
 import { formatAgoPhrase } from "@/lib/format";
 import { useStoryViewers } from "@/controllers/use-story-viewer";
 import { Button } from "@/components/ui/Button";

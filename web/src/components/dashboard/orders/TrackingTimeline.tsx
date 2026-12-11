@@ -3,7 +3,7 @@
 // The carrier's story of one parcel (R48): newest step current, earlier steps
 // done, and the tracking number above. Shown in the order thread and in the
 // order detail once a label exists.
-import { Truck } from "lucide-react";
+import { Truck } from "@/components/icons";
 import type { Shipment } from "@/models";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
 import { Bone } from "@/components/ui/Skeleton";

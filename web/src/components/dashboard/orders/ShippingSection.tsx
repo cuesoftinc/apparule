@@ -7,7 +7,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { rateTotal, type CommissionRequest } from "@/models";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";

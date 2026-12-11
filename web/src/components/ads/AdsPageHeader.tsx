@@ -9,7 +9,7 @@
 // those controls in the page itself). From 744 the arrow's glyph, not its
 // 40 px hit area, starts the row on the content edge.
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 

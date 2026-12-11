@@ -4,7 +4,11 @@
 // the KYC-lapse banner and the Transactions list. Render-only over useEarnings.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, ChevronRight, CircleAlert } from "lucide-react";
+import {
+  ChartNoAxesColumn,
+  ChevronRight,
+  CircleAlert,
+} from "@/components/icons";
 import { payoutsAvailable, type EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
@@ -68,7 +72,7 @@ function TransactionLine({
   const body = (
     <>
       <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-text/5 text-text-2">
-        <BarChart3 size={20} aria-hidden />
+        <ChartNoAxesColumn size={20} aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body-lg font-medium text-text">{label}</span>
@@ -236,7 +240,7 @@ export function EarningsPane() {
         <EarningsSkeleton />
       ) : errorCode === "designer_profile_required" ? (
         <DesignerOnlyState
-          icon={BarChart3}
+          icon={ChartNoAxesColumn}
           line={t(
             "Earnings are for designer profiles. Become a designer to start earning.",
           )}
@@ -351,7 +355,7 @@ export function EarningsPane() {
               className="flex flex-col items-center gap-2 px-6 py-10 text-center md:flex-1 md:justify-center"
             >
               <span className="mb-2 grid size-16 place-items-center rounded-pill bg-accent-start/12 text-accent-start">
-                <BarChart3 size={28} strokeWidth={1.5} aria-hidden />
+                <ChartNoAxesColumn size={28} aria-hidden />
               </span>
               <p className="font-display text-body-lg font-semibold text-text">
                 {t("No earnings yet")}

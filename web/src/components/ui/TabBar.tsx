@@ -13,8 +13,8 @@ import {
   Plus,
   Search,
   User,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -22,7 +22,7 @@ export interface TabBarItemSpec {
   key: string;
   label: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconComponent;
 }
 
 // Figma master (49:384): explore uses the search glyph; create renders the
@@ -103,7 +103,7 @@ export function TabBar({
                 // Figma master: 40px accent-gradient FAB with a white plus
                 // and the pink glow shadow.
                 <span className="grid size-10 place-items-center rounded-pill bg-accent-gradient text-on-accent shadow-[0_3px_8px_rgba(224,48,107,0.35)]">
-                  <Icon size={20} strokeWidth={2.5} />
+                  <Icon size={20} />
                 </span>
               ) : (
                 <Icon size={24} />

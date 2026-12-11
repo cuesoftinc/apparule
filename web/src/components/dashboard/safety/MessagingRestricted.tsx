@@ -4,7 +4,7 @@
 // chat's composer once staff restrict an account (data-model.md §2,
 // ACCOUNT.messaging_restricted_until), with Ask for Review, and the dimmed
 // composer that stays under it.
-import { Camera } from "lucide-react";
+import { Camera } from "@/components/icons";
 import { formatDateUtc } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { BannerRow } from "./BannerRow";
@@ -52,7 +52,7 @@ export function RestrictedComposer() {
       className="flex h-12 items-center gap-2 rounded-pill border border-border bg-bg-elev px-1.5"
     >
       <span className="grid size-9 place-items-center rounded-pill bg-accent-tint text-accent">
-        <Camera size={20} strokeWidth={1.5} aria-hidden />
+        <Camera size={20} aria-hidden />
       </span>
       <span className="text-body text-text-2">
         {t("Messaging is restricted")}

@@ -29,7 +29,7 @@ import {
   Send,
   Shirt,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { ModelChips } from "@/components/models/ModelChips";

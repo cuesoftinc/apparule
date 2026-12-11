@@ -7,7 +7,7 @@ import { Pressable } from "./Pressable";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Bell, Check, CircleAlert } from "lucide-react";
+import { Bell, Check, CircleAlert } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 
 export type ToastKind = "success" | "error" | "neutral";

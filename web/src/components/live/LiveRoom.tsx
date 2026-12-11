@@ -9,7 +9,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
-import { Flag, Radio } from "lucide-react";
+import { Flag, Radio } from "@/components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveComment } from "@/models/entities/live";
 import { useNativeHls } from "@/components/reels/use-media-query";

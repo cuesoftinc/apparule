@@ -5,7 +5,7 @@
 // radio or checkbox.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 
 const frame = clsx(
   "flex w-full cursor-pointer items-start gap-3 rounded-card border px-4 py-3.5 text-start",
@@ -83,7 +83,7 @@ export function TickRow({
           checked ? "border-accent bg-accent text-on-accent" : "border-text-2",
         )}
       >
-        {checked ? <Check size={14} strokeWidth={3} /> : null}
+        {checked ? <Check size={14} /> : null}
       </span>
       <span className="text-body text-text">{label}</span>
     </Pressable>

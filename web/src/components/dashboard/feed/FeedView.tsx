@@ -8,7 +8,7 @@
 // modal (MI-10). States: skeleton · empty · error · caught up.
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles, Users } from "lucide-react";
+import { Sparkles, Users } from "@/components/icons";
 import { adKey, type Post, type StoryStop, type StoryTrayItem } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useFeed } from "@/controllers/use-feed";

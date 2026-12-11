@@ -11,7 +11,7 @@
 import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
 import { useState } from "react";
-import { Megaphone, Plus } from "lucide-react";
+import { Megaphone, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { AppPage, PageState } from "@/components/dashboard/page-scaffold";
 import { useAdCampaigns } from "@/controllers/use-ads";

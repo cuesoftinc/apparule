@@ -3,7 +3,7 @@
 // The designer's pickup address (R48): where the carrier collects the parcel.
 // Needed before a shopper can be quoted shipping; one address for every order.
 import { useEffect, useState } from "react";
-import { MapPin } from "lucide-react";
+import { MapPin } from "@/components/icons";
 import type { ShippingAddress } from "@/models";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";

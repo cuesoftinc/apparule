@@ -5,7 +5,7 @@
 // Withdraw on a pending one.
 import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
-import { Lock, Search } from "lucide-react";
+import { Lock, Search } from "@/components/icons";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { TextField } from "@/components/ui/FormFields";

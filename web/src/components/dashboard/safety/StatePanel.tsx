@@ -4,13 +4,18 @@
 // (Figma Web 12): a 64 px disc with a glyph, a display-face title, one line
 // and an optional button.
 import clsx from "clsx";
-import { CircleAlert, Lock, Shield, type LucideIcon } from "lucide-react";
+import {
+  CircleAlert,
+  Lock,
+  Shield,
+  type IconComponent,
+} from "@/components/icons";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 
 export type StatePanelKind = "empty" | "error" | "denied";
 
-const GLYPH: Record<StatePanelKind, { icon: LucideIcon; disc: string }> = {
+const GLYPH: Record<StatePanelKind, { icon: IconComponent; disc: string }> = {
   empty: { icon: Shield, disc: "bg-accent-tint text-accent" },
   error: { icon: CircleAlert, disc: "bg-raised text-error" },
   denied: { icon: Lock, disc: "bg-accent-tint text-accent" },
@@ -21,7 +26,7 @@ export interface StatePanelProps {
   title: string;
   body: string;
   /** Overrides the kind's glyph (the moderation no-access panel is a shield). */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   actionLabel?: string;
   onAction?: () => void;
   actionKind?: "primary" | "tonal";
@@ -51,7 +56,7 @@ export function StatePanel({
       <span
         className={clsx("grid size-16 place-items-center rounded-pill", disc)}
       >
-        <Icon size={24} strokeWidth={1.5} aria-hidden />
+        <Icon size={24} aria-hidden />
       </span>
       <h2 className="pt-3 font-display text-body-lg font-semibold text-text">
         {title}

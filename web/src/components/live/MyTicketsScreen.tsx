@@ -2,7 +2,7 @@
 
 // My Tickets (R23): every ticket the viewer bought, a 3:4 card each with its
 // code.
-import { Ticket } from "lucide-react";
+import { Ticket } from "@/components/icons";
 import clsx from "clsx";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage } from "@/components/dashboard/page-scaffold";

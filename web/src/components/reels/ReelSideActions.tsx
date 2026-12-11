@@ -12,7 +12,7 @@ import {
   MessageCircle,
   Repeat2,
   Send,
-} from "lucide-react";
+} from "@/components/icons";
 import { formatCount } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
 import { HangerIcon } from "@/components/icons/HangerIcon";
@@ -110,7 +110,8 @@ export function ReelSideActions({
       >
         <Heart
           size={22}
-          className={clsx(reel.liked && "fill-like text-like")}
+          filled={reel.liked}
+          className={clsx(reel.liked && "text-like")}
         />
       </Action>
       <Action
@@ -133,7 +134,6 @@ export function ReelSideActions({
           <Repeat2
             size={22}
             className={clsx(reel.reposted && "text-accent-text")}
-            strokeWidth={reel.reposted ? 2.5 : 2}
           />
         </Action>
       )}
@@ -155,7 +155,7 @@ export function ReelSideActions({
         {tone === "media" ? (
           <HangerIcon size={22} filled={reel.saved} />
         ) : (
-          <Bookmark size={22} className={clsx(reel.saved && "fill-current")} />
+          <Bookmark size={22} filled={reel.saved} />
         )}
       </Action>
       {onMore ? (

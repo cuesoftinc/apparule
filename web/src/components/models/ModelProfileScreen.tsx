@@ -6,7 +6,7 @@
 // every width.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Camera, Shirt } from "lucide-react";
+import { Camera, Shirt } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import {
   AppPage,

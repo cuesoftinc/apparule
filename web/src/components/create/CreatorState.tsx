@@ -4,13 +4,18 @@
 // title, one line and one button (camera trouble, no access, a refusal).
 import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
-import { Camera, CircleAlert, Lock, type LucideIcon } from "lucide-react";
+import {
+  Camera,
+  CircleAlert,
+  Lock,
+  type IconComponent,
+} from "@/components/icons";
 import type { ComponentType } from "react";
 import { Button } from "@/components/ui/Button";
 
 export type CreatorStateKind = "error" | "camera" | "locked";
 
-const ICONS: Record<CreatorStateKind, { icon: LucideIcon; tone: string }> = {
+const ICONS: Record<CreatorStateKind, { icon: IconComponent; tone: string }> = {
   error: { icon: CircleAlert, tone: "bg-raised text-error" },
   camera: { icon: Camera, tone: "bg-accent-tint text-accent" },
   locked: { icon: Lock, tone: "bg-accent-tint text-accent" },

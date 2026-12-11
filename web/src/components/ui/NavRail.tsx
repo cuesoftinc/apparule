@@ -34,8 +34,8 @@ import {
   Settings,
   SquarePlay,
   User,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import {
   THEME_CYCLE,
   THEME_ICONS,
@@ -52,7 +52,7 @@ export interface NavRailItemSpec {
   key: string;
   label: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   /** Orders badge (MI-16): unread count, clears on tab visit. */
   badge?: number;
   /** Unread dot (Messages, Notifications). */

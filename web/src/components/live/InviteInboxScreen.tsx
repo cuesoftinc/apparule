@@ -2,7 +2,7 @@
 
 // Event invites (R23): the invited designer's inbox with Accept and Decline.
 // An accepted designer joins the event's line-up.
-import { Lock, MailOpen } from "lucide-react";
+import { Lock, MailOpen } from "@/components/icons";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage } from "@/components/dashboard/page-scaffold";
 import { useAuth } from "@/auth/AuthContext";
