@@ -128,7 +128,10 @@ class ConversationRow extends StatelessWidget {
                           Text(
                             time,
                             style: type.caption.copyWith(
-                              color: colors.textSecondary,
+                              color: unread
+                                  ? colors.textPrimary
+                                  : colors.textSecondary,
+                              fontWeight: unread ? FontWeight.w600 : null,
                             ),
                           ),
                         ],
@@ -136,17 +139,19 @@ class ConversationRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (unread) ...<Widget>[
-                  const SizedBox(width: AppSpaceTokens.s8),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: colors.accentDefault,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
+                // The dot's slot is always there, so every time lines up.
+                const SizedBox(width: AppLayoutTokens.itemGap),
+                SizedBox.square(
+                  dimension: 8,
+                  child: unread
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.accentDefault,
+                            shape: BoxShape.circle,
+                          ),
+                        )
+                      : null,
+                ),
               ],
             ),
           ),
