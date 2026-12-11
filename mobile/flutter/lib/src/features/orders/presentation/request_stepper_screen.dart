@@ -1,5 +1,6 @@
 import 'dart:async' show Timer, unawaited;
 
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
@@ -36,6 +37,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/orders/data/request_draft_store.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/presentation/country_field.dart';
 import 'package:apparule/src/features/orders/presentation/look_choice_row.dart';
 import 'package:apparule/src/features/orders/presentation/measure_handoff.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_layout.dart';
@@ -103,6 +105,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   /// request.md §1 taxonomy — duplicate_request offers "View orders").
   OrderErrorCode? _failure;
 
+  /// The server's per-field answer to a refused address, by API field name,
+  /// with the text each field held; an edited field loses its error.
+  Map<String, String> _fieldErrors = const <String, String>{};
+  Map<String, String> _errorValues = const <String, String>{};
+
   final TextEditingController _notes = TextEditingController();
   final TextEditingController _budget = TextEditingController();
   final TextEditingController _recipient = TextEditingController();
@@ -163,6 +170,30 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  Map<String, TextEditingController> get _deliveryFields =>
+      <String, TextEditingController>{
+        'name': _recipient,
+        'line1': _line1,
+        'city': _city,
+        'state': _state,
+        'postal_code': _postal,
+        'country': _country,
+        'phone': _phone,
+      };
+
+  /// A delivery field changed: Continue gating re-derives and a field the
+  /// server refused drops its error once it is edited.
+  void _onDeliveryChanged() {
+    setState(() {
+      final fields = _deliveryFields;
+      _fieldErrors = <String, String>{
+        for (final entry in _fieldErrors.entries)
+          if (fields[entry.key]?.text == _errorValues[entry.key])
+            entry.key: entry.value,
+      };
+    });
   }
 
   void _prefillDelivery(DeliveryAddress? delivery) {
@@ -303,6 +334,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     setState(() {
       _submitting = true;
       _failure = null;
+      _fieldErrors = const <String, String>{};
     });
     try {
       final order = await ref
@@ -317,7 +349,10 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
               line1: _line1.text.trim(),
               city: _city.text.trim(),
               state: _state.text.trim(),
-              country: _country.text.trim(),
+              country: isoCountryCode(
+                _country.text,
+                ref.read(countriesProvider).value,
+              ).trim(),
               postalCode: _postal.text.trim(),
             ),
             fabric: _fabric,
@@ -341,7 +376,19 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     } on OrderException catch (exception) {
       // D38: the flows/request.md §1 taxonomy surfaces as a banner; the
       // user's whole stepper state survives.
-      setState(() => _failure = exception.code);
+      setState(() {
+        _failure = exception.code;
+        if (exception.code == OrderErrorCode.addressInvalid &&
+            exception.fields.isNotEmpty) {
+          // The fields the API named are corrected where they are drawn.
+          _fieldErrors = exception.fields;
+          _errorValues = <String, String>{
+            for (final entry in _deliveryFields.entries)
+              entry.key: entry.value.text,
+          };
+        }
+      });
+      if (_fieldErrors.isNotEmpty) _goToStep(1);
     } on Object {
       setState(() => _failure = OrderErrorCode.networkFailed);
     } finally {
@@ -538,10 +585,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 country: _country,
                 postal: _postal,
                 phone: _phone,
+                errors: _fieldErrors,
                 needBy: _needBy,
                 onPickNeedBy: (field) =>
                     unawaited(_pickNeedBy(context, anchor: field)),
-                onFieldChanged: () => setState(() {}),
+                onFieldChanged: _onDeliveryChanged,
                 budgetBelowBase: below,
                 turnaroundDays: turnaround,
                 currency: requestContext.post.currency,
@@ -571,10 +619,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 country: _country,
                 postal: _postal,
                 phone: _phone,
+                errors: _fieldErrors,
                 needBy: _needBy,
                 onNeedBy: _setNeedBy,
                 // D14/D44: gating and warnings re-derive as the user types.
-                onFieldChanged: () => setState(() {}),
+                onFieldChanged: _onDeliveryChanged,
                 // D44 (web budgetWarning/turnaroundWarning parity): soft
                 // warnings — warn, never block.
                 budgetBelowBase:
@@ -846,6 +895,7 @@ class _DetailsStep extends StatelessWidget {
     required this.country,
     required this.postal,
     required this.phone,
+    required this.errors,
     required this.needBy,
     required this.onNeedBy,
     required this.onFieldChanged,
@@ -864,6 +914,9 @@ class _DetailsStep extends StatelessWidget {
   final TextEditingController country;
   final TextEditingController postal;
   final TextEditingController phone;
+
+  /// The server's errors by API field name.
+  final Map<String, String> errors;
   final DateTime? needBy;
   final ValueChanged<DateTime> onNeedBy;
 
@@ -957,21 +1010,31 @@ class _DetailsStep extends StatelessWidget {
               // D15: recipient name is part of the web REQUIRED_DELIVERY
               // set — an order must never ship addressed to a hardcoded
               // persona.
-              for (final (fieldLabel, controller)
-                  in <(String, TextEditingController)>[
-                    (l10n.requestRecipientName, recipient),
-                    (l10n.requestAddressLine1, line1),
-                    (l10n.requestCity, city),
-                    (l10n.requestState, state),
-                    (l10n.requestCountry, country),
-                    (l10n.shippingPostalCode, postal),
-                    (l10n.requestPhone, phone),
+              for (final (key, fieldLabel, controller)
+                  in <(String, String, TextEditingController)>[
+                    ('name', l10n.requestRecipientName, recipient),
+                    ('line1', l10n.requestAddressLine1, line1),
+                    ('city', l10n.requestCity, city),
+                    ('state', l10n.requestState, state),
+                    ('country', l10n.requestCountry, country),
+                    ('postal_code', l10n.shippingPostalCode, postal),
+                    ('phone', l10n.requestPhone, phone),
                   ])
-                AppTextField(
-                  label: fieldLabel,
-                  controller: controller,
-                  onChanged: (_) => onFieldChanged(),
-                ),
+                if (key == 'country')
+                  CountryField(
+                    controller: controller,
+                    label: fieldLabel,
+                    errorText: errors[key],
+                    onChanged: onFieldChanged,
+                  )
+                else
+                  AppTextField(
+                    label: fieldLabel,
+                    controller: controller,
+                    errorText: errors[key],
+                    invalid: errors.containsKey(key),
+                    onChanged: (_) => onFieldChanged(),
+                  ),
               Text(
                 l10n.requestDeliveryFooter,
                 style: Theme.of(context)

@@ -18,6 +18,7 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/presentation/country_field.dart';
 import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -217,6 +218,7 @@ class PadDetailsStep extends StatelessWidget {
     required this.country,
     required this.postal,
     required this.phone,
+    required this.errors,
     required this.needBy,
     required this.onPickNeedBy,
     required this.onFieldChanged,
@@ -237,6 +239,9 @@ class PadDetailsStep extends StatelessWidget {
   final TextEditingController country;
   final TextEditingController postal;
   final TextEditingController phone;
+
+  /// The server's errors by API field name.
+  final Map<String, String> errors;
   final DateTime? needBy;
 
   /// Opens the need-by picker beside the field (its context).
@@ -256,6 +261,7 @@ class PadDetailsStep extends StatelessWidget {
       String? hint,
       String? helper,
       String? unit,
+      String? error,
       TextInputType? keyboardType,
       int maxLines = 1,
     }) => Padding(
@@ -265,6 +271,8 @@ class PadDetailsStep extends StatelessWidget {
         controller: controller,
         hintText: hint,
         helperText: helper,
+        errorText: error,
+        invalid: error != null,
         unit: unit,
         keyboardType: keyboardType,
         minLines: maxLines > 1 ? 1 : null,
@@ -282,13 +290,38 @@ class PadDetailsStep extends StatelessWidget {
           l10n.requestRecipientName,
           recipient,
           hint: l10n.padRequestHintName,
+          error: errors['name'],
         ),
-        field(l10n.padRequestAddress, line1, hint: l10n.padRequestHintAddress),
-        field(l10n.requestCity, city, hint: l10n.padRequestHintCity),
-        field(l10n.requestState, state),
-        field(l10n.requestCountry, country),
-        field(l10n.shippingPostalCode, postal),
-        field(l10n.requestPhone, phone, keyboardType: TextInputType.phone),
+        field(
+          l10n.padRequestAddress,
+          line1,
+          hint: l10n.padRequestHintAddress,
+          error: errors['line1'],
+        ),
+        field(
+          l10n.requestCity,
+          city,
+          hint: l10n.padRequestHintCity,
+          error: errors['city'],
+        ),
+        field(l10n.requestState, state, error: errors['state']),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
+          child: CountryField(
+            controller: country,
+            label: l10n.requestCountry,
+            errorText: errors['country'],
+            onChanged: onFieldChanged,
+            pad: true,
+          ),
+        ),
+        field(l10n.shippingPostalCode, postal, error: errors['postal_code']),
+        field(
+          l10n.requestPhone,
+          phone,
+          keyboardType: TextInputType.phone,
+          error: errors['phone'],
+        ),
         field(
           l10n.requestBudgetLabel,
           budget,

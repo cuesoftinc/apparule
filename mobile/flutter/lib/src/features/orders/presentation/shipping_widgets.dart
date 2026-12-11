@@ -19,6 +19,7 @@ import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
+import 'package:apparule/src/features/orders/presentation/country_field.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -857,12 +858,19 @@ class _AddressFormState extends State<_AddressForm> {
       spacing: AppSpaceTokens.s16,
       children: <Widget>[
         for (final (key, label) in fields)
-          AppTextField(
-            label: label,
-            controller: _c[key],
-            errorText: _errors[key],
-            invalid: _errors.containsKey(key),
-          ),
+          if (key == 'country')
+            CountryField(
+              controller: _c[key]!,
+              label: label,
+              errorText: _errors[key],
+            )
+          else
+            AppTextField(
+              label: label,
+              controller: _c[key],
+              errorText: _errors[key],
+              invalid: _errors.containsKey(key),
+            ),
         Button(
           label: l10n.shippingSaveAddress,
           expand: true,
