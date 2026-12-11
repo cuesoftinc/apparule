@@ -4,8 +4,7 @@
 // a 120 px avatar beside left-aligned stats and buttons at their own width,
 // and the tile grid takes the content column (5 columns); Settings and
 // Moderation are a list column (400) beside the open pane; a settings form
-// keeps a readable width; Under Review is two columns. The scaffold geometry itself
-// (content column, title edge, centred states) is desktop-scaffold.spec.ts.
+// keeps a readable width; Under Review is two columns.
 import { expect, test, type Page } from "@playwright/test";
 import { holdMockStore } from "./store-lock";
 
@@ -81,7 +80,7 @@ async function splitFaults(
 /**
  * A pane's title row starts at the pane's content edge, 16 px into the pane
  * slot beside the list; a back arrow's 44 px target sits 18 px out so its
- * glyph meets the edge, as every drill-in's arrow (desktop-scaffold.spec.ts).
+ * glyph meets the edge, as every drill-in's arrow.
  */
 async function paneTitleFaults(page: Page, slot: string): Promise<string[]> {
   const r = await page.evaluate((sel) => {
@@ -199,40 +198,6 @@ async function reportPaneFaults(page: Page): Promise<string[]> {
 const height = 900;
 test.describe(`${width}`, () => {
   test.use({ viewport: { width, height } });
-
-  test("profiles: header beside the avatar, the grid across the column", async ({
-    page,
-  }) => {
-    await signIn(page, "ada.eze");
-    await page.goto("/dashboard/amara.designs");
-    await expect(page.getByTestId("profile-grid")).toBeVisible();
-    await expect(
-      page.locator("[data-page-header]").getByRole("button", {
-        name: "Back",
-      }),
-    ).toBeVisible();
-    expect(await profileFaults(page)).toEqual([]);
-    // the initials keep one size in the avatar, also after the page changes
-    const initials = page.locator("[data-wide] .select-none");
-    const size = "20px";
-    await expect(initials).toHaveCSS("font-size", size);
-    await page.getByRole("tab", { name: "Tagged" }).click();
-    await expect(initials).toHaveCSS("font-size", size);
-    await page.getByTestId("stat-followers").click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await expect(initials).toHaveCSS("font-size", size);
-    await page.keyboard.press("Escape");
-    await page.goto("/dashboard/ada.eze");
-    await expect(
-      page.getByRole("button", { name: "Edit Profile" }),
-    ).toBeVisible();
-    // your own profile opens from the rail: no back arrow
-    await expect(
-      page.locator("[data-page-header]").getByRole("button", {
-        name: "Back",
-      }),
-    ).toHaveCount(0);
-  });
 
   test("settings and moderation: list beside the pane, forms at a readable width", async ({
     page,

@@ -318,11 +318,14 @@ test.describe("desktop 1440", () => {
     await signIn(page);
     await page.goto("/dashboard/amara.designs");
     const message = page.getByRole("button", { name: "Message" });
-    const bg = () =>
-      message.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const rest = await bg();
+    const look = () =>
+      message.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return `${style.backgroundColor}|${style.filter}`;
+      });
+    const rest = await look();
     await message.hover();
-    await expect.poll(bg).not.toBe(rest);
+    await expect.poll(look).not.toBe(rest);
 
     const tab = page.getByRole("tab", { name: "Reels" });
     await tab.focus();
