@@ -229,9 +229,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       <NoticeRow {...banner} testId="order-banner" flush />
       {settlement ? (
         <NoticeRow
-          icon={
-            order.payment?.chargeback === "open" ? "alert" : "bell"
-          }
+          icon={order.payment?.chargeback === "open" ? "alert" : "bell"}
           title={N_("Payment")}
           line={settlement}
           testId="order-settlement"
