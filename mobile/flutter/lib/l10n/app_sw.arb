@@ -987,6 +987,8 @@
   "messagesEmptyTitle": "Bado hakuna ujumbe",
   "messagesEmptyBody": "Mtumie mbunifu au rafiki ujumbe ili uanze mazungumzo yako ya kwanza.",
   "messagesEmptyAction": "Ujumbe mpya",
+  "messagesPromptTitle": "Ujumbe wako",
+  "messagesPromptBody": "Chagua mazungumzo au anza mapya.",
   "messagesRequestsEmptyTitle": "Hakuna maombi",
   "messagesRequestsEmptyBody": "Ujumbe kutoka kwa watu usiowafuata utaonekana hapa.",
   "messagesErrorTitle": "Imeshindwa kupakia kikasha chako",

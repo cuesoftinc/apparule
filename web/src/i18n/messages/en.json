@@ -1125,6 +1125,8 @@
   "messagesEmptyTitle": "No messages yet",
   "messagesEmptyBody": "Message a designer or a friend to start your first conversation.",
   "messagesEmptyAction": "New Message",
+  "messagesPromptTitle": "Your messages",
+  "messagesPromptBody": "Pick a conversation or start a new one.",
   "messagesRequestsEmptyTitle": "No requests",
   "messagesRequestsEmptyBody": "Messages from people you do not follow will show up here.",
   "messagesErrorTitle": "Couldn’t load your inbox",

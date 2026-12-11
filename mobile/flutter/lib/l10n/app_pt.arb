@@ -987,6 +987,8 @@
   "messagesEmptyTitle": "Ainda sem mensagens",
   "messagesEmptyBody": "Envia uma mensagem a um estilista ou amigo para começares a primeira conversa.",
   "messagesEmptyAction": "Nova mensagem",
+  "messagesPromptTitle": "As suas mensagens",
+  "messagesPromptBody": "Escolha uma conversa ou comece uma nova.",
   "messagesRequestsEmptyTitle": "Sem pedidos",
   "messagesRequestsEmptyBody": "As mensagens de pessoas que não segues aparecerão aqui.",
   "messagesErrorTitle": "Não foi possível carregar a tua caixa de entrada",

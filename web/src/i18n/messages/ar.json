@@ -986,6 +986,8 @@
   "messagesEmptyTitle": "لا توجد رسائل بعد",
   "messagesEmptyBody": "راسل مصممًا أو صديقًا لتبدأ أول محادثة.",
   "messagesEmptyAction": "رسالة جديدة",
+  "messagesPromptTitle": "رسائلك",
+  "messagesPromptBody": "اختر محادثة أو ابدأ محادثة جديدة.",
   "messagesRequestsEmptyTitle": "لا توجد طلبات",
   "messagesRequestsEmptyBody": "تظهر هنا رسائل من لا تتابعهم.",
   "messagesErrorTitle": "تعذّر تحميل صندوق الوارد",
