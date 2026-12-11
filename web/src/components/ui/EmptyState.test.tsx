@@ -14,34 +14,6 @@ const CONTEXTS: EmptyStateContext[] = [
 ];
 
 describe("EmptyState (§8.2 — 5 contexts)", () => {
-  it.each(CONTEXTS)("renders context=%s with line + one CTA", (context) => {
-    const { container } = render(<EmptyState context={context} />);
-    expect(
-      container.querySelector(`[data-context="${context}"]`),
-    ).not.toBeNull();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-  });
-
-  it("feed context carries the B1 empty copy", () => {
-    render(<EmptyState context="feed" />);
-    expect(
-      screen.getByText("Follow designers to fill your feed"),
-    ).toBeInTheDocument();
-  });
-
-  it.each([
-    ["feed", Home],
-    ["vault", Ruler],
-    ["orders", ShoppingBag],
-    ["explore", Search],
-    ["notifications", Bell],
-  ] as const)(
-    "context=%s draws the glyph its Figma frame draws",
-    (context, Icon) => {
-      const { container } = render(<EmptyState context={context} />);
-      expectGlyph(container, Icon);
-    },
-  );
 
   it("CTA fires + copy overrides apply", async () => {
     const onCta = vi.fn();

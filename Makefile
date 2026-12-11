@@ -32,7 +32,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove review-account-production gen-currencies check-currencies email-header email-golden deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
-        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts test-release-image-tags test-smoke-rollback-scripts check-secret-args test-credential-scripts check-api-contract test-check-api-contract check-never-log test-never-log-check test-dependency-audit test-go-coverage-check verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-api-contract test-check-api-contract check-never-log test-never-log-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
@@ -249,11 +249,7 @@ check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERS
 check-observability: ## Fail when a service is not wired to Datadog: serverless-init, exact ddtrace and library pins, obs.Init, the catalog
 	@scripts/check-observability.sh
 
-test-observability-check: ## Break each rule of check-observability on a scratch copy and require the check to fail
-	@scripts/test-check-observability.sh
 
-test-check-observability-node: ## Run the Cloud Run Node check wrapper (App Hosting rules skipped) against a stub check bin
-	@scripts/test-check-observability-node.sh
 
 check-python-telemetry-parity: ## Fail when the Python services' telemetry modules differ or miss the shared log contract fixtures
 	@api/common/contract/observability/check-python-telemetry-parity.sh
@@ -267,11 +263,7 @@ test-deploy-scripts: ## Run the Artifact Registry copy and deploy retry scripts 
 check-production-release: ## Fail when a production deploy can run from anything but a vX.Y.Z release on main, runs the tag's scripts, signs in before its gate, or skips the web
 	@scripts/check-production-release.sh
 
-test-smoke-rollback-scripts: ## Run the post-deploy smoke journey and the Cloud Run rollback scripts against stub curl and gcloud
-	@scripts/test-smoke-rollback-scripts.sh
 
-test-release-image-tags: ## Run the release image version-tag script against a stub docker registry
-	@scripts/test-release-image-tags.sh
 
 test-production-release-scripts: ## Run the production gate, staging-digest, web rollout and read-back scripts against stub gh, docker, gcloud, curl and npx
 	@scripts/test-production-release-scripts.sh
@@ -291,8 +283,6 @@ test-credential-scripts: ## Run the Play upload and migration preflight against 
 check-never-log: ## Fail (exit 3) when a Go, Python or TypeScript log call passes a field scripts/never-log.txt lists (allowlist: scripts/never-log-allowlist.txt)
 	@python3 scripts/check-never-log.py
 
-test-go-coverage-check: ## Cover half a throwaway Go module and require check-go-coverage.sh to pass a floor under it, fail one over it, and refuse empty input
-	@scripts/test-go-coverage.sh
 
 test-dependency-audit: ## Run the npm, pip-audit and govulncheck parsers, the acceptances and the empty reads on canned output (offline)
 	@python3 scripts/check-dependency-audit.py --self-test

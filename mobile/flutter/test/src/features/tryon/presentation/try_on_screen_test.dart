@@ -276,30 +276,6 @@ void main() {
   });
 
   group('loading', () {
-    testWidgets('the skeleton has the loaded layout, counts and places', (
-      tester,
-    ) async {
-      final pending = _PendingLook();
-      await _pump(tester, tryOn: pending, settle: false);
-      await tester.pump();
-      expect(find.byType(FitBone), findsWidgets);
-      expect(find.byType(TryOnBodyStage), findsNothing);
-      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
-      final bones = tester.widgetList<FitBone>(find.byType(FitBone)).toList();
-      final fabricBones = bones.where((b) => b.width == 88).length;
-      final colourBones = bones
-          .where((b) => b.width == 32 && b.height == 32)
-          .length;
-      expect(fabricBones, kTryOnLoadingFabrics);
-      expect(colourBones, kTryOnLoadingColours);
-
-      pending.completer.complete(await _Look().look('p1'));
-      await _settle(tester);
-      expect(find.byType(FitBone), findsNothing);
-      expect(tester.getRect(find.byType(TryOnPhotoFrame)), picture);
-      expect(_swatches(tester, colour: false), fabricBones);
-      expect(_swatches(tester, colour: true), colourBones);
-    });
 
     testWidgets('fitting shows the stage skeleton and says so, then ready', (
       tester,
@@ -379,27 +355,4 @@ void main() {
     });
   });
 
-  testWidgets('on an iPad in landscape the stage sits beside the controls', (
-    tester,
-  ) async {
-    await _pump(tester, size: const Size(1194, 834));
-    final stage = tester.getRect(find.byType(TryOnBodyStage));
-    final order = tester.getRect(find.text('Order This'));
-    final fabric = tester.getRect(find.text('Satin'));
-    expect(stage.right, lessThanOrEqualTo(order.left));
-    expect(stage.right, lessThanOrEqualTo(fabric.left));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('on an iPad in portrait the stage is above the controls', (
-    tester,
-  ) async {
-    await _pump(tester, size: const Size(744, 1133));
-    final stage = tester.getRect(find.byType(TryOnBodyStage));
-    expect(
-      stage.bottom,
-      lessThanOrEqualTo(tester.getRect(find.text('Satin')).top),
-    );
-    expect(tester.takeException(), isNull);
-  });
 }

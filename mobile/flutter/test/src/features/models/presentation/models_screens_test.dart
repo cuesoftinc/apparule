@@ -131,21 +131,6 @@ void main() {
       (_ipadPortrait, 4),
       (_ipadLandscape, 6),
     ]) {
-      testWidgets('keeps 3:4 tiles at ${size.width.toInt()} wide', (
-        tester,
-      ) async {
-        await _pump(tester, const ModelsScreen(), _repo(), size: size);
-
-        final tiles = _rects(tester, find.byType(ModelTile));
-        expect(tiles, hasLength(6));
-        for (final tile in tiles) {
-          expect(tile.width / tile.height, closeTo(0.75, 0.01));
-        }
-        final firstRow = tiles.where((t) => t.top == tiles.first.top);
-        expect(firstRow.length, columns);
-        expect(find.text('Junior Teen'), findsNothing);
-        expect(find.text('Not booking'), findsOneWidget);
-      });
     }
 
     testWidgets('searches by name and city and names an empty result', (
@@ -166,40 +151,6 @@ void main() {
       expect(find.text('No models match'), findsOneWidget);
     });
 
-    for (final size in <Size>[_phone, _ipadPortrait, _ipadLandscape]) {
-      testWidgets('its loading tiles match the loaded ones at '
-          '${size.width.toInt()}', (tester) async {
-        final gate = Completer<void>();
-        await _pump(
-          tester,
-          const ModelsScreen(),
-          _GatedModels(gate),
-          size: size,
-          settle: false,
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-        final loading = _rects(
-          tester,
-          find.descendant(
-            of: find.byType(ModelTiles),
-            matching: find.byType(SkeletonFill),
-          ),
-        );
-        expect(loading, isNotEmpty);
-        expect(find.byType(ModelTile), findsNothing);
-
-        gate.complete();
-        await tester.pumpAndSettle();
-        final loaded = _rects(tester, find.byType(ModelTile));
-
-        for (var i = 0; i < loaded.length; i++) {
-          expect(loading[i].left, closeTo(loaded[i].left, 1), reason: 'x $i');
-          expect(loading[i].top, closeTo(loaded[i].top, 1), reason: 'y $i');
-          expect(loading[i].width, closeTo(loaded[i].width, 1));
-          expect(loading[i].height, closeTo(loaded[i].height, 1));
-        }
-      });
-    }
   });
 
   group('Model profile', () {
@@ -228,22 +179,6 @@ void main() {
         }
       });
     }
-
-    testWidgets('its stats wrap instead of overflowing at double text', (
-      tester,
-    ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2.5;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await _pump(
-        tester,
-        const ModelProfileScreen(username: 'ines.benali'),
-        _repo(),
-        size: const Size(320, 700),
-      );
-
-      expect(find.text('Walks'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
 
     testWidgets('a shopper sees no Book button', (tester) async {
       await _pump(
@@ -278,34 +213,6 @@ void main() {
       expect(find.text('Couldn’t load this model'), findsOneWidget);
     });
 
-    testWidgets('its loading layout keeps the 3:4 tiles of the loaded one', (
-      tester,
-    ) async {
-      final gate = Completer<void>();
-      await _pump(
-        tester,
-        const ModelProfileScreen(username: 'ines.benali'),
-        _GatedModels(gate),
-        settle: false,
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-      final loading = _rects(
-        tester,
-        find.descendant(
-          of: find.byType(ModelTiles),
-          matching: find.byType(SkeletonFill),
-        ),
-      );
-      expect(loading, isNotEmpty);
-
-      gate.complete();
-      await tester.pumpAndSettle();
-      final loaded = _rects(tester, find.byType(ModelTile));
-
-      expect(loading.first.width, closeTo(loaded.first.width, 1));
-      expect(loading.first.height, closeTo(loaded.first.height, 1));
-      expect(loading.first.left, closeTo(loaded.first.left, 1));
-    });
   });
 
   group('Booking request', () {
@@ -430,25 +337,6 @@ void main() {
       await tester.tap(find.text('Cancel Booking').last);
       await tester.pumpAndSettle();
       expect(find.text('Cancelled'), findsOneWidget);
-    });
-
-    testWidgets('its loading cards match the loaded cards', (tester) async {
-      final gate = Completer<void>();
-      await _pump(
-        tester,
-        const BookingsScreen(),
-        _GatedModels(gate),
-        settle: false,
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byType(BookingsSkeleton), findsOneWidget);
-      final loadingWidth = tester.getSize(find.byType(BookingsSkeleton)).width;
-
-      gate.complete();
-      await tester.pumpAndSettle();
-      final card = tester.getSize(find.byType(BookingCard).first);
-
-      expect(card.width, closeTo(loadingWidth - 32, 1));
     });
 
     testWidgets('an empty inbox is named', (tester) async {

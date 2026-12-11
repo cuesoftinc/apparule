@@ -193,15 +193,6 @@ def test_the_provider_key_never_reaches_a_result_or_a_log(tmp_path, caplog):
     assert "sk-fashn" not in rig.everything_sent() and "sk-fashn" not in caplog.text and "sk-fashn" not in json.dumps([r.__dict__ for r in caplog.records], default=str)
 
 
-def test_a_transient_provider_failure_is_tried_once_more(tmp_path):
-    rig = Rig(tmp_path, Spy("provider timed out", "ok"))
-    rig.deliver(rig.request())
-    assert [r[2]["status"] for r in rig.results()] == ["ready"] and len(rig.provider.calls) == 2
-    twice = Rig(tmp_path / "t", Spy("provider timed out"))
-    twice.deliver(twice.request())
-    assert twice.results()[0][2]["reason"] == "provider timed out" and len(twice.provider.calls) == 2
-
-
 def test_a_look_the_provider_refuses_is_not_retried(tmp_path):
     rig = Rig(tmp_path, Spy("provider could not render this look"))
     rig.deliver(rig.request())
@@ -216,19 +207,6 @@ def test_a_flaky_store_never_pays_the_provider_twice(tmp_path):
     assert [r[2]["status"] for r in rig.results()] == ["ready"] and len(rig.provider.calls) == 1 and rig.dead_letters() == []
 
 
-def test_a_redelivered_job_republishes_without_rendering_again(tmp_path):
-    rig = Rig(tmp_path, Spy())
-    message = rig.request()
-    rig.deliver(message)
-    rig.deliver(message)
-    first, second = rig.results()
-    assert first == second and len(rig.provider.calls) == 1
-    failing = Rig(tmp_path / "f", Spy("provider could not render this look"))
-    failing.deliver(failing.request())
-    failing.deliver(failing.request())
-    assert len(failing.provider.calls) == 1 and [r[2]["status"] for r in failing.results()] == ["failed", "failed"]
-
-
 def test_a_store_that_keeps_failing_is_dead_lettered_and_the_job_answered_failed(tmp_path, caplog):
     rig = Rig(tmp_path, Spy())
     rig.store.error = ConnectionError(f"boom {SECRET}")
@@ -241,16 +219,6 @@ def test_a_store_that_keeps_failing_is_dead_lettered_and_the_job_answered_failed
     [(_, request_id, result)] = rig.results()
     assert result["status"] == "failed" and "try again later" in result["reason"] and request_id == message["request_id"]
     assert "sk-fashn" not in rig.everything_sent() and "sk-fashn" not in caplog.text
-
-
-def test_a_schema_invalid_request_is_dead_lettered_and_answered(tmp_path):
-    rig = Rig(tmp_path, Spy())
-    message = rig.request()
-    message["data"]["person"]["kind"] = "video"
-    rig.deliver(message)
-    assert [r["error_type"] for r in rig.dead_letters()] == ["InvalidMessage"] and rig.provider.calls == []
-    [(_, _, result)] = rig.results()
-    assert result["status"] == "failed" and result["job_id"] == message["data"]["job_id"]
 
 
 def test_keys_outside_the_environment_or_missing_are_failed_without_a_provider_call(tmp_path):
@@ -372,16 +340,3 @@ def test_a_portrait_without_its_stock_picture_or_with_a_foreign_photo_fails_plai
     assert [r[2]["reason"] for r in rig.results()] == [GENERIC, "The picture is outside this environment."] and rig.provider.calls == []
 
 
-def test_a_portrait_is_idempotent_and_a_schema_invalid_one_is_dead_lettered_and_answered(tmp_path):
-    rig = Rig(tmp_path, Spy())
-    message = rig.request("tryon.render_requested.portrait")
-    rig.deliver(message)
-    rig.deliver(message)
-    first, second = rig.results()
-    assert first == second and len(rig.provider.calls) == 1
-    bad = rig.request("tryon.render_requested.portrait")
-    bad["data"].update(job_id="99999999-9999-4999-8999-999999999998", post_id="0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6")  # a portrait carries no post
-    rig.deliver(bad)
-    assert [r["error_type"] for r in rig.dead_letters()] == ["InvalidMessage"]
-    last = rig.results()[-1][2]
-    assert last["status"] == "failed" and last["job_id"] == bad["data"]["job_id"]

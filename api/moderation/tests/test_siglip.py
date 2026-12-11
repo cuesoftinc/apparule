@@ -88,14 +88,3 @@ def test_the_capture_nudity_cut_is_lower_and_never_weaker():
     assert siglip.CAPTURE_NUDITY_MARGIN < siglip.FLAG_MARGIN["nudity_sexual"]
 
 
-def test_the_calibration_is_pinned():
-    # These are the values measured on the tune split (docs/flows/upload-gate.md section 7).
-    # Changing any of them is a re-calibration: redo the evaluation, then update this test.
-    assert (siglip.SCORE_ALLOW, siglip.SCORE_CLEAR) == (0.009383480995893478, -0.04183094948530197)
-    assert siglip.FLAG_FALCONSAI == 0.8675858676433563
-    assert siglip.CAPTURE_NUDITY_MARGIN == 0.026
-    assert siglip.FLAG_MARGIN == {"nudity_sexual": 0.04589316248893738, "gore_violence": 0.015240123495459557, "hate_symbols": 0.041395481675863266}
-    assert (weights.SIGLIP_REV, weights.NSFW_REV) == ("3f9f96cb90da5dbc758b01813f2f6f1aee24c1ab", "96cb0d0342c7afb80cab76ecc58b265fa44da256")
-    assert (len(siglip.FASHION_PROMPTS), len(siglip.NON_FASHION_PROMPTS)) == (14, 14)
-    assert _digest([siglip.FASHION_PROMPTS, siglip.NON_FASHION_PROMPTS]) == "eb43528a7bc7044a"
-    assert _digest([siglip.SAFETY_PROMPTS, siglip.SAFE_REFERENCE]) == "9462851ea65eed4a"

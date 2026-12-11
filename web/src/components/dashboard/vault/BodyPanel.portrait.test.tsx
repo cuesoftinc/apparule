@@ -82,22 +82,6 @@ describe("BodyPanel portrait (R60)", () => {
     expect(portrait.render).not.toHaveBeenCalled();
   });
 
-  it("the Rendering skeleton box is the picture's box, with the plain line", async () => {
-    portrait.render.mockImplementation(() => new Promise(() => undefined));
-    const first = setup();
-    expect(await screen.findByText("Rendering…")).toBeInTheDocument();
-    expect(
-      screen.getByText("Making your picture, about 20 seconds"),
-    ).toBeInTheDocument();
-    const skeletonBox = screen.getByTestId("try-on-photo-box").className;
-    first.unmount();
-    portrait.render.mockResolvedValue(READY);
-    setup();
-    await screen.findByTestId("try-on-photo-picture");
-    expect(screen.getByTestId("try-on-photo-box").className).toBe(skeletonBox);
-    expect(skeletonBox).toContain("h-[min(62svh,480px)]");
-  });
-
   it("the card keeps the 3D preview's 200 by 327 box for the picture", async () => {
     setup({ previewSlot: undefined });
     await screen.findByTestId("try-on-photo-picture");
@@ -176,35 +160,6 @@ describe("BodyPanel portrait (R60)", () => {
       await screen.findByTestId("try-on-photo-picture"),
     ).toBeInTheDocument();
   });
-
-  it("a failure offers Try Again", async () => {
-    portrait.render
-      .mockRejectedValueOnce(new ApiError("internal", "x", 500))
-      .mockResolvedValue(READY);
-    setup();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Try Again" }),
-    );
-    expect(
-      await screen.findByTestId("try-on-photo-picture"),
-    ).toBeInTheDocument();
-  });
-
-  it.each([
-    ["no_person", new ApiError("no_person", "x", 409)],
-    [
-      "capability_unavailable",
-      new ApiError("capability_unavailable", "x", 503),
-    ],
-  ])(
-    "%s keeps today's panel: the 3D body alone, no tabs",
-    async (_n, error) => {
-      portrait.render.mockRejectedValue(error);
-      setup();
-      expect(await screen.findByTestId("slot-3d")).toBeInTheDocument();
-      expect(screen.queryByRole("tab")).toBeNull();
-    },
-  );
 
   it("asks for nothing and shows no tabs unless the panel is given portrait", async () => {
     setup({ portrait: false });

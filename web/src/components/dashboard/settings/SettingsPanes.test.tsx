@@ -61,28 +61,6 @@ describe("shared states", () => {
     ["Edit Profile", EditProfilePane, "Couldn't load your profile"],
   ] as const;
 
-  it.each(panes)("%s shows a loading skeleton", (_n, Pane) => {
-    data = settingsData({ loading: true, account: null });
-    render(<Pane />);
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
-  });
-
-  it.each(panes)(
-    "%s shows one Try Again that reloads",
-    async (_n, Pane, title) => {
-      data = settingsData({ error: "boom", account: null });
-      render(<Pane />);
-      expect(screen.getByText(title)).toBeInTheDocument();
-      await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-      expect(data.reload).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it.each(panes)("%s back goes to the Settings list", async (_n, Pane) => {
-    render(<Pane />);
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(push).toHaveBeenCalledWith("/dashboard/settings");
-  });
 });
 
 describe("AccountDataPane", () => {

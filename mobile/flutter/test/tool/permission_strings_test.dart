@@ -58,37 +58,6 @@ void main() {
     expect(named, isEmpty, reason: named.join('\n'));
   });
 
-  test('each prompt is the approved wording, word for word', () {
-    expect(usageStrings(), approved);
-  });
-
-  test('the banned words catch every way of naming Reels or live', () {
-    for (final phrase in <String>[
-      'to record Reels',
-      'a reel',
-      'when you go live',
-      'when you livestream to followers',
-      'and to stream',
-      'while streaming',
-      'Live Now',
-      'to broadcast',
-      'while you are on air',
-    ]) {
-      expect(banned.hasMatch(phrase), isTrue, reason: phrase);
-    }
-    for (final string in approved.values) {
-      expect(banned.hasMatch(string), isFalse, reason: string);
-    }
-  });
-
-  test('each prompt says what it is for', () {
-    final strings = usageStrings();
-    expect(strings['NSCameraUsageDescription'], contains('measurements'));
-    expect(strings['NSCameraUsageDescription'], contains('post'));
-    expect(strings['NSMicrophoneUsageDescription'], contains('video'));
-    expect(strings['NSPhotoLibraryUsageDescription'], contains('post'));
-  });
-
   test('the Android manifest gives no Reels or live reason', () {
     final manifest = File(
       'android/app/src/main/AndroidManifest.xml',

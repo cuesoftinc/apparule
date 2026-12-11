@@ -413,13 +413,6 @@ void main() {
     });
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToStepper(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.

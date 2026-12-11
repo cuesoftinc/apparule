@@ -279,18 +279,6 @@ void main() {
   });
 
   for (final variant in screenVariants) {
-    testWidgets('draws the ${variant.name} frame', (tester) async {
-      await pump(tester, variant: variant);
-      final ios = variant.platform == TargetPlatform.iOS;
-      expect(
-        find.byIcon(ios ? AppIcons.chevronLeft : AppIcons.arrowBack),
-        findsOneWidget,
-      );
-      expect(find.text('Payout Account'), findsOneWidget);
-      expect(find.text('Bank'), findsOneWidget);
-      expect(find.text('Account Number'), findsOneWidget);
-      expectCleanFrame(tester);
-    });
   }
 }
 

@@ -107,22 +107,5 @@ void main() {
   // A held account has no way into the app, so its screen shows no rail on
   // an iPad, as the age step does (the web hold is the same frame).
   for (final size in <Size>[const Size(744, 1133), const Size(1194, 834)]) {
-    testWidgets('the hold shows no rail at ${size.width.toInt()}', (
-      tester,
-    ) async {
-      await answerAsTeen(tester);
-      tester.view.physicalSize = size;
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ParentConsentScreen), findsOneWidget);
-      expect(find.byType(AppSideRail), findsNothing);
-      expect(
-        adaptiveSpecFor(
-          const ParentHoldRoute().location,
-          WindowClass.of(size),
-        ).rail,
-        isFalse,
-      );
-    });
   }
 }

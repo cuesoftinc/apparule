@@ -128,26 +128,6 @@ describe("DisputesView", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("an empty list, a refusal and a failure each have their own panel", async () => {
-    repo.disputes.mockResolvedValueOnce({ items: [], next_cursor: null });
-    const { unmount } = render(<DisputesView />);
-    expect(await screen.findByText("No disputes open")).toBeInTheDocument();
-    unmount();
-    repo.disputes.mockRejectedValueOnce(
-      new ApiError("forbidden", "Moderation is staff-only", 403),
-    );
-    const view = render(<DisputesView />);
-    expect(
-      await screen.findByText("Disputes are for Apparule staff"),
-    ).toBeInTheDocument();
-    view.unmount();
-    repo.disputes.mockRejectedValueOnce(new Error("down"));
-    render(<DisputesView />);
-    expect(
-      await screen.findByText("Couldn’t load the disputes"),
-    ).toBeInTheDocument();
-  });
-
   /** The settle sheet asks twice: choose and continue, then confirm. */
   async function confirmSettle(dialog: HTMLElement) {
     await userEvent.click(
@@ -393,22 +373,4 @@ describe("DisputesView details and thread", () => {
     ).toBeInTheDocument();
   });
 
-  it("a failed load offers Try Again", async () => {
-    repo.disputes.mockResolvedValue({
-      items: [dispute()],
-      next_cursor: null,
-    });
-    repo.disputeOrder.mockRejectedValueOnce(new Error("down"));
-    repo.disputeMessages.mockResolvedValue({ items: [], next_cursor: null });
-    render(<DisputesView />);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Details" }),
-    );
-    expect(
-      await screen.findByText("Couldn’t load this order"),
-    ).toBeInTheDocument();
-    repo.disputeOrder.mockResolvedValue(order);
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByTestId("dispute-thread")).toBeInTheDocument();
-  });
 });

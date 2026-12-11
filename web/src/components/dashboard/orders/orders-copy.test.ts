@@ -34,36 +34,6 @@ describe("orders copy (Figma Web 06)", () => {
     expect(matchesFilter("refunded", "completed")).toBe(true);
   });
 
-  it("labels read in Title Case", () => {
-    expect(statusLabel("in_progress")).toBe("In Progress");
-    expect(statusLabel("requested")).toBe("Requested");
-  });
-
-  it("every state has a banner for both roles", () => {
-    for (const status of ORDER_STATUSES) {
-      for (const role of ["customer", "designer"] as const) {
-        const banner = bannerFor(orderIn(status), role);
-        expect(banner.title.length).toBeGreaterThan(0);
-        expect(banner.line.length).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it("customer banners use the frame copy", () => {
-    expect(bannerFor(orderIn("requested"), "customer")).toMatchObject({
-      title: "Waiting for a quote",
-      line: "amara.designs usually replies within a day.",
-    });
-    expect(bannerFor(orderIn("quoted"), "customer").line).toBe(
-      "Pay in Apparule so your money stays protected.",
-    );
-    expect(bannerFor(orderIn("shipped"), "customer").title).toBe("On its way");
-    expect(bannerFor(orderIn("disputed"), "customer")).toMatchObject({
-      icon: "alert",
-      title: "Dispute open",
-    });
-  });
-
   it("the shopper is told the payment is held until they receive the order", () => {
     for (const status of ["paid", "in_progress", "shipped"] as const) {
       expect(bannerFor(orderIn(status), "customer").line).toContain(

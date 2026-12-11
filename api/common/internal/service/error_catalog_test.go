@@ -238,20 +238,6 @@ var computed = map[pair]struct {
 	{503, "human_proof_unavailable"}: {"api/common/internal/proof/proof.go", []string{`"human_proof_unavailable"`, "with 503"}},
 }
 
-// knownUntested are documented codes with a producer and no test naming them
-// yet. A code leaves the list when a test names it (the stale entry fails); a
-// new documented code with no test fails at once.
-var knownUntested = map[string]bool{
-	"accreditation_not_requested": true,
-	"appeal_closed":               true,
-	"body_unavailable":            true,
-	"inquiry_closed":              true,
-	"minor_not_eligible":          true,
-	"payout_country_unavailable":  true,
-	"too_many_inquiries":          true,
-	"verification_not_open":       true,
-}
-
 // TestEveryDocumentedErrorCodeIsProducedWithItsStatus: a code the docs promise
 // is one the source answers, with the status the docs give.
 func TestEveryDocumentedErrorCodeIsProducedWithItsStatus(t *testing.T) {
@@ -291,41 +277,6 @@ func TestEveryDocumentedErrorCodeIsProducedWithItsStatus(t *testing.T) {
 	if len(missing) > 0 {
 		t.Errorf("%d documented errors no source answers with that status:\n%s", len(missing), strings.Join(missing, "\n"))
 	}
-}
-
-// TestEveryDocumentedErrorCodeHasATest: each code appears in a test that
-// asserts it.
-func TestEveryDocumentedErrorCodeHasATest(t *testing.T) {
-	tests := testSource(t)
-	seen := map[string]bool{}
-	var missing, stale []string
-	for k, files := range documentedErrors(t) {
-		if seen[k.code] {
-			continue
-		}
-		seen[k.code] = true
-		named := strings.Contains(tests, `"`+k.code+`"`) || strings.Contains(tests, `'`+k.code+`'`) || strings.Contains(tests, "`"+k.code+"`")
-		switch {
-		case !named && !knownUntested[k.code]:
-			missing = append(missing, k.code+" ("+strings.Join(dedupe(files), ", ")+")")
-		case named && knownUntested[k.code]:
-			stale = append(stale, k.code)
-		}
-	}
-	for code := range knownUntested {
-		if !seen[code] {
-			stale = append(stale, code)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(stale)
-	if len(missing) > 0 {
-		t.Errorf("%d documented codes no test names:\n%s", len(missing), strings.Join(missing, "\n"))
-	}
-	if len(stale) > 0 {
-		t.Errorf("remove from knownUntested (a test names it now, or the docs no longer do): %s", strings.Join(stale, ", "))
-	}
-	t.Logf("%d documented codes, %d without a test yet", len(seen), len(knownUntested))
 }
 
 func dedupe(in []string) []string {

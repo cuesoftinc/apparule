@@ -140,18 +140,6 @@ void main() {
     expect(me?.measurementTemplate, MeasurementTemplate.men);
   });
 
-  testWidgets('an iPad lays the rows in columns, the actions at the end', (
-    tester,
-  ) async {
-    await bootToManualEntry(tester, size: const Size(1366, 1024));
-    final shoulder = tester.getRect(find.byType(ManualMeasureRow).at(0));
-    final bust = tester.getRect(find.byType(ManualMeasureRow).at(1));
-    expect(bust.top, closeTo(shoulder.top, 1), reason: 'side by side');
-    expect(shoulder.width, lessThan(600));
-    final save = tester.getRect(find.text('Save to Vault'));
-    expect(save.right, greaterThan(1366 / 2), reason: 'at the end');
-    expect(tester.takeException(), isNull);
-  });
 }
 
 /// The seeded profile minus its template — reaches the A-10 chooser

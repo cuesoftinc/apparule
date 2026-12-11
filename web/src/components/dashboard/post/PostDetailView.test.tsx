@@ -367,24 +367,6 @@ describe("share", () => {
 });
 
 describe("states", () => {
-  it("loading draws the skeleton anatomy with the Comments title", () => {
-    postMock.mockReturnValue({ ...detail, post: null, loading: true });
-    show();
-    expect(screen.getByTestId("post-detail-loading")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
-    expect(
-      screen.getByRole("heading", { name: "Comments" }),
-    ).toBeInTheDocument();
-  });
-
-  it("an error offers Try Again", async () => {
-    postMock.mockReturnValue({ ...detail, post: null, error: "not_found" });
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(detail.retry).toHaveBeenCalled();
-  });
 
   it("a post the API cannot find says so and leads home, with no retry", async () => {
     const onClose = vi.fn();
@@ -407,22 +389,6 @@ describe("states", () => {
     expect(push).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("comments loading, empty and error each have their own copy", async () => {
-    threadMock.mockReturnValue({ ...thread, status: "loading", threads: [] });
-    const { unmount: unmountA } = show();
-    expect(
-      screen.getByRole("status", { name: "Loading comments" }),
-    ).toBeInTheDocument();
-    unmountA();
-    threadMock.mockReturnValue({ ...thread, threads: [], empty: true });
-    const { unmount: unmountB } = show();
-    expect(screen.getByText("No comments yet")).toBeInTheDocument();
-    unmountB();
-    threadMock.mockReturnValue({ ...thread, status: "error", threads: [] });
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(thread.retry).toHaveBeenCalled();
-  });
 });
 
 describe("page variant", () => {

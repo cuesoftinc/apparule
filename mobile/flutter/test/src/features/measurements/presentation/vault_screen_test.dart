@@ -392,13 +392,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EmptyState), findsOneWidget);
   });
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToVault(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.

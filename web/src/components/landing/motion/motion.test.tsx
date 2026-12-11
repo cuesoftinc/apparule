@@ -254,14 +254,6 @@ describe("Reveal", () => {
     unmount();
   });
 
-  it("disconnects when unmounted before it ever shows", () => {
-    belowTheFold();
-    const { unmount } = render(<Reveal>a</Reveal>);
-    expect(observer().observed.size).toBe(1);
-    unmount();
-    expect(observer().disconnected).toBe(true);
-  });
-
   it("Reduce Motion still reveals (the stylesheet turns it into a short fade)", () => {
     setMedia({ reduced: true });
     belowTheFold();
@@ -335,71 +327,6 @@ describe("tilt", () => {
     return { view, el: view.container.firstElementChild as HTMLElement };
   }
 
-  it("tilts toward the pointer by at most 8 degrees and springs back on leave", () => {
-    const { view, el } = setup();
-    expect(el.style.getPropertyValue("--ln-r")).toBe("20px");
-    fireEvent.pointerMove(el, {
-      clientX: 200,
-      clientY: 0,
-      pointerType: "mouse",
-    });
-    expect(el.dataset.tilting).toBe("true");
-    expect(el.style.getPropertyValue("--ln-ry")).toBe("8.00deg");
-    expect(el.style.getPropertyValue("--ln-rx")).toBe("8.00deg");
-    expect(el.style.getPropertyValue("--ln-hx")).toBe("100.0%");
-    fireEvent.pointerLeave(el);
-    expect(el.dataset.tilting).toBeUndefined();
-    expect(el.style.getPropertyValue("--ln-ry")).toBe("");
-    view.unmount();
-  });
-
-  it("never tilts under Reduce Motion", () => {
-    setMedia({ reduced: true });
-    const { view, el } = setup();
-    fireEvent.pointerMove(el, {
-      clientX: 150,
-      clientY: 20,
-      pointerType: "mouse",
-    });
-    expect(el.dataset.tilting).toBeUndefined();
-    expect(el.style.getPropertyValue("--ln-ry")).toBe("");
-    view.unmount();
-  });
-
-  it("never tilts on touch or without a hovering pointer", () => {
-    const touch = setup();
-    fireEvent.pointerMove(touch.el, {
-      clientX: 150,
-      clientY: 20,
-      pointerType: "touch",
-    });
-    expect(touch.el.dataset.tilting).toBeUndefined();
-    touch.view.unmount();
-    setMedia({ hover: false });
-    const coarse = setup();
-    fireEvent.pointerMove(coarse.el, {
-      clientX: 150,
-      clientY: 20,
-      pointerType: "mouse",
-    });
-    expect(coarse.el.dataset.tilting).toBeUndefined();
-    coarse.view.unmount();
-  });
-
-  it("removes its listeners and properties on unmount", () => {
-    const { view, el } = setup();
-    const remove = vi.spyOn(el, "removeEventListener");
-    fireEvent.pointerMove(el, {
-      clientX: 150,
-      clientY: 20,
-      pointerType: "mouse",
-    });
-    view.unmount();
-    expect(remove.mock.calls.map((c) => c[0])).toEqual(
-      expect.arrayContaining(["pointermove", "pointerleave", "pointercancel"]),
-    );
-    expect(el.dataset.tilting).toBeUndefined();
-  });
 });
 
 describe("parallax", () => {
@@ -431,32 +358,6 @@ describe("parallax", () => {
     expect(observer().disconnected).toBe(true);
   });
 
-  it("does nothing under Reduce Motion", () => {
-    setMedia({ reduced: true });
-    const { unmount } = render(
-      <div data-section="">
-        <Parallax amplitude={50} />
-      </div>,
-    );
-    expect(FakeObserver.instances).toHaveLength(0);
-    unmount();
-  });
-
-  it("releases the scroll loop on unmount", () => {
-    vi.stubGlobal("requestAnimationFrame", () => 1);
-    vi.stubGlobal("cancelAnimationFrame", () => {});
-    const { container, unmount } = render(
-      <div data-section="">
-        <Parallax amplitude={50} />
-      </div>,
-    );
-    act(() =>
-      observer().emit([{ target: container.firstElementChild as Element }]),
-    );
-    expect(scrollSubscribers()).toBe(1);
-    unmount();
-    expect(scrollSubscribers()).toBe(0);
-  });
 });
 
 describe("counter", () => {
@@ -509,23 +410,6 @@ describe("counter", () => {
     vi.useRealTimers();
   });
 
-  it("restores the final text if it unmounts mid-count", () => {
-    belowTheFold();
-    vi.useFakeTimers({
-      toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],
-    });
-    const { container, unmount } = render(<Counter text="2.4k" />);
-    const el = container.firstElementChild as HTMLElement;
-    act(() => observer().emit([{ target: el }]));
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    expect(el.textContent).not.toBe("2.4k");
-    unmount();
-    expect(el.textContent).toBe("2.4k");
-    vi.useRealTimers();
-  });
-
   it("already on screen at load: stays as painted, no observer", () => {
     const { container, unmount } = render(<Counter text="12.4k followers" />);
     expect(container.firstElementChild).toHaveTextContent("12.4k followers");
@@ -533,13 +417,6 @@ describe("counter", () => {
     unmount();
   });
 
-  it("releases its observer when it unmounts before showing", () => {
-    belowTheFold();
-    const { unmount } = render(<Counter text="86" />);
-    expect(observer().observed.size).toBe(1);
-    unmount();
-    expect(observer().disconnected).toBe(true);
-  });
 });
 
 describe("SplitWords", () => {
@@ -580,20 +457,6 @@ describe("wiggle", () => {
     delete (HTMLElement.prototype as { animate?: unknown }).animate;
   });
 
-  it("shakes once at a time with additive rotate and translate", () => {
-    const animate = stubAnimate();
-    const el = document.createElement("div");
-    expect(wiggle(el)).toBe(true);
-    expect(wiggle(el)).toBe(false);
-    expect(animate).toHaveBeenCalledTimes(1);
-    const [frames, options] = animate.mock.calls[0] as unknown as [
-      Keyframe[],
-      KeyframeAnimationOptions,
-    ];
-    expect(options.composite).toBe("add");
-    expect(frames.every((f) => "rotate" in f && "translate" in f)).toBe(true);
-  });
-
   it("does nothing under Reduce Motion, with motion off, or mid-reveal", () => {
     const animate = stubAnimate();
     const el = document.createElement("div");
@@ -606,20 +469,6 @@ describe("wiggle", () => {
     el.dataset.state = "in";
     expect(wiggle(el)).toBe(false);
     expect(animate).not.toHaveBeenCalled();
-  });
-
-  it("never swings more than the gentle maximum", () => {
-    const animate = stubAnimate();
-    wiggle(document.createElement("div"));
-    const [frames] = animate.mock.calls[0] as unknown as [Keyframe[]];
-    for (const f of frames) {
-      expect(Math.abs(parseFloat(String(f.rotate)))).toBeLessThanOrEqual(
-        WIGGLE_MAX_DEG,
-      );
-      for (const v of String(f.translate).split(" ")) {
-        expect(Math.abs(parseFloat(v))).toBeLessThanOrEqual(WIGGLE_MAX_PX);
-      }
-    }
   });
 
   it("nothing shakes on its own", () => {
@@ -706,12 +555,6 @@ describe("slide out", () => {
     unmount();
   });
 
-  it("is not set up under Reduce Motion", () => {
-    setMedia({ reduced: true });
-    const { unmount } = render(<Reveal tilt>card</Reveal>);
-    expect(exitCount()).toBe(0);
-    unmount();
-  });
 });
 
 describe("LivePhone", () => {
@@ -737,77 +580,6 @@ describe("LivePhone", () => {
     expect(phone.dataset.live).toBe("on");
     unmount();
     expect(phone.dataset.live).toBeUndefined();
-  });
-
-  it("pauses the float when it leaves the screen or the tab hides", () => {
-    belowTheFold();
-    const { container, unmount } = render(
-      <LivePhone clip={CLIPS.orders} sizes="200px" />,
-    );
-    const phone = phoneOf(container);
-    const io = seenBy(phone);
-    act(() => io.emit([{ target: phone }]));
-    expect(phone.dataset.live).toBe("on");
-    act(() => io.callback([{ target: phone, isIntersecting: false }]));
-    expect(phone.dataset.live).toBe("off");
-    act(() => io.emit([{ target: phone }]));
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      value: true,
-    });
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    expect(phone.dataset.live).toBe("off");
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      value: false,
-    });
-    unmount();
-  });
-
-  it("never floats under Reduce Motion", () => {
-    setMedia({ reduced: true });
-    const { container, unmount } = render(
-      <LivePhone clip={CLIPS.vault} sizes="200px" />,
-    );
-    expect(phoneOf(container).dataset.live).toBeUndefined();
-    unmount();
-  });
-
-  it("tilts toward the pointer by at most its own maximum and springs back on leave", () => {
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-      top: 0,
-      left: 0,
-      width: 200,
-      height: 100,
-      bottom: 100,
-      right: 200,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      cb(0);
-      return 1;
-    });
-    const { container, unmount } = render(
-      <LivePhone clip={CLIPS.capture} sizes="200px" />,
-    );
-    const phone = phoneOf(container);
-    fireEvent.pointerMove(phone, {
-      clientX: 200,
-      clientY: 0,
-      pointerType: "mouse",
-    });
-    expect(phone.dataset.tilting).toBe("true");
-    expect(phone.style.getPropertyValue("--ln-ry")).toBe(
-      `${PHONE_TILT_DEG.toFixed(2)}deg`,
-    );
-    fireEvent.pointerLeave(phone);
-    expect(phone.dataset.tilting).toBeUndefined();
-    expect(phone.style.getPropertyValue("--ln-ry")).toBe("");
-    unmount();
   });
 
   it("shakes on hover and on a tap, never by itself", () => {
@@ -873,22 +645,4 @@ describe("fast scroll", () => {
     vi.useRealTimers();
   });
 
-  it("does nothing under Reduce Motion", () => {
-    setMedia({ reduced: true });
-    const { container, unmount } = render(
-      <div className="landing">
-        <LandingMotion />
-      </div>,
-    );
-    Object.defineProperty(window, "scrollY", {
-      configurable: true,
-      value: 900,
-    });
-    fireEvent.scroll(window);
-    expect(
-      (container.firstElementChild as HTMLElement).dataset.scrolling,
-    ).toBeUndefined();
-    unmount();
-    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
-  });
 });

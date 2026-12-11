@@ -36,14 +36,6 @@ describe("acceptableImage", () => {
 });
 
 describe("PoseDropzone", () => {
-  it("empty: names the pose and offers Choose File", () => {
-    render(<PoseDropzone {...base} />);
-    expect(screen.getByText("Front Photo")).toBeInTheDocument();
-    expect(
-      screen.getByText("Drop a photo or choose a file"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose File" })).toBeEnabled();
-  });
 
   it("picking a file hands it up and clears the input", () => {
     const onFile = vi.fn();

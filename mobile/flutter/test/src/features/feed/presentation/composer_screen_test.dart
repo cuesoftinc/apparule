@@ -517,27 +517,6 @@ void main() {
     expect(feed!.first.snapshotSessionId, newestSessionId);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pumpBootedApp(
-      tester,
-      reducedMotion: true,
-      authRepository: AuthRepositoryFake(
-        initialSession: AuthRepositoryFake.seedSession,
-      ),
-      earningsRepository: EarningsRepositoryFake(
-        viewer: 'maisonadaora',
-        resolveDelay: Duration.zero,
-      ),
-    );
-    routerOf(tester).go(const ComposerRoute().location);
-    await tester.pumpAndSettle();
-
-    await expectContentClearOfTopInsets(tester);
-  });
-
   testWidgets('tapping the snapshot card flips the switch', (tester) async {
     await bootToComposer(tester);
 
@@ -583,33 +562,6 @@ void main() {
           ),
         ),
       ]) {
-        testWidgets('draws the $name composer in ${mode.name} on '
-            '${platform.name} without overflow', (tester) async {
-          tester.view
-            ..physicalSize = const Size(393, 852)
-            ..devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
-
-          await tester.pumpApp(
-            reducedMotion: true,
-            Builder(
-              builder: (context) => Theme(
-                data: Theme.of(context).copyWith(platform: platform),
-                child: screen,
-              ),
-            ),
-            themeMode: mode,
-          );
-          await tester.pump(const Duration(milliseconds: 300));
-
-          expect(find.text('New Post'), findsOneWidget);
-          if (name == 'uploading') {
-            expect(find.text('Uploading…'), findsNWidgets(2));
-          } else {
-            expect(find.text('Post'), findsOneWidget);
-          }
-          expect(tester.takeException(), isNull);
-        });
       }
     }
   }

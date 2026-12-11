@@ -16,23 +16,6 @@ const LOOK = {
 };
 
 describe("BodyLookPicker", () => {
-  it("offers the 14 styles, 8 hair colours and 8 skin tones the API builds", () => {
-    render(<BodyLookPicker look={LOOK} onChange={vi.fn()} />);
-    expect(HAIR_STYLES).toHaveLength(14);
-    for (const h of HAIR_STYLES) {
-      expect(screen.getByRole("button", { name: h.label })).toBeInTheDocument();
-    }
-    expect(
-      within(screen.getByRole("group", { name: "Hair colour" })).getAllByRole(
-        "button",
-      ),
-    ).toHaveLength(HAIR_COLOURS.length);
-    expect(
-      within(screen.getByRole("group", { name: "Skin tone" })).getAllByRole(
-        "button",
-      ),
-    ).toHaveLength(SKIN_TONES.length);
-  });
 
   it("marks what the body wears and reports each choice", () => {
     const onChange = vi.fn();

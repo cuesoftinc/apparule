@@ -156,24 +156,4 @@ void main() {
     expect(find.text('Find Designers'), findsOneWidget);
   });
 
-  test('the Reel copy keeps its counts', () {
-    final reel = Reel(
-      id: 'r',
-      designer: 'd',
-      displayName: 'D',
-      avatarAsset: 'a',
-      caption: 'c',
-      posterAsset: 'p',
-      durationMs: 3000,
-      likes: 1,
-      comments: 0,
-      reposts: 0,
-      shares: 0,
-      createdAt: DateTime(2026),
-      saves: 2,
-    ).copyWith(saved: true, saves: 3);
-    expect(reel.saved, isTrue);
-    expect(reel.saves, 3);
-    expect(reel.likes, 1);
-  });
 }

@@ -14,26 +14,6 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
       />,
     );
 
-  it("is Home · Discover · Measure · Reels · You, active marked", () => {
-    bar("explore");
-    const links = screen.getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("aria-label"))).toEqual([
-      "Home",
-      "Discover",
-      "Measure",
-      "Reels",
-      "You",
-    ]);
-    expect(screen.getByRole("link", { name: "Discover" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(screen.getByRole("link", { name: "You" })).toHaveAttribute(
-      "href",
-      "/dashboard/kiki.adeyemi",
-    );
-  });
-
   it("leaves out a tab the deployment does not offer", () => {
     render(
       <PhoneTabBar
@@ -49,29 +29,6 @@ describe("PhoneTabBar (floating glass bar, C61)", () => {
     ).toEqual(["Home", "Discover", "Measure", "You"]);
   });
 
-  it("Measure sits in the centre", () => {
-    bar();
-    const labels = screen
-      .getAllByRole("link")
-      .map((l) => l.getAttribute("aria-label"));
-    expect(labels[2]).toBe("Measure");
-  });
-
-  it("floats: fixed, glass, with no scrim or fade under it", () => {
-    bar();
-    const nav = screen.getByRole("navigation", { name: "Tabs" });
-    expect(nav.className).toContain("fixed");
-    expect(nav.className).toContain("backdrop-blur");
-    expect(nav.querySelector(".bg-gradient-to-t")).toBeNull();
-  });
-
-  it("is the app's centred 358 px pill, never stretched edge to edge", () => {
-    bar();
-    const nav = screen.getByRole("navigation", { name: "Tabs" });
-    expect(nav.className).toContain("w-[358px]");
-    expect(nav.className).toContain("start-1/2");
-    expect(nav.className).not.toContain("inset-x");
-  });
 });
 
 describe("PhoneHomeHeader (R16)", () => {

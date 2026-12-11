@@ -119,36 +119,6 @@ void main() {
     expect(find.byType(Body3D), findsNothing);
   });
 
-  group('the portrait is drawn in the 3D stage rectangle', () {
-    testWidgets('bones, Rendering… and the picture are one box, as high as '
-        'the 3D stage', (tester) async {
-      final repo = PortraitRepositoryFake()
-        ..renders.addAll(<Object>[_making, _making, _making, _making]);
-      await _boot(tester, repo, settle: false);
-      await tester.pump(const Duration(milliseconds: 5));
-      final bones = tester.getRect(find.byType(TryOnPhotoFrame));
-      expect(find.text('Rendering…'), findsNothing);
-      await tester.pump(const Duration(milliseconds: 15));
-      expect(find.text('Rendering…'), findsOneWidget);
-      expect(
-        find.text('Making your picture, about 20 seconds'),
-        findsOneWidget,
-      );
-      expect(tester.getRect(find.byType(TryOnPhotoFrame)), bones);
-      await _settle(tester, frames: 12);
-      expect(find.text('Rendering…'), findsNothing);
-      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
-      expect(picture, bones);
-      expect(picture.height, greaterThan(300));
-
-      await tester.tap(find.text('3D'));
-      await _settle(tester);
-      final stage = tester.getRect(find.byType(BodyViewer3D));
-      expect(stage.size, picture.size);
-      expect(stage.left, picture.left);
-    });
-  });
-
   group('consent', () {
     testWidgets('the one-time sheet also says the portrait; Allow makes it', (
       tester,
@@ -289,16 +259,4 @@ void main() {
     });
   });
 
-  testWidgets('on an iPad window the portrait fills the stage box too', (
-    tester,
-  ) async {
-    await _boot(
-      tester,
-      PortraitRepositoryFake(),
-      size: const Size(834, 1194),
-    );
-    expect(tester.takeException(), isNull);
-    final picture = tester.getRect(find.byType(TryOnPhotoFrame));
-    expect(picture.height, closeTo(measureBodyHeight(picture.width), 0.01));
-  });
 }

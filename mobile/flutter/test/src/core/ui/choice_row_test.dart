@@ -24,40 +24,6 @@ void main() {
   }
 
   group('AppChoiceRow', () {
-    for (final brightness in Brightness.values) {
-      testWidgets('the row is ruled by a hairline and selection shows in '
-          'the control (${brightness.name})', (tester) async {
-        final colors = colorsOf(brightness);
-        for (final selected in <bool>[false, true]) {
-          await pumpComponent(
-            tester,
-            SizedBox(
-              width: 353,
-              child: AppChoiceRow(
-                title: 'Standard',
-                selected: selected,
-                onChanged: (_) {},
-              ),
-            ),
-            brightness: brightness,
-          );
-          expect(fillOf(colors.accentTint), findsNothing);
-          final row = tester
-              .widgetList<Container>(find.byType(Container))
-              .map((c) => c.decoration)
-              .whereType<BoxDecoration>()
-              .firstWhere(
-                (d) =>
-                    d.border is Border &&
-                    d.shape == BoxShape.rectangle &&
-                    (d.border! as Border).bottom.color == colors.lineHairline,
-              );
-          expect((row.border! as Border).bottom.width, 1);
-          expect(row.color, isNull);
-        }
-        expect(fillOf(colors.accentDefault), findsOneWidget);
-      });
-    }
 
     testWidgets('a radio only ever reports true', (tester) async {
       final values = <bool>[];

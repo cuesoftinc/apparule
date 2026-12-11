@@ -177,8 +177,7 @@ mobile/flutter/
         profile/           {presentation,domain,data}   # C9, C10, C12
         earnings/          {presentation,domain,data}   # C13, C14
   test/                       # mirrors lib/src, + helpers/
-  test_goldens/                # alchemist
-  integration_test/            # patrol
+  test_goldens/                # alchemist; shared core/ui parts only
 ```
 
 The six top-level features (`auth`, `feed`, `measurements`, `orders`,
@@ -377,14 +376,14 @@ build from the same token set (design.md §2's true-black dark palette);
 fonts (Inter) are bundled, not fetched at runtime. Material widgets and
 their localizations come from the standalone `material_ui` package; the
 SDK's frozen `package:flutter/material.dart` and `cupertino.dart` are
-never imported (`test/design_library_imports_test.dart` fails on either).
+never imported.
 
 **One `core/ui` module per Figma C-series component set** — constructor
 parameters mirror the Figma variant axes exactly, the same rule web's
 `components/ui/*` follows for its component sets (web-implementation.md
-§1). Each module is **golden-tested** (`alchemist` — `golden_toolkit` is
-discontinued) across its variant matrix, both themes; a component is not
-considered done until its goldens exist. MI specs that apply to mobile
+§1). The shared parts (button, app bar, tab bar, sheet, status pill, empty state,
+skeleton, banner) carry a small set of goldens (`alchemist` — `golden_toolkit`
+is discontinued), both themes; no screen or state has one. MI specs that apply to mobile
 (design.md §4; MI-20 haptics is mobile-only, the one MI not shared with
 web) are implemented with the shared duration/easing tokens (§2 foundations
 table, design.md §2) plus platform haptic feedback where named.
@@ -403,9 +402,9 @@ mobile CI lane today):
 4. **Tests** — `flutter test`; the coverage gate (`--coverage` held by
    `very_good_coverage`) is deferred to a later wave. Unit tests
    (`mocktail`, not `mockito`) cover ViewModels, repositories, and
-   services; widget tests cover every screen rendered over its `*Fake`
-   repositories (the phase-3 deliverable, §1); golden tests (`alchemist`)
-   cover every `core/ui` module (§7). Every displayed price goes through
+   services; widget tests cover the screens that carry behaviour over their `*Fake`
+   repositories; golden tests (`alchemist`) cover the shared `core/ui` parts
+   only (§7). Every displayed price goes through
    `core/utils/money.dart` `formatMoney` and shows its currency symbol;
    `money_display_guard_test.dart` fails the build on a price written as an
    ISO code or a letter N (C60). A price shows only in the currency the
@@ -414,9 +413,8 @@ mobile CI lane today):
    `GET /fx-rates` serves; none is assumed, and
    `currency_default_guard_test.dart` fails the build on a hard-coded
    currency default or fallback (C37, C72).
-5. **E2E smoke** — `patrol` journeys covering the pages.md §8.4-equivalent
-   critical paths (sign-in → feed → request → capture → vault), run
-   **nightly**, not per-PR (patrol's device-farm cost profile).
+5. **Live click-through** — after each deploy the live app is opened and
+   clicked through by hand (R132); no automated device journeys run.
 6. **Build gate** — every PR runs analyze+test plus an unsigned
    iOS-simulator build (`mobile-ios`, dev flavor: proves the Xcode flavor
    wiring, the SwiftPM graph at the iOS 15 floor, and that the flavored
@@ -589,7 +587,6 @@ so `^0.20.2` is the widest range the SDK admits and the ledger's
 - [ ] C6 two-pose capture produces a `mediapipe_2d_v2` result with
       per-measurement confidence and per-pose first-failure QC codes,
       saving into the vault (C7)
-- [ ] Every `core/ui` module has goldens across its Figma variant axes,
-      both themes
+- [ ] The shared `core/ui` parts have goldens, both themes
 - [ ] API wiring (phase 4) changes zero ViewModel or screen code — only
       provider overrides move from `*Fake` to `*Remote`

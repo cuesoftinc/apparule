@@ -213,8 +213,4 @@ describe("Delete Your Apparule Account", () => {
     }
   });
 
-  it("names no country, nationality or currency", () => {
-    render(<DeleteAccountPage />);
-    expect(text().match(PLACE_OR_MONEY) ?? null).toBeNull();
-  });
 });

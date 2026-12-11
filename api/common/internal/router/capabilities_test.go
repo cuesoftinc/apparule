@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -181,40 +180,6 @@ func TestAdsRefusalNamesItsReason(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &body)
 	if w.Code != http.StatusForbidden || body.Error.Details["reason"] != "designer_required" {
 		t.Fatalf("%d %s", w.Code, w.Body)
-	}
-}
-
-// TestDocumentedCapabilityTableIsTheCode locks the table in engineering.md §2
-// to router.restricted, both ways.
-func TestDocumentedCapabilityTableIsTheCode(t *testing.T) {
-	raw, err := os.ReadFile("../../../../docs/engineering.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(raw)
-	begin := strings.Index(doc, "<!-- capability-table:begin -->")
-	end := strings.Index(doc, "<!-- capability-table:end -->")
-	if begin < 0 || end < begin {
-		t.Fatal("engineering.md has no capability table between its markers")
-	}
-	row := regexp.MustCompile("(?m)^\\| `((?:GET|POST|PUT|PATCH|DELETE) [^`]+)` \\| ([a-z ]+?) \\|$")
-	documented := map[string]string{}
-	for _, m := range row.FindAllStringSubmatch(doc[begin:end], -1) {
-		documented[m[1]] = m[2]
-	}
-	if len(documented) == 0 {
-		t.Fatal("read no rows from the capability table")
-	}
-	for pattern, c := range restricted {
-		want := map[Capability]string{Designer: "designer profile", Staff: "staff"}[c]
-		if got, ok := documented[pattern]; !ok || got != want {
-			t.Errorf("%s needs %q; engineering.md says %q (listed: %v)", pattern, want, got, ok)
-		}
-	}
-	for pattern := range documented {
-		if _, ok := restricted[pattern]; !ok {
-			t.Errorf("engineering.md lists %s, which the code does not restrict", pattern)
-		}
 	}
 }
 

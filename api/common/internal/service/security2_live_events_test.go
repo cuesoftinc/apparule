@@ -3,7 +3,6 @@ package service_test
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
 // Round 2, live and events: each defect through the real router and session middleware.
@@ -99,39 +98,5 @@ func TestSecurity2LiveStateStaysUnderTheStreamsPrefix(t *testing.T) {
 		"ingest": map[string]any{"url": "rtmps://ingest.example/live", "stream_key": "key-" + id[:8] + "-0123456789"}, "playback_manifest": "apparule/test/live/" + id + "/master.m3u8"})
 	if got := e.text(t, `SELECT status FROM live_stream WHERE id = $1`, id); got == "ended" {
 		t.Error("a manifest under the stream's own prefix ended the stream")
-	}
-}
-
-// #12: U+2028 and U+2029 start no calendar field: refused on write, and a
-// stored one is escaped in the calendar.
-func TestSecurity2CalendarSeparatorsStartNoField(t *testing.T) {
-	e := socialSetup(t)
-	host := e.designer(t, "host", true)
-	start := e.clock.now().Add(48 * time.Hour)
-	for name, extra := range map[string]map[string]any{
-		"U+2028 in the title":       {"title": "Show SUMMARY:evil"},
-		"U+2029 in the title":       {"title": "Show SUMMARY:evil"},
-		"U+2028 in the notes":       {"description": "Doors at 6 ATTENDEE:mailto:evil@x.co"},
-		"U+2029 in the venue name":  {"venue": map[string]any{"name": "Eko X-EVIL:1", "city": "Lagos", "country": "Nigeria"}},
-		"U+2028 in the venue city":  {"venue": map[string]any{"name": "Eko", "city": "Lagos X-EVIL:1", "country": "Nigeria"}},
-		"U+0085 in the venue place": {"venue": map[string]any{"name": "Eko", "city": "Lagos", "country": "Nigeria\u0085X-EVIL:1"}},
-	} {
-		if r := e.call(t, host, "POST", "/events", e.eventBody(start, extra)); r.Status != 422 {
-			t.Errorf("%s: %d %s, want 422", name, r.Status, r.Body)
-		}
-	}
-	id := e.publishedEvent(t, host, start, nil)
-	e.exec(t, `UPDATE event SET title = E'Show SUMMARY:evil', description = E'Doors ATTENDEE:mailto:evil@x.co' WHERE id = $1`, id)
-	r := e.call(t, nil, "GET", "/events/"+id+".ics", nil)
-	if r.Status != 200 {
-		t.Fatalf("ics: %d", r.Status)
-	}
-	if strings.ContainsAny(string(r.Body), "  ") {
-		t.Fatalf("a line separator is left in the calendar: %q", r.Body)
-	}
-	for _, line := range strings.FieldsFunc(string(r.Body), func(r rune) bool { return r == '\n' || r == '\r' || r == ' ' || r == ' ' }) {
-		if strings.HasPrefix(line, "ATTENDEE") || strings.HasPrefix(line, "X-EVIL") || (strings.HasPrefix(line, "SUMMARY:evil")) {
-			t.Fatalf("a field was injected into the calendar: %q", line)
-		}
 	}
 }

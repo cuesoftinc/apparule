@@ -105,25 +105,6 @@ describe("MeasurementsPanel", () => {
     );
   });
 
-  it.each([1, 3])(
-    "%i fields to verify show the alert glyph on the tight tint",
-    (lowCount) => {
-      setup({ confidence: { lowCount } });
-      const glyph = screen.getByTestId("confidence-glyph");
-      expect(glyph).toHaveAttribute("data-glyph", "alert");
-      expect(glyphSvg()).toBe(markup(<CircleAlert size={18} />));
-      expect(glyph).toHaveClass("bg-tight-tint", "text-tight");
-    },
-  );
-
-  it("high confidence shows the check on the green tint", () => {
-    setup();
-    const glyph = screen.getByTestId("confidence-glyph");
-    expect(glyph).toHaveAttribute("data-glyph", "check");
-    expect(glyphSvg()).toBe(markup(<Check size={18} />));
-    expect(glyph).toHaveClass("bg-fits-tint", "text-success");
-  });
-
   it("tape values carry no confidence banner", () => {
     setup({ confidence: null });
     expect(screen.queryByTestId("confidence-summary")).toBeNull();

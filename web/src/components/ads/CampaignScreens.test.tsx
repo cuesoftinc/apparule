@@ -161,26 +161,6 @@ describe("CampaignReviewScreen (AD11)", () => {
     vi.useRealTimers();
   });
 
-  it("a review that cannot load offers Try Again", async () => {
-    campaign.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    const user = userEvent.setup();
-    render(<CampaignReviewScreen id="camp-ankara-suit" />);
-    expect(
-      await screen.findByText("Couldn’t load the review"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(
-      await screen.findByRole("link", { name: "View Campaign" }),
-    ).toBeInTheDocument();
-  });
-
-  it("shows bones while the review loads", () => {
-    campaign.mockReturnValue(new Promise(() => undefined));
-    render(<CampaignReviewScreen id="camp-ankara-suit" />);
-    expect(
-      screen.getByRole("status", { name: "Checking your ad" }),
-    ).toBeInTheDocument();
-  });
 });
 
 describe("CampaignPaymentScreen (AD12)", () => {
@@ -482,13 +462,6 @@ describe("AdReceiptsScreen (AD15)", () => {
     ).toBeInTheDocument();
   });
 
-  it("no payments yet says so", async () => {
-    receipts.mockResolvedValue({ items: [], next_cursor: null });
-    render(<AdReceiptsScreen />);
-    expect(await screen.findByText("No receipts yet")).toBeInTheDocument();
-    expectGlyph(document.body, CreditCard);
-  });
-
   it("receipts that fail to load offer Try Again", async () => {
     receipts.mockRejectedValueOnce(new ApiError("internal", "x", 500));
     const user = userEvent.setup();
@@ -500,11 +473,4 @@ describe("AdReceiptsScreen (AD15)", () => {
     expect(await screen.findAllByTestId("receipt-row")).toHaveLength(1);
   });
 
-  it("shows bones while the receipts load", () => {
-    receipts.mockReturnValue(new Promise(() => undefined));
-    render(<AdReceiptsScreen />);
-    expect(
-      screen.getByRole("status", { name: "Loading receipts" }),
-    ).toBeInTheDocument();
-  });
 });

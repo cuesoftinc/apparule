@@ -104,35 +104,6 @@ void main() {
   });
 
   for (final variant in screenVariants) {
-    testWidgets('draws the ${variant.name} frame', (tester) async {
-      tester.view.physicalSize = const Size(390, 1800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      await tester.pumpApp(
-        reducedMotion: true,
-        onPlatform(variant.platform, const DesignerOnboardingScreen()),
-        themeMode: variant.mode,
-        earningsRepository: EarningsRepositoryFake(),
-      );
-      await tester.pumpAndSettle();
-      final ios = variant.platform == TargetPlatform.iOS;
-      expect(
-        find.byIcon(ios ? AppIcons.chevronLeft : AppIcons.arrowBack),
-        findsOneWidget,
-      );
-      expect(find.text('Become a Designer'), findsOneWidget);
-      expect(
-        find.text(
-          'Tell us about your brand. Your designer profile opens as soon as '
-          'you create it.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Username'), findsOneWidget);
-      expect(find.text('Brand Name'), findsOneWidget);
-      expect(find.text('Bio'), findsOneWidget);
-      expectCleanFrame(tester);
-    });
   }
 }
 

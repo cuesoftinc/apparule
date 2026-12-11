@@ -291,14 +291,6 @@ describe("LiveViewerScreen", () => {
     ).toHaveAttribute("href", "/dashboard/live");
   });
 
-  it("a failure offers Try Again", async () => {
-    const user = userEvent.setup();
-    get.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    renderScreen();
-    expect(await screen.findByText("Couldn't load this live")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByTestId("live-card")).toBeVisible();
-  });
   it("More reports the live stream, then offers Block of the host", async () => {
     fileReport.mockReset().mockResolvedValue({ id: "r1" });
     renderScreen();

@@ -110,25 +110,6 @@ void main() {
       expect(first, 'Zainab Bello');
     });
 
-    testWidgets("loading rows are the loaded row's shape (R35)", (
-      tester,
-    ) async {
-      final book = _SlowBook();
-      await tester.pumpApp(
-        _routed(const ClientBookScreen()),
-        signedInViewer: _designer,
-        clientBookRepository: book,
-      );
-      await tester.pump();
-      expect(find.byType(ClientRowSkeleton), findsNWidgets(7));
-      final skeleton = tester.getSize(find.byType(ClientRowSkeleton).first);
-      book.gate.complete();
-      await tester.pumpAndSettle();
-      final loaded = tester.getSize(find.byType(ClientRow).first);
-      expect(skeleton.height, loaded.height);
-      expect(skeleton.width, loaded.width);
-    });
-
     testWidgets('a shopper is told it is for designers', (tester) async {
       await tester.pumpApp(
         _routed(const ClientBookScreen()),

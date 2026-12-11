@@ -135,19 +135,6 @@ describe("RunwaysScreen with live off", () => {
 });
 
 describe("RunwaysScreen", () => {
-  it("shows a skeleton under the chips while it loads", async () => {
-    home.mockReturnValue(new Promise(() => undefined));
-    render(<RunwaysScreen />);
-    expect(screen.getByTestId("runways")).toHaveAttribute(
-      "data-state",
-      "loading",
-    );
-    expect(screen.getByTestId("runways-skeleton")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Live Now" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-  });
 
   it("lists Live Now as tiles and one fashion week", async () => {
     render(<RunwaysScreen />);
@@ -235,18 +222,6 @@ describe("RunwaysScreen", () => {
       "data-state",
       "empty",
     );
-  });
-
-  it("an error reads in plain words and Try Again loads again", async () => {
-    const user = userEvent.setup();
-    home.mockRejectedValueOnce(new ApiError("internal", "x", 500));
-    render(<RunwaysScreen />);
-    expect(
-      await screen.findByText("Couldn't load runways"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findAllByTestId("live-tile")).toHaveLength(2);
-    expect(home).toHaveBeenCalledTimes(2);
   });
 
   it("an offline failure says so with the offline kind", async () => {

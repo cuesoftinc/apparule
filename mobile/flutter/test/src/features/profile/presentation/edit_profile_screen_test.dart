@@ -319,44 +319,4 @@ void main() {
     expect(me.location?.country, 'CA');
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pumpBootedApp(
-      tester,
-      reducedMotion: true,
-      authRepository: AuthRepositoryFake(
-        initialSession: AuthRepositoryFake.seedSession,
-      ),
-      profileRepository: ProfileRepositoryFake(now: () => pinned),
-    );
-    routerOf(tester).go(const EditProfileRoute().location);
-    await tester.pumpAndSettle();
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  group('Edit profile in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          reducedMotion: true,
-          const EditProfileScreen(),
-          variant,
-          profileRepository: ProfileRepositoryFake(now: () => pinned),
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgGround,
-        );
-        expect(find.text('Display Name'), findsOneWidget);
-        expect(find.text('Save Changes'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
 }

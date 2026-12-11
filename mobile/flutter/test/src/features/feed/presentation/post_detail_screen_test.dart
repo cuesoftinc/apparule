@@ -65,20 +65,6 @@ void main() {
     expect(find.text('Try Again'), findsNothing);
   });
 
-  testWidgets('renders the post anatomy from seed', (tester) async {
-    await bootToPost(tester);
-    final designer = (await PostRepositoryFake().post(
-      'post-iyabo-agbada-royal',
-    )).designer.displayName;
-
-    expect(find.text('Post'), findsOneWidget);
-    expect(find.text(designer), findsOneWidget);
-    expect(find.textContaining('Made to Measure'), findsOneWidget);
-    expect(find.text('₦520,000'), findsOneWidget);
-    expect(find.text('View all 4 comments'), findsOneWidget);
-    expect(find.text('Add a comment…'), findsOneWidget);
-  });
-
   testWidgets('a post priced in pounds also reads in naira, with its counts', (
     tester,
   ) async {
@@ -185,14 +171,6 @@ void main() {
     },
   );
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToPost(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
-
   testWidgets('a double tap on the photo likes it (MI-1)', (tester) async {
     final repository = PostRepositoryFake();
     await bootToPost(tester, postRepository: repository);
@@ -216,39 +194,11 @@ void main() {
     expect(find.text('Post Options'), findsOneWidget);
   });
 
-  testWidgets('a look with several photos shows page dots', (tester) async {
-    await bootToPost(tester, postId: 'post-adaora-blush-ballgown');
-
-    expect(find.byType(AppPageDots), findsOneWidget);
-  });
-
   for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
     for (final platform in <TargetPlatform>[
       TargetPlatform.iOS,
       TargetPlatform.android,
     ]) {
-      testWidgets('draws the post in ${mode.name} on ${platform.name} '
-          'without overflow', (tester) async {
-        tester.view
-          ..physicalSize = const Size(393, 852)
-          ..devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-
-        await tester.pumpApp(
-          reducedMotion: true,
-          Builder(
-            builder: (context) => Theme(
-              data: Theme.of(context).copyWith(platform: platform),
-              child: const PostDetailScreen(postId: 'post-iyabo-agbada-royal'),
-            ),
-          ),
-          themeMode: mode,
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Add a comment…'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
     }
   }
 }

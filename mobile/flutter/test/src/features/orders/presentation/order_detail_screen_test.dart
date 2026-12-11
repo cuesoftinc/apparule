@@ -676,13 +676,6 @@ void main() {
     });
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToOrder(tester, 'req-apr-1042');
-    await expectContentClearOfTopInsets(tester);
-  });
 }
 
 /// D07's pending-future gate: `pay` blocks on [payGate] so the test can

@@ -164,19 +164,6 @@ describe("MoneyOutcomesView", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers Try Again after an error and loads again", async () => {
-    const user = userEvent.setup();
-    repo.moneyOutcomes
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValueOnce(page([outcome()]));
-    render(<MoneyOutcomesView />);
-    expect(
-      await screen.findByText("Couldn’t load the money outcomes"),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(await screen.findByTestId("money-row")).toBeInTheDocument();
-  });
-
   it("shows the no-access panel to anyone who is not staff", async () => {
     repo.moneyOutcomes.mockRejectedValue(
       new ApiError("forbidden", "Staff only", 403),

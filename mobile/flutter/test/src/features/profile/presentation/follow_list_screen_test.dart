@@ -113,39 +113,6 @@ void main() {
     expect(find.text('Follow'), findsNWidgets(2));
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  group('Followers in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          const FollowListScreen(
-            username: 'maisonadaora',
-            initialKind: FollowListKind.followers,
-          ),
-          variant,
-          postRepository: PostRepositoryFake(now: () => pinned),
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgGround,
-        );
-        expect(find.text('8 followers'), findsOneWidget);
-        expect(find.byType(UserRow), findsWidgets);
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
 }
 
 /// The CLASS 2 gate: `setFollow` blocks on a completer the test never

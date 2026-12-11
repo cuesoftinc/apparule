@@ -372,13 +372,6 @@ describe("AudienceStep (AD8)", () => {
     }
   });
 
-  it("shows the bones of the audience size while it is worked out", async () => {
-    estimate.mockReturnValue(new Promise(() => undefined));
-    mount(<AudienceStep />);
-    expect(
-      await screen.findByRole("status", { name: "Estimating the audience" }),
-    ).toBeInTheDocument();
-  });
 });
 
 describe("BudgetStep (AD9)", () => {

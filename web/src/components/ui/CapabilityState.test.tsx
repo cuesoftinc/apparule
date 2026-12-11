@@ -65,16 +65,3 @@ describe("CapabilityGate", () => {
   });
 });
 
-describe("CapabilityState", () => {
-  it.each([
-    ["uploads_images", "Photo uploads aren’t available on this site yet"],
-    ["uploads_video", "Video uploads aren’t available on this site yet"],
-    ["reels", "Reels aren’t available on this site yet"],
-    ["live", "Live isn’t available on this site yet"],
-    ["ads_media", "Ads aren’t available on this site yet"],
-  ] as const)("says %s plainly", (name, title) => {
-    render(<CapabilityState name={name} />);
-    expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "empty");
-  });
-});

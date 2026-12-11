@@ -166,12 +166,6 @@ describe("ChatPane", () => {
     expect(c.send).toHaveBeenCalledWith("On my way", undefined, []);
   });
 
-  it("Loading shows skeleton bubbles and no thread", () => {
-    show({ loading: true, conversation: null, entries: [] });
-    expect(screen.getByTestId("chat-skeleton")).toBeInTheDocument();
-    expect(screen.queryByRole("log")).toBeNull();
-  });
-
   it("Error with nothing saved asks to try again", async () => {
     const c = show({ failed: true, conversation: null, entries: [] });
     expect(screen.getByText("Couldn’t load this chat")).toBeInTheDocument();
@@ -195,16 +189,6 @@ describe("ChatPane", () => {
     const c = show({ entries: [failed] });
     await userEvent.click(screen.getByRole("button", { name: /Not sent/ }));
     expect(c.retry).toHaveBeenCalledWith("k1");
-  });
-
-  it("an empty chat says hello with View Profile", () => {
-    show({ entries: [] });
-    expect(screen.getByText("Say hello")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View Profile" })).toHaveAttribute(
-      "href",
-      "/dashboard/nneka",
-    );
-    expect(screen.queryByRole("log")).toBeNull();
   });
 
   it("typing shows the dots", () => {

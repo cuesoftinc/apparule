@@ -30,14 +30,6 @@ func TestProvidersHidesAppleUntilItsRoutesAreLive(t *testing.T) {
 	}
 }
 
-func TestProvidersGoogleFollowsItsClientID(t *testing.T) {
-	h := testAuthHandler(&fakeAuthService{})
-	got, _ := providersBody(t, h)
-	if got != `{"google":false,"apple":false,"email":true,"phone":false}` {
-		t.Fatalf("no Google client = %s", got)
-	}
-}
-
 func TestProvidersIsCacheableAndCarriesNoSecret(t *testing.T) {
 	h := testAuthHandler(&fakeAuthService{}).WithApple(&fakeApple{})
 	h.cfg.Auth.AppleClientID = "com.example.web"

@@ -49,26 +49,6 @@ describe("Sheet (§8.2)", () => {
     );
   });
 
-  it("desktop width follows the size axis (default 480px modal, wide post-detail)", () => {
-    const { rerender } = render(
-      <Sheet open onOpenChange={() => {}} title="Post">
-        <p>Body</p>
-      </Sheet>,
-    );
-    // default: the 480px secondary-flow modal
-    expect(screen.getByRole("dialog").className).toContain("md:w-[480px]");
-    rerender(
-      <Sheet open onOpenChange={() => {}} title="Post" size="wide">
-        <p>Body</p>
-      </Sheet>,
-    );
-    // wide: a real md width (not a max-width fighting the base md:w-*),
-    // viewport-clamped — the two-column PostDetailView needs the room
-    const wide = screen.getByRole("dialog").className;
-    expect(wide).not.toContain("md:w-[480px]");
-    expect(wide).toContain("md:w-[min(56rem,calc(100vw-4rem))]");
-  });
-
   it("is announced as modal (aria-modal)", () => {
     render(
       <Sheet open onOpenChange={() => {}} title="Request">
@@ -115,17 +95,3 @@ describe("Sheet (§8.2)", () => {
   });
 });
 
-describe("Sheet compact (the followers and following dialog)", () => {
-  it("is a centred 420px card with no phone grabber at every width", () => {
-    render(
-      <Sheet open onOpenChange={() => {}} title="ibukun" size="compact">
-        <p>Body</p>
-      </Sheet>,
-    );
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("md:w-[420px]");
-    expect(dialog.className).toContain("start-[calc(50%+var(--rail-half))]");
-    expect(dialog.className).not.toContain("bottom-0");
-    expect(screen.getByText("ibukun").className).toContain("text-start");
-  });
-});

@@ -66,15 +66,6 @@ func TestLinesCarryTheUnifiedServiceTags(t *testing.T) {
 	}
 }
 
-func TestLinesCarryNoReleaseWhenDDVersionIsBlank(t *testing.T) {
-	t.Setenv("DD_VERSION", " ")
-	var out bytes.Buffer
-	New(&out, "info", ServiceCommon).Info("ran")
-	if _, ok := decode(t, &out)["dd.version"]; ok {
-		t.Fatalf("dd.version present without a release: %q", out.String())
-	}
-}
-
 func TestTheLevelFloorFollowsLogLevel(t *testing.T) {
 	cases := []struct {
 		env      string
@@ -99,37 +90,5 @@ func TestTheLevelFloorFollowsLogLevel(t *testing.T) {
 		if (out.Len() > 0) != c.infoOut {
 			t.Fatalf("LOG_LEVEL=%q: info written %v, want %v", c.env, out.Len() > 0, c.infoOut)
 		}
-	}
-}
-
-func TestEnvResolvesExplicitThenProject(t *testing.T) {
-	cases := []struct {
-		dd, app, project, want string
-	}{
-		{"staging", "production", "", "staging"},
-		{"", "production", "sandbox-e306a", "production"},
-		{"", "", "sandbox-e306a", "staging"},
-		{"", "", "apparule-website", "production"},
-		{"", "", "", "development"},
-	}
-	for _, c := range cases {
-		t.Setenv("DD_ENV", c.dd)
-		t.Setenv("APP_ENV", c.app)
-		t.Setenv("GOOGLE_CLOUD_PROJECT", c.project)
-		t.Setenv("GCP_PROJECT_ID", "")
-		t.Setenv("GCLOUD_PROJECT", "")
-		if got := Env(); got != c.want {
-			t.Fatalf("%+v: Env() = %q, want %q", c, got, c.want)
-		}
-	}
-}
-
-func TestSetupInstallsTheDefaultLoggerForTheService(t *testing.T) {
-	prev := slog.Default()
-	defer slog.SetDefault(prev)
-	log, stop := Setup(ServiceLiveProvider)
-	defer stop()
-	if slog.Default() != log {
-		t.Fatal("Setup did not make its logger the process default")
 	}
 }

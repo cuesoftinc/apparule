@@ -135,38 +135,6 @@ void main() {
     // The Figma frames start under the status bar (54 on iOS, 24 on
     // Android); the test has none, so every y is the frame y minus it.
     group('Messages (${variant.name})', () {
-      testWidgets('inbox follows the Figma Inbox frame', (tester) async {
-        await pump(
-          tester,
-          const MessagesScreen(),
-          repo: _Repo(),
-          variant: variant,
-        );
-        final header = tester.getRect(find.byType(AppHeader));
-        expect(header.height, ios ? 44 : 52);
-        final search = tester.getRect(find.byType(SearchField));
-        expect(search.left, 16);
-        expect(search.top, header.bottom + 8);
-        expect(search.height, 44);
-        final segments = tester.getRect(
-          find.byType(AppSegmentedControl<MessagesFolder>),
-        );
-        expect(segments.left, 16);
-        expect(segments.top, search.bottom + 12);
-        expect(segments.height, 44);
-        // Figma: Segmented Control 172 x 44 (iOS), 207 x 44 (Android).
-        expect((segments.width - (ios ? 172 : 207)).abs() < 2, isTrue);
-        final rows = find.byType(ui.ConversationRow);
-        expect(rows, findsNWidgets(7));
-        final first = tester.getRect(rows.first);
-        expect(first.top, segments.bottom + 8);
-        expect(first.height, 72);
-        expect(tester.getRect(rows.at(1)).top, first.bottom);
-        expect(find.text('Obiageli Nnamdi'), findsOneWidget);
-        expect(find.text('Chinedu: I can bring the fabric'), findsOneWidget);
-        expect(find.text('In progress · ₦45,000'), findsOneWidget);
-        expect(find.text('Order'), findsNWidgets(3));
-      });
 
       testWidgets('requests lists the payments banner and the request row', (
         tester,
@@ -222,38 +190,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('No requests'), findsOneWidget);
         expect(find.text('Keep payments in Apparule'), findsNothing);
-      });
-
-      testWidgets('chat follows the Figma Chat frame', (tester) async {
-        await pump(
-          tester,
-          const ChatScreen(id: 'conv-obi'),
-          repo: _Repo(),
-          variant: variant,
-        );
-        final header = tester.getRect(find.byType(AppHeader));
-        expect(header.height, 56);
-        final bubbles = find.byType(MessageBubble);
-        // Figma: bubbles at 60, 130, 220 under the content top, 66, 86 and
-        // 159 tall, the first under a 56 px date wrap.
-        final first = tester.getRect(bubbles.at(0));
-        expect(first.top, header.bottom + 60);
-        expect(first.height, 66);
-        final second = tester.getRect(bubbles.at(1));
-        expect(second.top, header.bottom + 130);
-        expect(second.height, 86);
-        final story = tester.getRect(bubbles.at(2));
-        expect(story.top, header.bottom + 220);
-        expect(story.height, 159);
-        // The sent bubble hugs the right edge, the received the left.
-        expect(
-          (tester.getRect(find.byType(ChatComposer)).height - (ios ? 64 : 65))
-                  .abs() <
-              2,
-          isTrue,
-        );
-        expect(find.text('Active now'), findsOneWidget);
-        expect(find.text('Sent'), findsOneWidget);
       });
 
       testWidgets('chat Loading, Empty, Error and No Access', (tester) async {

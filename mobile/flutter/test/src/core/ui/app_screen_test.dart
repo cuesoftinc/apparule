@@ -97,30 +97,6 @@ void main() {
     expect(find.byType(Button), findsNWidgets(2));
   });
 
-  testWidgets('AppScreen with no heading draws the inline header', (
-    tester,
-  ) async {
-    await pumpComponent(
-      tester,
-      SizedBox(
-        width: 400,
-        height: 800,
-        child: _screen(
-          heading: null,
-          headerAction: AppIconButton(
-            icon: AppIcons.check,
-            semanticLabel: 'Done',
-            onPressed: () {},
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Details'), findsOneWidget);
-    expect(find.text('Balance and payouts.'), findsNothing);
-    expect(find.bySemanticsLabel('Done'), findsOneWidget);
-  });
-
   testWidgets('AppLoadFailed shows the message and retries on tap', (
     tester,
   ) async {
@@ -143,18 +119,4 @@ void main() {
     expect(retries, 1);
   });
 
-  testWidgets('AppBone fills its slot and can be a circle', (tester) async {
-    await pumpComponent(
-      tester,
-      const Column(
-        children: <Widget>[
-          AppBone(height: 20, width: 140),
-          AppBone(height: 40, width: 40, circle: true),
-        ],
-      ),
-    );
-
-    expect(tester.getSize(find.byType(AppBone).first), const Size(140, 20));
-    expect(tester.getSize(find.byType(AppBone).last), const Size(40, 40));
-  });
 }

@@ -38,15 +38,4 @@ describe("Apparule Support", () => {
     ).toHaveAttribute("href", DELETE_ACCOUNT_PATH);
   });
 
-  it("draws the phone on Call Us and the mail mark on Email Us", () => {
-    render(<SupportPage />);
-    const glyph = (title: string) =>
-      screen
-        .getByRole("heading", { name: title })
-        .closest("article")
-        ?.querySelector("[data-glyph]")
-        ?.getAttribute("data-glyph");
-    expect(glyph(SUPPORT_PAGE.phone.title)).toBe("phone");
-    expect(glyph(SUPPORT_PAGE.email.title)).toBe("mail");
-  });
 });

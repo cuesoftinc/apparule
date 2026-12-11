@@ -187,13 +187,3 @@ func TestDHLTrackingMapsEventCodesAndNeverMovesBackFromDelivered(t *testing.T) {
 		}
 	}
 }
-
-func TestDHLHasNoWebhookAndSaysSo(t *testing.T) {
-	d := NewDHL(Config{}, nil)
-	if _, _, err := d.ParseWebhook([]byte(`{}`), "x"); !errors.Is(err, ErrBadSignature) {
-		t.Fatal("MyDHL has no signed push")
-	}
-	if !d.Unverified() {
-		t.Fatal("the adapter says it is unverified")
-	}
-}

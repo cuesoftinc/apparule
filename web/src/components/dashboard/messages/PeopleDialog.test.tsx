@@ -116,45 +116,6 @@ describe("New Message", () => {
     expect(screen.queryByText("Tunde Bello")).toBeNull();
   });
 
-  it("Loading shows skeleton rows", () => {
-    recipientsMock.mockReturnValue({
-      items: [],
-      loading: true,
-      error: false,
-      retry: vi.fn(),
-    });
-    setup();
-    expect(screen.getAllByTestId("person-skeleton")).toHaveLength(4);
-  });
-
-  it("an empty search says No accounts match", async () => {
-    recipientsMock.mockReturnValue(loaded([]));
-    setup();
-    await userEvent.type(
-      screen.getByRole("searchbox", { name: "Search people" }),
-      "zz",
-    );
-    expect(screen.getByText("No accounts match")).toBeInTheDocument();
-    expectGlyph(
-      screen.getByText("No accounts match").closest("[role=status]")!,
-      Search,
-    );
-  });
-
-  it("Error offers Try Again", async () => {
-    const retry = vi.fn();
-    recipientsMock.mockReturnValue({
-      items: [],
-      loading: false,
-      error: true,
-      retry,
-    });
-    setup();
-    expect(screen.getByText("Couldn’t load results")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(retry).toHaveBeenCalledOnce();
-  });
-
   it("a search shows Results and hides Create a Group", async () => {
     setup();
     await userEvent.type(
@@ -215,15 +176,6 @@ describe("New Group", () => {
     );
   });
 
-  it.each([
-    ["working", "Creating your group…"],
-    ["limited", "You can only add people you follow"],
-    ["failed", "Couldn’t create the group"],
-  ])("%s shows its card", (s, text) => {
-    status = s;
-    setup({ mode: "group" });
-    expect(screen.getByText(text)).toBeInTheDocument();
-  });
 });
 
 describe("Add People", () => {

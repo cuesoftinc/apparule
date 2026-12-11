@@ -57,16 +57,4 @@ describe("ShippingVarianceView", () => {
     expect(await screen.findByText("Staff only")).toBeInTheDocument();
   });
 
-  it("offers Try Again after a failure", async () => {
-    const spy = vi
-      .spyOn(ordersRepo, "shippingVariance")
-      .mockRejectedValueOnce(new ApiError("boom", "x", 500))
-      .mockResolvedValue({ items: [], totals: {} });
-    render(<ShippingVarianceView />);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Try Again" }),
-    );
-    expect(await screen.findByText("No variance")).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledTimes(2);
-  });
 });

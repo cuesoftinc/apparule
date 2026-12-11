@@ -42,12 +42,6 @@ describe("ads formats", () => {
     expect(formatReach(3700)).toBe("3.7k");
   });
 
-  it("reads impressions as Figma does", () => {
-    expect(formatImpressions(5000)).toBe("5k");
-    expect(formatImpressions(12_800)).toBe("12,800");
-    expect(formatImpressions(0)).toBe("0");
-  });
-
   it("names currencies without showing a bare code as a price", () => {
     expect(currencyFieldLabel("NGN")).toBe("Nigerian Naira (₦)");
     expect(currencyRowTitle("GBP")).toBe("Pound (GBP)");

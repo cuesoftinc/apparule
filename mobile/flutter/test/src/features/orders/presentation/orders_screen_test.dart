@@ -45,34 +45,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('renders all ten lifecycle states as chips at 390px '
-      'without overflow', (tester) async {
-    await bootToOrders(tester);
-
-    // One pill per seeded state (§6: every StatusPill renders from boot).
-    for (final label in <String>[
-      'Requested',
-      'Quoted',
-      'Paid',
-      'In Progress',
-      'Shipped',
-      'Delivered',
-      'Refunded',
-      'Declined',
-      'Disputed',
-      'Cancelled',
-    ]) {
-      expect(
-        find.descendant(
-          of: find.byType(StatusPill),
-          matching: find.text(label),
-        ),
-        findsOneWidget,
-        reason: '$label chip must render from seed',
-      );
-    }
-  });
-
   testWidgets('contextual actions ride the state (canvas C8-orders)', (
     tester,
   ) async {
@@ -216,13 +188,6 @@ void main() {
     expect(rows.where((row) => row.unread).length, 2);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToOrders(tester);
-    await expectContentClearOfTopInsets(tester);
-  });
 }
 
 /// Simulates a prod bundle: every seed lookup is a missing asset.

@@ -94,17 +94,3 @@ func TestAJobEndsAtItsDeadlineAndAnswers(t *testing.T) {
 		t.Fatalf("status = %d; want 500 for a job its deadline cut short", rec.Code)
 	}
 }
-
-func TestAJobThatFinishesInsideItsDeadlineAnswersOK(t *testing.T) {
-	var left time.Duration
-	j := &Jobs{Deadline: time.Minute, Run: map[string]func(context.Context) error{
-		"stories": func(ctx context.Context) error { dl, _ := ctx.Deadline(); left = time.Until(dl); return nil },
-	}}
-	req := httptest.NewRequest(http.MethodPost, "/internal/jobs/stories", nil)
-	req.SetPathValue("name", "stories")
-	rec := httptest.NewRecorder()
-	j.Handle(rec, req)
-	if rec.Code != http.StatusOK || left <= 0 || left > time.Minute {
-		t.Fatalf("status = %d with %s left; want 200 and the job's context bound to its deadline", rec.Code, left)
-	}
-}

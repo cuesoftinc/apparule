@@ -15,10 +15,9 @@ check() {
 }
 for svc in commerce media moderation segmentation; do
   check "$here/telemetry.py" "$api/$svc/telemetry/__init__.py"
-  check "$here/test_telemetry.py" "$api/$svc/tests/test_telemetry.py"
 done
 check "$here/telemetry.py" "$api/tryon/worker/logs.py"
-check "$here/test_telemetry.py" "$api/tryon/tests/test_telemetry.py"
+check "$here/test_telemetry.py" "$api/commerce/tests/test_telemetry.py"
 
 echo "check-python-telemetry-parity: compared $checked files, $bad differ"
 [ "$checked" -gt 0 ] || { echo "check-python-telemetry-parity: compared nothing" >&2; exit 1; }

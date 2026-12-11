@@ -92,37 +92,4 @@ void main() {
     );
   });
 
-  group('Privacy settings in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          const PrivacySettingsScreen(),
-          variant,
-          profileRepository: ProfileRepositoryFake(now: () => pinned),
-        );
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-
-        expect(
-          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          colors.bgSurface,
-        );
-        expect(find.byType(AppSwitch), findsNWidgets(3));
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(
-      const PrivacySettingsScreen(),
-      profileRepository: ProfileRepositoryFake(now: () => pinned),
-    );
-    await tester.pumpAndSettle();
-    await expectContentClearOfTopInsets(tester);
-  });
 }

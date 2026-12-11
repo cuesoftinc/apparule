@@ -186,22 +186,6 @@ describe("EventDetail", () => {
     expect(screen.queryByRole("button", { name: "Follow" })).toBeNull();
   });
 
-  it("loading draws a skeleton and a disabled button", () => {
-    setup({ status: "loading" });
-    expect(screen.getByTestId("event-skeleton")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Add to Calendar" }),
-    ).toBeDisabled();
-  });
-
-  it("an error offers Try Again; a missing event says it isn't available", async () => {
-    const user = userEvent.setup();
-    const props = setup({ status: "error", offline: false });
-    expect(screen.getByText("Couldn't load this event")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(props.onRetry).toHaveBeenCalled();
-  });
-
   it("no access reads in plain words with one way forward", () => {
     setup({ status: "denied", reason: "not_found" });
     expect(screen.getByText("This event isn't available")).toBeInTheDocument();

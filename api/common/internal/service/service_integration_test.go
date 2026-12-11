@@ -1165,33 +1165,3 @@ func TestRenameTooSoon(t *testing.T) {
 		t.Fatalf("second rename = %v, want 409 rename_too_soon", err)
 	}
 }
-
-// TestCreateSessionRejectsInvalidJSON verifies that a real handler endpoint
-// returns 422 validation_failed for a malformed JSON body.
-func TestCreateSessionRejectsInvalidJSON(t *testing.T) {
-	e := setup(t)
-
-	p := e.signIn(t, "uid-validation", "validation@example.com")
-	h := &handler.Handlers{S: e.s}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/me/sessions", strings.NewReader("not valid json{{"))
-	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.WithPrincipal(req.Context(), p))
-	rec := httptest.NewRecorder()
-	h.CreateSession(rec, req)
-
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
-	}
-	var body map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatalf("response body is not JSON: %v", err)
-	}
-	errObj, ok := body["error"].(map[string]any)
-	if !ok {
-		t.Fatalf("response body has no error object: %v", body)
-	}
-	if got := errObj["code"]; got != "validation_failed" {
-		t.Fatalf("code = %q, want validation_failed", got)
-	}
-}

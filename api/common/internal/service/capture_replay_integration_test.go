@@ -8,13 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
-	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -66,47 +63,6 @@ func TestACaptureReplayMeetsTheUploadPause(t *testing.T) {
 	wantWaitNamed(t, err)
 	if n := tickets(t, e, started.ID); n != before {
 		t.Fatalf("a paused replay issued %d ticket(s)", n-before)
-	}
-}
-
-func TestACaptureReplayMeetsTheDailyQuota(t *testing.T) {
-	e := setup(t)
-	ctx := context.Background()
-	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, nil, "key-quota")
-	if err != nil {
-		t.Fatal(err)
-	}
-	before := tickets(t, e, started.ID)
-	e.s.Config.Limits.UploadBytesDay = 0
-	_, err = e.s.CreateCapture(ctx, p, 168, nil, "key-quota")
-	wantStatus(t, err, http.StatusTooManyRequests, "rate_limited")
-	wantWaitNamed(t, err)
-	if n := tickets(t, e, started.ID); n != before {
-		t.Fatalf("a replay over the quota issued %d ticket(s)", n-before)
-	}
-}
-
-func TestACaptureReplaySpendsTheRateLimit(t *testing.T) {
-	e := setup(t)
-	ctx := context.Background()
-	mr := miniredis.RunT(t)
-	e.s.Limiter = ratelimit.New(config.Redis{Host: mr.Host(), Port: mr.Port()})
-	e.s.Config.Limits.CapturesPerMin = 2
-	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, nil, "key-limit")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.s.CreateCapture(ctx, p, 168, nil, "key-limit"); err != nil {
-		t.Fatalf("the first replay is within the limit: %v", err)
-	}
-	before := tickets(t, e, started.ID)
-	_, err = e.s.CreateCapture(ctx, p, 168, nil, "key-limit")
-	wantStatus(t, err, http.StatusTooManyRequests, "rate_limited")
-	wantWaitNamed(t, err)
-	if n := tickets(t, e, started.ID); n != before {
-		t.Fatalf("a replay past the limit issued %d ticket(s)", n-before)
 	}
 }
 

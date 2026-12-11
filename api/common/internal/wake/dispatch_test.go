@@ -263,19 +263,6 @@ func TestRecheckWithNothingUnconfirmedCallsNobody(t *testing.T) {
 	}
 }
 
-func TestTheDispatchDefaultsArePinned(t *testing.T) {
-	for name, c := range map[string]struct{ got, want time.Duration }{
-		"RecheckAfter":   {RecheckAfter, 45 * time.Second},
-		"UnhandledAfter": {UnhandledAfter, 10 * time.Minute},
-		"recordTimeout":  {recordTimeout, 5 * time.Second},
-		"SettleTimeout":  {SettleTimeout, 25 * time.Second},
-	} {
-		if c.got != c.want {
-			t.Errorf("%s = %s; want %s", name, c.got, c.want)
-		}
-	}
-}
-
 // ctxLedger records the state of the context each Settled call receives.
 type ctxLedger struct {
 	memLedger

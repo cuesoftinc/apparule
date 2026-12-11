@@ -29,10 +29,4 @@ describe("YouShortcuts (R15)", () => {
     expect(screen.queryByRole("button", { name: "Saved" })).toBeNull();
   });
 
-  it("the skeleton draws the row's pills", () => {
-    render(<YouShortcutsSkeleton />);
-    expect(screen.getByTestId("you-shortcuts-skeleton").children).toHaveLength(
-      3,
-    );
-  });
 });

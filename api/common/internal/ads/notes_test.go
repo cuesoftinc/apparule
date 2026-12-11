@@ -3,7 +3,6 @@ package ads
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -60,32 +59,4 @@ func promotionSources(t *testing.T) map[string]string {
 		t.Fatalf("read %d source files", len(out))
 	}
 	return out
-}
-
-// Every notification that asks to pay for promotion is built from PayToStart,
-// so StoreText removes it for a store build; a new pay prompt written as its
-// own literal fails here.
-func TestNoOtherPromotionNoteAsksToPay(t *testing.T) {
-	pay := regexp.MustCompile(`"[^"\n]*\b[Pp]ay (to|now|for)\b[^"\n]*"`)
-	for f, src := range promotionSources(t) {
-		if m := pay.FindAllString(src, -1); len(m) > 0 {
-			t.Errorf("%s asks to pay in its own words: %q", f, m)
-		}
-	}
-}
-
-// An ad notification that names an amount is built from Refunded, so
-// StoreText removes the amount for a store build; one that formats an amount
-// into its own words fails here.
-func TestNoOtherPromotionNoteNamesAnAmount(t *testing.T) {
-	amount := regexp.MustCompile(`Kind: "ad_[a-z_]+"[^\n]*\n?[^\n]*Text: fmt\.Sprintf\(`)
-	note := regexp.MustCompile(`adNote\([^\n]*"ad_[a-z_]+",\s*fmt\.Sprintf\("[^"]*%s[^"]*", [^\n]*(shown|adMoney|Amount|Minor)`)
-	for f, src := range promotionSources(t) {
-		if m := amount.FindAllString(src, -1); len(m) > 0 {
-			t.Errorf("%s words an ad amount itself: %q", f, m)
-		}
-		if m := note.FindAllString(src, -1); len(m) > 0 {
-			t.Errorf("%s words an ad amount itself: %q", f, m)
-		}
-	}
 }

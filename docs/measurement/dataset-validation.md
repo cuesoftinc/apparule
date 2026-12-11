@@ -1021,7 +1021,7 @@ All commands run from the repository root; they read the dataset folders (never 
 | `make dataset-validation` | the same plus the definition check (`WORKERS=5 PER_STRATUM=12`) | about 6 hours on 8 workers (1,296 fits, 40 iterations and up to 12 starts each, niced, on a loaded machine) |
 | `make dataset-validation-photos` | E: the 432 fitted bodies rendered as photos, both estimators on them at both heights, the summary and its tables (`PHOTOS_OUT`, `WORKERS=4`); E's tables are pasted from its output | about 2.5 hours on homebox at four workers (loaded) |
 | `make dataset-validation-report` | writes the tables of this document from the numbers | seconds |
-| `make benchmark-test` | the module's tests (`tests_anny/test_dataset_validation.py`) with the rest of the Anny tests | seconds |
+| `make benchmark-test` | the Anny tests | seconds |
 
 Paths default to `~/work/apparule-datasets/{ansur2,mendeley-bjv6c9pmp4}`, `~/work/apparule-ml/synth/{train-v3,v2-heldout}` and the L6 results in `~/work/apparule-ml/synth/results_r3_heldout_{exact,typed}`; override `ANSUR`, `MENDELEY`, `SYNTH_TRAIN`, `SYNTH_HELDOUT`, `BENCH_EXACT`, `BENCH_TYPED`. The fit needs the benchmark virtual environment (`~/work/venvs/apparule-ml`, `requirements-benchmark.txt`).
 

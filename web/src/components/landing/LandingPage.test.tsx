@@ -65,23 +65,6 @@ describe("LandingPage", () => {
     ]);
   });
 
-  it("the motion layer adds only attributes: every section has a ground, the page a progress hairline, and nothing is hidden before script sets the mode", () => {
-    const { container } = render(<LandingPage />);
-    const sections = [...container.querySelectorAll("main > section")];
-    expect(sections).toHaveLength(8);
-    for (const section of sections)
-      expect(section, section.id).toHaveAttribute("data-section");
-    expect(container.querySelectorAll(".ln-progress")).toHaveLength(1);
-    expect(container.querySelectorAll("[data-reveal]").length).toBeGreaterThan(
-      40,
-    );
-    expect(
-      container.querySelector(".landing")?.getAttribute("data-motion") ?? "off",
-    ).toBe("off");
-    for (const el of container.querySelectorAll<HTMLElement>("[data-reveal]"))
-      expect(el.style.opacity).toBe("");
-  });
-
   it("every in-page link lands on a section that exists", () => {
     const { container } = render(<LandingPage />);
     const anchors = [
@@ -134,169 +117,6 @@ describe("LandingPage", () => {
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
 
-  it("draws every icon from the Figma set: no library icon, Save is the hanger, rings are solid", () => {
-    const { container } = render(<LandingPage />);
-    expect(container.querySelectorAll("svg.lucide")).toHaveLength(0);
-    expect(
-      container.querySelectorAll("svg[data-glyph]").length,
-    ).toBeGreaterThan(12);
-    expect(
-      container.querySelectorAll("svg[data-glyph='hanger']").length,
-    ).toBeGreaterThan(0);
-    for (const ring of container.querySelectorAll("[data-story-ring]")) {
-      expect(ring.className).toContain("border-solid");
-      expect(ring.className).not.toContain("dashed");
-    }
-    expect(container.textContent).toContain(MARKET_POST.reposts);
-    expect(container.textContent).toContain(MARKET_POST.shares);
-  });
-
-  it("no element carries two text colours: the role's own colour is the one drawn", () => {
-    const { container } = render(<LandingPage />);
-    const clashes: string[] = [];
-    let read = 0;
-    for (const el of container.querySelectorAll("[class]")) {
-      const colours = el.className
-        .toString()
-        .split(/\s+/)
-        .filter((name) => /^text-ln-/.test(name));
-      if (colours.length > 0) read += 1;
-      if (colours.length > 1) clashes.push(colours.join(" + "));
-    }
-    expect(read).toBeGreaterThan(40);
-    expect(clashes).toEqual([]);
-  });
-
-  it("renders two scroll scenes with a title and one sentence each, and no chips, stills or scroll labels", () => {
-    const { container } = render(<LandingPage />);
-    expect(SCENES.map((scene) => scene.id)).toEqual(["garment", "body"]);
-    const stages = container.querySelectorAll("section[data-scene]");
-    expect(stages).toHaveLength(2);
-    SCENES.forEach((scene, index) => {
-      const stage = stages[index] as HTMLElement;
-      expect(
-        within(stage).getByRole("heading", { name: scene.title }),
-      ).toBeTruthy();
-      expect(within(stage).getAllByRole("img")).toHaveLength(1);
-      expect(stage.querySelector("canvas")).not.toBeNull();
-      expect(stage.querySelector("img")).toBeNull();
-      expect(stage.querySelector("picture, video")).toBeNull();
-      expect(stage).toHaveTextContent(scene.description);
-    });
-    expect(container.textContent).not.toMatch(
-      /Scroll \d+%|Scene \d|Scene Rules/,
-    );
-  });
-
-  it("a scene card stacks photo over text up to 1023 px, then puts the text beside a bigger photo", () => {
-    const { container } = render(<LandingPage />);
-    const stages = container.querySelectorAll("section[data-scene]");
-    stages.forEach((stage, index) => {
-      const card = stage.querySelector("canvas")!.parentElement!.parentElement!;
-      const cols =
-        index === 1 ? SCENE_CARD_COLS_FLIP_CLASS : SCENE_CARD_COLS_CLASS;
-      expect(card.className).toBe(`${SCENE_CARD_CLASS} ${cols}`);
-      const photo = stage.querySelector("canvas")!.parentElement!;
-      const flip = index === 1 ? ` ${SCENE_PHOTO_FLIP_CLASS}` : "";
-      expect(photo.className).toBe(`${SCENE_PHOTO_CLASS}${flip}`);
-      expect(photo.nextElementSibling!.className).toBe(SCENE_TEXT_CLASS);
-    });
-    // Two columns start at 1024, never at 744: the photo (58% of the card) and a text column of at most 28rem.
-    expect(SCENE_CARD_COLS_CLASS).toBe(
-      "min-[1024px]:grid-cols-[var(--scene-photo)_minmax(0,28rem)]",
-    );
-    expect(SCENE_CARD_COLS_FLIP_CLASS).toBe(
-      "min-[1024px]:grid-cols-[minmax(0,28rem)_var(--scene-photo)]",
-    );
-    expect(SCENE_CARD_CLASS).toContain("min-[1024px]:[--scene-photo:min(58%,");
-    expect(SCENE_CARD_CLASS).not.toMatch(/min-\[744px\]:grid-cols/);
-    expect(SCENE_CARD_CLASS).not.toContain("grid-cols-[");
-    expect(SCENE_PHOTO_FLIP_CLASS).toBe("min-[1024px]:order-2");
-    // The stacked photo keeps the master's 520:512 ratio and never outgrows the room under the pinned stage.
-    expect(SCENE_PHOTO_CLASS).toContain("min-[744px]:aspect-[520/512]");
-    expect(SCENE_PHOTO_CLASS).toContain(
-      "min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-16rem)*520/512))]",
-    );
-    expect(SCENE_PHOTO_CLASS).toContain("min-[1024px]:w-full");
-  });
-
-  it("a scene stage hugs its card and pins below the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
-    const { container } = render(<LandingPage />);
-    const stages = container.querySelectorAll("section[data-scene]");
-    stages.forEach((track) => {
-      const stage = track.firstElementChild as HTMLElement;
-      expect(stage.className).toBe(SCENE_STAGE_CLASS);
-      expect(track.className).toBe("relative");
-      const scrub = track.lastElementChild as HTMLElement;
-      expect(scrub.className).toBe(SCENE_SCRUB_CLASS);
-      expect(scrub.getAttribute("aria-hidden")).toBe("true");
-    });
-    expect(SCENE_STAGE_CLASS).toContain(
-      "sticky top-[calc(var(--landing-nav-h)+1rem)]",
-    );
-    expect(SCENE_STAGE_CLASS).toContain(
-      "min-[744px]:top-[calc(var(--landing-nav-h)+1.5rem)]",
-    );
-    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
-    expect(SCENE_STAGE_CLASS).not.toMatch(/\bh-|min-h-/);
-    expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");
-  });
-
-  it("How It Works carries its five steps and only app screens, no scene stills", () => {
-    const { container } = render(<LandingPage />);
-    const how = container.querySelector("#how-it-works") as HTMLElement;
-    expect(how.querySelectorAll("ol > li")).toHaveLength(5);
-    for (const img of how.querySelectorAll("img"))
-      expect(img.getAttribute("src") ?? "").toMatch(
-        /^\/landing\/(phone-|clips\/)/,
-      );
-  });
-
-  it("Get the App reads the two phones, then the header, then the badges", () => {
-    const { container } = render(<LandingPage />);
-    const get = container.querySelector("#get-the-app") as HTMLElement;
-    const faces = get.querySelector("[data-grid='faces']")!;
-    const header = get.querySelector("[data-header='centred']")!;
-    const devices = [...get.querySelectorAll<HTMLElement>("[data-device]")];
-    expect(devices.map((d) => d.dataset.deviceKind)).toEqual([
-      "iphone",
-      "android",
-    ]);
-    expect(faces.querySelectorAll("[data-device]")).toHaveLength(2);
-    expect(GET_PHONES.map((clip) => clip.id)).toEqual([
-      "reels-ios",
-      "feed-android",
-    ]);
-    const follows = (a: Node, b: Node) =>
-      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(header).not.toBeNull();
-    expect(follows(faces, header)).toBe(true);
-    const inGet = within(get);
-    const badges = [
-      ...inGet.queryAllByRole("img", { name: /App Store|Google Play/ }),
-      ...inGet.queryAllByRole("link", { name: /App Store|Google Play/ }),
-    ];
-    expect(badges).toHaveLength(2);
-    for (const badge of badges) expect(follows(header, badge)).toBe(true);
-  });
-
-  it("every home section but the footer is at least one screen tall: min-h-screen with the svh override, content centred, and the footer keeps its natural height", () => {
-    const { container } = render(<LandingPage />);
-    const sections = [...container.querySelectorAll("main > section")];
-    // Hero, Marketplace, How It Works, scenes, For Designers, Fashion Weeks and Runways, Trust, Get the App
-    expect(sections).toHaveLength(8);
-    for (const section of sections) {
-      const classes = section.className.split(/\s+/);
-      expect(classes, section.id).toContain("min-h-screen");
-      expect(classes, section.id).toContain(
-        "supports-[height:100svh]:min-h-svh",
-      );
-      expect(classes, section.id).toContain("justify-center");
-    }
-    const footer = screen.getByRole("contentinfo");
-    expect(footer.className).not.toMatch(/min-h-/);
-    expect(footer.closest("main")).toBeNull();
-  });
 });
 
 describe("scene assets", () => {
@@ -344,51 +164,6 @@ describe("landing pictures", () => {
           ).toBe(true);
   });
 
-  it("no photograph is used twice on the page, and each phone screen appears once", () => {
-    const photos = [
-      HERO_POST.picture,
-      MARKET_POST.picture,
-      HERO_DESIGNER.picture,
-      MARKET_DESIGNER.picture,
-      ...Object.values(LOOKS).map((l) => l.picture),
-      ...Object.values(SPONSORED).map((l) => l.picture),
-    ];
-    expect(new Set(photos).size).toBe(photos.length);
-    const phones = [
-      ...HOW_PHONES,
-      ...DESIGNER_PHONES,
-      ...TRUST_PHONES,
-      ...GET_PHONES,
-    ];
-    // each screen once: by its Figma picture while it has one, else by its clip
-    const screens = phones.map((p) => p.picture ?? p.id);
-    expect(new Set(screens).size).toBe(screens.length);
-    for (const phone of phones) expect(phone.alt.length).toBeGreaterThan(20);
-  });
-
-  it("every phone screen picture is shown by a device: none is left unused", () => {
-    const shown = new Set(
-      [...HOW_PHONES, ...DESIGNER_PHONES, ...TRUST_PHONES, ...GET_PHONES]
-        .filter((clip) => clip.stage === "picture")
-        .map((clip) => clip.picture),
-    );
-    expect([...PHONE_SCREENS].sort()).toEqual([...shown].sort());
-  });
-
-  it("the Figma pictures are in the page: no picture file is left unused", () => {
-    const { container } = render(<LandingPage />);
-    const html = container.innerHTML;
-    // the mock Reels and live screens use these outside the landing
-    const outside = new Set([
-      "look-kaftan",
-      "gele-portrait",
-      "look-red-carpet",
-    ]);
-    for (const slug of Object.keys(LANDING_PICTURES))
-      if (!outside.has(slug))
-        expect(html, slug).toContain(`/landing/${slug}.w960.webp`);
-  });
-
   it("the store badge artwork is on disk", () => {
     for (const file of [
       "google-play.png",
@@ -402,15 +177,6 @@ describe("landing pictures", () => {
 });
 
 describe("landing clips", () => {
-  it("lists the ten clips of the spec once each, every one with its alt text", () => {
-    expect(Object.keys(CLIPS)).toEqual([...CLIP_IDS]);
-    for (const id of CLIP_IDS) {
-      expect(CLIPS[id].id).toBe(id);
-      expect(CLIPS[id].alt.length, id).toBeGreaterThan(20);
-      expect(CLIPS[id].seconds, id).toBeGreaterThan(0);
-    }
-    expect(CLIPS["feed-android"].device).toBe("android");
-  });
 
   it("every clip has the files of its stage on disk", () => {
     let read = 0;

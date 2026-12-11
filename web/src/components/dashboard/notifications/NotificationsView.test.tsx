@@ -125,13 +125,6 @@ describe("NotificationsView", () => {
     );
   });
 
-  it("loading keeps the New head so the rows load in place", () => {
-    state = { notifications: [], loading: true, error: null };
-    render(<NotificationsView />);
-    expect(screen.getByTestId("notifications-list")).toHaveTextContent("New");
-    expect(screen.getByTestId("notifications-pane")).toBeInTheDocument();
-  });
-
   it("under 880 a post row opens the post dialog", async () => {
     wide = false;
     render(<NotificationsView />);

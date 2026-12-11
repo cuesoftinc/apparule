@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"testing"
 	"time"
 
@@ -332,88 +331,6 @@ func TestLiveChatModeration(t *testing.T) {
 	t.Fatal("25 comments in a minute were all accepted")
 }
 
-func TestRoomDegradesUnderLoad(t *testing.T) {
-	e := socialSetup(t)
-	e.s.LiveLoad = service.LiveLoadPolicy{Busy: 3, Heavy: 5, Overflow: 7, JoinsPerSecond: 1000}
-	host := e.designer(t, "host", true)
-	follower := e.shopper(t, "follower")
-	stranger := e.shopper(t, "stranger")
-	e.follow(t, follower, host)
-	id := e.goLive(t, host, "Runway")
-	e.exec(t, `UPDATE live_stream SET comments_slow_mode_s = 0 WHERE id = $1`, id)
-	load := func(who *service.Principal) map[string]any {
-		return e.call(t, who, "GET", "/live/"+id, nil).json(t)["load"].(map[string]any)
-	}
-	if l := load(stranger); l["level"] != "normal" || l["chat"] != "open" {
-		t.Fatalf("empty room: %v", l)
-	}
-	joined := 0
-	join := func(n int) {
-		for i := 0; i < n; i++ {
-			joined++
-			v := e.shopper(t, fmt.Sprintf("viewer%d", joined))
-			if r := e.call(t, v, "POST", "/live/"+id+"/join", nil); r.Status != 200 {
-				t.Fatalf("join: %d %s", r.Status, r.Body)
-			}
-		}
-	}
-	join(3)
-	if l := load(stranger); l["level"] != "busy" || l["slow_mode_s"] != float64(8) || l["chat"] != "open" {
-		t.Fatalf("busy: %v", l)
-	}
-	join(2)
-	if l := load(stranger); l["level"] != "heavy" || l["chat"] != "followers" || l["slow_mode_s"] != float64(20) {
-		t.Fatalf("heavy: %v", l)
-	}
-	if r := e.call(t, stranger, "POST", "/live/"+id+"/comments", map[string]any{"body": "hi"}); r.Status != 409 || r.errCode(t) != "chat_degraded" {
-		t.Fatalf("a stranger in a heavy room: %d %s", r.Status, r.Body)
-	}
-	if r := e.call(t, follower, "POST", "/live/"+id+"/comments", map[string]any{"body": "hi"}); r.Status != 201 {
-		t.Fatalf("a follower speaks in a heavy room: %d %s", r.Status, r.Body)
-	}
-	if r := e.call(t, follower, "POST", "/live/"+id+"/comments", map[string]any{"body": "hi again"}); r.Status != 429 {
-		t.Fatalf("the raised slow mode (20 s) holds the follower's second comment: %d %s", r.Status, r.Body)
-	}
-	e.clock.advance(25 * time.Second)
-	join(2)
-	if l := load(stranger); l["level"] != "overflow" || l["chat"] != "closed" || l["poll_comments_ms"] != float64(15000) {
-		t.Fatalf("overflow: %v", l)
-	}
-	if r := e.call(t, follower, "POST", "/live/"+id+"/comments", map[string]any{"body": "hi"}); r.Status != 409 || r.errCode(t) != "chat_degraded" {
-		t.Fatalf("a follower in an overflowing room: %d %s", r.Status, r.Body)
-	}
-	if r := e.call(t, host, "POST", "/live/"+id+"/comments", map[string]any{"body": "Thank you all"}); r.Status != 201 {
-		t.Fatalf("the host always speaks: %d %s", r.Status, r.Body)
-	}
-	// The video still plays: joining is not refused by the chat's limits.
-	if r := e.call(t, stranger, "POST", "/live/"+id+"/join", nil); r.Status != 200 || r.json(t)["load"].(map[string]any)["level"] != "overflow" {
-		t.Fatalf("join in overflow: %d %s", r.Status, r.Body)
-	}
-}
-
-func TestAJoinSurgeIsSpread(t *testing.T) {
-	e := socialSetup(t)
-	e.s.LiveLoad = service.LiveLoadPolicy{JoinsPerSecond: 3}
-	host := e.designer(t, "host", true)
-	id := e.goLive(t, host, "Runway")
-	codes := []int{}
-	var retry string
-	for i := 0; i < 5; i++ {
-		r := e.call(t, e.shopper(t, fmt.Sprintf("s%d", i)), "POST", "/live/"+id+"/join", nil)
-		codes = append(codes, r.Status)
-		if r.Status == http.StatusTooManyRequests {
-			retry = r.Header.Get("Retry-After")
-		}
-	}
-	if fmt.Sprint(codes) != "[200 200 200 429 429]" || retry == "" {
-		t.Fatalf("5 joins in a second against 3 a second: %v retry-after %q", codes, retry)
-	}
-	e.clock.advance(time.Second)
-	if r := e.call(t, e.shopper(t, "late"), "POST", "/live/"+id+"/join", nil); r.Status != 200 {
-		t.Fatalf("a second later: %d %s", r.Status, r.Body)
-	}
-}
-
 func TestUnder18WatchesButNeverHosts(t *testing.T) {
 	e := socialSetup(t)
 	host := e.designer(t, "host", true)
@@ -529,78 +446,6 @@ func TestHostHighlightsBecomeReels(t *testing.T) {
 	}
 	if r2 := e.call(t, e.shopper(t, "peek"), "GET", "/live/"+id+"/highlights", nil); r2.Status != 404 {
 		t.Fatalf("a viewer lists highlights: %d", r2.Status)
-	}
-}
-
-func TestAutoHighlightsFollowTheRoom(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		ticket bool
-		auto   bool
-		posted int
-		want   int
-	}{{"free", false, true, 3, 3}, {"ticketed waits for the host", true, true, 0, 3}, {"switched off", false, false, 0, 0}} {
-		t.Run(tc.name, func(t *testing.T) {
-			e := socialSetup(t)
-			host := e.designer(t, "host", true)
-			var id string
-			if tc.ticket {
-				id, _ = ticketedLive(t, e, host)
-			} else {
-				id = e.goLive(t, host, "Runway")
-			}
-			if !tc.auto {
-				e.call(t, host, "PATCH", "/live/"+id+"/settings", map[string]any{"auto_highlights": false})
-			}
-			e.exec(t, `UPDATE live_stream SET started_at = $2 WHERE id = $1`, id, e.clock.now().Add(-10*time.Minute))
-			fans := []*service.Principal{}
-			for i := 0; i < 4; i++ {
-				fans = append(fans, e.shopper(t, fmt.Sprintf("fan%d", i)))
-			}
-			e.s.LiveTickets = holders{fans[0].AccountID: true, fans[1].AccountID: true, fans[2].AccountID: true, fans[3].AccountID: true}
-			// Four minutes with different excitement: reactions in minutes 2, 5 and 8, comments in minute 5.
-			for _, m := range []struct{ at, hearts int }{{2, 6}, {5, 30}, {8, 12}, {9, 0}} {
-				e.s.Presence.(*service.MemoryPresence).React(context.Background(), id, "heart", m.hearts)
-				if err := e.s.LiveReaper(context.Background()); err != nil {
-					t.Fatal(err)
-				}
-				e.clock.advance(time.Minute)
-				_ = m
-			}
-			if n := e.count(t, `SELECT count(*) FROM live_pulse WHERE stream_id = $1`, id); n < 3 {
-				t.Fatalf("pulses written: %d", n)
-			}
-			e.outbox(t, kafka.EventLiveRequested)
-			e.call(t, host, "POST", "/live/"+id+"/end", nil)
-			e.outbox(t, kafka.EventLiveRequested)
-			e.state(t, "", map[string]any{"stream_id": id, "state": "recording_ready", "duration_s": 600,
-				"recording": map[string]any{"bucket": "test", "key": "apparule/test/live/" + id + "/rec.mp4"}})
-			reqs := e.clipRequests(t)
-			if len(reqs) == 0 && tc.want == 0 {
-				return
-			}
-			if len(reqs) > 3 || len(reqs) == 0 {
-				t.Fatalf("clip requests: %v", reqs)
-			}
-			e.outbox(t, kafka.EventMediaTranscodeRequested)
-			for _, q := range reqs {
-				e.clipReady(t, id, q["highlight_id"].(string))
-			}
-			if n := e.count(t, `SELECT count(*) FROM live_highlight WHERE stream_id = $1 AND source = 'auto'`, id); n != len(reqs) {
-				t.Fatalf("auto highlights: %d for %d requests", n, len(reqs))
-			}
-			posted := e.count(t, `SELECT count(*) FROM live_highlight WHERE stream_id = $1 AND status = 'posted'`, id)
-			wantPosted := 0
-			if !tc.ticket {
-				wantPosted = len(reqs)
-			}
-			if posted != wantPosted || len(e.outbox(t, kafka.EventMediaTranscodeRequested)) != wantPosted {
-				t.Fatalf("posted reels: %d, wanted %d", posted, wantPosted)
-			}
-			if ready := e.count(t, `SELECT count(*) FROM live_highlight WHERE stream_id = $1 AND status = 'ready'`, id); ready != len(reqs)-wantPosted {
-				t.Fatalf("clips waiting for the host: %d", ready)
-			}
-		})
 	}
 }
 

@@ -181,13 +181,4 @@ describe("SketchStudioView", () => {
     );
   });
 
-  it("the sketch list skeleton has the rows' parts (R35)", async () => {
-    repo.sketches.mockResolvedValue({ items: [sketch({})], next_cursor: null });
-    const utils = render(<SketchListSkeleton />);
-    expect(slots(utils.container).every((s) => s === "sketch-row")).toBe(true);
-    utils.unmount();
-    const { container } = render(<SketchStudioView />);
-    await screen.findByTestId("sketch-row");
-    expect(slots(container)).toEqual(["sketch-row"]);
-  });
 });

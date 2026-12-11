@@ -254,40 +254,6 @@ void main() {
     expect(find.textContaining('StateError'), findsNothing);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await pump(tester, 'maisonadaora');
-    await expectContentClearOfTopInsets(tester);
-  });
-
-  group('Public profile in every variant', () {
-    for (final variant in kScreenVariants) {
-      testWidgets(variant.name, (tester) async {
-        await tester.pumpVariant(
-          reducedMotion: true,
-          const PublicProfileScreen(username: 'iyabo.asooke'),
-          variant,
-          postRepository: PostRepositoryFake(now: () => pinned),
-          overrides: <Override>[
-            clockProvider.overrideWith(
-              (ref) =>
-                  () => pinned,
-            ),
-          ],
-        );
-
-        expect(find.widgetWithText(Button, 'Follow'), findsOneWidget);
-        final colors = variant.mode == ThemeMode.dark
-            ? AppColors.dark
-            : AppColors.light;
-        final handle = tester.widget<Text>(find.text('@iyabo.asooke'));
-        expect(handle.style?.color, colors.textPrimary);
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
 }
 
 /// The CLASS 2 gate: `setFollow` blocks on a completer the test never

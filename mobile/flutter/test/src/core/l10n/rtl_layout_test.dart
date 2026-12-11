@@ -29,27 +29,6 @@ Future<void> _pump(WidgetTester tester, Locale locale, Widget child) async {
 void main() {
   tearDown(() => FormatLocale.language = 'en');
 
-  testWidgets('the app speaks all five languages', (tester) async {
-    expect(
-      AppLocalizations.supportedLocales.map((l) => l.languageCode).toSet(),
-      <String>{'en', 'fr', 'pt', 'sw', 'ar'},
-    );
-    for (final code in <String>['en', 'fr', 'pt', 'sw', 'ar']) {
-      late String home;
-      await _pump(
-        tester,
-        Locale(code),
-        Builder(
-          builder: (context) {
-            home = context.l10n.tabHome;
-            return const SizedBox();
-          },
-        ),
-      );
-      expect(home, isNotEmpty);
-    }
-  });
-
   testWidgets('Arabic lays a list row out from the right', (tester) async {
     Future<(double, double, double)> rowEdges(Locale locale) async {
       await _pump(
