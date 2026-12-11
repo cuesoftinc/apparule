@@ -130,11 +130,13 @@ class EventPressScreen extends ConsumerWidget {
 Future<void> requestPressPass(
   BuildContext context,
   WidgetRef ref,
-  String eventId,
-) async {
+  String eventId, {
+  String? title,
+  VoidCallback? onSent,
+}) async {
   final note = await Sheet.show<String>(
     context,
-    title: context.l10n.pressRequestPass,
+    title: title ?? context.l10n.pressRequestPass,
     child: const _PassForm(),
   );
   if (note == null || !context.mounted) return;
@@ -144,6 +146,7 @@ Future<void> requestPressPass(
         .requestAccreditation(eventId, note: note);
   }, failureText: context.l10n.pressRequestFailed);
   if (ok && context.mounted) {
+    onSent?.call();
     ref.invalidate(myAccreditationsProvider);
     showAppToast(
       context,
