@@ -15,7 +15,8 @@ and `/ready`, and the work arrives over Kafka.
    `measured` with the values, `failed_qc` with `{code, pose}` and which
    poses were accepted, or `failed` when an image is gone.
 
-It keeps no state: no database, no Redis.
+It also fits 3D bodies: `apparule.body.mesh_requested` (one measurement set, sex and look) is fitted on Anny, the .glb is written under
+`compute/` and `apparule.body.mesh_result` points at it, or says why the build failed. It keeps no state: no database, no Redis.
 
 ## The method (`mediapipe_2d_v2`)
 
@@ -40,6 +41,7 @@ uncalibrated defaults until the two-view benchmark against tape measurements
 app/main.py           FastAPI + lifespan: models, consumer, producer
 app/config.py         env config, QC thresholds, calibration
 pipeline.py           capture.ready -> capture.measured
+body_build.py         body.mesh_requested -> body.mesh_result
 qc/                   image pre-checks, pose QC
 pose/                 pose landmarker + segmenter wrappers
 measurement/          landmark geometry, the two-view estimator

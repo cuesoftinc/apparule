@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/body.mesh_requested.schema.json",
+  "title": "apparule.body.mesh_requested",
+  "description": "common (outbox) -> api/segmentation, on cuelabs.requests. Fit one 3D body .glb to a measurement set, in the sex and look the customer chose. key names the build (the measurement set and look) and comes back in the result. Key: customer id.",
+  "type": "object",
+  "required": ["customer_id", "key", "height_cm", "measurements", "sex", "hair", "hair_colour", "skin_tone"],
+  "additionalProperties": false,
+  "properties": {
+    "customer_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "height_cm": { "type": "number", "minimum": 100, "maximum": 230 },
+    "measurements": {
+      "type": "object",
+      "required": ["waist"],
+      "additionalProperties": false,
+      "properties": {
+        "bust": { "type": "number", "minimum": 20, "maximum": 250 },
+        "waist": { "type": "number", "minimum": 20, "maximum": 250 },
+        "hip": { "type": "number", "minimum": 20, "maximum": 250 }
+      }
+    },
+    "sex": { "enum": ["women", "men", "neutral"] },
+    "hair": { "type": "string", "minLength": 1 },
+    "hair_colour": { "type": "string", "minLength": 1 },
+    "skin_tone": { "type": "string", "minLength": 1 }
+  }
+}

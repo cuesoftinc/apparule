@@ -71,9 +71,7 @@ type Services struct {
 	DB    *repository.DB
 	Store storage.Store
 	// HLS serves Reel playlists with signed segments; nil keeps a single signed URL of the master.
-	HLS *hls.Gateway
-	// Mesher fits the 3D body (GET /me/body); nil where segmentation is not reachable.
-	Mesher  BodyMesher
+	HLS     *hls.Gateway
 	Tickets *ticket.Signer
 	Limiter *ratelimit.Limiter
 	Config  *config.Config

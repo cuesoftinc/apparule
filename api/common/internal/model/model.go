@@ -223,7 +223,9 @@ type UploadTicket struct {
 }
 
 // BodyModel is the caller's 3D body: status is ready (model_url is a signed
-// .glb, key names the build) or no_measurements. sex is the template the body
+// .glb, key names the build), building (the glb is being fitted; ask again),
+// failed (reason says why; asking again after a short while starts a new
+// build) or no_measurements. sex is the template the body
 // is built for (women, men, or neutral when none is set) and look is the hair
 // and skin it wears.
 type BodyModel struct {
@@ -234,6 +236,7 @@ type BodyModel struct {
 	MeasuredAt *time.Time `json:"measured_at,omitempty"`
 	Sex        string     `json:"sex"`
 	Look       BodyLook   `json:"look"`
+	Reason     string     `json:"reason,omitempty"`
 }
 
 // BodyLook is what the 3D body wears: hair is a style id, hair_colour a hair

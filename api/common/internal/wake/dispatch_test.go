@@ -361,3 +361,18 @@ func TestWakeNeverReportsUnhandledRows(t *testing.T) {
 		t.Fatalf("a wake reported unhandled rows: %s", out)
 	}
 }
+
+func TestASendOnlyEventDoesNotWaitForTheTargetsAnswer(t *testing.T) {
+	commerce, segmentation := serve(t, 0, "true"), serve(t, time.Minute, "true")
+	l := &memLedger{rows: []Row{{1, evSegment, 0}}}
+	d := dispatcher(l, commerce, segmentation, time.Minute)
+	d.SendOnly = func(event string) bool { return event == evSegment }
+	old := SendOnlyWait
+	SendOnlyWait = 100 * time.Millisecond
+	defer func() { SendOnlyWait = old }()
+	started := time.Now()
+	d.Wake(context.Background(), []string{evSegment})
+	if time.Since(started) > 5*time.Second || segmentation.count() != 1 || len(l.done()) != 0 {
+		t.Fatalf("waited %v, hits %d, settled %v", time.Since(started), segmentation.count(), l.done())
+	}
+}
