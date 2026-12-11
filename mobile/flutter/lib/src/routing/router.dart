@@ -41,14 +41,19 @@ part 'router.g.dart';
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final sessionRefresh = ValueNotifier<int>(0);
+  // The age answer read for the account that is signed in now; it is false from
+  // the moment the session changes until the gate has read again.
+  var ageRead = false;
   ref
     ..onDispose(sessionRefresh.dispose)
     ..listen(authSessionProvider, (previous, next) {
+      ageRead = false;
       sessionRefresh.value++;
     })
     // The age answer is read for each account that signs in; the sign-in
     // redirect waits for it, so its landing re-evaluates the redirect.
     ..listen(ageGateProvider, (previous, next) {
+      if (next.hasValue && !next.isLoading) ageRead = true;
       sessionRefresh.value++;
     })
     // The hold follows the account's approval as it is read again, and the
@@ -151,12 +156,14 @@ GoRouter router(Ref ref) {
       // The link is reached: from here the router's own location is the link,
       // since a redirect leaves it at the sign-in and every refresh reads that.
       final link = pendingLink;
-      if (link != null && state.uri.toString() == link) {
+      if (link != null &&
+          ageRead &&
+          (state.uri.toString() == link ||
+              state.matchedLocation == homeLocation)) {
         pendingLink = null;
         scheduleMicrotask(() => goRouter.go(link));
         return null;
       }
-      if (link != null && state.matchedLocation == homeLocation) return link;
       return null;
     },
   );
