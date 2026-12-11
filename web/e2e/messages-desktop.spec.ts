@@ -3,23 +3,19 @@
 // Messages frame (components/dashboard/messages/messages-frame.ts) is the
 // edge-to-edge split variant of the page scaffold, as the Figma Web Messages
 // master and Instagram's web inbox draw it. This fails when the frame is a
-// column centred between empty bands, when the inbox is not 340 (400 from
-// 1280) beside the open pane from 880, when 744 to 879 shows two panes, when
-// the title is not left-aligned 16 px in on the scaffold's title line, when a
-// chat bar is off that line, keeps its back arrow beside the inbox, loses it
-// on a drill-in chat or is an empty strip, when an empty, error or no-access
-// state is not centred in the space its pane leaves under its bars, when two
-// states side by side are not on one line, when Group Info does not cover
-// the chat with a back arrow under 1280 and sit beside it with an X from
-// 1280, and when the New Message modal closes with the phone's arrow.
+// column centred between empty bands, when the inbox is not 400 beside the
+// open pane, when the title is not left-aligned 16 px in on the scaffold's
+// title line, when a chat bar is off that line, keeps its back arrow beside
+// the inbox or is an empty strip, when an empty, error or no-access state is
+// not centred in the space its pane leaves under its bars, when two states
+// side by side are not on one line, when Group Info does not sit beside the
+// chat with an X, and when the New Message modal closes with a back arrow.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const RAIL = 72;
-const SPLIT = 880;
-const WIDE = 1280;
-const listWidth = (w: number) => (w >= WIDE ? 400 : 340);
-/** The scaffold's title centre line: 16 + 28 at md, 24 + 28 from lg. */
-const titleCentre = (w: number) => (w >= 1024 ? 52 : 44);
+const LIST_WIDTH = 400;
+/** The scaffold's title centre line: 24 + 28. */
+const TITLE_CENTRE = 52;
 
 const width = 1440;
 
@@ -196,59 +192,49 @@ const STATE_SCENES: Scene[] = [
 
 const near = (a: number, b: number, tol = 1) => Math.abs(a - b) <= tol;
 
-function faults(width: number, scene: Scene, r: Reading): string[] {
+function faults(scene: Scene, r: Reading): string[] {
   const out: string[] = [];
   if (!near(r.frame.left, r.main.left) || !near(r.frame.right, r.main.right))
     out.push(
       `the frame is ${Math.round(r.frame.width)} wide inside a ${Math.round(r.main.width)} main: a column with bands`,
     );
   if (!near(r.main.left, RAIL)) out.push(`main starts at ${r.main.left}`);
-  const split = width >= SPLIT;
-  const drillIn = isChat(scene) && !split;
   if (!r.title) {
-    if (!drillIn) out.push("no Messages title");
+    out.push("no Messages title");
   } else {
     const edge = scene === "bare" || !r.list ? r.frame.left : r.list.left;
     if (!near(r.title.left, edge + 16))
       out.push(`the title starts ${r.title.left - edge} px in, not 16`);
     const cy = r.title.top + r.title.height / 2;
-    if (!near(cy, titleCentre(width), 1.5))
+    if (!near(cy, TITLE_CENTRE, 1.5))
       out.push(
-        `the title centre is at ${cy}, the scaffold's at ${titleCentre(width)}`,
+        `the title centre is at ${cy}, the scaffold's at ${TITLE_CENTRE}`,
       );
   }
   if (r.emptyBars > 0) out.push(`${r.emptyBars} empty bar(s) over the chat`);
   if (scene !== "bare") {
     if (isChat(scene)) {
       if (!r.detail) out.push("no chat pane");
-      if (split && !r.list) out.push("the inbox is not beside the chat");
-      if (!split && r.list) out.push("two panes under 880");
+      if (!r.list) out.push("the inbox is not beside the chat");
       // a failed chat beside the inbox has nothing for a bar to hold
-      const wantsBar = !(scene === "chat-error" && split);
+      const wantsBar = scene !== "chat-error";
       if (r.chatBar) {
         if (!wantsBar) out.push("a bar over the failed chat beside the inbox");
         const barTop = r.bars[0]?.top ?? null;
-        if (split && barTop !== null && !near(r.chatBar.top, barTop))
+        if (barTop !== null && !near(r.chatBar.top, barTop))
           out.push(
             `the chat bar starts at ${r.chatBar.top}, the inbox bar at ${barTop}`,
           );
         if (!near(r.chatBar.height, 56))
           out.push(`chat bar ${r.chatBar.height} tall`);
       } else if (wantsBar) out.push("no chat bar");
-      if (split && r.backVisible) out.push("a back arrow beside the inbox");
-      if (!split && !r.backVisible)
-        out.push("no back arrow on the drill-in chat");
+      if (r.backVisible) out.push("a back arrow beside the inbox");
     } else {
       if (!r.list) out.push("no inbox");
-      if (split && !r.detail) out.push("no pane beside the inbox");
-      if (!split && r.detail) out.push("two panes under 880");
+      if (!r.detail) out.push("no pane beside the inbox");
     }
-    if (split && r.list && !near(r.list.width, listWidth(width)))
-      out.push(
-        `inbox ${r.list.width} wide, the frame gives ${listWidth(width)}`,
-      );
-    if (!split && r.list && !near(r.list.width, r.frame.width))
-      out.push(`the single inbox is ${r.list.width} of ${r.frame.width}`);
+    if (r.list && !near(r.list.width, LIST_WIDTH))
+      out.push(`inbox ${r.list.width} wide, the frame gives ${LIST_WIDTH}`);
   }
   if (scene === "chat-empty") {
     if (!r.intro) out.push("no Say hello intro");
@@ -438,7 +424,7 @@ test(`${width}: the Messages frame is designed for the width`, async ({
   const found: string[] = [];
   for (const scene of SCENES) {
     await open(page, scene);
-    for (const f of faults(width, scene, await read(page)))
+    for (const f of faults(scene, await read(page)))
       found.push(`${scene}: ${f}`);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
@@ -453,9 +439,6 @@ interface InfoReading {
   panel: Box | null;
   panelBar: Box | null;
   chatBar: Box | null;
-  inboxBar: Box | null;
-  detail: Box | null;
-  frame: Box;
   backVisible: boolean;
   closeVisible: boolean;
 }
@@ -475,42 +458,24 @@ const readInfo = (page: Page) =>
       panel: box(q('aside[aria-label="Group"]')),
       panelBar: box(q('section[aria-label="Group info"] > header')),
       chatBar: box(q('section[aria-label="Conversation"] > header')),
-      inboxBar: box(q("[data-messages-bar]")),
-      detail: box(q("[data-messages-detail]")),
-      frame: box(q("[data-messages-frame]"))!,
       backVisible: !!box(q('button[aria-label="Back to chat"]')),
       closeVisible: !!box(q('button[aria-label="Close Group Info"]')),
     };
   });
 
-function infoFaults(width: number, r: InfoReading): string[] {
+function infoFaults(r: InfoReading): string[] {
   const out: string[] = [];
   if (!r.panel || !r.panelBar) return ["no Group Info panel"];
   if (!near(r.panelBar.height, 56))
     out.push(`panel bar ${r.panelBar.height} tall`);
-  if (width >= WIDE) {
-    if (!r.chat) out.push("the chat is hidden beside Group Info from 1280");
-    if (!near(r.panel.width, 360))
-      out.push(`the panel is ${r.panel.width} wide`);
-    if (r.chatBar && !near(r.panelBar.top, r.chatBar.top))
-      out.push(
-        `the panel bar is ${r.panelBar.top - r.chatBar.top} off the chat bar`,
-      );
-    if (!r.closeVisible) out.push("no X beside the chat");
-    if (r.backVisible) out.push("a back arrow beside the chat");
-  } else {
-    if (r.chat) out.push(`the chat shows beside Group Info at ${width}`);
-    const pane = width >= SPLIT ? r.detail : r.frame;
-    if (pane && !near(r.panel.width, pane.width))
-      out.push(`the panel is ${r.panel.width} of the ${pane.width} it covers`);
-    if (width >= SPLIT && r.inboxBar && !near(r.panelBar.top, r.inboxBar.top))
-      out.push(
-        `the panel bar is ${r.panelBar.top - r.inboxBar.top} off the inbox bar`,
-      );
-    if (!r.backVisible) out.push("no back arrow to the chat it covers");
-    if (r.closeVisible)
-      out.push(`an X at ${width}, where the panel covers the chat`);
-  }
+  if (!r.chat) out.push("the chat is hidden beside Group Info");
+  if (!near(r.panel.width, 360)) out.push(`the panel is ${r.panel.width} wide`);
+  if (r.chatBar && !near(r.panelBar.top, r.chatBar.top))
+    out.push(
+      `the panel bar is ${r.panelBar.top - r.chatBar.top} off the chat bar`,
+    );
+  if (!r.closeVisible) out.push("no X beside the chat");
+  if (r.backVisible) out.push("a back arrow beside the chat");
   return out;
 }
 
@@ -524,7 +489,7 @@ async function openInfo(page: Page) {
 test(`${width}: Group Info sits beside the chat`, async ({ browser }) => {
   const { context, page } = await widthPage(browser, width);
   await openInfo(page);
-  const found = infoFaults(width, await readInfo(page));
+  const found = infoFaults(await readInfo(page));
   const close = page.getByRole("button", {
     name: "Close Group Info",
   });
@@ -561,7 +526,7 @@ function dialogFaults(
     return out;
   }
   if (!r.close) out.push("no X on the modal");
-  if (r.back) out.push("the phone's back arrow on the modal");
+  if (r.back) out.push("a back arrow on the modal");
   return out;
 }
 
@@ -585,7 +550,7 @@ test(`${width}: New Message closes as a modal`, async ({ browser }) => {
 
 // -- the checks fail what they guard -----------------------------------------
 
-test("the check fails the inbox lifted into a centred phone column", async ({
+test("the check fails the inbox lifted into a centred column", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -598,7 +563,7 @@ test("the check fails the inbox lifted into a centred phone column", async ({
       "[data-messages-frame]{max-width:680px!important;margin:0 auto!important}[data-messages-bar] h1{text-align:center}[data-messages-state]{padding-bottom:96px!important}",
   });
   await page.waitForTimeout(200);
-  const found = faults(1440, "bare", await read(page)).join("\n");
+  const found = faults("bare", await read(page)).join("\n");
   expect(found).toContain("a column with bands");
   expect(found).toContain("off the centre of its area");
 });
@@ -611,7 +576,7 @@ test("the check fails an empty bar over a failed chat", async ({ browser }) => {
       'section[aria-label="Conversation"] > header{display:flex!important}section[aria-label="Conversation"] > header button{display:none!important}',
   });
   await page.waitForTimeout(200);
-  const wide = faults(1280, "chat-error", await read(page)).join("\n");
+  const wide = faults("chat-error", await read(page)).join("\n");
   expect(wide).toContain("empty bar");
   expect(wide).toContain("a bar over the failed chat");
   await context.close();
@@ -626,7 +591,7 @@ test("the check fails two states side by side on different lines", async ({
     content: '[data-testid="no-chat-selected"]{padding-top:0!important}',
   });
   await page.waitForTimeout(200);
-  expect(faults(1280, "requests-empty", await read(page)).join("\n")).toContain(
+  expect(faults("requests-empty", await read(page)).join("\n")).toContain(
     "do not share one line",
   );
   await context.close();
@@ -643,7 +608,7 @@ test("the check fails side-by-side states whose rows differ though their centres
       "[data-messages-block]{min-height:0!important;justify-content:center!important}",
   });
   await page.waitForTimeout(200);
-  expect(faults(1280, "requests-empty", await read(page)).join("\n")).toContain(
+  expect(faults("requests-empty", await read(page)).join("\n")).toContain(
     "icons at",
   );
   await context.close();
@@ -658,13 +623,13 @@ test("the check fails a prompt that moves with the inbox", async ({
     content: '[data-testid="no-chat-selected"]{padding-top:0!important}',
   });
   await page.waitForTimeout(200);
-  expect(faults(1280, "inbox", await read(page)).join("\n")).toContain(
+  expect(faults("inbox", await read(page)).join("\n")).toContain(
     "the prompt's area starts",
   );
   await context.close();
 });
 
-test("the check fails the phone's back arrow on the New Message modal", async ({
+test("the check fails a back arrow on the New Message modal", async ({
   browser,
 }) => {
   const { context, page } = await widthPage(browser, 1280);
@@ -678,6 +643,6 @@ test("the check fails the phone's back arrow on the New Message modal", async ({
   await page.waitForTimeout(200);
   const modal = dialogFaults("first", await readDialog(page)).join("\n");
   expect(modal).toContain("no X on the modal");
-  expect(modal).toContain("the phone's back arrow on the modal");
+  expect(modal).toContain("a back arrow on the modal");
   await context.close();
 });

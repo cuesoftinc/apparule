@@ -4,18 +4,14 @@
 // - the hero is not the whole first screen (C106, D100): it starts at y=0
 //   under the floating nav, is the screen's height or its content's when
 //   taller, and centres its content in the room under the nav;
-// - the art (tile, Feed Post, Designer Card) is not on its band's columns:
-//   from 1180 cols 7 to 12 ending on the container's right edge (1320 at
-//   1440, ±1); from 744 the full width under the copy; under 744 the width of
-//   the phone column the copy and actions share (the content, at most 480 and
-//   at most a film as tall as the screen under the nav, never under 240),
-//   centred, 32 under the actions, ending on See How It Works's right edge;
+// - the art (tile, Feed Post, Designer Card) is not on its columns: 7 to 12
+//   ending on the container's right edge (1320 at 1440, ±1);
 // - the hero does not hold the Runway Tile, the Feed Post and the Designer
 //   Card, or one of them overflows the art or the viewport;
-// - from 1180 the copy's centre is more than 8 px off the art's;
-// - the badges are not 143.6 and 161 by 48, on one line 12 (phones) or 16
-//   apart where 316.6 fits; See How It Works is not 52 tall (48 on phones,
-//   the phone column's width); or the copy's gaps are off the rhythm.
+// - the copy's centre is more than 8 px off the art's;
+// - the badges are not 143.6 and 161 by 48, on one line 16 apart where 316.6
+//   fits; See How It Works is not 52 tall; or the copy's gaps are off the
+//   rhythm.
 // It also plays the film to its end (muted, inline, no loop, the last frame
 // held, Replay offered) and checks Reduce Motion keeps the poster and Play.
 // The largest paint (§1.10, the film's poster under C94) is G5's rule, in
@@ -86,34 +82,21 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   const content = Math.min(1200, vw - 2 * args.margin);
   const left = (vw - content) / 2;
   const right = left + content;
-  if (vw >= 744 && Math.abs(fb.right - right) > 1)
+  if (Math.abs(fb.right - right) > 1)
     out.push(`the art ends at ${f(fb.right)}, not the container's ${right}`);
-  if (vw === 1440 && Math.abs(fb.right - 1320) > 1)
+  if (Math.abs(fb.right - 1320) > 1)
     out.push(`at 1440 the art ends at ${f(fb.right)}, not 1320`);
   const col = (content - (args.cols - 1) * args.gutter) / args.cols;
   const span = (from: number, to: number) => ({
     start: left + (from - 1) * (col + args.gutter),
     end: left + to * col + (to - 1) * args.gutter,
   });
-  const filmCols =
-    vw >= 1180 ? span(7, 12) : vw >= 744 ? span(1, 8) : span(1, 4);
-  // phones: one centred column for the copy, the actions and the cards
-  const column = Math.min(content, 480, Math.max(240, ((vh - nav) * 9) / 16));
-  const columnStart = left + (content - column) / 2;
-  const phoneCol = { start: columnStart, end: columnStart + column };
-  const copyCols = vw >= 1180 ? span(1, 6) : vw >= 744 ? span(1, 8) : phoneCol;
-  if (vw >= 744 && Math.abs(fb.left - filmCols.start) > 1)
+  const filmCols = span(7, 12);
+  const copyCols = span(1, 6);
+  if (Math.abs(fb.left - filmCols.start) > 1)
     out.push(
       `the art starts at ${f(fb.left)}, not its columns at ${f(filmCols.start)}`,
     );
-  if (vw < 744) {
-    if (Math.abs(fb.width - column) > 1)
-      out.push(`the art is ${f(fb.width)} wide, not the ${f(column)} column`);
-    if (Math.abs(fb.left - columnStart) > 1)
-      out.push(
-        `the art starts at ${f(fb.left)}, not the column's ${f(columnStart)}`,
-      );
-  }
   for (const part of film.querySelectorAll("article, [data-hero-film]")) {
     const pb = part.getBoundingClientRect();
     if (pb.left < fb.left - 1 || pb.right > fb.right + 1 || pb.right > vw + 1)
@@ -132,13 +115,11 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
 
   // C106 (D100): the hero starts at y=0 under the floating nav, is at least
   // one screen tall, grows with taller content and centres its content in
-  // the room under the nav (from 1180 the nav alone, from 744 the nav + 48
-  // and 48, phones the nav + 32 and 40)
+  // the room under the nav (the nav alone)
   const grid = q("#top [data-grid='hero']");
   if (!grid) return { counts, out: ["the hero's grid is missing"] };
   const gb = grid.getBoundingClientRect();
-  const [padTop, padBottom] =
-    vw >= 1180 ? [nav, 0] : vw >= 744 ? [nav + 48, 48] : [nav + 32, 40];
+  const [padTop, padBottom] = [nav, 0];
   counts.screen += 1;
   if (Math.abs(sec.top) > 1)
     out.push(`the hero starts at ${f(sec.top)}, not at the page top`);
@@ -153,12 +134,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
     out.push(
       `the content starts at ${f(gb.top)}, not centred under the nav at ${f(centred)}`,
     );
-  if (vw < 744) {
-    const ab = actions.getBoundingClientRect();
-    if (Math.abs(fb.top - ab.bottom - 32) > 1)
-      out.push(`the art is ${f(fb.top - ab.bottom)} under the actions, not 32`);
-  }
-  if (vw >= 744 && sec.height <= vh + 1) {
+  if (sec.height <= vh + 1) {
     // a hero that fits the screen shows all of it on the first screen
     const cta = actions.querySelector("a[data-variant='secondary']");
     const low = [
@@ -170,14 +146,12 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
       if (bottom > vh + 1)
         out.push(`${what} ends at ${f(bottom)}, below the ${vh} screen`);
   }
-  if (vw >= 1180) {
-    // the copy's own lines, eyebrow to actions, not its grid cell
-    const top = copy.firstElementChild!.getBoundingClientRect().top;
-    const bottom = actions.getBoundingClientRect().bottom;
-    const off = (top + bottom) / 2 - (fb.top + fb.height / 2);
-    if (Math.abs(off) > 8)
-      out.push(`the copy's centre is ${f(off)} off the art's`);
-  }
+  // the copy's own lines, eyebrow to actions, not its grid cell
+  const top = copy.firstElementChild!.getBoundingClientRect().top;
+  const bottom = actions.getBoundingClientRect().bottom;
+  const off = (top + bottom) / 2 - (fb.top + fb.height / 2);
+  if (Math.abs(off) > 8)
+    out.push(`the copy's centre is ${f(off)} off the art's`);
 
   // D13: the Runway Tile, the Feed Post and the Designer Card together
   const cards = section.querySelectorAll("article").length;
@@ -199,7 +173,7 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   });
   if (badges.length === 2 && cb.width >= 316.6) {
     const gap = badges[1].left - badges[0].right;
-    const want = vw >= 744 ? 16 : 12;
+    const want = 16;
     if (
       Math.abs(badges[0].top - badges[1].top) > 0.5 ||
       Math.abs(gap - want) > 0.5
@@ -214,33 +188,15 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   if (!button) out.push("See How It Works is missing");
   else if (badges.length === 2) {
     const bb = button.getBoundingClientRect();
-    const tall = vw >= 744 ? 52 : 48;
-    if (Math.abs(bb.height - tall) > 0.5)
-      out.push(`See How It Works is ${f(bb.height)} tall, not ${tall}`);
-    if (vw >= 1180) {
-      const mid = (r: DOMRect) => r.top + r.height / 2;
-      if (Math.abs(bb.left - badges[1].right - 16) > 0.5)
-        out.push(
-          `See How It Works is ${f(bb.left - badges[1].right)} after the badges, not 16`,
-        );
-      if (Math.abs(mid(bb) - mid(badges[0])) > 0.5)
-        out.push(`the badges are not centred on See How It Works`);
-    } else {
-      const want = vw >= 744 ? 16 : 12;
-      const under = Math.max(badges[0].bottom, badges[1].bottom);
-      if (Math.abs(bb.top - under - want) > 0.5)
-        out.push(
-          `See How It Works is ${f(bb.top - under)} under the badges, not ${want}`,
-        );
-      if (vw < 744 && Math.abs(bb.width - column) > 0.5)
-        out.push(
-          `See How It Works is ${f(bb.width)} wide, not the ${f(column)} column`,
-        );
-      if (vw < 744 && Math.abs(bb.right - fb.right) > 0.5)
-        out.push(
-          `See How It Works ends at ${f(bb.right)}, the film at ${f(fb.right)}`,
-        );
-    }
+    if (Math.abs(bb.height - 52) > 0.5)
+      out.push(`See How It Works is ${f(bb.height)} tall, not 52`);
+    const mid = (r: DOMRect) => r.top + r.height / 2;
+    if (Math.abs(bb.left - badges[1].right - 16) > 0.5)
+      out.push(
+        `See How It Works is ${f(bb.left - badges[1].right)} after the badges, not 16`,
+      );
+    if (Math.abs(mid(bb) - mid(badges[0])) > 0.5)
+      out.push(`the badges are not centred on See How It Works`);
   }
 
   // the copy's rhythm: eyebrow, h1, lead and actions
@@ -249,13 +205,9 @@ function measure(args: { cols: number; gutter: number; margin: number }) {
   const hb = h1.getBoundingClientRect();
   const ab = actions.getBoundingClientRect();
   const gaps: [string, number, number][] = [
-    ["eyebrow to headline", hb.top - eyebrow.bottom, vw >= 744 ? 16 : 12],
-    [
-      "headline to lead",
-      lead.top - hb.bottom,
-      vw >= 1180 ? 24 : vw >= 744 ? 20 : 16,
-    ],
-    ["lead to actions", ab.top - lead.bottom, vw >= 744 ? 32 : 24],
+    ["eyebrow to headline", hb.top - eyebrow.bottom, 16],
+    ["headline to lead", lead.top - hb.bottom, 24],
+    ["lead to actions", ab.top - lead.bottom, 32],
   ];
   for (const [what, got, want] of gaps) {
     counts.gaps += 1;
@@ -276,7 +228,7 @@ test(`P2 ${EDITION} ${VIEWS[width].name} ${theme}: the headline beside the Runwa
   });
   await noWebGL(page);
   await openLanding(page);
-  const result = await page.evaluate(measure, band(width));
+  const result = await page.evaluate(measure, band());
   console.info(
     `P2 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
   );

@@ -51,10 +51,7 @@ const parts = (page: Page) =>
     return { parts: boxes, column };
   });
 
-function sideBySideFaults(
-  width: number,
-  read: { parts: Box[]; column: number },
-): string[] {
+function sideBySideFaults(read: { parts: Box[]; column: number }): string[] {
   const out: string[] = [];
   if (read.parts.length !== 2)
     return [`the form has ${read.parts.length} parts, expected 2`];
@@ -63,9 +60,8 @@ function sideBySideFaults(
     out.push("the fields do not sit beside the picture");
   if (Math.abs(fields.top - picture.top) > 1)
     out.push(`the fields start ${fields.top - picture.top} px off the top`);
-  const readable = width >= 1280 ? 520 : 440;
-  if (Math.abs(fields.width - readable) > 1)
-    out.push(`the fields are ${fields.width} wide, expected ${readable}`);
+  if (Math.abs(fields.width - 520) > 1)
+    out.push(`the fields are ${fields.width} wide, expected 520`);
   if (Math.abs(fields.right - (picture.left + read.column)) > 1)
     out.push("the fields do not end at the content edge");
   return out;
@@ -83,7 +79,7 @@ for (const { route, title } of PAGES) {
     ).toBeVisible();
     await expect(page.locator("[data-page-body] form")).toBeVisible();
     await page.waitForTimeout(300);
-    expect(sideBySideFaults(width, await parts(page))).toEqual([]);
+    expect(sideBySideFaults(await parts(page))).toEqual([]);
   });
 }
 
@@ -98,14 +94,14 @@ test("the check fails a form squeezed into one column at 1440", async ({
     content: "[data-page-body] form{display:block!important}",
   });
   await page.waitForTimeout(200);
-  const found = sideBySideFaults(1440, await parts(page)).join("\n");
+  const found = sideBySideFaults(await parts(page)).join("\n");
   expect(found).toContain("do not sit beside the picture");
 });
 
 // Post an Outfit with photos added (7 Dec 2026 review: the photos column was
-// 632 x 752 at 1440 with 134 x 179 thumbnails in its top-left corner): from
-// 744 the cover fills the drop target's room and the grid of photos spans
-// the column, 4 across, 5 from 1280. Real photos, so the tiles can be seen.
+// 632 x 752 at 1440 with 134 x 179 thumbnails in its top-left corner): the
+// cover fills the drop target's room and the grid of photos spans the
+// column, 5 across. Real photos, so the tiles can be seen.
 const PHOTOS = [
   "public/landing/look-kaftan.w960.webp",
   "public/landing/look-ankara-suit.w960.webp",
@@ -180,7 +176,7 @@ const readPhotos = (page: Page) =>
     };
   });
 
-function photoFaults(width: number, r: PhotoReading): string[] {
+function photoFaults(r: PhotoReading): string[] {
   const out: string[] = [];
   if (!r.stage) out.push("no cover at the drop target's size");
   else if (Math.abs(r.stage.width - r.column.width) > 1)
@@ -197,7 +193,7 @@ function photoFaults(width: number, r: PhotoReading): string[] {
         `the Cover pill sits off the photo (pill ${Math.round(r.pill.left)},${Math.round(r.pill.bottom)}; photo ${Math.round(r.photo.left)},${Math.round(r.photo.bottom)})`,
       );
   } else if (r.stage) out.push("the cover stage has no Cover pill on a photo");
-  const across = width >= 1280 ? 5 : 4;
+  const across = 5;
   if (r.firstRow.length !== across)
     out.push(`${r.firstRow.length} photos across, expected ${across}`);
   const last = r.firstRow[r.firstRow.length - 1];
@@ -229,7 +225,7 @@ test(`${width} Post an Outfit with photos: the cover and the grid fill the pictu
   await signIn(page);
   await page.goto("/dashboard/create");
   await addPhotos(page);
-  expect(photoFaults(width, await readPhotos(page))).toEqual([]);
+  expect(photoFaults(await readPhotos(page))).toEqual([]);
 });
 
 test("the photo check fails the phone strip in a wide column", async ({
@@ -245,7 +241,7 @@ test("the photo check fails the phone strip in a wide column", async ({
       '[data-testid="composer-stage"]{display:none!important}[data-testid="composer-tiles"]{grid-template-columns:repeat(auto-fill,134px)!important}',
   });
   await page.waitForTimeout(200);
-  const found = photoFaults(1440, await readPhotos(page)).join("\n");
+  const found = photoFaults(await readPhotos(page)).join("\n");
   expect(found).toContain("no cover");
   expect(found).toContain("short of the column");
   expect(found).toContain("of the column empty");

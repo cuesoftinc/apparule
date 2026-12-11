@@ -1,7 +1,7 @@
 // Loading mirrors the loaded page, and the Settings panes are one system
 // [8 Dec 2026]: "loading states still don't match the loaded layout", "two
 // different action placements in one Settings pane system", "the pane has
-// two left edges". This spec fails, from 1024, when the Moderation queue or
+// two left edges". This spec fails when the Moderation queue or
 // the open report, or Under Review, loads into a layout unlike the loaded
 // page (missing tabs, rows on another pitch or edge, one column for two);
 // when a Settings form pane rests its action away from its content; or when

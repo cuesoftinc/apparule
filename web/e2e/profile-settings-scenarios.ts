@@ -1,5 +1,5 @@
 // Every page and state the profile, settings, moderation and under-review
-// lane owns, as one list the phone-parity lock and the picture walks share.
+// lane owns, as one list the text-clip lock and the picture walks share.
 // Each scenario signs in as a seeded persona, forces its state with route
 // interception (hang for loading, 500 for error, empty items for empty) and
 // waits for something every version of the page draws.
@@ -189,7 +189,7 @@ export const SCENARIOS: Scenario[] = [
     loading: true,
     path: "/dashboard/settings",
     setup: (p) => p.route(CONSENT, hang),
-    // from 880 the list's skeleton is hidden and the pane's shows
+    // the list's skeleton is hidden and the pane's shows
     ready: (p) =>
       expect(
         p.getByLabel("Loading").locator("visible=true").first(),

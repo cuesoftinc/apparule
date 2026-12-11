@@ -1,15 +1,10 @@
-// P3 Marketplace (spec C85): at 1440, Light, in the edition the server was built for. The section's header is
-// pattern A (centred); the Feed Post and the four tiles share one card frame;
-// four tiles of one size sit in a 2 x 2 grid, beside the post from 744 (G3
-// holds their tops, bottoms and picture slots; from 744 to 833 the tiles keep
-// 4:5 pictures and the post's picture fills to them) and, under 744, 24 under
-// it with 4:5 pictures in one centred column at most 480 wide; and every price
-// and count reads the same at first paint and 2 s after it has come into view
-// (no counter). A sweep from 320 to 1920 holds the same geometry between the
-// design widths: four equal tiles with portrait pictures, no frame holding
-// space below its content, no text cut short, the post at most 480 wide while
-// stacked, and beside it the post's picture a portrait too (0.70 to 0.86). It
-// prints what it read and fails when it reads nothing.
+// P3 Marketplace (spec C85): at 1440, Light, in the edition the server was
+// built for. The section's header is pattern A (centred); the Feed Post and
+// the four tiles share one card frame; four tiles of one size sit in a 2 x 2
+// grid beside the post (G3 holds their tops, bottoms and picture slots); and
+// every price and count reads the same at first paint and 2 s after it has
+// come into view (no counter). It prints what it read and fails when it reads
+// nothing.
 import { expect, test } from "@playwright/test";
 import { EDITION, VIEWS, newView, openLanding } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";

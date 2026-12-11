@@ -1,15 +1,14 @@
 // How It Works (spec C85 P4), in the edition the server was built for: five
 // step blocks and five screens, one per step (STEPS.length = the number of
 // clips = 5; no step ever shows another step's screen); no step text ever
-// dimmed; from 744 one sticky iPhone at its band size that, with each step
+// dimmed; one sticky iPhone at its band size that, with each step
 // active in turn (its centre on the centre of the viewport below the nav),
 // sits fully inside the viewport below the nav, shows that step's own screen
 // alone and loaded, plays only that screen, offers its control when the
 // screen is a recording, and turns only that step's rule to the accent; a
 // step change fades the incoming screen in over the outgoing one, which stays
-// opaque, so the screen never washes to the black behind it; under 744 five
-// devices, one per step, all equal and centred; and every step's eyebrow and
-// title start on the column edge. It prints what it read and fails when it
+// opaque, so the screen never washes to the black behind it; and every step's
+// eyebrow and title start on the column edge. It prints what it read and fails when it
 // reads nothing.
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -268,7 +267,7 @@ test(`P4 ${EDITION} ${VIEWS[width].name}: one sticky device shows the active ste
   const out: string[] = [];
   const steps = await page.locator("#how-it-works [data-step]").count();
   expect(steps, "step blocks").toBe(5);
-  const min = deviceMin("single", width, view.height);
+  const min = deviceMin("single", view.height);
   let read = 0;
   let played = 0;
   let bezels = 0;
@@ -355,7 +354,7 @@ test(`P4 ${EDITION} ${VIEWS[width].name}: one sticky device shows the active ste
       );
   }
   // the first steps of a clip that are reached play it (motion on, no Save-Data)
-  const edges = await page.evaluate(readEdges, band(width).margin);
+  const edges = await page.evaluate(readEdges, band().margin);
   out.push(...edges.out);
   console.info(
     `P4 ${EDITION} ${view.name}: read ${steps} steps, ${read} active positions, ${played} with the shown screen playing, ${fades} step changes over ${frames} frames, ${bezels} bezels on top, ${edges.read} text edges; ${out.length} findings`,
@@ -371,8 +370,8 @@ test(`P4 ${EDITION} ${VIEWS[width].name}: one sticky device shows the active ste
   await context.close();
 });
 
-// Entering the section (P4 check, "from 744 up, the device sits fully inside
-// the viewport below the nav whenever a step is active"): walking down from a
+// Entering the section (P4 check, "the device sits fully inside the viewport
+// below the nav whenever a step is active"): walking down from a
 // screen above How It Works to step 1, at every stop where a step is active
 // (its rule accent, a screen playing), the whole sticky device, control row
 // included, is inside the viewport under the nav. Once inside, step 1 plays.

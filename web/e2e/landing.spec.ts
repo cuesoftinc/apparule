@@ -306,8 +306,8 @@ test.describe("Landing — states", () => {
       // the card where it starts: its place in the stage, from the track's top
       return track.top + (box.top - stage.top) - sub.bottom;
     });
-    // the header-to-content gap of the band: 64 from 1180, 48 from 744, 40 below
-    const want = view.width >= 1180 ? 64 : view.width >= 744 ? 48 : 40;
+    // the header-to-content gap of the band: 64
+    const want = 64;
     expect(Math.abs(gap - want)).toBeLessThanOrEqual(1);
     for (const id of ["garment", "body"]) {
       await page.evaluate((scene) => {

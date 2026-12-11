@@ -334,7 +334,7 @@ function measure(args: {
     }
     let min = size === "pair" ? args.minPair : args.minSingle;
     const box = el.closest<HTMLElement>("[data-device-row]");
-    if (size === "pair" && vw >= 1180 && box) {
+    if (size === "pair" && box) {
       const n = box.querySelectorAll("[data-device]").length;
       const gap =
         parseFloat(
@@ -347,15 +347,14 @@ function measure(args: {
     if (w < min - 0.5)
       out.push(`${name(el)} is ${w.toFixed(1)} wide, under ${min.toFixed(1)}`);
   }
-  // a row of devices scrolls only below 1180 (the snap rows of §1.6)
-  if (vw >= 1180)
-    for (const el of document.querySelectorAll<HTMLElement>(
-      '.landing [data-row="devices"]',
-    ))
-      if (shown(el) && el.scrollWidth > el.clientWidth + 1)
-        out.push(
-          `${name(el)}: its devices are ${el.scrollWidth} wide in a ${el.clientWidth} row, so it scrolls at desktop`,
-        );
+  // a row of devices never scrolls at desktop
+  for (const el of document.querySelectorAll<HTMLElement>(
+    '.landing [data-row="devices"]',
+  ))
+    if (shown(el) && el.scrollWidth > el.clientWidth + 1)
+      out.push(
+        `${name(el)}: its devices are ${el.scrollWidth} wide in a ${el.clientWidth} row, so it scrolls at desktop`,
+      );
 
   // children of the grid utility on column lines
   for (const grid of document.querySelectorAll<HTMLElement>(
@@ -474,11 +473,11 @@ test(`G3 ${EDITION} ${VIEWS[width].name} ${theme}: columns, rows, devices and gr
   });
   await noWebGL(page);
   await openLanding(page);
-  const b = band(width);
+  const b = band();
   const result = await page.evaluate(measure, {
     ...b,
-    minSingle: deviceMin("single", width, view.height),
-    minPair: deviceMin("pair", width, view.height),
+    minSingle: deviceMin("single", view.height),
+    minPair: deviceMin("pair", view.height),
   });
   const { empty, stale } = floors("g3", result.counts);
   console.info(
@@ -490,89 +489,45 @@ test(`G3 ${EDITION} ${VIEWS[width].name} ${theme}: columns, rows, devices and gr
   await context.close();
 });
 
-// P10, the footer (spec C85 P10), Light and Dark: the brand block and every
-// link column start and end where the spec places them for the band and
-// edition (from 744 to 833, one row across the content: three equal thirds,
-// or in open source four columns that each hold their longest link); link
+// P10, the footer (spec C85 P10), Light: the brand block and every link
+// column start and end where the spec places them for the edition; link
 // rows are 44 tall, their text (and each heading's) on the column edge, the
 // hover fill 8 px past both column edges; every link and heading is one line,
 // the two Cuesoft Inc. links of the legal line included; the type roles
 // (label headings, 14/20 links, body tagline at most 320 wide, caption legal
-// line); the rhythm (64 on top, 48 below, 32 from the brand to stacked
-// columns, 40 to the hairline, 24 to the legal line); the legal line is
+// line); the rhythm (64 on top, 48 below, 40 to the hairline, 24 to the legal line); the legal line is
 // ruling C39 word for word; and nothing in the footer animates, moves or
 // transitions anything but colour.
 const C39 =
   "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.";
 
-type FooterLayout =
-  | { kind: "lines"; brand: number[]; columns: number[][]; stacked: boolean }
-  | { kind: "even"; brand: number[]; count: number; stacked: true };
-
 /**
- * Where each footer block sits, per band and edition, so every link takes one
- * line ("Age and parent consent" is about 158 px): commercial is three equal
- * thirds across the whole tablet band; open source is two columns of four
- * (cols 1 to 4 and 5 to 8) until 834, where a two-column span holds it, then
- * cols 1 to 2, 3 to 4, 5 to 6 and 7 to 8; phones take two columns from 375
- * and one under it.
+ * Where each footer block sits, per edition, so every link takes one line
+ * ("Age and parent consent" is about 158 px): the brand on cols 1 to 4 and
+ * the link columns two cols each, from col 7 (commercial) or col 5 (open
+ * source).
  */
-function footerLayout(width: number): FooterLayout {
+function footerLayout() {
   const os = EDITION === "open-source";
-  if (width >= 1180)
-    return {
-      kind: "lines",
-      brand: [1, 4],
-      columns: (os ? [5, 7, 9, 11] : [7, 9, 11]).map((s) => [s, 2]),
-      stacked: false,
-    };
-  if (width >= 744 && !os)
-    return { kind: "even", brand: [1, 8], count: 3, stacked: true };
-  if (width >= 834)
-    return {
-      kind: "lines",
-      brand: [1, 8],
-      columns: [1, 3, 5, 7].map((s) => [s, 2]),
-      stacked: true,
-    };
-  if (width >= 744)
-    return {
-      kind: "lines",
-      brand: [1, 8],
-      columns: [1, 5, 1, 5].map((s) => [s, 4]),
-      stacked: true,
-    };
-  if (width >= 375)
-    return {
-      kind: "lines",
-      brand: [1, 4],
-      columns: (os ? [1, 3, 1, 3] : [1, 3, 1]).map((s) => [s, 2]),
-      stacked: true,
-    };
   return {
-    kind: "lines",
     brand: [1, 4],
-    columns: (os ? [1, 1, 1, 1] : [1, 1, 1]).map((s) => [s, 4]),
-    stacked: true,
+    columns: (os ? [5, 7, 9, 11] : [7, 9, 11]).map((s) => [s, 2]),
   };
 }
 
-/** The type roles of §1.3 the footer uses, [size, line height, weight], per band. */
-function footerType(width: number) {
-  const phone = width < 744;
-  return {
-    heading: [12, 16, 600], // label
-    link: [14, 20, 400], // footer link
-    tagline: phone ? [16, 24, 400] : [17, 26, 400], // body
-    legal: phone ? [13, 18, 400] : [14, 20, 400], // caption
-  };
-}
+/** The type roles of §1.3 the footer uses, [size, line height, weight]. */
+const FOOTER_TYPE = {
+  heading: [12, 16, 600], // label
+  link: [14, 20, 400], // footer link
+  tagline: [17, 26, 400], // body
+  legal: [14, 20, 400], // caption
+};
 
 function measureFooter(args: {
   cols: number;
   gutter: number;
-  layout: FooterLayout;
-  type: ReturnType<typeof footerType>;
+  layout: ReturnType<typeof footerLayout>;
+  type: typeof FOOTER_TYPE;
   c39: string;
 }) {
   const out: string[] = [];
@@ -639,66 +594,26 @@ function measureFooter(args: {
   // the blocks where the spec places them
   const brand = grid.querySelector("[data-footer-brand]");
   const columns = [...footer.querySelectorAll("[data-footer-column]")];
-  const want =
-    args.layout.kind === "lines"
-      ? args.layout.columns.length
-      : args.layout.count;
+  const want = args.layout.columns.length;
   if (!brand) out.push("no brand block");
   if (columns.length !== want)
     out.push(`${columns.length} link columns, not ${want}`);
   const b = brand ? span(brand, "brand block", args.layout.brand) : null;
   const boxes = columns.map((c) => c.getBoundingClientRect());
-  if (args.layout.kind === "lines") {
-    const spans = args.layout.columns;
-    columns.forEach((c, i) =>
-      span(
-        c,
-        `column ${c.getAttribute("data-footer-column")}`,
-        spans[i] ?? [0, 0],
-      ),
-    );
-  } else if (boxes.length) {
-    // one row across the content, the gutter between the columns
-    counts.blocks += boxes.length;
-    const tops = boxes.map((r) => r.top);
-    if (Math.max(...tops) - Math.min(...tops) > 0.5)
-      out.push(
-        `columns are not on one row (tops ${tops.map((t) => t.toFixed(1)).join(", ")})`,
-      );
-    if (Math.abs(boxes[0].left - g.left) > 1)
-      out.push(
-        `first column starts at ${boxes[0].left.toFixed(1)}, not on the content edge ${g.left.toFixed(1)}`,
-      );
-    const last = boxes[boxes.length - 1];
-    if (Math.abs(last.right - g.right) > 1)
-      out.push(
-        `last column ends at ${last.right.toFixed(1)}, not on the content edge ${g.right.toFixed(1)}`,
-      );
-    boxes.slice(1).forEach((r, i) => {
-      const gap = r.left - boxes[i].right;
-      if (Math.abs(gap - args.gutter) > 1)
-        out.push(
-          `gap before column ${i + 2} is ${gap.toFixed(1)}, not the ${args.gutter} gutter`,
-        );
-    });
-    if (args.layout.kind === "even") {
-      const ws = boxes.map((r) => r.width);
-      if (Math.max(...ws) - Math.min(...ws) > 0.5)
-        out.push(
-          `the three columns are not equal thirds (${ws.map((w) => w.toFixed(1)).join(", ")})`,
-        );
-    }
-  }
-  // the brand beside the columns at desktop, 32 above them where they stack
+  const spans = args.layout.columns;
+  columns.forEach((c, i) =>
+    span(
+      c,
+      `column ${c.getAttribute("data-footer-column")}`,
+      spans[i] ?? [0, 0],
+    ),
+  );
+  // the brand beside the columns
   if (b && boxes.length) {
     const first = Math.min(...boxes.map((r) => r.top));
-    if (!args.layout.stacked && Math.abs(first - b.top) > 1)
+    if (Math.abs(first - b.top) > 1)
       out.push(
         `columns start at ${first.toFixed(1)}, not on the brand's top ${b.top.toFixed(1)}`,
-      );
-    if (args.layout.stacked && Math.abs(first - b.bottom - 32) > 1)
-      out.push(
-        `columns start ${(first - b.bottom).toFixed(1)} below the brand, not 32`,
       );
   }
 
@@ -827,9 +742,9 @@ test(`P10 ${EDITION} ${VIEWS[width].name} ${theme}: the footer on its columns, r
   await page.locator("footer").scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
   const result = await page.evaluate(measureFooter, {
-    ...band(width),
-    layout: footerLayout(width),
-    type: footerType(width),
+    ...band(),
+    layout: footerLayout(),
+    type: FOOTER_TYPE,
     c39: C39,
   });
   console.info(

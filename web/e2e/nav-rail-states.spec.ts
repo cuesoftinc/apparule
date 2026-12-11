@@ -1,5 +1,5 @@
-// NavRail state sweep [Specified 2026-12-06, edge moved to 744 on
-// 2026-12-07, C84]: the dashboard chrome is ONE rail from 744 up — a 72px
+// NavRail state sweep [Specified 2026-12-06, C84]: the dashboard chrome is
+// ONE rail — a 72px
 // icon rail at rest that opens to 244px (icons and labels) only while the
 // pointer is on it or keyboard focus is inside it, as an overlay: the content
 // never moves. Duties:

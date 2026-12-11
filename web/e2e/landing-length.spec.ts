@@ -163,8 +163,7 @@ test(`G5 ${EDITION} ${VIEWS[width].name}: tracks at their spec length, the page 
       out.push(`track "${track.id}" has no spec length`);
       continue;
     }
-    const value = spec(width, found.events);
-    if (value === null) continue;
+    const value = spec(found.events);
     const stage =
       track.id.startsWith("scene-") || track.id.startsWith("event-")
         ? track.stage
@@ -176,12 +175,7 @@ test(`G5 ${EDITION} ${VIEWS[width].name}: tracks at their spec length, the page 
       );
   }
   for (const id of Object.keys(TRACKS)) {
-    const due = TRACKS[id](width, found.events) !== null;
-    if (
-      due &&
-      !found.tracks.some((t) => t.id === id) &&
-      !pending(`g5.track.${id}`)
-    )
+    if (!found.tracks.some((t) => t.id === id) && !pending(`g5.track.${id}`))
       out.push(`track ${id} is missing`);
   }
 

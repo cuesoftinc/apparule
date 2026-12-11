@@ -1,25 +1,20 @@
-// Trust (spec C85 P8): at 1440, Light, in
-// the edition the server was built for. The checks list has no border, fill
-// or radius; its rows are equal in height (±0.5), at least 72 tall at
-// desktop and 64 below, with a hairline between rows and none above the
-// first or below the last; each title is in the item role (22, 20 or 18),
-// keeps one line wherever it fits its span (always at 1440, 1180, 834 and
-// 393), and where it wraps it is set balanced, its last line holds two
-// words or more, its shortest line is at least two thirds of its widest, and
-// every row has the same number of lines; the section title and lead never
-// end on one stray word; from 1180 every tag's text ends on the copy
-// column's right edge (±1), and below 1180 it sits under its title on the
-// title's text edge; the copy runs on cols 1 to 6 (desktop) or 1 to 4; there
-// is exactly one device, at least its single band size, and it is the vault
-// (clip 8): its screen is the vault's own picture, still or recording, and
-// its accessible name is the vault's alt text, which names the screen its
-// picture shows; the device, with the control row it always holds, fits the
-// viewport under the nav; it is centred in cols 8 to 11 (desktop), 5 to
-// 8 (tablet) or the content (phone); from 744 up the copy's centre is within
-// 8 px of the device's centre; on phones the list is 32 below the header and
-// the device 40 below the list; and the section's text and check icons meet
-// 4.5 to 1 (3 to 1 for the icons) on the ground. It prints what each rule
-// read and fails when a rule reads nothing.
+// Trust (spec C85 P8): at 1440, Light, in the edition the server was built
+// for. The checks list has no border, fill or radius; its rows are equal in
+// height (±0.5), at least 72 tall, with a hairline between rows and none
+// above the first or below the last; each title is in the item role (22),
+// keeps one line, and where it wraps it is set balanced, its last line holds
+// two words or more, its shortest line is at least two thirds of its widest,
+// and every row has the same number of lines; the section title and lead
+// never end on one stray word; every tag's text ends on the copy column's
+// right edge (±1); the copy runs on cols 1 to 6; there is exactly one
+// device, at least its single band size, and it is the vault (clip 8): its
+// screen is the vault's own picture, still or recording, and its accessible
+// name is the vault's alt text, which names the screen its picture shows;
+// the device, with the control row it always holds, fits the viewport under
+// the nav; it is centred in cols 8 to 11; the copy's centre is within 8 px of
+// the device's centre; and the section's text and check icons meet 4.5 to 1
+// (3 to 1 for the icons) on the ground. It prints what each rule read and
+// fails when a rule reads nothing.
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
@@ -36,7 +31,6 @@ const width = 1440;
 const theme = "light";
 
 interface Args {
-  width: number;
   cols: number;
   gutter: number;
   minSingle: number;
@@ -72,8 +66,6 @@ function measure(args: Args) {
   const list = section.querySelector<HTMLElement>("[data-trust-checks]");
   if (!grid || !copy || !header || !list)
     return { counts, out: ["the trust grid, copy, header or list is missing"] };
-  const desktop = args.width >= 1180;
-  const phone = args.width < 744;
 
   // the band's column lines on the trust grid
   const g = grid.getBoundingClientRect();
@@ -81,8 +73,8 @@ function measure(args: Args) {
   const start = (n: number) => g.left + (n - 1) * (col + args.gutter);
   const end = (n: number) => start(n) + col;
 
-  // the copy column: cols 1 to 6 at desktop, 1 to 4 below
-  const copyEnd = desktop ? 6 : 4;
+  // the copy column: cols 1 to 6
+  const copyEnd = 6;
   const c = copy.getBoundingClientRect();
   counts.columns += 1;
   if (Math.abs(c.left - start(1)) > 1 || Math.abs(c.right - end(copyEnd)) > 1)
@@ -102,12 +94,12 @@ function measure(args: Args) {
   if (parseFloat(ls.borderTopLeftRadius)) out.push("the list has a radius");
   if (ls.boxShadow !== "none") out.push("the list has a shadow");
 
-  // rows: one height, at least 72 or 64, hairlines only between rows
+  // rows: one height, at least 72, hairlines only between rows
   const rows = [
     ...list.querySelectorAll<HTMLElement>(":scope > [data-trust-check]"),
   ];
   const heights = rows.map((r) => r.getBoundingClientRect().height);
-  const minRow = desktop ? 72 : 64;
+  const minRow = 72;
   rows.forEach((row, i) => {
     counts.rows += 1;
     const rs = getComputedStyle(row);
@@ -137,7 +129,7 @@ function measure(args: Args) {
     if (title) {
       counts.titles += 1;
       const size = parseFloat(getComputedStyle(title).fontSize);
-      const want = desktop ? 22 : phone ? 18 : 20;
+      const want = 22;
       if (Math.abs(size - want) > 0.1)
         out.push(`row ${i + 1}: the title is ${size} px, not ${want}`);
       if (
@@ -146,8 +138,8 @@ function measure(args: Args) {
       )
         out.push(`row ${i + 1}: the title is not 16 past the icon`);
     } else out.push(`row ${i + 1} has no title`);
-    // the tag: from 1180 its text ends on the copy column's right edge, on
-    // the title's line; below 1180 it sits under the title on its text edge
+    // the tag: its text ends on the copy column's right edge, on the title's
+    // line
     const tag = row.querySelector<HTMLElement>("[data-trust-tag]");
     if (tag && title) {
       counts.tags += 1;
@@ -157,21 +149,12 @@ function measure(args: Args) {
       const tr = document.createRange();
       tr.selectNodeContents(title);
       const ti = tr.getBoundingClientRect();
-      if (desktop) {
-        if (Math.abs(t.right - end(copyEnd)) > 1)
-          out.push(
-            `row ${i + 1}: the tag ends at ${t.right.toFixed(1)}, not on the column edge ${end(copyEnd).toFixed(1)}`,
-          );
-        if (Math.abs(t.top + t.height / 2 - (ti.top + ti.height / 2)) > 2)
-          out.push(`row ${i + 1}: the tag is off the title's line`);
-      } else {
-        if (Math.abs(t.left - ti.left) > 1)
-          out.push(
-            `row ${i + 1}: the tag starts at ${t.left.toFixed(1)}, not on the title's edge ${ti.left.toFixed(1)}`,
-          );
-        if (t.top < ti.bottom - 0.5)
-          out.push(`row ${i + 1}: the tag is not under its title`);
-      }
+      if (Math.abs(t.right - end(copyEnd)) > 1)
+        out.push(
+          `row ${i + 1}: the tag ends at ${t.right.toFixed(1)}, not on the column edge ${end(copyEnd).toFixed(1)}`,
+        );
+      if (Math.abs(t.top + t.height / 2 - (ti.top + ti.height / 2)) > 2)
+        out.push(`row ${i + 1}: the tag is off the title's line`);
     } else out.push(`row ${i + 1} has no tag`);
   });
   if (heights.length && Math.max(...heights) - Math.min(...heights) > 0.5)
@@ -212,8 +195,7 @@ function measure(args: Args) {
       out.push(`"${text.slice(0, 40)}" ends on one stray word`);
   }
 
-  // check titles: one line wherever the title fits its span (always at the
-  // design widths but 744); where it wraps, balanced with no stray word, and
+  // check titles: one line; where one wraps, balanced with no stray word, and
   // every row on the same number of lines
   const lineCounts: number[] = [];
   for (const [i, title] of [
@@ -230,8 +212,7 @@ function measure(args: Args) {
     const natural = probe.getBoundingClientRect().width;
     probe.remove();
     const span = title.getBoundingClientRect().width;
-    const mustFit = args.width !== 744;
-    if (lines.length > 1 && (mustFit || natural <= span + 0.5))
+    if (lines.length > 1)
       out.push(
         `row ${i + 1}: "${text}" wraps to ${lines.length} lines (${natural.toFixed(1)} wide in ${span.toFixed(1)})`,
       );
@@ -328,47 +309,31 @@ function measure(args: Args) {
       out.push(
         `the device and its control row are ${d.height.toFixed(1)} tall; ${room.toFixed(1)} fits under the ${nav} px nav`,
       );
-    const [a, b] = desktop ? [8, 11] : phone ? [1, 4] : [5, 8];
+    const [a, b] = [8, 11];
     const mid = (start(a) + end(b)) / 2;
     if (Math.abs(d.left + d.width / 2 - mid) > 1)
       out.push(
         `the device's centre is at ${(d.left + d.width / 2).toFixed(1)}, not cols ${a} to ${b} (${mid.toFixed(1)})`,
       );
-    if (!phone) {
-      // the visible frame, not its control row, sits centred on the copy
-      counts.centres += 1;
-      const f = device
-        .querySelector<HTMLElement>("[data-device-frame]")!
-        .getBoundingClientRect();
-      const dc = f.top + f.height / 2;
-      const cc = c.top + c.height / 2;
-      if (Math.abs(dc - cc) > 8)
-        out.push(
-          `the copy's centre is ${Math.abs(dc - cc).toFixed(1)} px from the device frame's centre`,
-        );
-    } else {
-      counts.stack += 1;
-      const h = header.getBoundingClientRect();
-      const l = list.getBoundingClientRect();
-      if (Math.abs(l.top - h.bottom - 32) > 1)
-        out.push(
-          `the list is ${(l.top - h.bottom).toFixed(1)} below the header, not 32`,
-        );
-      if (Math.abs(d.top - l.bottom - 40) > 1)
-        out.push(
-          `the device is ${(d.top - l.bottom).toFixed(1)} below the list, not 40`,
-        );
-    }
-  }
-  if (!phone) {
-    const h = header.getBoundingClientRect();
-    const l = list.getBoundingClientRect();
-    counts.stack += 1;
-    if (Math.abs(l.top - h.bottom - 40) > 1)
+    // the visible frame, not its control row, sits centred on the copy
+    counts.centres += 1;
+    const f = device
+      .querySelector<HTMLElement>("[data-device-frame]")!
+      .getBoundingClientRect();
+    const dc = f.top + f.height / 2;
+    const cc = c.top + c.height / 2;
+    if (Math.abs(dc - cc) > 8)
       out.push(
-        `the list is ${(l.top - h.bottom).toFixed(1)} below the header, not 40`,
+        `the copy's centre is ${Math.abs(dc - cc).toFixed(1)} px from the device frame's centre`,
       );
   }
+  const h = header.getBoundingClientRect();
+  const l = list.getBoundingClientRect();
+  counts.stack += 1;
+  if (Math.abs(l.top - h.bottom - 40) > 1)
+    out.push(
+      `the list is ${(l.top - h.bottom).toFixed(1)} below the header, not 40`,
+    );
 
   // contrast of the section's text and check icons on the ground
   const rgb = (v: string) => {
@@ -427,12 +392,11 @@ test(`P8 ${EDITION} ${VIEWS[width].name} ${theme}: Trust copy, checks and the va
   await openLanding(page);
   await page.locator("#trust").scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  const b = band(width);
+  const b = band();
   const result = await page.evaluate(measure, {
-    width,
     cols: b.cols,
     gutter: b.gutter,
-    minSingle: deviceMin("single", width, view.height),
+    minSingle: deviceMin("single", view.height),
     vault: {
       stage: CLIPS.vault.stage,
       picture: CLIPS.vault.picture,
@@ -440,8 +404,7 @@ test(`P8 ${EDITION} ${VIEWS[width].name} ${theme}: Trust copy, checks and the va
     },
   });
   const empty = Object.entries(result.counts)
-    // the centring rule is from 744 up; phones stack instead
-    .filter(([rule, n]) => n === 0 && !(rule === "centres" && width < 744))
+    .filter(([, n]) => n === 0)
     .map(([rule]) => `p8.${rule} read 0 items`);
   console.info(
     `P8 ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(result.counts)}; ${result.out.length} findings`,
