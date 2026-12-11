@@ -182,6 +182,20 @@ void main() {
     expect(results.designers.single.viewerFollows, isTrue);
   });
 
+  test('explore sends the category the server filters by, and no other '
+      'category value without one', () async {
+    arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
+
+    await repository.explore(category: 'men');
+    expect(adapter.requests.last.options.queryParameters['category'], 'men');
+
+    await repository.explore();
+    expect(
+      adapter.requests.last.options.queryParameters.containsKey('category'),
+      isFalse,
+    );
+  });
+
   test('an empty query skips the designer search', () async {
     arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
 

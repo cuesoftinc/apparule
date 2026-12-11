@@ -5,6 +5,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart' show ReelGridTile;
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -93,6 +94,7 @@ class _StateExplore extends PostRepositoryFake {
   Future<ExploreResults> explore({
     String query = '',
     String? tag,
+    String? category,
     bool nearMe = false,
   }) => switch (mode) {
     _Feed.loading => Completer<ExploreResults>().future,
@@ -100,7 +102,12 @@ class _StateExplore extends PostRepositoryFake {
     _Feed.empty => Future<ExploreResults>.value(
       const ExploreResults(posts: <Post>[]),
     ),
-    _Feed.loaded => super.explore(query: query, tag: tag, nearMe: nearMe),
+    _Feed.loaded => super.explore(
+      query: query,
+      tag: tag,
+      category: category,
+      nearMe: nearMe,
+    ),
   };
 }
 
@@ -188,6 +195,7 @@ final List<_Page> _pages = <_Page>[
     stream: true,
   ),
   const _Page('discover', '/discover'),
+  _Page('discover men', '/discover', before: _tap(find.text('Men'))),
   _Page(
     'explore results',
     '/discover',
@@ -756,6 +764,43 @@ void main() {
           expect(tester.takeException(), isNull);
         });
       }
+
+      testWidgets('Discover with Men on lists men looks, no women looks', (
+        tester,
+      ) async {
+        final men = <String>{
+          for (final post in (await PostRepositoryFake().explore(
+            category: 'men',
+          )).posts)
+            post.media.first.altText,
+        };
+        final all = <String>{
+          for (final post in (await PostRepositoryFake().explore()).posts)
+            post.media.first.altText,
+        };
+        final women = all.difference(men);
+        expect(men, isNotEmpty);
+        expect(women, isNotEmpty);
+
+        await _open(
+          tester,
+          _pages.firstWhere((p) => p.name == 'discover men'),
+          size.size,
+        );
+        final shown = <String>{
+          for (final tile in tester.widgetList<ReelGridTile>(
+            find.byType(ReelGridTile),
+          ))
+            tile.semanticLabel,
+        };
+        expect(shown, isNotEmpty, reason: 'no look is listed');
+        expect(
+          shown.difference(men),
+          isEmpty,
+          reason: 'a look that is not for men is listed',
+        );
+        expect(shown.intersection(women), isEmpty);
+      });
 
       if (size.size.width > size.size.height) {
         testWidgets('try on in landscape: the header across the page and the '

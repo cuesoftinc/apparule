@@ -65,6 +65,7 @@ class PostRepositoryApi implements PostRepository {
   Future<ExploreResults> explore({
     String query = '',
     String? tag,
+    String? category,
     bool nearMe = false,
   }) async {
     final needle = query.trim();
@@ -73,6 +74,7 @@ class PostRepositoryApi implements PostRepository {
       query: <String, Object?>{
         if (needle.isNotEmpty) 'q': needle,
         'tags': ?tag,
+        'category': ?category,
         if (nearMe) 'near_me': '1',
       },
     );

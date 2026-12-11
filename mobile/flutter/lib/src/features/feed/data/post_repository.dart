@@ -22,7 +22,15 @@ abstract class PostRepository {
   /// results when [query] is non-empty, an optional [tag] chip filter,
   /// and the near-me proximity RE-RANKING — city > state > country
   /// tiers, never a hard gate (pages.md B2 [Revised 2026-07-19]).
-  Future<ExploreResults> explore({String query, String? tag, bool nearMe});
+  /// [category] is the server's (`women`, `men`, `ankara`, `aso_oke` or
+  /// `lagos`; null for All): the server filters, so a page is full of the
+  /// category (R120).
+  Future<ExploreResults> explore({
+    String query,
+    String? tag,
+    String? category,
+    bool nearMe,
+  });
 
   /// The designers Home's side column suggests (`GET
   /// /designers/suggested`, web FeedSidebar): designers the viewer does

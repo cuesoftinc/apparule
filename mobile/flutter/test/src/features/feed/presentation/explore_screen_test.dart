@@ -31,11 +31,39 @@ class _WaitAfterFailPosts extends PostRepositoryFake {
   Future<ExploreResults> explore({
     String query = '',
     String? tag,
+    String? category,
     bool nearMe = false,
   }) async {
     if (_calls++ == 0) throw StateError('Explore unavailable');
     await release.future;
-    return super.explore(query: query, tag: tag, nearMe: nearMe);
+    return super.explore(
+      query: query,
+      tag: tag,
+      category: category,
+      nearMe: nearMe,
+    );
+  }
+}
+
+/// Records what each explore read asked for.
+class _RecordingPosts extends PostRepositoryFake {
+  final List<({String query, String? category})> reads =
+      <({String query, String? category})>[];
+
+  @override
+  Future<ExploreResults> explore({
+    String query = '',
+    String? tag,
+    String? category,
+    bool nearMe = false,
+  }) {
+    reads.add((query: query, category: category));
+    return super.explore(
+      query: query,
+      tag: tag,
+      category: category,
+      nearMe: nearMe,
+    );
   }
 }
 
@@ -45,6 +73,7 @@ void main() {
   Future<void> bootToExplore(
     WidgetTester tester, {
     String region = 'NG',
+    PostRepositoryFake? posts,
   }) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -55,6 +84,7 @@ void main() {
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
+      postRepository: posts,
       overrides: [deviceRegionProvider.overrideWithValue(region)],
     );
     routerOf(tester).go(const ExploreRoute().location);
@@ -84,6 +114,42 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a category chip asks the server for it, a search asks for '
+      'none (R120)', (tester) async {
+    final posts = _RecordingPosts();
+    await bootToExplore(tester, posts: posts);
+    expect(posts.reads.last.category, isNull);
+
+    await tester.tap(find.text('Men'));
+    await tester.pumpAndSettle();
+    expect(posts.reads.last.category, 'men');
+
+    await tester.dragUntilVisible(
+      find.text('Aso Oke'),
+      find.byType(ListView).first,
+      const Offset(-120, 0),
+    );
+    await tester.tap(find.text('Aso Oke'));
+    await tester.pumpAndSettle();
+    expect(posts.reads.last.category, 'aso_oke');
+
+    await tester.dragUntilVisible(
+      find.text('All'),
+      find.byType(ListView).first,
+      const Offset(120, 0),
+    );
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(posts.reads.last.category, isNull);
+
+    await tester.tap(find.text('Women'));
+    await tester.pumpAndSettle();
+    expect(posts.reads.last.category, 'women');
+
+    await search(tester, 'ankara');
+    expect(posts.reads.last, (query: 'ankara', category: null));
+  });
 
   testWidgets('browse renders the seeded 3-col grid with the filter '
       'chips', (tester) async {

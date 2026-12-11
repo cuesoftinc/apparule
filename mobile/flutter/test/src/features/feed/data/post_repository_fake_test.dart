@@ -208,6 +208,60 @@ void main() {
       expect(ids, isNot(contains('post-ytc-varsity')));
     });
 
+    test('a category answers the server rules: Men keeps men posts and '
+        'unisex, never women posts', () async {
+      final repository = fake();
+      Future<List<String>> ids(String category) async => <String>[
+        for (final post in (await repository.explore(category: category)).posts)
+          post.id,
+      ];
+
+      final men = await ids('men');
+      expect(
+        men,
+        containsAll(<String>[
+          'post-iyabo-agbada-royal',
+          'post-iyabo-wedding-agbada',
+          'post-kemi-groomsmen',
+          'post-marchetti-navy-suit',
+          // unisex matches both
+          'post-ytc-varsity',
+        ]),
+      );
+      expect(
+        men,
+        isNot(
+          anyOf(
+            contains('post-adaora-ivory-mermaid'),
+            contains('post-ifeoma-red-gown'),
+            contains('post-kemi-bridal-gown'),
+          ),
+        ),
+      );
+
+      final women = await ids('women');
+      expect(
+        women,
+        containsAll(<String>[
+          'post-adaora-ivory-mermaid',
+          'post-ifeoma-silk-slip',
+          'post-ytc-varsity',
+        ]),
+      );
+      expect(women, isNot(contains('post-iyabo-agbada-royal')));
+
+      expect(await ids('ankara'), <String>[
+        'post-ytc-co-ord',
+        'post-ytc-ankara-bomber',
+      ]);
+      expect(
+        await ids('aso_oke'),
+        <String>['post-iyabo-asooke-jacket'],
+      );
+      expect(await ids('lagos'), contains('post-adaora-ivory-mermaid'));
+      expect(await ids('lagos'), isNot(contains('post-aisha-linen-kaftan')));
+    });
+
     test('follow state rides the designer rows', () async {
       final repository = fake();
       var results = await repository.explore(query: 'adaora');

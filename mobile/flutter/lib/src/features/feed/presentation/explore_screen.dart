@@ -166,7 +166,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   Future<void> _openFilters() async {
     final posts = ref
-        .read(exploreViewModelProvider(query: _query, nearMe: _filters.fitsYou))
+        .read(
+          exploreViewModelProvider(
+            query: _query,
+            category: _filters.categoryFor(searching: _query.isNotEmpty),
+            nearMe: _filters.fitsYou,
+          ),
+        )
         .value
         ?.posts;
     final cities = <String>{
@@ -213,7 +219,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final searching = _query.isNotEmpty;
     final rail = ref.watch(runwayRailProvider);
     final explore = ref.watch(
-      exploreViewModelProvider(query: _query, nearMe: _filters.fitsYou),
+      exploreViewModelProvider(
+        query: _query,
+        category: _filters.categoryFor(searching: searching),
+        nearMe: _filters.fitsYou,
+      ),
     );
     final showRecent =
         _searchFocus.hasFocus && _recent.isNotEmpty && _search.text.isEmpty;
@@ -500,7 +510,6 @@ class _Results extends ConsumerWidget {
     final searching = query.isNotEmpty;
     final posts = filters.apply(
       explore.posts,
-      searching: searching,
       rates: ref.watch(fxRatesProvider).value,
     );
 

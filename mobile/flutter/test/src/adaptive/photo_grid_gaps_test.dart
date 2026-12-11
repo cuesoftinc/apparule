@@ -353,10 +353,16 @@ class _NeverLoadingPosts extends PostRepositoryFake {
   Future<ExploreResults> explore({
     String query = '',
     String? tag,
+    String? category,
     bool nearMe = false,
   }) async {
     await _never.future;
-    return super.explore(query: query, tag: tag, nearMe: nearMe);
+    return super.explore(
+      query: query,
+      tag: tag,
+      category: category,
+      nearMe: nearMe,
+    );
   }
 }
 
