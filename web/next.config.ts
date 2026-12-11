@@ -81,10 +81,10 @@ const contentSecurityPolicy = (development: boolean): string => {
   ].join("; ");
 };
 
-// Payment stays with the page and Paystack's checkout frame; capture and location are never used on the web.
+// Payment stays with the page and Paystack's checkout frame; the camera and microphone belong to the page alone (stories, Reels and going live ask the browser), and location is never used on the web.
 const permissionsPolicy = [
-  "camera=()",
-  "microphone=()",
+  "camera=(self)",
+  "microphone=(self)",
   "geolocation=()",
   'payment=(self "https://checkout.paystack.com")',
   "usb=()",

@@ -34,7 +34,7 @@ import type {
   CapturedMedia,
   useCamera,
 } from "@/controllers/use-creator-camera";
-import { readClip } from "@/lib/clip";
+import { pickerAccept, readPicked } from "@/lib/picked-media";
 import type { CreatorKind } from "@/lib/creator-limits";
 import { LIMITS } from "@/lib/creator-limits";
 import { useT } from "@/i18n/I18nProvider";
@@ -44,8 +44,6 @@ type Camera = ReturnType<typeof useCamera>;
 
 const HOLD_MS = 250;
 const SELF_TIMER_SECONDS = 3;
-const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
-const GALLERY_ACCEPT = `${IMAGE_ACCEPT},video/mp4,video/quicktime,video/webm`;
 
 export function formatClock(ms: number): string {
   const total = Math.floor(ms / 1000);
@@ -256,33 +254,9 @@ export function CameraScreen({
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
-    if (!videoAvailable && !file.type.startsWith("image/")) {
-      onGalleryError("photo");
-      return;
-    }
-    if (file.type.startsWith("image/")) {
-      const url = URL.createObjectURL(file);
-      onCaptured({
-        file,
-        previewUrl: url,
-        kind: "photo",
-        durationMs: 0,
-        posterUrl: url,
-      });
-      return;
-    }
-    try {
-      const clip = await readClip(file);
-      onCaptured({
-        file,
-        previewUrl: clip.url,
-        kind: "video",
-        durationMs: clip.durationMs,
-        posterUrl: clip.posterUrl,
-      });
-    } catch {
-      onGalleryError("video");
-    }
+    const picked = await readPicked(file, videoAvailable);
+    if ("media" in picked) onCaptured(picked.media);
+    else onGalleryError(picked.failed);
   };
 
   const hint =
@@ -517,7 +491,7 @@ export function CameraScreen({
             </div>
             <FileInput
               ref={fileInput}
-              accept={videoAvailable ? GALLERY_ACCEPT : IMAGE_ACCEPT}
+              accept={pickerAccept(videoAvailable)}
               hidden
               data-testid="creator-gallery-input"
               onChange={(event) => {

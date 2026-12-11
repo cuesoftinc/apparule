@@ -5098,5 +5098,16 @@
   "webCopyStopSharingBody": "Les liens déjà envoyés à {name} n’affichent plus ses mesures. Vous pouvez envoyer une nouvelle copie à tout moment.",
   "webCopyStopSharingFailed": "Impossible d’arrêter le partage — réessayez.",
   "webCopySharingStopped": "Partage arrêté",
-  "webCopyManualSharedOnly": "Vos mesures ne sont partagées qu’avec ce styliste, pour cette commande."
+  "webCopyManualSharedOnly": "Vos mesures ne sont partagées qu’avec ce styliste, pour cette commande.",
+  "webCameraTurnOnTitle": "Activez votre caméra",
+  "webCameraTurnOnBody": "Autorisez l’accès à la caméra et au micro pour prendre une photo ou filmer un clip, ou importez-en un depuis votre appareil.",
+  "webCameraTurnOnAction": "Activer la caméra",
+  "webCameraUploadAction": "Importer depuis votre appareil",
+  "webCameraBlockedTitle": "L’accès à la caméra est bloqué",
+  "webCameraBlockedBody": "Cliquez sur l’icône de cadenas dans la barre d’adresse, autorisez la caméra et le micro pour ce site, puis réessayez.",
+  "webCameraInsecureTitle": "La caméra nécessite une page sécurisée",
+  "webCameraInsecureBody": "Ouvrez cette page en https pour utiliser la caméra, ou importez une photo ou un clip depuis votre appareil.",
+  "webCameraNoticeBlocked": "L’accès à la caméra est bloqué. Cliquez sur l’icône de cadenas dans la barre d’adresse pour l’autoriser.",
+  "webCameraNoticeBusy": "Impossible d’ouvrir la caméra. Fermez les autres applications qui l’utilisent.",
+  "webCameraNoticeInsecure": "La caméra nécessite une page sécurisée. Ouvrez cette page en https."
 }

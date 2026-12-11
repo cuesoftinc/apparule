@@ -4,6 +4,7 @@
 // title, one line and one button (camera trouble, no access, a refusal).
 import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
+import type { ReactNode } from "react";
 import {
   Camera,
   CircleAlert,
@@ -32,11 +33,13 @@ export function CreatorState({
   icon,
   actionTestId,
   className,
+  children,
 }: {
   kind: CreatorStateKind;
   title: string;
   body: string;
-  actionLabel: string;
+  /** None where the state has no action of its own (the children carry them). */
+  actionLabel?: string;
   onAction?: () => void;
   actionHref?: string;
   /** The violet button: for a retry; a plain choice stays tonal. */
@@ -47,6 +50,8 @@ export function CreatorState({
   icon?: IconComponent;
   actionTestId?: string;
   className?: string;
+  /** More below the action: another way forward. */
+  children?: ReactNode;
 }) {
   const { icon: KindIcon, tone } = ICONS[kind];
   const Icon = icon ?? KindIcon;
@@ -71,7 +76,7 @@ export function CreatorState({
         {title}
       </h2>
       <p className="max-w-[290px] text-body text-text-2">{body}</p>
-      {actionHref ? (
+      {!actionLabel ? null : actionHref ? (
         <ButtonLink
           kind="primary"
           size="md"
@@ -93,6 +98,7 @@ export function CreatorState({
           {actionLabel}
         </Button>
       )}
+      {children}
     </div>
   );
 }
