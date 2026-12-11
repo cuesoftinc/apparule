@@ -118,6 +118,10 @@ const proxy = async (
     return backendUnavailable(request);
   }
 
+  // a page load asking who is signed in: no session is an empty 204, so a visitor's console shows no failed request
+  if (request.headers.get("x-session-probe") === "1" && upstream.status === 401)
+    return new Response(null, { status: 204 });
+
   const responseHeaders = new Headers();
   for (const name of FORWARD_RESPONSE) {
     const value = upstream.headers.get(name);

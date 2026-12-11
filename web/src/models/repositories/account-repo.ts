@@ -64,6 +64,15 @@ export const accountRepo = {
   /** GET /api/v1/me — idempotent upsert on first login (flows/auth.md §3). */
   me: () => apiFetch<Account>("/v1/me").then(withPrefDefaults),
 
+  /** The same read, asked as a probe on page load: a visitor with no session gets an empty 204 (no error in the console), which throws here. */
+  restore: () =>
+    apiFetch<Account | undefined>("/v1/me", {
+      headers: { "x-session-probe": "1" },
+    }).then((account) => {
+      if (!account) throw new Error("signed out");
+      return withPrefDefaults(account);
+    }),
+
   /** PATCH /api/v1/me — username claim/rename (1x/30d) → 409 name_taken. */
   updateMe: (patch: AccountPatch) =>
     apiFetch<Account>("/v1/me", { method: "PATCH", json: patch }).then(

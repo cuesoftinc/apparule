@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const me = vi.fn();
 vi.mock("@/models/repositories/account-repo", () => ({
-  accountRepo: { me: (...a: unknown[]) => me(...a) },
+  accountRepo: {
+    me: (...a: unknown[]) => me(...a),
+    restore: (...a: unknown[]) => me(...a),
+  },
 }));
 const startGoogleSso = vi.fn();
 const startAppleSso = vi.fn();
