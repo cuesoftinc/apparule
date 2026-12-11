@@ -48,7 +48,7 @@ func TestARequestNeedsOneOfTheCallersOwnCompleteSessions(t *testing.T) {
 
 	stranger := e.signIn(t, "uid-snap-stranger", "snap-stranger@example.com")
 	ready(e, t, stranger)
-	theirs, err := e.s.CreateManualSession(ctx, stranger, []service.ManualInput{{Name: "bust", ValueCM: 92}, {Name: "waist", ValueCM: 70}}, "")
+	theirs, err := e.s.CreateManualSession(ctx, stranger, []service.ManualInput{{Name: "bust", ValueCM: 92}, {Name: "waist", ValueCM: 70}}, nil, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
