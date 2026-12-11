@@ -326,12 +326,14 @@ func MyAccreditations(ctx context.Context, tx pgx.Tx, pressID, state string, off
 // ── Press kit ───────────────────────────────────────────────────────────
 
 type KitRow struct {
-	ID        string
-	OwnerID   string
-	Bio       string
-	Contact   model.PressContact
-	Published bool
-	UpdatedAt time.Time
+	ID      string
+	OwnerID string
+	// DesignerID or EventID is the kit's subject; the other is nil.
+	DesignerID, EventID *string
+	Bio                 string
+	Contact             model.PressContact
+	Published           bool
+	UpdatedAt           time.Time
 }
 
 // KitOf reads the kit of a designer (designerID) or an event (eventID); the other is "".
@@ -391,11 +393,18 @@ func InsertKitImage(ctx context.Context, tx pgx.Tx, kitID, mediaID, caption, kin
 	return id, translate(err)
 }
 
+// DesignerSuspended reports whether the account behind a designer profile is suspended or held.
+func DesignerSuspended(ctx context.Context, tx pgx.Tx, designerID string) (bool, error) {
+	var off bool
+	err := tx.QueryRow(ctx, `SELECT a.suspended_at IS NOT NULL OR a.parent_held IS TRUE FROM designer_profile d JOIN account a ON a.id = d.account_id WHERE d.id = $1`, designerID).Scan(&off)
+	return off, translate(err)
+}
+
 // KitByID reads a kit by its id.
 func KitByID(ctx context.Context, tx pgx.Tx, id string) (*KitRow, error) {
 	var k KitRow
-	err := tx.QueryRow(ctx, `SELECT id, owner_id, bio, contact_name, contact_email, contact_phone, published, updated_at FROM press_kit WHERE id = $1`, id).
-		Scan(&k.ID, &k.OwnerID, &k.Bio, &k.Contact.Name, &k.Contact.Email, &k.Contact.Phone, &k.Published, &k.UpdatedAt)
+	err := tx.QueryRow(ctx, `SELECT id, owner_id, designer_id::text, event_id::text, bio, contact_name, contact_email, contact_phone, published, updated_at FROM press_kit WHERE id = $1`, id).
+		Scan(&k.ID, &k.OwnerID, &k.DesignerID, &k.EventID, &k.Bio, &k.Contact.Name, &k.Contact.Email, &k.Contact.Phone, &k.Published, &k.UpdatedAt)
 	return &k, translate(err)
 }
 

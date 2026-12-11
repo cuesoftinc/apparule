@@ -321,43 +321,51 @@ func (s *Services) signedFile(ctx context.Context, kind string, n int, im model.
 	return model.PressKitFile{ID: im.ID, Kind: kind, Caption: im.Caption, Filename: fmt.Sprintf("%s-%02d%s", kind, n, ext), URL: url, ExpiresAt: exp}, true
 }
 
-// downloadKit reads a kit the caller may download from: its owner, staff and verified press. The files are signed after the transaction closes.
+// downloadKit reads a kit the caller may download from. It applies the gates of the kit readers: the blocked pair, a suspended designer, the event's visibility,
+// the unpublished kit, and kitOut's decision on who may download. The files are signed after the transaction closes.
 func (s *Services) downloadKit(ctx context.Context, p *Principal, kitID string) (*repository.KitRow, []model.PressKitImage, []model.PressKitImage, error) {
 	if !validUUID(kitID) {
 		return nil, nil, nil, repository.ErrNotFound
 	}
 	var kit *repository.KitRow
-	var photos, pages []model.PressKitImage
+	var out *model.PressKit
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		k, err := repository.KitByID(ctx, tx, kitID)
 		if err != nil {
 			return err
 		}
-		if !k.Published && k.OwnerID != p.AccountID && !p.IsStaff {
-			return repository.ErrNotFound
+		own := k.OwnerID == p.AccountID
+		switch {
+		case k.EventID != nil:
+			if _, err := s.loadEvent(ctx, tx, p, *k.EventID, false); err != nil {
+				return err
+			}
+		case k.DesignerID != nil && !own:
+			if off, err := repository.DesignerSuspended(ctx, tx, *k.DesignerID); err != nil {
+				return err
+			} else if off {
+				return repository.ErrNotFound
+			}
+			if err := hidden(repository.Blocked(ctx, tx, p.AccountID, k.OwnerID)); err != nil {
+				return err
+			}
 		}
-		if k.OwnerID != p.AccountID && !p.IsStaff {
+		if out, err = s.kitOut(ctx, tx, p, k); err != nil {
+			return err
+		}
+		if !out.Downloadable {
 			if err := requirePress(ctx, tx, p); err != nil {
 				return err
 			}
-			press, err := repository.PressByAccount(ctx, tx, p.AccountID)
-			if err != nil {
-				return err
-			}
-			if !press.Verification.Badge {
-				return forbiddenReason("press_unverified", "Downloads open once staff verify your press account", nil)
-			}
-		}
-		if photos, err = repository.KitImages(ctx, tx, k.ID, "photo"); err != nil {
-			return err
-		}
-		if pages, err = repository.KitImages(ctx, tx, k.ID, "lookbook"); err != nil {
-			return err
+			return forbiddenReason("press_unverified", "Downloads open once staff verify your press account", nil)
 		}
 		kit = k
 		return nil
 	})
-	return kit, photos, pages, err
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return kit, out.Images, out.Lookbook, nil
 }
 
 // KitDownloads is GET /press-kits/{id}/downloads: the bio and every photo and lookbook page, signed at original resolution.

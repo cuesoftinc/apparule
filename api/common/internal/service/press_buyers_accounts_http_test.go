@@ -682,3 +682,63 @@ func TestCapabilitiesReportPressBuyers(t *testing.T) {
 		t.Fatalf("capabilities: %d %s", r.Status, r.Body)
 	}
 }
+
+func TestKitDownloadsApplyTheGatesOfTheKitReaders(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	staff := e.staffUser(t, "staff")
+	press := e.pressUser(t, "press")
+	e.verified(t, staff, press, "press")
+	blocked := e.pressUser(t, "blocked")
+	e.verified(t, staff, blocked, "press")
+
+	kit := map[string]any{"bio": "House bio.", "published": true}
+	id := e.call(t, host, "PUT", "/me/press-kit", kit).json(t)["id"].(string)
+	if r := e.call(t, host, "POST", "/press-kits/"+id+"/images", map[string]any{"media_id": e.tmpMedia(t, host, "g1")}); r.Status != 201 {
+		t.Fatalf("add image: %d %s", r.Status, r.Body)
+	}
+	dl := "/press-kits/" + id + "/downloads"
+	if r := e.call(t, press, "GET", dl, nil); r.Status != 200 || len(r.json(t)["files"].([]any)) != 1 {
+		t.Fatalf("the happy path: %d %s", r.Status, r.Body)
+	}
+
+	// A press account the designer blocked, in either direction, cannot fetch by id.
+	e.block(t, host, blocked)
+	for _, path := range []string{dl, dl + "/" + e.call(t, host, "GET", dl, nil).json(t)["files"].([]any)[0].(map[string]any)["id"].(string)} {
+		if r := e.call(t, blocked, "GET", path, nil); r.Status != 404 {
+			t.Fatalf("a blocked journalist at %s: %d %s", path, r.Status, r.Body)
+		}
+	}
+
+	// A suspended designer's kit is gone for press, still there for staff.
+	e.exec(t, `UPDATE account SET suspended_at = now() WHERE id = $1`, host.AccountID)
+	if r := e.call(t, press, "GET", dl, nil); r.Status != 404 {
+		t.Fatalf("a suspended designer's kit: %d %s", r.Status, r.Body)
+	}
+	e.exec(t, `UPDATE account SET suspended_at = NULL WHERE id = $1`, host.AccountID)
+	if r := e.call(t, press, "GET", dl, nil); r.Status != 200 {
+		t.Fatalf("a restored designer's kit: %d", r.Status)
+	}
+
+	// An event's kit follows the event: a draft or a hidden event gives press nothing.
+	ev := e.newEvent(t, host, e.clock.now().Add(48*time.Hour), nil)
+	evKit := e.call(t, host, "PUT", "/events/"+ev+"/press-kit", kit).json(t)["id"].(string)
+	if r := e.call(t, host, "POST", "/press-kits/"+evKit+"/images", map[string]any{"media_id": e.tmpMedia(t, host, "g2")}); r.Status != 201 {
+		t.Fatalf("add event image: %d %s", r.Status, r.Body)
+	}
+	evDl := "/press-kits/" + evKit + "/downloads"
+	if r := e.call(t, press, "GET", evDl, nil); r.Status != 404 {
+		t.Fatalf("a draft event's kit: %d %s", r.Status, r.Body)
+	}
+	e.publish(t, host, ev)
+	if r := e.call(t, press, "GET", evDl, nil); r.Status != 200 || len(r.json(t)["files"].([]any)) != 1 {
+		t.Fatalf("a published event's kit: %d %s", r.Status, r.Body)
+	}
+	e.exec(t, `UPDATE event SET hidden_by_moderation = true WHERE id = $1`, ev)
+	if r := e.call(t, press, "GET", evDl, nil); r.Status != 404 {
+		t.Fatalf("a hidden event's kit: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, host, "GET", evDl, nil); r.Status != 200 {
+		t.Fatalf("the host's own hidden event kit: %d", r.Status)
+	}
+}
