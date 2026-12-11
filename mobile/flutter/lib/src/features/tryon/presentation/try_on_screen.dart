@@ -999,10 +999,11 @@ class _OrderBar extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final l10n = context.l10n;
-    // The lead time and price take at most 40% of the window, so a large text
-    // scale ellipsises them before it pushes the order button out.
-    return SizedBox(
-      height: AppLayoutTokens.touchTarget,
+    // The lead time and price take at most half the bar, so a large text
+    // scale ellipsises them before it pushes the order button out; the bar
+    // grows with them past its 48 minimum.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppLayoutTokens.touchTarget),
       child: LayoutBuilder(
         builder: (context, box) => Row(
           children: <Widget>[
