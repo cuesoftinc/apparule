@@ -2577,6 +2577,14 @@
   "@messagesEmptyAction": {
     "description": "Inbox empty button."
   },
+  "messagesPromptTitle": "Your messages",
+  "@messagesPromptTitle": {
+    "description": "Thread pane title while no conversation is chosen."
+  },
+  "messagesPromptBody": "Pick a conversation or start a new one.",
+  "@messagesPromptBody": {
+    "description": "Thread pane body while no conversation is chosen."
+  },
   "messagesRequestsEmptyTitle": "No requests",
   "@messagesRequestsEmptyTitle": {
     "description": "Requests empty title."

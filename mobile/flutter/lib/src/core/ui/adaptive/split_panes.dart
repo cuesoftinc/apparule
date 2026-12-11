@@ -93,15 +93,19 @@ double panesWidth(double windowWidth, {double leftInset = 0}) =>
     AdaptiveMetrics.splitEndGap -
     leftInset;
 
+/// The widest a list pane gets beside its detail: the one width the Messages
+/// inbox and the Notifications list share.
+const double kListPaneMax = 360;
+
 /// The narrowest a list pane or a detail pane gets beside the other.
 const double kPaneMin = 300;
 
-/// Whether the window holds a list beside its detail (C84): any medium or
-/// expanded window with room for two [kPaneMin] panes, portrait included
-/// (744 wide and up on iPad); a narrower tablet shows one page at a time
-/// across the whole region.
+/// Whether the window holds a list beside its detail: an expanded window
+/// (840 and up) with room for two [kPaneMin] panes, in any orientation. A
+/// medium window, portrait included, shows one page at a time with Back, in
+/// one centred column.
 bool hasPanes(BuildContext context) {
-  if (context.windowClass.isCompact) return false;
+  if (!context.windowClass.isExpanded) return false;
   final leftInset = WindowInfo.maybeOf(context)?.leftInset ?? 0;
   return panesWidth(context.windowSize.width, leftInset: leftInset) >=
       2 * kPaneMin;
