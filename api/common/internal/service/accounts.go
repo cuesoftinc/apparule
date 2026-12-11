@@ -145,13 +145,7 @@ func randomHex(n int) string {
 
 // Me reads the caller's account.
 func (s *Services) Me(ctx context.Context, p *Principal) (*model.Account, error) {
-	var a *model.Account
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		var err error
-		a, err = repository.GetAccount(ctx, tx, p.AccountID)
-		return err
-	})
-	return a, err
+	return repository.ReadAccount(ctx, s.DB, p.AccountID)
 }
 
 // SetLanguage is PATCH /me/language: the language the account's notifications, push and email are written in.

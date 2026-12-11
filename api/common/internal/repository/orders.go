@@ -542,10 +542,12 @@ func DesignerPausedAt(ctx context.Context, tx pgx.Tx, designerID string) (*time.
 // DesignerPausedAtByAccount is DesignerPausedAt for the designer profile of an account.
 func DesignerPausedAtByAccount(ctx context.Context, tx pgx.Tx, accountID string) (*time.Time, error) {
 	var at *time.Time
-	err := tx.QueryRow(ctx, `SELECT (SELECT p.paused_at FROM designer_pause p JOIN designer_profile d ON d.id = p.designer_id
-		WHERE d.account_id = $1 AND d.kind = 'designer' AND p.cleared_at IS NULL)`, accountID).Scan(&at)
+	err := tx.QueryRow(ctx, designerPausedByAccountSQL, accountID).Scan(&at)
 	return at, err
 }
+
+const designerPausedByAccountSQL = `SELECT (SELECT p.paused_at FROM designer_pause p JOIN designer_profile d ON d.id = p.designer_id
+		WHERE d.account_id = $1 AND d.kind = 'designer' AND p.cleared_at IS NULL)`
 
 // ClearDesignerStrikes lifts the open pause and clears the uncleared strikes of
 // the designer with this username; it reports false when the designer is not paused.
