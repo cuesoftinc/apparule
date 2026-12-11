@@ -9,7 +9,7 @@
 # The three binaries Cloud Run starts are built with Orchestrion, so dd-trace-go instruments them at compile time;
 # the local emulators carry no tracing.
 # ---- build stage ----
-FROM golang:1.26-alpine AS builder
+FROM mirror.gcr.io/library/golang:1.26-alpine AS builder
 RUN apk add --no-cache git
 WORKDIR /app
 ENV GOPRIVATE=github.com/cuesoftinc/*
@@ -28,7 +28,7 @@ RUN CGO_ENABLED=0 orchestrion go build -trimpath -ldflags="-s -w" -o /out/server
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/paystackemulator ./cmd/paystackemulator
 
 # ---- runtime stage ----
-FROM alpine:3.22
+FROM mirror.gcr.io/library/alpine:3.22
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 appuser
 WORKDIR /app
 # Alpine runs on musl: the glibc build of datadog-init cannot load here.

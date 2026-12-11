@@ -7,14 +7,14 @@
 # Warp needs only the NVIDIA driver, which Cloud Run mounts into a GPU instance, so the base is plain Ubuntu.
 ARG GARMENTCODE_REF=d449629979028123a5c4dc9e732a2ec19b7fce31
 
-FROM ubuntu:24.04 AS sources
+FROM mirror.gcr.io/library/ubuntu:24.04 AS sources
 ARG GARMENTCODE_REF
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN git init -q /src/GarmentCode && cd /src/GarmentCode \
  && git remote add origin https://github.com/maria-korosteleva/GarmentCode.git \
  && git fetch -q --depth 1 origin "$GARMENTCODE_REF" && git checkout -q FETCH_HEAD && rm -rf .git
 
-FROM ubuntu:24.04
+FROM mirror.gcr.io/library/ubuntu:24.04
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=5 DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libcairo2 libgl1 libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

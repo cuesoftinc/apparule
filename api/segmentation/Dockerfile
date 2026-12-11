@@ -1,7 +1,7 @@
 # api/segmentation. Build context = the repository root, so the image can copy
 # the Kafka JSON Schemas from api/common/contract:
 #   docker build -f api/segmentation/Dockerfile .
-FROM python:3.12-slim
+FROM mirror.gcr.io/library/python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=10 CONTRACT_DIR=/app/contract
 WORKDIR /app
 
