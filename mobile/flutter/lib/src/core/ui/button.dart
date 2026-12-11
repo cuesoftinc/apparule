@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
@@ -32,6 +33,21 @@ enum ButtonKind {
 /// The size axis: [md] is the one standard control height, 44 px on every
 /// platform; [sm] is a compact 36 px size for dense rows.
 enum ButtonSize { md, sm }
+
+/// ButtonTouchTarget — a scope in which every [Button] grows its tap area
+/// (and slot) to [AppLayoutTokens.touchTarget] while its face keeps the
+/// standard height. A floating bar sets it so its buttons are 48 dp targets.
+class ButtonTouchTarget extends InheritedWidget {
+  const ButtonTouchTarget({required super.child, super.key});
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ButtonTouchTarget>() == null
+      ? 0
+      : AppLayoutTokens.touchTarget;
+
+  @override
+  bool updateShouldNotify(ButtonTouchTarget oldWidget) => false;
+}
 
 /// Button — the Figma `Button` set (14:88): Platform (iOS 12 px radius and
 /// Button type, Android pill and Body Strong) x Style x State. Hover,
@@ -215,7 +231,14 @@ class Button extends StatelessWidget {
         final sized = expand
             ? SizedBox(width: double.infinity, child: surface)
             : surface;
-        return loading || mutedFace ? sized : appDim(state, sized);
+        final face = loading || mutedFace ? sized : appDim(state, sized);
+        final target = ButtonTouchTarget.of(context);
+        return target > height
+            ? ConstrainedBox(
+                constraints: BoxConstraints(minHeight: target),
+                child: Align(widthFactor: 1, child: face),
+              )
+            : face;
       },
     );
   }

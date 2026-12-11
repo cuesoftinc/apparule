@@ -33,6 +33,9 @@ class BarScrollController extends ChangeNotifier {
   /// 0 when the bar is fully shown, 1 when fully hidden.
   double get hidden => _hidden;
 
+  /// Brings the bar back at once.
+  void show() => _set(0);
+
   /// Feed this from a `NotificationListener<ScrollNotification>` around the
   /// scroller. Only the primary vertical scroller counts.
   bool handle(ScrollNotification n) {

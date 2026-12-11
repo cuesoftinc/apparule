@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/features/auth/presentation/auth_step_scaffold.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,7 +144,7 @@ void main() {
           '${f.ios ? 34 : 24} dp above the bottom edge', (tester) async {
         await pumpComponent(
           tester,
-          AppHeaderPage(
+          AppScreen(
             heading: 'Settings',
             backLabel: 'Back',
             onBack: () {},

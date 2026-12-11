@@ -3,8 +3,8 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -32,7 +32,7 @@ class DesignerStudioScreen extends ConsumerWidget {
     final live =
         ref.capabilityAllows(Capability.live) && (viewer?.canHostLive ?? false);
     void open(GoRouteData route) => unawaited(route.push<void>(context));
-    final page = AppHeaderPage(
+    final page = AppScreen(
       surface: true,
       heading: l10n.studioTitle,
       backLabel: l10n.settingsBack,

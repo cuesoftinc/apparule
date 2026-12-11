@@ -6,9 +6,9 @@ import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
@@ -196,7 +196,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             expand: true,
             onPressed: canSave ? _save : null,
           );
-    final page = AppHeaderPage(
+    final page = AppScreen(
       heading: l10n.profileEditProfile,
       backLabel: l10n.settingsBack,
       onBack: () {
