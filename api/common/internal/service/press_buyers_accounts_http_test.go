@@ -194,7 +194,7 @@ func TestVerifiedPressEntersATicketedShowWithAnApprovedPass(t *testing.T) {
 	if r := e.call(t, fan, "GET", "/live/"+stream+"/press-access", nil); r.Status != 403 || r.detail(t, "reason") != "press_required" {
 		t.Fatalf("a non-press reads press access: %d %s", r.Status, r.Body)
 	}
-	free := e.goLive(t, host, "Free show")
+	free := e.goLive(t, e.designer(t, "freehost", true), "Free show")
 	if r := e.call(t, noPass, "GET", "/live/"+free+"/press-access", nil); r.Status != 404 {
 		t.Fatalf("a free show has no press access: %d", r.Status)
 	}
@@ -663,7 +663,7 @@ func TestVerificationAndAccreditationDecisionsAreEmailed(t *testing.T) {
 		email, _ := r["email"].(string)
 		sent[m["kind"].(string)] = append(sent[m["kind"].(string)], email)
 	}
-	want := press.Username + "@example.com"
+	want := "press@example.com"
 	if got := sent["press_verification"]; len(got) != 1 || got[0] != want {
 		t.Fatalf("the verification email: %v (want %s)", sent, want)
 	}
