@@ -67,7 +67,7 @@ func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys
 }
 
 // requeueGarment3D gives a post whose garment request was never answered a new job and sends the request again.
-func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys []string) (bool, error) {
+func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys, statuses []string) (bool, error) {
 	if len(keys) == 0 {
 		return false, nil
 	}
@@ -75,7 +75,7 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 		keys = keys[:garmentImages]
 	}
 	jobID := uuid.NewString()
-	again, err := repository.RequeueGarment3D(ctx, tx, postID, jobID)
+	again, err := repository.RequeueGarment3D(ctx, tx, postID, jobID, statuses)
 	if err != nil || !again {
 		return false, err
 	}
@@ -88,7 +88,8 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 // takes several passes and an empty one changes nothing. With
 // GARMENT3D_BACKFILL_REQUEUE=queued it also sends again the request of every
 // post whose garment is still queued or processing, for requests the worker
-// dropped (it skips garment requests while no drape job is configured).
+// dropped (it skips garment requests while no drape job is configured), and
+// =failed adds the posts whose garment failed.
 func (s *Services) Garment3DBackfill(ctx context.Context) error {
 	queued := 0
 	for queued < garmentBackfillMax {
@@ -119,13 +120,17 @@ func (s *Services) Garment3DBackfill(ctx context.Context) error {
 		}
 	}
 	requeued := 0
-	if s.Config.TryOn.RequeueGarments {
+	if mode := s.Config.TryOn.RequeueGarments; mode != "" {
+		statuses := []string{"queued", "processing"}
+		if mode == "failed" {
+			statuses = append(statuses, "failed")
+		}
 		// Rows touched by this run are newer than its start, so a pass never takes one twice.
 		started := time.Now()
 		for requeued < garmentBackfillMax {
 			n := 0
 			err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-				posts, err := repository.PostsWithOpenGarment3D(ctx, tx, started, garmentBackfillBatch)
+				posts, err := repository.PostsWithOpenGarment3D(ctx, tx, statuses, started, garmentBackfillBatch)
 				if err != nil {
 					return err
 				}
@@ -134,7 +139,7 @@ func (s *Services) Garment3DBackfill(ctx context.Context) error {
 					if err != nil {
 						return err
 					}
-					again, err := requeueGarment3D(ctx, tx, p.ID, p.Caption, keys)
+					again, err := requeueGarment3D(ctx, tx, p.ID, p.Caption, keys, statuses)
 					if err != nil {
 						return err
 					}

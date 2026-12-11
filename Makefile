@@ -119,9 +119,10 @@ post-tags-backfill: ## Count the posts with no tags on production (dry run); CON
 GARMENT3D_ENV = $(if $(filter production,$(ENV)),prd,stg)
 GARMENT3D_PROJECT = $(if $(filter production,$(ENV)),apparule-website,sandbox-e306a)
 
-garment3d-backfill: ## Queue the 3D garment of every published photo post that has none, then publish the requests: staging by default, ENV=production CONFIRM=production for production, REQUEUE=1 also sends again the requests still open (needs doppler and gcloud; docs/deploy-runbook.md 10)
+garment3d-backfill: ## Queue the 3D garment of every published photo post that has none, then publish the requests: staging by default, ENV=production CONFIRM=production for production, REQUEUE=queued also sends again the requests still open and REQUEUE=failed the failed ones too (needs doppler and gcloud; docs/deploy-runbook.md 10)
 	@test '$(ENV)' != production -o '$(CONFIRM)' = production || { echo "garment3d-backfill: ENV=production also needs CONFIRM=production" >&2; exit 2; }
-	cd api/common && doppler run --project apparule --config $(GARMENT3D_ENV) -- env $(if $(REQUEUE),GARMENT3D_BACKFILL_REQUEUE=queued) go run -trimpath ./cmd/jobs garment3d_backfill
+	@case '$(REQUEUE)' in ''|queued|failed) ;; *) echo "garment3d-backfill: REQUEUE is queued or failed" >&2; exit 2;; esac
+	cd api/common && doppler run --project apparule --config $(GARMENT3D_ENV) -- env $(if $(REQUEUE),GARMENT3D_BACKFILL_REQUEUE=$(REQUEUE)) go run -trimpath ./cmd/jobs garment3d_backfill
 	timeout 120 gcloud scheduler jobs run apparule-captures --project $(GARMENT3D_PROJECT) --location us-central1
 
 gen-currencies: ## Regenerate the web and Flutter currency tables and the golden cases from api/common/contract/currency/currencies.json

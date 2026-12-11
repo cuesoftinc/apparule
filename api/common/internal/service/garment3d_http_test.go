@@ -218,8 +218,8 @@ func TestBackfillRequeuesOpenGarmentsOnlyWhenAsked(t *testing.T) {
 		t.Fatalf("a backfill that was not asked to requeue queued %d", len(got))
 	}
 
-	e.s.Config.TryOn.RequeueGarments = true
-	defer func() { e.s.Config.TryOn.RequeueGarments = false }()
+	e.s.Config.TryOn.RequeueGarments = "queued"
+	defer func() { e.s.Config.TryOn.RequeueGarments = "" }()
 	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +241,27 @@ func TestBackfillRequeuesOpenGarmentsOnlyWhenAsked(t *testing.T) {
 	e.deliverAs(t, kafka.EventTryOnGarmentResult, newJob, garmentReady(lost, newJob), e.s.OnGarmentResult)
 	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'ready'`, lost); n != 1 {
 		t.Fatalf("the new job's result did not finish the row: %d", n)
+	}
+
+	broken := e.garmentPost(t, ada, "Failed to start")
+	brokenJob := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	e.exec(t, `UPDATE post_garment3d SET status = 'failed', reason = 'StageError' WHERE post_id = $1 AND job_id = $2`, broken, brokenJob)
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.outbox(t, kafka.EventTryOnGarmentRequested); len(got) != 0 {
+		t.Fatalf("queued mode sent a failed garment again: %d", len(got))
+	}
+	e.s.Config.TryOn.RequeueGarments = "failed"
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got = e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(got) != 1 || got[0]["post_id"] != broken {
+		t.Fatalf("failed mode sent %v, want the failed post only", got)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'queued' AND reason IS NULL`, broken); n != 1 {
+		t.Fatalf("the failed row was not reopened: %d", n)
 	}
 }
 
