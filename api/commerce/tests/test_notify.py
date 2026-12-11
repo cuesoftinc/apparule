@@ -212,6 +212,17 @@ async def test_a_redelivered_notification_is_not_pushed_or_emailed_twice():
     assert len(fcm.sent) == 2 and len(brevo.sent) == 2
 
 
+async def test_each_new_message_of_a_chat_pushes_though_the_chat_keeps_one_notification_id():
+    fcm = FakeFCM()
+    notifier = Notifier(fcm, None, COMPOSER)
+    first = _msg(kind="message", ref={"kind": "conversation", "id": "c1"}, created_at="2026-12-11T01:20:35.000001Z")
+    second = _msg(kind="message", ref={"kind": "conversation", "id": "c1"}, created_at="2026-12-11T01:21:10.000001Z")
+    await notifier.deliver(first)
+    await notifier.deliver(copy.deepcopy(first))
+    await notifier.deliver(second)
+    assert len(fcm.sent) == 2
+
+
 async def test_a_failed_delivery_is_retried_not_remembered():
     class Flaky(FakeFCM):
         calls = 0
