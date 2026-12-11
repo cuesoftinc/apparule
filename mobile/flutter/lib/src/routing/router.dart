@@ -98,7 +98,10 @@ GoRouter router(Ref ref) {
   final holdLocation = const ParentHoldRoute().location;
   // A shared link opened while signed out, kept until the visitor is in.
   String? pendingLink;
-  late final GoRouter goRouter = GoRouter(
+  late final GoRouter goRouter;
+  // The redirect reads the router it belongs to.
+  // ignore: join_return_with_assignment
+  goRouter = GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
