@@ -65,7 +65,7 @@
   --color-warn-text: var(--ap-warn-text);
   --color-text-2-text: var(--ap-text-2-text);
 
-  /* The room (apparule.tokens.json layout group): px-page, gap-block,
+  /* The room (apparule.tokens.json layout group): px-page, gap-stack,
      min-h-control and the rest read the one token source. */
   --spacing-page: var(--page-inset, var(--ap-layout-page-margin));
   --spacing-section: var(--ap-layout-section-gap);
