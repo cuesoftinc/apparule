@@ -169,7 +169,8 @@ export interface EventItem {
   timezone: string;
   venue?: Venue;
   online: boolean;
-  host: AccountRef;
+  /** Absent on a staff event, which has no host account. */
+  host?: AccountRef;
   fashion_week?: FashionWeekRef;
   status: EventStatus;
   going_count: number;

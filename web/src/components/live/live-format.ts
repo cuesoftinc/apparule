@@ -86,7 +86,7 @@ export function eventCardLine(event: EventItem): string {
 /** "House of Adé · Ibadan · Sun 13 Dec" (an event row's line). */
 export function eventRowLine(event: EventItem): string {
   const bits = [
-    event.host.display_name,
+    event.host?.display_name,
     event.venue?.city,
     formatDay(event.starts_at, event.timezone),
   ];

@@ -28,7 +28,7 @@ import { useGoLive, useOwnLooks } from "@/controllers/use-live";
 import { formatMoney } from "@/lib/format";
 import type { Post } from "@/models/entities/post";
 import {
-  CREATOR_FORM_GRID,
+  CREATOR_PICTURE_FORM_GRID,
   CREATOR_TOGGLE_ROW,
   CreatorPage,
   SkeletonField,
@@ -67,10 +67,16 @@ function Preview() {
       data-camera={camera.status}
       className={clsx(
         TILE_ASPECT,
-        "relative mt-2 w-full max-w-[280px] overflow-hidden rounded-2xl bg-raised md:mt-0",
+        "relative mt-2 w-full overflow-hidden rounded-2xl bg-raised md:mt-0",
       )}
     >
-      <Image src={STILL} alt="" fill sizes="280px" className="object-cover" />
+      <Image
+        src={STILL}
+        alt=""
+        fill
+        sizes="(max-width: 899px) 100vw, 380px"
+        className="object-cover"
+      />
       <CameraVideo
         stream={camera.media}
         className={clsx(
@@ -182,16 +188,14 @@ function PaneFormSkeleton() {
     <div
       data-testid="go-live-skeleton"
       aria-busy="true"
-      className={CREATOR_FORM_GRID}
+      className={CREATOR_PICTURE_FORM_GRID}
     >
       <span className="sr-only">{t("Starting your stream")}</span>
       <div data-form-row="picture" className="mt-2 md:mt-0">
-        <SkeletonBlock
-          className={clsx(TILE_ASPECT, "w-full max-w-[280px] rounded-2xl")}
-        />
+        <SkeletonBlock className={clsx(TILE_ASPECT, "w-full rounded-2xl")} />
       </div>
       <div className="flex min-w-0 flex-col">
-        <SkeletonField row="title" className="mt-3 min-[900px]:mt-0" />
+        <SkeletonField row="title" className="mt-3 md:mt-0" />
         <SkeletonField row="look" className="mt-2" />
         <SkeletonField row="order" className="mt-2" />
         <SkeletonField row="access" className="mt-2" />
@@ -317,7 +321,7 @@ export function GoLiveScreen() {
           <PaneFormSkeleton />
         ) : (
           <form
-            className={CREATOR_FORM_GRID}
+            className={CREATOR_PICTURE_FORM_GRID}
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
@@ -328,7 +332,7 @@ export function GoLiveScreen() {
               <div
                 role="alert"
                 data-testid="go-live-problem"
-                className="mb-2 flex items-center gap-3 border-b border-border pb-3 min-[900px]:col-span-2 min-[900px]:mb-6"
+                className="mb-2 flex items-center gap-3 border-b border-border pb-3 md:col-span-2 md:mb-6"
               >
                 <CircleAlert
                   size={22}
@@ -345,7 +349,7 @@ export function GoLiveScreen() {
             ) : null}
             <Preview />
             <div className="flex min-w-0 flex-col">
-              <div data-form-row="title" className="mt-3 min-[900px]:mt-0">
+              <div data-form-row="title" className="mt-3 md:mt-0">
                 <TextField
                   label={t("Title")}
                   value={title}
