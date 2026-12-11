@@ -712,6 +712,37 @@ paths:
       responses:
         "200": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/designer/clients/{id}/copy:
+    post:
+      tags: [designer]
+      summary: "Send the client their copy: an email (the designed Apparule layout, with the newest measurements) or a text to the contact on the entry, with a signed link that shows them for 14 days without an account and the line that stops copies. The designer confirms the client agreed (consent_confirmed). Limits: one per client every 2 minutes, 40 a day per designer, 3 a day per address; an address that opted out is refused"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [consent_confirmed], properties: { consent_confirmed: { type: boolean, description: "must be true: the client agreed to receive their measurements at this contact" }, channel: { enum: [email, sms], description: "optional; the kind of contact on the entry decides when absent" } } } } } }
+      responses:
+        "200": { description: "Sent", content: { application/json: { schema: { type: object, required: [channel, sent_to, expires_at], properties: { channel: { enum: [email, sms] }, sent_to: { type: string, description: "the contact, masked" }, expires_at: { type: string, format: date-time } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": {"description": "nothing_to_send (no measurements yet) | copy_opted_out", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed (consent not confirmed, no contact, or a contact that is neither an email address nor a phone number with its country code) | phone_rejected", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (details.reason client_copy_daily_limit | client_copy_recipient_limit)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "email_unavailable | sms_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/client-copy/open:
+    post:
+      tags: [designer]
+      summary: "The client's page behind the link of their copy: their measurements, who sent them and whether the link still works. The link is /client-copy#<token>: the token rides in the fragment, which a browser never sends, and the page posts it here in the body. No side effects but the first-open time; no session needed"
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string, description: "the signed link from the email or text: the copy id and its expiry, signed by the server" } } } } } }
+      responses:
+        "200": { description: "The copy; state is open, expired or stopped, and measurements are empty unless open", content: { application/json: { schema: { $ref: "#/components/schemas/ClientCopy" } } } }
+        "404": {"description": "not_found (a link this server did not sign, or whose message was never accepted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/client-copy/opt-out:
+    post:
+      tags: [designer]
+      summary: "Stop copies: the recipient asks for no more copies of their measurements from any designer. It closes the links already sent to that address and works on an expired link; a second call changes nothing"
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }
+      responses:
+        "200": { description: "The copy with state stopped", content: { application/json: { schema: { $ref: "#/components/schemas/ClientCopy" } } } }
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/me/measurement-shares:
     get:
       tags: [vault]
@@ -3304,6 +3335,7 @@ components:
     AdDecision: {"type": "object", "description": "reject needs a reason.", "required": ["outcome"], "properties": {"outcome": {"enum": ["approve", "reject"]}, "reason": {"enum": ["not_fashion", "unsafe", "misleading", "prohibited_product", "text_policy", "low_quality"]}}}
     AgeBandSet: {"type": "object", "required": ["band"], "properties": {"band": {"enum": ["13_17", "18_plus"]}, "parent_consent": {"type": "boolean", "description": "required true for 13_17 (13+ with a parent's consent); the date of birth is never sent or stored"}, "parent_email": {"type": "string", "format": "email", "description": "required for 13_17: the parent or guardian the approval link is emailed to; never the account's own address"}}}
     ParentConsentSend: {"type": "object", "required": ["parent_email"], "properties": {"parent_email": {"type": "string", "format": "email"}}}
+    ClientCopy: {"type": "object", "required": ["state", "client_name", "designer", "expires_at", "measured_at", "measurements"], "properties": {"state": {"enum": ["open", "expired", "stopped"]}, "client_name": {"type": "string"}, "designer": {"type": "object", "required": ["username", "display_name"], "properties": {"username": {"type": "string"}, "display_name": {"type": "string"}}}, "expires_at": {"type": "string", "format": "date-time"}, "measured_at": {"type": ["string", "null"], "format": "date-time"}, "measurements": {"type": "array", "items": {"type": "object", "required": ["name", "value_cm"], "properties": {"name": {"type": "string"}, "value_cm": {"type": "number"}, "source": {"type": "string"}}}}}}
     ParentConsent: {"type": ["object", "null"], "description": "set only for a 13_17 account. Until state is approved the account is held: every route but GET /me, PUT /me/age-band, POST /me/parent-consent, POST /me/deletion, the device routes and the notifications (which list only the parent approval notices for it) answers 403 forbidden with details.reason parent_consent_pending, and nothing of the account is shown to anyone", "required": ["state", "parent_email", "sent_at", "expires_at", "expired", "declined_by"], "properties": {"state": {"enum": ["pending", "approved", "declined"]}, "parent_email": {"type": ["string", "null"], "description": "the newest request's address; null when none was sent"}, "sent_at": {"type": ["string", "null"], "format": "date-time"}, "expires_at": {"type": ["string", "null"], "format": "date-time", "description": "the newest sent link's expiry"}, "expired": {"type": "boolean", "description": "the newest link no longer works (it ran out, or was replaced); send a new one"}, "declined_by": {"type": ["string", "null"], "description": "the address of the parent or guardian who declined; once set a new link goes only there"}}}
     ParentConsentLink: {"type": "object", "required": ["state", "child", "expires_at", "decided_at", "allows", "product"], "properties": {"state": {"enum": ["pending", "approved", "declined", "expired", "replaced"]}, "child": {"type": "object", "required": ["display_name", "username"], "properties": {"display_name": {"type": "string"}, "username": {"type": "string"}}}, "expires_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "allows": {"type": "array", "items": {"type": "string"}, "description": "what approving lets the child do"}, "product": {"type": "object", "required": ["name", "maker"], "properties": {"name": {"type": "string"}, "maker": {"type": "string"}}}}}
     BlockedAccount: {"type": "object", "required": ["account", "blocked_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "blocked_at": {"type": "string", "format": "date-time"}}}

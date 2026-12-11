@@ -43,6 +43,10 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 				next.ServeHTTP(w, r.WithContext(optionalPrincipal(cfg, sessions, r)))
 				return
 			}
+			if ClientCopyPath(r) {
+				next.ServeHTTP(w, r) // a client's link: the handler sees no principal
+				return
+			}
 			token := bearer(r)
 			if token == "" {
 				cookie, err := r.Cookie(cfg.Auth.SessionCookieName)
@@ -94,6 +98,13 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 func ParentConsentPath(r *http.Request) bool {
 	return r.Method == http.MethodPost &&
 		(r.URL.Path == "/api/v1/parent-consent/open" || r.URL.Path == "/api/v1/parent-consent/decision")
+}
+
+// ClientCopyPath is the page a client opens from the link of their emailed or texted copy (POST
+// /api/v1/client-copy/open and /opt-out, the token in the body), open without signing in.
+func ClientCopyPath(r *http.Request) bool {
+	return r.Method == http.MethodPost &&
+		(r.URL.Path == "/api/v1/client-copy/open" || r.URL.Path == "/api/v1/client-copy/opt-out")
 }
 
 // optionalPrincipal resolves the caller's session when there is a valid one,

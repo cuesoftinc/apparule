@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -86,4 +87,44 @@ func DeletionCancelledSlotsIn(lang, notice string) email.Slots {
 // DeletionCancelled is the message that tells an account its deletion was cancelled, written in lang.
 func DeletionCancelled(to, lang, notice string) Message {
 	return Designed(to, i18n.T(lang, "mail.deleted.subject"), DeletionCancelledSlotsIn(lang, notice))
+}
+
+// ClientCopyMeasure is one line of a client's copy: a measure's name and its value in centimetres.
+type ClientCopyMeasure struct {
+	Name    string
+	ValueCM float64
+}
+
+// ClientCopySlots is the email that sends a client their measurements: the values, the link that shows them without
+// an account, and the line that says how to stop copies like it.
+func ClientCopySlots(lang, designer, link string, measures []ClientCopyMeasure) email.Slots {
+	rows := make([]email.Row, len(measures))
+	for i, m := range measures {
+		rows[i] = email.Row{Label: measureLabel(m.Name), Value: fmt.Sprintf("%.1f cm / %.1f in", m.ValueCM, m.ValueCM/2.54)}
+	}
+	return chrome(lang, email.Slots{
+		Title:      i18n.T(lang, "mail.client_copy.headline", "designer", designer),
+		Preheader:  i18n.T(lang, "mail.client_copy.preheader", "designer", designer),
+		Eyebrow:    i18n.T(lang, "mail.client_copy.eyebrow"),
+		Headline:   i18n.T(lang, "mail.client_copy.headline", "designer", designer),
+		Paragraphs: []string{i18n.T(lang, "mail.client_copy.body", "designer", designer)},
+		Rows:       rows,
+		Button:     &email.Button{Label: i18n.T(lang, "mail.client_copy.button"), Href: link},
+		Notes:      []string{i18n.T(lang, "mail.client_copy.note")},
+		Reason:     i18n.T(lang, "mail.client_copy.reason", "designer", designer),
+	})
+}
+
+// ClientCopy is the message that sends a client their measurements, written in lang.
+func ClientCopy(to, lang, designer, link string, measures []ClientCopyMeasure) Message {
+	return Designed(to, i18n.T(lang, "mail.client_copy.subject", "designer", designer), ClientCopySlots(lang, designer, link, measures))
+}
+
+// measureLabel writes a measure's name as a row label: "shoulder_width" is "Shoulder width".
+func measureLabel(name string) string {
+	label := strings.ReplaceAll(strings.TrimSpace(name), "_", " ")
+	if label == "" {
+		return label
+	}
+	return strings.ToUpper(label[:1]) + label[1:]
 }
