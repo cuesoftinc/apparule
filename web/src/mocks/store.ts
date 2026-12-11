@@ -1977,6 +1977,7 @@ export class MockStore {
         source: "pipeline",
         confidence: null,
       })),
+      weight_missing: false,
       pipeline_meta: {},
       created_at: new Date().toISOString(),
     };
@@ -2083,6 +2084,7 @@ export class MockStore {
         },
         weight_missing: input.input_weight_kg == null,
       },
+      weight_missing: input.input_weight_kg == null,
       created_at: new Date().toISOString(),
     };
     this.sessions.unshift(session);
