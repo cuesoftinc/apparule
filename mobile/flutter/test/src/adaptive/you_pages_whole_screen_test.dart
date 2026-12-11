@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/sample/sample_viewer.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -8,6 +9,7 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
@@ -18,6 +20,7 @@ import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/body/presentation/your_body_stage.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -430,6 +433,11 @@ void _expectNoError(WidgetTester tester, String name) {
 /// region is the phone page lifted (C84).
 const double _buttonMax = 360;
 
+/// A button in the floating action bar fills the bar, which stands at most
+/// [FitScreenFrame.wideBarWidth] across on an iPad window, less its insets.
+const double _barButtonMax =
+    FitScreenFrame.wideBarWidth - 2 * AppLayoutTokens.barInset;
+
 void _expectDesignedButtons(WidgetTester tester, String name) {
   // A form page's actions span its form pane, as the phone step does; its
   // own lock owns them (AdaptiveFormPage).
@@ -445,9 +453,16 @@ void _expectDesignedButtons(WidgetTester tester, String name) {
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize) continue;
     final label = (element.widget as Button).label;
+    final inBar = find
+        .descendant(
+          of: find.byType(FloatingActionBar),
+          matching: find.byWidget(element.widget),
+        )
+        .evaluate()
+        .isNotEmpty;
     expect(
       box.size.width,
-      lessThanOrEqualTo(_buttonMax),
+      lessThanOrEqualTo(inBar ? _barButtonMax : _buttonMax),
       reason: '$name: "$label" is ${box.size.width} px wide',
     );
   }

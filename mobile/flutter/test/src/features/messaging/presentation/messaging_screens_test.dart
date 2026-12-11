@@ -151,11 +151,15 @@ void main() {
           variant: variant,
         );
         final header = tester.getRect(find.byType(AppHeader));
-        expect(header.height, ios ? 44 : 52);
+        // The inline header is the 56 top bar; Android adds its 2 px sides.
+        expect(
+          header.height,
+          AppLayoutTokens.topBarHeight + (ios ? 0 : 2 * AppSpaceTokens.s2),
+        );
         final search = tester.getRect(find.byType(SearchField));
         expect(search.left, AppLayoutTokens.pageMargin);
         expect(search.top, header.bottom + AppLayoutTokens.itemGap);
-        expect(search.height, 44);
+        expect(search.height, AppLayoutTokens.controlHeight);
         final segments = tester.getRect(
           find.byType(AppSegmentedControl<MessagesFolder>),
         );
@@ -164,7 +168,8 @@ void main() {
         expect(segments.height, 44);
         // The control hugs its labels: iOS a 14 pill pad and 4 between
         // segments each side, Android 16 each side, a tick and its 8 gap on
-        // the selected one, a 1 px divider between and a 1 px border.
+        // the selected one and a 1 px divider between; the 1 px border is
+        // drawn over the bar and adds no width.
         final labelWidths = <double>[
           for (final label
               in find
@@ -180,7 +185,7 @@ void main() {
             : 2 * AppSpaceTokens.s16;
         final extras = ios
             ? 0
-            : 18 + AppSpaceTokens.s8 + (labelWidths.length - 1) + 2;
+            : 18 + AppSpaceTokens.s8 + (labelWidths.length - 1);
         expect(
           segments.width,
           closeTo(

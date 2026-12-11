@@ -36,8 +36,9 @@ class TryOnPhotoFrame extends StatelessWidget {
 }
 
 /// The room under the picture for its note and the delete action, held
-/// whether or not the action shows, so the picture never moves as it lands.
-const double kTryOnPhotoNoteHeight = 92;
+/// whether or not the action shows, so the picture never moves as it lands:
+/// 12, two Caption lines and the 48 target.
+const double kTryOnPhotoNoteHeight = 96;
 
 /// The loading layout's picture: the frame and its sweep, nothing else.
 class TryOnPhotoBones extends StatelessWidget {
