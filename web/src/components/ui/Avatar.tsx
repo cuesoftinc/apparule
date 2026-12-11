@@ -12,6 +12,7 @@
 // (story rail) · 96 → 86.
 import clsx from "clsx";
 import Image from "next/image";
+import { useState } from "react";
 import type { Freshness } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
 import { VerifiedDisc } from "./VerifiedBadge";
@@ -58,6 +59,10 @@ export function Avatar({
   className,
 }: AvatarProps) {
   const t = useT();
+  // A picture that does not load (a signed address that lapsed, a missing
+  // object) reads as no picture, so the initials show and never a blank disc.
+  const [failed, setFailed] = useState<string | null>(null);
+  const shown = src && src !== failed ? src : null;
   // Ring stroke: 2px (3px at 96). The photo box sits inside the stroke and
   // wears a 2px bg border — the clear gap. border-box: photo = box − 4.
   const stroke = size >= 96 ? 3 : 2;
@@ -81,9 +86,14 @@ export function Avatar({
           ring === "gray" && "bg-border",
         )}
       >
-        {src ? (
+        {shown ? (
           <Image
-            src={src}
+            src={shown}
+            onError={() => setFailed(shown)}
+            // An error that fired before the page woke up never reaches onError.
+            ref={(img) => {
+              if (img?.complete && img.naturalWidth === 0) setFailed(shown);
+            }}
             alt={name}
             {...dimension}
             style={dimension}
