@@ -447,8 +447,11 @@ screen with a fixed code.
   form, and no log line carries it or the address.
 - The code request for that address passes the same proof check (no
   exemption: review devices run the store builds, which carry App Attest and
-  Play Integrity), the same address lock and limits, and writes the same row,
-  but the code it stores is 32 random bytes nobody holds, nothing is sent, and
+  Play Integrity), the same address lock and the source and overall limits, and
+  writes the same row, but the resend gap and the per-address and per-requester
+  caps, which only keep an inbox from being flooded, do not apply to it, so a
+  reviewer can ask again and again,
+  and the code it stores is 32 random bytes nobody holds, nothing is sent, and
   the answer waits as long as a send takes on that instance (one of its last 32
   sends, picked at random; 300 to 500 ms before its first). The answer and its
   timing are those of any address. One difference stays: while Brevo is
@@ -483,8 +486,7 @@ screen with a fixed code.
 - One audit line per use, each with its own `event`: `auth.review_signin.enabled`
   (at start), `auth.review_signin.requested` (with the source hash),
   `auth.review_signin.request_refused` (with the source hash; `reason`
-  `resend_gap`, `requester_limit`, `address_limit`, `source_limit`,
-  `global_limit`, `human_proof`, `malformed_binding` or `email_unavailable`),
+  `source_limit`, `global_limit`, `human_proof`, `malformed_binding` or `email_unavailable`),
   `auth.review_signin.failed` (`reason` `wrong_code`; `no_live_request`, the
   right code with no live request of that binding, never asked, expired or
   spent; `malformed_binding`; or `verify_limit`, refused by the source's verify
@@ -493,10 +495,10 @@ screen with a fixed code.
   the address cannot sign in this way; `reason` is `no_account`, `not_marked`
   or `suspended`). Suspending the account stops it at once.
 - Its strength is the request limits, since the code is six digits and does not
-  change by itself: the address takes at most `EMAIL_CODE_EMAIL_DAILY_LIMIT`
-  requests a day, each tried at most `EMAIL_CODE_MAX_ATTEMPTS` times, so at most
-  150 guesses a day with the defaults, which needs 8 sources (one source gets
-  about 20): about a 1 in 6,700 chance a day of finding the code. Every guess
+  change by itself: a source takes at most `EMAIL_CODE_SOURCE_HOURLY_LIMIT`
+  requests an hour (the address has no cap of its own), each tried at most
+  `EMAIL_CODE_MAX_ATTEMPTS` times, and the overall hourly limit bounds every
+  source together. Every guess
   that does not sign in is one `failed` or `refused` line, which the monitor in
   the [deploy runbook](../deploy-runbook.md#101-store-review-sign-in) counts. The settings
   stay set while an app is in review on either store; change the code after

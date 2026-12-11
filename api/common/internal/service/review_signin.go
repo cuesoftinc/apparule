@@ -33,9 +33,6 @@ const (
 
 // Why a code request or a guess at the review address went no further.
 const (
-	ReviewRefusalResendGap        = "resend_gap"
-	ReviewRefusalRequesterLimit   = "requester_limit"
-	ReviewRefusalAddressLimit     = "address_limit"
 	ReviewRefusalSourceLimit      = "source_limit"
 	ReviewRefusalGlobalLimit      = "global_limit"
 	ReviewRefusalMalformedBinding = "malformed_binding"
@@ -48,11 +45,8 @@ const (
 
 // reviewVerdictReason names each limit a code request can hit.
 var reviewVerdictReason = map[repository.EmailCodeVerdict]string{
-	repository.EmailCodeTooSoon:        ReviewRefusalResendGap,
-	repository.EmailCodeRequesterLimit: ReviewRefusalRequesterLimit,
-	repository.EmailCodeEmailLimit:     ReviewRefusalAddressLimit,
-	repository.EmailCodeSourceLimit:    ReviewRefusalSourceLimit,
-	repository.EmailCodeGlobalLimit:    ReviewRefusalGlobalLimit,
+	repository.EmailCodeSourceLimit: ReviewRefusalSourceLimit,
+	repository.EmailCodeGlobalLimit: ReviewRefusalGlobalLimit,
 }
 
 // AuditReviewRequestRefused writes the one line of a refused code request at

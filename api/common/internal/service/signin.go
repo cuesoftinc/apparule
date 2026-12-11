@@ -216,10 +216,13 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 // a secret the client made: the code can be tried only with it, so a request by
 // someone else neither ends a code already sent nor lets them guess it.
 //
-// The review address (REVIEW_SIGNIN_EMAIL) goes through the same checks, limits
-// and write, but what it stores is a code nobody holds, nothing is sent, and the
-// answer waits as long as a send takes, so neither the answer nor its timing
-// tells it from another address.
+// The review address (REVIEW_SIGNIN_EMAIL, while the fixed code is set) goes
+// through the same checks and write, but what it stores is a code nobody holds,
+// nothing is sent, and the answer waits as long as a send takes, so its timing
+// does not tell it from another address. The limits that keep an inbox from
+// being flooded (the resend gap, the per-address and per-requester caps) do not
+// apply to it, since no inbox is written to and a reviewer must be able to ask
+// again; the source and overall limits do.
 func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sourceHash string) error {
 	email := auth.NormalizeEmail(rawEmail)
 	if !auth.ValidEmail(email) {
@@ -252,6 +255,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		PerEmailHour: a.EmailCodePerEmailHour, PerEmailDay: a.EmailCodePerEmailDay, PerRequesterHour: a.EmailCodePerRequesterHour,
 		PerRequesterDay: a.EmailCodePerRequesterDay,
 		PerSourceHour:   a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
+		ExemptAddress: review,
 	}
 	now := s.Now()
 	var refused error

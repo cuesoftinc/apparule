@@ -19,6 +19,9 @@ type EmailCodeLimits struct {
 	PerSourceHour    int
 	GlobalHour       int
 	ResendGap        time.Duration
+	// ExemptAddress skips the resend gap and the per-address and per-requester caps, which only keep an inbox from being
+	// flooded; it is set for the store review address, which is sent nothing. The source and global limits still apply.
+	ExemptAddress bool
 }
 
 // EmailCodeVerdict says why a code request was refused.
@@ -62,11 +65,11 @@ func CountEmailCodes(ctx context.Context, tx pgx.Tx, email, sourceHash string, n
 		return EmailCodeAllowed, err
 	}
 	switch {
-	case latest != nil && now.Sub(*latest) < l.ResendGap:
+	case !l.ExemptAddress && latest != nil && now.Sub(*latest) < l.ResendGap:
 		return EmailCodeTooSoon, nil
-	case perRequester >= l.PerRequesterHour, perRequesterDay >= l.PerRequesterDay:
+	case !l.ExemptAddress && (perRequester >= l.PerRequesterHour || perRequesterDay >= l.PerRequesterDay):
 		return EmailCodeRequesterLimit, nil
-	case perEmail >= l.PerEmailHour, perEmailDay >= l.PerEmailDay:
+	case !l.ExemptAddress && (perEmail >= l.PerEmailHour || perEmailDay >= l.PerEmailDay):
 		return EmailCodeEmailLimit, nil
 	case perSource >= l.PerSourceHour:
 		return EmailCodeSourceLimit, nil
