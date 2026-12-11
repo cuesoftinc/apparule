@@ -352,7 +352,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       _expectTabAt(tester, ios, _discover);
-      if (ios) _expectInGap(tester, 190);
+      if (ios) _expectInGap(tester, 178);
     });
 
     _screen('$tag Request an Outfit step 1', (tester) async {

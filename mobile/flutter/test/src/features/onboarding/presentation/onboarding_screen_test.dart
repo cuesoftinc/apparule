@@ -461,13 +461,13 @@ void main() {
           _buttonDecoration(tester).borderRadius,
           BorderRadius.circular(12),
         );
-        // 34 px under the button, 16 above, 16 of dots with 12 above them.
+        // 34 px under the button, 12 above, 16 of dots with 8 above them.
         expect(tester.getRect(next).bottom, _iosPhone.height - 34);
         final pageView = tester.getRect(find.byType(PageView));
-        expect(pageView.top, 56);
+        expect(pageView.top, 48);
         expect(
           pageView.bottom,
-          tester.getRect(find.byType(AppPageDots)).top - 12,
+          tester.getRect(find.byType(AppPageDots)).top - 8,
         );
         _expectCopyBelowPicture(tester);
         final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
@@ -584,12 +584,12 @@ void main() {
   });
 }
 
-/// The copy starts 20 px under the picture and fills at least the 224 px
+/// The copy starts 24 px under the picture and fills at least the 224 px
 /// Figma block down to the page dots.
 void _expectCopyBelowPicture(WidgetTester tester) {
   final picture = tester.getRect(find.byType(Image));
   final eyebrow = tester.getTopLeft(find.text(_pages[0].eyebrow)).dy;
-  expect(eyebrow, picture.bottom + 20);
+  expect(eyebrow, picture.bottom + 24);
   expect(
     tester.getRect(find.byType(PageView)).bottom - picture.bottom,
     greaterThanOrEqualTo(224),

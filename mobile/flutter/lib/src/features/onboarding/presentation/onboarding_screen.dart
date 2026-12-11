@@ -155,13 +155,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+              padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
               child: AppPageDots(page: _index + 1, count: _pages.length),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
                 AppLayoutTokens.pageMargin,
-                AppSpaceTokens.s16,
+                AppSpaceTokens.s12,
                 AppLayoutTokens.pageMargin,
                 bottom < _actionsBottom ? _actionsBottom : bottom,
               ),
@@ -183,7 +183,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const double _actionsBottom = 34;
 }
 
-/// The ring-a mark at the left, Skip at the right, in a 56 px row.
+/// The ring-a mark at the left, Skip at the right, in a 48 px row.
 class _TopRow extends StatelessWidget {
   const _TopRow({required this.skip});
 
@@ -192,7 +192,7 @@ class _TopRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: AppLayoutTokens.topBarHeight,
+      height: AppLayoutTokens.touchTarget,
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
           start: AppLayoutTokens.pageMargin,
