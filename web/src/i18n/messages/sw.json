@@ -4535,5 +4535,18 @@
   "webText1666": "Andikia mnunuzi na mbunifu",
   "webText1667": "Imeshindwa kutuma — jaribu tena.",
   "webText1668": "Kufungua oda hii kunahifadhiwa kwenye kumbukumbu za ukaguzi.",
-  "webText1669": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?"
+  "webText1669": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?",
+  "webAvatarChange": "Badilisha picha",
+  "webAvatarLibrary": "Chagua kutoka maktaba",
+  "webAvatarCrop": "Hamisha na kubadilisha ukubwa",
+  "webAvatarZoom": "Kuza",
+  "webAvatarHint": "Buruta picha ili kuihamisha. Tumia kitelezi kukuza.",
+  "webAvatarUnreadable": "Picha hiyo haikuweza kufunguliwa. Chagua nyingine.",
+  "webAvatarPrepareFailed": "Imeshindwa kuandaa picha yako. Jaribu tena.",
+  "webAvatarPickProblem": "Tumia picha ya JPEG, PNG au WebP isiyozidi MB 10.",
+  "webAvatarUploadFailed": "Imeshindwa kupakia picha yako. Jaribu tena.",
+  "webAvatarRemoveFailed": "Imeshindwa kuondoa picha yako. Jaribu tena.",
+  "webAvatarChecking": "Inakagua picha yako…",
+  "webAvatarSaving": "Inahifadhi…",
+  "webAvatarRemoving": "Inaondoa picha yako…"
 }

@@ -13,8 +13,9 @@ import (
 // StartMedia is POST /media/tickets: a composer batch (post, designers), a
 // story (any account, one item), a Reel (designers, one video), an ad
 // creative (designers, one item), an event cover (designers and staff, one
-// image), a live cover (designers, one image) or a garment sketch
-// (designers, one image, safety-checked only). The gate runs on upload as
+// image), a live cover (designers, one image), a garment sketch
+// (designers, one image, safety-checked only) or a profile photo (any
+// account, one square image, safety-checked only). The gate runs on upload as
 // for posts.
 func (s *Services) StartMedia(ctx context.Context, p *Principal, kind string, count int) (*model.MediaBatch, error) {
 	switch kind {
@@ -50,8 +51,13 @@ func (s *Services) StartMedia(ctx context.Context, p *Principal, kind string, co
 			return nil, invalid("count must be 1 for a sketch")
 		}
 		return s.startBatch(ctx, p, kind, nil, 1)
+	case "avatar":
+		if count != 1 {
+			return nil, invalid("count must be 1 for an avatar")
+		}
+		return s.startBatch(ctx, p, kind, nil, 1)
 	}
-	return nil, invalid("kind must be post, story, reel, ad_creative, event_cover, live_cover or sketch")
+	return nil, invalid("kind must be post, story, reel, ad_creative, event_cover, live_cover, sketch or avatar")
 }
 
 // eventCoverUploader adds the model role to the event hosts: a model's portfolio pictures use the same kind.

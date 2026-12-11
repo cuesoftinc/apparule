@@ -4535,5 +4535,18 @@
   "webText1666": "Écrire à l’acheteur et au styliste",
   "webText1667": "Envoi impossible — réessayez.",
   "webText1668": "L’ouverture de cette commande est conservée dans le journal d’audit.",
-  "webText1669": "Cette action est irréversible. Régler la commande {orderNumber} ainsi ?"
+  "webText1669": "Cette action est irréversible. Régler la commande {orderNumber} ainsi ?",
+  "webAvatarChange": "Changer la photo",
+  "webAvatarLibrary": "Choisir dans la photothèque",
+  "webAvatarCrop": "Déplacer et redimensionner",
+  "webAvatarZoom": "Zoom",
+  "webAvatarHint": "Faites glisser la photo pour la déplacer. Utilisez le curseur pour zoomer.",
+  "webAvatarUnreadable": "Impossible d’ouvrir cette photo. Choisissez-en une autre.",
+  "webAvatarPrepareFailed": "Impossible de préparer votre photo. Réessayez.",
+  "webAvatarPickProblem": "Utilisez une photo JPEG, PNG ou WebP de 10 Mo maximum.",
+  "webAvatarUploadFailed": "Impossible d’envoyer votre photo. Réessayez.",
+  "webAvatarRemoveFailed": "Impossible de supprimer votre photo. Réessayez.",
+  "webAvatarChecking": "Vérification de votre photo…",
+  "webAvatarSaving": "Enregistrement…",
+  "webAvatarRemoving": "Suppression de votre photo…"
 }

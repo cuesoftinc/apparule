@@ -109,6 +109,9 @@ func (s *Services) manifestURL(ctx context.Context, manifest string) string {
 	if strings.HasPrefix(manifest, "http://") || strings.HasPrefix(manifest, "https://") {
 		return manifest
 	}
+	if u, ok := s.hlsURL(manifest); ok {
+		return u
+	}
 	return s.mediaURL(ctx)(manifest)
 }
 

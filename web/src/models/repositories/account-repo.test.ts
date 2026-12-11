@@ -42,3 +42,17 @@ describe("accountRepo", () => {
     },
   );
 });
+
+describe("accountRepo profile photo", () => {
+  it.each([["med_1"], [null]])(
+    "PATCHes avatar_media_id %s as given",
+    async (mediaId) => {
+      apiFetch.mockResolvedValue(olderApi);
+      await accountRepo.updateMe({ avatar_media_id: mediaId });
+      expect(apiFetch).toHaveBeenCalledWith("/v1/me", {
+        method: "PATCH",
+        json: { avatar_media_id: mediaId },
+      });
+    },
+  );
+});

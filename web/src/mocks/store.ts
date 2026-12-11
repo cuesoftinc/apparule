@@ -613,7 +613,10 @@ export class MockStore {
   >();
   orderCounter = 1059;
   /** Uploaded media (composer) — stands in for object storage. */
-  media = new Map<string, { data: string; contentType: string }>();
+  media = new Map<
+    string,
+    { data: string; contentType: string; kind?: string; owner?: string }
+  >();
   /** Threads that already received the scripted counterparty reply (MI-17). */
   autoReplied = new Set<string>();
 
@@ -711,6 +714,8 @@ export class MockStore {
         | "measurement_template"
       >
     > & {
+      /** An uploaded square picture's media id, or null for the initials. */
+      avatar_media_id?: string | null;
       /** Partial per-event toggles — merged over the existing prefs. */
       notification_prefs?: Partial<NotificationPrefs>;
       privacy_prefs?: Partial<PrivacyPrefs>;
@@ -795,6 +800,45 @@ export class MockStore {
       );
     }
 
+    // The profile photo: an avatar-kind upload of the caller's own that no one
+    // else wears, or null for the initials.
+    let avatarUrl: string | null | undefined;
+    if (patch.avatar_media_id !== undefined) {
+      const mediaId = patch.avatar_media_id;
+      if (mediaId === null) {
+        avatarUrl = null;
+      } else {
+        const media =
+          typeof mediaId === "string" ? this.media.get(mediaId) : undefined;
+        if (!media || (media.owner && media.owner !== username)) {
+          throw new MockApiError(
+            "validation_failed",
+            "avatar_media_id is not one of your uploads",
+            422,
+          );
+        }
+        if (media.kind !== "avatar") {
+          throw new MockApiError(
+            "validation_failed",
+            "That upload is not a profile photo",
+            422,
+          );
+        }
+        avatarUrl = `/api/mock/v1/media/${mediaId}`;
+        if (
+          this.accounts.some(
+            (a) => a.id !== account.id && a.avatar_url === avatarUrl,
+          )
+        ) {
+          throw new MockApiError(
+            "validation_failed",
+            "That photo is already in use",
+            422,
+          );
+        }
+      }
+    }
+
     if (renaming !== null) {
       this.rename(account.username, renaming);
       this.usernameChangedAt.set(account.id, Date.now());
@@ -813,6 +857,16 @@ export class MockStore {
     if (bio !== undefined) {
       account.bio = bio;
       if (designer) designer.bio = bio;
+    }
+    if (avatarUrl !== undefined) {
+      account.avatar_url = avatarUrl;
+      if (designer) {
+        designer.avatar_url = avatarUrl;
+        for (const post of this.posts) {
+          if (post.designer.id === designer.id)
+            post.designer.avatar_url = avatarUrl;
+        }
+      }
     }
     if (patch.profile_location !== undefined) {
       account.profile_location = patch.profile_location;
@@ -4111,9 +4165,13 @@ export class MockStore {
 
   // -- media (composer uploads — stands in for object storage) --------------
 
-  uploadMedia(data: string, contentType: string): { id: string; url: string } {
+  uploadMedia(
+    data: string,
+    contentType: string,
+    meta: { kind?: string; owner?: string } = {},
+  ): { id: string; url: string } {
     const mediaId = id("med");
-    this.media.set(mediaId, { data, contentType });
+    this.media.set(mediaId, { data, contentType, ...meta });
     return { id: mediaId, url: `/api/mock/v1/media/${mediaId}` };
   }
 
