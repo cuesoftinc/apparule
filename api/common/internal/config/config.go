@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"slices"
@@ -28,6 +29,8 @@ type Config struct {
 	Redis   Redis
 	Storage Storage
 	Wake    Wake
+	// Playback serves Reel playlists from this API with signed segments.
+	Playback Playback
 
 	// WebURL is where the browser lands after Google sign-in (the web app).
 	WebURL string
@@ -130,6 +133,13 @@ type Auth struct {
 	// guess yet still gets its first). Another client's guesses never count.
 	EmailCodeMaxAttempts   int
 	EmailCodeDailyFailures int
+	// The review address (REVIEW_SIGNIN_EMAIL) has its own request caps, an hour and a day, applied per address and per
+	// requester in place of the ordinary ones; zero takes the defaults (10 and 30). ReviewSignInFailureLimit is how many wrong
+	// guesses at the review address, over all client bindings in 24 hours, switch the fixed code off for the rest of the
+	// window; zero takes the default (10).
+	EmailCodeReviewHour      int
+	EmailCodeReviewDay       int
+	ReviewSignInFailureLimit int
 	// Verify calls per hour: a source with EmailVerifySourceHour calls that did
 	// not redeem a code (counted when each call arrives) is refused until the
 	// hour ends (a right code from any other source still redeems), and every
@@ -218,6 +228,15 @@ type Storage struct {
 	AccessKey string
 	SecretKey string
 	UseSSL    bool
+}
+
+// Playback: API_PUBLIC_URL (https://api.apparule.com) turns on API-served playlists; CDN_HOST, CDN_KEY_NAME and
+// CDN_SIGNING_KEY (base64url, 128 bit) then sign their segments for Cloud CDN, else the store signs each one.
+type Playback struct {
+	APIURL     string
+	CDNHost    string
+	CDNKeyName string
+	CDNKey     []byte
 }
 
 type Ticket struct {
@@ -384,6 +403,7 @@ func Load() (*Config, error) {
 			SecretKey: os.Getenv("STORAGE_SECRET_KEY"),
 			UseSSL:    os.Getenv("STORAGE_USE_SSL") != "false",
 		},
+		Playback: playbackFromEnv(),
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
@@ -493,6 +513,9 @@ func Load() (*Config, error) {
 		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,
 		EmailCodeMaxAttempts:      atoi(os.Getenv("EMAIL_CODE_MAX_ATTEMPTS"), 5),
 		EmailCodeDailyFailures:    atoi(os.Getenv("EMAIL_CODE_DAILY_FAILURE_LIMIT"), 20),
+		EmailCodeReviewHour:       atoi(os.Getenv("EMAIL_CODE_REVIEW_HOURLY_LIMIT"), 10),
+		EmailCodeReviewDay:        atoi(os.Getenv("EMAIL_CODE_REVIEW_DAILY_LIMIT"), 30),
+		ReviewSignInFailureLimit:  atoi(os.Getenv("REVIEW_SIGNIN_FAILURE_LIMIT"), 10),
 		EmailVerifySourceHour:     atoi(os.Getenv("EMAIL_VERIFY_SOURCE_HOURLY_LIMIT"), 60),
 		EmailVerifyGlobalHour:     atoi(os.Getenv("EMAIL_VERIFY_GLOBAL_HOURLY_LIMIT"), 30000),
 		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),
@@ -723,4 +746,24 @@ func atoi(v string, fallback int) int {
 		return n
 	}
 	return fallback
+}
+
+func playbackFromEnv() Playback {
+	p := Playback{
+		APIURL:     strings.TrimRight(strings.TrimSpace(os.Getenv("API_PUBLIC_URL")), "/"),
+		CDNHost:    strings.TrimSpace(os.Getenv("CDN_HOST")),
+		CDNKeyName: strings.TrimSpace(os.Getenv("CDN_KEY_NAME")),
+	}
+	if raw := strings.TrimSpace(os.Getenv("CDN_SIGNING_KEY")); raw != "" {
+		key, err := base64.URLEncoding.DecodeString(raw)
+		if err != nil {
+			key, err = base64.RawURLEncoding.DecodeString(raw)
+		}
+		if err != nil || len(key) != 16 {
+			slog.Warn("CDN_SIGNING_KEY is not a base64url 128 bit key; segments are signed by the store", "step", "startup")
+		} else {
+			p.CDNKey = key
+		}
+	}
+	return p
 }

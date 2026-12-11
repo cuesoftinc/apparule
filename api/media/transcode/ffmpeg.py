@@ -179,9 +179,35 @@ async def make_ladder(settings: Settings, clip: bytes, purpose: str) -> Ladder:
     return Ladder(files, heights, max(1, round(info.duration * 1000)), run_id)
 
 
-async def make_poster(settings: Settings, clip: bytes, purpose: str) -> tuple[bytes, int]:
-    """One still of the clip and its duration in milliseconds, for the Google Transcoder path (its template makes the ladder
-    only). Raises TranscodeError for a clip that cannot be read or is too long for a Reel."""
+@dataclass(frozen=True)
+class Prepared:
+    """What the Google Transcoder path needs from one read of the clip."""
+
+    poster: bytes
+    duration_ms: int
+    # The clip the Transcoder reads: the upload, or the upload with a silent AAC track added when it has none (a job
+    # whose ladder carries audio fails as AudioMissing on a clip without any).
+    clip: bytes
+    content_type: str | None
+    # Taller than wide once rotation is applied: the portrait template sizes rungs by width, so the aspect ratio is kept.
+    portrait: bool
+
+
+def silent_track_args(source: Path, out: Path) -> list[str]:
+    return [
+        "-hide_banner", "-nostdin", "-v", "error", "-y",
+        "-protocol_whitelist", "file", "-f", "mov", "-i", str(source),
+        "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", "-shortest",
+        "-movflags", "+faststart", "-f", "mp4",
+        str(out / "silent.mp4"),
+    ]  # fmt: skip
+
+
+async def prepare_clip(settings: Settings, clip: bytes, purpose: str) -> Prepared:
+    """One still of the clip, its duration, its orientation and the clip with sound, for the Google Transcoder path (its
+    templates make the ladder only). Raises TranscodeError for a clip that cannot be read or is too long for a Reel."""
     with tempfile.TemporaryDirectory(prefix="apparule-media-") as work:
         root = Path(work)
         source, out = root / "in.bin", root / "out"
@@ -194,9 +220,16 @@ async def make_poster(settings: Settings, clip: bytes, purpose: str) -> tuple[by
             code, _, err = await _run(
                 settings.ffmpeg, poster_args(source, out, info, rungs(min(info.width, info.height), settings.top_rung)[0]), settings.transcode_timeout_seconds
             )
+            poster = out / "poster.jpg"
+            if code != 0 or not poster.is_file():
+                raise TranscodeError(FAILED, err.strip() or f"ffmpeg exited {code}")
+            prepared, content_type = clip, None
+            if not info.has_audio:
+                code, _, err = await _run(settings.ffmpeg, silent_track_args(source, out), settings.transcode_timeout_seconds)
+                silent = out / "silent.mp4"
+                if code != 0 or not silent.is_file():
+                    raise TranscodeError(FAILED, err.strip() or f"ffmpeg exited {code}")
+                prepared, content_type = silent.read_bytes(), "video/mp4"
         except FileNotFoundError as exc:
             raise TranscodeError(FAILED, "ffmpeg is missing") from exc
-        poster = out / "poster.jpg"
-        if code != 0 or not poster.is_file():
-            raise TranscodeError(FAILED, err.strip() or f"ffmpeg exited {code}")
-        return poster.read_bytes(), max(1, round(info.duration * 1000))
+        return Prepared(poster.read_bytes(), max(1, round(info.duration * 1000)), prepared, content_type, info.width < info.height)
