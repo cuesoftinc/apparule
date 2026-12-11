@@ -93,6 +93,22 @@ def compare(router, spec):
     return findings
 
 
+def duplicate_paths(root):
+    """Paths the spec lists twice: a YAML parser refuses the file and the API reference page goes blank."""
+    seen, dup, in_paths = set(), [], False
+    with open(os.path.join(root, "docs/api/openapi.yaml"), encoding="utf-8") as fh:
+        for line in fh:
+            if re.match(r"^\S", line):
+                in_paths = line.startswith("paths:")
+                continue
+            m = PATH_KEY.match(line) if in_paths else None
+            if m:
+                if m.group(1) in seen:
+                    dup.append(m.group(1))
+                seen.add(m.group(1))
+    return dup
+
+
 def run(root, out=sys.stdout):
     try:
         router = router_ops(root)
@@ -104,6 +120,7 @@ def run(root, out=sys.stdout):
         print(f"check-api-contract: read {len(router)} router routes and {len(spec)} spec operations; one side is empty", file=sys.stderr)
         return 1
     findings = compare(router, spec)
+    findings += [f"{path}: listed twice in docs/api/openapi.yaml" for path in duplicate_paths(root)]
     for line in findings:
         print(line, file=out)
     print(f"check-api-contract: {len(router)} router routes, {len(spec)} spec operations, {len(findings)} findings", file=out)
