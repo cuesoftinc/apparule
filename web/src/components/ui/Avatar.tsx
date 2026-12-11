@@ -111,7 +111,7 @@ export function Avatar({
                     : "text-micro",
             )}
           >
-            {initials(name)}
+            <span aria-hidden>{initials(name)}</span>
           </span>
         )}
       </span>

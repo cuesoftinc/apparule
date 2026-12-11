@@ -30,10 +30,17 @@ function initials(name: string): string {
     .join("");
 }
 
-export function LiveBadge({ className }: { className?: string }) {
+export function LiveBadge({
+  className,
+  decorative = false,
+}: {
+  className?: string;
+  decorative?: boolean;
+}) {
   const t = useT();
   return (
     <span
+      aria-hidden={decorative || undefined}
       className={clsx(
         "flex h-6 items-center gap-1 rounded-pill bg-live px-2 text-micro font-semibold text-on-media",
         className,
@@ -107,6 +114,7 @@ export function StoryRing({
           />
         ) : (
           <span
+            aria-hidden
             className={clsx(
               "select-none text-micro font-semibold text-text-2",
               wide && "md:text-title",
@@ -117,7 +125,9 @@ export function StoryRing({
         )}
       </span>
       {kind === "live" ? (
-        <LiveBadge className="absolute -bottom-1 start-1/2 -translate-x-1/2 rtl:translate-x-1/2" />
+        <LiveBadge
+          decorative
+          className="absolute -bottom-1 start-1/2 -translate-x-1/2 rtl:translate-x-1/2" />
       ) : null}
       {kind === "own-add" ? (
         <span
