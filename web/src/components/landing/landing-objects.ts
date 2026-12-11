@@ -34,7 +34,7 @@ export const OBJECTS = {
     },
     {
       kind: "hero-spool",
-      left: "14vw",
+      left: "10vw",
       top: "6%",
       width: w(46, 6, 120),
       from: { y: 80, turn: 60 },
@@ -104,7 +104,7 @@ export const OBJECTS = {
       width: w(50, 6, 150),
       from: { x: -50, y: 70, turn: -20 },
       depth: 50,
-      tablet: true,
+      desktop: true,
     },
     {
       kind: "designers-bolt",
@@ -147,8 +147,7 @@ export const OBJECTS = {
       width: side(7, 170),
       depth: 120,
       angle: -6,
-      tablet: true,
-      onTablet: { left: "2vw", top: "5%", width: w(56, 7, 170) },
+      desktop: true,
     },
     {
       kind: "trust-shield",
@@ -158,8 +157,7 @@ export const OBJECTS = {
       from: { x: 50, y: 80, turn: 25 },
       depth: 70,
       pace: 1,
-      tablet: true,
-      onTablet: { right: "3vw", bottom: "6%", width: w(80, 10, 240) },
+      desktop: true,
     },
   ],
   getTheApp: [
@@ -192,8 +190,7 @@ export const OBJECTS = {
       width: side(10, 260),
       depth: 110,
       angle: -6,
-      tablet: true,
-      onTablet: { left: "2vw", top: "3%", width: w(80, 10, 260) },
+      desktop: true,
     },
     {
       kind: "dev-terminal",
@@ -224,8 +221,7 @@ export const OBJECTS = {
       width: side(12, 300),
       from: { x: -70, y: 70, turn: -15 },
       depth: 55,
-      tablet: true,
-      onTablet: { left: "2vw", bottom: "4%", width: w(90, 12, 300) },
+      desktop: true,
     },
   ],
   faq: [
@@ -236,8 +232,7 @@ export const OBJECTS = {
       width: side(6, 150),
       depth: 120,
       angle: -8,
-      tablet: true,
-      onTablet: { left: "2vw", top: "5%", width: w(48, 6, 150) },
+      desktop: true,
     },
     {
       kind: "faq-speech",
@@ -259,7 +254,7 @@ export const OBJECTS = {
       from: { x: -60, y: 50, turn: 35 },
       depth: 110,
       angle: -6,
-      tablet: true,
+      desktop: true,
     },
     {
       kind: "comm-heart",
@@ -303,8 +298,7 @@ export const OBJECTS = {
       from: { x: -60, y: 50, turn: 40 },
       depth: 100,
       angle: -8,
-      tablet: true,
-      onTablet: { left: "6vw", top: "11%", width: w(60, 8, 210) },
+      desktop: true,
     },
     {
       kind: "final-gift",
@@ -314,8 +308,7 @@ export const OBJECTS = {
       depth: 90,
       angle: 6,
       pace: 1,
-      tablet: true,
-      onTablet: { right: "8vw", bottom: "7%", width: w(70, 10, 250) },
+      desktop: true,
     },
   ],
 } as const satisfies Record<string, readonly Placement[]>;

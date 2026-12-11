@@ -465,6 +465,26 @@ function Stage() {
         data-stage="fashion-weeks"
         data-active={active}
         role="group"
+        // the arrow keys step from show to show while focus is in the stage (the page's own scroll does the rest)
+        onKeyDown={(event) => {
+          const trackEl = track.current;
+          const stageEl = stage.current;
+          if (!trackEl || !stageEl) return;
+          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+          const rtl = document.documentElement.dir === "rtl";
+          const by = (event.key === "ArrowRight") !== rtl ? 1 : -1;
+          const next = Math.min(Math.max(active + by, 0), total - 1);
+          if (next === active) return;
+          event.preventDefault();
+          const range = trackEl.offsetHeight - stageEl.offsetHeight;
+          window.scrollTo({
+            top:
+              trackEl.getBoundingClientRect().top +
+              window.scrollY +
+              ((next + 0.5) / total) * range,
+            behavior: prefersReducedMotion() ? "auto" : "smooth",
+          });
+        }}
         aria-roledescription={tNow("carousel")}
         aria-label={N_("Fashion weeks and runways")}
         className="sticky top-0 isolate h-screen overflow-hidden bg-black"
