@@ -575,6 +575,20 @@ void main() {
       );
     });
 
+    test('a camera capture refused for the Privacy switch says so', () async {
+      createError = _error('ai_processing_off', <String, dynamic>{});
+      await expectLater(
+        submit(),
+        throwsA(
+          isA<CaptureUnavailableException>().having(
+            (e) => e.problem,
+            'problem',
+            CaptureProblem.photoProcessingOff,
+          ),
+        ),
+      );
+    });
+
     test('a safety refusal carries the gateway sentence', () async {
       const sentence =
           'This photo can’t be used for measuring. It may show nudity, '

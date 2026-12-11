@@ -201,7 +201,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       orderId: json['request_id'] as String,
       authorId: authorId,
       body: json['body'] as String,
-      imageUrl: json['image_url'] as String?,
+      imageUrls: <String>[
+        if (json['image_url'] case final String url) url,
+      ],
       own: _isViewerAccount(authorId),
       createdAt: seedDaysAgoAt(
         now,
@@ -348,9 +350,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   }
 
   @override
-  Future<ThreadMessage> sendPhoto(
+  Future<ThreadMessage> sendPhotos(
     String orderId,
-    String path, {
+    List<String> paths, {
     String body = '',
   }) async {
     await _ensureLoaded();
@@ -366,7 +368,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       body: body.trim(),
       own: true,
       createdAt: _now(),
-      imageUrl: path,
+      imageUrls: List<String>.of(paths),
     );
     _messages.add(message);
     return message;

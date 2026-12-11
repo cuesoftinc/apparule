@@ -1254,10 +1254,18 @@ class _UnavailableStep extends StatelessWidget {
     message: state.problemMessage,
     photo: state.frontPhoto?.bytes,
     onRetry: () => unawaited(viewModel.retrySubmit()),
+    onOpenPrivacy: () => unawaited(_openPrivacy(context)),
     onEnterManually: () => _enterManually(context, viewModel),
     onBack: onBack,
     clientName: clientName,
   );
+
+  /// The Privacy switch that turned capture off; back from it the same
+  /// photos go again, and the API answers whether the switch is on now.
+  Future<void> _openPrivacy(BuildContext context) async {
+    await const PrivacySettingsRoute().push<void>(context);
+    await viewModel.retrySubmit();
+  }
 }
 
 /// Results step — Figma `Measurements`: the Women and Men and in and cm

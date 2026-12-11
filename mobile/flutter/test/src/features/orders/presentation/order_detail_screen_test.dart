@@ -615,10 +615,12 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Photos'));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey<String>('order-staged-photo')),
-        findsOneWidget,
-      );
+      for (var i = 0; i < 3; i++) {
+        expect(
+          find.byKey(ValueKey<String>('order-staged-photo-$i')),
+          findsOneWidget,
+        );
+      }
 
       await tester.enterText(find.byType(TextField), 'Ivory, like this');
       await tester.pump();
@@ -626,13 +628,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byKey(const ValueKey<String>('order-staged-photo')),
+        find.byKey(const ValueKey<String>('order-staged-photo-0')),
         findsNothing,
       );
       expect(find.textContaining('Ivory, like this'), findsOneWidget);
       final thread = await repository.messages('req-apr-1042');
-      expect(thread.last.imageUrl, isNotNull);
+      expect(thread.last.imageUrls, hasLength(3));
       expect(thread.last.body, 'Ivory, like this');
+      // Three pictures draw as a grid in the one bubble (only it has a
+      // third picture).
+      expect(
+        find.byKey(const ValueKey<String>('order-thread-photo-2')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a staged photo can be removed before it goes', (tester) async {
@@ -641,16 +649,36 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Photos'));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Remove Photo'));
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.bySemanticsLabel('Remove Photo').first);
+        await tester.pumpAndSettle();
+      }
 
       expect(
-        find.byKey(const ValueKey<String>('order-staged-photo')),
+        find.byKey(const ValueKey<String>('order-staged-photo-0')),
         findsNothing,
       );
       // With no text and no photo Send is gone, so nothing can go.
       expect(find.bySemanticsLabel('Send message'), findsNothing);
       expect((await repository.messages('req-apr-1042')).length, before);
+    });
+
+    testWidgets('a removed photo leaves the others staged', (tester) async {
+      await bootToOrder(tester, 'req-apr-1042');
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Remove Photo').first);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-2')),
+        findsNothing,
+      );
     });
 
     testWidgets('a failed photo send keeps the photo with retry', (
@@ -674,7 +702,7 @@ void main() {
       expect(find.text('Couldn’t send — tap to retry'), findsNothing);
       final thread = await repository.messages('req-apr-1042');
       expect(thread.length, before + 1);
-      expect(thread.last.imageUrl, isNotNull);
+      expect(thread.last.imageUrls, hasLength(3));
     });
   });
 }

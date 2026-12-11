@@ -255,7 +255,7 @@ void main() {
   });
 
   test(
-    'sendPhoto goes up through the order ticket and names the media id',
+    'sendPhotos goes up through the order ticket and names the media id',
     () async {
       final uploads = RecordingDio(
         (o, b) => jsonReply(202, <String, Object?>{}),
@@ -310,9 +310,9 @@ void main() {
         ),
       );
 
-      final sent = await repository.sendPhoto(
+      final sent = await repository.sendPhotos(
         'r-1',
-        file.path,
+        <String>[file.path],
         body: ' Ivory, like this ',
       );
 
@@ -323,7 +323,7 @@ void main() {
         'body': 'Ivory, like this',
       });
       expect(sent.own, isTrue);
-      expect(sent.imageUrl, 'https://cdn.example.com/media-7.jpg');
+      expect(sent.imageUrls, <String>['https://cdn.example.com/media-7.jpg']);
     },
   );
 
@@ -371,13 +371,87 @@ void main() {
       ),
     );
 
-    final sent = await repository.sendPhoto('r-1', file.path);
+    final sent = await repository.sendPhotos('r-1', <String>[file.path]);
 
     expect(posted('/messages'), {
       'media_ids': ['media-8'],
     });
     expect(sent.body, isEmpty);
-    expect(sent.imageUrl, 'https://cdn.example.com/media-8.jpg');
+    expect(sent.imageUrls, <String>['https://cdn.example.com/media-8.jpg']);
+  });
+
+  test('several photos go in one batch and one message, in order', () async {
+    final uploads = RecordingDio((o, b) => jsonReply(202, <String, Object?>{}));
+    final files = <File>[
+      for (final name in <String>['a', 'b', 'c'])
+        File('${Directory.systemTemp.path}/order_thread_multi_$name.jpg')
+          ..writeAsBytesSync(<int>[0, 1, 2]),
+    ];
+    addTearDown(() {
+      for (final file in files) {
+        file.deleteSync();
+      }
+    });
+    useReply((options, body) {
+      final path = options.path;
+      if (path == '/api/v1/me') return stubJson(200, _me);
+      if (path == '/api/v1/requests/r-1/attachments/tickets') {
+        return stubJson(201, {
+          'id': 'b1',
+          'upload': {
+            'ticket': 'v1.t',
+            'url': 'https://uploads.example.com/api/v1/uploads',
+            'fields': ['images'],
+          },
+        });
+      }
+      if (path == '/api/v1/media/batches/b1') {
+        return stubJson(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-1'},
+            {'id': 'media-2'},
+            {'id': 'media-3'},
+          ],
+        });
+      }
+      return stubJson(201, {
+        'id': 'm-6',
+        'request_id': 'r-1',
+        'author_id': 'u-customer',
+        'body': 'Three angles',
+        'image_url': 'https://cdn.example.com/media-1.jpg',
+        'attachments': [
+          {'id': 'media-1', 'url': 'https://cdn.example.com/media-1.jpg'},
+          {'id': 'media-2', 'url': 'https://cdn.example.com/media-2.jpg'},
+          {'id': 'media-3', 'url': 'https://cdn.example.com/media-3.jpg'},
+        ],
+        'created_at': '2026-12-02T11:00:00Z',
+      });
+    });
+    final repository = OrderRepositoryApi(
+      dio: dio,
+      uploader: MediaUploader(
+        dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+
+    final sent = await repository.sendPhotos('r-1', <String>[
+      for (final file in files) file.path,
+    ], body: 'Three angles');
+
+    expect(posted('/attachments/tickets'), {'count': 3});
+    expect(posted('/messages'), {
+      'media_ids': ['media-1', 'media-2', 'media-3'],
+      'body': 'Three angles',
+    });
+    expect(sent.imageUrls, <String>[
+      'https://cdn.example.com/media-1.jpg',
+      'https://cdn.example.com/media-2.jpg',
+      'https://cdn.example.com/media-3.jpg',
+    ]);
   });
 
   group('actions', () {
