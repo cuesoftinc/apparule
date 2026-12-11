@@ -35,7 +35,7 @@ export function buttonClasses(kind: ButtonKind, size: ButtonSize): string {
     "transition-transform duration-120 ease-standard not-disabled:active:scale-[0.98]",
     "motion-reduce:transition-none motion-reduce:active:scale-100",
     "disabled:opacity-40 disabled:cursor-not-allowed",
-    size === "md" ? "h-11 px-4 text-body" : "h-9 px-3 text-caption",
+    size === "md" ? "h-11 min-h-11 px-4 text-body" : "h-9 min-h-9 px-3 text-caption",
     kind === "primary" &&
       "bg-accent text-on-accent not-disabled:hover:bg-accent-pressed not-disabled:active:bg-accent-pressed",
     kind === "secondary" &&
