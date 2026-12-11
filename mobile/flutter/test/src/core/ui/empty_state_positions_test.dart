@@ -108,7 +108,7 @@ const _Figma _orderGone = (
 
 /// The floor of the gap a tab screen centres its state in: 24 above the
 /// floating bar, which is [AppLayoutTokens.barHeight] tall and sits at
-/// [floatingBarRestOffset] over the system inset on the screen's foot.
+/// `floatingBarRestOffset` over the system inset on the screen's foot.
 double _barFloor(bool ios) {
   final screen = ios ? 852.0 : 915.0;
   final inset = ios ? 34.0 : 16.0;
