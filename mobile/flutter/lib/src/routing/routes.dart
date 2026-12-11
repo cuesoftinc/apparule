@@ -63,6 +63,7 @@ import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/press/presentation/event_press_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_kit_screen.dart';
+import 'package:apparule/src/features/press/presentation/press_profile_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_replays_screen.dart';
 import 'package:apparule/src/features/press/presentation/press_screen.dart';
 import 'package:apparule/src/features/press/presentation/staff_verifications_screen.dart';
@@ -1194,6 +1195,17 @@ class PressReplaysRoute extends GoRouteData with $PressReplaysRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const PressReplaysScreen();
+}
+
+@TypedGoRoute<PressProfileRoute>(path: '/press-profile/:username')
+class PressProfileRoute extends GoRouteData with $PressProfileRoute {
+  const PressProfileRoute({required this.username});
+
+  final String username;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      PressProfileScreen(username: username);
 }
 
 @TypedGoRoute<StaffVerificationsRoute>(path: '/staff/verifications')

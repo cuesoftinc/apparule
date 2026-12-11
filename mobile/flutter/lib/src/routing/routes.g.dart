@@ -76,6 +76,7 @@ List<RouteBase> get $appRoutes => [
   $rolesSettingsRoute,
   $pressRoute,
   $pressReplaysRoute,
+  $pressProfileRoute,
   $staffVerificationsRoute,
   $designerPressKitRoute,
   $eventPressKitRoute,
@@ -2444,6 +2445,37 @@ mixin $PressReplaysRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/press/replays');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $pressProfileRoute => GoRouteData.$route(
+  path: '/press-profile/:username',
+  hasOverriddenOnExit: false,
+  factory: $PressProfileRoute._fromState,
+);
+
+mixin $PressProfileRoute on GoRouteData {
+  static PressProfileRoute _fromState(GoRouterState state) =>
+      PressProfileRoute(username: state.pathParameters['username']!);
+
+  PressProfileRoute get _self => this as PressProfileRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/press-profile/${Uri.encodeComponent(_self.username)}',
+  );
 
   @override
   void go(BuildContext context) => context.go(location);

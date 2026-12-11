@@ -12,9 +12,11 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
+import 'package:apparule/src/core/ui/role_badge.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
@@ -128,6 +130,17 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                           postId: state.value!.posts.first.id,
                         ).push<void>(context),
                       ),
+                    ),
+                  ),
+                if (profile.pressVerified &&
+                    ref.capabilityOn(Capability.pressBuyers))
+                  ProfileMenuEntry(
+                    AppIcons.megaphone,
+                    l10n.pressProfileTitle,
+                    () => unawaited(
+                      PressProfileRoute(
+                        username: profile.username,
+                      ).push<void>(context),
                     ),
                   ),
                 if (profile.isDesigner)
@@ -312,6 +325,17 @@ class _PublicBody extends ConsumerWidget {
     final profileHeader = ProfileHeader(
       kind: ProfileHeaderKind.designer,
       name: profile.displayName,
+      nameMarks: profile.pressVerified || profile.buyerVerified
+          ? RoleVerifiedMarks(
+              pressVerified: profile.pressVerified,
+              buyerVerified: profile.buyerVerified,
+              onPressedPress: () => unawaited(
+                PressProfileRoute(
+                  username: profile.username,
+                ).push<void>(context),
+              ),
+            )
+          : null,
       image: seedMediaImageOrNull(profile.avatarUrl),
       bio: profile.bio,
       meta: meta,
@@ -389,12 +413,7 @@ class _PublicBody extends ConsumerWidget {
         : profileHeader;
     final header = this.header;
     if (header != null) {
-      return ProfilePanes(
-        header: header,
-        block: block,
-        tabs: tabs,
-        grid: grid,
-      );
+      return ProfilePanes(header: header, block: block, tabs: tabs, grid: grid);
     }
     return CustomScrollView(
       slivers: <Widget>[
