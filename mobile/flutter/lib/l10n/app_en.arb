@@ -6783,5 +6783,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "clientCopyStopSharing": "Stop Sharing",
+  "clientCopyStopSharingTitle": "Stop Sharing Their Copy?",
+  "clientCopyStopSharingBody": "Links already sent to {name} stop showing their measurements. You can send a new copy any time.",
+  "@clientCopyStopSharingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCopyStopSharingFailed": "Couldn’t stop sharing — try again.",
+  "clientCopySharingStopped": "Sharing stopped"
 }

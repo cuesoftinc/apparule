@@ -68,7 +68,15 @@ const DATE = () =>
     year: "numeric",
   });
 
-type Card = null | "options" | "manual" | "edit" | "share" | "copy" | "delete";
+type Card =
+  | null
+  | "options"
+  | "manual"
+  | "edit"
+  | "share"
+  | "copy"
+  | "stop-copy"
+  | "delete";
 
 function Panel({
   title,
@@ -450,6 +458,43 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         />
       ) : null}
       <VaultDialog
+        open={card === "stop-copy"}
+        onOpenChange={(open) => setCard(open ? "stop-copy" : null)}
+        title={t("Stop Sharing Their Copy?")}
+        size="sm"
+        testId="client-stop-copy-dialog"
+      >
+        <p className="p-4 text-body text-text-2">
+          {t(
+            "Links already sent to {name} stop showing their measurements. You can send a new copy any time.",
+            { name: detail.name },
+          )}
+        </p>
+        <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
+          <Button kind="secondary" onClick={() => setCard(null)}>
+            {t("Keep")}
+          </Button>
+          <Button
+            kind="destructive"
+            data-testid="client-stop-copy-confirm"
+            onClick={() =>
+              void client.revokeCopies().then(
+                () => {
+                  setCard(null);
+                  showToast({
+                    kind: "success",
+                    message: N_("Sharing stopped"),
+                  });
+                },
+                fail(N_("Couldn’t stop sharing — try again.")),
+              )
+            }
+          >
+            {t("Stop Sharing")}
+          </Button>
+        </div>
+      </VaultDialog>
+      <VaultDialog
         open={card === "delete"}
         onOpenChange={(open) => setCard(open ? "delete" : null)}
         title={t("Delete This Client?")}
@@ -663,6 +708,13 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     onClick={() => setCard("copy")}
                   >
                     {t("Send Their Copy")}
+                  </Button>
+                  <Button
+                    kind="ghost"
+                    data-testid="client-stop-copy"
+                    onClick={() => setCard("stop-copy")}
+                  >
+                    {t("Stop Sharing")}
                   </Button>
                 </div>
               ) : null}

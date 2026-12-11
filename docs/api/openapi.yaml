@@ -727,7 +727,7 @@ paths:
         "503": {"description": "email_unavailable | sms_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
     delete:
       tags: [designer]
-      summary: "Stop every link already sent for this client: they read as expired. Changing the entry's contact does the same"
+      summary: "Stop every link already sent for this client: they read as expired. Changing the entry's contact, and deleting or editing any of the client's measurements, does the same; copies sent by other members of the workspace are included and their values are dropped"
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "204": { description: "Revoked" }

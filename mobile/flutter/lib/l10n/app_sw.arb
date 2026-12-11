@@ -3027,5 +3027,10 @@
   "clientCopyEmailBody": "Tunamtumia {name} vipimo vyake vya karibuni kwa {contact}, pamoja na kiungo kinachofunguka bila akaunti kwa siku 14.",
   "clientCopyTextBody": "Tunamtumia {name} ujumbe wenye kiungo cha vipimo vyake vya karibuni kwa {contact}. Kinafunguka bila akaunti kwa siku 14.",
   "clientCopyNoContact": "Hariri mteja huyu kwanza ili kuhifadhi anwani ya barua pepe au nambari ya simu pamoja na msimbo wa nchi.",
-  "clientCopyAgreed": "{name} amekubali kupokea vipimo vyake hapa"
+  "clientCopyAgreed": "{name} amekubali kupokea vipimo vyake hapa",
+  "clientCopyStopSharing": "Acha Kushiriki",
+  "clientCopyStopSharingTitle": "Acha Kushiriki Nakala Yake?",
+  "clientCopyStopSharingBody": "Viungo vilivyotumwa kwa {name} havionyeshi tena vipimo vyake. Unaweza kutuma nakala mpya wakati wowote.",
+  "clientCopyStopSharingFailed": "Imeshindwa kuacha kushiriki — jaribu tena.",
+  "clientCopySharingStopped": "Kushiriki kumesimama"
 }

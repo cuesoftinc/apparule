@@ -47,6 +47,10 @@ describe("clientsRepo", () => {
       method: "POST",
       json: { consent_confirmed: true },
     });
+    await clientsRepo.revokeCopies("c1");
+    expect(apiFetch).toHaveBeenLastCalledWith("/v1/designer/clients/c1/copy", {
+      method: "DELETE",
+    });
     await clientsRepo.copyLink("tok");
     expect(apiFetch).toHaveBeenLastCalledWith("/v1/client-copy/open", {
       method: "POST",

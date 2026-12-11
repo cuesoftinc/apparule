@@ -338,7 +338,7 @@ func (s *Services) UpdateClient(ctx context.Context, p *Principal, id string, in
 		}
 		// Links sent to the old contact must not keep showing the measurements to whoever holds it now.
 		if in.Contact != nil && *in.Contact != before.Contact {
-			return repository.RevokeClientCopies(ctx, tx, id, s.Now())
+			return repository.Bypass(ctx, tx, func() error { return repository.RevokeClientCopies(ctx, tx, id, s.Now()) })
 		}
 		return nil
 	})

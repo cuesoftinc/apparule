@@ -14425,5 +14425,40 @@
     "pt": "Abre a mensagem mais recente da Apparule, ou pede ao teu designer que te envie uma nova cópia.",
     "sw": "Fungua ujumbe wa karibuni zaidi kutoka Apparule, au mwombe mbunifu wako akutumie nakala mpya.",
     "ar": "افتح أحدث رسالة من Apparule، أو اطلب من مصممك إرسال نسخة جديدة."
+  },
+  "webCopyStopSharing": {
+    "en": "Stop Sharing",
+    "fr": "Arrêter le partage",
+    "pt": "Parar de partilhar",
+    "sw": "Acha Kushiriki",
+    "ar": "إيقاف المشاركة"
+  },
+  "webCopyStopSharingTitle": {
+    "en": "Stop Sharing Their Copy?",
+    "fr": "Arrêter de partager sa copie ?",
+    "pt": "Parar de partilhar a cópia?",
+    "sw": "Acha Kushiriki Nakala Yake?",
+    "ar": "إيقاف مشاركة نسخته؟"
+  },
+  "webCopyStopSharingBody": {
+    "en": "Links already sent to {name} stop showing their measurements. You can send a new copy any time.",
+    "fr": "Les liens déjà envoyés à {name} n’affichent plus ses mesures. Vous pouvez envoyer une nouvelle copie à tout moment.",
+    "pt": "As ligações já enviadas a {name} deixam de mostrar as medidas. Podes enviar uma nova cópia a qualquer momento.",
+    "sw": "Viungo vilivyotumwa kwa {name} havionyeshi tena vipimo vyake. Unaweza kutuma nakala mpya wakati wowote.",
+    "ar": "الروابط المرسلة سابقًا إلى {name} لن تعرض قياساته بعد الآن. يمكنك إرسال نسخة جديدة في أي وقت."
+  },
+  "webCopyStopSharingFailed": {
+    "en": "Couldn’t stop sharing — try again.",
+    "fr": "Impossible d’arrêter le partage — réessayez.",
+    "pt": "Não foi possível parar a partilha — tenta novamente.",
+    "sw": "Imeshindwa kuacha kushiriki — jaribu tena.",
+    "ar": "تعذّر إيقاف المشاركة — حاول مرة أخرى."
+  },
+  "webCopySharingStopped": {
+    "en": "Sharing stopped",
+    "fr": "Partage arrêté",
+    "pt": "Partilha parada",
+    "sw": "Kushiriki kumesimama",
+    "ar": "تم إيقاف المشاركة"
   }
 }

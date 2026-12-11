@@ -3027,6 +3027,11 @@
   "clientCopyTextBody": "Nous envoyons à {name} par SMS un lien vers ses mesures les plus récentes à {contact}. Il s’ouvre sans compte pendant 14 jours.",
   "clientCopyNoContact": "Modifiez d’abord ce client pour enregistrer une adresse e-mail ou un numéro de téléphone avec son indicatif.",
   "clientCopyAgreed": "{name} a accepté de recevoir ses mesures ici",
+  "clientCopyStopSharing": "Arrêter le partage",
+  "clientCopyStopSharingTitle": "Arrêter de partager sa copie ?",
+  "clientCopyStopSharingBody": "Les liens déjà envoyés à {name} n’affichent plus ses mesures. Vous pouvez envoyer une nouvelle copie à tout moment.",
+  "clientCopyStopSharingFailed": "Impossible d’arrêter le partage — réessayez.",
+  "clientCopySharingStopped": "Partage arrêté",
   "webLanguageSection": "Langue",
   "webLanguageDevice": "Langue de l’appareil",
   "webThemeSection": "Thème",
@@ -5087,5 +5092,10 @@
   "webCopyStoppedTitle": "Copies arrêtées",
   "webCopyStoppedBody": "Vous ne recevrez plus de copies de ce genre de la part d’aucun styliste à ce contact, et ce lien n’affiche plus vos mesures.",
   "webCopyExpiredBody": "Demandez à {designer} de vous envoyer une nouvelle copie.",
-  "webCopyInvalidBody": "Ouvrez le message le plus récent d’Apparule, ou demandez à votre styliste de vous envoyer une nouvelle copie."
+  "webCopyInvalidBody": "Ouvrez le message le plus récent d’Apparule, ou demandez à votre styliste de vous envoyer une nouvelle copie.",
+  "webCopyStopSharing": "Arrêter le partage",
+  "webCopyStopSharingTitle": "Arrêter de partager sa copie ?",
+  "webCopyStopSharingBody": "Les liens déjà envoyés à {name} n’affichent plus ses mesures. Vous pouvez envoyer une nouvelle copie à tout moment.",
+  "webCopyStopSharingFailed": "Impossible d’arrêter le partage — réessayez.",
+  "webCopySharingStopped": "Partage arrêté"
 }

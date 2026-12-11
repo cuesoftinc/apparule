@@ -238,6 +238,10 @@ void main() {
         expect(jsonDecode(request.body), <String, Object?>{
           'consent_confirmed': true,
         });
+        await repository.revokeCopies('c-1');
+        final stop = adapter.requests.last.options;
+        expect(stop.method, 'DELETE');
+        expect(stop.path, '/api/v1/designer/clients/c-1/copy');
       },
     );
 

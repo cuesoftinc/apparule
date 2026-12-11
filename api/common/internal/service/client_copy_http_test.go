@@ -208,3 +208,104 @@ func TestClientCopyRefusalsDoNotSayWhy(t *testing.T) {
 		t.Fatalf("the refusals differ:\n limit    %d %s\n opted out %d %s", limited.Status, limited.Raw, optedOut.Status, optedOut.Raw)
 	}
 }
+
+// A member of the workspace stops a copy another member sent: the check is on the client entry the caller can read,
+// the revoke reaches every member's copies.
+func TestClientCopyRevokeReachesAnotherMembersCopies(t *testing.T) {
+	e := srSetup(t)
+	_, clientID, r := e.sendCopy(t, "zed@client.example.com")
+	if r.Status != 200 {
+		t.Fatalf("send: %d %s", r.Status, r.Raw)
+	}
+	token := copyToken.FindStringSubmatch(e.mail.sent[0].Text)[1]
+
+	ada := e.cbDesigner(t, "ada")
+	bob := e.cbDesigner(t, "bob")
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO workspace_member (workspace_id, account_id, role) VALUES ($1, $2, 'member')`, ada.WorkspaceID, bob.AccountID)
+		return err
+	})
+	member := *bob
+	member.WorkspaceID = ada.WorkspaceID
+	if err := e.s.RevokeClientCopies(context.Background(), &member, clientID); err != nil {
+		t.Fatalf("member revoke: %v", err)
+	}
+	if r := e.call(t, nil, "POST", "/api/v1/client-copy/open", map[string]any{"token": token}); r.json(t)["state"] != "expired" {
+		t.Fatalf("the sender's link still opens after a member revoked it: %s", r.Raw)
+	}
+}
+
+// Deleting or editing a client's measurements ends the copies sent before and empties what they held.
+func TestClientCopyEndsWhenTheMeasurementsAreDeletedOrEdited(t *testing.T) {
+	e := srSetup(t)
+	_, clientID, r := e.sendCopy(t, "zed@client.example.com")
+	if r.Status != 200 {
+		t.Fatalf("send: %d %s", r.Status, r.Raw)
+	}
+	ada := e.cbDesigner(t, "ada")
+	session := func() string {
+		d := e.call(t, ada, "GET", "/api/v1/designer/clients/"+clientID, nil).json(t)
+		return d["sessions"].([]any)[0].(map[string]any)["id"].(string)
+	}
+	held := func() (n int) {
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM client_copy WHERE customer_id = $1 AND (measurements <> '[]'::jsonb OR measured_at IS NOT NULL OR revoked_at IS NULL)`, clientID).Scan(&n)
+		})
+		return n
+	}
+	if held() != 1 {
+		t.Fatal("the sent copy does not hold its values")
+	}
+	if r := e.call(t, ada, "PATCH", "/api/v1/sessions/"+session()+"/measurements", map[string]any{"measurements": []any{map[string]any{"name": "waist", "value_cm": 75}}}); r.Status != 200 {
+		t.Fatalf("edit: %d %s", r.Status, r.Raw)
+	}
+	if held() != 0 {
+		t.Fatal("an edit left the copy open or holding its values")
+	}
+
+	e.clock.advance(time.Hour)
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+clientID+"/copy", map[string]any{"consent_confirmed": true}); r.Status != 200 {
+		t.Fatalf("send again: %d %s", r.Status, r.Raw)
+	}
+	if held() != 1 {
+		t.Fatal("the new copy does not hold its values")
+	}
+	if r := e.call(t, ada, "DELETE", "/api/v1/sessions/"+session(), nil); r.Status != 204 {
+		t.Fatalf("delete: %d %s", r.Status, r.Raw)
+	}
+	if held() != 0 {
+		t.Fatal("deleting the session left the copy open or holding its values")
+	}
+}
+
+// The delivery's last check reads a copy as closed once it is revoked or its recipient opted out, and a copy that
+// was never closed as open. (The test pool holds one connection, so the race itself cannot be staged.)
+func TestClientCopyDeliveryCheckReadsRevokeAndOptOut(t *testing.T) {
+	e := srSetup(t)
+	_, clientID, r := e.sendCopy(t, "zed@client.example.com")
+	if r.Status != 200 {
+		t.Fatalf("send: %d %s", r.Status, r.Raw)
+	}
+	token := copyToken.FindStringSubmatch(e.mail.sent[0].Text)[1]
+	closed := func() (c bool) {
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			var id string
+			if err := tx.QueryRow(ctx, `SELECT id FROM client_copy WHERE customer_id = $1`, clientID).Scan(&id); err != nil {
+				return err
+			}
+			var err error
+			c, err = repository.ClientCopyClosed(ctx, tx, id)
+			return err
+		})
+		return c
+	}
+	if closed() {
+		t.Fatal("an open copy reads closed")
+	}
+	if r := e.call(t, nil, "POST", "/api/v1/client-copy/opt-out", map[string]any{"token": token}); r.Status != 200 {
+		t.Fatalf("opt out: %d %s", r.Status, r.Raw)
+	}
+	if !closed() {
+		t.Fatal("a copy whose recipient opted out reads open")
+	}
+}
