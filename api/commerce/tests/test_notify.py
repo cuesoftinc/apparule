@@ -1,6 +1,7 @@
 import asyncio
 import copy
 import itertools
+import logging
 
 import google.auth.exceptions
 import httpx
@@ -162,10 +163,39 @@ class RefusingCredentials:
         raise google.auth.exceptions.RefreshError("no access")
 
 
-async def test_push_auth_failure_is_logged_not_raised():
+async def test_push_auth_failure_is_logged_not_raised(caplog):
     async with httpx.AsyncClient() as client:
         fcm = FCM("apparule", client=client, credentials=RefusingCredentials())
-        assert await fcm.send(["device-1"], title="New quote", body="", data={}) == 0
+        with caplog.at_level(logging.WARNING, logger="notify.fcm"):
+            assert await fcm.send(["device-1", "device-2"], title="New quote", body="", data={}) == 0
+    [line] = [r for r in caplog.records if r.getMessage() == "push failed"]
+    assert (line.levelname, line.error, line.devices, line.failed) == ("WARNING", "RefreshError", 2, 2)
+
+
+class ValidCredentials:
+    valid = True
+    token = "access"
+
+
+async def test_a_push_that_misses_devices_is_logged_once_with_the_count(caplog):
+    answers = iter([200, 404, 403])
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(next(answers))))
+    fcm = FCM("apparule", client=client, credentials=ValidCredentials())
+    with caplog.at_level(logging.WARNING, logger="notify.fcm"):
+        assert await fcm.send(["a", "b", "c"], title="New like", body="", data={}) == 1
+    [line] = [r for r in caplog.records if r.getMessage() == "push not delivered to every device"]
+    assert (line.levelname, line.devices, line.sent, line.failed, line.refused) == ("WARNING", 3, 1, 2, "403x1,404x1")
+    assert "access" not in caplog.text and '"a"' not in caplog.text
+    await client.aclose()
+
+
+async def test_a_push_that_reaches_every_device_logs_nothing(caplog):
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200)))
+    fcm = FCM("apparule", client=client, credentials=ValidCredentials())
+    with caplog.at_level(logging.WARNING, logger="notify.fcm"):
+        assert await fcm.send(["a", "b"], title="New like", body="", data={}) == 2
+    assert caplog.records == []
+    await client.aclose()
 
 
 async def test_a_redelivered_notification_is_not_pushed_or_emailed_twice():

@@ -48,9 +48,18 @@ void main() {
       pushRoute(<String, String>{'kind': 'like'}),
       isA<NotificationsRoute>(),
     );
-    // The push carries no actor, so a follower opens the sheet, not a profile.
+    // A follow push names the follower by username and opens that profile;
+    // the "N new followers" summary names nobody and opens the sheet.
     expect(
-      pushRoute(<String, String>{'kind': 'follow', 'ref_id': 'acc-1'}),
+      pushRoute(<String, String>{'kind': 'follow', 'ref_id': 'ada.designs'}),
+      isA<PublicProfileRoute>().having(
+        (route) => route.username,
+        'username',
+        'ada.designs',
+      ),
+    );
+    expect(
+      pushRoute(<String, String>{'kind': 'follow'}),
       isA<NotificationsRoute>(),
     );
     // A kind a newer server sends.
