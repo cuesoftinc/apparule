@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -75,9 +76,8 @@ class MediaAction extends StatelessWidget {
         ? colors.violetSoft
         : colors.accentDefault;
     final glyphColor = active ? activeInk : ink;
-    // Figma Inline: the heart, comment and share art is 16 to 18 px inside the
-    // 24 px glyph box, so they draw at 19 px; Rail keeps the full 24.
-    final art = rail ? 24.0 : 19.0;
+    // Instagram draws every action glyph at 24 on both layouts.
+    const art = AppIconTokens.md;
     final glyph = switch (kind) {
       MediaActionKind.like => Icon(
         active ? AppIcons.heartFilled : AppIcons.heart,
@@ -163,7 +163,7 @@ class MediaAction extends StatelessWidget {
             minHeight: AppLayoutTokens.touchTarget,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -185,7 +185,7 @@ class MediaAction extends StatelessWidget {
     final hex =
         '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
-        'fill="${filled ? hex : 'none'}" stroke="$hex" stroke-width="1.75" '
+        'fill="${filled ? hex : 'none'}" stroke="$hex" stroke-width="1.5" '
         'stroke-linecap="round" stroke-linejoin="round">'
         ' <path d="$path"/></svg>';
   }
