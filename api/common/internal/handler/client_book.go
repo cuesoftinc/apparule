@@ -150,3 +150,8 @@ func (h *Handlers) ClientCopyOptOut(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.OptOutOfClientCopies(r.Context(), in.Token)
 	h.respond(w, r, http.StatusOK, out, err)
 }
+
+// RevokeClientCopies is DELETE /designer/clients/{id}/copy: stop every link already sent for the client.
+func (h *Handlers) RevokeClientCopies(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.RevokeClientCopies(r.Context(), principal(r), r.PathValue("id")))
+}

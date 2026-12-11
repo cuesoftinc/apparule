@@ -188,6 +188,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/designer/clients/{id}/share":       h.RequestClientShare,
 		"DELETE /api/v1/designer/clients/{id}/share":     h.StopClientShare,
 		"POST /api/v1/designer/clients/{id}/copy":        h.SendClientCopy,
+		"DELETE /api/v1/designer/clients/{id}/copy":      h.RevokeClientCopies,
 		"POST /api/v1/client-copy/open":                  h.ClientCopyOpen,
 		"POST /api/v1/client-copy/opt-out":               h.ClientCopyOptOut,
 		"GET /api/v1/me/measurement-shares":              h.MyShares,

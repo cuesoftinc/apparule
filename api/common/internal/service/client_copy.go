@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -117,6 +118,12 @@ type copyJob struct {
 	expires  time.Time
 }
 
+// errCopyUnavailable is the one answer for a copy that cannot go to an address because it opted out or already got its
+// day's copies from every designer: which of the two, and whether anyone else sends there, stays in the server's log.
+func errCopyUnavailable() error {
+	return conflict("copy_unavailable", "We couldn't send this copy to this contact. Contact your client another way")
+}
+
 // SendClientCopy is POST /designer/clients/{id}/copy.
 func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID string, in ClientCopyInput) (*ClientCopySent, error) {
 	if err := bookDesigner(p); err != nil {
@@ -138,6 +145,10 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 		if kind == "email" && s.Mailer == nil || kind == "sms" && s.SMS == nil {
 			return newErr(http.StatusServiceUnavailable, kind+"_unavailable", "Sending is not available right now")
 		}
+		hash := s.copyHash(to)
+		if err := repository.LockClientCopyActors(ctx, tx, clientID, hash); err != nil {
+			return err
+		}
 		own, err := repository.ListSessions(ctx, tx, clientID, 0, 200)
 		if err != nil {
 			return err
@@ -151,7 +162,6 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 			return conflict("nothing_to_send", "Take measurements for this client before sending their copy")
 		}
 		now := s.Now()
-		hash := s.copyHash(to)
 		if err := s.checkCopyLimits(ctx, tx, p, clientID, hash, now); err != nil {
 			return err
 		}
@@ -166,11 +176,29 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 		for _, m := range latest {
 			job.measures = append(job.measures, mail.ClientCopyMeasure{Name: m.Name, ValueCM: m.ValueCM})
 		}
-		job.id, err = repository.InsertClientCopy(ctx, tx, clientID, p.AccountID, kind, hash, now, job.expires)
+		snapshot := make([]model.Measurement, len(latest))
+		for i, m := range latest {
+			snapshot[i] = model.Measurement{Name: m.Name, ValueCM: m.ValueCM}
+		}
+		raw, err := json.Marshal(snapshot)
+		if err != nil {
+			return err
+		}
+		measuredAt := sessions[0].CreatedAt
+		job.id, err = repository.InsertClientCopy(ctx, tx, clientID, p.AccountID, kind, hash, raw, &measuredAt, now, job.expires)
 		return err
 	})
 	if err != nil {
 		return nil, err
+	}
+	if closed, err := s.copyClosed(ctx, job.id); err != nil || closed {
+		// An opt-out or a revoke landed between the checks and the send.
+		s.dropClientCopy(ctx, job.id)
+		if err != nil {
+			return nil, err
+		}
+		slog.InfoContext(ctx, "client copy refused", "step", "client_copy", "reason", "closed_before_send")
+		return nil, errCopyUnavailable()
 	}
 	if err := s.deliverCopy(ctx, job); err != nil {
 		s.dropClientCopy(ctx, job.id)
@@ -208,18 +236,40 @@ func (s *Services) checkCopyLimits(ctx context.Context, tx pgx.Tx, p *Principal,
 		if out, err := repository.ClientCopyOptedOut(ctx, tx, hash); err != nil {
 			return err
 		} else if out {
-			return conflict("copy_opted_out", "This person asked not to receive copies of their measurements")
+			slog.InfoContext(ctx, "client copy refused", "step", "client_copy", "reason", "opted_out", "client_id", clientID)
+			return errCopyUnavailable()
 		}
 		n, err := repository.ClientCopiesTo(ctx, tx, hash, now.Add(-24*time.Hour))
 		if err != nil {
 			return err
 		}
 		if n >= clientCopyPerRecipient {
-			e := rateLimited(time.Hour, "This contact got enough copies today. Try again tomorrow")
-			e.Details = map[string]any{"reason": "client_copy_recipient_limit"}
-			return e
+			slog.InfoContext(ctx, "client copy refused", "step", "client_copy", "reason", "recipient_limit", "client_id", clientID)
+			return errCopyUnavailable()
 		}
 		return nil
+	})
+}
+
+func (s *Services) copyClosed(ctx context.Context, id string) (closed bool, err error) {
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		closed, err = repository.ClientCopyRevoked(ctx, tx, id)
+		return err
+	})
+	return closed, err
+}
+
+// RevokeClientCopies is DELETE /designer/clients/{id}/copy: every link already sent for this client stops showing
+// their measurements. The client can be sent a new copy.
+func (s *Services) RevokeClientCopies(ctx context.Context, p *Principal, clientID string) error {
+	if err := bookDesigner(p); err != nil {
+		return err
+	}
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		if _, err := repository.GetClient(ctx, tx, p.WorkspaceID, clientID); err != nil {
+			return err
+		}
+		return repository.RevokeClientCopies(ctx, tx, clientID, s.Now())
 	})
 }
 
@@ -292,24 +342,28 @@ func (s *Services) OpenClientCopy(ctx context.Context, token string) (*ClientCop
 			Designer: ClientCopyDesigner{Username: row.DesignerUser, DisplayName: row.DesignerName}, Measurements: []model.Measurement{}}
 		switch {
 		case row.RevokedAt != nil:
-			out.State = "stopped"
+			// An opt-out reads stopped; a designer's revoke or a changed contact reads like an expired link.
+			out.State = "expired"
+			var stopped bool
+			if err := repository.Bypass(ctx, tx, func() (err error) {
+				stopped, err = repository.ClientCopyOptedOut(ctx, tx, row.RecipientHash)
+				return err
+			}); err != nil {
+				return err
+			}
+			if stopped {
+				out.State = "stopped"
+			}
 			return nil
 		case !row.ExpiresAt.After(now):
 			out.State = "expired"
 			return nil
 		}
-		own, err := repository.ListSessions(ctx, tx, row.CustomerID, 0, 200)
-		if err != nil {
+		// Only what the copy was sent with: values taken later never show through an old link.
+		if err := json.Unmarshal(row.Measurements, &out.Measurements); err != nil {
 			return err
 		}
-		sessions := make([]model.ClientSession, len(own))
-		for i, r := range own {
-			sessions[i] = clientSession(r, "tailor")
-		}
-		out.Measurements = latestOf(sessions)
-		if len(sessions) > 0 {
-			out.MeasuredAt = &sessions[0].CreatedAt
-		}
+		out.MeasuredAt = row.MeasuredAt
 		return repository.MarkClientCopyOpened(ctx, tx, row.ID, now)
 	})
 	return out, err

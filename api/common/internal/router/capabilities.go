@@ -37,6 +37,7 @@ var restricted = map[string]Capability{
 	"POST /api/v1/designer/clients/{id}/share":               Designer,
 	"DELETE /api/v1/designer/clients/{id}/share":             Designer,
 	"POST /api/v1/designer/clients/{id}/copy":                Designer,
+	"DELETE /api/v1/designer/clients/{id}/copy":              Designer,
 	"GET /api/v1/designer/cueprise-store":                    Designer,
 	"PUT /api/v1/designer/cueprise-store":                    Designer,
 	"DELETE /api/v1/designer/cueprise-store":                 Designer,

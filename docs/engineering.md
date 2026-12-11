@@ -71,6 +71,7 @@ Routes that need more than a signed-in account:
 | Route | Needs |
 | --- | --- |
 | `DELETE /api/v1/designer/clients/{id}` | designer profile |
+| `DELETE /api/v1/designer/clients/{id}/copy` | designer profile |
 | `DELETE /api/v1/designer/clients/{id}/share` | designer profile |
 | `DELETE /api/v1/designer/cueprise-store` | designer profile |
 | `GET /api/v1/ads/campaigns` | designer profile |

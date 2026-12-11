@@ -715,20 +715,27 @@ paths:
   /api/v1/designer/clients/{id}/copy:
     post:
       tags: [designer]
-      summary: "Send the client their copy: an email (the designed Apparule layout, with the newest measurements) or a text to the contact on the entry, with a signed link that shows them for 14 days without an account and the line that stops copies. The designer confirms the client agreed (consent_confirmed). Limits: one per client every 2 minutes, 40 a day per designer, 3 a day per address; an address that opted out is refused"
+      summary: "Send the client their copy: an email (the designed Apparule layout, with the newest measurements) or a text to the contact on the entry, with a signed link that shows them for 14 days without an account and the line that stops copies. The designer confirms the client agreed (consent_confirmed). Limits: one per client every 2 minutes and 40 a day per designer; an address that opted out, or that already got 3 copies in a day from every designer, is refused with one generic answer that does not say which"
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [consent_confirmed], properties: { consent_confirmed: { type: boolean, description: "must be true: the client agreed to receive their measurements at this contact" }, channel: { enum: [email, sms], description: "optional; the kind of contact on the entry decides when absent" } } } } } }
       responses:
         "200": { description: "Sent", content: { application/json: { schema: { type: object, required: [channel, sent_to, expires_at], properties: { channel: { enum: [email, sms] }, sent_to: { type: string, description: "the contact, masked" }, expires_at: { type: string, format: date-time } } } } } }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409": {"description": "nothing_to_send (no measurements yet) | copy_opted_out", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "nothing_to_send (no measurements yet) | copy_unavailable (the address opted out or has had its day's copies; the same answer for both)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "422": {"description": "validation_failed (consent not confirmed, no contact, or a contact that is neither an email address nor a phone number with its country code) | phone_rejected", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
-        "429": {"description": "rate_limited (details.reason client_copy_daily_limit | client_copy_recipient_limit)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (details.reason client_copy_daily_limit, or the 2-minute gap)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "503": {"description": "email_unavailable | sms_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: [designer]
+      summary: "Stop every link already sent for this client: they read as expired. Changing the entry's contact does the same"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: "Revoked" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/client-copy/open:
     post:
       tags: [designer]
-      summary: "The client's page behind the link of their copy: their measurements, who sent them and whether the link still works. The link is /client-copy#<token>: the token rides in the fragment, which a browser never sends, and the page posts it here in the body. No side effects but the first-open time; no session needed"
+      summary: "The client's page behind the link of their copy: the measurements it was sent with (never values taken later), who sent them and whether the link still works. The link is /client-copy#<token>: the token rides in the fragment, which a browser never sends, and the page posts it here in the body. No side effects but the first-open time; no session needed"
       security: []
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string, description: "the signed link from the email or text: the copy id and its expiry, signed by the server" } } } } } }
       responses:

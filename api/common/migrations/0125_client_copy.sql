@@ -12,6 +12,9 @@ CREATE TABLE client_copy (
   designer_account_id  uuid NOT NULL REFERENCES account (id) ON DELETE CASCADE,
   channel              text NOT NULL CHECK (channel IN ('email', 'sms')),
   recipient_hash       text NOT NULL,
+  -- The values the copy was sent with: [{name, value_cm}], and when the newest was taken.
+  measurements         jsonb NOT NULL,
+  measured_at          timestamptz,
   consent_confirmed_at timestamptz NOT NULL,
   created_at           timestamptz NOT NULL DEFAULT now(),
   expires_at           timestamptz NOT NULL,

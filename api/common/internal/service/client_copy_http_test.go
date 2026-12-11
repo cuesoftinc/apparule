@@ -1,10 +1,15 @@
 package service_test
 
 import (
+	"context"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 var copyToken = regexp.MustCompile(`/client-copy#([A-Za-z0-9_-]+)`)
@@ -114,7 +119,92 @@ func TestClientCopyOptOutStopsFurtherCopies(t *testing.T) {
 	}
 	e.clock.advance(time.Hour)
 	ada := e.cbDesigner(t, "ada")
-	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+clientID+"/copy", map[string]any{"consent_confirmed": true}); r.Status != 409 || r.errCode(t) != "copy_opted_out" {
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+clientID+"/copy", map[string]any{"consent_confirmed": true}); r.Status != 409 || r.errCode(t) != "copy_unavailable" {
 		t.Fatalf("a copy after opting out: %d %s", r.Status, r.Raw)
+	}
+}
+
+// The link serves what the copy was sent with: values taken afterwards stay out, a changed contact or a revoke closes
+// it, and the designer can still send a new copy.
+func TestClientCopyLinkShowsOnlyWhatWasSentAndCanBeRevoked(t *testing.T) {
+	e := srSetup(t)
+	_, clientID, r := e.sendCopy(t, "zed@client.example.com")
+	if r.Status != 200 {
+		t.Fatalf("send: %d %s", r.Status, r.Raw)
+	}
+	token := copyToken.FindStringSubmatch(e.mail.sent[0].Text)[1]
+	ada := e.cbDesigner(t, "ada")
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+clientID+"/sessions", map[string]any{"method": "manual",
+		"measurements": []any{map[string]any{"name": "waist", "value_cm": 99}, map[string]any{"name": "hip", "value_cm": 101}}}); r.Status != 201 {
+		t.Fatalf("measure again: %d %s", r.Status, r.Raw)
+	}
+	view := e.call(t, nil, "POST", "/api/v1/client-copy/open", map[string]any{"token": token}).json(t)
+	if got := view["measurements"].([]any); len(got) != 2 || got[0].(map[string]any)["value_cm"] == 99.0 {
+		t.Fatalf("the link shows values taken after it was sent: %v", got)
+	}
+	if r := e.call(t, ada, "PATCH", "/api/v1/designer/clients/"+clientID, map[string]any{"contact": "other@client.example.com"}); r.Status != 200 {
+		t.Fatalf("change contact: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, nil, "POST", "/api/v1/client-copy/open", map[string]any{"token": token}); r.json(t)["state"] != "expired" || len(r.json(t)["measurements"].([]any)) != 0 {
+		t.Fatalf("a link to the old contact still shows values: %s", r.Raw)
+	}
+	e.clock.advance(time.Hour)
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+clientID+"/copy", map[string]any{"consent_confirmed": true}); r.Status != 200 {
+		t.Fatalf("a new copy: %d %s", r.Status, r.Raw)
+	}
+	fresh := copyToken.FindStringSubmatch(e.mail.sent[1].Text)[1]
+	if r := e.call(t, ada, "DELETE", "/api/v1/designer/clients/"+clientID+"/copy", nil); r.Status != 204 {
+		t.Fatalf("revoke: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, nil, "POST", "/api/v1/client-copy/open", map[string]any{"token": fresh}); r.json(t)["state"] != "expired" {
+		t.Fatalf("a revoked link still shows values: %s", r.Raw)
+	}
+}
+
+// The checks and the insert of a copy run under advisory locks on the client entry and the recipient, so two sends to
+// one address cannot both pass the per-address limit or the opt-out check. (The test pool holds one connection, so a
+// race itself cannot be staged; this proves the locks are taken, held to the end of the transaction.)
+func TestClientCopyTakesItsLocksBeforeTheChecks(t *testing.T) {
+	e := srSetup(t)
+	var held int
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if err := repository.LockClientCopyActors(ctx, tx, "client-1", "recipient-1"); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted`).Scan(&held)
+	})
+	if held != 2 {
+		t.Fatalf("holds %d advisory locks, want the client's and the recipient's", held)
+	}
+}
+
+// A designer cannot tell an address that opted out from one that already got its day's copies: the answers are the same.
+func TestClientCopyRefusalsDoNotSayWhy(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	newClient := func(contact string) string {
+		r := e.call(t, ada, "POST", "/api/v1/designer/clients", map[string]any{"name": "C", "contact": contact})
+		id := r.json(t)["id"].(string)
+		e.call(t, ada, "POST", "/api/v1/designer/clients/"+id+"/sessions", map[string]any{"method": "manual",
+			"measurements": []any{map[string]any{"name": "waist", "value_cm": 70}}})
+		return id
+	}
+	send := func(id string) srReply {
+		e.clock.advance(3 * time.Minute)
+		return e.call(t, ada, "POST", "/api/v1/designer/clients/"+id+"/copy", map[string]any{"consent_confirmed": true})
+	}
+	for i := 0; i < 3; i++ {
+		if r := send(newClient("busy@client.example.com")); r.Status != 200 {
+			t.Fatalf("send %d: %d %s", i, r.Status, r.Raw)
+		}
+	}
+	limited := send(newClient("busy@client.example.com"))
+
+	send(newClient("quiet@client.example.com"))
+	e.call(t, nil, "POST", "/api/v1/client-copy/opt-out", map[string]any{"token": copyToken.FindStringSubmatch(e.mail.sent[len(e.mail.sent)-1].Text)[1]})
+	optedOut := send(newClient("quiet@client.example.com"))
+
+	if limited.Status != optedOut.Status || limited.errCode(t) != optedOut.errCode(t) || string(limited.Raw) != string(optedOut.Raw) {
+		t.Fatalf("the refusals differ:\n limit    %d %s\n opted out %d %s", limited.Status, limited.Raw, optedOut.Status, optedOut.Raw)
 	}
 }
