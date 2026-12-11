@@ -40,7 +40,7 @@ export function StoryTray({
       <div
         aria-busy="true"
         data-testid="story-tray-loading"
-        className="flex gap-3 overflow-hidden px-card pb-0.5 pt-1"
+        className="flex gap-3 overflow-hidden px-card pb-0.5 pt-1 lg:px-0"
       >
         {Array.from({ length: 5 }, (_, i) => (
           <div key={i} className="flex w-[72px] flex-col items-center gap-1.5">
@@ -97,7 +97,7 @@ export function StoryTray({
   const keyOf = (i: StoryTrayItem) =>
     i.sponsored ? adKey(i.sponsored.serve_id) : i.account.username;
   return (
-    <section aria-label={t("Stories")} className="px-card pb-0.5 pt-1">
+    <section aria-label={t("Stories")} className="px-card pb-0.5 pt-1 lg:px-0">
       <ul className="flex items-start gap-4 overflow-x-auto">
         {lead.map((i) => cell(keyOf(i), itemButton(i)))}
         {cell(
@@ -123,7 +123,7 @@ export function StoryTray({
         {rest.map((i) => cell(keyOf(i), itemButton(i)))}
         {others.every((i) => i.sponsored) ? (
           <li className="self-start pt-5 text-micro text-text-2">
-            {t("Follow designers to see their stories here")}
+            {t("Stories from designers you follow show up here")}
           </li>
         ) : null}
       </ul>

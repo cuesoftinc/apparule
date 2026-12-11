@@ -24,7 +24,7 @@ export function MeasureNudge({
       dismissable
       actionLabel={t("Measure Now")}
       onAction={() => router.push("/dashboard/measure?capture=1")}
-      className="mx-4 md:mx-0"
+      className="mx-4 lg:mx-0"
     >
       {t("Measure once and every look can be made to fit you.")}
     </Banner>

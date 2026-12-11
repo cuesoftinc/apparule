@@ -188,6 +188,7 @@ export function PostList({
                 <div className="bg-bg">
                   <PostCard
                     post={post}
+                    flush
                     authorHref={`/dashboard/${post.designer.username}`}
                     storyRing={hasStoryRing(post.designer.username)}
                     onToggleLike={() => void like(post)}

@@ -88,7 +88,7 @@ describe("StoryTray (Figma Story Tray: Default, Loading, Empty; error hides)", (
   it("empty: only Your Story and the follow hint", () => {
     tray({ items: [] });
     expect(
-      screen.getByText("Follow designers to see their stories here"),
+      screen.getByText("Stories from designers you follow show up here"),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
@@ -133,7 +133,7 @@ describe("StoryTray (Figma Story Tray: Default, Loading, Empty; error hides)", (
     };
     tray({ items: [sponsored] });
     expect(
-      screen.getByText("Follow designers to see their stories here"),
+      screen.getByText("Stories from designers you follow show up here"),
     ).toBeTruthy();
   });
 });

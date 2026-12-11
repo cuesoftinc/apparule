@@ -55,7 +55,7 @@ export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
       </span>
       <h2 className="font-display text-body-lg font-medium leading-[22px]">
         {following
-          ? t("Follow designers to see their Reels")
+          ? t("Nothing new from designers you follow")
           : t("No Reels yet")}
       </h2>
       <p className="max-w-[280px] text-body leading-[21px] text-on-media-soft">
