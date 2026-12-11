@@ -1,3 +1,2 @@
 # Accepted dependency findings, one per row: `ecosystem | advisory id | package | reason | expires (YYYY-MM-DD)`.
 # The id is any alias the audit tool prints; a row past its date or matching no finding fails the audit (scripts/check-dependency-audit.py).
-npm | GHSA-qr28-fpjm-wq7f | decode-uri-component | only minio's query-string reaches it, on URLs of our own storage endpoint; minio 8.0.7 is the latest release and still pins query-string 7 | 2027-03-10
