@@ -101,6 +101,12 @@ const BRAND = new Set([
   "GitHub",
   "Discord",
   "CueLABS™",
+  // HTTP methods in the API client, never shown.
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
 ]);
 const en = JSON.parse(
   readFileSync(join(process.cwd(), "src/i18n/messages/en.json"), "utf8"),
