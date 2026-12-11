@@ -2037,8 +2037,8 @@ describe("staff read and write a disputed order", () => {
       body: "Looking at it",
     });
     expect(store.notifications.length).toBe(before + 2);
-    expect(store.staffMessages(id, staff()).at(-1)?.id).toBe(sent.id);
     expect(store.staffReads.at(-1)?.action).toBe("post_thread");
+    expect(store.staffMessages(id, staff()).at(-1)?.id).toBe(sent.id);
   });
 
   it("a settled dispute can be read, not written into", () => {
@@ -2107,7 +2107,8 @@ describe("overdue refund and paused designers (#395)", () => {
   });
 
   it("the pause list and the clear are staff only, and clearing an unpaused designer is refused", () => {
-    expect(() => store.pausedDesigners("kiki.adeyemi")).toThrow(
+    const shopper = store.accounts.find((a) => !a.is_staff)!.username;
+    expect(() => store.pausedDesigners(shopper)).toThrow(
       expect.objectContaining({ status: 403 }),
     );
     expect(() => store.clearDesignerPause(staff(), "amara.designs")).toThrow(
