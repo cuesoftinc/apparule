@@ -264,3 +264,22 @@ func TestTrustedProxyHopsSetIsFalseWhenUnsetOrBlank(t *testing.T) {
 		})
 	}
 }
+
+func TestPlaybackFromEnv(t *testing.T) {
+	t.Setenv("API_PUBLIC_URL", "https://api.example.com/")
+	t.Setenv("CDN_HOST", "video.example.com")
+	t.Setenv("CDN_KEY_NAME", "k1")
+	t.Setenv("CDN_SIGNING_KEY", "AAECAwQFBgcICQoLDA0ODw==")
+	p := playbackFromEnv()
+	if p.APIURL != "https://api.example.com" || p.CDNHost != "video.example.com" || p.CDNKeyName != "k1" || len(p.CDNKey) != 16 {
+		t.Fatalf("playback = %+v", p)
+	}
+	t.Setenv("CDN_SIGNING_KEY", "not a key")
+	if p := playbackFromEnv(); p.CDNKey != nil {
+		t.Fatalf("a bad key must leave the CDN off, got %d bytes", len(p.CDNKey))
+	}
+	t.Setenv("API_PUBLIC_URL", "")
+	if p := playbackFromEnv(); p.APIURL != "" {
+		t.Fatalf("api url = %q", p.APIURL)
+	}
+}

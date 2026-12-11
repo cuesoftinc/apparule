@@ -19,6 +19,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/hls"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -68,6 +69,8 @@ type Principal = repository.Principal
 type Services struct {
 	DB    *repository.DB
 	Store storage.Store
+	// HLS serves Reel playlists with signed segments; nil keeps a single signed URL of the master.
+	HLS *hls.Gateway
 	// Mesher fits the 3D body (GET /me/body); nil where segmentation is not reachable.
 	Mesher  BodyMesher
 	Tickets *ticket.Signer
