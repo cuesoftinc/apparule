@@ -98,32 +98,58 @@ class AppTabBar extends StatelessWidget {
     );
   }
 
-  /// The pill at [shrunk] 0 (full) to 1 (items tightened by
-  /// [AppScrollTokens.shrinkScale]); the height and so the touch target stay.
+  /// The pill at [shrunk] 0 (full) to 1 (tightened). iOS: 358 x 60 on a 402
+  /// window, 22 from the sides and the bottom, 22 icons; tightened it is 0.84
+  /// as wide, 0.825 as high, with 18 icons, about the same centre line. Android
+  /// keeps its size.
   Widget _pill(BuildContext context, double shrunk) {
-    final itemWidth =
-        AppLayoutTokens.barItemWidth *
-        (1 - shrunk * (1 - AppScrollTokens.shrinkScale));
-    final width = math.min(
+    final ios = AppPlatform.resolve(context, platform).isIos;
+    final margin = ios
+        ? AppLayoutTokens.barMarginIos
+        : AppLayoutTokens.barMargin;
+    final itemWidth = ios
+        ? AppSpaceTokens.s64 + AppSpaceTokens.s8
+        : AppLayoutTokens.barItemWidth;
+    final fullWidth = math.min(
       2 * AppLayoutTokens.barInset + itemWidth * tabs.length,
-      MediaQuery.sizeOf(context).width - 2 * AppLayoutTokens.barMargin,
+      MediaQuery.sizeOf(context).width - 2 * margin,
     );
-    return FloatingGlass(
-      media: onMedia,
-      native: true,
-      platform: platform,
-      child: SizedBox(
-        width: width,
-        height: AppLayoutTokens.barHeight,
-        child: Padding(
-          padding: const EdgeInsets.all(AppLayoutTokens.barInset),
-          child: Row(
-            children: <Widget>[
-              for (final tab in tabs)
-                Expanded(
-                  child: _TabItem(bar: this, tab: tab),
-                ),
-            ],
+    final t = ios ? shrunk : 0.0;
+    final width = fullWidth * (1 - t * (1 - AppScrollTokens.shrinkWidthScale));
+    final height =
+        AppLayoutTokens.barHeight *
+        (1 - t * (1 - AppScrollTokens.shrinkHeightScale));
+    final iconSize =
+        (ios ? AppIconTokens.tabIos : AppIconTokens.md) *
+        (1 - t * (1 - AppScrollTokens.shrinkIconScale));
+    return SizedBox(
+      height: AppLayoutTokens.barHeight,
+      child: Center(
+        child: FloatingGlass(
+          media: onMedia,
+          native: true,
+          platform: platform,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppLayoutTokens.barInset,
+              ),
+              child: Row(
+                children: <Widget>[
+                  for (final tab in tabs)
+                    Expanded(
+                      child: _TabItem(
+                        bar: this,
+                        tab: tab,
+                        iconSize: iconSize,
+                        height: height,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -132,19 +158,25 @@ class AppTabBar extends StatelessWidget {
 }
 
 class _TabItem extends StatelessWidget {
-  const _TabItem({required this.bar, required this.tab});
+  const _TabItem({
+    required this.bar,
+    required this.tab,
+    required this.iconSize,
+    required this.height,
+  });
 
   final AppTabBar bar;
   final AppTab tab;
+  final double iconSize;
+
+  /// The pill's height now; the touch target is all of it.
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final active = tab == bar.active;
-    const capsuleHeight =
-        AppLayoutTokens.barHeight -
-        2 * AppLayoutTokens.barInset -
-        AppSpaceTokens.s6;
+    final capsuleHeight = height - 2 * AppSpaceTokens.s6;
     final radius = BorderRadius.circular(context.appRadii.full);
     final ink = active ? colors.accentPressed : colors.textPrimary;
     final icon = active ? tab.iconFilled : tab.icon;
@@ -162,7 +194,7 @@ class _TabItem extends StatelessWidget {
               image: bar.youImage,
             ),
           )
-        : Icon(icon, size: AppIconTokens.md, color: ink);
+        : Icon(icon, size: iconSize, color: ink);
     return Semantics(
       label: tab.label(context.l10n),
       selected: active,

@@ -12,4 +12,5 @@ abstract final class AppDurationTokens {
   static const Duration tap = Duration(milliseconds: 90);
   static const Duration bar = Duration(milliseconds: 240);
   static const Duration sheet = Duration(milliseconds: 320);
+  static const Duration snap = Duration(milliseconds: 220);
 }

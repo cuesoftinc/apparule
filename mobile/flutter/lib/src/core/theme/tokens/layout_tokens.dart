@@ -17,7 +17,8 @@ abstract final class AppLayoutTokens {
   static const double touchTarget = 48;
   static const double barMargin = 16;
   static const double barBottom = 16;
-  static const double barSafeOverlap = 8;
+  static const double barSafeOverlap = 12;
+  static const double barMarginIos = 22;
   static const double barHeight = 60;
   static const double barItemWidth = 64;
   static const double barInset = 8;

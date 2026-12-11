@@ -5,27 +5,42 @@ import 'package:apparule/src/core/theme/tokens/motion_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// BarScrollController — turns scrolling into two amounts, each 0 to 1:
-/// [hidden], how far the top bar has left (scrolling down hides it over
-/// [AppScrollTokens.hideDistance] dp), and [shrunk], how far the tab bar has
-/// tightened (over [AppScrollTokens.shrinkDistance] dp). Scrolling up brings
-/// both back over the shorter [AppScrollTokens.revealDistance]; at the top of
-/// the list both are 0; when the finger lifts each settles to 0 or 1. One
-/// controller serves every bar that reacts to the same scroller.
+/// [hidden], how far the top bar has left (scroll-linked: scrolling down
+/// hides it over [AppScrollTokens.hideDistance] dp, scrolling up brings it
+/// back over the shorter [AppScrollTokens.revealDistance]; when the finger
+/// lifts it settles to shown or hidden), and [shrunk], the iOS tab bar's
+/// state (a snap, not scroll-linked: [AppScrollTokens.shrinkTrigger] dp of
+/// sustained downward scroll tightens it over [AppDurationTokens.snap],
+/// [AppScrollTokens.shrinkReturn] dp of upward scroll returns it; at the top
+/// of the list both are 0). One controller serves every bar that reacts to
+/// the same scroller.
 class BarScrollController extends ChangeNotifier {
   BarScrollController({required TickerProvider vsync})
     : _settle = AnimationController(
         vsync: vsync,
         duration: AppDurationTokens.bar,
+      ),
+      _snap = AnimationController(
+        vsync: vsync,
+        duration: AppDurationTokens.snap,
       ) {
     _settle.addListener(() {
-      final t = _curve.transform(_settle.value);
-      _hidden = _hiddenFrom + (_hiddenTo - _hiddenFrom) * t;
-      _shrunk = _shrunkFrom + (_shrunkTo - _shrunkFrom) * t;
+      _hidden =
+          _hiddenFrom +
+          (_hiddenTo - _hiddenFrom) * _curve.transform(_settle.value);
+      notifyListeners();
+    });
+    _snap.addListener(() {
+      _shrunk =
+          _shrunkFrom +
+          (_shrunkTo - _shrunkFrom) *
+              AppEasingTokens.decelerate.transform(_snap.value);
       notifyListeners();
     });
   }
 
   final AnimationController _settle;
+  final AnimationController _snap;
   static const Curve _curve = Curves.easeOutCubic;
   double _hidden = 0;
   double _hiddenFrom = 0;
@@ -33,14 +48,16 @@ class BarScrollController extends ChangeNotifier {
   double _shrunk = 0;
   double _shrunkFrom = 0;
   double _shrunkTo = 0;
+  double _down = 0;
+  double _up = 0;
 
   /// 0 when the top bar is fully shown, 1 when fully hidden.
   double get hidden => _hidden;
 
   /// Brings the top bar back at once.
-  void show() => _set(0, _shrunk);
+  void show() => _setHidden(0);
 
-  /// 0 when the tab bar is at full size, 1 when fully tightened.
+  /// 0 when the tab bar is at full size, 1 when tightened.
   double get shrunk => _shrunk;
 
   /// Feed this from a `NotificationListener<ScrollNotification>` around the
@@ -50,26 +67,25 @@ class BarScrollController extends ChangeNotifier {
     if (n is ScrollUpdateNotification) {
       final delta = n.scrollDelta ?? 0;
       if (n.metrics.pixels <= 0) {
-        _set(0, 0);
+        _setHidden(0);
+        _down = 0;
+        _up = 0;
+        _snapTo(0);
       } else if (delta > 0) {
-        _set(
-          _hidden + delta / AppScrollTokens.hideDistance,
-          _shrunk + delta / AppScrollTokens.shrinkDistance,
-        );
+        _down += delta;
+        _up = 0;
+        _setHidden(_hidden + delta / AppScrollTokens.hideDistance);
+        if (_down >= AppScrollTokens.shrinkTrigger) _snapTo(1);
       } else if (delta < 0) {
-        _set(
-          _hidden + delta / AppScrollTokens.revealDistance,
-          _shrunk + delta / AppScrollTokens.revealDistance,
-        );
+        _up -= delta;
+        _down = 0;
+        _setHidden(_hidden + delta / AppScrollTokens.revealDistance);
+        if (_up >= AppScrollTokens.shrinkReturn) _snapTo(0);
       }
     } else if (n is ScrollEndNotification) {
       _hiddenFrom = _hidden;
-      _shrunkFrom = _shrunk;
       _hiddenTo = _hidden > 0.5 ? 1 : 0;
-      _shrunkTo = _shrunk > 0.5 ? 1 : 0;
-      if (_hiddenTo != _hidden || _shrunkTo != _shrunk) {
-        unawaited(_settle.forward(from: 0));
-      }
+      if (_hiddenTo != _hidden) unawaited(_settle.forward(from: 0));
     }
     return false;
   }
@@ -86,21 +102,38 @@ class BarScrollController extends ChangeNotifier {
   }
 
   /// Shows both bars at once (a new tab, a new screen).
-  void reset() => _set(0, 0);
+  void reset() {
+    _down = 0;
+    _up = 0;
+    _setHidden(0);
+    _snap.stop();
+    _shrunkFrom = 0;
+    _shrunkTo = 0;
+    if (_shrunk != 0) {
+      _shrunk = 0;
+      notifyListeners();
+    }
+  }
 
-  void _set(double hidden, double shrunk) {
+  void _setHidden(double hidden) {
     _settle.stop();
     final h = hidden.clamp(0.0, 1.0);
-    final s = shrunk.clamp(0.0, 1.0);
-    if (h == _hidden && s == _shrunk) return;
+    if (h == _hidden) return;
     _hidden = h;
-    _shrunk = s;
     notifyListeners();
+  }
+
+  void _snapTo(double target) {
+    if (target == _shrunkTo) return;
+    _shrunkFrom = _shrunk;
+    _shrunkTo = target;
+    unawaited(_snap.forward(from: 0));
   }
 
   @override
   void dispose() {
     _settle.dispose();
+    _snap.dispose();
     super.dispose();
   }
 }

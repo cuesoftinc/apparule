@@ -97,6 +97,9 @@ Future<void> _pump(
 double _pillWidth(WidgetTester tester) =>
     tester.getSize(find.byType(FloatingGlass)).width;
 
+double _pillHeight(WidgetTester tester) =>
+    tester.getSize(find.byType(FloatingGlass)).height;
+
 double _topBarOpacity(WidgetTester tester) => tester
     .widget<Opacity>(
       find.ancestor(of: find.byKey(_bar), matching: find.byType(Opacity)).first,
@@ -185,24 +188,39 @@ void main() {
         ios ? 'tightens on scroll down and returns' : 'never shrinks',
         (tester) async {
           await _pump(tester, platform);
-          final full = _pillWidth(tester);
-          await _scroll(tester, 300);
+          final fullWidth = _pillWidth(tester);
+          final fullHeight = _pillHeight(tester);
+          expect(fullHeight, AppLayoutTokens.barHeight);
+          // Under the trigger nothing moves.
+          await _scroll(tester, AppScrollTokens.shrinkTrigger - 10);
           await tester.pumpAndSettle();
-          final scrolled = _pillWidth(tester);
+          expect(_pillWidth(tester), fullWidth);
+          await _scroll(tester, 40);
+          await tester.pumpAndSettle();
           if (ios) {
-            const item =
-                AppLayoutTokens.barItemWidth * AppScrollTokens.shrinkScale;
             expect(
-              scrolled,
-              closeTo(2 * AppLayoutTokens.barInset + item * 5, 0.01),
+              _pillWidth(tester),
+              closeTo(fullWidth * AppScrollTokens.shrinkWidthScale, 0.01),
             );
-            expect(scrolled, lessThan(full));
+            expect(
+              _pillHeight(tester),
+              closeTo(fullHeight * AppScrollTokens.shrinkHeightScale, 0.01),
+            );
+            // Upward scroll under the return distance keeps it tightened.
+            await _scroll(tester, -(AppScrollTokens.shrinkReturn - 10));
+            await tester.pumpAndSettle();
+            expect(
+              _pillWidth(tester),
+              closeTo(fullWidth * AppScrollTokens.shrinkWidthScale, 0.01),
+            );
+            await _scroll(tester, -20);
+            await tester.pumpAndSettle();
           } else {
-            expect(scrolled, full);
+            expect(_pillWidth(tester), fullWidth);
+            expect(_pillHeight(tester), fullHeight);
           }
-          await _scroll(tester, -60);
-          await tester.pumpAndSettle();
-          expect(_pillWidth(tester), full);
+          expect(_pillWidth(tester), fullWidth);
+          expect(_pillHeight(tester), fullHeight);
         },
       );
     });

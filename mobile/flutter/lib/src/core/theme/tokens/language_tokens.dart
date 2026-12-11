@@ -31,14 +31,18 @@ abstract final class AppIconTokens {
   static const double md = 24;
   static const double lg = 28;
   static const double xl = 32;
+  static const double tabIos = 22;
 }
 
 /// Bar scroll: distances in dp, scale a ratio, velocity in dp per second.
 abstract final class AppScrollTokens {
   static const double hideDistance = 56;
   static const double revealDistance = 24;
-  static const double shrinkDistance = 72;
-  static const double shrinkScale = 0.8;
+  static const double shrinkTrigger = 30;
+  static const double shrinkReturn = 54;
+  static const double shrinkWidthScale = 0.84;
+  static const double shrinkHeightScale = 0.825;
+  static const double shrinkIconScale = 0.82;
   static const double velocityMin = 120;
 }
 

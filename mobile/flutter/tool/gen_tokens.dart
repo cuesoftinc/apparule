@@ -265,7 +265,7 @@ void _writeWebCss(Map<String, dynamic> tokens) {
   // Lengths are px; counts, ratios, alphas and velocities are unitless.
   String unit(String token) =>
       RegExp(
-        r'(lines|saturation|alpha|velocity-min|shrink-scale)$',
+        r'(lines|saturation|alpha|velocity-min|scale)$',
       ).hasMatch(token)
       ? ''
       : 'px';

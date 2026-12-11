@@ -115,7 +115,8 @@
     "slow": 300,
     "tap": 90,
     "bar": 240,
-    "sheet": 320
+    "sheet": 320,
+    "snap": 220
   },
   "layout": {
     "page-margin": 20,
@@ -129,7 +130,8 @@
     "touch-target": 48,
     "bar-margin": 16,
     "bar-bottom": 16,
-    "bar-safe-overlap": 8,
+    "bar-safe-overlap": 12,
+    "bar-margin-ios": 22,
     "bar-height": 60,
     "bar-item-width": 64,
     "bar-inset": 8,
@@ -164,13 +166,17 @@
     "sm": 20,
     "md": 24,
     "lg": 28,
-    "xl": 32
+    "xl": 32,
+    "tab-ios": 22
   },
   "scroll": {
     "hide-distance": 56,
     "reveal-distance": 24,
-    "shrink-distance": 72,
-    "shrink-scale": 0.8,
+    "shrink-trigger": 30,
+    "shrink-return": 54,
+    "shrink-width-scale": 0.84,
+    "shrink-height-scale": 0.825,
+    "shrink-icon-scale": 0.82,
     "velocity-min": 120
   },
   "z": {
