@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_group.dart';
@@ -46,6 +48,33 @@ class FloatingActionBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(AppLayoutTokens.barInset),
         child: ButtonTouchTarget(child: content),
+      ),
+    );
+  }
+}
+
+/// KeyboardFit — the body of a `FloatingBarHost` with the keyboard up: it
+/// ends at the keyboard so a focused field stays in view, and the floating
+/// bar rides on the keyboard. Use it for a body with text fields.
+class KeyboardFit extends StatelessWidget {
+  const KeyboardFit({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final keyboard = media.viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: MediaQuery(
+        data: media.copyWith(
+          viewInsets: media.viewInsets.copyWith(bottom: 0),
+          padding: media.padding.copyWith(
+            bottom: math.max(0, media.padding.bottom - keyboard),
+          ),
+        ),
+        child: child,
       ),
     );
   }

@@ -140,8 +140,8 @@ void main() {
         expect(tester.getSize(find.byType(AppPageLead)).height, lessThan(40));
       });
 
-      testWidgets('header page: title centred, pinned actions end '
-          '${f.ios ? 34 : 24} dp above the bottom edge', (tester) async {
+      testWidgets('header page: title centred, the floating action bar keeps '
+          'its buttons 24 dp in from the edges', (tester) async {
         await pumpComponent(
           tester,
           AppScreen(
@@ -165,9 +165,9 @@ void main() {
         final button = tester.getRect(find.byType(Button));
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
         expect(title.center.dy, closeTo(f.ios ? 22 : 26, _tol));
-        expect(button.bottom, closeTo(f.size.height - (f.ios ? 34 : 24), _tol));
-        expect(button.left, closeTo(16, _tol));
-        expect(button.height, 44);
+        expect(button.bottom, closeTo(f.size.height - 24, _tol));
+        expect(button.left, closeTo(24, _tol));
+        expect(button.height, 48);
       });
 
       testWidgets('sub top bar: title centred, bar is the header height', (

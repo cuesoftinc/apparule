@@ -208,18 +208,12 @@ class _AppScreenState extends State<AppScreen>
       );
     }
 
-    final media = MediaQuery.of(context);
     Widget body = AppScreenInset(
       top: top,
       onRead: _readByScroller,
-      child: MediaQuery(
-        data: media.copyWith(
-          padding: media.padding.copyWith(top: top > 0 ? top : null),
-        ),
-        child: widget.body,
-      ),
+      child: _TopInset(top: top, child: widget.body),
     );
-    if (bars) body = _KeyboardFit(child: body);
+    if (bars) body = KeyboardFit(child: body);
     body = KeyedSubtree(
       key: _bodyKey,
       child: NotificationListener<ScrollMetricsNotification>(
@@ -281,28 +275,22 @@ class _FrameLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_FrameLayout oldDelegate) => oldDelegate.docked != docked;
 }
 
-/// With the keyboard up the body ends at the keyboard, so a focused field
-/// stays in view; the floating bar rides on the keyboard (`FloatingBarHost`).
-class _KeyboardFit extends StatelessWidget {
-  const _KeyboardFit({required this.child});
+/// Hands the body the header's height as its top padding while the header
+/// floats over it (a list that sets no padding of its own takes it).
+class _TopInset extends StatelessWidget {
+  const _TopInset({required this.top, required this.child});
 
+  final double top;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final keyboard = media.viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: MediaQuery(
-        data: media.copyWith(
-          viewInsets: media.viewInsets.copyWith(bottom: 0),
-          padding: media.padding.copyWith(
-            bottom: math.max(0, media.padding.bottom - keyboard),
-          ),
-        ),
-        child: child,
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(top: top > 0 ? top : null),
       ),
+      child: child,
     );
   }
 }
