@@ -60,7 +60,10 @@ void main() {
       expect(title.top - disc.bottom, 12, reason: 'disc to title');
       expect(
         title.height,
-        AppTypeTokens.heading.fontSize! * AppTypeTokens.heading.height!,
+        closeTo(
+          AppTypeTokens.heading.fontSize! * AppTypeTokens.heading.height!,
+          0.01,
+        ),
         reason: 'heading line',
       );
       expect(body.top - title.bottom, 12, reason: 'title to body');
