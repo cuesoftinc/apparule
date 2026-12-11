@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/chip.dart';
@@ -60,7 +61,10 @@ void main() {
           const left = AdaptiveMetrics.railClearAndroid;
           final region = size.width - left;
           expect(first.left, left + kPadInset);
-          expect(first.width, (region - 2 * kPadInset - 16) / 2);
+          expect(
+            first.width,
+            (region - 2 * kPadInset - AppLayoutTokens.itemGap) / 2,
+          );
           final second = tester.getRect(find.byType(PadOrderCard).at(1));
           expect(second.top, first.top);
           expect(second.right, size.width - kPadInset);

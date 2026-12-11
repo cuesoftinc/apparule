@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -196,7 +197,7 @@ class _OrderColumns extends StatelessWidget {
 
   static const EdgeInsets _padding = EdgeInsets.fromLTRB(
     kPadInset,
-    AppSpaceTokens.s16,
+    AppLayoutTokens.blockGap,
     kPadInset,
     AppSpaceTokens.s32,
   );
@@ -220,7 +221,7 @@ class _OrderColumns extends StatelessWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpaceTokens.s24,
+                    spacing: AppLayoutTokens.sectionGap,
                     children: <Widget>[story, ?below],
                   ),
                 ),
@@ -245,7 +246,7 @@ class _OrderColumns extends StatelessWidget {
           padding: _padding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s24,
+            spacing: AppLayoutTokens.sectionGap,
             children: children,
           ),
         );
@@ -337,16 +338,16 @@ class _OrderPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _Notice(order: order),
-          const SizedBox(height: AppSpaceTokens.s24),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           Text(
             l10n.padProgress,
             style: context.appType.bodyStrong.copyWith(
               color: context.appColors.textPrimary,
             ),
           ),
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.blockGap),
           _Timeline(order: order),
-          const SizedBox(height: AppSpaceTokens.s24),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: ConstrainedBox(
@@ -431,7 +432,7 @@ class PadOrderLook extends StatelessWidget {
         children: <Widget>[
           if (fill) Expanded(child: picture) else picture,
           Padding(
-            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -772,7 +773,9 @@ class _Timeline extends StatelessWidget {
             const SizedBox(width: AppSpaceTokens.s12),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s10),
+                padding: EdgeInsets.only(
+                  bottom: last ? 0 : AppLayoutTokens.blockGap,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -1085,11 +1088,12 @@ class _Actions extends StatelessWidget {
         ...buttons,
         if (disputable)
           Align(
-            child: Button(
-              label: l10n.orderSomethingWrong,
-              kind: ButtonKind.ghost,
-              size: ButtonSize.sm,
-              onPressed: onDispute,
+            child: ButtonTouchTarget(
+              child: Button(
+                label: l10n.orderSomethingWrong,
+                kind: ButtonKind.ghost,
+                onPressed: onDispute,
+              ),
             ),
           ),
       ],
@@ -1119,7 +1123,7 @@ class _Details extends StatelessWidget {
     );
 
     Widget row(IconData icon, String title, String detail) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s10),
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
       child: Row(
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
@@ -1178,10 +1182,10 @@ class _Details extends StatelessWidget {
     // width (C84); a wide card sets its measurements in two columns.
     Widget card(String title, List<Widget> rows) => PadCard(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s8,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s8,
+        AppLayoutTokens.cardPadding,
+        AppLayoutTokens.itemGap,
+        AppLayoutTokens.cardPadding,
+        AppLayoutTokens.itemGap,
       ),
       child: LayoutBuilder(
         builder: (context, box) {
@@ -1193,7 +1197,7 @@ class _Details extends StatelessWidget {
               for (var i = 0; i < rows.length; i += columns)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpaceTokens.s16,
+                  spacing: AppLayoutTokens.blockGap,
                   children: <Widget>[
                     for (var j = i; j < i + columns; j++)
                       Expanded(
@@ -1211,7 +1215,7 @@ class _Details extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppLayoutTokens.blockGap,
       children: <Widget>[
         card(l10n.padDetailsMeasurements, measurements),
         if (delivery != null)
@@ -1337,7 +1341,7 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
             if (picked != null) setState(() => _reason = picked);
           },
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         AppTextField(
           label: l10n.padDisputeDetails,
           controller: _detail,
@@ -1347,7 +1351,7 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
           hintText: l10n.disputeDetailHint,
           helperText: l10n.padDisputeHint,
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
@@ -1358,7 +1362,7 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
             ),
           ],
         ),
-        const SizedBox(height: AppSpaceTokens.s24),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         submit,
       ],
     );
@@ -1366,7 +1370,7 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
       title: l10n.padDisputeTitle,
       onBack: widget.onBack,
       body: order == null
-          ? PadScroll(top: AppSpaceTokens.s16, children: <Widget>[form])
+          ? PadScroll(top: AppLayoutTokens.blockGap, children: <Widget>[form])
           : _OrderColumns(
               look: ({required fill}) => PadOrderLook(order: order, fill: fill),
               story: form,

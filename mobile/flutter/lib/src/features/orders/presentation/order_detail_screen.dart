@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -15,6 +16,7 @@ import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
@@ -53,14 +55,23 @@ import 'package:material_ui/material_ui.dart';
 /// escrow explainer) · role-scoped actions (danger ladder: quiet-danger
 /// rows, armed sheet confirms, every transition through `runAction`) ·
 /// thread (MI-17 typing hold-back, MI-18 optimistic send) with composer.
-class OrderDetailScreen extends ConsumerWidget {
+class OrderDetailScreen extends ConsumerStatefulWidget {
   const OrderDetailScreen({required this.orderId, super.key});
 
   final String orderId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrderDetailScreen> createState() => _OrderDetailScreenState();
+}
+
+class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
+  /// R48: the deployment has no carrier, so the order pays without shipping.
+  bool _shippingOff = false;
+
+  @override
+  Widget build(BuildContext context) {
     final windowClass = context.windowClass;
+    final orderId = widget.orderId;
     if (hasOrderPanes(context)) return OrdersSplit(openId: orderId);
     if (windowClass.hasRail) return OrderDetailPad(orderId: orderId);
     final state = ref.watch(orderDetailViewModelProvider(orderId));
@@ -78,13 +89,23 @@ class OrderDetailScreen extends ConsumerWidget {
       backLabel: context.l10n.screenBackLabel,
       // Threads stay open from `requested` until 30 days after the
       // terminal state (order-lifecycle.md §5) — every seeded terminal
-      // order sits inside that window.
+      // order sits inside that window. The state's actions and the
+      // composer float as one stack.
       bottomBar: switch (state) {
-        AsyncData(:final value) => _Composer(order: value.order),
+        AsyncData(:final value) => _OrderBar(
+          state: value,
+          shippingOff: _shippingOff,
+        ),
         _ => null,
       },
       body: switch (state) {
-        AsyncData(:final value) => _OrderDetailBody(state: value),
+        AsyncData(:final value) => _OrderDetailBody(
+          state: value,
+          shippingOff: _shippingOff,
+          onShippingOff: () {
+            if (mounted) setState(() => _shippingOff = true);
+          },
+        ),
         AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
           EmptyStateBody(
             kind: EmptyStateKind.orderUnavailable,
@@ -102,6 +123,64 @@ class OrderDetailScreen extends ConsumerWidget {
   }
 }
 
+/// The one floating stack of the detail: the state's primary action (with its
+/// outline and quiet-danger companions) over the order's composer. A state
+/// with no action floats the composer alone.
+class _OrderBar extends ConsumerWidget {
+  const _OrderBar({required this.state, required this.shippingOff});
+
+  final OrderDetailState state;
+  final bool shippingOff;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final order = state.order;
+    final viewModel = ref.read(orderDetailViewModelProvider(order.id).notifier);
+    // A quoted order pays once its shipping is chosen, unless the
+    // deployment has no carrier.
+    final needsShipping =
+        order.viewerRole == OrderRole.customer &&
+        order.status == OrderStatus.quoted &&
+        !shippingOff;
+    final canPay = !(needsShipping && order.shipping?.selected == null);
+    final payable =
+        order.viewerRole == OrderRole.customer &&
+        order.status == OrderStatus.quoted &&
+        order.quoteCents != null &&
+        !state.paying;
+    final total =
+        (order.quoteCents ?? 0) + (order.shipping?.selected?.totalCents ?? 0);
+    final actions = _Actions(order: order, viewModel: viewModel).bar(
+      context,
+      pay: payable
+          ? (
+              label: context.l10n.ordersPayCta(
+                formatMoney(total, currency: order.currency),
+              ),
+              onPressed: canPay
+                  ? () => unawaited(
+                      runAction(
+                        context,
+                        viewModel.pay,
+                        failureText: context.l10n.payFailedToast,
+                      ),
+                    )
+                  : null,
+            )
+          : null,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        ?actions,
+        _Composer(order: order),
+      ],
+    );
+  }
+}
+
 /// The loading state in the loaded layout: summary, timeline, snapshot.
 class _OrderDetailSkeleton extends StatelessWidget {
   const _OrderDetailSkeleton();
@@ -112,32 +191,44 @@ class _OrderDetailSkeleton extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       padding: appScrollPadding(
         context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
-        ),
+        _bodyPadding,
       ),
       children: const <Widget>[
-        AppBone(height: 80),
-        SizedBox(height: AppSpaceTokens.s16),
+        AppBone(height: 112),
+        SizedBox(height: AppLayoutTokens.sectionGap),
         AppBone(height: 20, width: 140),
-        SizedBox(height: AppSpaceTokens.s12),
+        SizedBox(height: AppLayoutTokens.itemGap),
         AppBone(height: 40),
-        SizedBox(height: AppSpaceTokens.s8),
+        SizedBox(height: AppLayoutTokens.itemGap),
         AppBone(height: 40),
-        SizedBox(height: AppSpaceTokens.s16),
+        SizedBox(height: AppLayoutTokens.sectionGap),
         AppBone(height: 140),
       ],
     );
   }
 }
 
+/// The detail's page padding: the 20 margin and room under the last section.
+const EdgeInsets _bodyPadding = EdgeInsets.fromLTRB(
+  AppLayoutTokens.pageMargin,
+  AppLayoutTokens.itemGap,
+  AppLayoutTokens.pageMargin,
+  AppLayoutTokens.sectionGap,
+);
+
+/// A card of the detail: the 20 card padding.
+const EdgeInsets _cardPadding = EdgeInsets.all(AppLayoutTokens.cardPadding);
+
 class _OrderDetailBody extends ConsumerStatefulWidget {
-  const _OrderDetailBody({required this.state});
+  const _OrderDetailBody({
+    required this.state,
+    required this.shippingOff,
+    required this.onShippingOff,
+  });
 
   final OrderDetailState state;
+  final bool shippingOff;
+  final VoidCallback onShippingOff;
 
   @override
   ConsumerState<_OrderDetailBody> createState() => _OrderDetailBodyState();
@@ -147,9 +238,6 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
   /// D42: the payment box's "View dispute" / "Respond to dispute" CTA
   /// scrolls the dispute section on stage.
   final GlobalKey _disputeSectionKey = GlobalKey();
-
-  /// R48: the deployment has no carrier, so the order pays without shipping.
-  bool _shippingOff = false;
 
   Order get _order => widget.state.order;
 
@@ -289,42 +377,31 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
     final needsShipping =
         order.viewerRole == OrderRole.customer &&
         order.status == OrderStatus.quoted &&
-        !_shippingOff;
-    final shippingChosen = order.shipping?.selected != null;
+        !widget.shippingOff;
     final paymentState = state.paying
         ? PaymentBoxState.paying
         : _paymentStateOf(order);
 
     return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
-        ),
-      ),
+      padding: appScrollPadding(context, _bodyPadding),
       children: <Widget>[
         _SummaryCard(order: order),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         _Timeline(order: order),
         if (order.shipping?.trackingNumber != null) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           AppSectionLabel(context.l10n.trackingHeading),
           const SizedBox(height: AppSpaceTokens.s12),
           TrackingTimeline(shipping: order.shipping!),
         ],
         if (needsShipping) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           ShippingSection(
             order: order,
             onQuote: _viewModel.quoteShipping,
             onSelect: _viewModel.selectShipping,
             onFixAddress: _fixAddress,
-            onOff: () {
-              if (mounted) setState(() => _shippingOff = true);
-            },
+            onOff: widget.onShippingOff,
           ),
         ],
         if (order.viewerRole == OrderRole.designer &&
@@ -334,12 +411,12 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               OrderStatus.paid,
               OrderStatus.inProgress,
             }.contains(order.status)) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           const PickupAddressCard(),
         ],
         if (order.viewerRole == OrderRole.designer &&
             order.shipping != null) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           ShippingDetails(
             order: order,
             onEditParcel: _shippingEditable(order)
@@ -351,7 +428,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
           ),
         ],
         if (paymentState case final paymentState?) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           if (paymentState == PaymentBoxState.quoted &&
               order.viewerRole == OrderRole.customer &&
               order.quoteCents != null)
@@ -379,34 +456,24 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 state.justPaid &&
                 paymentState == PaymentBoxState.escrowHeld &&
                 order.viewerRole == OrderRole.customer,
-            onPay:
-                order.viewerRole == OrderRole.customer &&
-                    !(needsShipping && !shippingChosen)
-                ? () => unawaited(
-                    runAction(
-                      context,
-                      _viewModel.pay,
-                      failureText: context.l10n.payFailedToast,
-                    ),
-                  )
-                : null,
+            // The pay action floats in the bar, with the composer.
             onAction: (_) => unawaited(_onPaymentAction(paymentState)),
           ),
         ],
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         _SnapshotCard(order: order),
         // D43: the decline reason / open dispute surface to the
         // counterparty (web OrderDetailView parity).
         if (order.declineReason case final reason?) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           _DeclinedNote(reason: reason, note: order.declineNote),
         ],
         if (order.dispute case final dispute?) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           _DisputeNote(key: _disputeSectionKey, dispute: dispute),
         ],
         if (refundNotice(context.l10n, order) case final notice?) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
           AppBannerRow(
             title: notice.title,
             message: notice.body,
@@ -414,11 +481,10 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
             tone: BannerTone.warn,
           ),
         ],
-        const SizedBox(height: AppSpaceTokens.s16),
         _Actions(order: order, viewModel: _viewModel),
         OrderReviewSection(order: order),
         if (state.messages.isNotEmpty)
-          const SizedBox(height: AppSpaceTokens.s8),
+          const SizedBox(height: AppLayoutTokens.itemGap),
         for (final entry in state.messages)
           _MessageBubble(
             entry: entry,
@@ -538,17 +604,17 @@ class _SummaryCard extends StatelessWidget {
         : l10n.ordersCustomerLine(order.customer.username);
 
     return AppSurface(
-      padding: const EdgeInsets.all(AppSpaceTokens.s12),
+      padding: _cardPadding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s12,
+        spacing: AppLayoutTokens.itemGap,
         children: <Widget>[
           ClipRRect(
             borderRadius: BorderRadius.circular(radii.md),
             child: Image(
               image: seedMediaImage(order.post.thumbUrl),
-              width: 56,
-              height: 56,
+              width: 64,
+              height: 64,
               fit: BoxFit.cover,
             ),
           ),
@@ -564,8 +630,8 @@ class _SummaryCard extends StatelessWidget {
                     color: colors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: AppSpaceTokens.s2),
                 AppPressable(
+                  minSize: AppIconButton.touchTarget,
                   onPressed: () => PublicProfileRoute(
                     username: counterpartyUsername,
                   ).push<void>(context),
@@ -602,23 +668,37 @@ class _SummaryCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (order.displayAmountCents case final amount?) ...<Widget>[
-                  const SizedBox(height: AppSpaceTokens.s4),
-                  Text(
-                    formatMoney(amount, currency: order.currency),
-                    style: typography.bodyStrong.copyWith(
-                      color: colors.textPrimary,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
+                const SizedBox(height: AppSpaceTokens.s8),
+                // The price and the state share a line, so the title and the
+                // counterparty keep the card's width.
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        order.displayAmountCents == null
+                            ? ''
+                            : formatMoney(
+                                order.displayAmountCents!,
+                                currency: order.currency,
+                              ),
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    AppTrailingCap(
+                      child: StatusPill(status: statusPillOf(order.status)),
+                    ),
+                  ],
+                ),
+                if (order.displayAmountCents case final amount?)
                   OrderCurrencyNote(cents: amount, currency: order.currency),
-                ],
               ],
             ),
           ),
-          AppTrailingCap(child: StatusPill(status: statusPillOf(order.status))),
         ],
       ),
     );
@@ -738,7 +818,9 @@ class _Timeline extends StatelessWidget {
             const SizedBox(width: AppSpaceTokens.s12),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s20),
+                padding: EdgeInsets.only(
+                  bottom: last ? 0 : AppLayoutTokens.blockGap,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -805,6 +887,7 @@ class _SnapshotCard extends StatelessWidget {
     const tnum = <FontFeature>[FontFeature.tabularFigures()];
 
     return AppSurface(
+      padding: _cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -837,7 +920,7 @@ class _SnapshotCard extends StatelessWidget {
           ] else ...<Widget>[
             for (final measurement in order.snapshot.measurements)
               Padding(
-                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+                padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
                 child: Row(
                   children: <Widget>[
                     Expanded(
@@ -981,114 +1064,134 @@ class _Actions extends StatelessWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// The state's actions as one `FloatingActionBar`: the first filled action
+  /// is the primary, the rest sit under it as outline (or quiet-danger)
+  /// buttons side by side. Null when the state has none.
+  Widget? bar(
+    BuildContext context, {
+    ({String label, VoidCallback? onPressed})? pay,
+  }) {
     final l10n = context.l10n;
     final customer = order.viewerRole == OrderRole.customer;
-    final children = <Widget>[];
+    final actions = <({String label, ButtonKind kind, VoidCallback? run})>[];
 
     if (customer) {
+      if (pay != null) {
+        actions.add((
+          label: pay.label,
+          kind: ButtonKind.primary,
+          run: pay.onPressed,
+        ));
+      }
       if (order.refundOpen) {
-        children.add(
-          Button(
-            label: l10n.requestRefundButton,
-            expand: true,
-            onPressed: () => unawaited(_requestRefund(context)),
-          ),
-        );
+        actions.add((
+          label: l10n.requestRefundButton,
+          kind: ButtonKind.primary,
+          run: () => unawaited(_requestRefund(context)),
+        ));
       }
       if (order.status == OrderStatus.shipped) {
-        children.add(
-          Button(
-            label: l10n.ordersConfirmDelivery,
-            expand: true,
-            onPressed: () => unawaited(_confirmDelivery(context)),
-          ),
-        );
+        actions.add((
+          label: l10n.ordersConfirmDelivery,
+          kind: ButtonKind.primary,
+          run: () => unawaited(_confirmDelivery(context)),
+        ));
       }
       if (order.status == OrderStatus.requested ||
           order.status == OrderStatus.quoted) {
         // Row-level rung of the danger ladder: quiet-danger, never a
         // bare destructive fill outside an armed sheet.
-        children.add(
-          Button(
-            label: order.status == OrderStatus.quoted
-                ? l10n.orderRejectQuote
-                : l10n.orderWithdraw,
-            kind: ButtonKind.quietDanger,
-            expand: true,
-            onPressed: () => unawaited(_withdraw(context)),
-          ),
-        );
+        actions.add((
+          label: order.status == OrderStatus.quoted
+              ? l10n.orderRejectQuote
+              : l10n.orderWithdraw,
+          kind: ButtonKind.quietDanger,
+          run: () => unawaited(_withdraw(context)),
+        ));
       }
     } else {
       if (order.status == OrderStatus.requested) {
-        children
-          ..add(
-            Button(
-              label: l10n.ordersSendQuote,
-              expand: true,
-              onPressed: () => unawaited(_quote(context)),
-            ),
-          )
-          ..add(
-            Button(
-              label: l10n.declineSubmit,
-              kind: ButtonKind.quietDanger,
-              expand: true,
-              onPressed: () => unawaited(_decline(context)),
-            ),
-          );
+        actions
+          ..add((
+            label: l10n.ordersSendQuote,
+            kind: ButtonKind.primary,
+            run: () => unawaited(_quote(context)),
+          ))
+          ..add((
+            label: l10n.declineSubmit,
+            kind: ButtonKind.quietDanger,
+            run: () => unawaited(_decline(context)),
+          ));
       }
       if (order.status == OrderStatus.paid) {
-        children.add(
-          Button(
-            label: l10n.orderStartWork,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () =>
-                unawaited(runAction(context, viewModel.startProgress)),
-          ),
-        );
+        actions.add((
+          label: l10n.orderStartWork,
+          kind: ButtonKind.primary,
+          run: () => unawaited(runAction(context, viewModel.startProgress)),
+        ));
       }
       if (order.status == OrderStatus.inProgress) {
-        children.add(
-          Button(
-            label: l10n.orderMarkShipped,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => unawaited(_ship(context)),
-          ),
-        );
+        actions.add((
+          label: l10n.orderMarkShipped,
+          kind: ButtonKind.primary,
+          run: () => unawaited(_ship(context)),
+        ));
       }
     }
+    if (actions.isEmpty) return null;
 
+    Button button(
+      ({String label, ButtonKind kind, VoidCallback? run}) action, {
+      ButtonKind? kind,
+    }) => Button(
+      label: action.label,
+      kind: kind ?? action.kind,
+      expand: true,
+      onPressed: action.run,
+    );
+
+    final primary = actions.firstWhere(
+      (action) => action.kind == ButtonKind.primary,
+      orElse: () => actions.first,
+    );
+    return FloatingActionBar.group(
+      primary: button(primary),
+      secondaries: <Button>[
+        for (final action in actions)
+          if (!identical(action, primary))
+            button(
+              action,
+              kind: action.kind == ButtonKind.primary
+                  ? ButtonKind.secondary
+                  : action.kind,
+            ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
     // Dispute entry — either party, inside the dispute window
     // (order-lifecycle.md §1: paid/in_progress/shipped).
     final disputable = switch (order.status) {
       OrderStatus.paid || OrderStatus.inProgress || OrderStatus.shipped => true,
       _ => false,
     };
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (final child in children)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-            child: child,
+    if (!disputable) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppLayoutTokens.sectionGap),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        // The face is the standard 44; the target is 48.
+        child: ButtonTouchTarget(
+          child: Button(
+            label: l10n.orderSomethingWrong,
+            kind: ButtonKind.ghost,
+            onPressed: () => unawaited(_dispute(context)),
           ),
-        if (disputable)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Button(
-              label: l10n.orderSomethingWrong,
-              kind: ButtonKind.ghost,
-              size: ButtonSize.sm,
-              onPressed: () => unawaited(_dispute(context)),
-            ),
-          ),
-      ],
+        ),
+      ),
     );
   }
 }
@@ -1121,6 +1224,7 @@ class _MessageBubble extends StatelessWidget {
         style: typography.caption.copyWith(color: colors.textSecondary),
       ),
       ThreadSendState.failed => AppPressable(
+        minSize: AppIconButton.touchTarget,
         onPressed: onRetry,
         builder: (context, state) => Text(
           l10n.threadFailedRetry,

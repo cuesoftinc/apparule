@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -282,7 +283,7 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppLayoutTokens.blockGap,
       children: <Widget>[
         Text(
           l10n.reviewFormIntro(widget.designerName),
@@ -348,8 +349,8 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                       radius: BorderRadius.circular(AppRadiusTokens.lg),
                       semanticLabel: l10n.reviewRemovePhoto,
                       builder: (context, state) => SizedBox(
-                        width: 32,
-                        height: 32,
+                        width: 44,
+                        height: 44,
                         child: Icon(
                           AppIcons.close,
                           size: 16,
