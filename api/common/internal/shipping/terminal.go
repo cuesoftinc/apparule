@@ -240,6 +240,7 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 	}
 	expires := t.Now().Add(terminalDraftLife)
 	fp := fingerprint(q.Parcel, q.Customs)
+	premium, premiumErr := t.premium(ctx, q)
 	var out []Rate
 	for _, r := range rates.Data {
 		if r.Currency != q.Currency {
@@ -253,8 +254,14 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 		if rate.Service == "" {
 			rate.Service = r.CarrierName
 		}
-		// Insured at the declared value: the rate says it carries insurance, or prices a fee, and its coverage reaches the value.
-		if (r.IncludesInsurance || r.InsuranceFee > 0) && (r.InsuranceCoverage == 0 || minor(r.InsuranceCoverage, q.Currency) >= q.InsuredCents) {
+		covers := r.InsuranceCoverage == 0 || minor(r.InsuranceCoverage, q.Currency) >= q.InsuredCents
+		switch {
+		// The rate prices its own insurance, or says it carries it, and its coverage reaches the declared value.
+		case (r.IncludesInsurance || r.InsuranceFee > 0) && covers:
+			rate.InsuredCents = q.InsuredCents
+		// Otherwise insured at the declared value through Terminal's own premium, bought at pickup (R58), added at cost (R57).
+		case premiumErr == nil:
+			rate.InsuranceCents = premium
 			rate.InsuredCents = q.InsuredCents
 		}
 		out = append(out, rate)
@@ -262,7 +269,38 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 	if len(out) == 0 {
 		return nil, ErrNoRates
 	}
+	// A premium Terminal could not give (not a refusal of this value) leaves rates uninsurable: say the carrier failed.
+	if premiumErr != nil && !errors.Is(premiumErr, ErrNoRates) {
+		return nil, premiumErr
+	}
 	return out, nil
+}
+
+// premium is what Terminal charges to insure q.InsuredCents of goods, read from its premium table (POST
+// /insurance/premium, priced in the quote's currency, export for an international parcel): a stepped table of the
+// declared value, not a flat percentage, so the quote asks for it instead of guessing it. A value Terminal refuses
+// to insure is ErrNoRates.
+func (t *Terminal) premium(ctx context.Context, q QuoteRequest) (int64, error) {
+	kind := "local"
+	if q.International {
+		kind = "export"
+	}
+	var res terminalData[struct {
+		Premium  float64 `json:"premium"`
+		Currency string  `json:"currency"`
+	}]
+	err := t.call(ctx, http.MethodPost, "/insurance/premium", map[string]any{"currency": q.Currency, "parcel_value": major(q.InsuredCents, q.Currency), "insurance_type": kind}, &res)
+	var refused *apiError
+	if errors.As(err, &refused) && refused.Status >= 400 && refused.Status < 500 {
+		return 0, fmt.Errorf("%w: Terminal will not insure this value: %v", ErrNoRates, err)
+	}
+	if err != nil {
+		return 0, err
+	}
+	if res.Data.Currency != "" && res.Data.Currency != q.Currency || res.Data.Premium <= 0 {
+		return 0, fmt.Errorf("%w: Terminal's premium answer is unusable", ErrUnavailable)
+	}
+	return minor(res.Data.Premium, q.Currency), nil
 }
 
 // terminalDraftLife is how long Terminal keeps a draft shipment and its rates.

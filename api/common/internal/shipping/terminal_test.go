@@ -30,6 +30,9 @@ type terminalCalls struct {
 	pickups []map[string]any
 	// gonePickups is how many pickup requests are answered 404 before one succeeds.
 	gonePickups int
+	// premium is what the premium table answers, in the quote's currency; failPremium is the status it answers with instead when set.
+	premium     float64
+	failPremium int
 	// parcels and packages list every parcel and packaging request sent.
 	parcels, packages []map[string]any
 }
@@ -37,6 +40,9 @@ type terminalCalls struct {
 func newTerminal(t *testing.T, rates string, calls *terminalCalls) *Terminal {
 	t.Helper()
 	calls.body = map[string]map[string]any{}
+	if calls.premium == 0 {
+		calls.premium = 7.5
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.mu.Lock()
 		defer calls.mu.Unlock()
@@ -52,6 +58,13 @@ func newTerminal(t *testing.T, rates string, calls *terminalCalls) *Terminal {
 		case r.URL.Path == "/addresses":
 			// As Terminal answers (11 Dec 2026, read live): the address carries its own address_id and no id.
 			_, _ = w.Write([]byte(`{"status":true,"data":{"address_id":"AD-1"}}`))
+		case r.URL.Path == "/insurance/premium":
+			if calls.failPremium != 0 {
+				w.WriteHeader(calls.failPremium)
+				_, _ = w.Write([]byte(`{"status":false,"message":"no"}`))
+				return
+			}
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"status":true,"message":"Insurance premium for parcel retrieved successfully","data":{"premium":%v,"currency":%q}}`, calls.premium, in["currency"])))
 		case r.URL.Path == "/states":
 			_, _ = w.Write([]byte(`{"status":true,"data":[{"name":"Ashanti Region"},{"name":"Greater Accra"},{"name":"Lagos"}]}`))
 		case r.URL.Path == "/packaging":
@@ -110,7 +123,7 @@ func TestTerminalQuoteBuildsTheShipmentAndKeepsOnlyRatesThatInsureTheDeclaredVal
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(calls.paths, ","); got != "GET /states,POST /addresses,GET /states,POST /addresses,POST /packaging,POST /parcels,POST /shipments,GET /rates/shipment" {
+	if got := strings.Join(calls.paths, ","); got != "GET /states,POST /addresses,GET /states,POST /addresses,POST /packaging,POST /parcels,POST /shipments,GET /rates/shipment,POST /insurance/premium" {
 		t.Fatalf("calls: %s", got)
 	}
 	item := calls.body["POST /parcels"]["items"].([]any)[0].(map[string]any)
@@ -123,8 +136,13 @@ func TestTerminalQuoteBuildsTheShipmentAndKeepsOnlyRatesThatInsureTheDeclaredVal
 	// DHL: fee priced and coverage 2000 covers 500. Aramex: no insurance at all
 	// (InsuredCents 0, so the service refuses it). UPS: includes it, but its
 	// coverage of 100 is under 500 (InsuredCents 0). FedEx: wrong currency, dropped.
-	if len(rates) != 3 || rates[1].InsuredCents != 0 || rates[2].InsuredCents != 0 {
+	// Aramex and UPS carry no usable insurance of their own, so they are insured through Terminal's premium table:
+	// the 7.50 it answered for 500, added at cost with no margin.
+	if len(rates) != 3 || rates[1].InsuredCents != 500_00 || rates[1].InsuranceCents != 750 || rates[2].InsuredCents != 500_00 || rates[2].InsuranceCents != 750 {
 		t.Fatalf("%d rates: %+v", len(rates), rates)
+	}
+	if p := calls.body["POST /insurance/premium"]; p["currency"] != "USD" || p["parcel_value"] != float64(500) || p["insurance_type"] != "export" {
+		t.Fatalf("premium request: %v", p)
 	}
 	r := rates[0]
 	if r.ID != "terminal:SH-1:RT-1:"+fingerprint(terminalRequest().Parcel, terminalRequest().Customs) || r.EtaMinDays != 2 || r.EtaMaxDays != 4 || r.Carrier != "dhl express" || r.AmountCents != 12_050 || r.InsuranceCents != 1_525 || r.InsuredCents != 500_00 || r.Total() != 13_575 {
@@ -389,5 +407,45 @@ func TestTerminalSendsTheStateNameItsOwnListUses(t *testing.T) {
 	}
 	if got := calls.body["POST /addresses"]["state"]; got != "Greater Accra" {
 		t.Fatalf("the first address went out with state %v, not Terminal's own name", got)
+	}
+}
+
+// A rate with no insurance of its own is insured by Terminal's premium for the declared value, and the pickup buys it.
+func TestTerminalInsuresARateWithItsPremiumAndBuysItAtPickup(t *testing.T) {
+	calls := &terminalCalls{premium: 12.34}
+	tm := newTerminal(t, terminalRates, calls)
+	q := terminalRequest()
+	rates, err := tm.Quote(context.Background(), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aramex := rates[1]
+	if aramex.Carrier != "aramex" || aramex.InsuranceCents != 1234 || aramex.InsuredCents != q.InsuredCents || aramex.Total() != 8000+1234 {
+		t.Fatalf("aramex %+v", aramex)
+	}
+	aramex.ExpiresAt = tm.Now().Add(time.Hour)
+	if _, err := tm.BuyLabel(context.Background(), LabelRequest{Reference: "o2", Rate: aramex, From: q.From, To: q.To, Parcel: q.Parcel, Customs: q.Customs, International: true}); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls.pickups) != 1 || calls.pickups[0]["purchase_insurance"] != true {
+		t.Fatalf("the pickup must buy the insurance: %v", calls.pickups)
+	}
+}
+
+// A value Terminal will not insure leaves the rate uninsurable (the service then drops it); a premium table that is down is an outage, not a missing route.
+func TestTerminalPremiumRefusedOrDown(t *testing.T) {
+	calls := &terminalCalls{failPremium: 422}
+	tm := newTerminal(t, terminalRates, calls)
+	rates, err := tm.Quote(context.Background(), terminalRequest())
+	if err != nil {
+		t.Fatalf("a refused premium still returns the rates that insure themselves: %v", err)
+	}
+	if rates[1].InsuredCents != 0 || rates[2].InsuredCents != 0 || rates[0].InsuredCents != 500_00 {
+		t.Fatalf("rates %+v", rates)
+	}
+	calls = &terminalCalls{failPremium: 503}
+	tm = newTerminal(t, terminalRates, calls)
+	if _, err := tm.Quote(context.Background(), terminalRequest()); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("a premium table that is down: %v", err)
 	}
 }
