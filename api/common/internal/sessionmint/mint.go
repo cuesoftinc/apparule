@@ -122,7 +122,7 @@ func Mint(ctx context.Context, db *repository.DB, cfg *Config, a Account, now ti
 func create(ctx context.Context, tx pgx.Tx, email string, a Account) (string, error) {
 	username := strings.ToLower(strings.TrimSpace(a.Username))
 	if username == "" {
-		username, _, _ = strings.Cut(email, "@")
+		username = defaultUsername(email)
 	}
 	id, err := repository.CreateAccount(ctx, tx, repository.NewAccount{Email: email, Username: username, DisplayName: username})
 	if err != nil {
@@ -153,4 +153,19 @@ func create(ctx context.Context, tx pgx.Tx, email string, a Account) (string, er
 	}
 	_, err = tx.Exec(ctx, `UPDATE designer_profile SET verified = true WHERE id = $1`, designer)
 	return id, err
+}
+
+// defaultUsername is the address before the @, in the characters a username allows, 30 at most.
+func defaultUsername(email string) string {
+	local, _, _ := strings.Cut(email, "@")
+	local = strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '_' {
+			return r
+		}
+		return '.'
+	}, strings.ToLower(local))
+	if len(local) > 30 {
+		local = local[:30]
+	}
+	return local
 }
