@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -81,10 +82,10 @@ class _PrivacyBody extends ConsumerWidget {
 
     Widget helper(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s4,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s8,
+        AppLayoutTokens.pageMargin,
+        AppLayoutTokens.itemGap,
       ),
       child: Text(
         text,
@@ -114,7 +115,7 @@ class _PrivacyBody extends ConsumerWidget {
               .setPrivacyPrefs(prefs.copyWith(modelTraining: v)),
         ),
         helper(l10n.privacyTrainingHelper),
-        AppSectionHead(l10n.privacyRetentionSection),
+        AppSectionHead(l10n.privacyRetentionSection, spaced: true),
         helper(l10n.privacyRetentionBody),
         AppFlatRow.toggle(
           icon: AppIcons.mapPin,
@@ -125,7 +126,7 @@ class _PrivacyBody extends ConsumerWidget {
               .setPrivacyPrefs(prefs.copyWith(nearbyRecommendations: v)),
         ),
         helper(l10n.privacyNearbyHelper),
-        AppSectionHead(l10n.privacySafetySection),
+        AppSectionHead(l10n.privacySafetySection, spaced: true),
         AppFlatRow(
           icon: AppIcons.block,
           title: l10n.blockedAccountsTitle,
@@ -137,7 +138,7 @@ class _PrivacyBody extends ConsumerWidget {
             const BlockedAccountsRoute(),
           ),
         ),
-        AppSectionHead(l10n.privacyConsentSection),
+        AppSectionHead(l10n.privacyConsentSection, spaced: true),
         for (final record in profile.consent)
           AppFlatRow(
             icon: AppIcons.circleCheck,
@@ -154,6 +155,7 @@ class _PrivacyBody extends ConsumerWidget {
                     'privacy' => l10n.privacyConsentPrivacy,
                     final other => other,
                   }, formatMonthDayYear(record.acceptedAt)),
+            chevron: false,
           ),
         AppFlatRow(
           icon: AppIcons.link,

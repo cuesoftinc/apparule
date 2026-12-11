@@ -4,12 +4,19 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// SkeletonForm — the loading form of Figma Edit Profile · Loading
-/// (1045:213313): a label line over a 52 px field, [count] times, 16 px
+/// (1045:213313): a label line over a 52 px field, [count] times, [gap] px
 /// apart, the shape of `AppTextField`. Nothing here is announced.
 class SkeletonForm extends StatelessWidget {
-  const SkeletonForm({this.count = 4, super.key});
+  const SkeletonForm({
+    this.count = 4,
+    this.gap = AppSpaceTokens.s16,
+    super.key,
+  });
 
   final int count;
+
+  /// Between two fields.
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +25,7 @@ class SkeletonForm extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           for (var i = 0; i < count; i++) ...<Widget>[
-            if (i > 0) const SizedBox(height: AppSpaceTokens.s16),
+            if (i > 0) SizedBox(height: gap),
             const SkeletonField(),
           ],
         ],

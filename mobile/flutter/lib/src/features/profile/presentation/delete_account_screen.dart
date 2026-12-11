@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -73,29 +74,42 @@ class DeleteAccountScreen extends ConsumerWidget {
         detail: l10n.deleteAccountMessagesDetail,
       ),
     ];
-    final keptLink = Button(
-      label: l10n.deleteAccountKeptLink,
-      kind: ButtonKind.ghost,
-      size: ButtonSize.sm,
-      onPressed: () => open(kDeleteAccountKeptUrl),
+    // The face is 36; the tap area is the 48 touch target.
+    final keptLink = ButtonTouchTarget(
+      child: Button(
+        label: l10n.deleteAccountKeptLink,
+        kind: ButtonKind.ghost,
+        size: ButtonSize.sm,
+        onPressed: () => open(kDeleteAccountKeptUrl),
+      ),
+    );
+    // A label opens a block: the block gap above it, the item gap below.
+    const labelGap = EdgeInsets.only(
+      top: AppLayoutTokens.blockGap - AppLayoutTokens.itemGap,
     );
     final list = <Widget>[
-      Semantics(
-        header: true,
-        child: Text(
-          l10n.deleteAccountListLabel,
-          style: typography.label.copyWith(color: colors.textSecondary),
+      Padding(
+        padding: labelGap,
+        child: Semantics(
+          header: true,
+          child: Text(
+            l10n.deleteAccountListLabel,
+            style: typography.label.copyWith(color: colors.textSecondary),
+          ),
         ),
       ),
       if (loading)
         for (var i = 0; i < 4; i++) const _SkeletonRow()
       else
         ...rows,
-      Semantics(
-        header: true,
-        child: Text(
-          l10n.deleteAccountKeptLabel,
-          style: typography.label.copyWith(color: colors.textSecondary),
+      Padding(
+        padding: labelGap,
+        child: Semantics(
+          header: true,
+          child: Text(
+            l10n.deleteAccountKeptLabel,
+            style: typography.label.copyWith(color: colors.textSecondary),
+          ),
         ),
       ),
       Text(
@@ -146,15 +160,15 @@ class DeleteAccountScreen extends ConsumerWidget {
                 padding: appScrollPadding(
                   context,
                   const EdgeInsets.fromLTRB(
-                    AppSpaceTokens.s16,
+                    AppLayoutTokens.pageMargin,
                     AppSpaceTokens.s8,
-                    AppSpaceTokens.s16,
-                    AppSpaceTokens.s12,
+                    AppLayoutTokens.pageMargin,
+                    AppLayoutTokens.itemGap,
                   ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpaceTokens.s8,
+                  spacing: AppLayoutTokens.itemGap,
                   children: <Widget>[
                     Align(
                       alignment: AlignmentDirectional.centerStart,

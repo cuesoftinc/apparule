@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
@@ -139,7 +140,7 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
           child: AdaptiveStateArea(
             header: header,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpaceTokens.s16),
+              padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
               child: _state(context),
             ),
           ),
@@ -191,7 +192,7 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
             bottom: false,
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: margin - AppSpaceTokens.s16,
+                horizontal: margin - AppLayoutTokens.pageMargin,
               ),
               child: header,
             ),
@@ -210,9 +211,9 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
                 ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
-                    margin - AppSpaceTokens.s16,
+                    margin - AppLayoutTokens.pageMargin,
                     AppSpaceTokens.s24,
-                    margin - AppSpaceTokens.s16,
+                    margin - AppLayoutTokens.pageMargin,
                     bottom,
                   ),
                   sliver: SliverToBoxAdapter(
@@ -222,7 +223,7 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         SizedBox(
-                          width: columnWidth + 2 * AppSpaceTokens.s16,
+                          width: columnWidth + 2 * AppLayoutTokens.pageMargin,
                           child: ready
                               ? _Ready(
                                   item: _item,
@@ -234,7 +235,7 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
                         const SizedBox(
                           width:
                               AdaptiveMetrics.columnGap -
-                              AppSpaceTokens.s2 * AppSpaceTokens.s16,
+                              AppSpaceTokens.s2 * AppLayoutTokens.pageMargin,
                         ),
                         Expanded(
                           child: Column(
@@ -251,7 +252,7 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
                               const SizedBox(height: AppSpaceTokens.s24),
                               Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpaceTokens.s16,
+                                  horizontal: AppLayoutTokens.pageMargin,
                                 ),
                                 child: actions,
                               ),
@@ -309,7 +310,7 @@ class _Skeletons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+    padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpaceTokens.s16,
@@ -337,9 +338,9 @@ class _NextSkeletons extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Padding(
     padding: EdgeInsets.fromLTRB(
-      AppSpaceTokens.s16,
+      AppLayoutTokens.pageMargin,
       AppSpaceTokens.s8,
-      AppSpaceTokens.s16,
+      AppLayoutTokens.pageMargin,
       0,
     ),
     child: Column(
@@ -428,9 +429,9 @@ class _Ready extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
+              AppLayoutTokens.itemGap,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: Row(
@@ -477,9 +478,9 @@ class _Ready extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
+              AppLayoutTokens.blockGap,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: AppStepIndicator(
@@ -492,9 +493,9 @@ class _Ready extends ConsumerWidget {
         if (upNext)
           Padding(
             padding: EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              status ? AppSpaceTokens.s24 : AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
+              status ? AppLayoutTokens.sectionGap : AppSpaceTokens.s8,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: Column(

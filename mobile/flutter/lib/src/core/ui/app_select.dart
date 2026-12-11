@@ -57,7 +57,7 @@ class AppSelectField extends StatelessWidget {
             label!,
             style: typography.label.copyWith(color: colors.textPrimary),
           ),
-          const SizedBox(height: AppSpaceTokens.s6),
+          const SizedBox(height: AppSpaceTokens.s8),
         ],
         AppPressable(
           onPressed: onPressed,
@@ -111,7 +111,7 @@ class AppSelectField extends StatelessWidget {
           ),
         ),
         if (helper != null) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s6),
+          const SizedBox(height: AppSpaceTokens.s8),
           Text(
             helper,
             style: typography.caption.copyWith(

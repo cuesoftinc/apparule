@@ -9,18 +9,23 @@ import 'package:material_ui/material_ui.dart';
 /// AppSectionHead — the Figma `Section Head` (527:3538): a 48 px row with the
 /// Body Strong [title], 20 px sides, centred in its height. With
 /// [actionLabel] and [onAction] it ends in the action variant (527:3544):
-/// the Label text then a 16 px chevron, such as See All.
+/// the Label text then a 16 px chevron, such as See All. A [spaced] head is
+/// one that follows another section: 32 above it and 8 below.
 class AppSectionHead extends StatelessWidget {
   const AppSectionHead(
     this.title, {
     this.actionLabel,
     this.onAction,
+    this.spaced = false,
     super.key,
   });
 
   final String title;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// A later section of a page: the section gap above, 8 below.
+  final bool spaced;
 
   @override
   Widget build(BuildContext context) {
@@ -35,8 +40,12 @@ class AppSectionHead extends StatelessWidget {
           padding: EdgeInsetsDirectional.only(
             start: AppLayoutTokens.pageMargin,
             end: action ? 0 : AppLayoutTokens.pageMargin,
-            top: action ? 0 : AppSpaceTokens.s8,
-            bottom: action ? 0 : AppSpaceTokens.s8,
+            top: spaced
+                ? AppLayoutTokens.sectionGap
+                : action
+                ? 0
+                : AppSpaceTokens.s8,
+            bottom: action && !spaced ? 0 : AppSpaceTokens.s8,
           ),
           child: Row(
             children: <Widget>[

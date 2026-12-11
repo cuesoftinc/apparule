@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -129,9 +130,9 @@ class _AccountDataBody extends ConsumerWidget {
         if (profile.deletionPending)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
             ),
             child: AppBanner(
@@ -183,7 +184,7 @@ class _AccountDataBody extends ConsumerWidget {
           detail: l10n.settingsMeasurementSharingMeta,
           onPressed: () => const MeasurementSharingRoute().push<void>(context),
         ),
-        AppSectionHead(l10n.accountDataDeleteSection),
+        AppSectionHead(l10n.accountDataDeleteSection, spaced: true),
         AppFlatRow(
           icon: AppIcons.block,
           title: l10n.accountDataDelete,

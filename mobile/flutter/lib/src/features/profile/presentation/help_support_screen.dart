@@ -46,14 +46,14 @@ class HelpSupportScreen extends StatelessWidget {
               detail: l10n.helpGuideRowMeta,
               onPressed: () => const CaptureGuideRoute().push<void>(context),
             ),
-            AppSectionHead(l10n.helpSupportSection),
+            AppSectionHead(l10n.helpSupportSection, spaced: true),
             AppFlatRow(
               icon: AppIcons.mail,
               title: l10n.helpContactRow,
               detail: l10n.helpContactRowMeta,
               onPressed: () => open(kSupportUrl),
             ),
-            AppSectionHead(l10n.helpLegalSection),
+            AppSectionHead(l10n.helpLegalSection, spaced: true),
             AppFlatRow(
               icon: AppIcons.link,
               title: l10n.helpTermsRow,

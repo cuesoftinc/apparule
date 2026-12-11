@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -116,10 +117,10 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
           padding: appScrollPadding(
             context,
             const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s12,
+              AppLayoutTokens.pageMargin,
+              AppLayoutTokens.itemGap,
             ),
           ),
           // An iPad window: the lead and the field at the readable width,
@@ -134,7 +135,7 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpaceTokens.s12,
+                spacing: AppLayoutTokens.itemGap,
                 children: <Widget>[
                   Text(
                     l10n.deleteConfirmLead,
