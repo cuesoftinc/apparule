@@ -3,6 +3,7 @@ import 'dart:async' show Timer, unawaited;
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -356,98 +357,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _focus.requestFocus();
   }
 
-  /// The strips over the composer: photos waiting to go, and the message
-  /// being answered.
+  /// The strips in the composer's bar: photos waiting to go, and the message
+  /// being answered. They float with the composer on glass.
   Widget? _strips(BuildContext context, Widget? other) {
     final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
     final replying = _replyTo;
     final children = <Widget>[
       ?other,
       if (_staged.isNotEmpty)
-        SizedBox(
-          height: 84,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(AppSpaceTokens.s12),
-            itemCount: _staged.length,
-            separatorBuilder: (_, _) =>
-                const SizedBox(width: AppSpaceTokens.s8),
-            itemBuilder: (context, i) => Stack(
-              clipBehavior: Clip.none,
-              children: <Widget>[
-                AppPhoto(
-                  image: seedMediaImage(_staged[i]),
-                  width: 60,
-                  height: 60,
-                  radius: context.appRadii.md,
-                ),
-                PositionedDirectional(
-                  top: -6,
-                  end: -6,
-                  child: AppIconButton(
-                    icon: AppIcons.close,
-                    size: AppIconButtonSize.s,
-                    semanticLabel: l10n.chatPhotoRemove,
-                    onPressed: () => setState(() => _staged.removeAt(i)),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        AppComposerPhotos(
+          images: <ImageProvider<Object>>[
+            for (final path in _staged) seedMediaImage(path),
+          ],
+          removeLabel: l10n.chatPhotoRemove,
+          onRemove: (i) => setState(() => _staged.removeAt(i)),
         ),
       if (replying != null)
-        Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s8,
-          ),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: colors.lineHairline)),
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      replying.mine
-                          ? l10n.chatReplyingToSelf
-                          : l10n.chatReplyingTo(
-                              _thread?.memberNames[replying.author] ??
-                                  replying.author,
-                            ),
-                      style: type.caption.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      _quoteOf(replying).preview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
+        AppComposerReplyChip(
+          label: replying.mine
+              ? l10n.chatReplyingToSelf
+              : l10n.chatReplyingTo(
+                  _thread?.memberNames[replying.author] ?? replying.author,
                 ),
-              ),
-              AppIconButton(
-                icon: AppIcons.close,
-                size: AppIconButtonSize.s,
-                style: AppIconButtonStyle.bare,
-                semanticLabel: l10n.chatReplyCancel,
-                onPressed: () => setState(() => _replyTo = null),
-              ),
-            ],
-          ),
+          detail: _quoteOf(replying).preview,
+          cancelLabel: l10n.chatReplyCancel,
+          onCancel: () => setState(() => _replyTo = null),
         ),
     ];
     if (children.isEmpty) return null;
-    return Column(mainAxisSize: MainAxisSize.min, children: children);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppLayoutTokens.itemGap,
+      children: children,
+    );
   }
 
   void _leave() {
@@ -849,7 +792,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   /// Messaging Restricted (449:10140): the banner row with the date and Ask
-  /// for Review over the disabled composer.
+  /// for Review, on a glass strip over the disabled composer.
   Widget _restrictedStrip(BuildContext context) {
     final l10n = context.l10n;
     final until = DateFormat(
@@ -862,33 +805,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       expand: true,
       onPressed: _reviewAsked ? null : () => unawaited(_askForReview()),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        AppBannerRow(
-          title: l10n.safetyRestrictedTitle,
-          message: l10n.safetyRestrictedBody(until),
-          icon: AppIcons.alertCircle,
-          tone: BannerTone.warn,
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
+    return AppComposerStrip(
+      padding: const EdgeInsets.symmetric(vertical: AppLayoutTokens.itemGap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppLayoutTokens.itemGap,
+        children: <Widget>[
+          AppBannerRow(
+            title: l10n.safetyRestrictedTitle,
+            message: l10n.safetyRestrictedBody(until),
+            icon: AppIcons.alertCircle,
+            tone: BannerTone.warn,
           ),
-          child: context.windowClass.isCompact
-              ? ask
-              // On an iPad the button keeps a phone's width (C84).
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: kChatButtonMax),
-                    child: ask,
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
+            ),
+            child: context.windowClass.isCompact
+                ? ask
+                // On an iPad the button keeps a phone's width (C84).
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kChatButtonMax,
+                      ),
+                      child: ask,
+                    ),
                   ),
-                ),
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -1044,19 +990,19 @@ class _Intro extends StatelessWidget {
               size: AvatarSize.s96,
               image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
             ),
-            const SizedBox(height: AppSpaceTokens.s8),
+            const SizedBox(height: AppLayoutTokens.itemGap),
             Text(
               summary.title,
               style: type.heading.copyWith(color: colors.textPrimary),
             ),
-            const SizedBox(height: AppSpaceTokens.s8),
+            const SizedBox(height: AppSpaceTokens.s4),
             Text(
               city.isEmpty
                   ? '@$username'
                   : l10n.chatIntroHandle(username, city),
               style: type.caption.copyWith(color: colors.textSecondary),
             ),
-            const SizedBox(height: AppSpaceTokens.s8),
+            const SizedBox(height: AppLayoutTokens.blockGap),
             SizedBox(
               width: 280,
               child: Button(
@@ -1072,7 +1018,7 @@ class _Intro extends StatelessWidget {
                       ),
               ),
             ),
-            const SizedBox(height: AppSpaceTokens.s8),
+            const SizedBox(height: AppLayoutTokens.blockGap),
             Text(
               l10n.chatIntroTitle,
               style: type.bodyStrong.copyWith(color: colors.textPrimary),
@@ -1105,7 +1051,7 @@ class _OrderEmpty extends StatelessWidget {
       children: <Widget>[
         if (id != null)
           Padding(
-            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
             child: OrderMessageCard(orderId: id),
           ),
         const EmptyState(kind: EmptyStateKind.orderThread),

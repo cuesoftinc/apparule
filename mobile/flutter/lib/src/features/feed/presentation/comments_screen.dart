@@ -5,6 +5,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -14,8 +15,6 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/floating_bar_host.dart';
-import 'package:apparule/src/core/ui/floating_glass.dart';
-import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -204,7 +203,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                               height: 38,
                               alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpaceTokens.s16,
+                                horizontal: AppLayoutTokens.pageMargin,
                               ),
                               child: Text(
                                 l10n.commentsSheetTitle,
@@ -466,7 +465,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
       bar: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s8,
+        spacing: AppLayoutTokens.itemGap,
         children: <Widget>[
           if (_replyTo case final replyTo?)
             AppComposerReplyChip(
@@ -474,32 +473,21 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
               cancelLabel: l10n.commentsCancelReply,
               onCancel: () => setState(() => _replyTo = null),
             ),
-          // Figma: the reactions sit above the composer only with a
-          // list of comments (not in Loading, Empty or Error).
+          // The reactions sit above the composer only with a list of
+          // comments (not in Loading, Empty or Error).
           if (state.hasValue && comments.isNotEmpty)
-            Align(
-              child: FloatingGlass(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s8,
-                  ),
-                  child: QuickReactions(
-                    reactions: const <String>[
-                      '❤️',
-                      '😂',
-                      '😮',
-                      '😍',
-                      '👏',
-                      '🔥',
-                      '😢',
-                      '🙌',
-                    ],
-                    emojiSize: 20,
-                    packed: true,
-                    onReact: _react,
-                  ),
-                ),
-              ),
+            AppComposerReactions(
+              reactions: const <String>[
+                '❤️',
+                '😂',
+                '😮',
+                '😍',
+                '👏',
+                '🔥',
+                '😢',
+                '🙌',
+              ],
+              onReact: _react,
             ),
           AppComposer(
             controller: _composer,
@@ -515,46 +503,55 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
   }
 }
 
-/// The Figma `Comment Skeleton` rows: a 44 dp avatar beside two lines, three
-/// of them centred in the list area on a 12 dp gap.
+/// The Figma `Comment Skeleton` rows: a 44 dp avatar beside two lines, five
+/// of them from the top of the list on a 20 dp gap, as the loaded rows sit.
 class _CommentsSkeleton extends StatelessWidget {
   const _CommentsSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          for (var i = 0; i < 3; i++)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-              child: SizedBox(
-                height: 44,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Skeleton(kind: SkeletonKind.avatar),
-                    SizedBox(width: AppSpaceTokens.s12),
-                    Expanded(
-                      child: SizedBox(
-                        height: 32,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Skeleton.block(width: double.infinity, height: 12),
-                            SizedBox(height: AppSpaceTokens.s8),
-                            Skeleton.block(width: 140, height: 12),
-                          ],
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppLayoutTokens.blockGap,
+          children: <Widget>[
+            for (var i = 0; i < 5; i++)
+              const Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppLayoutTokens.pageMargin,
+                ),
+                child: SizedBox(
+                  height: 44,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Skeleton(kind: SkeletonKind.avatar),
+                      SizedBox(width: AppLayoutTokens.itemGap),
+                      Expanded(
+                        child: SizedBox(
+                          height: 32,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Skeleton.block(
+                                width: double.infinity,
+                                height: 12,
+                              ),
+                              SizedBox(height: AppSpaceTokens.s8),
+                              Skeleton.block(width: 140, height: 12),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

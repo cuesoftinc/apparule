@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -119,6 +119,7 @@ class _PrefsList extends ConsumerWidget {
           on: prefs.newRequests,
           flipped: prefs.copyWith(newRequests: !prefs.newRequests),
         ),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         AppSectionHead(l10n.notifSectionUpdates),
         row(
           AppIcons.sparkles,
@@ -134,6 +135,7 @@ class _PrefsList extends ConsumerWidget {
             freshnessReminders: !prefs.freshnessReminders,
           ),
         ),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         AppSectionHead(l10n.notifSectionEmail),
         row(
           AppIcons.mail,
@@ -143,10 +145,10 @@ class _PrefsList extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s12,
+            AppLayoutTokens.pageMargin,
+            AppLayoutTokens.itemGap,
+            AppLayoutTokens.pageMargin,
+            AppLayoutTokens.sectionGap,
           ),
           child: Text(
             l10n.notifPrefAlwaysSent,

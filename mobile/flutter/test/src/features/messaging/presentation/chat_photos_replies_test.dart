@@ -1,3 +1,6 @@
+import 'package:apparule/src/core/ui/app_composer.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/photo_viewer.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_fake.dart';
@@ -56,6 +59,37 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Close'));
     await tester.pumpAndSettle();
     expect(find.byType(PhotoViewer), findsNothing);
+  });
+
+  testWidgets('photos and the reply sit in the composer bar, on glass', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.bySemanticsLabel('Photos'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text(_line), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    final composer = tester.getRect(find.byType(AppComposer));
+    for (final strip in <Finder>[
+      find.byType(AppComposerPhotos),
+      find.byType(AppComposerReplyChip),
+    ]) {
+      expect(
+        find.ancestor(of: strip, matching: find.byType(FloatingBarHost)),
+        findsOneWidget,
+      );
+      final rect = tester.getRect(strip);
+      expect(rect.bottom, lessThanOrEqualTo(composer.top));
+      expect(rect.left, greaterThanOrEqualTo(composer.left));
+      expect(rect.right, lessThanOrEqualTo(composer.right));
+    }
+    expect(find.byType(FloatingGlass), findsAtLeastNWidgets(3));
+    // The last bubble clears the whole bar, strips included.
+    final bar = tester.getRect(find.byType(AppComposerPhotos)).top;
+    expect(
+      tester.getRect(find.byType(MessageBubble).last).bottom,
+      lessThanOrEqualTo(bar),
+    );
   });
 
   testWidgets('the camera adds one photo', (tester) async {

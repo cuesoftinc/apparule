@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
@@ -86,10 +87,12 @@ class CommentRow extends StatelessWidget {
       onLongPress: onLongPress,
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
-          reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
-          AppSpaceTokens.s4,
-          AppSpaceTokens.s4,
-          AppSpaceTokens.s4,
+          reply
+              ? AppLayoutTokens.pageMargin + 44 + AppLayoutTokens.itemGap
+              : AppLayoutTokens.pageMargin,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s10,
+          AppSpaceTokens.s8,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +105,7 @@ class CommentRow extends StatelessWidget {
               onPressed: onAuthor,
               semanticLabel: profileLabel ?? context.l10n.feedViewProfile(name),
             ),
-            const SizedBox(width: AppSpaceTokens.s8),
+            const SizedBox(width: AppLayoutTokens.itemGap),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: AppSpaceTokens.s10),

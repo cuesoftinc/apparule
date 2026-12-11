@@ -1,6 +1,9 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/shared_look_card.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -87,7 +90,7 @@ class SharedLookMessageCard extends ConsumerWidget {
 /// The look Message Designer attached, above the composer (Figma `Chat ·
 /// Message Designer`): the Shared Look card with a close button that removes
 /// the attachment.
-class AttachedLookCard extends StatelessWidget {
+class AttachedLookCard extends ConsumerWidget {
   const AttachedLookCard({
     required this.postId,
     required this.removeLabel,
@@ -100,53 +103,42 @@ class AttachedLookCard extends StatelessWidget {
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s8,
-          AppSpaceTokens.s16,
-          AppSpaceTokens.s8,
-        ),
-        child: Stack(
-          children: <Widget>[
-            SharedLookMessageCard(postId: postId),
-            PositionedDirectional(
-              top: AppSpaceTokens.s8,
-              end: AppSpaceTokens.s8,
-              child: AppTapArea(
-                onPressed: onRemove,
-                radius: BorderRadius.circular(context.appRadii.full),
-                semanticLabel: removeLabel,
-                builder: (context, state) => ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 44,
-                    minHeight: 44,
-                  ),
-                  child: Center(
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: colors.bgSurface,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        AppIcons.close,
-                        size: 16,
-                        color: colors.textPrimary,
-                      ),
-                    ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final loaded = ref.watch(sharedPostProvider(postId));
+    final post = loaded.value;
+    return AppComposerStrip(
+      padding: const EdgeInsetsDirectional.only(
+        start: AppLayoutTokens.itemGap,
+        top: AppSpaceTokens.s4,
+        end: AppSpaceTokens.s4,
+        bottom: AppSpaceTokens.s4,
+      ),
+      child: loaded.hasError
+          ? _Unavailable(label: l10n.chatLookUnavailable)
+          : Row(
+              children: <Widget>[
+                Expanded(
+                  child: MessageCardBody(
+                    title: post?.caption ?? '',
+                    subtitle: post == null
+                        ? ''
+                        : '${postPriceLabel(l10n, post)} · '
+                              '${post.designer.displayName}',
+                    image: post == null || post.media.isEmpty
+                        ? null
+                        : seedMediaImageOrNull(post.media.first.url),
                   ),
                 ),
-              ),
+                AppIconButton(
+                  icon: AppIcons.close,
+                  plain: true,
+                  size: AppIconButtonSize.s,
+                  semanticLabel: removeLabel,
+                  onPressed: onRemove,
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
     );
   }
 }

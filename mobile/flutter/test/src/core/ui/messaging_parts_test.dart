@@ -48,7 +48,7 @@ void main() {
                   ),
                 ),
               );
-              expect(tester.getSize(find.byType(ConversationRow)).height, 72);
+              expect(tester.getSize(find.byType(ConversationRow)).height, 80);
               expect(
                 find.text('Order'),
                 kind == ConversationKind.order ? findsOneWidget : findsNothing,
@@ -57,6 +57,30 @@ void main() {
             }
           }
           expect(taps, 8);
+        });
+
+        testWidgets('ConversationRow times line up, read or unread', (
+          tester,
+        ) async {
+          final rights = <double>[];
+          for (final unread in <bool>[false, true]) {
+            await pump(
+              tester,
+              SizedBox(
+                width: 393,
+                child: ConversationRow(
+                  kind: ConversationKind.direct,
+                  name: 'Obiageli Nnamdi',
+                  preview: 'Can you do it in ivory?',
+                  time: '2m',
+                  unread: unread,
+                  onPressed: () {},
+                ),
+              ),
+            );
+            rights.add(tester.getTopRight(find.text('2m')).dx);
+          }
+          expect(rights.first, rights.last);
         });
 
         testWidgets('MessageBubble kinds and delivery states', (tester) async {
