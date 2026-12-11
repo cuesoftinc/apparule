@@ -39,8 +39,9 @@ void main() {
     test('the designer reads that the payment waits for delivery', () {
       final l10n = AppLocalizationsEn();
       expect(l10n.padNoticeDPaidBody, contains('held until delivery'));
-      expect(l10n.padNoticeDShippedBody, contains('14 days after shipping'));
-      expect(l10n.padNoticeDShippedBody, isNot(contains(_held)));
+      final shipped = l10n.padNoticeDShippedBody(l10n.releaseWhenAfterShipping);
+      expect(shipped, contains('14 days after shipping'));
+      expect(shipped, isNot(contains(_held)));
     });
 
     testWidgets('a delivered order does not claim the payment is held', (

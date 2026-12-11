@@ -126,6 +126,8 @@ export interface Payment {
   insurance_cents?: number;
   /** What a dispute settled in part gave back to the shopper. */
   refunded_cents?: number;
+  /** A card dispute with the provider: open (payout frozen), won or lost; absent when none. */
+  chargeback?: "open" | "won" | "lost";
 }
 
 /** A pickup or drop-off address as the carrier reads it (R48). */

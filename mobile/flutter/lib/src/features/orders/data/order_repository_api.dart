@@ -753,6 +753,7 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
             shippingCents: (payment['shipping_cents'] as num?)?.toInt() ?? 0,
             insuranceCents: (payment['insurance_cents'] as num?)?.toInt() ?? 0,
             refundedCents: (payment['refunded_cents'] as num?)?.toInt() ?? 0,
+            chargeback: PaymentChargeback.fromWireName(payment['chargeback']),
           ),
     shipping: shippingFromJson(json['shipping']),
     autoReleaseAt: switch (json['auto_release_at']) {

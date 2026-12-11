@@ -3159,7 +3159,14 @@
   "padNoticePaidTitle": "Payment received",
   "padNoticeInProgressTitle": "In progress",
   "padNoticeShippedTitle": "On its way",
-  "padNoticeShippedBody": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself 14 days after shipping.",
+  "padNoticeShippedBody": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself {releaseWhen}.",
+  "@padNoticeShippedBody": {
+    "placeholders": {
+      "releaseWhen": {
+        "type": "String"
+      }
+    }
+  },
   "padNoticeDeliveredTitle": "Delivered",
   "padNoticeDeliveredBody": "Your outfit has arrived. Thank you for confirming.",
   "padNoticeDisputedTitle": "Dispute open",
@@ -3177,7 +3184,14 @@
   "padNoticeDPaidBody": "The payment is held until delivery. Start work when you are ready.",
   "padNoticeDInProgressTitle": "In progress",
   "padNoticeDInProgressBody": "Mark it shipped when it is on its way.",
-  "padNoticeDShippedBody": "The customer will confirm delivery. The held payment releases then, or 14 days after shipping.",
+  "padNoticeDShippedBody": "The customer will confirm delivery. The held payment releases then, or {releaseWhen}.",
+  "@padNoticeDShippedBody": {
+    "placeholders": {
+      "releaseWhen": {
+        "type": "String"
+      }
+    }
+  },
   "padNoticeDDeliveredBody": "Your payout has been released.",
   "padNoticeDDeclinedBody": "You declined this request.",
   "padMessageDesigner": "Message Designer",
@@ -5382,15 +5396,25 @@
       }
     }
   },
-  "payBoxEscrowBodyCustomer": "{price} is with Apparule. It goes to the designer when you confirm delivery, or 14 days after shipping",
+  "payBoxEscrowBodyCustomer": "{price} is with Apparule. It goes to the designer when you confirm delivery, or {releaseWhen}",
   "@payBoxEscrowBodyCustomer": {
     "placeholders": {
       "price": {
         "type": "String"
+      },
+      "releaseWhen": {
+        "type": "String"
       }
     }
   },
-  "payBoxEscrowBodyDesigner": "It releases to you when the customer confirms delivery, or 14 days after shipping",
+  "payBoxEscrowBodyDesigner": "It releases to you when the customer confirms delivery, or {releaseWhen}",
+  "@payBoxEscrowBodyDesigner": {
+    "placeholders": {
+      "releaseWhen": {
+        "type": "String"
+      }
+    }
+  },
   "payBoxReleasedHeadline": "Payment released",
   "payBoxReleasedBody": "You confirmed delivery — order complete",
   "payBoxReleasedDesignerHeadline": "{net} released to you",
@@ -6298,5 +6322,39 @@
   "adsRejectProhibitedProduct": "The ad is for a product we do not allow",
   "adsRejectTextPolicy": "The words in the ad break our text policy",
   "adsRejectLowQuality": "The picture is too low quality",
-  "adsRejectReviewFailed": "The ad did not pass review"
+  "adsRejectReviewFailed": "The ad did not pass review",
+  "releaseWhenAfterShipping": "14 days after shipping",
+  "releaseWhenCarrierDelivered": "on {date}, 14 days after the carrier delivered it",
+  "@releaseWhenCarrierDelivered": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settlementDisputeOpenCustomer": "Your card issuer has an open dispute on this payment. The payout stays frozen until it is settled.",
+  "settlementDisputeOpenDesigner": "The customer’s card issuer opened a dispute on this payment. The payout is frozen until it is settled.",
+  "settlementDisputeLostCustomer": "The card dispute was settled and this payment went back to you.",
+  "settlementDisputeLostDesigner": "The card dispute was settled in the customer’s favour, so this payment went back to them.",
+  "settlementDisputeWon": "The card dispute was settled and the payment stands.",
+  "settlementRefundCustomer": "{amount} of your payment was returned to you.",
+  "@settlementRefundCustomer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "settlementRefundDesigner": "{amount} of the payment was returned to {customer}.",
+  "@settlementRefundDesigner": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "customer": {
+        "type": "String"
+      }
+    }
+  },
+  "settlementTitle": "Payment"
 }
