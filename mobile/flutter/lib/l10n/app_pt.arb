@@ -2793,5 +2793,13 @@
   "adsRejectProhibitedProduct": "O anúncio é de um produto que não permitimos",
   "adsRejectTextPolicy": "As palavras do anúncio violam nossa política de texto",
   "adsRejectLowQuality": "A imagem tem qualidade muito baixa",
-  "adsRejectReviewFailed": "O anúncio não passou na revisão"
+  "adsRejectReviewFailed": "O anúncio não passou na revisão",
+  "shippingLabelHeading": "Etiqueta de envio",
+  "shippingLabelDownload": "Transferir etiqueta",
+  "shippingInvoiceDownload": "Fatura comercial",
+  "trackingCarrierLink": "Seguir no site da transportadora",
+  "pickupEmail": "E-mail",
+  "pickupCompany": "Empresa",
+  "pickupTaxId": "Número de contribuinte",
+  "pickupOptional": "Opcional"
 }

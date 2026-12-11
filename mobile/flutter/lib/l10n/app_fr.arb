@@ -2793,5 +2793,13 @@
   "adsRejectProhibitedProduct": "L’annonce concerne un produit que nous n’autorisons pas",
   "adsRejectTextPolicy": "Les mots de l’annonce enfreignent notre politique de texte",
   "adsRejectLowQuality": "L’image est de trop mauvaise qualité",
-  "adsRejectReviewFailed": "L’annonce n’a pas passé la vérification"
+  "adsRejectReviewFailed": "L’annonce n’a pas passé la vérification",
+  "shippingLabelHeading": "Étiquette d’expédition",
+  "shippingLabelDownload": "Télécharger l’étiquette",
+  "shippingInvoiceDownload": "Facture commerciale",
+  "trackingCarrierLink": "Suivre sur le site du transporteur",
+  "pickupEmail": "E-mail",
+  "pickupCompany": "Société",
+  "pickupTaxId": "Numéro fiscal",
+  "pickupOptional": "Facultatif"
 }

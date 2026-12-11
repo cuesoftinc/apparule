@@ -312,6 +312,11 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 const SizedBox(height: AppSpaceTokens.s12),
                 TrackingTimeline(shipping: order.shipping!),
               ],
+              if (order.viewerRole == OrderRole.designer &&
+                  order.shipping?.labelUrl != null) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s16),
+                ShippingDocuments(shipping: order.shipping!),
+              ],
               if (needsShipping) ...<Widget>[
                 const SizedBox(height: AppSpaceTokens.s16),
                 ShippingSection(
@@ -572,9 +577,9 @@ class _SummaryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpaceTokens.s2),
                 AppPressable(
-                  onPressed: () => PublicProfileRoute(
-                    username: counterpartyUsername,
-                  ).push<void>(context),
+                  onPressed: () =>
+                      PublicProfileRoute(username: counterpartyUsername)
+                          .push<void>(context),
                   semanticLabel: context.l10n.feedViewProfile(
                     counterpartyUsername,
                   ),

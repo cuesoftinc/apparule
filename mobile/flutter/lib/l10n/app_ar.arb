@@ -2793,5 +2793,13 @@
   "adsRejectProhibitedProduct": "الإعلان عن منتج لا نسمح به",
   "adsRejectTextPolicy": "كلمات الإعلان تخالف سياسة النصوص لدينا",
   "adsRejectLowQuality": "جودة الصورة منخفضة جدًا",
-  "adsRejectReviewFailed": "لم يجتز الإعلان المراجعة"
+  "adsRejectReviewFailed": "لم يجتز الإعلان المراجعة",
+  "shippingLabelHeading": "ملصق الشحن",
+  "shippingLabelDownload": "تنزيل الملصق",
+  "shippingInvoiceDownload": "الفاتورة التجارية",
+  "trackingCarrierLink": "تتبع على موقع الناقل",
+  "pickupEmail": "البريد الإلكتروني",
+  "pickupCompany": "الشركة",
+  "pickupTaxId": "الرقم الضريبي",
+  "pickupOptional": "اختياري"
 }

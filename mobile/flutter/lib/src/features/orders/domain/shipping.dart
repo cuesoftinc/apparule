@@ -14,6 +14,10 @@ abstract class ShippingAddress with _$ShippingAddress {
     required String postalCode,
     required String country,
     String? line2,
+    // A pickup address also carries what the customs forms print.
+    String? email,
+    String? company,
+    String? taxId,
   }) = _ShippingAddress;
 }
 
@@ -123,6 +127,12 @@ abstract class OrderShipping with _$OrderShipping {
     ShippingParcel? parcel,
     String? carrier,
     String? trackingNumber,
+    // The carrier's public tracking page; both sides get it once a label exists.
+    String? trackingUrl,
+    // The designer's documents: never sent to the shopper.
+    String? labelUrl,
+    String? labelFormat,
+    String? invoiceUrl,
   }) = _OrderShipping;
 }
 
