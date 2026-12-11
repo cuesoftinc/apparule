@@ -104,24 +104,29 @@ function DropTarget({
   );
 }
 
-/** The cover stage's shape: portrait 4:5, as outfit photos are shot. */
+/** The cover stage's shape before the photo loads: portrait 4:5, as outfit photos are shot. */
 const STAGE_RATIO = 4 / 5;
+/** The stage takes the photo's own shape between these, so only an extreme photo is letterboxed. */
+const STAGE_MIN = 3 / 5;
+const STAGE_MAX = 8 / 5;
 
 /**
  * The cover from 744: the whole photo (never cropped, so no head is cut)
- * in a 4:5 stage, with the Cover pill at the photo's own bottom-left
- * corner, not on the empty band of a photo of another shape.
+ * in a stage of the photo's own shape, with the Cover pill at the photo's
+ * bottom-left corner, not on the empty band of an extreme photo.
  */
 function CoverStage({ src }: { src: string }) {
   const t = useT();
   const [ratio, setRatio] = useState(STAGE_RATIO);
+  const stage = Math.min(STAGE_MAX, Math.max(STAGE_MIN, ratio));
   // the photo's inset inside the stage, as a share of the stage's sides
-  const insetX = ratio < STAGE_RATIO ? (1 - ratio / STAGE_RATIO) / 2 : 0;
-  const insetY = ratio > STAGE_RATIO ? (1 - STAGE_RATIO / ratio) / 2 : 0;
+  const insetX = ratio < stage ? (1 - ratio / stage) / 2 : 0;
+  const insetY = ratio > stage ? (1 - stage / ratio) / 2 : 0;
   return (
     <figure
       data-testid="composer-stage"
-      className="relative hidden aspect-[4/5] w-full overflow-hidden rounded-2xl bg-raised md:block"
+      style={{ aspectRatio: stage }}
+      className="relative hidden w-full overflow-hidden rounded-2xl bg-raised md:block"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
       <img
@@ -198,7 +203,12 @@ export const ComposerMedia = forwardRef<
               {t("Add Up to 10 Photos")}
             </span>
             <span className="text-micro text-text-2">
-              {t("Drop a photo or choose a file")}
+              <span className="pointer-coarse:hidden">
+                {t("Drop a photo or choose a file")}
+              </span>
+              <span className="hidden pointer-coarse:inline">
+                {t("Choose a photo from your device")}
+              </span>
             </span>
             <Button
               kind="secondary"
@@ -211,7 +221,12 @@ export const ComposerMedia = forwardRef<
             </Button>
           </DropTarget>
           <p className="text-micro text-text-2">
-            {t("Drop photos here or choose files")}
+            <span className="pointer-coarse:hidden">
+              {t("Drop photos here or choose files")}
+            </span>
+            <span className="hidden pointer-coarse:inline">
+              {t("Choose photos")}
+            </span>
           </p>
         </>
       ) : (
