@@ -258,3 +258,43 @@ def test_the_health_endpoint_answers_health_and_ready():
         assert json.load(urllib.request.urlopen(base + "/ready", timeout=5)) == {"status": "ready"}
     finally:
         server.shutdown()
+
+
+class _Span:
+    def __init__(self, resource):
+        self.resource, self.tags, self.error, self.finished = resource, {}, 0, False
+
+    def set_tag(self, key, value):
+        self.tags[key] = value
+
+    def finish(self):
+        self.finished = True
+
+
+class _Tracer:
+    def __init__(self):
+        self.spans, self.flushed = [], []
+
+    def trace(self, name, **kwargs):
+        self.spans.append(_Span(kwargs["resource"]))
+        return self.spans[-1]
+
+    def flush(self):
+        self.flushed.append([s.finished for s in self.spans])
+
+
+def test_a_request_is_a_server_span_that_ships_before_the_response_is_written(monkeypatch):
+    tracer = _Tracer()
+    monkeypatch.setattr(health, "_tracer", lambda: tracer)
+    monkeypatch.setattr(health, "_continue_trace", lambda *_: None)
+    server = health.serve(0, lambda: True, authorize=lambda _h: True, settle=lambda: {"caught_up": True})
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        urllib.request.urlopen(base + "/health", timeout=5).read()
+        res = urllib.request.urlopen(urllib.request.Request(base + "/internal/settle", data=b"", method="POST"), timeout=5)
+        assert json.load(res) == {"caught_up": True}
+    finally:
+        server.shutdown()
+    (span,) = tracer.spans
+    assert (span.resource, span.finished, span.tags["span.kind"], span.tags["http.status_code"]) == ("POST /internal/settle", True, "server", "200")
+    assert tracer.flushed == [[True]]

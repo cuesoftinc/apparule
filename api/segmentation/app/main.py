@@ -29,6 +29,7 @@ from kafka.producer import Producer
 from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from pose.detector import PoseAnalyzer
 from storage import from_settings
+from telemetry import FlushBeforeResponseEnd
 from telemetry import configure as configure_logging
 from wake import CommonWaker
 
@@ -119,3 +120,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="apparule-api-segmentation", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(health_router)
+
+# What uvicorn serves: the app inside the wrapper that ships the request's spans before its last byte (request-based CPU).
+asgi = FlushBeforeResponseEnd(app)

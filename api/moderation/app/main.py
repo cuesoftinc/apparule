@@ -26,6 +26,7 @@ from contract import Contract
 from gate import ad_policy
 from gate.service import Gate, GateError
 from health import router as health_router
+from telemetry import FlushBeforeResponseEnd
 from telemetry import configure as configure_logging
 
 log = logging.getLogger("moderation")
@@ -98,3 +99,7 @@ class AdPolicyRequest(BaseModel):
 async def ad_policy_check(body: AdPolicyRequest):
     """The text policy of an ad (docs/flows/ads.md section 4): allowed, refused with one reason, or unsure."""
     return ad_policy.check(body.campaign_id, body.creative_id, body.kind, body.headline, body.caption).body()
+
+
+# What uvicorn serves: the app inside the wrapper that ships the request's spans before its last byte (request-based CPU).
+asgi = FlushBeforeResponseEnd(app)
