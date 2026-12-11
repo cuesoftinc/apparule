@@ -1,9 +1,9 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/header.dart' show AppHeaderAction;
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/search_field.dart';

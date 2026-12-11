@@ -19,7 +19,7 @@ void main() {
 
   group('AppIconButton variants', () {
     testWidgets(
-      'faces are 40, 44 and 48 with 20, 22 and 24 glyphs, in a tap area of at least 44',
+      'faces are 40, 44 and 48 with 20, 22 and 24 glyphs, taps at least 44',
       (
         tester,
       ) async {

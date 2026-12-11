@@ -272,7 +272,8 @@ void main() {
         expect(header.height, 56);
         final bubbles = find.byType(MessageBubble);
         // Figma: the first bubble 60 under the content top (a 56 px date
-        // wrap), then 12 where the sender changes, none inside a run. Each is its text lines in Body in
+        // wrap), then 12 where the sender changes, none inside a run. Each is
+        // its text lines in Body in
         // a 10 px padded bubble in a 2 px padded row, a sent one with its 4
         // px and Caption delivery line; the story reply is received, with
         // its Caption line, 86 px thumb and two 6 px gaps over the text.
