@@ -43,7 +43,10 @@ type Double struct {
 	// Calls lists "METHOD /path" in order; Bodies keeps each call's decoded body.
 	Calls  []string
 	Bodies map[string][]map[string]any
-	Buys   int
+	// Headers keeps the headers of each call, in the order of Bodies.
+	Headers map[string][]http.Header
+	Buys    int
+	bought  map[string]string // shipment id to the rate bought from it
 }
 
 // DefaultTracker is a tracker in transit with an unknown checkpoint EasyPost sends.
@@ -55,7 +58,7 @@ const DefaultTracker = `{"id":"trk_1","tracking_code":"EZTRACK","status":"in_tra
 // New starts the double and stops it with the test.
 func New(t *testing.T, rates ...[]Rate) *Double {
 	t.Helper()
-	d := &Double{Rates: rates, Tracker: DefaultTracker, Bodies: map[string][]map[string]any{}}
+	d := &Double{Rates: rates, Tracker: DefaultTracker, Bodies: map[string][]map[string]any{}, Headers: map[string][]http.Header{}, bought: map[string]string{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { d.serve(t, w, r) }))
 	t.Cleanup(srv.Close)
 	d.URL = srv.URL
@@ -70,6 +73,16 @@ func (d *Double) Body(call string, n int) map[string]any {
 		return nil
 	}
 	return d.Bodies[call][n]
+}
+
+// Header returns the headers of the nth call to "METHOD /path".
+func (d *Double) Header(call string, n int) http.Header {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if n >= len(d.Headers[call]) {
+		return nil
+	}
+	return d.Headers[call][n]
 }
 
 // Count says how many times "METHOD /path" was called.
@@ -100,6 +113,7 @@ func (d *Double) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	_ = json.Unmarshal(raw, &in)
 	d.Bodies[key] = append(d.Bodies[key], in)
+	d.Headers[key] = append(d.Headers[key], r.Header.Clone())
 	switch {
 	case key == "POST /shipments":
 		d.shipments++
@@ -118,19 +132,14 @@ func (d *Double) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 			v, _ := strconv.ParseFloat(ins, 64)
 			fee = fmt.Sprintf("%.2f", max(1, v/100))
 		}
-		amount, currency := "120.50", "USD"
-		for _, list := range d.Rates {
-			for _, rt := range list {
-				if rt.ID == rate {
-					amount, currency = rt.Amount, rt.Currency
-				}
-			}
-		}
-		_, _ = fmt.Fprintf(w, `{"id":%q,"tracking_code":"EZ%s","postage_label":{"label_url":"https://files/%s.png","label_pdf_url":"https://files/%s.pdf","label_file_type":"application/pdf"},
-			"forms":[{"form_type":"commercial_invoice","form_url":"https://files/%s-ci.pdf"},{"form_type":"other","form_url":"https://files/x"}],
-			"tracker":{"id":"trk_1","public_url":"https://track.easypost.com/%s"},
-			"selected_rate":{"id":%q,"carrier":"DHLExpress","service":"ExpressWorldwide","rate":%q,"currency":%q},
-			"fees":[{"type":"LabelFee","amount":"0.00"},{"type":"InsuranceFee","amount":%q}]}`, id, id, id, id, id, id, rate, amount, currency, fee)
+		d.bought[id] = rate
+		_, _ = w.Write([]byte(d.purchased(id, rate, fee)))
+	case strings.HasPrefix(r.URL.Path, "/shipments/") && r.Method == http.MethodGet && d.bought[strings.TrimPrefix(r.URL.Path, "/shipments/")] != "":
+		id := strings.TrimPrefix(r.URL.Path, "/shipments/")
+		_, _ = w.Write([]byte(d.purchased(id, d.bought[id], "1.00")))
+	case strings.HasPrefix(r.URL.Path, "/shipments/") && r.Method == http.MethodGet && d.Gone && strings.TrimPrefix(r.URL.Path, "/shipments/") == "shp_1":
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":{"code":"SHIPMENT.NOT_FOUND","message":"The requested resource could not be found."}}`))
 	case strings.HasPrefix(r.URL.Path, "/shipments/") && r.Method == http.MethodGet:
 		_, _ = w.Write([]byte(`{"id":"shp_1","tracker":` + d.Tracker + `}`))
 	case r.URL.Path == "/trackers":
@@ -139,4 +148,21 @@ func (d *Double) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected call %s", key)
 		w.WriteHeader(http.StatusNotFound)
 	}
+}
+
+// purchased is a shipment as EasyPost answers once its rate was bought: the label, the forms, the tracker and the fees.
+func (d *Double) purchased(id, rate, fee string) string {
+	amount, currency := "120.50", "USD"
+	for _, list := range d.Rates {
+		for _, rt := range list {
+			if rt.ID == rate {
+				amount, currency = rt.Amount, rt.Currency
+			}
+		}
+	}
+	return fmt.Sprintf(`{"id":%q,"tracking_code":"EZ%s","postage_label":{"label_url":"https://files/%s.png","label_pdf_url":"https://files/%s.pdf","label_file_type":"application/pdf"},
+		"forms":[{"form_type":"commercial_invoice","form_url":"https://files/%s-ci.pdf"},{"form_type":"other","form_url":"https://files/x"}],
+		"tracker":{"id":"trk_1","public_url":"https://track.easypost.com/%s"},
+		"selected_rate":{"id":%q,"carrier":"DHLExpress","service":"ExpressWorldwide","rate":%q,"currency":%q},
+		"fees":[{"type":"LabelFee","amount":"0.00"},{"type":"InsuranceFee","amount":%q}]}`, id, id, id, id, id, id, rate, amount, currency, fee)
 }

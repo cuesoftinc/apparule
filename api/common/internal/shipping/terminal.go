@@ -77,6 +77,9 @@ func (t *Terminal) address(ctx context.Context, a Address) (string, error) {
 	if a.Line2 != nil {
 		body["line2"] = *a.Line2
 	}
+	if a.Email != "" {
+		body["email"] = a.Email
+	}
 	var res terminalData[struct {
 		AddressID string `json:"address_id"`
 		ID        string `json:"id"`
@@ -256,6 +259,9 @@ func (t *Terminal) BuyLabel(ctx context.Context, l LabelRequest) (Label, error) 
 		if shipment, rate, err = t.requote(ctx, l); err != nil {
 			return err
 		}
+		if l.Progress != nil {
+			l.Progress(shipment) // kept before the purchase, so a lookup after a crash can find it
+		}
 		requoted = true
 		return nil
 	}
@@ -433,4 +439,36 @@ func (t *Terminal) ParseWebhook(body []byte, signature string) (string, []Event,
 		events = append(events, Event{Key: "delivered:" + w.Data.ShipmentID, Status: StatusDelivered, Description: "Delivered", OccurredAt: t.Now().UTC()})
 	}
 	return w.Data.Extras.TrackingNumber, events, nil
+}
+
+// FindLabel reads back a purchase: the draft the rate names and the drafts earlier tries made are read, and one
+// whose shipment carries a tracking number was booked. Terminal has no idempotency key, so this read is what
+// stands between a repeat call and a second purchase. UNVERIFIED like the rest: that a draft shows no tracking
+// number until booked is assumed.
+func (t *Terminal) FindLabel(ctx context.Context, l LabelRequest) (*Label, error) {
+	var drafts []string
+	if shipment, _, _, ok := splitTerminalRate(l.Rate.ID); ok {
+		drafts = append(drafts, shipment)
+	}
+	drafts = append(drafts, l.Tried...)
+	for _, id := range drafts {
+		var got terminalData[terminalShipment]
+		err := t.call(ctx, http.MethodGet, "/shipments/"+url.PathEscape(id), nil, &got)
+		if ae, ok := err.(*apiError); ok && ae.Status == http.StatusNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		x := got.Data.Extras
+		if x.TrackingNumber == "" {
+			continue
+		}
+		courier := l.Rate.Carrier
+		if courier == "" {
+			courier = "terminal"
+		}
+		return &Label{Carrier: courier, CarrierRef: id, TrackingNumber: x.TrackingNumber, LabelURL: x.ShippingLabelURL, TrackingURL: x.TrackingURL, CostCents: l.Rate.Total()}, nil
+	}
+	return nil, nil
 }

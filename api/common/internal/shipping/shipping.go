@@ -114,6 +114,15 @@ type LabelRequest struct {
 	International bool
 	ContentsType  string
 	Incoterm      string
+	// Key is the idempotency key of this purchase, the same on every try for one order; an adapter
+	// whose carrier takes one sends it.
+	Key string
+	// Tried lists the carrier's own ids of drafts an earlier try made, so a lookup can find a purchase
+	// bought from a draft the rate does not name.
+	Tried []string
+	// Progress, when set, is called with the carrier's id of a draft the adapter is about to buy, before it
+	// buys, so the caller can keep it for a lookup after a crash.
+	Progress func(carrierRef string)
 }
 
 type Label struct {
@@ -138,7 +147,34 @@ var (
 	// ErrRateGone says a quoted rate can no longer be bought and no equal or cheaper rate
 	// of the same carrier and service replaces it.
 	ErrRateGone = errors.New("shipping: the quoted rate is no longer available")
+	// ErrNoLookup says the carrier cannot be asked whether a purchase went through.
+	ErrNoLookup = errors.New("shipping: this carrier cannot look a purchase up")
 )
+
+// LabelFinder is implemented by an adapter that can read back a purchase: the label bought for a request
+// from the drafts its rate and its earlier tries name. It answers nil and no error only when the carrier
+// confirms nothing was bought; an answer it cannot get is an error.
+type LabelFinder interface {
+	FindLabel(ctx context.Context, l LabelRequest) (*Label, error)
+}
+
+// FindLabelWith asks the carrier whether the purchase of l went through.
+func FindLabelWith(ctx context.Context, c Carrier, l LabelRequest) (*Label, error) {
+	if f, ok := c.(LabelFinder); ok {
+		return f.FindLabel(ctx, l)
+	}
+	return nil, ErrNoLookup
+}
+
+// Definite says a purchase error means the carrier bought nothing: it refused the request or the
+// rate was gone. Any other failure (a timeout, a server error) leaves the purchase unknown.
+func Definite(err error) bool {
+	if errors.Is(err, ErrRateGone) || errors.Is(err, ErrNoRates) {
+		return true
+	}
+	var ae *apiError
+	return errors.As(err, &ae) && ae.Status >= 400 && ae.Status < 500 && ae.Status != http.StatusRequestTimeout && ae.Status != http.StatusTooManyRequests
+}
 
 // Contents types and incoterms a declaration may carry.
 var (

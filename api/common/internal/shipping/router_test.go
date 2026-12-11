@@ -196,3 +196,74 @@ func TestFakeCoversOnlyItsOrigins(t *testing.T) {
 		t.Fatalf("an uncovered origin: %v", err)
 	}
 }
+
+func TestFindLabelGoesToTheAdapterThatIssuedTheRateAndAnAdapterWithNoLookupSaysSo(t *testing.T) {
+	r, fake, _ := twoCarriers(t)
+	ctx := context.Background()
+	fake.Origins = nil
+	label, err := r.BuyLabel(ctx, LabelRequest{Reference: "o1", Rate: Rate{ID: "fake~fake-international-standard"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.FindLabel(ctx, LabelRequest{Reference: "o1", Rate: Rate{ID: "fake~fake-international-standard"}})
+	if err != nil || got == nil || got.TrackingNumber != label.TrackingNumber || got.Adapter != "fake" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if got, err := r.FindLabel(ctx, LabelRequest{Reference: "nobody", Rate: Rate{ID: "fake~fake-international-standard"}}); err != nil || got != nil {
+		t.Fatalf("a reference nothing was bought for: %+v %v", got, err)
+	}
+	if _, err := r.FindLabel(ctx, LabelRequest{Reference: "o1", Rate: Rate{ID: "other~x1"}}); !errors.Is(err, ErrNoLookup) {
+		t.Fatalf("the stub cannot look a purchase up: %v", err)
+	}
+	if name, ok := r.AdapterOf("other~x1"); !ok || name != "other" {
+		t.Fatalf("%q %v", name, ok)
+	}
+}
+
+func TestOnlyARefusalMeansNothingWasBought(t *testing.T) {
+	for err, want := range map[error]bool{
+		ErrRateGone: true, ErrNoRates: true,
+		&apiError{Status: 422}: true, &apiError{Status: 404}: true,
+		&apiError{Status: 500}: false, &apiError{Status: 429}: false, &apiError{Status: 408}: false,
+		errors.New("connection reset"): false, ErrUnavailable: false, context.DeadlineExceeded: false,
+	} {
+		if got := Definite(err); got != want {
+			t.Errorf("%v: %v, want %v", err, got, want)
+		}
+	}
+}
+
+func TestFakeFindLabelReadsTheCarriersRecord(t *testing.T) {
+	f := NewFake("")
+	f.NoDedupe = true
+	ctx := context.Background()
+	f.DropReply = errors.New("lost")
+	if _, err := f.BuyLabel(ctx, LabelRequest{Reference: "o"}); err == nil {
+		t.Fatal("the reply is dropped")
+	}
+	f.DropReply = nil
+	got, err := f.FindLabel(ctx, LabelRequest{Reference: "o"})
+	if err != nil || got == nil || f.Purchases != 1 {
+		t.Fatalf("%+v %v after %d purchases", got, err, f.Purchases)
+	}
+	f.FailFind = errors.New("down")
+	if _, err := f.FindLabel(ctx, LabelRequest{Reference: "o"}); err == nil {
+		t.Fatal("a lookup that cannot be answered is an error")
+	}
+}
+
+func TestValidEmailAndDHLCarriesTheReceiversEmail(t *testing.T) {
+	for in, want := range map[string]bool{"amy@example.com": true, " amy@example.com ": true, "": false, "amy": false, "a b@c.d": false} {
+		if ValidEmail(in) != want {
+			t.Errorf("%q", in)
+		}
+	}
+	a := addr("GB", "SW1A 1AA")
+	if _, ok := dhlAddress(a)["contactInformation"].(map[string]string)["email"]; ok {
+		t.Error("no email, none sent")
+	}
+	a.Email = "amy@example.com"
+	if got := dhlAddress(a)["contactInformation"].(map[string]string)["email"]; got != "amy@example.com" {
+		t.Errorf("email %q", got)
+	}
+}

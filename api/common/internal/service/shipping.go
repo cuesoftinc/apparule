@@ -228,6 +228,9 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 	if errs := shipping.Validate(to); len(errs) > 0 {
 		return nil, fieldsInvalid("address_invalid", "Your delivery address needs fixing before shipping can be quoted", errs)
 	}
+	// The carrier is given the shopper's account email as the receiver's; the shipment keeps the address without it.
+	quoteTo := to
+	quoteTo.Email = s.receiverEmail(ctx, o.CustomerAccountID)
 	international := from.Country != to.Country
 	parcel := shipping.DefaultParcel(shipping.GuessGarment(o.Post.Caption))
 	var customs []shipping.Item
@@ -253,7 +256,7 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 	if existing != nil {
 		contentsType, incoterm = existing.ContentsType, existing.Incoterm
 	}
-	rates, err := s.Shipping.Quote(ctx, shipping.QuoteRequest{From: *from, To: to, Parcel: parcel, Customs: customs, Currency: o.Currency, International: international, InsuredCents: insured,
+	rates, err := s.Shipping.Quote(ctx, shipping.QuoteRequest{From: *from, To: quoteTo, Parcel: parcel, Customs: customs, Currency: o.Currency, International: international, InsuredCents: insured,
 		ContentsType: contentsType, Incoterm: incoterm})
 	if err != nil {
 		return nil, shippingFailure(ctx, "quote", err)
@@ -453,7 +456,9 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 		}
 		sh.Customs = checked
 	}
-	label, err := s.Shipping.BuyLabel(ctx, shipping.LabelRequest{Reference: id, Rate: *sh.Selected, From: sh.ShipFrom, To: sh.ShipTo,
+	to := sh.ShipTo
+	to.Email = s.receiverEmail(ctx, o.CustomerAccountID)
+	label, err := s.purchaseLabel(ctx, shipping.LabelRequest{Reference: id, Rate: *sh.Selected, From: sh.ShipFrom, To: to,
 		Parcel: sh.Parcel, Customs: sh.Customs, International: sh.International, ContentsType: sh.ContentsType, Incoterm: sh.Incoterm})
 	if err != nil {
 		return nil, shippingFailure(ctx, "label", err)
@@ -478,6 +483,121 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 		})
 	}
 	return &label, err
+}
+
+// labelLease is how long a try that wrote its purchase down is presumed alive; after it, the try is presumed
+// dead and a lookup at the carrier decides whether the label was bought.
+const labelLease = 5 * time.Minute
+
+var (
+	errLabelInProgress  = newErr(http.StatusConflict, "label_in_progress", "The label is being bought; try again in a moment")
+	errLabelUnconfirmed = newErr(http.StatusConflict, "label_unconfirmed", "The carrier could not confirm whether the label was bought, so it was not bought again. Support has been told")
+)
+
+// purchaseLabel buys the label once. The purchase is written down before the carrier is asked, with a stable
+// key; a repeat of it (after a crash, a lost answer, a second click) looks the purchase up at the carrier and
+// records what it finds instead of buying again. Only an intent the carrier confirmed was never bought, or one
+// that failed for certain, buys again.
+func (s *Services) purchaseLabel(ctx context.Context, req shipping.LabelRequest) (shipping.Label, error) {
+	adapter := ""
+	if r, ok := s.Shipping.(interface{ AdapterOf(string) (string, bool) }); ok {
+		adapter, _ = r.AdapterOf(req.Rate.ID)
+	}
+	id := req.Reference
+	req.Key = "apparule-label-" + id
+	var intent *repository.LabelIntent
+	var claimed bool
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		intent, claimed, err = repository.ClaimLabelIntent(ctx, tx, id, req.Key, adapter, req.Rate.ID, labelLease)
+		return err
+	}); err != nil {
+		return shipping.Label{}, err
+	}
+	req.Tried = intent.Tried
+	req.Progress = func(ref string) {
+		if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.AddTriedDraft(ctx, tx, id, ref) }); err != nil {
+			slog.ErrorContext(ctx, "label draft not kept", "step", "shipping.intent", "request_id", id, "error", err)
+		}
+	}
+	mark := func(fn func(tx pgx.Tx) error) {
+		if err := s.DB.AsSystem(ctx, fn); err != nil {
+			slog.ErrorContext(ctx, "label intent not updated", "step", "shipping.intent", "request_id", id, "error", err)
+		}
+	}
+	bought := func(l shipping.Label) shipping.Label {
+		mark(func(tx pgx.Tx) error { return repository.MarkLabelBought(ctx, tx, id, l) })
+		return l
+	}
+
+	switch {
+	case intent.State == "bought" && intent.Label != nil: // bought on an earlier try, never recorded
+		return *intent.Label, nil
+	case claimed:
+		return s.buyClaimed(ctx, req, bought, mark)
+	}
+
+	// Another try wrote the purchase down and did not finish it: ask the carrier what happened to it.
+	found, err := shipping.FindLabelWith(ctx, s.Shipping, req)
+	switch {
+	case err == nil && found != nil:
+		return bought(*found), nil
+	case err != nil:
+		if errors.Is(err, shipping.ErrNoLookup) && intent.Stale {
+			slog.ErrorContext(ctx, "label purchase unconfirmed", "step", "shipping.intent", "request_id", id, "adapter", adapter)
+		}
+		if intent.Stale || errors.Is(err, shipping.ErrNoLookup) {
+			return shipping.Label{}, errLabelUnconfirmed
+		}
+		return shipping.Label{}, errLabelInProgress
+	case !intent.Stale:
+		return shipping.Label{}, errLabelInProgress // the carrier has nothing yet, and the try may still be running
+	}
+	var took bool
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		took, err = repository.ReclaimLabelIntent(ctx, tx, id, labelLease)
+		return err
+	}); err != nil {
+		return shipping.Label{}, err
+	}
+	if !took {
+		return shipping.Label{}, errLabelInProgress
+	}
+	return s.buyClaimed(ctx, req, bought, mark)
+}
+
+// buyClaimed asks the carrier to sell the label for an intent this call owns, and settles the intent by what
+// came back: bought, failed for certain, or looked up when the answer is unknown.
+func (s *Services) buyClaimed(ctx context.Context, req shipping.LabelRequest, bought func(shipping.Label) shipping.Label, mark func(func(pgx.Tx) error)) (shipping.Label, error) {
+	label, err := s.Shipping.BuyLabel(ctx, req)
+	if err == nil {
+		return bought(label), nil
+	}
+	if shipping.Definite(err) {
+		mark(func(tx pgx.Tx) error { return repository.MarkLabelFailed(ctx, tx, req.Reference) })
+		return shipping.Label{}, err
+	}
+	// The answer is unknown: the carrier may have sold the label before the failure.
+	found, ferr := shipping.FindLabelWith(ctx, s.Shipping, req)
+	switch {
+	case ferr == nil && found != nil:
+		return bought(*found), nil
+	case ferr == nil:
+		mark(func(tx pgx.Tx) error { return repository.MarkLabelFailed(ctx, tx, req.Reference) })
+	}
+	return shipping.Label{}, err // unknown stays pending: the next try looks it up before buying
+}
+
+// receiverEmail is the email the carrier may write to about a parcel: the shopper's account email, when it is
+// well formed. It is read for the carrier's request and never stored on the shipment or shown to the designer.
+func (s *Services) receiverEmail(ctx context.Context, accountID string) string {
+	var email string
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		email, err = repository.AccountEmail(ctx, tx, accountID)
+		return err
+	}); err != nil || !shipping.ValidEmail(email) {
+		return ""
+	}
+	return strings.TrimSpace(email)
 }
 
 // storedPrefix marks a document kept in our own storage: the order shows it

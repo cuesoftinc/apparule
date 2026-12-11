@@ -296,3 +296,73 @@ func TestEasyPostNeedsAKeyAndAdmitsTestKeysAndBeingUnverified(t *testing.T) {
 		t.Fatal("test keys start EZTK")
 	}
 }
+
+func TestEasyPostSendsAnIdempotencyKeyAndTheReceiversEmail(t *testing.T) {
+	d := eptest.New(t, epRates)
+	e := newEP(t, d)
+	q := epRequest()
+	q.To.Email = "amy@example.com"
+	rates, _ := e.Quote(context.Background(), q)
+	if got := d.Body("POST /shipments", 0)["shipment"].(map[string]any)["to_address"].(map[string]any)["email"]; got != "amy@example.com" {
+		t.Fatalf("the quote's to address carries %v", got)
+	}
+	l := LabelRequest{Reference: "o", Key: "apparule-label-o", Rate: rates[0], From: q.From, To: q.To, Parcel: q.Parcel, Customs: q.Customs, International: true}
+	if _, err := e.BuyLabel(context.Background(), l); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.Header("POST /shipments/shp_1/buy", 0).Get("Idempotency-Key"); got != "apparule-label-o:buy:shp_1" {
+		t.Fatalf("idempotency key %q", got)
+	}
+}
+
+func TestEasyPostFindLabelReadsBackWhatWasBoughtAndOnlyThat(t *testing.T) {
+	d := eptest.New(t, epRates, []eptest.Rate{{ID: "rate_x", Carrier: "DHLExpress", Service: "ExpressWorldwide", Amount: "110.00", Currency: "USD", Days: 3}})
+	e := newEP(t, d)
+	q := epRequest()
+	rates, _ := e.Quote(context.Background(), q)
+	l := LabelRequest{Reference: "o", Key: "k", Rate: rates[0], From: q.From, To: q.To, Parcel: q.Parcel, Customs: q.Customs, International: true}
+	if got, err := e.FindLabel(context.Background(), l); err != nil || got != nil {
+		t.Fatalf("nothing bought yet: %+v %v", got, err)
+	}
+	bought, err := e.BuyLabel(context.Background(), l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A process that never saw the purchase, with no memory of it, finds it at the carrier.
+	fresh := newEP(t, d)
+	got, err := fresh.FindLabel(context.Background(), l)
+	if err != nil || got == nil || got.TrackingNumber != bought.TrackingNumber || got.CarrierRef != "shp_1" || got.InvoiceURL == "" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	// A draft an earlier try made is read too, and one nobody bought is not a purchase.
+	l.Rate.ID = "easypost:shp_9:rate_z:x"
+	l.Tried = []string{"shp_8", "shp_1"}
+	if got, err := fresh.FindLabel(context.Background(), l); err != nil || got == nil || got.CarrierRef != "shp_1" {
+		t.Fatalf("a tried draft: %+v %v", got, err)
+	}
+	l.Tried = nil
+	d.Gone = true
+	l.Rate.ID = "easypost:shp_1:rate_a:x"
+	d.Rates = d.Rates[:1]
+	if got, err := newEP(t, d).FindLabel(context.Background(), LabelRequest{Rate: Rate{ID: "easypost:shp_77:rate_a:x"}}); err != nil || got != nil {
+		t.Fatalf("an unknown draft is no purchase: %+v %v", got, err)
+	}
+}
+
+func TestEasyPostReportsTheDraftItBuysFromBeforeBuying(t *testing.T) {
+	d := eptest.New(t, epRates, []eptest.Rate{{ID: "rate_x", Carrier: "DHLExpress", Service: "ExpressWorldwide", Amount: "118.00", Currency: "USD", Days: 3}})
+	d.Gone = true
+	e := newEP(t, d)
+	q := epRequest()
+	rates, _ := e.Quote(context.Background(), q)
+	var reported []string
+	var buysThen int
+	l := LabelRequest{Reference: "o", Key: "k", Rate: rates[0], From: q.From, To: q.To, Parcel: q.Parcel, Customs: q.Customs, International: true,
+		Progress: func(ref string) { reported = append(reported, ref); buysThen = d.Count("POST /shipments/shp_2/buy") }}
+	if _, err := e.BuyLabel(context.Background(), l); err != nil {
+		t.Fatal(err)
+	}
+	if len(reported) != 1 || reported[0] != "shp_2" || buysThen != 0 {
+		t.Fatalf("reported %v with %d buys at the time", reported, buysThen)
+	}
+}

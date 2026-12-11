@@ -343,3 +343,86 @@ func InvalidateRates(ctx context.Context, tx pgx.Tx, requestID string) error {
 		WHERE request_id = $1 AND status IN ('quoted', 'selected')`, requestID)
 	return err
 }
+
+// LabelIntent is the written-down purchase of one order's label.
+type LabelIntent struct {
+	RequestID, Key, Adapter, RateID, State string
+	Tried                                  []string
+	Label                                  *shipping.Label
+	Attempts                               int
+	// Stale says a pending intent was claimed longer ago than the lease: its try is presumed dead.
+	Stale bool
+}
+
+const labelIntentCols = `request_id, idempotency_key, adapter, rate_id, state, tried, label, attempts, claimed_at < now() - make_interval(secs => $2)`
+
+func scanIntent(row pgx.Row) (*LabelIntent, error) {
+	var in LabelIntent
+	var raw []byte
+	if err := row.Scan(&in.RequestID, &in.Key, &in.Adapter, &in.RateID, &in.State, &in.Tried, &raw, &in.Attempts, &in.Stale); err != nil {
+		return nil, translate(err)
+	}
+	if raw != nil {
+		in.Label = new(shipping.Label)
+		if err := json.Unmarshal(raw, in.Label); err != nil {
+			return nil, err
+		}
+	}
+	return &in, nil
+}
+
+// ClaimLabelIntent writes the purchase down before the carrier is asked. claimed says this caller may buy: it
+// wrote the intent, or took over one that failed with a confirmed no-purchase. Otherwise the intent is another
+// try's, pending or bought, and the caller reads what that try did.
+func ClaimLabelIntent(ctx context.Context, tx pgx.Tx, requestID, key, adapter, rateID string, lease time.Duration) (*LabelIntent, bool, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO shipment_label_intent (request_id, idempotency_key, adapter, rate_id, state)
+		VALUES ($1, $2, $3, $4, 'pending') ON CONFLICT (request_id) DO NOTHING`, requestID, key, adapter, rateID)
+	if err != nil {
+		return nil, false, err
+	}
+	claimed := tag.RowsAffected() == 1
+	in, err := scanIntent(tx.QueryRow(ctx, `SELECT `+labelIntentCols+` FROM shipment_label_intent WHERE request_id = $1 FOR UPDATE`, requestID, lease.Seconds()))
+	if err != nil {
+		return nil, false, err
+	}
+	if !claimed && in.State == "failed" {
+		if _, err := tx.Exec(ctx, `UPDATE shipment_label_intent SET state = 'pending', adapter = $2, rate_id = $3, attempts = attempts + 1, claimed_at = now(), updated_at = now() WHERE request_id = $1`,
+			requestID, adapter, rateID); err != nil {
+			return nil, false, err
+		}
+		in.State, in.Adapter, in.RateID, in.Stale, claimed = "pending", adapter, rateID, false, true
+	}
+	return in, claimed, nil
+}
+
+// ReclaimLabelIntent takes over a pending intent whose try is presumed dead; only one caller gets it.
+func ReclaimLabelIntent(ctx context.Context, tx pgx.Tx, requestID string, lease time.Duration) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE shipment_label_intent SET attempts = attempts + 1, claimed_at = now(), updated_at = now()
+		WHERE request_id = $1 AND state = 'pending' AND claimed_at < now() - make_interval(secs => $2)`, requestID, lease.Seconds())
+	return tag.RowsAffected() == 1, err
+}
+
+// AddTriedDraft keeps the carrier's id of a draft a try bought from.
+func AddTriedDraft(ctx context.Context, tx pgx.Tx, requestID, ref string) error {
+	_, err := tx.Exec(ctx, `UPDATE shipment_label_intent SET tried = array_append(tried, $2), updated_at = now() WHERE request_id = $1 AND NOT ($2 = ANY(tried))`, requestID, ref)
+	return err
+}
+
+// MarkLabelBought keeps the label the carrier issued, before it is recorded on the shipment.
+func MarkLabelBought(ctx context.Context, tx pgx.Tx, requestID string, l shipping.Label) error {
+	_, err := tx.Exec(ctx, `UPDATE shipment_label_intent SET state = 'bought', label = $2, updated_at = now() WHERE request_id = $1 AND state <> 'bought'`, requestID, mustJSON(l))
+	return err
+}
+
+// MarkLabelFailed records a purchase the carrier confirmed it never made, so a later try may buy.
+func MarkLabelFailed(ctx context.Context, tx pgx.Tx, requestID string) error {
+	_, err := tx.Exec(ctx, `UPDATE shipment_label_intent SET state = 'failed', updated_at = now() WHERE request_id = $1 AND state = 'pending'`, requestID)
+	return err
+}
+
+// AccountEmail is the email an account signed up with; empty when it has none.
+func AccountEmail(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	var e string
+	err := tx.QueryRow(ctx, `SELECT coalesce(email, '') FROM account WHERE id = $1`, accountID).Scan(&e)
+	return e, translate(err)
+}
