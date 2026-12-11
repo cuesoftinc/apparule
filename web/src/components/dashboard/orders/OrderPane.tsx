@@ -10,6 +10,8 @@
 // from sits beside it; a drill-in under the order (Details, Dispute, the
 // thread) keeps its arrow back to the order at every width, its glyph on
 // the content edge.
+import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { Pressable } from "@/components/ui/Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
@@ -23,7 +25,7 @@ import { N_ } from "@/i18n/marker";
 
 /** The arrow button of a pane header: from 744 its glyph on the edge. */
 export const PANE_BACK =
-  "absolute start-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:static md:-ms-4";
+  "absolute start-3 top-2 grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:static md:-ms-4";
 
 /**
  * A heading inside a pane (Progress, Measurements, Delivery); `bled` when it
@@ -68,6 +70,7 @@ export function OrderPane({
   testId?: string;
 }) {
   const t = useT();
+  const { barProps } = useHideOnScroll({ below: 744 });
   return (
     <section
       aria-label={typeof title === "string" ? title : t("Order")}
@@ -76,8 +79,12 @@ export function OrderPane({
       className="flex min-w-0 flex-1 flex-col pb-28 md:pb-6 min-[880px]:h-full min-[880px]:min-h-0 min-[880px]:pb-0"
     >
       <header
+        {...barProps}
         data-pane-header=""
-        className="relative flex h-[67px] shrink-0 items-end justify-center px-page pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0"
+        className={clsx(
+          PHONE_TOP_BAR,
+          "flex h-top-bar shrink-0 items-center justify-center px-page md:h-auto md:min-h-10 md:justify-start md:gap-3",
+        )}
       >
         <Pressable
           type="button"

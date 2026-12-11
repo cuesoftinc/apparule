@@ -41,7 +41,7 @@ function Reasons({ serveId }: { serveId: string }) {
   }, [serveId, attempt]);
   if (failed) {
     return (
-      <div className="flex flex-col items-start gap-2 px-page py-3">
+      <div className="flex flex-col items-start gap-2 px-4 py-3">
         <p className="text-body text-text-2">
           {t("Couldn't load this. Try again in a moment.")}
         </p>
@@ -60,14 +60,14 @@ function Reasons({ serveId }: { serveId: string }) {
   }
   if (reasons === null) {
     return (
-      <div aria-busy="true" className="flex flex-col gap-3 px-page py-3">
+      <div aria-busy="true" className="flex flex-col gap-3 px-4 py-3">
         <Skeleton kind="line" className="h-5" />
         <Skeleton kind="line" className="h-5" />
       </div>
     );
   }
   return (
-    <ul className="flex flex-col gap-3 px-page py-3" data-testid="ad-reasons">
+    <ul className="flex flex-col gap-3 px-4 py-3" data-testid="ad-reasons">
       {reasons.map((reason) => (
         <li key={reason} className="text-body text-text">
           {reason}
@@ -136,7 +136,7 @@ export function AdMenuSheet({
       >
         {step === "why" && target ? (
           <div>
-            <p className="px-page pt-2 text-body font-semibold text-text">
+            <p className="px-4 pt-2 text-body font-semibold text-text">
               {target.advertiser}
             </p>
             <Reasons serveId={target.serveId} />

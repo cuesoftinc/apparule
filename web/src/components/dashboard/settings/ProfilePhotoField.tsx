@@ -18,7 +18,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
 import type { Account } from "@/models";
 import type { AccountPatch } from "@/models/repositories/account-repo";
-import { Camera, Images, Trash2 } from "lucide-react";
+import { Camera, Images, Trash2 } from "@/components/icons";
 import { useRef, useState, type ChangeEvent, type RefObject } from "react";
 
 export interface ProfilePhotoFieldProps {
@@ -149,7 +149,7 @@ export function ProfilePhotoField({ account, save }: ProfilePhotoFieldProps) {
         onOpenChange={setMenuOpen}
         title={t("Change Photo")}
       >
-        <div role="menu" className="-mx-4 divide-y divide-border">
+        <div role="menu" className="-mx-page divide-y divide-border">
           <MenuItem
             label={t("Choose from Library")}
             icon={Images}

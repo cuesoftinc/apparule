@@ -139,7 +139,7 @@ export function FeedView({
   const caughtUp = (
     <>
       <CaughtUpDivider />
-      <h2 className="px-page pb-3 pt-2 font-display text-body font-semibold text-text">
+      <h2 className="px-card pb-3 pt-2 font-display text-body font-semibold text-text">
         {t("Suggested Looks")}
       </h2>
       <PostList

@@ -360,7 +360,7 @@ export function RequestStepperSheet({
                     {snapshotOpen ? (
                       <ul
                         aria-label={t("Snapshot values")}
-                        className="border-t border-border px-page py-2"
+                        className="border-t border-border px-4 py-2"
                       >
                         {selectedSession.measurements.map((m) => (
                           <li

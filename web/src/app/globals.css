@@ -67,7 +67,7 @@
 
   /* The room (apparule.tokens.json layout group): px-page, gap-block,
      min-h-control and the rest read the one token source. */
-  --spacing-page: var(--ap-layout-page-margin);
+  --spacing-page: var(--page-inset, var(--ap-layout-page-margin));
   --spacing-section: var(--ap-layout-section-gap);
   --spacing-block: var(--ap-layout-block-gap);
   --spacing-item: var(--ap-layout-item-gap);
@@ -154,6 +154,14 @@
    @layer rule and have caused production breakage before (W2.1 live-QA,
    CSS-hygiene rule). */
 @layer base {
+  /* Phone: the page margin is the layout token (20). From 744 the desktop
+     page frames (rail, scaffold, bled list rows) keep their 16 px row inset. */
+  @media (min-width: 744px) {
+    :root {
+      --page-inset: var(--ap-space-16);
+    }
+  }
+
   /* Half the nav rail's width where the rail is drawn (744 and up, on the
      dashboard): dialogs centre in the dimmed room beside the rail with
      left: calc(50% + var(--rail-half)). Everywhere else it is 0. */

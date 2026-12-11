@@ -59,7 +59,7 @@ export function StoryViewersSheet({
           >
             <X size={20} aria-hidden />
           </RadixDialog.Close>
-          <RadixDialog.Title className="px-page pb-1 pt-4 text-center font-display text-body-lg font-bold">
+          <RadixDialog.Title className="px-4 pb-1 pt-4 text-center font-display text-body-lg font-bold">
             {t("Viewers")}
           </RadixDialog.Title>
 
@@ -85,7 +85,7 @@ export function StoryViewersSheet({
               </ButtonGroup>
             </div>
           ) : status === "loading" ? (
-            <ul aria-busy="true" className="flex flex-col px-page pb-4 pt-2">
+            <ul aria-busy="true" className="flex flex-col px-4 pb-4 pt-2">
               {Array.from({ length: 4 }, (_, i) => (
                 <li key={i} className="flex h-16 items-center gap-3">
                   <Skeleton kind="avatar" className="size-10" />
@@ -128,11 +128,11 @@ export function StoryViewersSheet({
             </div>
           ) : (
             <>
-              <p className="px-page pb-1 text-micro text-text-2">
+              <p className="px-4 pb-1 text-micro text-text-2">
                 {t("Seen by")} {data.seen_count} · {data.reaction_count}{" "}
                 {t("reactions")}
               </p>
-              <ul className="overflow-y-auto px-page">
+              <ul className="overflow-y-auto px-4">
                 {data.items.map((v) => (
                   <li
                     key={v.account.username}

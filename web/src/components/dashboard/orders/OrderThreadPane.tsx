@@ -10,6 +10,9 @@
 // over a message. The header is the pane's own: the arrow back to the order
 // (a drill-in, at every width, its glyph on the content edge), then the
 // counterparty, with no phone divider.
+import clsx from "clsx";
+import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { ButtonLink } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -87,6 +90,7 @@ function ThreadSkeleton() {
 
 export function OrderThreadPane({ orderId }: { orderId: string }) {
   const t = useT();
+  const { barProps } = useHideOnScroll({ below: 744 });
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
@@ -165,8 +169,12 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
       className="flex min-w-0 flex-1 flex-col md:h-[calc(100dvh-72px)] md:min-h-0 min-[880px]:h-full"
     >
       <header
+        {...barProps}
         data-pane-header=""
-        className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2 md:h-auto md:min-h-10 md:items-center md:gap-3 md:border-b-0 md:px-page md:pb-0"
+        className={clsx(
+          PHONE_TOP_BAR,
+          "flex h-top-bar shrink-0 items-center gap-2 px-3 md:h-auto md:min-h-10 md:gap-3 md:px-page",
+        )}
       >
         <IconButton
           size="md"

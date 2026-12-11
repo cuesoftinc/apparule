@@ -147,7 +147,7 @@ export function PostCard({
       {post.reposted_by ? (
         <p
           data-testid="reposted-by"
-          className="flex items-center gap-1.5 px-page pb-1 pt-3 text-micro text-text-2"
+          className="flex items-center gap-1.5 px-card pb-1 pt-3 text-micro text-text-2"
         >
           <Repeat2 size={14} aria-hidden />
           {t("Reposted by")} {post.reposted_by.account.display_name}
@@ -305,7 +305,7 @@ export function PostCard({
         className="px-2.5"
       />
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-page pb-3 pt-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-card pb-3 pt-2">
         <span className="tnum font-display text-body-lg font-semibold text-text">
           {post.base_price_cents !== null
             ? formatMoney(post.base_price_cents, post.currency)
@@ -350,7 +350,7 @@ export function PostCard({
         ) : null}
       </div>
 
-      <div className="px-page">
+      <div className="px-card">
         <p
           className={clsx(
             "text-body text-text",
@@ -373,9 +373,9 @@ export function PostCard({
           ) : null}
         </p>
       </div>
-      <ModelChips models={post.model_tags} className="px-page pt-2" />
+      <ModelChips models={post.model_tags} className="px-card pt-2" />
       {post.comment_count > 0 ? (
-        <div className="flex min-h-11 items-center px-page">
+        <div className="flex min-h-11 items-center px-card">
           <Pressable
             type="button"
             onClick={onComment}
@@ -385,7 +385,7 @@ export function PostCard({
           </Pressable>
         </div>
       ) : null}
-      <div className="px-page pb-6">
+      <div className="px-card pb-6">
         {/* relative timestamps are computed at render time and may differ
             between server and client by design */}
         <time

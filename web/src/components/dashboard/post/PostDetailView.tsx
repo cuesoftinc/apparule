@@ -275,7 +275,7 @@ function PostSkeleton({
       </div>
       <div
         className={clsx(
-          "flex flex-col gap-3 px-page py-4",
+          "flex flex-col gap-3 px-card py-4",
           PLACE[variant ?? "dialog"].body,
         )}
       >
@@ -495,7 +495,7 @@ export function PostDetailView({
   );
 
   const signedOutBlock: ReactNode = signedOut ? (
-    <div className="flex flex-col gap-3 px-page pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-11">
+    <div className="flex flex-col gap-3 px-card pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-11">
       <p className="text-body text-text-2">
         {t("Sign in to request this outfit made to your measurements.")}
       </p>
@@ -620,7 +620,7 @@ export function PostDetailView({
           className="px-2.5"
         />
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-page pb-3 pt-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-card pb-3 pt-2">
           <span className="tnum font-display text-body-lg font-semibold text-text">
             {post.base_price_cents !== null
               ? formatMoney(post.base_price_cents, post.currency)
@@ -680,7 +680,7 @@ export function PostDetailView({
             data-testid="message-designer"
             disabled={chat.status === "working"}
             onClick={() => void messageDesigner()}
-            className="mx-page mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            className="mx-card mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <Send size={18} aria-hidden />
 
@@ -694,11 +694,11 @@ export function PostDetailView({
           models={post.model_tags}
           postId={post.id}
           viewerUsername={account?.username ?? null}
-          className="px-page pt-2"
+          className="px-card pt-2"
         />
 
         {post.comment_count > 0 ? (
-          <div className="flex min-h-11 items-center px-page">
+          <div className="flex min-h-11 items-center px-card">
             <Pressable
               type="button"
               onClick={openComments}
@@ -708,7 +708,7 @@ export function PostDetailView({
             </Pressable>
           </div>
         ) : null}
-        <div className="px-page pb-6">
+        <div className="px-card pb-6">
           <time
             dateTime={post.created_at}
             suppressHydrationWarning
@@ -737,7 +737,7 @@ export function PostDetailView({
       {wide && signedOut ? (
         <div
           className={clsx(
-            "px-page py-3 text-caption text-text-2",
+            "px-card py-3 text-caption text-text-2",
             PLACE[variant].foot,
           )}
         >
@@ -783,7 +783,7 @@ function CaptionBlock({
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
-    <p className={clsx("px-page text-body text-text", !open && "line-clamp-2")}>
+    <p className={clsx("px-card text-body text-text", !open && "line-clamp-2")}>
       <Link href={href}>{name}</Link> {caption}
       {!open && caption.length > 80 ? (
         <>
