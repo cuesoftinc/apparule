@@ -11,7 +11,6 @@ const base: NodeJS.ProcessEnv = {
 };
 
 describe("loadConfig: the upload gate", () => {
-
   it("gives a video request longer than the gate's own deadline (8 s queue plus 90 s)", () => {
     expect(loadConfig(base).moderation.videoTimeoutMs).toBeGreaterThan(
       (8 + 90) * 1000,

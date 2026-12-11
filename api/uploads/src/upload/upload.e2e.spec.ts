@@ -1014,7 +1014,5 @@ describe("POST /api/v1/uploads", () => {
           .expect(202);
       },
     );
-
   });
-
 });
