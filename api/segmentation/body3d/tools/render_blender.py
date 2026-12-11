@@ -100,9 +100,10 @@ def main() -> None:
     parser.add_argument("--exposure", type=float, default=0.0)
     parser.add_argument("--backdrop", choices=sorted(BACKDROPS), default="light", help="paper colour: light (studio grey), dark (the Dark theme ground), white")
     parser.add_argument("--elevate", type=float, default=0.0, help="metres the camera sits above the body's middle, so rings read as bands wrapping the body")
-    parser.add_argument("--camera-x", type=float, default=0.0, help="metres the camera is moved sideways, as `guide_fit.py` prints")
+    parser.add_argument("--camera-x", type=float, default=0.0, help="metres the camera is moved sideways, as `capture_guide.py` works it out")
     parser.add_argument("--camera-z", type=float, default=None, help="metres above the floor the camera looks at (default: the body's middle)")
     parser.add_argument("--distance", type=float, default=None, help="metres from the camera to the body (default: 2.62 body heights)")
+    parser.add_argument("--mask-only", action="store_true", help="write only <prefix>_<view>_mask.png: the body's alpha on a transparent ground, for tracing")
     parser.add_argument("--preview", action="store_true", help="fewer samples, no denoise detail")
     parser.add_argument("--keep-card-hair", action="store_true")
     parser.add_argument("--no-vellus", action="store_true")
@@ -216,6 +217,15 @@ def main() -> None:
             root.rotation_euler = (0, 0, {"front": 0.0, "side": math.radians(-90), "back": math.pi, "three_quarter": math.radians(-35)}[view])
             target = Vector((args.camera_x, 0, floor_z + body_h * 0.5 if args.camera_z is None else args.camera_z))
             ps.aim_camera(cam, target, args.distance or body_h * 2.62, 5.6, focus=Vector((0, 0, floor_z + body_h * 0.62)), height_offset=args.elevate)
+        if args.mask_only:
+            bpy.data.objects["backdrop"].hide_render = True
+            scene.render.film_transparent = True
+            scene.cycles.samples = 4
+            scene.cycles.use_denoising = False
+            scene.render.filepath = str(Path(f"{args.out_prefix}_{view}_mask.png").resolve())
+            scene.render.image_settings.color_mode = "RGBA"
+            bpy.ops.render.render(write_still=True)
+            continue
         scene.render.filepath = str(Path(f"{args.out_prefix}_{view}.png").resolve())
         bpy.ops.render.render(write_still=True)
         ps.finish_image(scene.render.filepath, grain=0.012 if portrait else 0.010)

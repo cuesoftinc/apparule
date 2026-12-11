@@ -83,7 +83,7 @@ The full table, hair set included, is `ASSET-LICENSES.md`.
 | `rings.py` | ring measurement and ribbon meshes |
 | `gltf.py` | minimal glTF 2.0 writer and reader |
 | `export.py`, `__main__.py` | the `.glb` export and CLI |
-| `tools/guide_fit.py` | the camera that puts a body inside the Body Capture outline guide (`render_blender.py --camera-x --camera-z --distance`), for the capture sample photos |
+| `tools/capture_guide.py` | frames a body in the Body Capture viewfinder (`render_blender.py --camera-x --camera-z --distance`), renders the sample photo, traces the body's silhouette a constant gap outside it into the dashed guide, and writes the paths the app and the web draw |
 | `tools/render_blender.py`, `tools/pr_scene.py`, `tools/pr_materials.py`, `tools/bake_ao.py`, `tools/review.sh` | Cycles renders for review pictures (needs `pip install bpy`, Python 3.13) |
 
 ## Tests
