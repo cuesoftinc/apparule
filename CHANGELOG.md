@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-11
+
 ### Fixed
 
 - Reels play in production; every playlist and segment loads signed.
