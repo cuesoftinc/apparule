@@ -131,11 +131,10 @@ child: Padding(
 /// found by their parentheses, so a call split over lines is read whole.
 List<String> _physicalCalls(String rel, String source) {
   final out = <String>[];
-  for (final MapEntry(key: call, value: pattern)
-      in <String, RegExp>{
-        'EdgeInsets.only': RegExp(r'(?<![\w.])EdgeInsets\.only\('),
-        'Positioned': RegExp(r'(?<![\w.])Positioned\('),
-      }.entries) {
+  for (final MapEntry(key: call, value: pattern) in <String, RegExp>{
+    'EdgeInsets.only': RegExp(r'(?<![\w.])EdgeInsets\.only\('),
+    'Positioned': RegExp(r'(?<![\w.])Positioned\('),
+  }.entries) {
     for (final match in pattern.allMatches(source)) {
       final line = '\n'.allMatches(source.substring(0, match.start)).length + 1;
       final text = source.split('\n')[line - 1];

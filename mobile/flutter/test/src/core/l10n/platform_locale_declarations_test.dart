@@ -16,21 +16,20 @@ void main() {
       dotAll: true,
     ).firstMatch(plist);
     expect(block, isNotNull, reason: 'Info.plist has no CFBundleLocalizations');
-    final declared = RegExp('<string>(.*?)</string>')
-        .allMatches(block!.group(1)!)
-        .map((m) => m.group(1))
-        .toList();
+    final declared = RegExp(
+      '<string>(.*?)</string>',
+    ).allMatches(block!.group(1)!).map((m) => m.group(1)).toList();
     expect(declared, appLanguageCodes);
   });
 
   test('every iOS permission prompt is written in every language', () {
-    final prompts = RegExp(r'<key>(NS\w+UsageDescription)</key>')
-        .allMatches(plist)
-        .map((m) => m.group(1)!)
-        .toList();
+    final prompts = RegExp(
+      r'<key>(NS\w+UsageDescription)</key>',
+    ).allMatches(plist).map((m) => m.group(1)!).toList();
     expect(prompts, isNotEmpty);
-    final english = File('ios/Runner/en.lproj/InfoPlist.strings')
-        .readAsStringSync();
+    final english = File(
+      'ios/Runner/en.lproj/InfoPlist.strings',
+    ).readAsStringSync();
     for (final code in appLanguageCodes) {
       final file = File('ios/Runner/$code.lproj/InfoPlist.strings');
       expect(
@@ -62,8 +61,9 @@ void main() {
   });
 
   test('the Xcode project ships the strings of every language', () {
-    final project = File('ios/Runner.xcodeproj/project.pbxproj')
-        .readAsStringSync();
+    final project = File(
+      'ios/Runner.xcodeproj/project.pbxproj',
+    ).readAsStringSync();
     expect(project, contains('InfoPlist.strings in Resources'));
     for (final code in appLanguageCodes) {
       expect(project, contains('path = $code.lproj/InfoPlist.strings'));
@@ -84,15 +84,16 @@ void main() {
   test(
     'Android lists every app language and the manifest points at the list',
     () {
-      final config = File('android/app/src/main/res/xml/locales_config.xml')
-          .readAsStringSync();
-      final declared = RegExp('<locale android:name="([^"]+)"')
-          .allMatches(config)
-          .map((m) => m.group(1))
-          .toList();
+      final config = File(
+        'android/app/src/main/res/xml/locales_config.xml',
+      ).readAsStringSync();
+      final declared = RegExp(
+        '<locale android:name="([^"]+)"',
+      ).allMatches(config).map((m) => m.group(1)).toList();
       expect(declared, appLanguageCodes);
-      final manifest = File('android/app/src/main/AndroidManifest.xml')
-          .readAsStringSync();
+      final manifest = File(
+        'android/app/src/main/AndroidManifest.xml',
+      ).readAsStringSync();
       expect(manifest, contains('android:localeConfig="@xml/locales_config"'));
     },
   );
