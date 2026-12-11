@@ -251,3 +251,26 @@ func TestAddressNewFieldsAreCheckedWhenGiven(t *testing.T) {
 		t.Fatalf("every bad value is named: %v", got)
 	}
 }
+
+// A deployment adds EasyPost beside its current carrier without renaming that carrier's settings: the flat
+// SHIPPING_API_KEY and its companions stay with the first carrier that is not EasyPost.
+func TestTheFlatSettingsStayWithTheCurrentCarrierWhenEasyPostIsAdded(t *testing.T) {
+	cfg := Config{Carrier: "terminal,easypost", APIKey: "terminal-key", WebhookSecret: "terminal-hook",
+		With: map[string]Credentials{"easypost": {APIKey: "ep-key", WebhookSecret: "ep-hook"}}}
+	if got := cfg.credentials("terminal", false); got.APIKey != "terminal-key" || got.WebhookSecret != "terminal-hook" {
+		t.Fatalf("the current carrier keeps the flat names: %+v", got)
+	}
+	if got := cfg.credentials("easypost", false); got.APIKey != "ep-key" || got.WebhookSecret != "ep-hook" {
+		t.Fatalf("easypost reads its own: %+v", got)
+	}
+	if c, err := Open(cfg); err != nil || c == nil {
+		t.Fatalf("both start: %v", err)
+	}
+	// EasyPost never takes the flat key, even listed first.
+	if got := (Config{Carrier: "easypost,terminal", APIKey: "terminal-key"}).credentials("easypost", false); got.APIKey != "" {
+		t.Fatalf("easypost took the flat key: %+v", got)
+	}
+	if _, err := Open(Config{Carrier: "terminal,easypost", APIKey: "terminal-key"}); err == nil {
+		t.Fatal("easypost with no key of its own must stop the start")
+	}
+}
