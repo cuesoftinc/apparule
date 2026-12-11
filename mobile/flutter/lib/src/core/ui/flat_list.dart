@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
@@ -6,8 +5,8 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppSectionHead — the Figma `Section Head` (527:3538): a 56 px row with the
-/// Body Strong [title], 20 px sides, centred in its height. With
+/// AppSectionHead — the Figma `Section Head` (527:3538): a 48 px row with the
+/// Body Strong [title], 16 px sides, centred in its height. With
 /// [actionLabel] and [onAction] it ends in the action variant (527:3544):
 /// the Label text then a 16 px chevron, such as See All.
 class AppSectionHead extends StatelessWidget {
@@ -15,12 +14,16 @@ class AppSectionHead extends StatelessWidget {
     this.title, {
     this.actionLabel,
     this.onAction,
+    this.inset = AppSpaceTokens.s16,
     super.key,
   });
 
   final String title;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// The row's side padding; a roomy page passes its page margin.
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
@@ -30,12 +33,12 @@ class AppSectionHead extends StatelessWidget {
     return Semantics(
       header: true,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
           padding: EdgeInsetsDirectional.only(
-            start: AppLayoutTokens.pageMargin,
-            end: action ? 0 : AppLayoutTokens.pageMargin,
-            top: AppSpaceTokens.s12,
+            start: inset,
+            end: action ? 0 : inset,
+            top: action ? 0 : AppSpaceTokens.s8,
             bottom: action ? 0 : AppSpaceTokens.s8,
           ),
           child: Row(
@@ -56,13 +59,13 @@ class AppSectionHead extends StatelessWidget {
                   dim: false,
                   builder: (context, state) => ConstrainedBox(
                     constraints: const BoxConstraints(
-                      minHeight: AppLayoutTokens.touchTarget,
-                      minWidth: AppLayoutTokens.touchTarget,
+                      minHeight: 44,
+                      minWidth: 44,
                     ),
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.only(
+                      padding: EdgeInsetsDirectional.only(
                         start: AppSpaceTokens.s8,
-                        end: AppLayoutTokens.pageMargin,
+                        end: inset,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -112,6 +115,7 @@ class AppFlatRow extends StatelessWidget {
     this.plainIcon = false,
     this.focusNode,
     this.open = false,
+    this.inset = AppSpaceTokens.s16,
     super.key,
   }) : _kind = _FlatRowKind.navigate,
        selected = false,
@@ -128,6 +132,7 @@ class AppFlatRow extends StatelessWidget {
     this.detail,
     super.key,
   }) : _kind = _FlatRowKind.trailing,
+       inset = AppSpaceTokens.s16,
        value = null,
        onPressed = null,
        chevron = false,
@@ -149,6 +154,7 @@ class AppFlatRow extends StatelessWidget {
     this.focusNode,
     super.key,
   }) : _kind = _FlatRowKind.toggle,
+       inset = AppSpaceTokens.s16,
        toggled = value,
        onToggle = onChanged,
        trailing = null,
@@ -170,6 +176,7 @@ class AppFlatRow extends StatelessWidget {
     this.focusNode,
     super.key,
   }) : _kind = _FlatRowKind.choice,
+       inset = AppSpaceTokens.s16,
        onPressed = onSelect,
        value = null,
        chevron = false,
@@ -201,6 +208,9 @@ class AppFlatRow extends StatelessWidget {
   final ValueChanged<bool>? onToggle;
   final FocusNode? focusNode;
   final Widget? trailing;
+
+  /// The row's side padding; a roomy page passes its page margin.
+  final double inset;
   final _FlatRowKind _kind;
 
   @override
@@ -212,11 +222,11 @@ class AppFlatRow extends StatelessWidget {
     Widget content(Widget? end) => DecoratedBox(
       decoration: BoxDecoration(color: open ? colors.accentTint : null),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
+        constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
-          // A row ending in a 48 px control keeps the 60 px row.
+          // A row ending in a 44 px control keeps the 56 px row (6 px sides).
           padding: EdgeInsets.symmetric(
-            horizontal: AppLayoutTokens.pageMargin,
+            horizontal: inset,
             vertical: _kind == _FlatRowKind.trailing
                 ? AppSpaceTokens.s6
                 : AppSpaceTokens.s8,

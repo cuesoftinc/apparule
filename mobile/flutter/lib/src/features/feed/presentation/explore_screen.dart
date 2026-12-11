@@ -548,6 +548,7 @@ class _Results extends ConsumerWidget {
             padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
             child: AppSectionHead(
               title,
+              inset: AppLayoutTokens.pageMargin,
               actionLabel: action ? l10n.discoverSeeAll : null,
               onAction: action
                   ? () => unawaited(const RunwaysRoute().push<void>(context))
@@ -574,6 +575,7 @@ class _Results extends ConsumerWidget {
         ],
         SliverToBoxAdapter(
           child: AppFlatRow(
+            inset: AppLayoutTokens.pageMargin,
             icon: AppIcons.calendar,
             title: l10n.discoverEventsRow,
             detail: l10n.discoverEventsMeta,
@@ -582,6 +584,7 @@ class _Results extends ConsumerWidget {
         ),
         SliverToBoxAdapter(
           child: AppFlatRow(
+            inset: AppLayoutTokens.pageMargin,
             icon: AppIcons.calendarDays,
             title: l10n.discoverFashionWeeksRow,
             detail: l10n.discoverFashionWeeksMeta,
