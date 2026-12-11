@@ -6316,5 +6316,13 @@
   "adsRejectProhibitedProduct": "The ad is for a product we do not allow",
   "adsRejectTextPolicy": "The words in the ad break our text policy",
   "adsRejectLowQuality": "The picture is too low quality",
-  "adsRejectReviewFailed": "The ad did not pass review"
+  "adsRejectReviewFailed": "The ad did not pass review",
+  "shippingLabelHeading": "Shipping Label",
+  "shippingLabelDownload": "Download Label",
+  "shippingInvoiceDownload": "Commercial Invoice",
+  "trackingCarrierLink": "Track on Carrier Site",
+  "pickupEmail": "Email",
+  "pickupCompany": "Company",
+  "pickupTaxId": "Tax ID",
+  "pickupOptional": "Optional"
 }

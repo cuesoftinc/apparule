@@ -721,13 +721,22 @@ type Shipment struct {
 	Rates         []shipping.Rate  `json:"rates"`
 	Selected      *shipping.Rate   `json:"selected"`
 	// DutiesPayer is none, buyer_at_delivery or included; DutiesNote is the sentence the shopper reads before paying.
-	DutiesPayer    string           `json:"duties_payer"`
-	DutiesNote     string           `json:"duties_note"`
-	Carrier        *string          `json:"carrier"`
-	TrackingNumber *string          `json:"tracking_number"`
-	LabelURL       *string          `json:"label_url,omitempty"`
-	Status         string           `json:"status"`
-	Events         []shipping.Event `json:"events"`
+	DutiesPayer    string  `json:"duties_payer"`
+	DutiesNote     string  `json:"duties_note"`
+	Carrier        *string `json:"carrier"`
+	TrackingNumber *string `json:"tracking_number"`
+	LabelURL       *string `json:"label_url,omitempty"`
+	// InvoiceURL is the commercial invoice and LabelFormat the label's file type; the designer's view only.
+	InvoiceURL  *string `json:"invoice_url,omitempty"`
+	LabelFormat *string `json:"label_format,omitempty"`
+	// TrackingURL is the carrier's public tracking page, for both parties.
+	TrackingURL  *string `json:"tracking_url,omitempty"`
+	ContentsType string  `json:"contents_type"`
+	Incoterm     string  `json:"incoterm"`
+	// Adapter is the adapter that issued the shipment; it never leaves the server.
+	Adapter *string          `json:"-"`
+	Status  string           `json:"status"`
+	Events  []shipping.Event `json:"events"`
 }
 
 // ── Reviews (R48) ───────────────────────────────────────────────────────

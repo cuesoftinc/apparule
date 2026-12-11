@@ -39,6 +39,7 @@ import {
 } from "./orders-copy";
 import { PickupAddress } from "./PickupAddress";
 import { ShippingSection } from "./ShippingSection";
+import { ShippingDocuments } from "./ShippingDocuments";
 import { TrackingTimeline } from "./TrackingTimeline";
 import { uuid } from "@/lib/uuid";
 import { ReviewCard } from "../reviews/ReviewCard";
@@ -272,6 +273,10 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
           <PaneSection>{tNow("Tracking")}</PaneSection>
           <TrackingTimeline shipment={order.shipping} />
         </>
+      ) : null}
+
+      {role === "designer" && order.shipping?.label_url ? (
+        <ShippingDocuments shipment={order.shipping} />
       ) : null}
 
       {order.review ? (

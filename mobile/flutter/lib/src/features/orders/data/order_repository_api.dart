@@ -505,6 +505,9 @@ class OrderRepositoryApi implements OrderRepository {
           'state': address.state,
           'postal_code': address.postalCode,
           'country': address.country,
+          'email': address.email,
+          'company': address.company,
+          'tax_id': address.taxId,
         },
       );
       return shippingAddressFromJson(
@@ -599,6 +602,9 @@ ShippingAddress shippingAddressFromJson(Map<String, dynamic> raw) =>
       state: raw['state'] as String? ?? '',
       postalCode: raw['postal_code'] as String? ?? '',
       country: raw['country'] as String? ?? '',
+      email: raw['email'] as String?,
+      company: raw['company'] as String?,
+      taxId: raw['tax_id'] as String?,
     );
 
 ShippingRate _rate(Map<String, dynamic> raw) => ShippingRate(
@@ -634,6 +640,10 @@ OrderShipping? shippingFromJson(Object? raw) {
     dutiesNote: raw['duties_note'] as String? ?? '',
     carrier: raw['carrier'] as String?,
     trackingNumber: raw['tracking_number'] as String?,
+    trackingUrl: raw['tracking_url'] as String?,
+    labelUrl: raw['label_url'] as String?,
+    labelFormat: raw['label_format'] as String?,
+    invoiceUrl: raw['invoice_url'] as String?,
     status: ShipmentStatus.fromWireName(raw['status'] as String? ?? 'quoted'),
     parcel: parcel is Map<String, dynamic>
         ? ShippingParcel(

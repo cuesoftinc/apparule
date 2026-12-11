@@ -137,6 +137,9 @@ func TestDHLBuyLabelSendsCustomsAndInsuranceAndReadsTheChargeBack(t *testing.T) 
 		t.Fatalf("label %+v", label)
 	}
 	// DHL charged 190 000.00, the rate and insurance were 185 000.50: the difference is the variance.
+	if label.LabelFormat != "PDF" || !strings.HasPrefix(label.InvoiceURL, "data:application/pdf;base64,JVBERi0x") {
+		t.Fatalf("documents %+v", label)
+	}
 	if label.CostCents != 19_000_000 {
 		t.Fatalf("cost %d", label.CostCents)
 	}

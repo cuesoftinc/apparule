@@ -2663,6 +2663,11 @@ export class MockStore {
       order.shipping.carrier = "mock";
       order.shipping.tracking_number = number;
       order.shipping.label_url = `https://labels.apparule.invalid/${number}.pdf`;
+      order.shipping.label_format = "PDF";
+      order.shipping.tracking_url = `https://track.apparule.invalid/${number}`;
+      if (order.shipping.international) {
+        order.shipping.invoice_url = `https://labels.apparule.invalid/${number}-invoice.pdf`;
+      }
       // The carrier reweighs: a parcel packed heavier than the garment's estimate costs more.
       const estimate = defaultParcel(
         order.shipping.parcel.garment_type,
@@ -2760,6 +2765,8 @@ export class MockStore {
     const out = deepClone(order);
     if (out.shipping && out.customer.username === viewer) {
       out.shipping.label_url = null;
+      out.shipping.invoice_url = null;
+      out.shipping.label_format = null;
       delete out.shipping.label_cents;
       delete out.shipping.labelled_at;
       const f = out.shipping.ship_from;

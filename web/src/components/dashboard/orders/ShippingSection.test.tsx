@@ -101,6 +101,41 @@ describe("ShippingSection", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the days a carrier gave, one number for a single day count, and none when it gave none", async () => {
+    const eta = (min: number, max: number, id: string, service: string) => ({
+      ...rates[0]!,
+      id,
+      service,
+      eta_min_days: min,
+      eta_max_days: max,
+    });
+    const sh = {
+      ...shipment(),
+      rates: [
+        eta(2, 4, "a", "Range"),
+        eta(3, 3, "b", "Single"),
+        eta(0, 0, "c", "Unknown"),
+      ],
+    };
+    render(
+      <ShippingSection
+        order={quoted(sh)}
+        detail={detailOf()}
+        onOff={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("shipping-rate-range")).toHaveTextContent(
+      "2–4 days · mock",
+    );
+    expect(screen.getByTestId("shipping-rate-single")).toHaveTextContent(
+      "3 days · mock",
+    );
+    const unknown = screen.getByTestId("shipping-rate-unknown");
+    expect(unknown).toHaveTextContent("mock");
+    expect(unknown).not.toHaveTextContent("0–0");
+    expect(unknown).not.toHaveTextContent("days");
+  });
+
   it("totals the design and the chosen shipping", async () => {
     const detail = detailOf();
     render(

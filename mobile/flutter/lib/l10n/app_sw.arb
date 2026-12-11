@@ -2811,5 +2811,13 @@
   "adsRejectProhibitedProduct": "Tangazo ni la bidhaa tusiyoruhusu",
   "adsRejectTextPolicy": "Maneno ya tangazo yanakiuka sera yetu ya maandishi",
   "adsRejectLowQuality": "Picha ni ya ubora wa chini sana",
-  "adsRejectReviewFailed": "Tangazo halikupita ukaguzi"
+  "adsRejectReviewFailed": "Tangazo halikupita ukaguzi",
+  "shippingLabelHeading": "Lebo ya Usafirishaji",
+  "shippingLabelDownload": "Pakua Lebo",
+  "shippingInvoiceDownload": "Ankara ya Kibiashara",
+  "trackingCarrierLink": "Fuatilia kwenye Tovuti ya Msafirishaji",
+  "pickupEmail": "Barua pepe",
+  "pickupCompany": "Kampuni",
+  "pickupTaxId": "Namba ya Kodi",
+  "pickupOptional": "Si lazima"
 }
