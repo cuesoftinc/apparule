@@ -116,7 +116,7 @@ class _KitReader extends ConsumerWidget {
     WidgetRef ref,
     List<PressKitImage> images,
   ) => SizedBox(
-    height: kit.downloadable ? 148 : 104,
+    height: kit.downloadable ? 152 : 104,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: images.length,
