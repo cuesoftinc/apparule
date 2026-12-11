@@ -335,7 +335,10 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
               <div className="flex h-[84px] flex-col justify-center rounded-card border border-border px-page">
                 <span className="text-caption text-text-2">{t("Gross")}</span>
                 <span className="tnum font-display text-title-lg font-semibold text-text">
-                  {formatMoney(s.gross_minor, s.currency)}
+                  {formatMoney(
+                    s.gross_minor,
+                    s.currency || viewerCurrency || "",
+                  )}
                 </span>
               </div>
             </div>

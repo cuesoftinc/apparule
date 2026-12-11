@@ -51,7 +51,7 @@ export interface TicketEventSummary {
   cover_url: string | null;
   venue?: { name: string; city: string; country: string };
   online: boolean;
-  host: AccountRef;
+  host?: AccountRef;
 }
 
 export interface MyTicket {
@@ -97,7 +97,7 @@ export interface MyEventInvite {
     starts_at: string;
     timezone: string;
     cover_url: string | null;
-    host: AccountRef;
+    host?: AccountRef;
   };
   created_at: string;
 }
