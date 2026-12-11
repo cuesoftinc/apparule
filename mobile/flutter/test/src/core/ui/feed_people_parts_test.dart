@@ -156,7 +156,10 @@ void main() {
           expect(find.textContaining('more', findRichText: true), findsWidgets);
           await tester.tap(find.textContaining('…', findRichText: true));
           await tester.pump();
-          expect(find.text(_caption), findsOneWidget);
+          expect(
+            find.textContaining(_caption, findRichText: true),
+            findsOneWidget,
+          );
         });
 
         testWidgets('CommentRow kinds and surfaces', (tester) async {

@@ -17,6 +17,7 @@ abstract final class AppIcons {
   static const IconData chevronLeft = IconData(
     0xe138,
     fontFamily: _regular,
+    matchTextDirection: true,
   ); // caretLeft
   static const IconData edit = IconData(
     0xe3b4,
@@ -81,6 +82,7 @@ abstract final class AppIcons {
   static const IconData arrowBack = IconData(
     0xe058,
     fontFamily: _regular,
+    matchTextDirection: true,
   ); // arrowLeft
   static const IconData home = IconData(
     0xe2c2,
@@ -201,6 +203,7 @@ abstract final class AppIcons {
   static const IconData chevronRight = IconData(
     0xe13a,
     fontFamily: _regular,
+    matchTextDirection: true,
   ); // caretRight
   static const IconData camera = IconData(
     0xe10e,
