@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Avatar` size axis (274:860): XS 24, S 32, M 44, L 64, XL 96
@@ -223,7 +223,7 @@ class Avatar extends StatelessWidget {
                   border: Border.all(color: colors.bgGround, width: 2),
                 ),
                 child: Icon(
-                  LucideIcons.check,
+                  AppIcons.check,
                   size: glyph,
                   color: colors.textOnAccent,
                 ),

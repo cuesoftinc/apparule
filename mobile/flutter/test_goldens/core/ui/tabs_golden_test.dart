@@ -1,6 +1,6 @@
 import 'package:alchemist/alchemist.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/golden_themes.dart';
@@ -44,11 +44,11 @@ void main() {
             width: 390,
             child: AppTabs(
               first: const AppTabItem.icon(
-                LucideIcons.grid3X3,
+                AppIcons.grid,
                 semanticLabel: 'Posts',
               ),
               second: const AppTabItem.icon(
-                LucideIcons.bookmark,
+                AppIcons.bookmark,
                 semanticLabel: 'Saved looks',
               ),
               active: AppTabsActive.first,
@@ -62,11 +62,11 @@ void main() {
             width: 390,
             child: AppTabs(
               first: const AppTabItem.icon(
-                LucideIcons.grid3X3,
+                AppIcons.grid,
                 semanticLabel: 'Posts',
               ),
               second: const AppTabItem.icon(
-                LucideIcons.bookmark,
+                AppIcons.bookmark,
                 semanticLabel: 'Saved looks',
               ),
               active: AppTabsActive.second,

@@ -26,6 +26,18 @@ extension on AdaptiveDestination {
     AdaptiveDestination.you => AppIcons.user,
   };
 
+  /// The glyph drawn while the destination is active.
+  IconData get iconFilled => switch (this) {
+    AdaptiveDestination.home => AppIcons.homeFilled,
+    AdaptiveDestination.reels => AppIcons.reelsFilled,
+    AdaptiveDestination.messages => AppIcons.messagesFilled,
+    AdaptiveDestination.discover => AppIcons.discoverFilled,
+    AdaptiveDestination.measure => AppIcons.rulerFilled,
+    AdaptiveDestination.notifications => AppIcons.bellFilled,
+    AdaptiveDestination.create => AppIcons.plus,
+    AdaptiveDestination.you => AppIcons.userFilled,
+  };
+
   String label(AppLocalizations l10n) => switch (this) {
     AdaptiveDestination.home => l10n.uiANavHome,
     AdaptiveDestination.reels => l10n.uiANavReels,
@@ -260,7 +272,7 @@ class _RailItem extends StatelessWidget {
               image: rail.youImage,
             ),
           )
-        : Icon(item.icon, size: 24, color: ink);
+        : Icon(selected ? item.iconFilled : item.icon, size: 24, color: ink);
     return Semantics(
       label: item.label(context.l10n),
       value: dot ? context.l10n.uiANavUnread : null,
@@ -346,7 +358,7 @@ class _AndroidRailItem extends StatelessWidget {
               image: rail.youImage,
             ),
           )
-        : Icon(item.icon, size: 24, color: ink);
+        : Icon(selected ? item.iconFilled : item.icon, size: 24, color: ink);
     return Semantics(
       label: item.label(context.l10n),
       value: dot ? context.l10n.uiANavUnread : null,

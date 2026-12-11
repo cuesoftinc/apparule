@@ -43,7 +43,6 @@ import 'package:apparule/src/features/stories/presentation/story_providers.dart'
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum _Stage { capture, edit, posting }
@@ -413,7 +412,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               final denied = _camera == _CameraState.denied;
               final message = StateMessage(
                 kind: denied ? StateMessageKind.empty : StateMessageKind.error,
-                icon: denied ? LucideIcons.camera : LucideIcons.circleAlert,
+                icon: denied ? AppIcons.camera : AppIcons.alertCircle,
                 title: denied
                     ? l10n.storyCameraDeniedTitle
                     : l10n.storyCameraErrorTitle,
@@ -718,7 +717,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                             maxWidth: layout.card.width - 32,
                             child: StateMessage(
                               kind: StateMessageKind.error,
-                              icon: LucideIcons.circleAlert,
+                              icon: AppIcons.alertCircle,
                               title: l10n.storyPhotoErrorTitle,
                               body: l10n.storyPhotoErrorBody,
                               actionLabel: l10n.homeTryAgain,
@@ -758,7 +757,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                     child: Center(
                       child: StateMessage(
                         kind: StateMessageKind.error,
-                        icon: LucideIcons.circleAlert,
+                        icon: AppIcons.alertCircle,
                         title: l10n.storyPhotoErrorTitle,
                         body: l10n.storyPhotoErrorBody,
                         actionLabel: l10n.homeTryAgain,
@@ -1183,7 +1182,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     if (_post == _PostState.gone) {
       final gone = StateMessage(
         kind: StateMessageKind.empty,
-        icon: LucideIcons.lock,
+        icon: AppIcons.lock,
         title: l10n.storyPostingGoneTitle,
         body: _limitHit
             ? l10n.storyPostingLimitBody

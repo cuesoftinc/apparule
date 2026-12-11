@@ -24,7 +24,6 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The most people a group holds, the viewer included.
@@ -282,14 +281,14 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
           AppBannerRow(
             title: l10n.newGroupErrorTitle,
             message: l10n.newGroupErrorBody,
-            icon: LucideIcons.circleAlert,
+            icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),
         if (_limited)
           AppBannerRow(
             title: l10n.newGroupLimitedTitle,
             message: l10n.newGroupLimitedBody,
-            icon: LucideIcons.circleAlert,
+            icon: AppIcons.alertCircle,
             tone: BannerTone.warn,
           ),
         if (named)
@@ -386,7 +385,7 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
                 )
               : StateMessage(
                   kind: StateMessageKind.empty,
-                  icon: LucideIcons.search,
+                  icon: AppIcons.search,
                   title: l10n.newMessageEmptyTitle,
                   body: l10n.newMessageEmptyBody,
                 ),
@@ -435,7 +434,7 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
         child: SingleChildScrollView(
           child: StateMessage(
             kind: StateMessageKind.error,
-            icon: LucideIcons.circleAlert,
+            icon: AppIcons.alertCircle,
             title: l10n.newMessageErrorTitle,
             body: l10n.newMessageErrorBody,
             actionLabel: l10n.newMessageErrorAction,

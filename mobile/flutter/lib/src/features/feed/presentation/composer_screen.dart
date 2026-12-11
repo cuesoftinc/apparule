@@ -8,6 +8,7 @@ import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
@@ -31,7 +32,6 @@ import 'package:apparule/src/features/models/presentation/models_providers.dart'
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// C15 — the designer post composer (M-11; canvas 551:2866 empty /
@@ -582,7 +582,7 @@ class _AddZone extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  Icon(LucideIcons.plus, size: 24, color: colors.textPrimary),
+                  Icon(AppIcons.plus, size: 24, color: colors.textPrimary),
                   const SizedBox(height: AppSpaceTokens.s14),
                   Text(
                     label,
@@ -627,11 +627,7 @@ class _AddTile extends StatelessWidget {
           CustomPaint(
             painter: _DashedBorderPainter(color: colors.lineStrong, radius: 0),
             child: SizedBox.expand(
-              child: Icon(
-                LucideIcons.plus,
-                size: 24,
-                color: colors.textPrimary,
-              ),
+              child: Icon(AppIcons.plus, size: 24, color: colors.textPrimary),
             ),
           ),
           ...appControlOverlays(context, state, radius: BorderRadius.zero),
@@ -727,7 +723,7 @@ class _MediaTile extends StatelessWidget {
                         ),
                         child: SizedBox.expand(
                           child: Icon(
-                            LucideIcons.x,
+                            AppIcons.close,
                             size: 12,
                             color: colors.textOnMedia,
                           ),
@@ -865,7 +861,7 @@ class _SnapshotToggleCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpaceTokens.s2),
                   child: Icon(
-                    LucideIcons.ruler,
+                    AppIcons.ruler,
                     size: 24,
                     color: colors.textPrimary,
                   ),

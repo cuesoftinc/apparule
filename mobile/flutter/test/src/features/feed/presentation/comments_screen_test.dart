@@ -205,7 +205,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Like comment').first);
     await tester.pumpAndSettle();
     expect(find.text('5'), findsWidgets);
-    // The filled DS Lucide heart announces the toggled state (D60).
+    // The filled heart announces the toggled state (D60).
     expect(find.bySemanticsLabel('Unlike comment'), findsOneWidget);
   });
 

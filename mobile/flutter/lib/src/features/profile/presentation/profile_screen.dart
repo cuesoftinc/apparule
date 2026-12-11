@@ -29,7 +29,6 @@ import 'package:apparule/src/features/stories/presentation/story_providers.dart'
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The You tab: the signed-in account's own profile (Figma `Profile · Own
@@ -116,7 +115,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             () => unawaited(const EventsRoute().push<void>(context)),
           ),
           ProfileMenuEntry(
-            LucideIcons.ticket,
+            AppIcons.ticket,
             l10n.ticketMineTitle,
             () => unawaited(const TicketsRoute().push<void>(context)),
           ),
@@ -134,7 +133,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   unawaited(const EventInviteInboxRoute().push<void>(context)),
             ),
           ProfileMenuEntry(
-            LucideIcons.users,
+            AppIcons.users,
             l10n.modelsTitle,
             () => unawaited(const ModelsRoute().push<void>(context)),
           ),

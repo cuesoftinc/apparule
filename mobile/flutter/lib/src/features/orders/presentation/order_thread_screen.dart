@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -17,7 +18,6 @@ import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The order thread: the Inbox row of kind Order opens the conversation that
@@ -72,7 +72,7 @@ class OrderThreadScreen extends ConsumerWidget {
                           padding: const EdgeInsets.only(top: 106),
                           child: StateMessage(
                             kind: StateMessageKind.error,
-                            icon: LucideIcons.circleAlert,
+                            icon: AppIcons.alertCircle,
                             title: l10n.chatLoadErrorTitle,
                             body: l10n.chatLoadErrorBody,
                             actionLabel: l10n.messagesErrorAction,

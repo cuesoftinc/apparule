@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -17,7 +18,6 @@ import 'package:apparule/src/features/reviews/presentation/review_widgets.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The reviews of a designer or a look: the rating and each review with the
@@ -163,11 +163,7 @@ class ReviewsEntry extends ConsumerWidget {
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 if (value.summary.count > 0) ...<Widget>[
-                  Icon(
-                    Icons.star_rounded,
-                    size: 18,
-                    color: colors.stateTight,
-                  ),
+                  Icon(Icons.star_rounded, size: 18, color: colors.stateTight),
                   Text(
                     value.summary.average.toStringAsFixed(1),
                     key: const ValueKey<String>('reviews-average'),
@@ -329,10 +325,7 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                       border: Border.all(color: colors.lineStrong),
                       borderRadius: BorderRadius.circular(context.appRadii.md),
                     ),
-                    child: Icon(
-                      LucideIcons.imagePlus,
-                      color: colors.textSecondary,
-                    ),
+                    child: Icon(AppIcons.imageAdd, color: colors.textSecondary),
                   ),
                 );
               }
@@ -358,7 +351,7 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                         width: 32,
                         height: 32,
                         child: Icon(
-                          LucideIcons.x,
+                          AppIcons.close,
                           size: 16,
                           color: colors.textOnMedia,
                         ),
