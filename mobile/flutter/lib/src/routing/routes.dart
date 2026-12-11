@@ -92,6 +92,9 @@ import 'package:apparule/src/features/stories/presentation/story_viewer_screen.d
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/buyer_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/inquiries_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/order_detail_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/orders_screen.dart';
+import 'package:apparule/src/features/wholesale/presentation/sample_detail_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/wholesale_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/wholesale_settings_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1258,6 +1261,37 @@ class BuyerRoute extends GoRouteData with $BuyerRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const BuyerScreen();
+}
+
+@TypedGoRoute<WholesaleOrdersRoute>(path: '/wholesale/orders')
+class WholesaleOrdersRoute extends GoRouteData with $WholesaleOrdersRoute {
+  const WholesaleOrdersRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const WholesaleOrdersScreen();
+}
+
+@TypedGoRoute<WholesaleOrderRoute>(path: '/wholesale/orders/:id')
+class WholesaleOrderRoute extends GoRouteData with $WholesaleOrderRoute {
+  const WholesaleOrderRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      WholesaleOrderScreen(id: id);
+}
+
+@TypedGoRoute<SampleRequestRoute>(path: '/wholesale/samples/:id')
+class SampleRequestRoute extends GoRouteData with $SampleRequestRoute {
+  const SampleRequestRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      SampleRequestScreen(id: id);
 }
 
 @TypedGoRoute<InquiriesRoute>(path: '/wholesale/inquiries')

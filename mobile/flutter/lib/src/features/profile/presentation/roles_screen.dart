@@ -202,6 +202,14 @@ class _RolesBody extends ConsumerWidget {
               onPressed: () =>
                   unawaited(const InquiriesRoute().push<void>(context)),
             ),
+          if (roles.contains(buyerRole) || designer)
+            AppFlatRow(
+              icon: AppIcons.receipt,
+              title: l10n.wholesaleOrdersTitle,
+              detail: l10n.wholesaleOrdersMeta,
+              onPressed: () =>
+                  unawaited(const WholesaleOrdersRoute().push<void>(context)),
+            ),
           if (designer)
             AppFlatRow(
               icon: AppIcons.tag,
