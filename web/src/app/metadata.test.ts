@@ -53,8 +53,11 @@ const EDITIONS = [
   },
 ] as const;
 
-const publicPages = (): [string, string, Metadata][] => [
-  ["/", "Apparule — Where Fashion Walks", homeMetadata()],
+const noQuery = { searchParams: Promise.resolve({}) };
+const frenchQuery = { searchParams: Promise.resolve({ lang: "fr" }) };
+
+const publicPages = async (): Promise<[string, string, Metadata][]> => [
+  ["/", "Apparule — Where Fashion Walks", await homeMetadata(noQuery)],
   ["/signin", "Sign in — Apparule", signInMetadata()],
   ["/docs/api", "API reference — Apparule", docsMetadata()],
 ];
@@ -109,12 +112,12 @@ describe.each(EDITIONS)("the $name edition", (site) => {
     });
   });
 
-  it("gives the landing, sign-in and the API reference their own title, canonical and cards", () => {
+  it("gives the landing, sign-in and the API reference their own title, canonical and cards", async () => {
     setup();
-    for (const [path, title, meta] of publicPages()) {
+    for (const [path, title, meta] of await publicPages()) {
       expect(meta.title, path).toBe(title);
       expect(meta.description, path).toBeTruthy();
-      expect(meta.alternates, path).toEqual({ canonical: path });
+      expect(meta.alternates?.canonical, path).toBe(path);
       expect(meta.openGraph, path).toMatchObject({
         title,
         description: meta.description,
@@ -131,24 +134,57 @@ describe.each(EDITIONS)("the $name edition", (site) => {
     }
   });
 
-  it("names no other host anywhere in its metadata or structured data", () => {
+  it("names no other host anywhere in its metadata or structured data", async () => {
     setup();
     const all = JSON.stringify([
       layoutMetadata(),
-      publicPages().map(([, , meta]) => meta),
+      (await publicPages()).map(([, , meta]) => meta),
       jsonLd(),
     ]);
     expect(all).not.toMatch(site.foreign);
   });
 });
 
+describe("hreflang on the landing", () => {
+  it("lists every language and x-default, and each address is its own canonical", async () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
+    const english = await homeMetadata(noQuery);
+    expect(english.alternates).toEqual({
+      canonical: "/",
+      languages: {
+        en: "/",
+        fr: "/?lang=fr",
+        pt: "/?lang=pt",
+        sw: "/?lang=sw",
+        ar: "/?lang=ar",
+        "x-default": "/",
+      },
+    });
+    const french = await homeMetadata(frenchQuery);
+    expect(french.alternates?.canonical).toBe("/?lang=fr");
+    expect(french.alternates?.languages).toEqual(english.alternates?.languages);
+    expect(french.openGraph).toMatchObject({
+      locale: "fr_FR",
+      url: "https://apparule.cuesoft.io/?lang=fr",
+    });
+  });
+
+  it("falls back to English for a language it does not have", async () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
+    const meta = await homeMetadata({
+      searchParams: Promise.resolve({ lang: "de" }),
+    });
+    expect(meta.alternates?.canonical).toBe("/");
+  });
+});
+
 describe("a self-hosted deployment on its own host", () => {
-  it("takes every url from NEXT_PUBLIC_SITE_URL", () => {
+  it("takes every url from NEXT_PUBLIC_SITE_URL", async () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://atelier.example");
     const all = JSON.stringify([
       layoutMetadata(),
-      publicPages().map(([, , meta]) => meta),
+      (await publicPages()).map(([, , meta]) => meta),
       jsonLd(),
     ]);
     expect(all).toContain("https://atelier.example");

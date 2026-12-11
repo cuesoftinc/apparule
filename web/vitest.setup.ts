@@ -12,6 +12,7 @@ vi.mock("next/font/google", () => {
     Space_Grotesk: loader("space-grotesk"),
     Plus_Jakarta_Sans: loader("plus-jakarta-sans"),
     JetBrains_Mono: loader("jetbrains-mono"),
+    IBM_Plex_Sans_Arabic: loader("ibm-plex-sans-arabic"),
   };
 });
 
@@ -76,15 +77,21 @@ for (const name of ["localStorage", "sessionStorage"] as const) {
 }
 
 // A server component asks `getT()` for the request's language; a test has no
-// request, so it reads English.
+// request, so it reads English. `translatorFor` reads the named language's catalog.
 vi.mock("@/i18n/server", async () => {
-  const { ENGLISH, keyForEnglish, render } = await import("@/i18n/messages");
+  const { ENGLISH, keyForEnglish, loadMessages, render } =
+    await import("@/i18n/messages");
+  const translatorFor = async (locale: "en" | "fr" | "pt" | "sw" | "ar") => {
+    const messages = await loadMessages(locale);
+    return (text: string, args?: Record<string, string | number>) => {
+      const key = Object.hasOwn(ENGLISH, text) ? text : keyForEnglish(text);
+      if (key === undefined) return text;
+      return render(messages[key] ?? ENGLISH[key], locale, args);
+    };
+  };
   return {
     requestLocale: async () => "en",
-    getT:
-      async () => (text: string, args?: Record<string, string | number>) => {
-        const key = Object.hasOwn(ENGLISH, text) ? text : keyForEnglish(text);
-        return key === undefined ? text : render(ENGLISH[key], "en", args);
-      },
+    getT: async () => translatorFor("en"),
+    translatorFor,
   };
 });

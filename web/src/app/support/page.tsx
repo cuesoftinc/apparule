@@ -3,14 +3,22 @@
 import type { Metadata } from "next";
 import { SupportPage } from "@/components/landing/SupportPage";
 import { SUPPORT_PAGE } from "@/components/landing/public-pages-content";
-import { pageMetadata } from "@/data/seo";
+import {
+  localizedPageMetadata,
+  type PageSearchParams,
+} from "@/data/localized-seo";
 import { SUPPORT_PATH } from "@/lib/support";
 
-export function generateMetadata(): Metadata {
-  return pageMetadata(
+export function generateMetadata({
+  searchParams,
+}: {
+  searchParams: PageSearchParams;
+}): Promise<Metadata> {
+  return localizedPageMetadata(
     SUPPORT_PATH,
     SUPPORT_PAGE.title,
     SUPPORT_PAGE.description,
+    searchParams,
   );
 }
 
