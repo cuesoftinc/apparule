@@ -4,12 +4,12 @@
 # release commit or an ancestor of it (a push to main or a manual run of release.yml) whose api/ tree is the release's, downloads the digests that run read back from
 # its Cloud Run services (artifact staging-digests, record-staging-digests.sh) and prints version=, tested=, run= and
 # <service>=<digest> lines. It reads no registry and falls back to no older run. Messages go to stderr.
-# Env: GITHUB_SHA, REPO, GH_TOKEN; SERVICES (the five APIs, each required); OPTIONAL_SERVICES (media, realtime, live-provider and tryon,
-# printed only when staging ran them).
+# Every service is required: one the record lacks refuses the release, and nothing is left out. A service on the record's
+# unstaged= line was built at the tested commit but never ran in staging (no staging service); it is promoted with a warning.
+# Env: GITHUB_SHA, REPO, GH_TOKEN; SERVICES (every API service, each required).
 set -euo pipefail
 tag=${1:-}
-services=${SERVICES:-common moderation uploads segmentation commerce}
-optional=${OPTIONAL_SERVICES:-media realtime live-provider tryon}
+services=${SERVICES:-common moderation uploads segmentation commerce media realtime live-provider tryon}
 fail() { echo "::error::$*" >&2; exit 1; }
 
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "release tag '$tag' is not vX.Y.Z"
@@ -49,19 +49,17 @@ echo "staging run $run released ${tested::12}, an ancestor of $tag with the same
 echo "version=$tag"
 echo "tested=$tested"
 echo "run=$run"
+unstaged=" $(sed -n 's/^unstaged=//p' "$record") "
 count=0
 for svc in $services; do
   digest=$(sed -n "s/^${svc}=//p" "$record")
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "staging run $run recorded no single digest for $svc"
   echo "${svc}=${digest}"
-  echo "$svc: staging ran $digest" >&2
+  if [[ "$unstaged" == *" $svc "* ]]; then
+    echo "::warning::$svc: staging has no such service; promoting the image built at ${tested::12} ($digest)" >&2
+  else
+    echo "$svc: staging ran $digest" >&2
+  fi
   count=$((count + 1))
 done
 [ "$count" -gt 0 ] || fail "no services named"
-for svc in $optional; do
-  digest=$(sed -n "s/^${svc}=//p" "$record")
-  [ -n "$digest" ] || { echo "$svc: staging did not run it; not promoted" >&2; continue; }
-  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "staging run $run recorded no single digest for $svc"
-  echo "${svc}=${digest}"
-  echo "$svc: staging ran $digest" >&2
-done
