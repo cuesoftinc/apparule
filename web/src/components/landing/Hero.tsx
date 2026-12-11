@@ -42,9 +42,9 @@ export function Hero() {
       fill
       padding={false}
       labelledBy="hero-heading"
-      className="pt-[calc(var(--landing-nav-h)+var(--ap-space-24))] pb-0"
+      className="pt-(--landing-nav-h) pb-0"
     >
-      <div className="flex flex-1 flex-col items-center gap-10 min-[744px]:gap-14">
+      <div className="flex flex-1 flex-col items-center gap-10 pt-(--ap-space-24) min-[744px]:gap-14">
         <div className="flex max-w-[860px] flex-col items-center gap-6 text-center min-[744px]:gap-8">
           <Reveal as="p" on="load" index={0} className={ty("eyebrow")}>
             {HERO.eyebrow}

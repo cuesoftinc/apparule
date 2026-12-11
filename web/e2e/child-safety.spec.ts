@@ -61,7 +61,7 @@ function running() {
     ).length;
 }
 
-// Every scroll reveal that can be seen and is not yet finished.
+// Every scroll reveal that can be seen and is not yet finished (a scrubbed one follows the scroll and is never waiting).
 function waitingReveals() {
   const motion = document
     .querySelector(".landing")
@@ -69,7 +69,7 @@ function waitingReveals() {
   if (!motion || motion === "off") return 0;
   return [
     ...document.querySelectorAll<HTMLElement>(
-      '[data-reveal="view"]:not([data-state="done"])',
+      '[data-reveal="view"]:not([data-state="done"]):not([data-state="scrub"])',
     ),
   ].filter((el) => el.getClientRects().length > 0).length;
 }

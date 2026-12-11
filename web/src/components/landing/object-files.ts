@@ -1,0 +1,36 @@
+// The clay tailoring objects in public/landing/objects: width and height of each WebP in px.
+// Rendered at 2048 px in Higgsfield (GPT Image 2.6, clay, transparent), trimmed and served at up to 1024 px.
+export const OBJECT_FILES = {
+  "comm-chat": [1024, 946],
+  "comm-handshake": [1024, 490],
+  "comm-heart": [1024, 908],
+  "comm-megaphone": [1024, 1006],
+  "designers-bolt": [1024, 838],
+  "designers-dressform": [348, 1024],
+  "designers-sketchbook": [958, 1024],
+  "dev-brackets": [1024, 672],
+  "dev-terminal": [1024, 902],
+  "faq-question": [656, 1024],
+  "faq-speech": [1024, 954],
+  "final-gift": [934, 1024],
+  "final-popper": [858, 1024],
+  "get-notification": [1024, 976],
+  "get-phone": [550, 1024],
+  "hero-scissors": [1024, 558],
+  "hero-spool": [722, 1024],
+  "hero-tape": [940, 1024],
+  "how-camera": [532, 1024],
+  "how-lens": [1024, 822],
+  "market-bag": [878, 1024],
+  "market-hanger": [1024, 962],
+  "scenes-clapperboard": [942, 1024],
+  "scenes-spotlight": [844, 1024],
+  "self-cloud": [1024, 812],
+  "self-server": [1024, 888],
+  "trust-padlock": [788, 1024],
+  "trust-shield": [860, 1024],
+  "weeks-light": [1024, 906],
+  "weeks-ticket": [1024, 548],
+} as const;
+
+export type ObjectKind = keyof typeof OBJECT_FILES;
