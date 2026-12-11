@@ -113,9 +113,17 @@ def test_hip_ring_is_the_fullest_seat_girth(exported, name):
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_waist_is_annys_waist_circumference(exported, name):
-    info = exported[name]["info"]
-    assert info["measurements"]["waist_cm"] == pytest.approx(info["anthropometry"]["waist_circumference"] * 100.0, abs=0.2)
+def test_waist_is_the_narrowest_girth_between_seat_and_bust(exported, name):
+    entry = exported[name]
+    positions, triangles = body_mesh_arrays(entry)
+    height = positions[:, 1].max()
+    midline = (np.abs(positions[:, 0]) < 0.003) & (positions[:, 1] > 0.3 * height) & (positions[:, 1] < 0.6 * height)
+    crotch = positions[midline, 1].min()
+    chest_y = float(ring_positions(entry, "chest")[:, 1].mean())
+    levels = np.arange(crotch + 0.10 * height, chest_y - 0.03 * height, 0.004)
+    girths = np.array([tape_girth_cm(positions, triangles, float(y)) for y in levels])
+    assert len(levels) > 20
+    assert entry["info"]["measurements"]["waist_cm"] == pytest.approx(girths.min(), abs=0.3)
 
 
 def test_bodies_differ(exported):

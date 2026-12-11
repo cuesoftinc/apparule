@@ -11,7 +11,7 @@ from body3d.__main__ import resolve_params
 from body3d.gltf import GltfBuilder, read_glb
 from body3d.params import HAIR_COLOURS, SKIN_TONES, WRAP_COLOURS, WRAPS, hair_styles
 from body3d.proxies import fit_proxy, load_proxy, parse_mhclo
-from body3d.rings import Ring, perimeter, ribbon_mesh, slice_loops, tape_loop
+from body3d.rings import Ring, perimeter, ribbon_mesh, slice_loops, tape_loop, torso_rings
 
 
 def cylinder(radius: float = 0.1, height: float = 1.0, segments: int = 64):
@@ -77,6 +77,29 @@ def test_ribbon_sits_outside_the_loop() -> None:
     assert radii.min() > 0.1 - 1e-6
     assert len(triangles) == 2 * len(loop)
     assert triangles.max() < len(band)
+
+
+def test_torso_rings_sit_at_the_mesh_landmarks_and_measure_its_girth() -> None:
+    # A torso of elliptical sections: widest at the seat (0.85 m), narrowest at the waist (1.08 m), fullest in front at the bust (1.25 m).
+    levels = np.linspace(0.7, 1.5, 81)
+    half_width = np.interp(levels, [0.7, 0.85, 1.08, 1.25, 1.4, 1.5], [0.18, 0.20, 0.13, 0.16, 0.15, 0.12])
+    half_depth = np.interp(levels, [0.7, 0.85, 1.08, 1.25, 1.4, 1.5], [0.11, 0.12, 0.09, 0.12, 0.10, 0.08])
+    angles = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+    vertices = np.concatenate([np.stack([a * np.cos(angles), np.full(96, y), b * np.sin(angles)], axis=1) for y, a, b in zip(levels, half_width, half_depth, strict=True)])
+    faces = []
+    for r in range(80):
+        for i in range(96):
+            j = (i + 1) % 96
+            faces += [[r * 96 + i, r * 96 + j, (r + 1) * 96 + i], [r * 96 + j, (r + 1) * 96 + j, (r + 1) * 96 + i]]
+    faces = np.array(faces)
+    rings = torso_rings(vertices, faces, 1.7, 0.0, 0.75)
+    for name, level in (("chest", 1.25), ("waist", 1.08), ("hip", 0.85)):
+        y = float(rings[name].loop[:, 1].mean())
+        a, b = np.interp(y, levels, half_width), np.interp(y, levels, half_depth)
+        h = ((a - b) / (a + b)) ** 2
+        ellipse_cm = np.pi * (a + b) * (1 + 3 * h / (10 + np.sqrt(4 - 3 * h))) * 100
+        assert y == pytest.approx(level, abs=0.03)
+        assert rings[name].circumference_cm == pytest.approx(ellipse_cm, rel=0.01)
 
 
 def test_tape_bridges_hollows_like_a_tape_measure() -> None:
