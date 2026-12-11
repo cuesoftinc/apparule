@@ -15,6 +15,7 @@ import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/body/presentation/your_body_stage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -143,7 +144,7 @@ void main() {
                 )
                 .first,
           );
-          expect(action.height, 44);
+          expect(action.height, AppLayoutTokens.touchTarget);
         });
 
         testWidgets('Side swaps the thumbs to Front and Back', (tester) async {
