@@ -188,6 +188,8 @@ void main() {
         await settle(tester);
         await _back(tester);
         expect(find.text('Progress'), findsOneWidget);
+        await tester.ensureVisible(find.text('Something Wrong?'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Something Wrong?'));
         await settle(tester);
         expect(find.text('Open a Dispute'), findsWidgets);
