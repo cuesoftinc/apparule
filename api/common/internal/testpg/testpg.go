@@ -432,49 +432,57 @@ func readyIn(bin string) bool {
 	return err == nil
 }
 
-// startShared starts pg on the shared binaries in root/bin. The first start
+// mavenRepos are where the Postgres binaries come from, in the order tried: Maven Central, then Google's mirror of it
+// (a CI runner is sometimes refused by the first).
+var mavenRepos = []string{"https://repo1.maven.org/maven2", "https://maven-central.storage-download.googleapis.com/maven2"}
+
+// startShared starts a server on the shared binaries in root/bin. The first start
 // extracts them while holding a lock on the root, so no run reads a half-
 // extracted folder; a folder with no ready marker is removed and extracted again.
-func startShared(root string, pg *embeddedpostgres.EmbeddedPostgres) error {
+func startShared(root string, newPG func(repo string) *embeddedpostgres.EmbeddedPostgres) (*embeddedpostgres.EmbeddedPostgres, error) {
 	bin := filepath.Join(root, binName)
 	if readyIn(bin) {
-		return pg.Start()
+		pg := newPG(mavenRepos[0])
+		return pg, pg.Start()
 	}
 	lock, err := os.OpenFile(filepath.Join(root, binName+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer lock.Close()
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN) }()
 	if readyIn(bin) {
-		return pg.Start()
+		pg := newPG(mavenRepos[0])
+		return pg, pg.Start()
 	}
 	if err := os.RemoveAll(bin); err != nil {
-		return err
+		return nil, err
 	}
-	if err := startDownloading(pg); err != nil {
-		return err
+	pg, err := startDownloading(newPG)
+	if err != nil {
+		return nil, err
 	}
-	return os.WriteFile(filepath.Join(bin, readyFile), nil, 0o600)
+	return pg, os.WriteFile(filepath.Join(bin, readyFile), nil, 0o600)
 }
 
-// startDownloading starts pg, which fetches the Postgres binaries from Maven Central on a first run; a refused or
-// unanswered fetch ("no version found", "unable to connect") is tried again a few times before it fails the run.
-func startDownloading(pg *embeddedpostgres.EmbeddedPostgres) error {
+// startDownloading starts a server, which fetches the Postgres binaries on a first run; a refused or unanswered fetch
+// ("no version found", "unable to connect") is tried again, alternating the repositories, before it fails the run.
+func startDownloading(newPG func(repo string) *embeddedpostgres.EmbeddedPostgres) (*embeddedpostgres.EmbeddedPostgres, error) {
 	var err error
 	for attempt := 1; attempt <= 4; attempt++ {
+		pg := newPG(mavenRepos[(attempt-1)%len(mavenRepos)])
 		if err = pg.Start(); err == nil {
-			return nil
+			return pg, nil
 		}
 		if msg := err.Error(); !strings.Contains(msg, "no version found") && !strings.Contains(msg, "unable to connect") {
-			return err
+			return nil, err
 		}
-		time.Sleep(time.Duration(attempt) * 3 * time.Second)
+		time.Sleep(time.Duration(attempt) * 2 * time.Second)
 	}
-	return err
+	return nil, err
 }
 
 // StartEmbedded sweeps the user's embedded-server folder, then starts a server
@@ -504,10 +512,13 @@ func StartEmbedded(dirPrefix string) (*Embedded, error) {
 	}
 	port := uint32(l.Addr().(*net.TCPAddr).Port)
 	_ = l.Close()
-	pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().Port(port).
+	cfg := embeddedpostgres.DefaultConfig().Port(port).
 		BinariesPath(filepath.Join(root, binName)).
-		RuntimePath(filepath.Join(dir, "run")).DataPath(filepath.Join(dir, "data")).StartTimeout(2 * time.Minute))
-	if err := startShared(root, pg); err != nil {
+		RuntimePath(filepath.Join(dir, "run")).DataPath(filepath.Join(dir, "data")).StartTimeout(2 * time.Minute)
+	pg, err := startShared(root, func(repo string) *embeddedpostgres.EmbeddedPostgres {
+		return embeddedpostgres.NewDatabase(cfg.BinaryRepositoryURL(repo))
+	})
+	if err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, fmt.Errorf("embedded postgres: %w", err)
 	}
