@@ -1,3 +1,4 @@
+// ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";

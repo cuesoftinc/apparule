@@ -1,3 +1,4 @@
+// ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import clsx from "clsx";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
