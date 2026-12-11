@@ -263,10 +263,12 @@ def _flush_traces() -> None:
 
 
 class FlushBeforeResponseEnd:
-    """ASGI middleware for a service on request-based CPU: sends the finished spans before the last byte of the response.
+    """ASGI wrapper for a service on request-based CPU: sends the finished spans before the last byte of the response.
 
-    CPU is throttled once the response ends, so a span written after it waits for the next request. The span of the
-    request being answered closes after this point and ships with the next flush; every earlier span ships now.
+    CPU is throttled once the response ends, and the tracer closes the request's own span only after the last message is
+    sent. Wrapped around the whole FastAPI app (what uvicorn serves, outside the tracer's request hook), it holds that
+    message until the app has returned, so the server span is closed, flushes, then sends the message: the span ships with
+    the spans under it instead of waiting for the next request.
     """
 
     def __init__(self, app, flush=None):
@@ -277,13 +279,21 @@ class FlushBeforeResponseEnd:
         if scope["type"] != "http" or scope.get("path") in _UNTRACED_PATHS:
             await self.app(scope, receive, send)
             return
+        last = None
 
-        async def flushing(message):
+        async def holding(message):
+            nonlocal last
             if message["type"] == "http.response.body" and not message.get("more_body", False):
-                try:
-                    await asyncio.to_thread(self.flush)
-                except Exception:  # a failed flush never changes the response
-                    logging.getLogger(__name__).warning("trace flush failed", exc_info=True)
+                last = message
+                return
             await send(message)
 
-        await self.app(scope, receive, flushing)
+        try:
+            await self.app(scope, receive, holding)
+        finally:
+            try:
+                await asyncio.to_thread(self.flush)
+            except Exception:  # a failed flush never changes the response
+                logging.getLogger(__name__).warning("trace flush failed", exc_info=True)
+            if last is not None:
+                await send(last)

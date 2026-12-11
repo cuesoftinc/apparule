@@ -168,5 +168,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="apparule-api-commerce", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 # On request-based CPU a span written after the response waits for the next request: send them before the last byte.
-app.add_middleware(FlushBeforeResponseEnd)
 app.include_router(health_router)
+
+# What uvicorn serves: the app inside the wrapper that ships the request's spans before its last byte (request-based CPU).
+asgi = FlushBeforeResponseEnd(app)
