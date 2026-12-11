@@ -20,6 +20,7 @@ const _webGlassColors = <String>[
   'glass-edge',
   'overlay-shadow',
 ];
+const _arabicFontFamily = 'IBM Plex Sans Arabic';
 const _webCss = '../../web/src/design/language.generated.css';
 
 void main(List<String> args) {
@@ -156,6 +157,7 @@ String _typeTokens(Map<String, dynamic> type) {
     buffer
       ..writeln('  static const TextStyle ${_fieldName(token)} = TextStyle(')
       ..writeln("    fontFamily: '${style['family']}',")
+      ..writeln("    fontFamilyFallback: <String>['$_arabicFontFamily'],")
       ..writeln('    fontSize: $size,')
       ..writeln('    fontWeight: FontWeight.w${style['weight']},')
       ..writeln('    height: $line / $size,')

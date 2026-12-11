@@ -10,6 +10,7 @@ import 'package:flutter/painting.dart';
 abstract final class AppTypeTokens {
   static const TextStyle display = TextStyle(
     fontFamily: 'Space Grotesk',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 34,
     fontWeight: FontWeight.w700,
     height: 40 / 34,
@@ -18,6 +19,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle title = TextStyle(
     fontFamily: 'Space Grotesk',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 28,
     fontWeight: FontWeight.w700,
     height: 34 / 28,
@@ -26,6 +28,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle heading = TextStyle(
     fontFamily: 'Space Grotesk',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 18,
     fontWeight: FontWeight.w500,
     height: 24 / 18,
@@ -34,6 +37,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle barTitle = TextStyle(
     fontFamily: 'Space Grotesk',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 17,
     fontWeight: FontWeight.w700,
     height: 22 / 17,
@@ -42,6 +46,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle body = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 20 / 14,
@@ -50,6 +55,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle bodyLg = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 22 / 16,
@@ -58,6 +64,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle bodyStrong = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 20 / 14,
@@ -66,6 +73,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle label = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 12,
     fontWeight: FontWeight.w600,
     height: 16 / 12,
@@ -74,6 +82,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle caption = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 13,
     fontWeight: FontWeight.w400,
     height: 18 / 13,
@@ -82,6 +91,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle micro = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 16 / 12,
@@ -90,6 +100,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle measureFigure = TextStyle(
     fontFamily: 'Space Grotesk',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 20,
     fontWeight: FontWeight.w500,
     height: 24 / 20,
@@ -98,6 +109,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle button = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 15,
     fontWeight: FontWeight.w600,
     height: 20 / 15,
@@ -106,6 +118,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle name = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 20 / 14,
@@ -114,6 +127,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle count = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 13,
     fontWeight: FontWeight.w600,
     height: 16 / 13,
@@ -122,6 +136,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle countLarge = TextStyle(
     fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 20 / 14,
@@ -130,6 +145,7 @@ abstract final class AppTypeTokens {
   );
   static const TextStyle price = TextStyle(
     fontFamily: 'Space Grotesk',
+    fontFamilyFallback: <String>['IBM Plex Sans Arabic'],
     fontSize: 16,
     fontWeight: FontWeight.w700,
     height: 20 / 16,
