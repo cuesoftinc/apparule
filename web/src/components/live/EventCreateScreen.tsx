@@ -41,7 +41,7 @@ import {
 } from "./EventPlaceDialogs";
 import clsx from "clsx";
 import {
-  CREATOR_COVER_FORM_GRID,
+  CREATOR_PICTURE_FORM_GRID,
   CREATOR_TOGGLE_ROW,
   CreatorPage,
   SkeletonField,
@@ -86,7 +86,7 @@ function PaneFormSkeleton() {
     <div
       data-testid="event-form-skeleton"
       aria-busy="true"
-      className={CREATOR_COVER_FORM_GRID}
+      className={CREATOR_PICTURE_FORM_GRID}
     >
       <span className="sr-only">{t("Publishing your event")}</span>
       <div data-form-row="picture" className="mt-6 md:mt-0">
@@ -335,7 +335,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
           <PaneFormSkeleton />
         ) : (
           <form
-            className={CREATOR_COVER_FORM_GRID}
+            className={CREATOR_PICTURE_FORM_GRID}
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
