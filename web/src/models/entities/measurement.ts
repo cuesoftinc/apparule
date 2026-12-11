@@ -27,6 +27,8 @@ export interface MeasurementSession {
   input_height_cm: number | null;
   /** R38: the optional weight typed beside the height; absent or null without one. */
   input_weight_kg?: number | null;
+  /** True for a scan measured without a weight; always false for a tape entry. */
+  weight_missing?: boolean;
   status: SessionStatus;
   measurements: Measurement[];
   pipeline_meta: Record<string, unknown>;

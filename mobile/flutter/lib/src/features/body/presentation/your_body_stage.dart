@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -104,6 +106,40 @@ const _StageSpec _androidSpec = _StageSpec(
   tagLeft: 268,
 );
 
+/// The leader lines of a rendered view: each starts on its ring (the anchor,
+/// in stage coordinates) and ends where the Figma leader ends, at its read-out.
+/// A line runs right from the ring, then up or down to the read-out's height,
+/// then right to the read-out; the lower the ring the further right it turns,
+/// so no two lines meet.
+List<List<Offset>> anchoredLeaders(List<Offset> starts, List<Offset> ends) {
+  final leaders = List<List<Offset>>.filled(starts.length, const <Offset>[]);
+  var turnAfter = double.negativeInfinity;
+  for (var i = starts.length - 1; i >= 0; i--) {
+    final start = starts[i];
+    final end = ends[i];
+    final turn = math.min(math.max(start.dx + 12, turnAfter + 10), end.dx - 12);
+    turnAfter = turn;
+    leaders[i] = <Offset>[
+      start,
+      Offset(turn, start.dy),
+      Offset(turn, end.dy),
+      end,
+    ];
+  }
+  return leaders;
+}
+
+/// Where [anchor] falls in the figure box of [figure], for a picture of
+/// [aspect] width over height shown cover-fitted.
+Offset anchorInStage(Offset anchor, double aspect, Rect figure) {
+  final scale = math.max(figure.width / aspect, figure.height);
+  final width = aspect * scale;
+  return Offset(
+    figure.left + (figure.width - width) / 2 + anchor.dx * width,
+    figure.top + (figure.height - scale) / 2 + anchor.dy * scale,
+  );
+}
+
 /// YourBodyStage — the Figma `Art · 3D Stage` (29:297, 37:553): the body on
 /// a surface card with bust, waist and hips read-outs and leader lines, the
 /// "3D Preview" tag, two Angle Thumbs and the Front, Side, Back switch.
@@ -176,6 +212,33 @@ class _YourBodyStageState extends State<YourBodyStage> {
       BodyRegion.waist => l10n.yourBodyWaist,
       BodyRegion.hips => l10n.yourBodyHips,
     };
+  }
+
+  BodyRingAnchors? _anchors(BodyViewAngle angle) {
+    final renders = widget.body.renders;
+    return switch (angle) {
+      BodyViewAngle.front => renders.frontAnchors,
+      BodyViewAngle.side =>
+        renders.side != null ? renders.sideAnchors : renders.frontAnchors,
+      BodyViewAngle.back =>
+        renders.back != null ? renders.backAnchors : renders.frontAnchors,
+    };
+  }
+
+  /// The Figma leaders, or lines that start on the rings of the rendered view
+  /// when it says where they are (a live model is drawn by its own camera).
+  List<List<Offset>> _leaders(_StageSpec spec) {
+    final anchors = _anchors(_angle);
+    if (anchors == null || (widget.body.modelUrl != null && !_liveFailed)) {
+      return spec.leaders;
+    }
+    final starts = <Offset>[
+      for (final a in <Offset>[anchors.torso, anchors.waist, anchors.hips])
+        anchorInStage(a, anchors.aspect, spec.figure),
+    ];
+    return anchoredLeaders(starts, <Offset>[
+      for (final line in spec.leaders) line.last,
+    ]);
   }
 
   Widget _figure(BuildContext context, _StageSpec spec) {
@@ -301,8 +364,8 @@ class _YourBodyStageState extends State<YourBodyStage> {
         clipBehavior: Clip.none,
         children: <Widget>[
           Positioned.fromRect(rect: spec.figure, child: _figure(context, spec)),
-          for (var i = 0; i < spec.leaders.length; i++)
-            Positioned.fill(child: AppLeader(points: spec.leaders[i])),
+          for (final leader in _leaders(spec))
+            Positioned.fill(child: AppLeader(points: leader)),
           for (var i = 0; i < readouts.length; i++)
             PositionedDirectional(
               start: spec.statOrigins[i].dx,

@@ -10,6 +10,7 @@ strands come from the exporter's .npz (`python -m body3d export --hair-npz`).
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import os
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
@@ -55,6 +57,33 @@ def eye_fit(mesh: bpy.types.Object) -> list[tuple[Vector, float, float]]:
     return fits
 
 
+def ring_anchors(scene: bpy.types.Scene, cam: bpy.types.Object) -> dict[str, list[float]]:
+    """Where each measurement ring meets the body's outline in the frame: its right-most visible point, as (u, v) in 0..1 from the top left.
+
+    A leader line starts here, so it ends on the ring rather than at a drawn-in guess.
+    """
+    graph = bpy.context.evaluated_depsgraph_get()
+    origin = cam.matrix_world.translation
+    anchors: dict[str, list[float]] = {}
+    for obj in bpy.data.objects:
+        if not obj.name.startswith("ring_"):
+            continue
+        best: tuple[float, float] | None = None
+        for vertex in obj.data.vertices:
+            point = obj.matrix_world @ vertex.co
+            direction = point - origin
+            distance = direction.length
+            hit, location, _normal, _index, hit_obj, _matrix = scene.ray_cast(graph, origin, direction / distance, distance=distance + 0.01)
+            if hit and not hit_obj.name.startswith("ring_") and (location - point).length > 0.012:
+                continue
+            view = world_to_camera_view(scene, cam, point)
+            if best is None or view.x > best[0]:
+                best = (float(view.x), float(1.0 - view.y))
+        if best is not None:
+            anchors[obj.name.split(".")[0].removeprefix("ring_")] = [round(best[0], 4), round(best[1], 4)]
+    return anchors
+
+
 def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
     parser = argparse.ArgumentParser()
@@ -70,6 +99,10 @@ def main() -> None:
     parser.add_argument("--hdri-strength", type=float, default=0.9)
     parser.add_argument("--exposure", type=float, default=0.0)
     parser.add_argument("--backdrop", choices=sorted(BACKDROPS), default="light", help="paper colour: light (studio grey), dark (the Dark theme ground), white")
+    parser.add_argument("--elevate", type=float, default=0.0, help="metres the camera sits above the body's middle, so rings read as bands wrapping the body")
+    parser.add_argument("--camera-x", type=float, default=0.0, help="metres the camera is moved sideways, as `guide_fit.py` prints")
+    parser.add_argument("--camera-z", type=float, default=None, help="metres above the floor the camera looks at (default: the body's middle)")
+    parser.add_argument("--distance", type=float, default=None, help="metres from the camera to the body (default: 2.62 body heights)")
     parser.add_argument("--preview", action="store_true", help="fewer samples, no denoise detail")
     parser.add_argument("--keep-card-hair", action="store_true")
     parser.add_argument("--no-vellus", action="store_true")
@@ -181,12 +214,14 @@ def main() -> None:
         else:
             scene.render.resolution_x, scene.render.resolution_y = width, height
             root.rotation_euler = (0, 0, {"front": 0.0, "side": math.radians(-90), "back": math.pi, "three_quarter": math.radians(-35)}[view])
-            target = Vector((0, 0, floor_z + body_h * 0.5))
-            ps.aim_camera(cam, target, body_h * 2.62, 5.6, focus=Vector((0, 0, floor_z + body_h * 0.62)))
+            target = Vector((args.camera_x, 0, floor_z + body_h * 0.5 if args.camera_z is None else args.camera_z))
+            ps.aim_camera(cam, target, args.distance or body_h * 2.62, 5.6, focus=Vector((0, 0, floor_z + body_h * 0.62)), height_offset=args.elevate)
         scene.render.filepath = str(Path(f"{args.out_prefix}_{view}.png").resolve())
         bpy.ops.render.render(write_still=True)
         ps.finish_image(scene.render.filepath, grain=0.012 if portrait else 0.010)
         print("rendered", scene.render.filepath, flush=True)
+        if any(o.name.startswith("ring_") for o in bpy.data.objects) and not portrait:
+            Path(f"{args.out_prefix}_{view}.json").write_text(json.dumps({"view": view, "size": [width, height], "anchors": ring_anchors(scene, cam)}, indent=1))
     if args.save_blend:
         bpy.ops.wm.save_as_mainfile(filepath=args.save_blend)
 

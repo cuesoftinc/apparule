@@ -1,13 +1,44 @@
+import 'dart:ui' show Offset;
+
 import 'package:flutter/foundation.dart';
 
 /// The measured regions the 3D body and the try-on callouts name.
 enum BodyRegion { bust, chest, waist, hips }
 
+/// Where the measured rings meet the body's outline in one rendered view, as
+/// shares of the picture (0 to 1 from its top left): the right-most visible
+/// point of each ring, so a leader line ends on the ring. [aspect] is the
+/// picture's width over its height.
+@immutable
+class BodyRingAnchors {
+  const BodyRingAnchors({
+    required this.aspect,
+    required this.torso,
+    required this.waist,
+    required this.hips,
+  });
+
+  final double aspect;
+
+  /// The bust (women's template) or chest (men's template) ring.
+  final Offset torso;
+  final Offset waist;
+  final Offset hips;
+}
+
 /// Where one body view is drawn from: a served image URL per angle; null
-/// draws the figure slot empty.
+/// draws the figure slot empty. The anchors, when the views carry them, say
+/// where each ring sits in the picture.
 @immutable
 class BodyRenders {
-  const BodyRenders({this.front, this.side, this.back});
+  const BodyRenders({
+    this.front,
+    this.side,
+    this.back,
+    this.frontAnchors,
+    this.sideAnchors,
+    this.backAnchors,
+  });
 
   /// No rendered views: the API stores none yet.
   static const BodyRenders none = BodyRenders();
@@ -15,6 +46,9 @@ class BodyRenders {
   final String? front;
   final String? side;
   final String? back;
+  final BodyRingAnchors? frontAnchors;
+  final BodyRingAnchors? sideAnchors;
+  final BodyRingAnchors? backAnchors;
 
   /// Whether no angle has a view to draw.
   bool get isEmpty => front == null && side == null && back == null;

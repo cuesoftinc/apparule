@@ -25,6 +25,7 @@ import type { Body } from "./body";
 import { makeLine, type DrawLine } from "./lines";
 import { ease, lerp, segment } from "./scene-math";
 import { photoOutline } from "./silhouette";
+import { torsoLevels } from "./torso-rings";
 import {
   addStudio,
   fitDistance,
@@ -204,10 +205,11 @@ async function buildPerson(
   const skinPlane = body.clip;
   (wire.material as MeshBasicMaterial).clippingPlanes = [wirePlane];
 
+  const levels = torsoLevels(body.band, body.height);
   const ringSpecs = [
-    { y: 1.2, limit: 0.22 },
-    { y: 1.0, limit: 0.26 },
-    { y: 0.82, limit: 0.28 },
+    { y: levels.chest, limit: 0.19 },
+    { y: levels.waist, limit: 0.26 },
+    { y: levels.hip, limit: 0.28 },
   ];
   const rings = ringSpecs.map((spec) =>
     makeLine(body.loop(spec.y, spec.limit), accent, 3, kit.resolution),
