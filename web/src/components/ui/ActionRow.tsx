@@ -50,7 +50,7 @@ function Action({
       aria-pressed={pressed}
       onClick={onClick}
       className={clsx(
-        "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-pill p-2.5 text-text",
+        "flex min-h-11 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-pill px-2 py-2.5 text-text",
         "transition-colors duration-120 ease-standard motion-reduce:transition-none",
         "hover:bg-hover active:bg-pressed",
       )}

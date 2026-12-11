@@ -140,7 +140,7 @@ export function PostCard({
   };
 
   const avatar = (
-    <span className="grid size-9 shrink-0 place-items-center">
+    <span className="grid size-10 shrink-0 place-items-center">
       <Avatar
         size={32}
         name={name}
@@ -172,12 +172,12 @@ export function PostCard({
             : ""}
         </p>
       ) : null}
-      <header className="flex items-center gap-3 py-2 ps-page pe-2">
+      <header className="flex items-center gap-2.5 py-1.5 ps-4 pe-1">
         {authorHref ? (
           <Link
             href={authorHref}
             data-testid="post-author-link"
-            className="flex min-w-0 flex-1 items-center gap-3"
+            className="flex min-w-0 flex-1 items-center gap-2.5"
           >
             {avatar}
             <span className="flex min-w-0 flex-col">
@@ -188,7 +188,7 @@ export function PostCard({
             </span>
           </Link>
         ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             {avatar}
             <span className="flex min-w-0 flex-col">
               <span className="truncate font-display text-body font-semibold text-text">
@@ -313,10 +313,17 @@ export function PostCard({
         onToggleRepost={onToggleRepost}
         onComment={onComment}
         onShare={onShare}
-        className="px-2.5"
+        className="px-1"
       />
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-card pb-3 pt-2">
+      <p
+        data-testid="liked-line"
+        className="px-4 pt-0.5 font-display text-body font-semibold text-text"
+      >
+        {t("{likeCount} likes", { likeCount: post.like_count })}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 pt-2">
         <span className="tnum font-display text-body-lg font-semibold text-text">
           {post.base_price_cents !== null
             ? formatMoney(post.base_price_cents, post.currency)
@@ -361,7 +368,7 @@ export function PostCard({
         ) : null}
       </div>
 
-      <div className="px-card">
+      <div className="px-4">
         <p
           className={clsx(
             "text-body text-text",
@@ -384,19 +391,19 @@ export function PostCard({
           ) : null}
         </p>
       </div>
-      <ModelChips models={post.model_tags} className="px-card pt-2" />
+      <ModelChips models={post.model_tags} className="px-4 pt-2" />
       {post.comment_count > 0 ? (
-        <div className="flex min-h-11 items-center px-card">
+        <div className="flex min-h-11 items-center px-4">
           <Pressable
             type="button"
             onClick={onComment}
-            className="cursor-pointer text-micro text-text-2"
+            className="cursor-pointer text-body text-text-2"
           >
             {t("View all")} {post.comment_count} {t("comments")}
           </Pressable>
         </div>
       ) : null}
-      <div className="px-card pb-6">
+      <div className="px-4 pb-7">
         {/* relative timestamps are computed at render time and may differ
             between server and client by design */}
         <time
