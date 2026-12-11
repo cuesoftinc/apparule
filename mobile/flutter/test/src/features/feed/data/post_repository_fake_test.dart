@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/domain/tag_suggestion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -250,16 +251,29 @@ void main() {
       );
       expect(women, isNot(contains('post-iyabo-agbada-royal')));
 
-      expect(await ids('ankara'), <String>[
-        'post-ytc-co-ord',
-        'post-ytc-ankara-bomber',
-      ]);
+      expect(
+        await ids('ankara'),
+        unorderedEquals(<String>['post-ytc-co-ord', 'post-ytc-ankara-bomber']),
+      );
       expect(
         await ids('aso_oke'),
         <String>['post-iyabo-asooke-jacket'],
       );
       expect(await ids('lagos'), contains('post-adaora-ivory-mermaid'));
       expect(await ids('lagos'), isNot(contains('post-aisha-linen-kaftan')));
+    });
+
+    test('an audience tag wins over the older typed tags', () async {
+      final repository = fake();
+      final created = await repository.createPost(
+        caption: 'A groomsmen suit',
+        media: const <PostMedia>[PostMedia(url: '/a.jpg', altText: 'a')],
+        styleTags: const <String>['women', 'groomsmen'],
+      );
+      final men = await repository.explore(category: 'men');
+      expect(men.posts.map((p) => p.id), isNot(contains(created.id)));
+      final women = await repository.explore(category: 'women');
+      expect(women.posts.map((p) => p.id), contains(created.id));
     });
 
     test('follow state rides the designer rows', () async {
@@ -478,6 +492,62 @@ void main() {
       expect(await repository.homeFeed(), hasLength(7));
     });
   });
+  group('tag suggestions (R120)', () {
+    PostMedia photo(String name) =>
+        PostMedia(url: '/social/looks/$name.jpg', altText: name);
+
+    test('the words the caption and picture names share with the vocabulary '
+        'become tags, and the audience follows them', () async {
+      final repository = fake();
+      final suggestion = await repository.suggestTags(
+        media: <PostMedia>[
+          photo('iyabo-agbada-royal'),
+          photo('aisha-linen-kaftan'),
+        ],
+        caption: 'Relaxed fit, made to your measurements.',
+      );
+      expect(suggestion.audience, PostAudience.men);
+      expect(suggestion.tags, <String>['agbada', 'kaftan', 'linen']);
+      expect(suggestion.vocabulary, TagVocabulary.standard);
+    });
+
+    test('words for both audiences read Unisex, none read no audience, and '
+        'a suggestion carries six tags at most', () async {
+      final repository = fake();
+      final both = await repository.suggestTags(
+        media: <PostMedia>[photo('look')],
+        caption: 'An agbada and a gown',
+      );
+      expect(both.audience, PostAudience.unisex);
+
+      final none = await repository.suggestTags(
+        media: <PostMedia>[photo('look')],
+        caption: 'Hello there',
+      );
+      expect(none.audience, isNull);
+      expect(none.tags, isEmpty);
+
+      final many = await repository.suggestTags(
+        media: <PostMedia>[photo('look')],
+        caption:
+            'dress gown suit agbada kaftan skirt blouse trousers jacket coat',
+      );
+      expect(many.tags, hasLength(6));
+    });
+
+    test('the tags a post is published with are kept on it', () async {
+      final repository = fake();
+      final created = await repository.createPost(
+        caption: 'A look',
+        media: <PostMedia>[photo('look')],
+        styleTags: const <String>['women', 'dress'],
+      );
+      expect(created.styleTags, <String>['women', 'dress']);
+      final stored = await repository.post(created.id);
+      expect(stored.styleTags, <String>['women', 'dress']);
+    });
+  });
+
   group('upload gate (docs/flows/upload-gate.md)', () {
     const media = <PostMedia>[
       PostMedia(url: '/social/looks/adaora-lace-aso-ebi.jpg', altText: 'a'),

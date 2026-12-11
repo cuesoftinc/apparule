@@ -6,6 +6,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/feed/data/post_repository_api.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/domain/tag_suggestion.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -587,6 +588,233 @@ void main() {
         ),
       );
       expect(adapter.requests, hasLength(2));
+    });
+
+    ResponseBody ready() => _json(200, {
+      'id': 'batch-1',
+      'status': 'ready',
+      'items': [
+        {'id': 'm-front', 'url': 'https://cdn/x', 'width': 1},
+        {'id': 'm-back', 'url': 'https://cdn/y', 'width': 1},
+      ],
+    });
+
+    ResponseBody suggestionServer(RequestOptions options) {
+      switch (options.path) {
+        case '/api/v1/media/tickets':
+          return ticket();
+        case uploadUrl:
+          return _json(202, {'batch_id': 'batch-1', 'status': 'stored'});
+        case '/api/v1/media/batches/batch-1':
+          return ready();
+        case '/api/v1/posts/tag-suggestions':
+          return _json(200, {
+            'audience': 'men',
+            'tags': ['agbada', 'wedding'],
+            'vocabulary': {
+              'audience': ['women', 'men', 'unisex'],
+              'garment': ['agbada', 'suit'],
+              'occasion': ['wedding'],
+              'fabric': ['lace'],
+            },
+          });
+        case '/api/v1/posts':
+          return _json(201, {..._post(), 'id': 'post-new'});
+      }
+      return _json(404, {'error': 'not_found'});
+    }
+
+    test('suggestTags uploads the photos, asks for suggestions with their '
+        'media ids and the caption, and publish reuses the upload', () async {
+      arrange((options, _) => suggestionServer(options));
+
+      final suggestion = await repository.suggestTags(
+        media: media,
+        caption: '  Fresh agbada drop ',
+      );
+
+      expect(suggestion.audience, PostAudience.men);
+      expect(suggestion.tags, <String>['agbada', 'wedding']);
+      expect(suggestion.vocabulary.garment, <String>['agbada', 'suit']);
+      expect(suggestion.vocabulary.fabric, <String>['lace']);
+      final asked = adapter.requests.last;
+      expect(asked.options.method, 'POST');
+      expect(asked.options.path, '/api/v1/posts/tag-suggestions');
+      expect(jsonDecode(asked.body), {
+        'media': [
+          {'media_id': 'm-front'},
+          {'media_id': 'm-back'},
+        ],
+        'caption': 'Fresh agbada drop',
+      });
+
+      final sent = adapter.requests.length;
+      await repository.createPost(
+        caption: 'Fresh agbada drop',
+        media: media,
+        styleTags: const <String>['men', 'agbada'],
+      );
+
+      // No second ticket, upload or poll: the publish used the same ids.
+      expect(
+        adapter.requests.skip(sent).map((r) => r.options.path),
+        <String>['/api/v1/posts'],
+      );
+      final body =
+          jsonDecode(adapter.requests.last.body) as Map<String, dynamic>;
+      expect(body['style_tags'], <String>['men', 'agbada']);
+      expect(body['media'], [
+        {'media_id': 'm-front', 'alt_text': 'Outfit by Maison Adaora'},
+        {'media_id': 'm-back', 'alt_text': 'Outfit by Maison Adaora'},
+      ]);
+    });
+
+    test('a suggestion reads the first four photos only (the server takes '
+        '1 to 4)', () async {
+      final dir = Directory.systemTemp.createTempSync('composer5');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final five = <PostMedia>[
+        for (var i = 0; i < 5; i++)
+          PostMedia(
+            url: (File('${dir.path}/p$i.jpg')..writeAsStringSync('$i')).path,
+            altText: 'Outfit',
+          ),
+      ];
+      arrange((options, _) {
+        if (options.path == '/api/v1/media/batches/batch-1') {
+          return _json(200, {
+            'id': 'batch-1',
+            'status': 'ready',
+            'items': [
+              for (var i = 0; i < 5; i++)
+                {'id': 'm$i', 'url': 'https://cdn/$i', 'width': 1},
+            ],
+          });
+        }
+        return suggestionServer(options);
+      });
+
+      await repository.suggestTags(media: five, caption: 'x');
+
+      final sent = jsonDecode(adapter.requests.last.body) as Map;
+      expect(
+        (sent['media'] as List).map((m) => (m as Map)['media_id']),
+        <Object?>[
+          'm0',
+          'm1',
+          'm2',
+          'm3',
+        ],
+      );
+    });
+
+    test('a suggestion with no model answer falls back to the standard '
+        'vocabulary and sends no empty caption', () async {
+      arrange((options, _) {
+        if (options.path == '/api/v1/posts/tag-suggestions') {
+          return _json(200, {'audience': null, 'tags': <Object?>[]});
+        }
+        return suggestionServer(options);
+      });
+
+      final suggestion = await repository.suggestTags(
+        media: media,
+        caption: '   ',
+      );
+
+      expect(suggestion.audience, isNull);
+      expect(suggestion.tags, isEmpty);
+      expect(suggestion.vocabulary, TagVocabulary.standard);
+      expect(
+        jsonDecode(adapter.requests.last.body),
+        containsPair('media', hasLength(2)),
+      );
+      expect(
+        (jsonDecode(adapter.requests.last.body) as Map).containsKey('caption'),
+        isFalse,
+      );
+    });
+
+    test('a failed suggestion throws, and the publish still uploads once '
+        'and sends no style_tags without any', () async {
+      arrange((options, _) {
+        if (options.path == '/api/v1/posts/tag-suggestions') {
+          return _json(429, {
+            'error': {'code': 'rate_limited', 'message': 'Slow down'},
+          });
+        }
+        return suggestionServer(options);
+      });
+
+      await expectLater(
+        repository.suggestTags(media: media, caption: 'x'),
+        throwsA(isA<RateLimitedError>()),
+      );
+      await repository.createPost(caption: 'x', media: media);
+
+      final tickets = adapter.requests.where(
+        (r) => r.options.path == '/api/v1/media/tickets',
+      );
+      expect(tickets, hasLength(1));
+      final body =
+          jsonDecode(adapter.requests.last.body) as Map<String, dynamic>;
+      expect(body.containsKey('style_tags'), isFalse);
+    });
+
+    test('a photo refused during the suggestion is uploaded again at '
+        'publish, so its refusal still reaches the screen', () async {
+      var uploads = 0;
+      arrange((options, _) {
+        if (options.path == uploadUrl) {
+          uploads++;
+          return _json(422, {
+            'error': {
+              'code': 'refused_unsure',
+              'message': 'Not sure',
+              'details': {'index': 0, 'appeal_token': 'tok-1'},
+            },
+          });
+        }
+        return suggestionServer(options);
+      });
+
+      await expectLater(
+        repository.suggestTags(media: media, caption: 'x'),
+        throwsA(isA<MediaRefusedException>()),
+      );
+      await expectLater(
+        repository.createPost(caption: 'x', media: media),
+        throwsA(isA<MediaRefusedException>()),
+      );
+      expect(uploads, 2);
+    });
+
+    test('a failed publish drops the held upload, so a retry uploads '
+        'again', () async {
+      var posts = 0;
+      arrange((options, _) {
+        if (options.path == '/api/v1/posts') {
+          posts++;
+          if (posts == 1) {
+            return _json(503, {
+              'error': {'code': 'service_unavailable', 'message': 'Down'},
+            });
+          }
+        }
+        return suggestionServer(options);
+      });
+
+      await repository.suggestTags(media: media, caption: 'x');
+      await expectLater(
+        repository.createPost(caption: 'x', media: media),
+        throwsA(isA<ApiFailure>()),
+      );
+      await repository.createPost(caption: 'x', media: media);
+
+      final tickets = adapter.requests.where(
+        (r) => r.options.path == '/api/v1/media/tickets',
+      );
+      expect(tickets, hasLength(2));
     });
   });
 

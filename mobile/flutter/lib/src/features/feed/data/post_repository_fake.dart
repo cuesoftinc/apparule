@@ -16,6 +16,7 @@ import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
+import 'package:apparule/src/features/feed/domain/tag_suggestion.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:flutter/services.dart';
 
@@ -762,11 +763,59 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
 
   // -- C15 composer (web store `createPost` parity) --------------------------
 
+  /// The words in the caption and the picture names that the vocabulary
+  /// holds, and the audience they point at: the TEST_MODE stand-in for the
+  /// model, deterministic so a walk is repeatable. Words for both audiences
+  /// make Unisex, none at all make no audience.
+  @override
+  Future<TagSuggestion> suggestTags({
+    required List<PostMedia> media,
+    required String caption,
+  }) async {
+    const vocabulary = TagVocabulary.standard;
+    final text = <String>[
+      caption,
+      for (final item in media) item.url.split('/').last.split('.').first,
+    ].join(' ').toLowerCase().split(RegExp('[^a-z]+')).join(' ');
+    bool has(String word) {
+      final parts = word.split('-');
+      return RegExp(
+        '\\b(${parts.join(' ')}|${parts.join()})(s|es)?\\b',
+      ).hasMatch(text);
+    }
+
+    final tags = <String>[
+      for (final word in vocabulary.all)
+        if (has(word)) word,
+    ].take(6).toList();
+    final men = <String>['agbada', 'suit', 'groom', 'men', 'menswear'].any(has);
+    final women = <String>[
+      'dress',
+      'gown',
+      'skirt',
+      'blouse',
+      'bridal',
+      'bride',
+      'women',
+    ].any(has);
+    return TagSuggestion(
+      audience: men && women
+          ? PostAudience.unisex
+          : men
+          ? PostAudience.men
+          : women
+          ? PostAudience.women
+          : null,
+      tags: tags,
+    );
+  }
+
   @override
   Future<Post> createPost({
     required String caption,
     required List<PostMedia> media,
     String? snapshotSessionId,
+    List<String> styleTags = const <String>[],
   }) async {
     await _ensureLoaded();
     maybeFailNext();
@@ -803,7 +852,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
         avatarUrl: account?.avatarUrl,
       ),
       caption: caption,
-      styleTags: const <String>[],
+      styleTags: styleTags,
       media: media,
       likeCount: 0,
       commentCount: 0,

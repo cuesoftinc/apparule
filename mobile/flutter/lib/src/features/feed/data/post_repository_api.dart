@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart' show listOf;
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -6,6 +8,7 @@ import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
+import 'package:apparule/src/features/feed/domain/tag_suggestion.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/models/data/model_json.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
@@ -290,40 +293,117 @@ class PostRepositoryApi implements PostRepository {
 
   // -- Composer ---------------------------------------------------------------
 
+  /// The photos of one composer draft already on their way up or uploaded,
+  /// by the picked urls: the tag suggestion and the publish share one upload.
+  final Map<String, Future<List<String>>> _uploads =
+      <String, Future<List<String>>>{};
+
+  static String _draftKey(List<PostMedia> media) =>
+      media.map((item) => item.url).join('\n');
+
+  void _forget(String key) => unawaited(_uploads.remove(key));
+
   /// Uploads every photo in one composer batch (the gate judges them on the
-  /// way in), then `POST /posts` with the ready media ids in order. A refused
-  /// photo throws `MediaRefusedException` before anything is published.
+  /// way in) and answers the ready media ids in order, once per draft. A
+  /// refused photo throws `MediaRefusedException` and keeps nothing.
+  Future<List<String>> _uploaded(List<PostMedia> media) {
+    final key = _draftKey(media);
+    return _uploads.putIfAbsent(key, () {
+      final upload = _uploader.uploadAll(<UploadSource>[
+        for (final item in media) UploadSource(item.url),
+      ]);
+      unawaited(upload.then<void>((_) {}, onError: (_) => _forget(key)));
+      return upload;
+    });
+  }
+
+  /// `POST /posts/tag-suggestions` over the first four pictures.
+  @override
+  Future<TagSuggestion> suggestTags({
+    required List<PostMedia> media,
+    required String caption,
+  }) async {
+    final ids = await _uploaded(media);
+    final text = caption.trim();
+    final response = await mapApiErrors(
+      () => _dio.post<Map<String, dynamic>>(
+        '/api/v1/posts/tag-suggestions',
+        data: <String, Object?>{
+          'media': <Map<String, Object?>>[
+            for (final id in ids.take(4)) <String, Object?>{'media_id': id},
+          ],
+          if (text.isNotEmpty) 'caption': text,
+        },
+      ),
+    );
+    return _suggestion(response.data ?? const <String, dynamic>{});
+  }
+
+  static TagSuggestion _suggestion(Map<String, dynamic> json) {
+    List<String> words(Object? value) => <String>[
+      for (final word in value as List<dynamic>? ?? const <dynamic>[])
+        if (word is String) word,
+    ];
+    final vocabulary = json['vocabulary'];
+    final lists = vocabulary is Map<String, dynamic> ? vocabulary : null;
+    final garment = words(lists?['garment']);
+    final occasion = words(lists?['occasion']);
+    final fabric = words(lists?['fabric']);
+    return TagSuggestion(
+      audience: PostAudience.fromWord(json['audience']),
+      tags: words(json['tags']),
+      vocabulary: garment.isEmpty && occasion.isEmpty && fabric.isEmpty
+          ? TagVocabulary.standard
+          : TagVocabulary(
+              garment: garment,
+              occasion: occasion,
+              fabric: fabric,
+            ),
+    );
+  }
+
+  /// Uploads every photo in one composer batch (or reuses the suggestion's),
+  /// then `POST /posts` with the ready media ids in order. A refused photo
+  /// throws `MediaRefusedException` before anything is published.
   /// [snapshotSessionId] goes out as `snapshot_session_id`; the composer
   /// passes one only while the capabilities report says `posts_snapshot`
-  /// (D95), which no server says today.
+  /// (D95), which no server says today. [styleTags] go out as `style_tags`.
   @override
   Future<Post> createPost({
     required String caption,
     required List<PostMedia> media,
     String? snapshotSessionId,
+    List<String> styleTags = const <String>[],
   }) async {
     if (media.isEmpty || media.length > 10) {
       throw ArgumentError.value(media.length, 'media', 'Posts carry 1-10');
     }
-    final ids = await _uploader.uploadAll(<UploadSource>[
-      for (final item in media) UploadSource(item.url),
-    ]);
-    final response = await mapApiErrors(
-      () => _dio.post<Map<String, dynamic>>(
-        '/api/v1/posts',
-        data: <String, Object?>{
-          'caption': caption,
-          'snapshot_session_id': ?snapshotSessionId,
-          'media': <Map<String, Object?>>[
-            for (final (index, item) in media.indexed)
-              <String, Object?>{
-                'media_id': ids[index],
-                'alt_text': item.altText,
-              },
-          ],
-        },
-      ),
-    );
+    final ids = await _uploaded(media);
+    final Response<Map<String, dynamic>> response;
+    try {
+      response = await mapApiErrors(
+        () => _dio.post<Map<String, dynamic>>(
+          '/api/v1/posts',
+          data: <String, Object?>{
+            'caption': caption,
+            'snapshot_session_id': ?snapshotSessionId,
+            if (styleTags.isNotEmpty) 'style_tags': styleTags,
+            'media': <Map<String, Object?>>[
+              for (final (index, item) in media.indexed)
+                <String, Object?>{
+                  'media_id': ids[index],
+                  'alt_text': item.altText,
+                },
+            ],
+          },
+        ),
+      );
+    } on Object {
+      // The ids may have expired by the retry: a new attempt uploads again.
+      _forget(_draftKey(media));
+      rethrow;
+    }
+    _forget(_draftKey(media));
     return _post(response.data!);
   }
 
