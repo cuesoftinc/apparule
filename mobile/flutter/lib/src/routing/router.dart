@@ -146,6 +146,11 @@ GoRouter router(Ref ref) {
       final age = ref.read(ageGateProvider);
       final ageDone = age.isLoading || (age.value ?? true);
       if (!ageDone) {
+        // The link waits for the age step, then opens in place of the feed.
+        if (sentLink != null) {
+          pendingLink = sentLink;
+          sentLink = null;
+        }
         return state.matchedLocation == ageLocation ? null : ageLocation;
       }
       if (signingIn || state.matchedLocation == holdLocation) {
