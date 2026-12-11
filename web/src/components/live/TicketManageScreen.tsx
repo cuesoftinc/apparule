@@ -211,7 +211,7 @@ function SalesSkeleton() {
       {[0, 1].map((i) => (
         <div
           key={i}
-          className="flex h-[84px] flex-col justify-center gap-2 rounded-card border border-border px-4"
+          className="flex h-[84px] flex-col justify-center gap-2 rounded-card border border-border px-page"
         >
           <SkeletonBlock className="h-2.5 w-16 rounded-pill" />
           <SkeletonBlock className="h-5 w-24 rounded-pill" />
@@ -317,14 +317,14 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
             </PillButton>
           }
         />
-        <div className="px-4 pb-10 pt-3 md:px-0 md:pt-6">
+        <div className="px-page pb-10 pt-3 md:px-0 md:pt-6">
           <h2 className="mb-3 text-body font-semibold text-text">
             {t("Sales")}
           </h2>
           {sales.state.status === "loading" ? <SalesSkeleton /> : null}
           {s ? (
             <div data-testid="sales-summary" className="grid grid-cols-2 gap-3">
-              <div className="flex h-[84px] flex-col justify-center rounded-card border border-border px-4">
+              <div className="flex h-[84px] flex-col justify-center rounded-card border border-border px-page">
                 <span className="text-caption text-text-2">
                   {t("Tickets Sold")}
                 </span>
@@ -332,7 +332,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
                   {s.sold}
                 </span>
               </div>
-              <div className="flex h-[84px] flex-col justify-center rounded-card border border-border px-4">
+              <div className="flex h-[84px] flex-col justify-center rounded-card border border-border px-page">
                 <span className="text-caption text-text-2">{t("Gross")}</span>
                 <span className="tnum font-display text-title-lg font-semibold text-text">
                   {formatMoney(s.gross_minor, s.currency)}

@@ -5,9 +5,9 @@
  * theme contract ratified 2026-07-20, shared across products):
  *
  * - `preference` is what the user chose; persisted at `apparule.theme`
- *   ("light"/"dark"/"system" all stored explicitly; KEY ABSENT = light,
- *   apparule's design default — the cross-product storage convention;
- *   "system" is never modeled as key-absent).
+ *   ("light"/"dark"/"system" all stored explicitly). KEY ABSENT = system
+ *   (R127: the OS decides until the user chooses; the user's own setting
+ *   always wins); "system" is still stored explicitly when chosen.
  * - `data-theme` on <html> always carries the RESOLVED theme ("light" or
  *   "dark"): explicit preferences resolve to themselves; system resolves
  *   via `prefers-color-scheme` and tracks it LIVE (matchMedia listener —
@@ -83,9 +83,8 @@ function readStoredPreference(): ThemePreference {
   } catch {
     // storage unavailable (private mode etc.) — fall through to the default
   }
-  // Key absent = the product's design default (light-first, design.md §2);
-  // "system" is an explicit choice, stored like any other preference.
-  return "light";
+  // Key absent = follow the OS until the user chooses (R127).
+  return "system";
 }
 
 function systemPrefersDark(): boolean {
@@ -107,7 +106,7 @@ function readResolvedTheme(): ResolvedTheme {
 }
 
 function getServerPreference(): ThemePreference {
-  return "light";
+  return "system";
 }
 
 function getServerResolved(): ResolvedTheme {
@@ -183,8 +182,7 @@ export function useTheme(): ThemeContextValue {
  * string — no runtime code construction (CodeQL js/bad-code-sanitization);
  * the literal storage key must match THEME_STORAGE_KEY (unit-tested).
  * Applies the RESOLVED theme: stored light/dark verbatim, stored "system"
- * via the OS preference, key absent = light (the design default) — no FOUC
- * in any mode.
+ * or key absent via the OS preference — no FOUC in any mode.
  */
 export const themeInitScript =
-  '(function(){try{var t=localStorage.getItem("apparule.theme");if(t==="system"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}else if(t!=="light"&&t!=="dark"){t="light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}})();';
+  '(function(){try{var t=localStorage.getItem("apparule.theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}})();';

@@ -48,7 +48,7 @@ export function LiveColumn({
       data-testid={testId}
       data-state={state}
       className={clsx(
-        "mx-auto flex min-h-screen w-full max-w-[648px] flex-col px-4 pb-10",
+        "mx-auto flex min-h-screen w-full max-w-[648px] flex-col px-page pb-10",
         className,
       )}
     >

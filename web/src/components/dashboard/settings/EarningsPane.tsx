@@ -122,7 +122,7 @@ function EarningsSkeleton() {
   const t = useT();
   return (
     <div role="status" aria-busy="true" aria-label={t("Loading")}>
-      <div className="flex flex-col gap-4 px-4 pt-5 md:hidden">
+      <div className="flex flex-col gap-4 px-page pt-5 md:hidden">
         <div className="flex gap-3">
           <Bone className="h-[72px] flex-1 rounded-xl" />
           <Bone className="h-[72px] flex-1 rounded-xl" />
@@ -135,7 +135,7 @@ function EarningsSkeleton() {
       </div>
       <div
         data-testid="earnings-skeleton-wide"
-        className="hidden flex-col gap-4 px-4 pb-8 pt-6 md:flex"
+        className="hidden flex-col gap-4 px-page pb-8 pt-6 md:flex"
       >
         <div className="grid grid-cols-2 gap-4">
           {[0, 1].map((i) => (
@@ -252,7 +252,7 @@ export function EarningsPane() {
           onRetry={() => void reload()}
         />
       ) : (
-        <div className="flex flex-col gap-4 px-4 pb-8 pt-5 md:pt-6">
+        <div className="flex flex-col gap-4 px-page pb-8 pt-5 md:pt-6">
           {lapsed ? (
             <div
               role="alert"

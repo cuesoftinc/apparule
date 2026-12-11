@@ -89,7 +89,7 @@ export function LocationPane() {
       ) : (
         <form
           className={clsx(
-            "flex flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            "flex flex-col gap-3 px-page pb-8 pt-2 md:pt-6",
             PANE_FORM,
           )}
           onSubmit={(e) => {

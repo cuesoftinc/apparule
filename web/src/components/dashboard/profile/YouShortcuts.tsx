@@ -27,7 +27,7 @@ export function YouShortcuts({
     <nav
       aria-label={t("Your shortcuts")}
       className={clsx(
-        "flex gap-2 overflow-x-auto px-4 pb-3 md:px-0",
+        "flex gap-2 overflow-x-auto px-page pb-3 md:px-0",
         className,
       )}
     >
@@ -57,7 +57,7 @@ export function YouShortcutsSkeleton({ className }: { className?: string }) {
     <div
       aria-hidden
       data-testid="you-shortcuts-skeleton"
-      className={clsx("flex gap-2 px-4 pb-3 md:px-0", className)}
+      className={clsx("flex gap-2 px-page pb-3 md:px-0", className)}
     >
       <SkeletonBlock className="h-8 w-[76px] rounded-pill" />
       <SkeletonBlock className="h-8 w-[76px] rounded-pill" />

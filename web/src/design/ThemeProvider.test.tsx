@@ -1,6 +1,6 @@
 // Theme provider — tri-state contract (ratified 2026-07-20): preference
-// light | dark | system persisted at apparule.theme (key absent = light,
-// the design default; "system" stored explicitly); data-theme always
+// light | dark | system persisted at apparule.theme (key absent = system,
+// R127; "system" stored explicitly when chosen); data-theme always
 // carries the RESOLVED theme; system tracks prefers-color-scheme live via
 // a matchMedia listener.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -66,7 +66,30 @@ describe("ThemeProvider", () => {
     expect(themeInitScript).toContain("setAttribute");
   });
 
-  it("defaults to light (the design default) when no key is stored", () => {
+  it("follows the OS when no key is stored", () => {
+    render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("pref")).toHaveTextContent("system");
+    expect(screen.getByTestId("resolved")).toHaveTextContent("light");
+  });
+
+  it("resolves dark with no key when the OS prefers dark", () => {
+    systemMatches = true;
+    render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("pref")).toHaveTextContent("system");
+    expect(screen.getByTestId("resolved")).toHaveTextContent("dark");
+  });
+
+  it("a stored light wins over a dark OS", () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, "light");
+    systemMatches = true;
     render(
       <ThemeProvider>
         <Probe />
@@ -132,7 +155,7 @@ describe("ThemeProvider", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "dark" }));
     await userEvent.click(screen.getByRole("button", { name: "system" }));
-    // "system" is stored like any preference (key absent = design default).
+    // "system" is stored like any preference.
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
     // data-theme stays populated with the RESOLVED theme (light OS here).
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");

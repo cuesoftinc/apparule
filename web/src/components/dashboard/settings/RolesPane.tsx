@@ -49,7 +49,7 @@ export function RolesPane() {
       ) : (
         <div className="flex flex-col">
           {roles.failure ? (
-            <div className="px-4 pb-2" data-testid="roles-failure">
+            <div className="px-page pb-2" data-testid="roles-failure">
               <Banner tone="warn">{roles.failure}</Banner>
             </div>
           ) : null}
@@ -95,7 +95,7 @@ export function RolesPane() {
             testId="role-row-buyer"
           />
           {roles.isModel ? (
-            <p className="px-4 pt-3 text-caption text-text-2">
+            <p className="px-page pt-3 text-caption text-text-2">
               <Link
                 href="/dashboard/models/edit"
                 className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"

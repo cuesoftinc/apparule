@@ -330,7 +330,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
       title={editId ? t("Edit Event") : t("New Event")}
       drillIn={EVENTS_LIST}
     >
-      <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
+      <PageBody className="px-page pb-10 md:px-0 md:pb-0">
         {busy || loadingEdit ? (
           <PaneFormSkeleton />
         ) : (

@@ -129,7 +129,7 @@ export function PostCard({
   };
 
   const avatar = (
-    <span className="grid size-11 shrink-0 place-items-center">
+    <span className="grid size-9 shrink-0 place-items-center">
       <Avatar
         size={32}
         name={name}
@@ -147,7 +147,7 @@ export function PostCard({
       {post.reposted_by ? (
         <p
           data-testid="reposted-by"
-          className="flex items-center gap-1.5 px-4 pb-1 pt-2 text-micro text-text-2"
+          className="flex items-center gap-1.5 px-page pb-1 pt-3 text-micro text-text-2"
         >
           <Repeat2 size={14} aria-hidden />
           {t("Reposted by")} {post.reposted_by.account.display_name}
@@ -161,26 +161,26 @@ export function PostCard({
             : ""}
         </p>
       ) : null}
-      <header className="flex items-center gap-2 py-0.5 ps-3 pe-1">
+      <header className="flex items-center gap-3 py-2 ps-page pe-2">
         {authorHref ? (
           <Link
             href={authorHref}
             data-testid="post-author-link"
-            className="flex min-w-0 flex-1 items-center gap-2"
+            className="flex min-w-0 flex-1 items-center gap-3"
           >
             {avatar}
             <span className="flex min-w-0 flex-col">
-              <span className="truncate font-display text-body font-bold text-text">
+              <span className="truncate font-display text-body font-semibold text-text">
                 {name}
               </span>
               <span className="truncate text-micro text-text-2">{subline}</span>
             </span>
           </Link>
         ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             {avatar}
             <span className="flex min-w-0 flex-col">
-              <span className="truncate font-display text-body font-bold text-text">
+              <span className="truncate font-display text-body font-semibold text-text">
                 {name}
               </span>
               <span className="truncate text-micro text-text-2">{subline}</span>
@@ -302,11 +302,11 @@ export function PostCard({
         onToggleRepost={onToggleRepost}
         onComment={onComment}
         onShare={onShare}
-        className="px-1.5"
+        className="px-2.5"
       />
 
-      <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-1">
-        <span className="tnum font-display text-body-lg font-bold text-text">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-page pb-3 pt-2">
+        <span className="tnum font-display text-body-lg font-semibold text-text">
           {post.base_price_cents !== null
             ? formatMoney(post.base_price_cents, post.currency)
             : t("Quote on request")}
@@ -350,7 +350,7 @@ export function PostCard({
         ) : null}
       </div>
 
-      <div className="px-4">
+      <div className="px-page">
         <p
           className={clsx(
             "text-body text-text",
@@ -373,9 +373,9 @@ export function PostCard({
           ) : null}
         </p>
       </div>
-      <ModelChips models={post.model_tags} className="px-4 pt-1" />
+      <ModelChips models={post.model_tags} className="px-page pt-2" />
       {post.comment_count > 0 ? (
-        <div className="flex min-h-11 items-center px-4">
+        <div className="flex min-h-11 items-center px-page">
           <Pressable
             type="button"
             onClick={onComment}
@@ -385,7 +385,7 @@ export function PostCard({
           </Pressable>
         </div>
       ) : null}
-      <div className="px-4 pb-4">
+      <div className="px-page pb-6">
         {/* relative timestamps are computed at render time and may differ
             between server and client by design */}
         <time

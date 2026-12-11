@@ -34,7 +34,7 @@ export function OrdersListSkeleton() {
       className="flex flex-col md:gap-2"
     >
       {Array.from({ length: 3 }, (_, i) => (
-        <div key={i} className="px-4 py-2 md:p-0">
+        <div key={i} className="px-page py-2 md:p-0">
           <CardBone widths={["w-[128px]", "w-[86px]", "w-[56px]"]} />
         </div>
       ))}
@@ -69,11 +69,11 @@ export function OrderDetailSkeleton() {
       data-testid="order-detail-skeleton"
       className="flex flex-col"
     >
-      <div className="px-4 py-2 md:-mx-4 md:px-0">
+      <div className="px-page py-2 md:-mx-4 md:px-0">
         <CardBone widths={["w-[160px]", "w-[110px]", "w-[70px]"]} />
       </div>
-      <div className="px-4 py-1 md:px-0">
-        <div className="flex items-center gap-3 border-b border-border px-4 py-2.5 md:px-0">
+      <div className="px-page py-1 md:px-0">
+        <div className="flex items-center gap-3 border-b border-border px-page py-2.5 md:px-0">
           <Bone className="size-6 shrink-0 rounded-pill" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <LineBone line="h-5" bone="w-[120px] max-w-full" />
@@ -81,12 +81,12 @@ export function OrderDetailSkeleton() {
           </div>
         </div>
       </div>
-      <div className="px-4 pb-3 pt-4 md:px-0">
+      <div className="px-page pb-3 pt-4 md:px-0">
         <span className="flex h-5 items-center">
           <Bone className="h-3.5 w-20 rounded-pill" />
         </span>
       </div>
-      <div className="flex flex-col px-4 md:px-0">
+      <div className="flex flex-col px-page md:px-0">
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="flex gap-3">
             <div className="flex flex-col items-center gap-1">

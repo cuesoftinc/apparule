@@ -45,7 +45,7 @@ export function SharedLookCard({
         data-testid="shared-look-gone"
         className={clsx(
           box,
-          "grid h-20 place-items-center border border-border px-4 text-center text-micro text-text-2",
+          "grid h-20 place-items-center border border-border px-page text-center text-micro text-text-2",
         )}
       >
         {t("This look is no longer available")}

@@ -42,7 +42,7 @@ const SPLIT = "(min-width: 880px)";
 
 function SectionHead({ children }: { children: string }) {
   return (
-    <h2 className="px-4 pb-1 pt-4 text-body font-semibold text-text first:pt-0">
+    <h2 className="px-page pb-1 pt-4 text-body font-semibold text-text first:pt-0">
       {children}
     </h2>
   );
@@ -250,7 +250,7 @@ export function NotificationsView() {
           {paneless ? null : (
             <div
               data-testid="notifications-pane"
-              className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:-me-4 min-[880px]:block min-[880px]:px-4"
+              className="hidden min-h-0 min-w-0 overflow-y-auto min-[880px]:-me-4 min-[880px]:block min-[880px]:px-page"
             >
               {loading || !openPost ? (
                 <PostCard skeleton />

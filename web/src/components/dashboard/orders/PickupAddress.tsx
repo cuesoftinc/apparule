@@ -37,7 +37,7 @@ export function PickupAddress() {
           role="status"
           aria-busy="true"
           aria-label={tNow("Loading")}
-          className="flex items-center gap-3 px-4 py-3 md:px-0"
+          className="flex items-center gap-3 px-page py-3 md:px-0"
         >
           <Bone className="size-6 shrink-0 rounded-pill" />
           <div className="flex flex-1 flex-col gap-2">

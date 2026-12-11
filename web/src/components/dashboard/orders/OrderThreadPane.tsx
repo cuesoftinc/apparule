@@ -75,7 +75,7 @@ function ThreadSkeleton() {
       role="status"
       aria-busy="true"
       aria-label={t("Loading")}
-      className="flex flex-col gap-4 px-4 pt-4"
+      className="flex flex-col gap-4 px-page pt-4"
     >
       <Bone className="h-3 w-16 self-center rounded-pill" />
       <Bone className="h-12 w-[55%] rounded-2xl" />
@@ -166,7 +166,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
     >
       <header
         data-pane-header=""
-        className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2 md:h-auto md:min-h-10 md:items-center md:gap-3 md:border-b-0 md:px-4 md:pb-0"
+        className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2 md:h-auto md:min-h-10 md:items-center md:gap-3 md:border-b-0 md:px-page md:pb-0"
       >
         <IconButton
           size="md"
@@ -225,7 +225,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
 
       <div
         ref={scroller}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-page py-4"
         data-testid="order-thread"
       >
         {order ? (
@@ -242,7 +242,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           <>
             <ThreadSkeleton />
             {order?.shipping?.tracking_number ? (
-              <div className="rounded-2xl bg-raised py-4 md:px-4">
+              <div className="rounded-2xl bg-raised py-4 md:px-page">
                 <TrackingTimelineSkeleton />
               </div>
             ) : null}
@@ -331,7 +331,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
               );
             })}
             {order?.shipping?.tracking_number ? (
-              <div className="flex flex-col gap-3 rounded-2xl bg-raised py-4 md:px-4">
+              <div className="flex flex-col gap-3 rounded-2xl bg-raised py-4 md:px-page">
                 <Pill>{tNow("Tracking")}</Pill>
                 <TrackingTimeline shipment={order.shipping} />
               </div>

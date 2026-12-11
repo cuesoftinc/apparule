@@ -39,7 +39,7 @@ export function PaneSection({
   return (
     <h3
       className={clsx(
-        "px-4 pb-3 pt-4 text-body font-semibold text-text",
+        "px-page pb-3 pt-4 text-body font-semibold text-text",
         !bled && "md:px-0",
       )}
     >
@@ -77,7 +77,7 @@ export function OrderPane({
     >
       <header
         data-pane-header=""
-        className="relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0"
+        className="relative flex h-[67px] shrink-0 items-end justify-center px-page pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0"
       >
         <Pressable
           type="button"
@@ -91,11 +91,13 @@ export function OrderPane({
           {title}
         </h2>
       </header>
-      <div className="flex min-h-0 flex-col pt-2 md:px-4 min-[880px]:flex-1 min-[880px]:overflow-y-auto">
+      <div className="flex min-h-0 flex-col pt-2 md:px-page min-[880px]:flex-1 min-[880px]:overflow-y-auto">
         {children}
       </div>
       {footer ? (
-        <div className="flex shrink-0 flex-col gap-2 px-4 py-2">{footer}</div>
+        <div className="flex shrink-0 flex-col gap-2 px-page py-2">
+          {footer}
+        </div>
       ) : null}
     </section>
   );

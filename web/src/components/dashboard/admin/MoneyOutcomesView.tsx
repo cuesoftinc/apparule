@@ -123,7 +123,7 @@ function MoneySkeleton() {
       aria-busy="true"
       aria-label={t("Loading")}
       data-testid="money-skeleton"
-      className="flex flex-col px-4 md:px-0"
+      className="flex flex-col px-page md:px-0"
     >
       {[0, 1, 2].map((i) => (
         <div
@@ -263,7 +263,7 @@ export function MoneyOutcomesView() {
           {loading ? (
             <MoneySkeleton />
           ) : (
-            <div className="overflow-x-auto px-4 md:px-0">
+            <div className="overflow-x-auto px-page md:px-0">
               <table
                 aria-label={t("Money outcomes")}
                 className="w-full min-w-[34rem] border-collapse text-start"

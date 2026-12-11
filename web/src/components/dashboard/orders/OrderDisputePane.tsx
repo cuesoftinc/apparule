@@ -96,7 +96,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
       }
     >
       <form
-        className="flex flex-col gap-3 px-4 md:px-0 md:pt-2"
+        className="flex flex-col gap-3 px-page md:px-0 md:pt-2"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();

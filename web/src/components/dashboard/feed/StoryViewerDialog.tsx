@@ -488,7 +488,7 @@ function ViewerBody({
               onClick={() => setViewersOpen(true)}
               className={clsx(
                 "flex cursor-pointer items-center gap-3 text-start text-on-media",
-                "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-16 max-md:bg-immersive max-md:px-4",
+                "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-16 max-md:bg-immersive max-md:px-page",
                 "md:mt-3 md:w-[calc(var(--card-h)*0.5625)]",
               )}
             >
@@ -519,7 +519,7 @@ function ViewerBody({
             <form
               className={clsx(
                 "flex items-center gap-3",
-                "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-16 max-md:bg-immersive max-md:px-4",
+                "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-16 max-md:bg-immersive max-md:px-page",
                 "md:mt-3 md:w-[calc(var(--card-h)*0.5625)]",
               )}
               onSubmit={(e) => {
@@ -536,7 +536,7 @@ function ViewerBody({
                 onChange={(e) => setReplyText(e.target.value)}
                 onFocus={() => setReplyFocused(true)}
                 onBlur={() => setReplyFocused(false)}
-                className="h-11 min-w-0 flex-1 rounded-pill border border-on-media-soft px-4 focus-visible:border-on-media focus-visible:ring-2 focus-visible:ring-accent"
+                className="h-11 min-w-0 flex-1 rounded-pill border border-on-media-soft px-page focus-visible:border-on-media focus-visible:ring-2 focus-visible:ring-accent"
               />
               <IconControl
                 label={hearted ? t("Reaction sent") : t("Send a heart")}
@@ -633,7 +633,7 @@ function StoryMenu({
 }) {
   const t = useT();
   const item =
-    "flex h-11 w-full cursor-pointer items-center px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+    "flex h-11 w-full cursor-pointer items-center px-page text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
   return (
     <div
       role="menu"

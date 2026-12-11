@@ -4,6 +4,8 @@
 // state and the underline field used by every settings form (Figma Web 09).
 import { Bone } from "@/components/ui/Skeleton";
 import { IconButton } from "@/components/ui/IconButton";
+import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { type ReactNode } from "react";
 import clsx from "clsx";
 import {
@@ -30,6 +32,7 @@ export function PaneHeader({
   headingLevel?: 1 | 2;
 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
+  const { barProps } = useHideOnScroll({ below: 744 });
   // Under 744 the phone header (title centred, arrow at the left); from 744
   // the title sits left at the pane's content edge: the page's Title/24 with
   // its arrow while the pane is the page (744 to 879), and the pane's
@@ -37,10 +40,12 @@ export function PaneHeader({
   // arrow's glyph, not its hit area, starts on the edge.
   return (
     <header
+      {...barProps}
       data-pane-header=""
       className={clsx(
-        "relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5",
-        "md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0",
+        PHONE_TOP_BAR,
+        "flex h-top-bar shrink-0 items-center justify-center px-page",
+        "md:h-auto md:min-h-10 md:justify-start md:gap-3 md:pb-0",
       )}
     >
       {onBack ? (
@@ -50,7 +55,7 @@ export function PaneHeader({
           onClick={onBack}
           aria-label={backLabel}
           className={clsx(
-            "absolute start-3 top-[26px] shrink-0",
+            "absolute start-3 top-2 shrink-0",
             "md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5",
             hideBackOnWide && "min-[880px]:hidden",
           )}
@@ -121,7 +126,7 @@ export function ListSkeleton({
       aria-busy={bare ? undefined : "true"}
       aria-label={bare ? undefined : t("Loading")}
       role={bare ? undefined : "status"}
-      className="flex flex-col gap-6 px-4 py-2"
+      className="flex flex-col gap-6 px-page py-2"
     >
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-4">
@@ -170,14 +175,14 @@ export function RowsSkeleton({
           <div key={s} className="flex flex-col">
             <div
               data-skeleton-head=""
-              className="box-content flex h-5 items-center px-4 pb-3 pt-4"
+              className="box-content flex h-5 items-center px-page pb-3 pt-4"
             >
               <Bone className="h-3.5 w-20 rounded-pill" />
             </div>
             {Array.from({ length: rows }, (_, i) => (
               <div
                 key={i}
-                className="flex min-h-14 items-center gap-3 px-4 py-2"
+                className="flex min-h-14 items-center gap-3 px-page py-2"
               >
                 <Bone className="size-6 shrink-0 rounded-md" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -232,7 +237,7 @@ export function PaneFormSkeleton({
     typeof fields === "number" ? Array(fields).fill("line") : fields;
   return (
     <div aria-busy="true" aria-label={t("Loading")} role="status">
-      <div className="flex max-w-[361px] flex-col gap-4 px-4 py-2 md:hidden">
+      <div className="flex max-w-[361px] flex-col gap-4 px-page py-2 md:hidden">
         {shapes.map((_, i) => (
           <div key={i} className="flex flex-col gap-2">
             <Bone className="h-3 w-20 rounded-pill" />
@@ -243,7 +248,7 @@ export function PaneFormSkeleton({
       <div
         data-testid="form-skeleton-wide"
         className={clsx(
-          "hidden flex-col gap-3 px-4 pb-8 pt-6 md:flex",
+          "hidden flex-col gap-3 px-page pb-8 pt-6 md:flex",
           PANE_FORM,
         )}
       >

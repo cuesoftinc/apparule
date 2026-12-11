@@ -38,14 +38,14 @@ export function TrackingTimeline({
       data-testid="tracking-timeline"
       className={className}
     >
-      <p className="flex items-center gap-2 px-4 pb-2 text-caption text-text-2 md:px-0">
+      <p className="flex items-center gap-2 px-page pb-2 text-caption text-text-2 md:px-0">
         <Truck aria-hidden="true" className="size-4" />
         <span>
           {shipment.carrier ? `${shipment.carrier} · ` : ""}
           <span className="tnum text-text">{shipment.tracking_number}</span>
         </span>
       </p>
-      <ol className="px-4 md:px-0" aria-label={tNow("Tracking events")}>
+      <ol className="px-page md:px-0" aria-label={tNow("Tracking events")}>
         {events.map((event, i) => (
           <li key={event.key}>
             <OrderTimelineRow
@@ -77,7 +77,7 @@ export function TrackingTimelineSkeleton() {
       aria-busy="true"
       aria-label={tNow("Loading")}
       data-testid="tracking-skeleton"
-      className="flex flex-col gap-3 px-4 md:px-0"
+      className="flex flex-col gap-3 px-page md:px-0"
     >
       <Bone className="h-4 w-48 rounded-pill" />
       {Array.from({ length: 4 }, (_, i) => (

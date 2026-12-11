@@ -32,7 +32,7 @@ export interface TryOnNoticeProps extends Omit<
 }
 
 const ACTION_CLASS =
-  "inline-flex h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-card bg-accent px-4 text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
+  "inline-flex h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-card bg-accent px-page text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
 
 export function TryOnNoticeCard({
   title,

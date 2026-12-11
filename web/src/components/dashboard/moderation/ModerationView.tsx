@@ -45,7 +45,7 @@ function ReportPaneHeader() {
   return (
     <div
       data-pane-header=""
-      className="relative flex h-[67px] shrink-0 items-end justify-center pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:px-4 md:pb-0"
+      className="relative flex h-[67px] shrink-0 items-end justify-center pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:px-page md:pb-0"
     >
       <Link
         href={MODERATION_HOME}

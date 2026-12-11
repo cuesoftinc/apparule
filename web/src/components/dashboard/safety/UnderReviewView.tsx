@@ -118,7 +118,7 @@ function Skeleton({ children }: { children: ReactNode }) {
           data-testid="review-skeleton-wide"
           className="hidden min-w-0 flex-col md:flex"
         >
-          <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+          <div className="flex items-center gap-3 border-b border-border px-page py-3">
             <Bone className="size-6 shrink-0 rounded-pill" />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <LineBone line="h-5" bone="w-48 max-w-full" />

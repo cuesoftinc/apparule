@@ -336,7 +336,7 @@ export function ChatPane({ id }: { id: string }) {
               />
             ) : null}
             {waiting ? (
-              <div className="flex justify-center px-4 py-2">
+              <div className="flex justify-center px-page py-2">
                 <span
                   data-testid="waiting-pill"
                   className="rounded-pill bg-raised px-3 py-1 text-micro text-text-2"
@@ -362,7 +362,7 @@ export function ChatPane({ id }: { id: string }) {
             }
           />
         ) : restrictedUntil ? (
-          <div className="flex flex-col gap-3 px-4 pb-3">
+          <div className="flex flex-col gap-3 px-page pb-3">
             <MessagingRestrictedBanner
               until={restrictedUntil}
               onAskForReview={() => void askForReview()}

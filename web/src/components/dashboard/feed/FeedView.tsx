@@ -139,7 +139,7 @@ export function FeedView({
   const caughtUp = (
     <>
       <CaughtUpDivider />
-      <h2 className="px-4 pb-3 pt-2 font-display text-body font-semibold text-text">
+      <h2 className="px-page pb-3 pt-2 font-display text-body font-semibold text-text">
         {t("Suggested Looks")}
       </h2>
       <PostList
@@ -162,7 +162,7 @@ export function FeedView({
     // 1024 the feed column stands alone, as on Instagram.
     <AppPage>
       <div className="flex w-full flex-1 justify-center gap-16 pb-6 md:pb-0 lg:gap-8 xl:gap-16">
-        <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-3">
+        <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-4 md:gap-5">
           <h1 className="sr-only">{t("Home feed")}</h1>
           <PhoneHomeHeader
             onCreate={chrome.openCreate}

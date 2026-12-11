@@ -37,11 +37,11 @@ export function KitForm({
   const images = kit.kit?.images ?? initial.images;
   return (
     <div className="flex flex-col pb-6">
-      <p className="px-4 pt-2 text-body text-text-2">
+      <p className="px-page pt-2 text-body text-text-2">
         {t("pressKitSettingsMeta")}
       </p>
       {kit.failure ? (
-        <div className="px-4 pt-2">
+        <div className="px-page pt-2">
           <Banner tone="warn">{t("pressKitSaveFailed")}</Banner>
         </div>
       ) : null}
@@ -58,7 +58,7 @@ export function KitForm({
           />
         }
       />
-      <div className="flex flex-col gap-3 px-4 pt-3">
+      <div className="flex flex-col gap-3 px-page pt-3">
         <TextLine
           label={t("pressKitBio")}
           value={bio}
@@ -101,12 +101,14 @@ export function KitForm({
       </div>
       <GroupTitle>{t("pressKitImages")}</GroupTitle>
       {imageFailed ? (
-        <div className="px-4 pb-2">
+        <div className="px-page pb-2">
           <Banner tone="warn">{t("webKitImageFailed")}</Banner>
         </div>
       ) : null}
       {images.length === 0 ? (
-        <p className="px-4 text-body text-text-2">{t("pressKitImagesEmpty")}</p>
+        <p className="px-page text-body text-text-2">
+          {t("pressKitImagesEmpty")}
+        </p>
       ) : (
         images.map((image) => (
           <SettingsRow
@@ -131,7 +133,7 @@ export function KitForm({
           setImageFailed(!(await kit.addImage(file, "")));
         }}
       />
-      <div className="px-4 pt-3">
+      <div className="px-page pt-3">
         <Button
           kind="secondary"
           loading={kit.busy}

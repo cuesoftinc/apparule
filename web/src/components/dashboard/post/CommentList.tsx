@@ -162,7 +162,7 @@ export function CommentsSkeleton() {
       role="status"
       aria-busy="true"
       aria-label={t("Loading comments")}
-      className="flex flex-col gap-3 px-4 py-6"
+      className="flex flex-col gap-3 px-page py-6"
     >
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex items-center gap-3">
@@ -215,7 +215,7 @@ export function CommentList({
     <section aria-labelledby="post-comments-title" data-testid="comment-list">
       <h2
         id="post-comments-title"
-        className="px-4 py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text"
+        className="px-page py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text"
       >
         {t("Comments")}
       </h2>

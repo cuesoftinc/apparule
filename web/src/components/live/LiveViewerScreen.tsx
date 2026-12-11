@@ -382,10 +382,10 @@ function LiveRoom({
                 value={text}
                 maxLength={200}
                 onChange={(e) => setText(e.target.value)}
-                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft px-4 transition-colors duration-120 ease-standard focus-visible:border-on-media motion-reduce:transition-none"
+                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft px-page transition-colors duration-120 ease-standard focus-visible:border-on-media motion-reduce:transition-none"
               />
             ) : (
-              <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
+              <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-page text-body text-on-media-soft">
                 {stream.comments_enabled
                   ? chat === "closed"
                     ? tNow("Chat is closed in this full room")

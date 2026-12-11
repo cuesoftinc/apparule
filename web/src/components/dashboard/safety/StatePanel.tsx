@@ -51,7 +51,10 @@ export function StatePanel({
     <div
       role={kind === "error" ? "alert" : "status"}
       data-state={kind}
-      className={clsx("flex flex-col items-center px-4 text-center", className)}
+      className={clsx(
+        "flex flex-col items-center px-page text-center",
+        className,
+      )}
     >
       <span
         className={clsx("grid size-16 place-items-center rounded-pill", disc)}

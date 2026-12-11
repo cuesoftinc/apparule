@@ -64,7 +64,7 @@ export function FeedSidebar({
       {hideFreshness ? null : (
         <section
           aria-label={t("Measurement freshness")}
-          className="flex min-h-[74px] items-center gap-3 rounded-card border border-border px-4 py-3"
+          className="flex min-h-[74px] items-center gap-3 rounded-card border border-border px-page py-3"
         >
           {vault.loading ? (
             <Skeleton kind="avatar" className="size-10" />

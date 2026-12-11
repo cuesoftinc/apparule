@@ -31,7 +31,7 @@ export function buttonClasses(kind: ButtonKind, size: ButtonSize): string {
     // whitespace-nowrap: pill/button labels never wrap — at narrow
     // widths a wrapped label overflows the fixed-height pill (the
     // 390px comparison-table CTAs were the live repro).
-    "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-card font-bold",
+    "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-card font-semibold",
     "transition-transform duration-120 ease-standard not-disabled:active:scale-[0.98]",
     "motion-reduce:transition-none motion-reduce:active:scale-100",
     "disabled:opacity-40 disabled:cursor-not-allowed",
