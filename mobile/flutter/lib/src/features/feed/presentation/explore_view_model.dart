@@ -12,10 +12,11 @@ Future<ExploreResults> exploreViewModel(
   Ref ref, {
   String query = '',
   String? tag,
+  String? category,
   bool nearMe = true,
 }) => ref
     .watch(postRepositoryProvider)
-    .explore(query: query, tag: tag, nearMe: nearMe);
+    .explore(query: query, tag: tag, category: category, nearMe: nearMe);
 
 // The C3 follow morph routes through `FollowGraphController`
 // (follow_list_view_model.dart) — the ONE optimistic mutation path into

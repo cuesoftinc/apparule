@@ -538,6 +538,10 @@ Every published photo post is converted to a 3D garment by the tryon worker, wit
 | --- | --- |
 | `BODY_BUILD` | `customer_id` (`CUSTOMER`, primary key, cascade), `account_id` (cascade), `key` (the measurement set and look being built), `status` (`building \| failed`), `reason`, `requested_at`, `updated_at`: the build `GET /me/body` last started; deleted when `apparule.body.mesh_result` lands the mesh in storage |
 
+### 8.0 Post categories (R120; migration 0124_post_style_tags_index) **[Built 2026-12-11]**
+
+`POST.style_tags` holds the words that put a post under a Discover chip: an audience word (`women`, `men` or `unisex`) and garment, occasion and fabric words from one controlled vocabulary (`api/common/internal/tagging`), beside whatever the poster typed. `POST.tag_requested_at` is set once, in the transaction that publishes a post with no audience tag (or when a Reel's poster exists, or by the job `post_tags_backfill`), together with the outbox event `apparule.social.post_tag_requested`, which common consumes itself: it reads the post's first pictures and caption with the model and merges the words after the poster's own, never replacing them. A GIN index on `style_tags` (`post_style_tags_gin`) serves `GET /explore?category=`.
+
 ### 8.1 Try On pictures and portraits (R59, R60; migration 0101) **[Built 2026-12-09]**
 
 A photo-realistic picture of a shopper wearing a look, made by a hosted try-on model behind the tryon worker, from the post's first picture onto the shopper's own front photo (`person_kind photo`) or onto a render of their 3D body (`body`). A portrait (`purpose portrait`) is the shopper's own photo in the worker's stock base clothing for the Measure tab's body panel; it names no post and is always made from the photo. Everything here is private to the shopper.

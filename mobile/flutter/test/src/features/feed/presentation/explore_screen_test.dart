@@ -29,11 +29,39 @@ class _WaitAfterFailPosts extends PostRepositoryFake {
   Future<ExploreResults> explore({
     String query = '',
     String? tag,
+    String? category,
     bool nearMe = false,
   }) async {
     if (_calls++ == 0) throw StateError('Explore unavailable');
     await release.future;
-    return super.explore(query: query, tag: tag, nearMe: nearMe);
+    return super.explore(
+      query: query,
+      tag: tag,
+      category: category,
+      nearMe: nearMe,
+    );
+  }
+}
+
+/// Records what each explore read asked for.
+class _RecordingPosts extends PostRepositoryFake {
+  final List<({String query, String? category})> reads =
+      <({String query, String? category})>[];
+
+  @override
+  Future<ExploreResults> explore({
+    String query = '',
+    String? tag,
+    String? category,
+    bool nearMe = false,
+  }) {
+    reads.add((query: query, category: category));
+    return super.explore(
+      query: query,
+      tag: tag,
+      category: category,
+      nearMe: nearMe,
+    );
   }
 }
 
@@ -43,6 +71,7 @@ void main() {
   Future<void> bootToExplore(
     WidgetTester tester, {
     String region = 'NG',
+    PostRepositoryFake? posts,
   }) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -53,6 +82,7 @@ void main() {
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
+      postRepository: posts,
       overrides: [deviceRegionProvider.overrideWithValue(region)],
     );
     routerOf(tester).go(const ExploreRoute().location);

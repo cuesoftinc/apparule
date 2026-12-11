@@ -12179,6 +12179,27 @@
     "sw": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?",
     "ar": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟"
   },
+  "webText1670": {
+    "en": "Unisex",
+    "fr": "Unisexe",
+    "pt": "Unissexo",
+    "sw": "Unisex",
+    "ar": "للجنسين"
+  },
+  "webText1671": {
+    "en": "Add Tags",
+    "fr": "Ajouter des étiquettes",
+    "pt": "Adicionar etiquetas",
+    "sw": "Ongeza lebo",
+    "ar": "إضافة وسوم"
+  },
+  "webText1672": {
+    "en": "Suggested from your photos. Change any of it before you publish.",
+    "fr": "Suggéré à partir de vos photos. Modifiez ce que vous voulez avant de publier.",
+    "pt": "Sugerido a partir das suas fotos. Altere o que quiser antes de publicar.",
+    "sw": "Imependekezwa kutoka kwa picha zako. Badilisha chochote kabla ya kuchapisha.",
+    "ar": "مقترح من صورك. غيّر ما تشاء قبل النشر."
+  },
   "webAvatarChange": {
     "en": "Change Photo",
     "fr": "Changer la photo",

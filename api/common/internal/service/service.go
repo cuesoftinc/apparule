@@ -28,6 +28,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
+	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
 	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
@@ -97,6 +98,8 @@ type Services struct {
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client
 	PaystackBaseURL    string
+	// Tagger reads a post's pictures into its category tags (R120); nil means none are suggested or added.
+	Tagger *tagging.Tagger
 	// Shipping is the carrier seam of cross-border orders; nil means shipping quotes are off.
 	Shipping shipping.Carrier
 	// Connect is the Stripe Connect seam of designer payouts; nil uses Stripe's own API.

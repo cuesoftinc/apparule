@@ -14,30 +14,15 @@ enum ExploreCategory {
   asoOke,
   lagos;
 
-  Set<String>? get tags => switch (this) {
+  /// The `category` of `GET /explore` (R120): the server filters in SQL, so
+  /// a page is full of the category; null for All.
+  String? get serverValue => switch (this) {
     ExploreCategory.all => null,
-    ExploreCategory.women => const <String>{
-      'bridal',
-      'bridesmaids',
-      'weddingdress',
-      'eveningwear',
-      'evening',
-      'ballgown',
-      'mermaid',
-      'asoebi',
-      'silkslip',
-      'redgown',
-      'dress',
-    },
-    ExploreCategory.men => const <String>{
-      'menswear',
-      'groom',
-      'groomsmen',
-      'weddingmenswear',
-    },
-    ExploreCategory.ankara => const <String>{'ankara'},
-    ExploreCategory.asoOke => const <String>{'asooke'},
-    ExploreCategory.lagos => const <String>{'lagos', 'lagosbride'},
+    ExploreCategory.women => 'women',
+    ExploreCategory.men => 'men',
+    ExploreCategory.ankara => 'ankara',
+    ExploreCategory.asoOke => 'aso_oke',
+    ExploreCategory.lagos => 'lagos',
   };
 }
 
@@ -159,20 +144,19 @@ class ExploreFilters {
         : copyWith(fitsYou: false, category: () => next);
   }
 
-  /// The posts the filters keep, ordered by [sort]; a search skips the
-  /// category tags, and a band reads its edges at [rates].
-  List<Post> apply(
-    List<Post> posts, {
-    required bool searching,
-    required FxTable? rates,
-  }) {
-    final tags = category?.tags;
+  /// The `category` query a Discover read sends: the lit chip's server
+  /// value, none while a search is on or for All.
+  String? categoryFor({required bool searching}) =>
+      searching ? null : category?.serverValue;
+
+  /// The posts the filters keep, ordered by [sort]; a band reads its edges
+  /// at [rates]. The category is the server's: it never filters here.
+  List<Post> apply(List<Post> posts, {required FxTable? rates}) {
     final code = currency;
     final edges = code == null ? null : bandEdges(code, rates);
     final kept = <Post>[
       for (final post in posts)
-        if ((searching || tags == null || post.styleTags.any(tags.contains)) &&
-            (city == null || post.designer.locality == city) &&
+        if ((city == null || post.designer.locality == city) &&
             (band == null || _inBand(post, edges)))
           post,
     ];

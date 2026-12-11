@@ -60,6 +60,8 @@ const (
 
 	EventBodyMeshRequested = "apparule.body.mesh_requested"
 	EventBodyMeshResult    = "apparule.body.mesh_result"
+	// Post categories (R120): common reads a published post's pictures into tags itself.
+	EventSocialPostTagRequested = "apparule.social.post_tag_requested"
 )
 
 // Topics are the lanes of the CueLABS shared message bus, which every
@@ -104,6 +106,7 @@ var TopicFor = map[string]string{
 
 	EventBodyMeshRequested: TopicRequests,
 	EventBodyMeshResult:    TopicResults,
+	EventSocialPostTagRequested: TopicRequests,
 }
 
 // Producers send envelopeVersion; consumers accept supportedMajor only.

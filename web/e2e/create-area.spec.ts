@@ -113,7 +113,11 @@ test("Post an Outfit: keyboard reorder, a refused photo, then publish", async ({
   await page.getByLabel("Caption").fill("Indigo adire gown, cut to measure.");
   await page.getByRole("button", { name: "Adire", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Adire", exact: true }),
+    page.getByRole("button", { name: "Remove Adire" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Men", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Men", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Base Price").fill("85,000");
   await page.getByLabel("Turnaround").fill("21");
