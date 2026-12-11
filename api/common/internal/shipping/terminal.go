@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -27,6 +28,8 @@ import (
 // `insurance_coverage`, and where customs data goes (parcel item `hs_code`). It
 // has been run only against hand-written fixtures, never against Terminal.
 type Terminal struct {
+	mu     sync.Mutex
+	states map[string][]string // Terminal's state names by country, read once
 	cfg    Config
 	client *http.Client
 	Now    func() time.Time
@@ -72,7 +75,7 @@ func (t *Terminal) address(ctx context.Context, a Address) (string, error) {
 	}
 	body := map[string]any{
 		"first_name": first, "last_name": last, "name": a.Name, "phone": a.Phone, "line1": a.Line1,
-		"city": a.City, "state": a.State, "country": a.Country, "zip": a.PostalCode, "is_residential": true,
+		"city": a.City, "state": t.stateName(ctx, a.Country, a.State), "country": a.Country, "zip": a.PostalCode, "is_residential": true,
 	}
 	if a.Line2 != nil {
 		body["line2"] = *a.Line2
@@ -87,10 +90,73 @@ func (t *Terminal) address(ctx context.Context, a Address) (string, error) {
 	if err := t.call(ctx, http.MethodPost, "/addresses", body, &res); err != nil {
 		return "", err
 	}
-	if res.Data.ID == "" {
-		return "", fmt.Errorf("%w: Terminal returned no address id", ErrUnavailable)
+	if id := firstID(res.Data.AddressID, res.Data.ID); id != "" {
+		return id, nil
 	}
-	return res.Data.ID, nil
+	return "", fmt.Errorf("%w: Terminal returned no address id", ErrUnavailable)
+}
+
+// firstID is the first of the ids that is set: Terminal names every object by its own *_id, and also carries a database id.
+func firstID(ids ...string) string {
+	for _, id := range ids {
+		if id != "" {
+			return id
+		}
+	}
+	return ""
+}
+
+// stateName is the name of a state or region as Terminal lists it for the country: Terminal refuses an address whose
+// state is not on its list ("Greater Accra" for "Greater Accra Region"). A country it has no list for, or a name that
+// matches nothing, is sent as it was written.
+func (t *Terminal) stateName(ctx context.Context, country, name string) string {
+	t.mu.Lock()
+	list, ok := t.states[country]
+	t.mu.Unlock()
+	if !ok {
+		var res terminalData[[]struct {
+			Name string `json:"name"`
+		}]
+		if err := t.call(ctx, http.MethodGet, "/states?"+url.Values{"country_code": {country}}.Encode(), nil, &res); err == nil {
+			for _, s := range res.Data {
+				list = append(list, s.Name)
+			}
+		}
+		t.mu.Lock()
+		if t.states == nil {
+			t.states = map[string][]string{}
+		}
+		t.states[country] = list
+		t.mu.Unlock()
+	}
+	return matchState(list, name)
+}
+
+// matchState picks the listed name that is the written one, or contains it, or is contained in it, ignoring case and
+// the words Region, State, Province and County; the written name when none does.
+func matchState(list []string, name string) string {
+	plain := func(s string) string {
+		s = strings.ToLower(strings.TrimSpace(s))
+		for _, w := range []string{" region", " state", " province", " county"} {
+			s = strings.TrimSuffix(s, w)
+		}
+		return s
+	}
+	want := plain(name)
+	if want == "" {
+		return name
+	}
+	for _, n := range list {
+		if plain(n) == want {
+			return n
+		}
+	}
+	for _, n := range list {
+		if p := plain(n); strings.Contains(p, want) || strings.Contains(want, p) {
+			return n
+		}
+	}
+	return name
 }
 
 // Quote creates the addresses, the packaging, the parcel with its customs
@@ -110,7 +176,8 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 		return nil, err
 	}
 	var pack terminalData[struct {
-		ID string `json:"id"`
+		PackagingID string `json:"packaging_id"`
+		ID          string `json:"id"`
 	}]
 	if err := t.call(ctx, http.MethodPost, "/packaging", map[string]any{
 		"name": "Apparule garment pack", "type": "box", "length": q.Parcel.LengthCM, "width": q.Parcel.WidthCM, "height": q.Parcel.HeightCM,
@@ -134,9 +201,10 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 			"value": major(q.InsuredCents, q.Currency), "weight": perItem, "quantity": 1})
 	}
 	var parcel terminalData[struct {
-		ID string `json:"id"`
+		ParcelID string `json:"parcel_id"`
+		ID       string `json:"id"`
 	}]
-	if err := t.call(ctx, http.MethodPost, "/parcels", map[string]any{"packaging": pack.Data.ID, "weight_unit": "kg", "items": items, "description": "Garment"}, &parcel); err != nil {
+	if err := t.call(ctx, http.MethodPost, "/parcels", map[string]any{"packaging": firstID(pack.Data.PackagingID, pack.Data.ID), "weight_unit": "kg", "items": items, "description": "Garment"}, &parcel); err != nil {
 		return nil, err
 	}
 	purpose := "personal"
@@ -147,8 +215,12 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 		ShipmentID string `json:"shipment_id"`
 		ID         string `json:"id"`
 	}]
-	if err := t.call(ctx, http.MethodPost, "/shipments", map[string]any{"address_from": from, "address_to": to, "parcel": parcel.Data.ID, "shipment_purpose": purpose}, &ship); err != nil {
+	if err := t.call(ctx, http.MethodPost, "/shipments", map[string]any{"address_from": from, "address_to": to, "parcel": firstID(parcel.Data.ParcelID, parcel.Data.ID), "shipment_purpose": purpose}, &ship); err != nil {
 		return nil, err
+	}
+	shipID := firstID(ship.Data.ShipmentID, ship.Data.ID)
+	if shipID == "" {
+		return nil, fmt.Errorf("%w: Terminal returned no shipment id", ErrUnavailable)
 	}
 	var rates terminalData[[]struct {
 		ID                string  `json:"id"`
@@ -162,7 +234,7 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 		InsuranceCoverage float64 `json:"insurance_coverage"`
 		InsuranceFee      float64 `json:"insurance_fee"`
 	}]
-	path := "/rates/shipment?" + url.Values{"shipment_id": {ship.Data.ID}, "currency": {q.Currency}}.Encode()
+	path := "/rates/shipment?" + url.Values{"shipment_id": {shipID}, "currency": {q.Currency}}.Encode()
 	if err := t.call(ctx, http.MethodGet, path, nil, &rates); err != nil {
 		return nil, err
 	}
@@ -174,7 +246,7 @@ func (t *Terminal) Quote(ctx context.Context, q QuoteRequest) ([]Rate, error) {
 			continue
 		}
 		rate := Rate{
-			ID: "terminal:" + ship.Data.ID + ":" + r.ID + ":" + fp, Carrier: strings.ToLower(r.CarrierName), Service: r.Description, Currency: q.Currency,
+			ID: "terminal:" + shipID + ":" + firstID(r.RateID, r.ID) + ":" + fp, Carrier: strings.ToLower(r.CarrierName), Service: r.Description, Currency: q.Currency,
 			AmountCents: minor(r.Amount, q.Currency), InsuranceCents: minor(r.InsuranceFee, q.Currency), ExpiresAt: expires,
 		}
 		rate.EtaMinDays, rate.EtaMaxDays = parseEta(r.DeliveryTime)

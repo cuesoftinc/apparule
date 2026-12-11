@@ -74,7 +74,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	}
 	shipCfg := shipping.Config{Carrier: cfg.Shipping.Carrier, APIKey: cfg.Shipping.APIKey, APISecret: cfg.Shipping.APISecret,
 		AccountNumber: cfg.Shipping.AccountNumber, BaseURL: cfg.Shipping.BaseURL, WebhookSecret: cfg.Shipping.WebhookSecret,
-		With: map[string]shipping.Credentials{}, USDPer: services.USDPerUnit}
+		With: map[string]shipping.Credentials{}}
 	for name, c := range cfg.Shipping.With {
 		shipCfg.With[name] = shipping.Credentials{APIKey: c.APIKey, APISecret: c.APISecret, AccountNumber: c.AccountNumber, BaseURL: c.BaseURL, WebhookSecret: c.WebhookSecret, Origins: c.Origins}
 	}

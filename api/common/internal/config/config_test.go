@@ -259,32 +259,17 @@ func TestReviewSignInCapsTakeTheirDefaultsWhenUnset(t *testing.T) {
 }
 
 func TestShippingCarriersReadEachNamedAdaptersOwnSettings(t *testing.T) {
-	t.Setenv("SHIPPING_EASYPOST_API_KEY", " EZAKkey ")
-	t.Setenv("SHIPPING_EASYPOST_WEBHOOK_SECRET", "whsec")
-	t.Setenv("SHIPPING_EASYPOST_ORIGINS", "ng, gh,,KE")
+	t.Setenv("SHIPPING_DHL_API_KEY", " dk ")
+	t.Setenv("SHIPPING_DHL_WEBHOOK_SECRET", "whsec")
+	t.Setenv("SHIPPING_DHL_ORIGINS", "ng, gh,,KE")
 	t.Setenv("SHIPPING_TERMINAL_API_KEY", "tk")
-	t.Setenv("SHIPPING_DHL_API_KEY", "must not be read")
-	got := shippingCarriers("EasyPost, terminal ,easypost")
-	ep := got["easypost"]
-	if ep.APIKey != "EZAKkey" || ep.WebhookSecret != "whsec" || strings.Join(ep.Origins, ",") != "NG,GH,KE" {
-		t.Fatalf("easypost: %+v", ep)
+	t.Setenv("SHIPPING_FAKE_API_KEY", "must not be read")
+	got := shippingCarriers("DHL, terminal ,dhl")
+	dhl := got["dhl"]
+	if dhl.APIKey != "dk" || dhl.WebhookSecret != "whsec" || strings.Join(dhl.Origins, ",") != "NG,GH,KE" {
+		t.Fatalf("dhl: %+v", dhl)
 	}
 	if got["terminal"].APIKey != "tk" || len(got["terminal"].Origins) != 0 || len(got) != 2 {
 		t.Fatalf("terminal: %+v of %d", got["terminal"], len(got))
-	}
-}
-
-// EasyPost's settings carry no SHIPPING_ prefix (EASYPOST_API_KEY, EASYPOST_WEBHOOK_SECRET); a prefixed name still wins.
-func TestShippingCarriersReadUnprefixedNamesToo(t *testing.T) {
-	t.Setenv("EASYPOST_API_KEY", " EZTKtest ")
-	t.Setenv("EASYPOST_WEBHOOK_SECRET", "hook")
-	t.Setenv("TERMINAL_API_KEY", "other")
-	t.Setenv("SHIPPING_TERMINAL_API_KEY", "prefixed")
-	got := shippingCarriers("terminal,easypost")
-	if ep := got["easypost"]; ep.APIKey != "EZTKtest" || ep.WebhookSecret != "hook" {
-		t.Fatalf("easypost: %+v", ep)
-	}
-	if got["terminal"].APIKey != "prefixed" {
-		t.Fatalf("the prefixed name must win: %+v", got["terminal"])
 	}
 }

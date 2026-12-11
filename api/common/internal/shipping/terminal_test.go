@@ -50,7 +50,10 @@ func newTerminal(t *testing.T, rates string, calls *terminalCalls) *Terminal {
 		calls.body[r.Method+" "+r.URL.Path] = in
 		switch {
 		case r.URL.Path == "/addresses":
-			_, _ = w.Write([]byte(`{"status":true,"data":{"id":"addr-` + in["country"].(string) + `","address_id":"AD-1"}}`))
+			// As Terminal answers (11 Dec 2026, read live): the address carries its own address_id and no id.
+			_, _ = w.Write([]byte(`{"status":true,"data":{"address_id":"AD-1"}}`))
+		case r.URL.Path == "/states":
+			_, _ = w.Write([]byte(`{"status":true,"data":[{"name":"Ashanti Region"},{"name":"Greater Accra"},{"name":"Lagos"}]}`))
 		case r.URL.Path == "/packaging":
 			calls.packages = append(calls.packages, in)
 			_, _ = w.Write([]byte(`{"status":true,"data":{"id":"pack-1","packaging_id":"PA-1"}}`))
@@ -59,7 +62,7 @@ func newTerminal(t *testing.T, rates string, calls *terminalCalls) *Terminal {
 			_, _ = w.Write([]byte(`{"status":true,"data":{"id":"parcel-1","parcel_id":"PC-1"}}`))
 		case r.URL.Path == "/shipments" && r.Method == http.MethodPost:
 			calls.drafts++
-			_, _ = w.Write([]byte(fmt.Sprintf(`{"status":true,"data":{"id":"SH-%d","shipment_id":"SH-%d","status":"draft"}}`, calls.drafts, calls.drafts)))
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"status":true,"data":{"shipment_id":"SH-%d","status":"draft"}}`, calls.drafts)))
 		case r.URL.Path == "/rates/shipment":
 			if !strings.HasPrefix(r.URL.Query().Get("shipment_id"), "SH-") || r.URL.Query().Get("currency") != "USD" {
 				t.Errorf("rates query: %s", r.URL.RawQuery)
@@ -107,14 +110,14 @@ func TestTerminalQuoteBuildsTheShipmentAndKeepsOnlyRatesThatInsureTheDeclaredVal
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(calls.paths, ","); got != "POST /addresses,POST /addresses,POST /packaging,POST /parcels,POST /shipments,GET /rates/shipment" {
+	if got := strings.Join(calls.paths, ","); got != "GET /states,POST /addresses,GET /states,POST /addresses,POST /packaging,POST /parcels,POST /shipments,GET /rates/shipment" {
 		t.Fatalf("calls: %s", got)
 	}
 	item := calls.body["POST /parcels"]["items"].([]any)[0].(map[string]any)
 	if item["hs_code"] != "620442" || item["value"] != float64(500) || item["quantity"] != float64(1) {
 		t.Errorf("customs line: %v", item)
 	}
-	if calls.body["POST /shipments"]["shipment_purpose"] != "commercial" || calls.body["POST /shipments"]["address_from"] != "addr-NG" {
+	if calls.body["POST /shipments"]["shipment_purpose"] != "commercial" || calls.body["POST /shipments"]["address_from"] != "AD-1" {
 		t.Errorf("shipment: %v", calls.body["POST /shipments"])
 	}
 	// DHL: fee priced and coverage 2000 covers 500. Aramex: no insurance at all
@@ -124,7 +127,7 @@ func TestTerminalQuoteBuildsTheShipmentAndKeepsOnlyRatesThatInsureTheDeclaredVal
 		t.Fatalf("%d rates: %+v", len(rates), rates)
 	}
 	r := rates[0]
-	if r.ID != "terminal:SH-1:rt-1:"+fingerprint(terminalRequest().Parcel, terminalRequest().Customs) || r.EtaMinDays != 2 || r.EtaMaxDays != 4 || r.Carrier != "dhl express" || r.AmountCents != 12_050 || r.InsuranceCents != 1_525 || r.InsuredCents != 500_00 || r.Total() != 13_575 {
+	if r.ID != "terminal:SH-1:RT-1:"+fingerprint(terminalRequest().Parcel, terminalRequest().Customs) || r.EtaMinDays != 2 || r.EtaMaxDays != 4 || r.Carrier != "dhl express" || r.AmountCents != 12_050 || r.InsuranceCents != 1_525 || r.InsuredCents != 500_00 || r.Total() != 13_575 {
 		t.Fatalf("rate %+v", r)
 	}
 }
@@ -243,7 +246,7 @@ func TestTerminalQuotesAgainWhenTheDraftHasExpiredAndBuysTheSameServiceNoDearer(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls.drafts != 2 || len(calls.pickups) != 1 || calls.pickups[0]["shipment_id"] != "SH-2" || calls.pickups[0]["rate_id"] != "rt-1" {
+	if calls.drafts != 2 || len(calls.pickups) != 1 || calls.pickups[0]["shipment_id"] != "SH-2" || calls.pickups[0]["rate_id"] != "RT-1" {
 		t.Fatalf("the label must be bought from the fresh draft: %d drafts, pickups %v", calls.drafts, calls.pickups)
 	}
 	if label.CarrierRef != "SH-2" || label.Carrier != "dhl express" {
@@ -356,5 +359,35 @@ func TestTerminalDoesNotBookWhenTheDraftCannotBeKept(t *testing.T) {
 	l.Progress = func(string) error { return keep }
 	if _, err := tm.BuyLabel(context.Background(), l); !errors.Is(err, keep) || len(calls.pickups) != 0 {
 		t.Fatalf("%v after %d pickups", err, len(calls.pickups))
+	}
+}
+
+// Terminal refuses a state that is not on its list, so a written name is matched to the listed one.
+func TestMatchStateFindsTheNameTerminalLists(t *testing.T) {
+	list := []string{"Ashanti Region", "Greater Accra", "Lagos", "Nairobi County"}
+	for in, want := range map[string]string{
+		"Greater Accra Region": "Greater Accra", "ashanti": "Ashanti Region", "Lagos State": "Lagos", "Nairobi": "Nairobi County",
+		"Narnia": "Narnia", "": "",
+	} {
+		if got := matchState(list, in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+	if got := matchState(nil, "Greater Accra Region"); got != "Greater Accra Region" {
+		t.Errorf("no list sends the name as written: %q", got)
+	}
+}
+
+func TestTerminalSendsTheStateNameItsOwnListUses(t *testing.T) {
+	calls := &terminalCalls{}
+	tm := newTerminal(t, terminalRates, calls)
+	q := terminalRequest()
+	q.From = Address{Name: "Kofi Maker", Phone: "+233201112222", Line1: "12 Oxford Street", City: "Accra", State: "Greater Accra Region", PostalCode: "GA-039-5028", Country: "GH"}
+	q.To = q.From
+	if _, err := tm.Quote(context.Background(), q); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls.body["POST /addresses"]["state"]; got != "Greater Accra" {
+		t.Fatalf("the first address went out with state %v, not Terminal's own name", got)
 	}
 }
