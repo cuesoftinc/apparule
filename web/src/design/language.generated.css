@@ -31,7 +31,8 @@
   --ap-layout-touch-target: 48px;
   --ap-layout-bar-margin: 16px;
   --ap-layout-bar-bottom: 16px;
-  --ap-layout-bar-safe-overlap: 8px;
+  --ap-layout-bar-safe-overlap: 12px;
+  --ap-layout-bar-margin-ios: 22px;
   --ap-layout-bar-height: 60px;
   --ap-layout-bar-item-width: 64px;
   --ap-layout-bar-inset: 8px;
@@ -56,6 +57,7 @@
   --ap-duration-tap: 90ms;
   --ap-duration-bar: 240ms;
   --ap-duration-sheet: 320ms;
+  --ap-duration-snap: 220ms;
   --ap-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ap-ease-decelerate: cubic-bezier(0, 0, 0, 1);
   --ap-ease-exit: cubic-bezier(0.4, 0, 1, 1);
@@ -82,10 +84,14 @@
   --ap-icon-md: 24px;
   --ap-icon-lg: 28px;
   --ap-icon-xl: 32px;
+  --ap-icon-tab-ios: 22px;
   --ap-scroll-hide-distance: 56px;
   --ap-scroll-reveal-distance: 24px;
-  --ap-scroll-shrink-distance: 72px;
-  --ap-scroll-shrink-scale: 0.8;
+  --ap-scroll-shrink-trigger: 30px;
+  --ap-scroll-shrink-return: 54px;
+  --ap-scroll-shrink-width-scale: 0.84;
+  --ap-scroll-shrink-height-scale: 0.825;
+  --ap-scroll-shrink-icon-scale: 0.82;
   --ap-scroll-velocity-min: 120;
   --ap-type-display-size: 36px;
   --ap-type-display-line: 42px;

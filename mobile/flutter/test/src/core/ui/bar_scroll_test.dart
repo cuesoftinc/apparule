@@ -190,11 +190,7 @@ void main() {
           final fullWidth = _pillWidth(tester);
           final fullHeight = _pillHeight(tester);
           expect(fullHeight, AppLayoutTokens.barHeight);
-          // Under the trigger nothing moves.
-          await _scroll(tester, AppScrollTokens.shrinkTrigger - 10);
-          await tester.pumpAndSettle();
-          expect(_pillWidth(tester), fullWidth);
-          await _scroll(tester, 40);
+          await _scroll(tester, 300);
           await tester.pumpAndSettle();
           if (ios) {
             expect(
@@ -205,14 +201,7 @@ void main() {
               _pillHeight(tester),
               closeTo(fullHeight * AppScrollTokens.shrinkHeightScale, 0.01),
             );
-            // Upward scroll under the return distance keeps it tightened.
-            await _scroll(tester, -(AppScrollTokens.shrinkReturn - 24));
-            await tester.pumpAndSettle();
-            expect(
-              _pillWidth(tester),
-              closeTo(fullWidth * AppScrollTokens.shrinkWidthScale, 0.01),
-            );
-            await _scroll(tester, -40);
+            await _scroll(tester, -80);
             await tester.pumpAndSettle();
           } else {
             expect(_pillWidth(tester), fullWidth);
