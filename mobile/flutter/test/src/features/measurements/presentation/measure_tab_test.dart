@@ -86,8 +86,8 @@ void main() {
       final share = tester.getRect(find.text('Share'));
       expect((again.center.dy - share.center.dy).abs(), lessThan(1));
       await pullUp(tester);
-      await reveal(tester, 'Copy Measurements');
-      expect(find.text('Copy Measurements'), findsOneWidget);
+      await reveal(tester, 'Copy for Swaves');
+      expect(find.text('Copy for Swaves'), findsOneWidget);
       expect(find.text('Shoulder'), findsOneWidget);
 
       await reveal(tester, 'History');
@@ -102,7 +102,7 @@ void main() {
       expect(find.textContaining('42.5'), findsWidgets);
     });
 
-    testWidgets('Copy Measurements puts the paste text on the clipboard', (
+    testWidgets('Copy for Swaves puts the paste text on the clipboard', (
       tester,
     ) async {
       String? copied;
@@ -124,8 +124,8 @@ void main() {
       );
       await boot(tester);
       await pullUp(tester);
-      await reveal(tester, 'Copy Measurements');
-      await tester.tap(find.text('Copy Measurements'));
+      await reveal(tester, 'Copy for Swaves');
+      await tester.tap(find.text('Copy for Swaves'));
       await tester.pumpAndSettle();
       expect(copied, contains('Template:'));
       expect(copied, contains('Shoulder:'));

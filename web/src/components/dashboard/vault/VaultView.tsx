@@ -400,7 +400,7 @@ export function VaultView({
                         .writeText(swavesText)
                         .catch(() => {});
                       showToast({
-                        kind: "neutral",
+                        kind: "success",
                         message: N_("Measurements copied"),
                       });
                     }}
@@ -410,7 +410,7 @@ export function VaultView({
                   <MoreMenu
                     items={[
                       {
-                        label: t("Copy Measurements"),
+                        label: t("Copy for Swaves"),
                         testId: "vault-copy-swaves",
                         onSelect: () => {
                           void navigator.clipboard

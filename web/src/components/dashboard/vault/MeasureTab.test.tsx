@@ -114,7 +114,7 @@ beforeEach(() => {
 });
 
 describe("the Measure tab", () => {
-  it("is titled Measure and offers Measure Again, Copy Measurements and Share", () => {
+  it("is titled Measure and offers Measure Again, Copy for Swaves and Share", () => {
     view();
     expect(document.querySelector("[data-page-header]")).toHaveTextContent(
       "Measure",

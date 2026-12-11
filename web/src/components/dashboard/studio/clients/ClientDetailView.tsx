@@ -1,7 +1,7 @@
 "use client";
 
 // One client of the book (R21): who they are, their newest measurements in
-// cm or in with Copy Measurements and Share (R9), how they were measured
+// cm or in with Copy for Swaves and Share (R9), how they were measured
 // (shared from the client's account, typed by hand, or two photos taken on
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
@@ -693,7 +693,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     data-testid="client-copy-swaves"
                     onClick={copyForSwaves}
                   >
-                    {t("Copy Measurements")}
+                    {t("Copy for Swaves")}
                   </Button>
                   <Button
                     kind="ghost"

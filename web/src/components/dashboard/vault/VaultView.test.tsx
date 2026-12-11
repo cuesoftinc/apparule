@@ -234,7 +234,7 @@ describe("VaultView page", () => {
     expect(await screen.findByText("Measurements copied")).toBeInTheDocument();
   });
 
-  it("Copy Measurements copies the paste text with its unit and confirms", async () => {
+  it("Copy for Swaves copies the paste text with its unit and confirms", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
