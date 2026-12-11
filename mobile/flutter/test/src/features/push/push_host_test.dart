@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
@@ -15,14 +17,23 @@ void main() {
     WidgetTester tester,
     PushServiceFake push,
     DeviceRepositoryFake devices,
-  ) => pumpBootedApp(
-    tester,
-    authRepository: AuthRepositoryFake(
-      initialSession: AuthRepositoryFake.seedSession,
-    ),
-    pushService: push,
-    deviceRepository: devices,
-  );
+  ) {
+    // A phone: a wide window lists the activity sheet beside the feed, so the
+    // pushed sheet would be the second one on screen.
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return pumpBootedApp(
+      tester,
+      authRepository: AuthRepositoryFake(
+        initialSession: AuthRepositoryFake.seedSession,
+      ),
+      reducedMotion: true,
+      pushService: push,
+      deviceRepository: devices,
+    );
+  }
 
   testWidgets('sign-in registers this phone and a rotated token follows', (
     tester,
