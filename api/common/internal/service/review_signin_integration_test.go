@@ -825,6 +825,25 @@ func TestReviewSignInFixedCodeIsOffAfterRepeatedWrongGuesses(t *testing.T) {
 			t.Fatal("a log line carries the review code or address")
 		}
 	})
+	t.Run("one binding asking for fresh codes does not reset its count", func(t *testing.T) {
+		e := reviewSetup(t)
+		e.seedReviewAccount(t)
+		e.s.Config.Auth.ReviewSignInFailureLimit = 7
+		ask(t, e, bindingA)
+		for i := 0; i < 5; i++ { // the first code takes its 5 guesses and is spent
+			e.guess(t, reviewEmail, reviewCode, bindingA)
+		}
+		ask(t, e, bindingA) // the same binding asks again: the new code starts with no attempts
+		e.guess(t, reviewEmail, reviewCode, bindingA)
+		e.guess(t, reviewEmail, reviewCode, bindingA) // 7 wrong guesses in all
+		log := captureLog(t)
+		if _, err := e.verify(reviewEmail, reviewCode, bindingA); !errors.Is(err, auth.ErrEmailCodeInvalid) {
+			t.Fatalf("the fixed code after 7 wrong guesses of 7 from one binding = %v, want the answer of a wrong code", err)
+		}
+		if got := log.events(t)[service.EventReviewLockedOut]; len(got) != 1 {
+			t.Fatalf("locked_out lines = %v, want one", got)
+		}
+	})
 	t.Run("an ordinary address is unaffected", func(t *testing.T) {
 		e := reviewSetup(t)
 		e.seedReviewAccount(t)

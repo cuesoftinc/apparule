@@ -106,12 +106,19 @@ func CountEmailFailures(ctx context.Context, tx pgx.Tx, email, bindingHash strin
 	return n, err
 }
 
-// CountEmailFailuresAll is how many wrong guesses an address took since the cutoff over every client binding: for each
-// binding the most any one of its codes took, since a guess counts against every live code of its binding.
-func CountEmailFailuresAll(ctx context.Context, tx pgx.Tx, email string, since time.Time) (int, error) {
+// RecordReviewFailure appends one failed verify at the review address and drops rows a day old.
+func RecordReviewFailure(ctx context.Context, tx pgx.Tx, email string, now time.Time) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM review_signin_failure WHERE created_at < $1`, now.Add(-24*time.Hour)); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO review_signin_failure (email, created_at) VALUES ($1, $2)`, email, now)
+	return translate(err)
+}
+
+// CountReviewFailures is how many failed verifies the review address took since the cutoff, over every client binding.
+func CountReviewFailures(ctx context.Context, tx pgx.Tx, email string, since time.Time) (int, error) {
 	var n int
-	err := tx.QueryRow(ctx, `SELECT COALESCE(sum(m), 0)::int FROM (
-			SELECT max(attempts) AS m FROM email_login_code WHERE email = $1 AND created_at > $2 GROUP BY binding_hash) t`, email, since).Scan(&n)
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM review_signin_failure WHERE email = $1 AND created_at > $2`, email, since).Scan(&n)
 	return n, err
 }
 

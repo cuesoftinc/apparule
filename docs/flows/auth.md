@@ -494,7 +494,7 @@ screen with a fixed code.
   spent; `malformed_binding`; or `verify_limit`, refused by the source's verify
   limit before the database), `auth.review_signin.locked_out` (a warn
   line: the fixed code was entered after the address took
-  `REVIEW_SIGNIN_FAILURE_LIMIT` wrong guesses, 10 by default, over every binding
+  `REVIEW_SIGNIN_FAILURE_LIMIT` failed verifies, 10 by default, over every binding
   in 24 hours; it is answered as a wrong code), `auth.review_signin.signed_in`
   (with the account) and `auth.review_signin.refused` (the right code, but the account at
   the address cannot sign in this way; `reason` is `no_account`, `not_marked`
@@ -502,9 +502,11 @@ screen with a fixed code.
 - Its strength is the request limits and a lockout, since the code is six digits
   and does not change by itself: the address takes at most
   `EMAIL_CODE_REVIEW_DAILY_LIMIT` requests a day, each tried at most
-  `EMAIL_CODE_MAX_ATTEMPTS` times, and once `REVIEW_SIGNIN_FAILURE_LIMIT` wrong
-  guesses (10 by default) have been made at the address over every binding in 24
-  hours, the fixed code stops opening the account until the window passes, so a
+  `EMAIL_CODE_MAX_ATTEMPTS` times, and once `REVIEW_SIGNIN_FAILURE_LIMIT` failed
+  verifies (10 by default; each is one append-only `review_signin_failure` row,
+  so asking for fresh codes never resets the count) have been made at the
+  address over every binding in 24 hours, the fixed code stops opening the
+  account until the window passes, so a
   guesser who opens bindings one after another gets at most about 10 tries a
   day, a 1 in 100,000 chance of finding the code. Every guess
   that does not sign in is one `failed` or `refused` line, which the monitor in
