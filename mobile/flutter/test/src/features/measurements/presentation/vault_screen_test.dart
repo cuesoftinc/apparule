@@ -371,17 +371,16 @@ void main() {
           )
           .height,
       greaterThanOrEqualTo(44),
+      reason: 'History',
+    );
+    final unit = find.ancestor(
+      of: find.text('cm'),
+      matching: find.byType(AppPressable),
     );
     expect(
-      tester
-          .getSize(
-            find.ancestor(
-              of: find.text('cm'),
-              matching: find.byType(AppPressable),
-            ),
-          )
-          .height,
+      tester.getSize(unit).height,
       greaterThanOrEqualTo(44),
+      reason: 'cm ${unit.evaluate().length} ${tester.getRect(unit)}',
     );
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));

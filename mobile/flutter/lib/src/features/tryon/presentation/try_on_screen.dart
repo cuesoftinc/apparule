@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -999,56 +1000,59 @@ class _OrderBar extends StatelessWidget {
     final l10n = context.l10n;
     // The lead time and price take at most half the bar, so a large text
     // scale ellipsises them before it pushes the order button out.
-    return LayoutBuilder(
-      builder: (context, box) => Row(
-        children: <Widget>[
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: (box.maxWidth - AppSpaceTokens.s16) / 2,
-            ),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpaceTokens.s12,
+    return SizedBox(
+      height: AppLayoutTokens.touchTarget,
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: <Widget>[
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: (box.maxWidth - AppSpaceTokens.s16) / 2,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  if (look.leadDays > 0)
-                    Text(
-                      l10n.tryOnReadyIn(look.leadDays),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: typography.caption.copyWith(
-                        color: colors.textSecondary,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s12,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (look.leadDays > 0)
+                      Text(
+                        l10n.tryOnReadyIn(look.leadDays),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
                       ),
-                    ),
-                  if ((look.priceCents, look.currency) case (
-                    final int cents,
-                    final String currency,
-                  ))
-                    Text(
-                      formatMoney(cents, currency: currency),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: typography.heading.copyWith(
-                        color: colors.textPrimary,
+                    if ((look.priceCents, look.currency) case (
+                      final int cents,
+                      final String currency,
+                    ))
+                      Text(
+                        formatMoney(cents, currency: currency),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typography.heading.copyWith(
+                          color: colors.textPrimary,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpaceTokens.s16),
-          Expanded(
-            child: Button(
-              label: l10n.tryOnOrder,
-              expand: true,
-              onPressed: onOrder,
-              platform: platform,
+            const SizedBox(width: AppSpaceTokens.s16),
+            Expanded(
+              child: Button(
+                label: l10n.tryOnOrder,
+                expand: true,
+                onPressed: onOrder,
+                platform: platform,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1072,6 +1076,9 @@ class _FabricAndColour extends StatelessWidget {
   final ValueChanged<String> onFabric;
   final ValueChanged<String> onColour;
 
+  /// The row label's width, wide enough for Colour at Android's type.
+  static const double _labelWidth = 56;
+
   Widget _row(
     BuildContext context, {
     required String label,
@@ -1084,7 +1091,7 @@ class _FabricAndColour extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         SizedBox(
-          width: 48,
+          width: _labelWidth,
           child: Padding(
             padding: EdgeInsets.only(top: labelInset),
             child: Text(
@@ -1195,12 +1202,12 @@ class _TryOnBones extends StatelessWidget {
         ),
       ),
       const _OptionRowBones(
-        label: 48,
+        label: _FabricAndColour._labelWidth,
         count: kTryOnLoadingFabrics,
         item: FitBone(width: 88, height: 28, radius: 100),
       ),
       const _OptionRowBones(
-        label: 48,
+        label: _FabricAndColour._labelWidth,
         count: kTryOnLoadingColours,
         item: FitBone(width: 32, height: 32, radius: 100),
       ),
@@ -1283,22 +1290,25 @@ class _OrderBarBones extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
-      spacing: AppSpaceTokens.s16,
-      children: <Widget>[
-        Padding(
-          padding: EdgeInsetsDirectional.only(start: AppSpaceTokens.s12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              FitBone(width: 92, height: 12, radius: 4),
-              FitBone(width: 84, height: 16, radius: 4),
-            ],
+    return const SizedBox(
+      height: AppLayoutTokens.touchTarget,
+      child: Row(
+        spacing: AppSpaceTokens.s16,
+        children: <Widget>[
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: AppSpaceTokens.s12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                FitBone(width: 92, height: 12, radius: 4),
+                FitBone(width: 84, height: 16, radius: 4),
+              ],
+            ),
           ),
-        ),
-        Expanded(child: FitBone(height: 48, radius: 12)),
-      ],
+          Expanded(child: FitBone(height: 48, radius: 12)),
+        ],
+      ),
     );
   }
 }

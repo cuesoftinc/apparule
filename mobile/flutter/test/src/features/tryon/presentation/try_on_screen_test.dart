@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/fit_readout.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
@@ -173,6 +174,31 @@ void main() {
           }
           expect(find.byType(AppFitReadout), findsNWidgets(3));
           expect(find.text('Save'), findsNothing);
+        });
+
+        testWidgets('the order row floats in the shared action bar and the '
+            'last row rests clear of it', (tester) async {
+          await _pump(tester, brightness: brightness, platform: platform);
+          expect(tester.takeException(), isNull);
+          expect(
+            find.descendant(
+              of: find.byType(FloatingActionBar),
+              matching: find.text('Order This'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(FloatingActionBar),
+              matching: find.text('₦148,000'),
+            ),
+            findsOneWidget,
+          );
+          final bar = tester.getRect(find.byType(FloatingActionBar));
+          expect(
+            tester.getRect(find.text('Original')).bottom,
+            lessThan(bar.top),
+          );
         });
 
         testWidgets('no measurements hands off to Measure', (tester) async {
@@ -384,10 +410,11 @@ void main() {
   ) async {
     await _pump(tester, size: const Size(1194, 834));
     final stage = tester.getRect(find.byType(TryOnBodyStage));
-    final order = tester.getRect(find.text('Order This'));
+    final bar = tester.getRect(find.byType(FloatingActionBar));
     final fabric = tester.getRect(find.text('Satin'));
-    expect(stage.right, lessThanOrEqualTo(order.left));
+    expect(stage.bottom, lessThanOrEqualTo(bar.top));
     expect(stage.right, lessThanOrEqualTo(fabric.left));
+    expect(fabric.bottom, lessThanOrEqualTo(bar.top));
     expect(tester.takeException(), isNull);
   });
 
