@@ -30,7 +30,8 @@
   --ap-layout-control-height-sm: 40px;
   --ap-layout-touch-target: 48px;
   --ap-layout-bar-margin: 16px;
-  --ap-layout-bar-bottom: 12px;
+  --ap-layout-bar-bottom: 16px;
+  --ap-layout-bar-safe-overlap: 8px;
   --ap-layout-bar-height: 64px;
   --ap-layout-bar-item-width: 64px;
   --ap-layout-bar-inset: 8px;
