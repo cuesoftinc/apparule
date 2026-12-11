@@ -161,12 +161,12 @@ func AnonymousRead(r *http.Request) bool {
 func singleSegment(s string) bool { return s != "" && !strings.Contains(s, "/") }
 
 // CookieRequestAllowed guards cookie-authenticated requests: a present Origin
-// must be the web app exactly, and Fetch Metadata must be same-origin or
-// same-site. Without an Origin only same-origin vouches, since same-site alone
-// would admit sibling subdomains.
+// must be the web app exactly (WEB_URL or a WEB_ORIGINS entry), and Fetch
+// Metadata must be same-origin or same-site. Without an Origin only
+// same-origin vouches, since same-site alone would admit sibling subdomains.
 func CookieRequestAllowed(cfg *config.Config, r *http.Request) bool {
 	origin := strings.TrimRight(strings.TrimSpace(r.Header.Get("Origin")), "/")
-	if origin != "" && origin != cfg.WebURL {
+	if origin != "" && !cfg.IsFirstPartyOrigin(origin) {
 		return false
 	}
 	switch strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))) {

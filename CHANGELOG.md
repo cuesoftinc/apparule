@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Web writes from every listed first-party origin pass the cookie check.
 - Video check scores the frames before and after every cut.
 - Video with too many scene changes is told to trim it or use fewer cuts.
 - Video check never runs past its 90 second deadline.

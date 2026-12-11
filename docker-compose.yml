@@ -120,6 +120,7 @@ services:
       REVIEW_SIGNIN_EMAIL: ${REVIEW_SIGNIN_EMAIL:-}
       REVIEW_SIGNIN_CODE: ${REVIEW_SIGNIN_CODE:-}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
+      WEB_ORIGINS: ${WEB_ORIGINS:-}
       # Proxies in front of common, so the sign-in limits read the real caller.
       # 0 here: this stack has no proxy and its callers are one machine (every
       # web caller reaches common as the web container; an app on the API port
