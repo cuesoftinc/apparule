@@ -1,5 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -8,6 +12,7 @@ import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
@@ -24,31 +29,101 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/boot_app.dart';
 import '../../../helpers/reduced_motion.dart';
+import '../../../helpers/state_message_height.dart';
 
 /// Where each screen draws its empty state, against the Figma `Empty State`
-/// instance on the same frame (393 x 852 iOS, 412 x 915 Android): the top of
-/// the state within 2 dp, its height, and its horizontal centre. The tab
-/// screens (Orders, Notifications, Discover, Inbox, Message Requests) centre
-/// the state above the floating iOS tab bar, between the strip over it and the
-/// bar's floor at 738, so their tops sit above the screen-bottom centre.
-typedef _Figma = ({double ios, double android, double height});
+/// instance on the same frame (393 x 852 iOS, 412 x 915 Android): the state's
+/// horizontal centre and its place. The height is the one the type tokens give
+/// the copy it shows, not the Figma 272, 251, 216 or 195. The place follows
+/// how the screen lays the state out: [_Place.top] keeps the Figma top (a state
+/// under a header or a tray), [_Place.centre] keeps the Figma centre, and
+/// [_Place.tab] keeps it moved by half of how far the floating bar's floor
+/// moved from the Figma one, for the tab screens that centre the state in the
+/// gap above the bar.
+typedef _Figma = ({double ios, double android, double height, _Place place});
 
-const _Figma _following = (ios: 318, android: 288, height: 272);
-const _Figma _orders = (ios: 312, android: 337.5, height: 272);
-const _Figma _notifications = (ios: 310, android: 335.5, height: 216);
-const _Figma _discover = (ios: 328.5, android: 350, height: 251);
-const _Figma _request = (ios: 319, android: 339.5, height: 272);
-const _Figma _inbox = (ios: 340, android: 365.5, height: 272);
-const _Figma _requests = (ios: 368, android: 393.5, height: 216);
-const _Figma _newMessage = (ios: 388, android: 408, height: 195);
-const _Figma _reels = (ios: 256, android: 288, height: 272);
-const _Figma _postGone = (ios: 260, android: 296, height: 272);
-const _Figma _orderGone = (ios: 319, android: 340, height: 272);
-const _Figma _comments = (ios: 442, android: 514, height: 195);
+enum _Place { top, centre, tab }
 
-/// The floor of the gap a tab screen centres its state in on iOS: 24 above
-/// the 64 high floating bar, which sits 26 up on the 34 dp home inset.
-const double _tabBarTop = 738;
+const _Figma _following = (
+  ios: 318,
+  android: 288,
+  height: 272,
+  place: _Place.top,
+);
+const _Figma _orders = (
+  ios: 312,
+  android: 337.5,
+  height: 272,
+  place: _Place.tab,
+);
+const _Figma _notifications = (
+  ios: 310,
+  android: 335.5,
+  height: 216,
+  place: _Place.tab,
+);
+const _Figma _discover = (
+  ios: 328.5,
+  android: 350,
+  height: 251,
+  place: _Place.tab,
+);
+const _Figma _request = (
+  ios: 319,
+  android: 339.5,
+  height: 272,
+  place: _Place.centre,
+);
+const _Figma _inbox = (
+  ios: 340,
+  android: 365.5,
+  height: 272,
+  place: _Place.tab,
+);
+const _Figma _requests = (
+  ios: 368,
+  android: 393.5,
+  height: 216,
+  place: _Place.tab,
+);
+const _Figma _newMessage = (
+  ios: 388,
+  android: 408,
+  height: 195,
+  place: _Place.centre,
+);
+const _Figma _reels = (ios: 256, android: 288, height: 272, place: _Place.top);
+const _Figma _postGone = (
+  ios: 260,
+  android: 296,
+  height: 272,
+  place: _Place.top,
+);
+const _Figma _orderGone = (
+  ios: 319,
+  android: 340,
+  height: 272,
+  place: _Place.centre,
+);
+
+/// The floor of the gap a tab screen centres its state in: 24 above the
+/// floating bar, which is [AppLayoutTokens.barHeight] tall and sits at
+/// [floatingBarRestOffset] over the system inset on the screen's foot.
+double _barFloor(bool ios) {
+  final screen = ios ? 852.0 : 915.0;
+  final inset = ios ? 34.0 : 16.0;
+  return screen -
+      math.max(
+        AppLayoutTokens.barBottom,
+        inset - AppLayoutTokens.barSafeOverlap,
+      ) -
+      AppLayoutTokens.barHeight -
+      AppSpaceTokens.s24;
+}
+
+/// The same floor in the Figma frames, 26 up on the 34 dp home inset under a
+/// 64 high pill on iOS, and 811 on Android.
+double _figmaBarFloor(bool ios) => ios ? 738 : 811;
 
 class _EmptyAssetBundle extends CachingAssetBundle {
   @override
@@ -137,12 +212,31 @@ void _expectAt(WidgetTester tester, bool ios, _Figma figma) {
   final found = find.byType(StateMessage);
   expect(found, findsOneWidget);
   final rect = tester.getRect(found);
+  final top = ios ? figma.ios : figma.android;
+  switch (figma.place) {
+    case _Place.top:
+      expect(rect.top, closeTo(top, 2), reason: 'top of the state');
+    case _Place.centre:
+      expect(
+        rect.center.dy,
+        closeTo(top + figma.height / 2, 2),
+        reason: 'centre of the state',
+      );
+    case _Place.tab:
+      expect(
+        rect.center.dy,
+        closeTo(
+          top + figma.height / 2 + (_barFloor(ios) - _figmaBarFloor(ios)) / 2,
+          2,
+        ),
+        reason: 'centre of the state in the gap above the bar',
+      );
+  }
   expect(
-    rect.top,
-    closeTo(ios ? figma.ios : figma.android, 2),
-    reason: 'top of the state',
+    rect.height,
+    closeTo(stateMessageHeightFor(tester), 0.5),
+    reason: 'height',
   );
-  expect(rect.height, closeTo(figma.height, 0.5), reason: 'height');
   expect(rect.center.dx, closeTo(ios ? 196.5 : 206, 0.5), reason: 'centre');
 }
 
@@ -152,12 +246,12 @@ void _expectInGap(WidgetTester tester, double stripTop) {
   final rect = tester.getRect(find.byType(StateMessage));
   expect(
     rect.center.dy,
-    closeTo((stripTop + _tabBarTop) / 2, 1),
+    closeTo((stripTop + _barFloor(true)) / 2, 1),
     reason: 'middle of the gap above the tab bar',
   );
   expect(
     rect.bottom,
-    lessThanOrEqualTo(_tabBarTop),
+    lessThanOrEqualTo(_barFloor(true)),
     reason: 'clear of the bar',
   );
 }
@@ -309,17 +403,27 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      _expectAt(tester, ios, _comments);
+      // The floating composer leaves the panel whole: the state centres in
+      // it and stands clear of the composer.
+      final rect = tester.getRect(find.byType(StateMessage));
+      final panel = tester.getRect(find.byType(CommentsPanel));
+      expect(rect.center.dy, closeTo(panel.center.dy, 2), reason: 'centre');
+      expect(
+        rect.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(AppComposer)).top),
+      );
+      expect(rect.height, closeTo(stateMessageHeightFor(tester), 0.5));
+      expect(rect.center.dx, closeTo(ios ? 196.5 : 206, 0.5));
     });
 
     _screen('$tag Profile tab centres under the tabs', (tester) async {
       await boot(tester, posts: _Posts());
       routerOf(tester).go(const ProfileRoute().location);
       await tester.pumpAndSettle();
-      // The Figma State area runs from under the tabs to the top of the tab
-      // bar: 738 on iOS (the bar floats) and 811 on Android.
+      // The State area runs from under the tabs to the floor above the tab
+      // bar, which floats.
       final tabsBottom = tester.getRect(find.byType(ProfileTabs).first).bottom;
-      final bottom = ios ? _tabBarTop : 811.0;
+      final bottom = _barFloor(ios);
       final rect = tester.getRect(find.byType(StateMessage));
       expect(rect.center.dy, closeTo((tabsBottom + bottom) / 2, 2));
     });

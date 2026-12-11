@@ -14,14 +14,16 @@ import '../../../../helpers/state_message_height.dart';
 
 /// Where the story states draw against the Figma `Empty State` instance on
 /// the same frame (393 x 852 iOS, 412 x 915 Android): the instance top
-/// includes its own 32 dp padding. The state is centred on the Figma instance
-/// and takes the height its type tokens give it.
+/// includes its own 32 dp padding. The state keeps the Figma instance's top,
+/// or its centre when the screen centres it ([centred]), and takes the height
+/// its type tokens give it.
 void _expectOnInstance(
   WidgetTester tester, {
   required double figmaTop,
   required double figmaHeight,
   required int bodyLines,
   bool action = true,
+  bool centred = false,
 }) {
   final rect = tester.getRect(find.byType(StateMessage));
   expect(
@@ -29,11 +31,15 @@ void _expectOnInstance(
     closeTo(stateMessageHeight(bodyLines: bodyLines, action: action), 0.5),
     reason: 'height',
   );
-  expect(
-    rect.center.dy,
-    closeTo(figmaTop + figmaHeight / 2, 2),
-    reason: 'centre',
-  );
+  if (centred) {
+    expect(
+      rect.center.dy,
+      closeTo(figmaTop + figmaHeight / 2, 2),
+      reason: 'centre',
+    );
+  } else {
+    expect(rect.top, closeTo(figmaTop, 2), reason: 'top');
+  }
 }
 
 Future<void> _pump(
@@ -188,6 +194,7 @@ void main() {
           figmaHeight: 216,
           bodyLines: 2,
           action: false,
+          centred: true,
         );
       } finally {
         debugDefaultTargetPlatformOverride = null;
