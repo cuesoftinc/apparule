@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../adaptive/adaptive_helpers.dart';
 

@@ -192,7 +192,7 @@ void main() {
       expect((await repo.currentBody())?.torsoCm, 92.7);
     });
 
-    test('draws the sample body of the account\'s choice (R118)', () async {
+    test('draws the sample body of the account’s choice (R118)', () async {
       final scans = _StubMeasurements(<MeasurementSession>[
         _session('scan', 'mediapipe_2d_v2', _women),
       ]);

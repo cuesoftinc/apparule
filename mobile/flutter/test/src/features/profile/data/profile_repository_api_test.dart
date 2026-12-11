@@ -174,7 +174,8 @@ void main() {
     });
   });
 
-  test('the body choice is read from the account and goes through PATCH', () async {
+  test('the body choice is read from the account and goes through '
+      'PATCH', () async {
     final rig = RecordingDio(
       (options, body) => jsonReply(200, <String, Object?>{
         ..._account,
