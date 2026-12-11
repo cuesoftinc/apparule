@@ -10,10 +10,11 @@ import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
-import { Flag, Radio } from "@/components/icons";
+import { Ban, Flag, MicOff, Radio } from "@/components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveComment } from "@/models/entities/live";
-import { useNativeHls } from "@/components/reels/use-media-query";
+import { HlsVideo } from "@/components/media/HlsVideo";
+import { useHlsSupported } from "@/components/media/use-hls";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -94,13 +95,15 @@ export function RoomMedia({
   /** Drawn over the still: the host's camera. */
   children?: ReactNode;
 }) {
-  const native = useNativeHls();
+  const supported = useHlsSupported();
+  const [failed, setFailed] = useState(false);
   return (
     <>
       <div className="absolute inset-x-0 top-[72px] bottom-[210px] md:inset-y-0">
-        {manifest && native ? (
-          <video
-            src={manifest}
+        {manifest && supported && !failed ? (
+          <HlsVideo
+            manifest={manifest}
+            onFail={() => setFailed(true)}
             poster={poster ?? undefined}
             autoPlay
             playsInline
@@ -148,17 +151,25 @@ export function RoomBanner({ children }: { children: ReactNode }) {
   );
 }
 
+const ROW_ACTION =
+  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100";
+
 /** The chat as the last few lines over the media, newest at the bottom. */
 export function RoomComments({
   comments,
   hostUsername,
   onReport,
+  onHide,
+  onMute,
   className,
 }: {
   comments: LiveComment[];
   hostUsername: string;
   /** Reports a line; the host's own and the viewer's own carry none. */
   onReport?: (comment: LiveComment) => (() => void) | undefined;
+  /** The host's controls: hide a line, mute its author. */
+  onHide?: (comment: LiveComment) => void;
+  onMute?: (comment: LiveComment) => void;
   className?: string;
 }) {
   const t = useT();
@@ -178,8 +189,9 @@ export function RoomComments({
       )}
     >
       {comments.slice(-6).map((c) => {
-        const report =
-          c.author.username === hostUsername ? undefined : onReport?.(c);
+        const own = c.author.username === hostUsername;
+        const report = own ? undefined : onReport?.(c);
+        const moderated = !own && Boolean(onHide || onMute);
         return (
           <li key={c.id} className="group flex items-start gap-3">
             <span className="relative mt-0.5 size-6 shrink-0 overflow-hidden rounded-pill bg-border">
@@ -212,10 +224,32 @@ export function RoomComments({
                   displayName: c.author.display_name,
                 })}
                 onClick={report}
-                className="ms-auto grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100"
+                className={clsx("ms-auto", ROW_ACTION)}
               >
                 <Flag size={14} aria-hidden />
               </Pressable>
+            ) : null}
+            {moderated ? (
+              <span className="ms-auto flex shrink-0 gap-1">
+                <Pressable
+                  type="button"
+                  aria-label={t("Hide {name}’s comment", {
+                    name: c.author.display_name,
+                  })}
+                  onClick={() => onHide?.(c)}
+                  className={ROW_ACTION}
+                >
+                  <Ban size={14} aria-hidden />
+                </Pressable>
+                <Pressable
+                  type="button"
+                  aria-label={t("Mute {name}", { name: c.author.display_name })}
+                  onClick={() => onMute?.(c)}
+                  className={ROW_ACTION}
+                >
+                  <MicOff size={14} aria-hidden />
+                </Pressable>
+              </span>
             ) : null}
           </li>
         );

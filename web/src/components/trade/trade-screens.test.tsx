@@ -15,8 +15,8 @@ const hooks = vi.hoisted(() => ({
   usePressReplays: vi.fn(),
 }));
 vi.mock("@/controllers/use-trade", () => hooks);
-vi.mock("@/components/reels/use-media-query", () => ({
-  useNativeHls: () => false,
+vi.mock("@/components/media/use-hls", () => ({
+  useHlsSupported: () => false,
 }));
 
 const ready = <T,>(data: T) => ({ status: "ready" as const, data });
