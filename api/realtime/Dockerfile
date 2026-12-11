@@ -1,7 +1,7 @@
 # api/realtime. Build context = the repository root:
 #   docker build -f api/realtime/Dockerfile .
 # ---- deps ----
-FROM node:24-slim AS deps
+FROM mirror.gcr.io/library/node:24-slim AS deps
 WORKDIR /app
 COPY api/realtime/package*.json api/realtime/.npmrc ./
 # docker build --secret id=node_auth_token,env=NODE_AUTH_TOKEN (read:packages on the cuesoftinc registry)
@@ -9,14 +9,14 @@ RUN --mount=type=secret,id=node_auth_token \
     NODE_AUTH_TOKEN="$(cat /run/secrets/node_auth_token)" npm ci
 
 # ---- builder ----
-FROM node:24-slim AS builder
+FROM mirror.gcr.io/library/node:24-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY api/realtime/ ./
 RUN npm run build
 
 # ---- runtime ----
-FROM node:24-slim AS runner
+FROM mirror.gcr.io/library/node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY api/realtime/package*.json api/realtime/.npmrc ./
