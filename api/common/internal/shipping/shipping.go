@@ -390,6 +390,13 @@ func openAdapter(name string, cr Credentials, c Config) (Carrier, error) {
 			return nil, err
 		}
 		return NewTerminal(Config{Carrier: name, APIKey: cr.APIKey, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil), nil
+	case "easypost":
+		if err := need(envKey, flat); err != nil {
+			return nil, err
+		}
+		e := NewEasyPost(Config{Carrier: name, APIKey: cr.APIKey, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil)
+		e.USDPer = c.USDPer
+		return e, nil
 	}
 	known := append([]string(nil), Known...)
 	sort.Strings(known)
