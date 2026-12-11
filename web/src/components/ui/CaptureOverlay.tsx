@@ -21,6 +21,11 @@ import {
 const VIEWPORT = [360, 640] as const;
 
 /** The SVG transform that puts a traced outline on the guide rectangle of the 360 x 640 viewport. */
+/** An SVG transform attribute from its functions and their arguments. */
+function svgTransform(fns: string[][]): string {
+  return fns.map(([name, ...args]) => `${name}(${args.join(" ")})`).join(" ");
+}
+
 export function outlinePlacement(box: readonly [number, number]): string {
   const [vw, vh] = VIEWPORT;
   const wanted = vh * CAPTURE_OUTLINE_HEIGHT;
@@ -28,7 +33,10 @@ export function outlinePlacement(box: readonly [number, number]): string {
   const scale = height / box[1];
   const x = (vw - box[0] * scale) / 2;
   const y = vh * CAPTURE_OUTLINE_TOP + (wanted - height) / 2;
-  return `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(5)})`;
+  return svgTransform([
+    ["translate", x.toFixed(2), y.toFixed(2)],
+    ["scale", scale.toFixed(5)],
+  ]);
 }
 
 export type CaptureGuideState =

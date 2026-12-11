@@ -18,6 +18,7 @@ const Map<String, String> _ownOnly = <String, String>{
   'adsRateCardProvider': 'the price list',
   '_weeksProvider': 'the fashion week calendar',
   'bodyRepositoryProvider': "the viewer's own body",
+  'bodyChoiceProvider': "the viewer's own body choice",
   'summaryProvider': "the viewer's own live summary",
   'ownLooksProvider': "the viewer's own looks a live can pin",
   '_storyStillProvider': "the viewer's own story a reply answers",

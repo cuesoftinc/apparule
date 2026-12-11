@@ -91,7 +91,7 @@ class _AppWordmark extends StatelessWidget {
                 softWrap: false,
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  fontFamily: 'Space Grotesk',
+                  fontFamily: AppTypography.displayFamily,
                   fontWeight: FontWeight.w400,
                   fontSize: _kAppFontSize * scale,
                   height: _kAppHeight / _kAppFontSize,
