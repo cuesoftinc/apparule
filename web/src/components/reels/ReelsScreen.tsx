@@ -16,7 +16,7 @@ import {
 } from "react";
 import clsx from "clsx";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { Check, X } from "lucide-react";
+import { Check, X } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useReels, type ReelNotice } from "@/controllers/use-reels";
 import type { ReelsTab } from "@/models/entities/reel";

@@ -133,17 +133,19 @@ class _ConnectPayoutsScreenState extends ConsumerState<ConnectPayoutsScreen>
       subtitle: l10n.connectIntro,
       onBack: _back,
       backLabel: l10n.screenBackLabel,
-      body: ListView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s24,
+      body: Builder(
+        builder: (context) => ListView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s24,
+            ),
           ),
+          children: <Widget>[body],
         ),
-        children: <Widget>[body],
       ),
     );
   }

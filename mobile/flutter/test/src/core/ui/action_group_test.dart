@@ -34,8 +34,8 @@ void main() {
     expect(copy.top, share.top);
     expect(copy.height, share.height);
     expect(primary.bottom, lessThan(copy.top));
-    expect(primary.height, 44);
-    expect(copy.height, 44);
+    expect(primary.height, 48);
+    expect(copy.height, 48);
   });
 
   testWidgets('on a tablet everything is one line, the primary last', (

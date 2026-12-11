@@ -5,7 +5,7 @@
 // the shopper in full, or refund part and release the rest. Staff only.
 import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
-import { Shield } from "lucide-react";
+import { Shield } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useDisputes } from "@/controllers/use-disputes";
 import type { DisputeOutcome, StaffDispute } from "@/models";
@@ -141,7 +141,7 @@ function SettleSheet({
                 role="radio"
                 aria-checked={outcome === option.value}
                 onClick={() => setOutcome(option.value)}
-                className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-card border px-4 py-3 text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none ${
+                className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-card border px-page py-3 text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none ${
                   outcome === option.value
                     ? "border-accent-start bg-accent-tint"
                     : "border-border"
@@ -174,7 +174,7 @@ function SettleSheet({
         ) : null}
         <p
           data-testid="settle-split"
-          className="rounded-card bg-raised px-4 py-3 text-body text-text"
+          className="rounded-card bg-raised px-page py-3 text-body text-text"
         >
           {t("Shopper {money} · Designer {money2} · Fee {money3}", {
             money: money(shares.refund),
@@ -377,7 +377,7 @@ export function DisputesView() {
           {loading ? (
             <DisputesSkeleton />
           ) : (
-            <ul aria-label={t("Disputes")} className="px-4 md:px-0">
+            <ul aria-label={t("Disputes")} className="px-page md:px-0">
               {disputes.map((dispute) => (
                 <DisputeRow
                   key={dispute.order_id}

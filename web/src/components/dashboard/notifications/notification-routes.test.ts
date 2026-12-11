@@ -52,3 +52,23 @@ describe("report decisions", () => {
     expect(routeOf(decision)).toBe(SUPPORT_HREF);
   });
 });
+
+describe("wholesale order and sample notices (R122)", () => {
+  const notice = (kind: Notification["kind"]) =>
+    ({ kind, payload_ref: "ord 1", actor: null }) as unknown as Notification;
+  it("open the order or the sample request, and no post", () => {
+    for (const kind of [
+      "wholesale_order",
+      "wholesale_order_decision",
+    ] as const) {
+      expect(postOf(notice(kind))).toBeNull();
+      expect(routeOf(notice(kind))).toBe("/dashboard/wholesale/orders/ord%201");
+    }
+    for (const kind of ["sample_request", "sample_decision"] as const) {
+      expect(postOf(notice(kind))).toBeNull();
+      expect(routeOf(notice(kind))).toBe(
+        "/dashboard/wholesale/samples/ord%201",
+      );
+    }
+  });
+});

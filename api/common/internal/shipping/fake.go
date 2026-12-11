@@ -26,6 +26,22 @@ type Fake struct {
 	InsuredAt int64
 	// FailQuote, when set, makes Quote return it.
 	FailQuote error
+	// NoDedupe makes the fake buy a label on every call, as a carrier with no idempotency would; Purchases
+	// counts them, and the carrier-side record FindLabel reads is kept either way.
+	NoDedupe  bool
+	Purchases int
+	// BuyDelay holds every purchase for this long before it is made.
+	BuyDelay time.Duration
+	// DraftRef, when set, makes a purchase come from a draft of that id: the fake reports it through Progress
+	// before buying and keeps the purchase under it, so FindLabel finds it only when the draft is in Tried.
+	DraftRef string
+	// DropReply makes a purchase go through at the carrier and then fail on the way back, as a timeout does.
+	DropReply error
+	// FailFind, when set, makes FindLabel return it.
+	FailFind error
+	// LastQuote and LastLabel are the newest requests the fake was given, for a test to read.
+	LastQuote QuoteRequest
+	LastLabel LabelRequest
 	// Inline makes the label and the invoice come back as data URLs, as DHL's do.
 	Inline bool
 	// Alias, when set, is the name the fake answers to, so a router can front two of them.
@@ -36,13 +52,15 @@ type Fake struct {
 	Origins []string
 	Now     func() time.Time
 
-	mu     sync.Mutex
-	events map[string][]Event
-	bought map[string]Label
+	mu      sync.Mutex
+	events  map[string][]Event
+	bought  map[string]Label
+	byRef   map[string]Label
+	byDraft map[string]Label
 }
 
 func NewFake(webhookSecret string) *Fake {
-	return &Fake{secret: webhookSecret, Now: time.Now, events: map[string][]Event{}, bought: map[string]Label{}}
+	return &Fake{secret: webhookSecret, Now: time.Now, events: map[string][]Event{}, bought: map[string]Label{}, byRef: map[string]Label{}, byDraft: map[string]Label{}}
 }
 
 func (f *Fake) Name() string {
@@ -91,6 +109,9 @@ func routeClass(from, to string) (string, int, int, int64) {
 }
 
 func (f *Fake) Quote(_ context.Context, q QuoteRequest) ([]Rate, error) {
+	f.mu.Lock()
+	f.LastQuote = q
+	f.mu.Unlock()
 	if f.FailQuote != nil {
 		return nil, f.FailQuote
 	}
@@ -126,13 +147,26 @@ func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 	if f.FailLabel != nil {
 		return Label{}, f.FailLabel
 	}
+	if f.BuyDelay > 0 {
+		time.Sleep(f.BuyDelay)
+	}
+	if f.DraftRef != "" && l.Progress != nil {
+		if err := l.Progress(f.DraftRef); err != nil {
+			return Label{}, err
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if got, ok := f.bought[l.Reference]; ok {
+	if got, ok := f.bought[l.Reference]; ok && !f.NoDedupe {
 		return got, nil
 	}
+	f.Purchases++
+	f.LastLabel = l
 	sum := sha256.Sum256([]byte(l.Reference))
 	tn := "FK" + strings.ToUpper(hex.EncodeToString(sum[:5]))
+	if f.NoDedupe {
+		tn += fmt.Sprintf("-%d", f.Purchases)
+	}
 	label := Label{Carrier: f.Name(), CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", LabelFormat: "PDF",
 		TrackingURL: "https://track.apparule.invalid/" + tn, CostCents: l.Rate.Total() + f.LabelCostDelta}
 	if l.International {
@@ -145,7 +179,33 @@ func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 		}
 	}
 	f.bought[l.Reference] = label
+	if f.DraftRef != "" {
+		f.byDraft[f.DraftRef] = label
+	} else {
+		f.byRef[l.Reference] = label
+	}
+	if f.DropReply != nil {
+		return Label{}, f.DropReply
+	}
 	return label, nil
+}
+
+// FindLabel reads the carrier's own record of what was bought for a reference.
+func (f *Fake) FindLabel(_ context.Context, l LabelRequest) (*Label, error) {
+	if f.FailFind != nil {
+		return nil, f.FailFind
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if got, ok := f.byRef[l.Reference]; ok {
+		return &got, nil
+	}
+	for _, d := range l.Tried {
+		if got, ok := f.byDraft[d]; ok {
+			return &got, nil
+		}
+	}
+	return nil, nil
 }
 
 // Push adds tracking events, as a carrier would.

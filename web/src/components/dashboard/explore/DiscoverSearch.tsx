@@ -9,7 +9,7 @@ import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { useId, useState, type FormEvent } from "react";
 import clsx from "clsx";
-import { MapPin, Search, SlidersHorizontal, User } from "lucide-react";
+import { MapPin, Search, SlidersHorizontal, User } from "@/components/icons";
 import type { RecentKind, RecentSearch } from "@/controllers/use-explore";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { useT } from "@/i18n/I18nProvider";
@@ -107,7 +107,7 @@ export function DiscoverSearch({
           aria-label={t("Recent searches")}
           className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-border bg-bg-elev pb-2 shadow-lg"
         >
-          <h2 className="flex h-[57px] items-center px-4 pt-2 font-sans text-body font-semibold text-text">
+          <h2 className="flex h-[57px] items-center px-page pt-2 font-sans text-body font-semibold text-text">
             {t("Recent Searches")}
           </h2>
           <ul>
@@ -122,7 +122,7 @@ export function DiscoverSearch({
                       onSubmit(term);
                       setOpen(false);
                     }}
-                    className="flex h-12 w-full cursor-pointer items-center gap-3 px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                    className="flex h-12 w-full cursor-pointer items-center gap-3 px-page text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                   >
                     <Icon size={20} className="shrink-0" aria-hidden />
                     <span className="truncate">{term}</span>

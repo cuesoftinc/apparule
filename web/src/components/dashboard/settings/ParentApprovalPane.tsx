@@ -6,7 +6,7 @@
 // pane, and the whole screen of a held account (ParentHold).
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileText, Lock, Mail, Trash2 } from "lucide-react";
+import { ArrowLeft, FileText, Lock, Mail, Trash2 } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -117,14 +117,14 @@ export function ParentApprovalView({
       ) : failed || !account ? (
         <PaneError title={t("Couldn't load your account")} onRetry={reload} />
       ) : !consent ? (
-        <div className="px-4 py-2">
+        <div className="px-page py-2">
           <Banner tone="info">
             {t("Your account does not need a parent or guardian's approval.")}
           </Banner>
         </div>
       ) : (
         <div className="flex flex-col">
-          <div className="px-4 pb-2">
+          <div className="px-page pb-2">
             <Banner tone={parentConsentBanner(consent).tone}>
               {parentConsentBanner(consent).message}
             </Banner>
@@ -163,7 +163,7 @@ export function ParentApprovalView({
               <GroupTitle>{t("Send a New Link")}</GroupTitle>
               <form
                 noValidate
-                className="flex flex-col gap-3 px-4 pb-6 pt-1"
+                className="flex flex-col gap-3 px-page pb-6 pt-1"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void send();

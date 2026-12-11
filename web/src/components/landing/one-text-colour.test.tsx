@@ -7,6 +7,7 @@ import { classConflicts, colourUtility } from "@/lib/class-conflicts";
 import { ForDesigners } from "./ForDesigners";
 import { GetTheApp } from "./GetTheApp";
 import { Hero } from "./Hero";
+import { HeroArt } from "./HeroArt";
 import { HowItWorks } from "./HowItWorks";
 import { LandingFooter } from "./LandingFooter";
 import { LandingImage } from "./LandingImage";
@@ -197,6 +198,9 @@ const PARTS: Record<string, ReactElement> = {
       <LandingButton href="#x" variant="ghost">
         Ghost
       </LandingButton>
+      <LandingButton href="#x" variant="link">
+        Link
+      </LandingButton>
       <LandingButton href="#x" size="nav">
         Nav
       </LandingButton>
@@ -306,6 +310,7 @@ const PARTS: Record<string, ReactElement> = {
   ),
   Counter: <Counter text="$1,200" />,
   Parallax: <Parallax amplitude={24}>x</Parallax>,
+  HeroArt: <HeroArt>x</HeroArt>,
   Reveal: (
     <>
       <Reveal tilt>x</Reveal>
@@ -375,9 +380,9 @@ const PARTS: Record<string, ReactElement> = {
     />
   ),
   ChildSafetyPage: <ChildSafetyPage />,
+  PrivacyPage: <PrivacyPage />,
   DeleteAccountPage: <DeleteAccountPage />,
   SupportPage: <SupportPage />,
-  PrivacyPage: <PrivacyPage />,
 };
 
 // Drawn inside Device or the events' stage, never on their own (RunwayScrub is

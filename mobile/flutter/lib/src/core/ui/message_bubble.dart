@@ -9,7 +9,6 @@ import 'package:apparule/src/core/ui/date_divider.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Message Bubble` Side axis (278:2027).
@@ -247,7 +246,7 @@ class MessageBubble extends StatelessWidget {
                   spacing: AppSpaceTokens.s4,
                   children: <Widget>[
                     Icon(
-                      LucideIcons.circleAlert,
+                      AppIcons.alertCircle,
                       size: 12,
                       color: colors.stateDanger,
                     ),

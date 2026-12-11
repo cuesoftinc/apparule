@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:apparule/l10n/generated/app_localizations_ar.dart';
 import 'package:apparule/src/core/ui/action_row.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
-import 'package:apparule/src/core/ui/chat_composer.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/cover_picker.dart';
@@ -201,16 +201,17 @@ void main() {
             delivery: MessageDelivery.failed,
             onRetry: () {},
           ),
-          ChatComposer(
+          AppComposer(
             controller: TextEditingController(),
             onSend: (_) {},
-            onCamera: () {},
+            hint: ar.chatComposerHint,
           ),
-          ChatComposer(
+          AppComposer(
             controller: TextEditingController(),
             onSend: (_) {},
-            onCamera: () {},
-            state: ChatComposerState.disabled,
+            hint: ar.chatComposerHint,
+            disabledHint: ar.chatComposerBlocked,
+            state: AppComposerState.disabled,
           ),
         ],
       ),

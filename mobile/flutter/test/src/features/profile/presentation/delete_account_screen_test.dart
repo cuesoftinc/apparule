@@ -87,9 +87,9 @@ void main() {
         // One bar title on both platforms: the heading; no small parent title.
         expect(find.text('Settings'), findsNothing);
 
-        // 52 px rounded buttons on iOS, 44 px pills on Android.
+        // 44 px faces in the floating action bar, in 48 px touch slots.
         final deleteButton = find.widgetWithText(Button, 'Delete My Account');
-        expect(tester.getSize(deleteButton).height, 44);
+        expect(tester.getSize(deleteButton).height, 48);
         expect(
           tester.widget<Button>(deleteButton).kind,
           ButtonKind.destructive,
@@ -128,6 +128,12 @@ void main() {
     final link = find.widgetWithText(Button, 'Read the Account Deletion Page');
     expect(tester.widget<Button>(link).kind, ButtonKind.ghost);
     await tester.ensureVisible(link);
+    // The page runs under the floating bar: scroll the link clear of it.
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(link);
     await tester.pumpAndSettle();
 

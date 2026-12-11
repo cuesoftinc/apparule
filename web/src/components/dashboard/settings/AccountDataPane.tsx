@@ -3,7 +3,7 @@
 // Account and Data (B7): Download My Data, Measurement Vault, Connected
 // Accounts and Delete Account. The B4 rights links resolve here.
 import { useRouter } from "next/navigation";
-import { Ban, Link2, Ruler, Send } from "lucide-react";
+import { Ban, Link2, Ruler, Send } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { useToasts } from "../toast-context";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
@@ -57,7 +57,7 @@ export function AccountDataPane() {
       ) : (
         <div className="flex flex-col">
           {account.deletion_state === "deletion_pending" ? (
-            <div className="px-4 pb-2">
+            <div className="px-page pb-2">
               <Banner tone="warn">
                 {t(
                   "Account deletion requested. Your data is removed after 30 days, and signing in before then cancels it.",

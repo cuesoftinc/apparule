@@ -9,11 +9,12 @@
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import type { ReportSubjectKind } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { INBOX_REFRESH_EVENT } from "@/controllers/use-inbox";
+import { Composer } from "@/components/ui/Composer";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   useConversation,
@@ -25,14 +26,12 @@ import { ReportDialog } from "../safety/ReportDialog";
 import {
   isMessagingRestricted,
   MessagingRestrictedBanner,
-  RestrictedComposer,
 } from "../safety/MessagingRestricted";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { useToasts } from "../toast-context";
 import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
 import { ChatHeader } from "./ChatHeader";
 import { ChatIntro, ChatSkeleton, StaleBanner } from "./ChatStates";
-import { Composer } from "./Composer";
 import { GroupInfoPanel } from "./GroupInfoPanel";
 import { MessageActionsDialog } from "./MessageActionsDialog";
 import { MESSAGES_FRAME } from "./messages-frame";
@@ -288,7 +287,7 @@ export function ChatPane({ id }: { id: string }) {
             aria-label={t("Messages")}
             aria-live="polite"
             className={clsx(
-              "flex min-h-0 flex-1 flex-col overflow-y-auto pe-2",
+              "flex min-h-0 flex-1 flex-col overflow-y-auto pe-2 pb-bar-inset",
               conversation.request_sent && "justify-end",
             )}
           >
@@ -337,7 +336,7 @@ export function ChatPane({ id }: { id: string }) {
               />
             ) : null}
             {waiting ? (
-              <div className="flex justify-center px-4 py-2">
+              <div className="flex justify-center px-page py-2">
                 <span
                   data-testid="waiting-pill"
                   className="rounded-pill bg-raised px-3 py-1 text-micro text-text-2"
@@ -363,16 +362,22 @@ export function ChatPane({ id }: { id: string }) {
             }
           />
         ) : restrictedUntil ? (
-          <div className="flex flex-col gap-3 px-4 pb-3">
+          <div className="flex flex-col gap-3 px-page pb-3">
             <MessagingRestrictedBanner
               until={restrictedUntil}
               onAskForReview={() => void askForReview()}
             />
-            <RestrictedComposer />
+            <Composer
+              data-testid="restricted-composer"
+              label={t("Messaging is restricted")}
+              lockedReason={t("Messaging is restricted")}
+              onSend={() => undefined}
+            />
           </div>
         ) : (
           <Composer
             key={id}
+            placement="absolute"
             lockedReason={lockedReason}
             replyingTo={
               replyTarget
@@ -408,7 +413,7 @@ export function ChatPane({ id }: { id: string }) {
       <section
         aria-label={t("Conversation")}
         className={clsx(
-          "flex min-w-0 flex-1 flex-col pt-2",
+          "relative flex min-w-0 flex-1 flex-col pt-2",
           MESSAGES_FRAME.paneTop,
           infoOpen && "hidden xl:flex",
         )}

@@ -203,7 +203,6 @@ class _PostComments extends StatelessWidget {
           child: CommentsPanel(
             postId: postId,
             showComposer: false,
-            bottomInset: MediaQuery.paddingOf(context).bottom,
           ),
         ),
       ],

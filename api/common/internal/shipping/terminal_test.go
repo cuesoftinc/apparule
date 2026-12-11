@@ -294,3 +294,67 @@ func TestTerminalSignsItsWebhooksInItsOwnHeader(t *testing.T) {
 		t.Fatal("header")
 	}
 }
+
+func TestTerminalSendsTheReceiversEmail(t *testing.T) {
+	calls := &terminalCalls{}
+	tm := newTerminal(t, terminalRates, calls)
+	q := terminalRequest()
+	q.To.Email = "amy@example.com"
+	if _, err := tm.Quote(context.Background(), q); err != nil {
+		t.Fatal(err)
+	}
+	if calls.body["POST /addresses"]["email"] != "amy@example.com" {
+		t.Fatalf("the receiver's address: %v", calls.body["POST /addresses"])
+	}
+}
+
+func TestTerminalFindLabelReadsBackBookedShipmentsOnly(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/shipments/SH-1":
+			_, _ = w.Write([]byte(`{"status":true,"data":{"shipment_id":"SH-1","status":"confirmed","extras":{"tracking_number":"TRK9","shipping_label_url":"https://files/l.pdf","tracking_url":"https://t/9"}}}`))
+		case "/shipments/SH-2":
+			_, _ = w.Write([]byte(`{"status":true,"data":{"shipment_id":"SH-2","status":"draft","extras":{}}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	tm := NewTerminal(Config{APIKey: "k", BaseURL: srv.URL}, srv.Client())
+	ctx := context.Background()
+	l := LabelRequest{Rate: Rate{ID: "terminal:SH-2:rt-1:x", Carrier: "dhl express", AmountCents: 100, InsuranceCents: 5}}
+	if got, err := tm.FindLabel(ctx, l); err != nil || got != nil {
+		t.Fatalf("a draft is no purchase: %+v %v", got, err)
+	}
+	l.Tried = []string{"SH-3", "SH-1"}
+	got, err := tm.FindLabel(ctx, l)
+	if err != nil || got == nil || got.TrackingNumber != "TRK9" || got.CarrierRef != "SH-1" || got.CostCents != 105 || got.Carrier != "dhl express" {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestTerminalReportsTheDraftItBuysFromBeforeBuying(t *testing.T) {
+	calls := &terminalCalls{}
+	tm := newTerminal(t, terminalRates, calls)
+	var reported []string
+	var pickupsThen int
+	l := terminalLabelRequest(tm, terminalRequest().Parcel, -time.Minute)
+	l.Progress = func(ref string) error { reported = append(reported, ref); pickupsThen = len(calls.pickups); return nil }
+	if _, err := tm.BuyLabel(context.Background(), l); err != nil {
+		t.Fatal(err)
+	}
+	if len(reported) != 1 || reported[0] != "SH-2" || pickupsThen != 0 {
+		t.Fatalf("reported %v with %d pickups at the time", reported, pickupsThen)
+	}
+}
+
+func TestTerminalDoesNotBookWhenTheDraftCannotBeKept(t *testing.T) {
+	calls := &terminalCalls{}
+	tm := newTerminal(t, terminalRates, calls)
+	keep := errors.New("database down")
+	l := terminalLabelRequest(tm, terminalRequest().Parcel, -time.Minute)
+	l.Progress = func(string) error { return keep }
+	if _, err := tm.BuyLabel(context.Background(), l); !errors.Is(err, keep) || len(calls.pickups) != 0 {
+		t.Fatalf("%v after %d pickups", err, len(calls.pickups))
+	}
+}

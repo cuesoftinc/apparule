@@ -10,6 +10,9 @@ type PersonRef struct {
 	AvatarURL   *string `json:"avatar_url"`
 	IsDesigner  bool    `json:"is_designer"`
 	Verified    bool    `json:"verified"`
+	// PressVerified and BuyerVerified are the staff-checked press and buyer badges.
+	PressVerified bool `json:"press_verified,omitempty"`
+	BuyerVerified bool `json:"buyer_verified,omitempty"`
 }
 
 type EventVenue struct {

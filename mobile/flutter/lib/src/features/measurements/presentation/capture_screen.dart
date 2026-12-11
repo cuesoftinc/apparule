@@ -58,7 +58,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// C6 — measurement capture (mobile-implementation.md §10; pages.md C6;
@@ -1387,7 +1386,7 @@ class _DevScenarioAction extends ConsumerWidget {
     final l10n = context.l10n;
 
     return AppIconButton(
-      icon: LucideIcons.flaskConical,
+      icon: AppIcons.flask,
       size: AppIconButtonSize.s,
       plain: true,
       semanticLabel: l10n.captureDevScenarioLabel,
@@ -1461,7 +1460,7 @@ class _DevScenarioList extends ConsumerWidget {
                               ? fake?.frontSampleId
                               : fake?.sideSampleId))
                         Icon(
-                          LucideIcons.check,
+                          AppIcons.check,
                           size: 16,
                           color: colors.accentStart,
                         ),

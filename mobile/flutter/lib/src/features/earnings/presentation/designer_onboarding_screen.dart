@@ -2,9 +2,9 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
@@ -162,36 +162,38 @@ class _DesignerOnboardingScreenState
       );
     }
 
-    return AppHeaderPage(
+    return AppScreen(
       surface: true,
       heading: l10n.designerOnboardingTitle,
       onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[create],
-      body: switch (prefill) {
-        AsyncLoading() when !_hydrated => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[AppFlatSkeleton()],
-          ),
-        ),
-        _ => ListView(
-          padding: appScrollPadding(context, EdgeInsets.zero),
-          children: <Widget>[
-            AppPageLead(subtitle: l10n.designerOnboardingLead),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s12,
-              ),
-              child: fields,
+      body: Builder(
+        builder: (context) => switch (prefill) {
+          AsyncLoading() when !_hydrated => const SingleChildScrollView(
+            physics: NeverScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[AppFlatSkeleton()],
             ),
-          ],
-        ),
-      },
+          ),
+          _ => ListView(
+            padding: appScrollPadding(context, EdgeInsets.zero),
+            children: <Widget>[
+              AppPageLead(subtitle: l10n.designerOnboardingLead),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s12,
+                ),
+                child: fields,
+              ),
+            ],
+          ),
+        },
+      ),
     );
   }
 }

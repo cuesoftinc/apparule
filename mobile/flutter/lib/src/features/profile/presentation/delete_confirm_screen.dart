@@ -2,8 +2,8 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
@@ -105,43 +105,49 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
       ),
     ];
     final wide = isYouWide(context);
-    final page = AppHeaderPage(
+    final page = AppScreen(
       heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
       onBack: () {
         if (!_deleting) Navigator.of(context).pop();
       },
-      body: SingleChildScrollView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s12,
-          ),
-        ),
-        // An iPad window: the lead and the field at the readable width,
-        // from the page's start (Figma 1005:16034).
-        child: Align(
-          alignment: AlignmentDirectional.topStart,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: wide ? AdaptiveMetrics.readableWidth : double.infinity,
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s12,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpaceTokens.s12,
-              children: <Widget>[
-                Text(
-                  l10n.deleteConfirmLead,
-                  style: typography.body.copyWith(color: colors.textSecondary),
-                ),
-                ...form,
-                // An iPad window: the buttons directly under the field,
-                // Delete My Account first, as Delete Account (1005:15781).
-                if (wide) youInlineActions(actions),
-              ],
+          ),
+          // An iPad window: the lead and the field at the readable width,
+          // from the page's start (Figma 1005:16034).
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: wide
+                    ? AdaptiveMetrics.readableWidth
+                    : double.infinity,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  Text(
+                    l10n.deleteConfirmLead,
+                    style: typography.body.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  ...form,
+                  // An iPad window: the buttons directly under the field,
+                  // Delete My Account first, as Delete Account (1005:15781).
+                  if (wide) youInlineActions(actions),
+                ],
+              ),
             ),
           ),
         ),

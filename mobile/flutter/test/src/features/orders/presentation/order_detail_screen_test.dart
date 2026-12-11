@@ -560,6 +560,7 @@ void main() {
         find.byType(TextField),
         'Can you match the post fabric?',
       );
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send message'));
       // Optimistic frame: the own bubble is already on stage (D40).
       await tester.pump();
@@ -587,6 +588,7 @@ void main() {
       repository.failNext = StateError('network down');
 
       await tester.enterText(find.byType(TextField), 'Any progress photos?');
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send message'));
       await tester.pumpAndSettle();
 
@@ -622,6 +624,7 @@ void main() {
       }
 
       await tester.enterText(find.byType(TextField), 'Ivory, like this');
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send message'));
       await tester.pumpAndSettle();
 
@@ -656,8 +659,8 @@ void main() {
         find.byKey(const ValueKey<String>('order-staged-photo-0')),
         findsNothing,
       );
-      await tester.tap(find.bySemanticsLabel('Send message'));
-      await tester.pumpAndSettle();
+      // With no text and no photo Send is gone, so nothing can go.
+      expect(find.bySemanticsLabel('Send message'), findsNothing);
       expect((await repository.messages('req-apr-1042')).length, before);
     });
 

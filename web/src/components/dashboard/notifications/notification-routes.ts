@@ -3,7 +3,8 @@
 // status changes the order, payouts the earnings, payouts turning on the payout settings, follows the follower, a
 // parent or guardian's answer (or an expired link) Parent Approval, and a
 // report decision the support page (the rules it was read against and where
-// to follow up), and a cloud instance request the Cloud page.
+// to follow up), a cloud instance request the Cloud page, and a wholesale
+// order or sample request its own screen.
 import type { Notification } from "@/models";
 import { CLOUD_PATH } from "@/lib/cloud";
 import { PARENT_APPROVAL_HREF, SUPPORT_HREF } from "../settings/settings-nav";
@@ -26,6 +27,10 @@ export function postOf(n: Notification): string | null {
     case "measurement_share_revoked":
     case "report_update":
     case "instance_request":
+    case "wholesale_order":
+    case "wholesale_order_decision":
+    case "sample_request":
+    case "sample_decision":
       return null;
   }
 }
@@ -56,5 +61,11 @@ export function routeOf(n: Notification): string {
       return SUPPORT_HREF;
     case "instance_request":
       return CLOUD_PATH;
+    case "wholesale_order":
+    case "wholesale_order_decision":
+      return `/dashboard/wholesale/orders/${encodeURIComponent(n.payload_ref)}`;
+    case "sample_request":
+    case "sample_decision":
+      return `/dashboard/wholesale/samples/${encodeURIComponent(n.payload_ref)}`;
   }
 }

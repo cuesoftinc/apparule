@@ -4,7 +4,7 @@
 // Legal) + legal bar (verbatim © line · security policy · language).
 // pages.md A10's privacy/terms/clause links live in the Legal column now.
 import clsx from "clsx";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@/components/icons";
 import { TRY_CLOUD_HREF } from "@/lib/cloud";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import { BrandWordmark } from "./BrandWordmark";

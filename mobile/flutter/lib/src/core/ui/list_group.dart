@@ -1,9 +1,9 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppSectionLabel — the Body Strong label above a group of rows (the
@@ -223,7 +223,7 @@ class AppListRow extends StatelessWidget {
             content(
               trailing ??
                   Icon(
-                    LucideIcons.chevronRight,
+                    AppIcons.chevronRight,
                     size: 20,
                     color: colors.textSecondary,
                   ),

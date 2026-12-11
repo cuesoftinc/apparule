@@ -8,6 +8,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
@@ -20,7 +21,6 @@ import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
-import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
@@ -36,6 +36,7 @@ import 'package:apparule/src/features/orders/presentation/order_action_sheets.da
 import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart';
 import 'package:apparule/src/features/orders/presentation/order_currency_note.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
+import 'package:apparule/src/features/orders/presentation/order_settlement_copy.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
@@ -46,7 +47,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// C8 detail (pages.md B3): outfit summary · timeline (MI-14, the
@@ -78,6 +78,13 @@ class OrderDetailScreen extends ConsumerWidget {
         }
       },
       backLabel: context.l10n.screenBackLabel,
+      // Threads stay open from `requested` until 30 days after the
+      // terminal state (order-lifecycle.md §5) — every seeded terminal
+      // order sits inside that window.
+      bottomBar: switch (state) {
+        AsyncData(:final value) => _Composer(order: value.order),
+        _ => null,
+      },
       body: switch (state) {
         AsyncData(:final value) => _OrderDetailBody(state: value),
         AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
@@ -290,164 +297,162 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
         ? PaymentBoxState.paying
         : _paymentStateOf(order);
 
-    return Column(
-      children: <Widget>[
-        Expanded(
-          child: ListView(
-            padding: appScrollPadding(
-              context,
-              const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s12,
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s24,
-              ),
-            ),
-            children: <Widget>[
-              _SummaryCard(order: order),
-              const SizedBox(height: AppSpaceTokens.s16),
-              _Timeline(order: order),
-              if (order.shipping?.trackingNumber != null) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                AppSectionLabel(context.l10n.trackingHeading),
-                const SizedBox(height: AppSpaceTokens.s12),
-                TrackingTimeline(shipping: order.shipping!),
-              ],
-              if (order.viewerRole == OrderRole.designer &&
-                  order.shipping?.labelUrl != null) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                ShippingDocuments(shipping: order.shipping!),
-              ],
-              if (needsShipping) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                ShippingSection(
-                  order: order,
-                  onQuote: _viewModel.quoteShipping,
-                  onSelect: _viewModel.selectShipping,
-                  onFixAddress: _fixAddress,
-                  onOff: () {
-                    if (mounted) setState(() => _shippingOff = true);
-                  },
-                ),
-              ],
-              if (order.viewerRole == OrderRole.designer &&
-                  const <OrderStatus>{
-                    OrderStatus.requested,
-                    OrderStatus.quoted,
-                    OrderStatus.paid,
-                    OrderStatus.inProgress,
-                  }.contains(order.status)) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                const PickupAddressCard(),
-              ],
-              if (order.viewerRole == OrderRole.designer &&
-                  order.shipping != null) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                ShippingDetails(
-                  order: order,
-                  onEditParcel: _shippingEditable(order)
-                      ? () => unawaited(_editParcel())
-                      : null,
-                  onEditCustoms: _shippingEditable(order)
-                      ? () => unawaited(_editCustoms())
-                      : null,
-                ),
-              ],
-              if (paymentState case final paymentState?) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                if (paymentState == PaymentBoxState.quoted &&
-                    order.viewerRole == OrderRole.customer &&
-                    order.quoteCents != null)
-                  OrderCurrencyNote(
-                    cents: order.quoteCents!,
-                    currency: order.currency,
-                    showConverted: false,
-                    showCharge: true,
-                  ),
-                PaymentBox(
-                  state: paymentState,
-                  role: order.viewerRole == OrderRole.designer
-                      ? PaymentRole.designer
-                      : PaymentRole.customer,
-                  quoteCents:
-                      (order.quoteCents ?? 0) +
-                      (order.viewerRole == OrderRole.customer &&
-                              order.status == OrderStatus.quoted
-                          ? (order.shipping?.selected?.totalCents ?? 0)
-                          : 0),
-                  currency: order.currency,
-                  // MI-15 (D64): the explainer expands on the just-paid
-                  // moment only — never on every re-entry to a paid order.
-                  showEscrowExplainer:
-                      state.justPaid &&
-                      paymentState == PaymentBoxState.escrowHeld &&
-                      order.viewerRole == OrderRole.customer,
-                  onPay:
-                      order.viewerRole == OrderRole.customer &&
-                          !(needsShipping && !shippingChosen)
-                      ? () => unawaited(
-                          runAction(
-                            context,
-                            _viewModel.pay,
-                            failureText: context.l10n.payFailedToast,
-                          ),
-                        )
-                      : null,
-                  onAction: (_) => unawaited(_onPaymentAction(paymentState)),
-                ),
-              ],
-              const SizedBox(height: AppSpaceTokens.s16),
-              _SnapshotCard(order: order),
-              // D43: the decline reason / open dispute surface to the
-              // counterparty (web OrderDetailView parity).
-              if (order.declineReason case final reason?) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                _DeclinedNote(reason: reason, note: order.declineNote),
-              ],
-              if (order.dispute case final dispute?) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                _DisputeNote(key: _disputeSectionKey, dispute: dispute),
-              ],
-              if (refundNotice(context.l10n, order)
-                  case final notice?) ...<Widget>[
-                const SizedBox(height: AppSpaceTokens.s16),
-                AppBannerRow(
-                  title: notice.title,
-                  message: notice.body,
-                  icon: AppIcons.alertCircle,
-                  tone: BannerTone.warn,
-                ),
-              ],
-              const SizedBox(height: AppSpaceTokens.s16),
-              _Actions(order: order, viewModel: _viewModel),
-              OrderReviewSection(order: order),
-              if (state.messages.isNotEmpty)
-                const SizedBox(height: AppSpaceTokens.s8),
-              for (final entry in state.messages)
-                _MessageBubble(
-                  entry: entry,
-                  onRetry: entry.sendState == ThreadSendState.failed
-                      ? () =>
-                            unawaited(_viewModel.retryMessage(entry.message.id))
-                      : null,
-                ),
-              // MI-17 (D13): the counterparty "responding…" pulse while
-              // the scripted reply is held back.
-              if (state.typing)
-                const Padding(
-                  padding: EdgeInsets.only(top: AppSpaceTokens.s12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TypingBubble(),
-                  ),
-                ),
-            ],
-          ),
+    return ListView(
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
         ),
-        // Threads stay open from `requested` until 30 days after the
-        // terminal state (order-lifecycle.md §5) — every seeded terminal
-        // order sits inside that window.
-        _Composer(order: order, viewModel: _viewModel),
+      ),
+      children: <Widget>[
+        _SummaryCard(order: order),
+        const SizedBox(height: AppSpaceTokens.s16),
+        _Timeline(order: order),
+        if (order.shipping?.trackingNumber != null) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          AppSectionLabel(context.l10n.trackingHeading),
+          const SizedBox(height: AppSpaceTokens.s12),
+          TrackingTimeline(shipping: order.shipping!),
+        ],
+        if (order.viewerRole == OrderRole.designer &&
+            order.shipping?.labelUrl != null) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          ShippingDocuments(shipping: order.shipping!),
+        ],
+        if (needsShipping) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          ShippingSection(
+            order: order,
+            onQuote: _viewModel.quoteShipping,
+            onSelect: _viewModel.selectShipping,
+            onFixAddress: _fixAddress,
+            onOff: () {
+              if (mounted) setState(() => _shippingOff = true);
+            },
+          ),
+        ],
+        if (order.viewerRole == OrderRole.designer &&
+            const <OrderStatus>{
+              OrderStatus.requested,
+              OrderStatus.quoted,
+              OrderStatus.paid,
+              OrderStatus.inProgress,
+            }.contains(order.status)) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          const PickupAddressCard(),
+        ],
+        if (order.viewerRole == OrderRole.designer &&
+            order.shipping != null) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          ShippingDetails(
+            order: order,
+            onEditParcel: _shippingEditable(order)
+                ? () => unawaited(_editParcel())
+                : null,
+            onEditCustoms: _shippingEditable(order)
+                ? () => unawaited(_editCustoms())
+                : null,
+          ),
+        ],
+        if (paymentState case final paymentState?) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          if (paymentState == PaymentBoxState.quoted &&
+              order.viewerRole == OrderRole.customer &&
+              order.quoteCents != null)
+            OrderCurrencyNote(
+              cents: order.quoteCents!,
+              currency: order.currency,
+              showConverted: false,
+              showCharge: true,
+            ),
+          PaymentBox(
+            state: paymentState,
+            role: order.viewerRole == OrderRole.designer
+                ? PaymentRole.designer
+                : PaymentRole.customer,
+            quoteCents:
+                (order.quoteCents ?? 0) +
+                (order.viewerRole == OrderRole.customer &&
+                        order.status == OrderStatus.quoted
+                    ? (order.shipping?.selected?.totalCents ?? 0)
+                    : 0),
+            currency: order.currency,
+            // MI-15 (D64): the explainer expands on the just-paid
+            // moment only — never on every re-entry to a paid order.
+            showEscrowExplainer:
+                state.justPaid &&
+                paymentState == PaymentBoxState.escrowHeld &&
+                order.viewerRole == OrderRole.customer,
+            onPay:
+                order.viewerRole == OrderRole.customer &&
+                    !(needsShipping && !shippingChosen)
+                ? () => unawaited(
+                    runAction(
+                      context,
+                      _viewModel.pay,
+                      failureText: context.l10n.payFailedToast,
+                    ),
+                  )
+                : null,
+            onAction: (_) => unawaited(_onPaymentAction(paymentState)),
+          ),
+        ],
+        if (settlementNotice(context.l10n, order)
+            case final notice?) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          AppBannerRow(
+            title: notice.title,
+            message: notice.body,
+            icon: AppIcons.alertCircle,
+            tone: notice.alert ? BannerTone.warn : BannerTone.info,
+          ),
+        ],
+        const SizedBox(height: AppSpaceTokens.s16),
+        _SnapshotCard(order: order),
+        // D43: the decline reason / open dispute surface to the
+        // counterparty (web OrderDetailView parity).
+        if (order.declineReason case final reason?) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          _DeclinedNote(reason: reason, note: order.declineNote),
+        ],
+        if (order.dispute case final dispute?) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          _DisputeNote(key: _disputeSectionKey, dispute: dispute),
+        ],
+        if (refundNotice(context.l10n, order) case final notice?) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s16),
+          AppBannerRow(
+            title: notice.title,
+            message: notice.body,
+            icon: AppIcons.alertCircle,
+            tone: BannerTone.warn,
+          ),
+        ],
+        const SizedBox(height: AppSpaceTokens.s16),
+        _Actions(order: order, viewModel: _viewModel),
+        OrderReviewSection(order: order),
+        if (state.messages.isNotEmpty)
+          const SizedBox(height: AppSpaceTokens.s8),
+        for (final entry in state.messages)
+          _MessageBubble(
+            entry: entry,
+            onRetry: entry.sendState == ThreadSendState.failed
+                ? () => unawaited(_viewModel.retryMessage(entry.message.id))
+                : null,
+          ),
+        // MI-17 (D13): the counterparty "responding…" pulse while
+        // the scripted reply is held back.
+        if (state.typing)
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpaceTokens.s12),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TypingBubble(),
+            ),
+          ),
       ],
     );
   }
@@ -823,7 +828,7 @@ class _SnapshotCard extends StatelessWidget {
           Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              Icon(LucideIcons.ruler, size: 18, color: colors.textSecondary),
+              Icon(AppIcons.ruler, size: 18, color: colors.textSecondary),
               Expanded(
                 child: Text(
                   l10n.orderSnapshotHeading,
@@ -1287,10 +1292,9 @@ const int _maxThreadPhotos = 10;
 const int _maxThreadPhotosShown = 4;
 
 class _Composer extends ConsumerStatefulWidget {
-  const _Composer({required this.order, required this.viewModel});
+  const _Composer({required this.order});
 
   final Order order;
-  final OrderDetailViewModel viewModel;
 
   @override
   ConsumerState<_Composer> createState() => _ComposerState();
@@ -1301,6 +1305,9 @@ class _ComposerState extends ConsumerState<_Composer> {
 
   /// The photos waiting to go with the next message.
   final List<String> _staged = <String>[];
+
+  OrderDetailViewModel get _viewModel =>
+      ref.read(orderDetailViewModelProvider(widget.order.id).notifier);
 
   @override
   void dispose() {
@@ -1318,7 +1325,7 @@ class _ComposerState extends ConsumerState<_Composer> {
     // nothing is ever silently lost).
     _controller.clear();
     setState(_staged.clear);
-    await widget.viewModel.sendMessage(body, photoPaths: photos);
+    await _viewModel.sendMessage(body, photoPaths: photos);
   }
 
   Future<void> _pickPhotos() async {
@@ -1348,99 +1355,68 @@ class _ComposerState extends ConsumerState<_Composer> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = Theme.of(context).extension<AppColors>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
     final counterparty = widget.order.viewerRole == OrderRole.customer
         ? widget.order.designer.username
         : widget.order.customer.username;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.bgGround,
-        border: Border(top: BorderSide(color: colors.lineHairline)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s8,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (_staged.isNotEmpty)
-                SizedBox(
-                  height: 72,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    clipBehavior: Clip.none,
-                    padding: const EdgeInsets.only(
-                      top: AppSpaceTokens.s8,
-                      bottom: AppSpaceTokens.s4,
-                    ),
-                    itemCount: _staged.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(width: AppSpaceTokens.s8),
-                    itemBuilder: (context, i) => Stack(
-                      clipBehavior: Clip.none,
-                      children: <Widget>[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(radii.md),
-                          child: Image(
-                            key: ValueKey<String>('order-staged-photo-$i'),
-                            image: seedMediaImage(_staged[i]),
-                            width: 60,
-                            height: 60,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        PositionedDirectional(
-                          top: 0,
-                          end: 0,
-                          child: AppIconButton(
-                            icon: LucideIcons.x,
-                            size: AppIconButtonSize.s,
-                            semanticLabel: l10n.chatPhotoRemove,
-                            onPressed: () =>
-                                setState(() => _staged.removeAt(i)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              Row(
-                spacing: AppSpaceTokens.s8,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        if (_staged.isNotEmpty)
+          SizedBox(
+            height: 72,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+              itemCount: _staged.length,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(width: AppSpaceTokens.s8),
+              itemBuilder: (context, i) => Stack(
+                clipBehavior: Clip.none,
                 children: <Widget>[
-                  AppIconButton(
-                    icon: LucideIcons.image,
-                    style: AppIconButtonStyle.bare,
-                    semanticLabel: l10n.chatAttachLibrary,
-                    onPressed: () => unawaited(_pickPhotos()),
-                  ),
-                  Expanded(
-                    child: AppTextField(
-                      controller: _controller,
-                      hintText: l10n.orderThreadHint(counterparty),
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => unawaited(_send()),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(radii.md),
+                    child: Image(
+                      key: ValueKey<String>('order-staged-photo-$i'),
+                      image: seedMediaImage(_staged[i]),
+                      width: 60,
+                      height: 60,
+                      fit: BoxFit.cover,
                     ),
                   ),
-                  AppIconButton(
-                    icon: LucideIcons.send,
-                    semanticLabel: l10n.orderThreadSendLabel,
-                    onPressed: () => unawaited(_send()),
+                  PositionedDirectional(
+                    top: 0,
+                    end: 0,
+                    child: AppIconButton(
+                      icon: AppIcons.close,
+                      size: AppIconButtonSize.s,
+                      semanticLabel: l10n.chatPhotoRemove,
+                      onPressed: () => setState(() => _staged.removeAt(i)),
+                    ),
                   ),
                 ],
               ),
-            ],
+            ),
           ),
+        AppComposer(
+          controller: _controller,
+          hint: l10n.orderThreadHint(counterparty),
+          sendLabel: l10n.orderThreadSendLabel,
+          hasAttachment: _staged.isNotEmpty,
+          leading: <Widget>[
+            AppComposerAction(
+              icon: AppIcons.image,
+              label: l10n.chatAttachLibrary,
+              onPressed: () => unawaited(_pickPhotos()),
+            ),
+          ],
+          onSend: (_) => unawaited(_send()),
         ),
-      ),
+      ],
     );
   }
 }

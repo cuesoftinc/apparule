@@ -3,7 +3,7 @@
 // The designer's shipping documents (R123): the label the carrier issued and,
 // where it returns one, the commercial invoice. Both open in a new tab from a
 // link the API signs; the shopper never gets them.
-import { FileText } from "lucide-react";
+import { FileText } from "@/components/icons";
 import type { Shipment } from "@/models";
 import { ButtonLink } from "@/components/ui/Button";
 import { PaneSection } from "./OrderPane";

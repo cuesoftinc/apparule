@@ -136,7 +136,7 @@ describe("LandingPage", () => {
 
   it("draws every icon from the Figma set: no library icon, Save is the hanger, rings are solid", () => {
     const { container } = render(<LandingPage />);
-    expect(container.querySelectorAll("svg.lucide")).toHaveLength(0);
+    expect(container.querySelectorAll("svg[data-app-icon]")).toHaveLength(0);
     expect(
       container.querySelectorAll("svg[data-glyph]").length,
     ).toBeGreaterThan(12);
@@ -220,7 +220,7 @@ describe("LandingPage", () => {
     expect(SCENE_PHOTO_CLASS).toContain("min-[1024px]:w-full");
   });
 
-  it("a scene stage hugs its card and pins below the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
+  it("a scene stage is pinned one screen tall with the card centred under the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
     const { container } = render(<LandingPage />);
     const stages = container.querySelectorAll("section[data-scene]");
     stages.forEach((track) => {
@@ -231,14 +231,13 @@ describe("LandingPage", () => {
       expect(scrub.className).toBe(SCENE_SCRUB_CLASS);
       expect(scrub.getAttribute("aria-hidden")).toBe("true");
     });
-    expect(SCENE_STAGE_CLASS).toContain(
-      "sticky top-[calc(var(--landing-nav-h)+1rem)]",
-    );
-    expect(SCENE_STAGE_CLASS).toContain(
-      "min-[744px]:top-[calc(var(--landing-nav-h)+1.5rem)]",
-    );
+    // one screen tall: 100svh, 100vh where svh is not supported
+    expect(SCENE_STAGE_CLASS).toContain("sticky top-0");
+    expect(SCENE_STAGE_CLASS).toContain("h-screen");
+    expect(SCENE_STAGE_CLASS).toContain("supports-[height:100svh]:h-svh");
+    expect(SCENE_STAGE_CLASS).toContain("pt-(--landing-nav-h)");
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
-    expect(SCENE_STAGE_CLASS).not.toMatch(/\bh-|min-h-/);
+    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:h-auto");
     expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");
   });
 

@@ -1,12 +1,12 @@
 "use client";
 
-// Phone chrome (< 744 px): the floating glass tab bar (Home · Discover ·
-// Measure · Reels · You) and the Home header (create plus, wordmark centred,
-// notifications heart and messages). C61: the bar floats over content that stays visible around it, with
-// no fade, scrim or fill below; the content column carries a bottom inset.
-// The bar is the app's 358 px pill, centred: it never stretches with the window.
+// Phone chrome (< 744 px): the tab items of the floating glass bar (Home ·
+// Discover · Measure · Reels · You; the bar itself is ui/TabBar) and the Home
+// header (create plus, wordmark centred, notifications heart and messages),
+// which slides away on scroll down and returns on scroll up.
 import { Pressable } from "@/components/ui/Pressable";
-import clsx from "clsx";
+import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
+import type { TabBarItemSpec } from "@/components/ui/TabBar";
 import Link from "next/link";
 import {
   Compass,
@@ -16,96 +16,59 @@ import {
   Ruler,
   Send,
   SquarePlay,
-  type LucideIcon,
-} from "lucide-react";
+} from "@/components/icons";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Avatar } from "@/components/ui/Avatar";
 import { HomeFilled } from "@/components/icons/HomeFilled";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
-interface PhoneTab {
-  key: string;
-  label: string;
-  href: string;
-  icon: LucideIcon | null;
-}
-
-const TABS: PhoneTab[] = [
-  { key: "home", label: N_("Home"), href: "/dashboard", icon: Home },
-  {
-    key: "explore",
-    label: N_("Discover"),
-    href: "/dashboard/explore",
-    icon: Compass,
-  },
-  {
-    key: "measure",
-    label: N_("Measure"),
-    href: "/dashboard/measure",
-    icon: Ruler,
-  },
-  {
-    key: "reels",
-    label: N_("Reels"),
-    href: "/dashboard/reels",
-    icon: SquarePlay,
-  },
-  { key: "profile", label: N_("You"), href: "/dashboard/profile", icon: null },
-];
-
-export function PhoneTabBar({
-  activeKey,
-  hiddenKeys = [],
+/** The phone's tabs; Reels is left out where the deployment runs no transcoder. */
+export function phoneTabItems({
+  reels,
   profileHref,
   avatarUrl,
   name,
 }: {
-  activeKey: string;
-  /** Tabs this deployment does not offer (Reels where it runs no transcoder). */
-  hiddenKeys?: string[];
+  reels: boolean;
   profileHref: string;
   avatarUrl: string | null;
   name: string;
-}) {
-  const t = useT();
-  return (
-    <nav
-      aria-label={t("Tabs")}
-      className="fixed bottom-3 start-1/2 z-20 flex h-16 w-[358px] max-w-[calc(100%-2rem)] -translate-x-1/2 items-center justify-between rounded-pill border border-border bg-bg/80 px-2 shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-xl md:hidden"
-    >
-      {TABS.filter((tab) => !hiddenKeys.includes(tab.key)).map((tab) => {
-        const active = tab.key === activeKey;
-        const Icon = tab.icon;
-        return (
-          <Link
-            key={tab.key}
-            href={tab.key === "profile" ? profileHref : tab.href}
-            prefetch={false}
-            aria-label={t(tab.label)}
-            aria-current={active ? "page" : undefined}
-            data-state={active ? "active" : "default"}
-            className={clsx(
-              "relative grid h-12 w-[72px] min-w-0 shrink place-items-center rounded-pill text-text",
-              "cursor-pointer transition-colors duration-120 ease-standard motion-reduce:transition-none",
-              "hover:bg-hover active:bg-pressed",
-              active && "bg-accent-tint",
-            )}
-          >
-            {Icon ? (
-              active && tab.key === "home" ? (
-                <HomeFilled size={24} />
-              ) : (
-                <Icon size={24} />
-              )
-            ) : (
-              <Avatar size={32} name={name} src={avatarUrl} />
-            )}
-          </Link>
-        );
-      })}
-    </nav>
-  );
+}): TabBarItemSpec[] {
+  const items: TabBarItemSpec[] = [
+    {
+      key: "home",
+      label: N_("Home"),
+      href: "/dashboard",
+      icon: Home,
+      activeIcon: HomeFilled,
+    },
+    {
+      key: "explore",
+      label: N_("Discover"),
+      href: "/dashboard/explore",
+      icon: Compass,
+    },
+    {
+      key: "measure",
+      label: N_("Measure"),
+      href: "/dashboard/measure",
+      icon: Ruler,
+    },
+    {
+      key: "reels",
+      label: N_("Reels"),
+      href: "/dashboard/reels",
+      icon: SquarePlay,
+    },
+    {
+      key: "profile",
+      label: N_("You"),
+      href: profileHref,
+      render: () => <Avatar size={32} name={name} src={avatarUrl} />,
+    },
+  ];
+  return items.filter((item) => reels || item.key !== "reels");
 }
 
 /** Home header (R16): create plus left, wordmark centred, heart and messages right. */
@@ -119,10 +82,14 @@ export function PhoneHomeHeader({
   messagesUnread?: boolean;
 }) {
   const t = useT();
+  const { barProps } = useHideOnScroll();
   const side =
     "relative grid size-11 cursor-pointer place-items-center rounded-pill text-text hover:bg-hover active:bg-pressed";
   return (
-    <header className="grid h-14 grid-cols-[88px_1fr_88px] items-center px-2 md:hidden">
+    <header
+      {...barProps}
+      className="ap-glass-top sticky top-0 z-10 grid h-top-bar grid-cols-[88px_1fr_88px] items-center px-3 md:hidden"
+    >
       <div className="flex">
         <Pressable
           type="button"

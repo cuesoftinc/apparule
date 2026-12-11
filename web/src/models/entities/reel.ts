@@ -8,6 +8,10 @@ export interface AccountRef {
   avatar_url: string | null;
   is_designer?: boolean;
   verified?: boolean;
+  /** Staff verified this account's press role (R122); omitted when false. */
+  press_verified?: boolean;
+  /** Staff verified this account's buyer role (R122); omitted when false. */
+  buyer_verified?: boolean;
   /** Viewer state; the Follow control reads it. */
   viewer_follows?: boolean;
 }
@@ -74,7 +78,13 @@ export interface ReelComment {
   id: string;
   post_id: string;
   parent_id: string | null;
-  author: { id: string; username: string; avatar_url: string | null };
+  author: {
+    id: string;
+    username: string;
+    avatar_url: string | null;
+    press_verified?: boolean;
+    buyer_verified?: boolean;
+  };
   body: string;
   like_count: number;
   liked: boolean;

@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,12 +73,19 @@ void main() {
       ) async {
         await _pumpShell(tester, brightness);
         final pill = _pill(tester, brightness);
-        expect(pill.width, 358);
-        expect(pill.height, 58);
-        expect(pill.left, (_phone.width - 358) / 2);
+        expect(pill.width, 336);
+        expect(pill.height, AppLayoutTokens.barHeight);
+        expect(pill.left, (_phone.width - 336) / 2);
         expect(pill.right, _phone.width - pill.left);
-        // The system gesture bar's top, where the iOS pill's 19 gap is lower.
-        expect(pill.bottom, _phone.height - _gestureInset);
+        // The gesture bar's top less the dip into it, never under 16.
+        expect(
+          pill.bottom,
+          _phone.height -
+              math.max(
+                AppLayoutTokens.barBottom,
+                _gestureInset - AppLayoutTokens.barSafeOverlap,
+              ),
+        );
       });
 
       testWidgets('content scrolls behind and around it, pill unmoved', (

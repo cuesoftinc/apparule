@@ -4,7 +4,7 @@
 // icon/check (success) = included, icon/x (text-2) = not available; 100px
 // rows, 140px CTA columns closing in "Start on Cloud" / "Self-Host It".
 import clsx from "clsx";
-import { Check, X } from "lucide-react";
+import { Check, X } from "@/components/icons";
 import { Button } from "./Button";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";

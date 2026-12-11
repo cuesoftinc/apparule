@@ -298,6 +298,53 @@ void main() {
     expect(jsonDecode(adapter.requests.last.body), {'body': 'Thanks'});
   });
 
+  test('comment authors carry the press and buyer badges', () async {
+    Map<String, Object?> comment(String id, Map<String, Object?> author) => {
+      'id': id,
+      'post_id': 'post-1',
+      'author': {'id': 'u1', 'username': 'temi', ...author},
+      'body': 'Lovely',
+      'like_count': 0,
+      'liked': false,
+      'created_at': '2026-11-02T10:00:00Z',
+    };
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          comment('c1', {'press_verified': true}),
+          comment('c2', {'buyer_verified': true}),
+          comment('c3', {}),
+        ],
+        'next_cursor': null,
+      }),
+    );
+
+    final list = await repository.comments('post-1');
+
+    expect(list.map((c) => c.author.pressVerified), [true, false, false]);
+    expect(list.map((c) => c.author.buyerVerified), [false, true, false]);
+  });
+
+  test('a profile account carries the press and buyer badges', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'kind': 'account',
+        'viewer_is_self': false,
+        'account': {
+          'username': 'chloe.mr',
+          'display_name': 'Chloe',
+          'press_verified': true,
+          'buyer_verified': true,
+        },
+      }),
+    );
+
+    final profile = await repository.publicProfile('chloe.mr');
+
+    expect(profile.pressVerified, isTrue);
+    expect(profile.buyerVerified, isTrue);
+  });
+
   test('savedPosts and postsBy read their own endpoints', () async {
     arrange(
       (_, _) => _json(200, {

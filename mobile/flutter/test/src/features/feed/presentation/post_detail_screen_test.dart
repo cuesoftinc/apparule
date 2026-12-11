@@ -135,6 +135,7 @@ void main() {
     await bootToPost(tester, postRepository: repository);
 
     await tester.enterText(find.byType(TextField), 'Beautiful work');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Post comment'));
     await tester.pumpAndSettle();
 

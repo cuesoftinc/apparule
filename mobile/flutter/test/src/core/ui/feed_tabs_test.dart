@@ -94,25 +94,25 @@ void main() {
       });
     }
 
-    testWidgets('tabs are 44 high with 10 px sides, the underline below', (
+    testWidgets('tabs are 48 high with 12 px sides, the underline below', (
       tester,
     ) async {
       await pumpComponent(tester, _feedTabs('following', (_) {}));
       final label = tester.getRect(find.text('Following'));
       final next = tester.getRect(find.text('For You'));
-      // 10 + label + 10 beside 10 + label + 10: the labels sit 20 apart.
-      expect(next.left - label.right, 20);
+      // 12 + label + 12 beside 12 + label + 12: the labels sit 24 apart.
+      expect(next.left - label.right, 24);
       final tab = tester.getSize(
         find
             .ancestor(
               of: find.text('Following'),
               matching: find.byWidgetPredicate(
-                (w) => w is SizedBox && w.height == 44,
+                (w) => w is SizedBox && w.height == 48,
               ),
             )
             .first,
       );
-      expect(tab.height, 44);
+      expect(tab.height, 48);
       final underline = tester.getRect(
         find
             .byWidgetPredicate(

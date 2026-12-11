@@ -12,8 +12,8 @@ import {
   Shirt,
   ShoppingBag,
   User,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "@/components/icons";
 import { useRef, type KeyboardEvent } from "react";
 import type { ProfileTab } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
@@ -22,7 +22,7 @@ import { N_ } from "@/i18n/marker";
 export const PROFILE_TABS: {
   key: ProfileTab;
   label: string;
-  icon: LucideIcon;
+  icon: IconComponent;
 }[] = [
   { key: "looks", label: N_("Looks"), icon: Shirt },
   { key: "reels", label: N_("Reels"), icon: Play },

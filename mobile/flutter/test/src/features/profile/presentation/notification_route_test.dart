@@ -97,6 +97,24 @@ void main() {
       NotificationKind.reportUpdate: (route) {
         expect(route, isA<HelpSupportRoute>());
       },
+      // A wholesale order, or its answer, opens the order; a sample request,
+      // or its answer, opens the request.
+      for (final kind in <NotificationKind>[
+        NotificationKind.wholesaleOrder,
+        NotificationKind.wholesaleOrderDecision,
+      ])
+        kind: (route) {
+          route as WholesaleOrderRoute;
+          expect(route.id, 'post-ytc-ankara-bomber');
+        },
+      for (final kind in <NotificationKind>[
+        NotificationKind.sampleRequest,
+        NotificationKind.sampleDecision,
+      ])
+        kind: (route) {
+          route as SampleRequestRoute;
+          expect(route.id, 'post-ytc-ankara-bomber');
+        },
     };
 
     expect(

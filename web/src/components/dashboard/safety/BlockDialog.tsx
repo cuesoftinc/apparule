@@ -81,7 +81,7 @@ export function BlockDialog({
       size="report"
       testId="block-dialog"
     >
-      <div className="px-4 pb-2">
+      <div className="px-page pb-2">
         {failed ? (
           <BannerRow
             tone="error"

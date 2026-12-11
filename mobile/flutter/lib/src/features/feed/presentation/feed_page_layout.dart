@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,10 +14,11 @@ abstract final class FeedPageLayout {
   static double margin(BuildContext context) =>
       AdaptiveMetrics.pageMargin(context.windowSize.width);
 
-  /// A phone part that keeps its own 16 px sides (the story tray, the
+  /// A phone part that keeps its own 20 px sides (the story tray, the
   /// search field row, the section heads) sits this far in, so its content
   /// lines up with the page margin.
-  static double phoneInset(BuildContext context) => margin(context) - 16;
+  static double phoneInset(BuildContext context) =>
+      margin(context) - AppLayoutTokens.pageMargin;
 
   /// The Home feed column at its widest: the stream column's width.
   static const double feedMaxWidth = StreamLayout.maxWidth;

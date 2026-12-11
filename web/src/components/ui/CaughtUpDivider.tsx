@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 
 // Figma "Caught Up Divider": hairline · violet check in a tint circle ·

@@ -1,6 +1,6 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/golden_themes.dart';
@@ -37,7 +37,7 @@ void main() {
             const Scaffold(
               appBar: AppTopBar(
                 title: 'Apparule',
-                trailing: Icon(LucideIcons.bell, size: 24),
+                trailing: Icon(AppIcons.bell, size: 24),
               ),
               body: SizedBox.expand(),
             ),
@@ -67,7 +67,7 @@ void main() {
               appBar: AppTopBar(
                 kind: AppTopBarKind.overMedia,
                 onBack: () {},
-                trailing: const Icon(LucideIcons.flaskConical, size: 20),
+                trailing: const Icon(AppIcons.flask, size: 20),
               ),
               body: const ColoredBox(
                 color: Color(0xFF444444),

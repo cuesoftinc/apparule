@@ -6,7 +6,7 @@
 // Session under the list, and a skeleton while the list loads.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Play, Trash2 } from "lucide-react";
+import { Play, Trash2 } from "@/components/icons";
 import type { UnitSystem } from "@/lib/height";
 import type { MeasurementSession } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
@@ -100,7 +100,7 @@ export function HistoryDialog({
           {t("No sessions yet.")}
         </p>
       ) : (
-        <div className="flex flex-col px-4 pb-3 pt-2">
+        <div className="flex flex-col px-page pb-3 pt-2">
           <ul
             role="radiogroup"
             aria-label={t("Measurement sessions")}
@@ -147,7 +147,7 @@ export function HistoryDialog({
                         data-testid="history-active"
                         className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text"
                       >
-                        <Play size={12} aria-hidden fill="currentColor" />
+                        <Play size={12} aria-hidden filled />
 
                         {t("Active")}
                       </span>

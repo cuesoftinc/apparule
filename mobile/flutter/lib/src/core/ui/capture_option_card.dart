@@ -1,7 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `CaptureOptionCard` set's `mode` axis (66:721) — canonical
@@ -11,8 +11,8 @@ import 'package:material_ui/material_ui.dart';
 /// is the mobile C7 string, web B4 instances override to upload
 /// phrasing); the subtitle carries the two-photo canon (M-10).
 enum CaptureOptionMode {
-  photoUpload(LucideIcons.camera),
-  manualEntry(LucideIcons.pencilRuler);
+  photoUpload(AppIcons.camera),
+  manualEntry(AppIcons.pencilRuler);
 
   const CaptureOptionMode(this.icon);
 
@@ -90,7 +90,7 @@ class CaptureOptionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpaceTokens.s8),
-              Icon(LucideIcons.chevronRight, size: 16, color: colors.text2),
+              Icon(AppIcons.chevronRight, size: 16, color: colors.text2),
             ],
           ),
         ),

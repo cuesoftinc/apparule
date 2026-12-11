@@ -199,6 +199,27 @@ enum PaymentState {
       values.firstWhere((state) => state.wireName == name);
 }
 
+/// A card dispute with the provider: open freezes the payout, won and lost
+/// say how it ended.
+enum PaymentChargeback {
+  open('open'),
+  won('won'),
+  lost('lost');
+
+  const PaymentChargeback(this.wireName);
+
+  final String wireName;
+
+  /// Null for no dispute (an absent or empty value) or a value this build
+  /// does not know.
+  static PaymentChargeback? fromWireName(Object? name) {
+    for (final value in values) {
+      if (value.wireName == name) return value;
+    }
+    return null;
+  }
+}
+
 /// The escrow record once a quote is paid (A-1: 10% platform fee).
 @freezed
 abstract class OrderPayment with _$OrderPayment {
@@ -216,6 +237,9 @@ abstract class OrderPayment with _$OrderPayment {
 
     /// What a dispute settled in part gave back to the shopper.
     @Default(0) int refundedCents,
+
+    /// The card dispute with the provider, when there is one.
+    PaymentChargeback? chargeback,
   }) = _OrderPayment;
 }
 

@@ -6,7 +6,6 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
@@ -77,7 +76,7 @@ void main() {
       'row', (tester) async {
     await pump(tester);
 
-    await tester.tap(find.byIcon(LucideIcons.ellipsis));
+    await tester.tap(find.byIcon(AppIcons.more));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Move ₦82,500 to your bank account now?'),
@@ -106,7 +105,7 @@ void main() {
     );
 
     expect(find.text('₦82,500'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.ellipsis), findsNothing);
+    expect(find.byIcon(AppIcons.more), findsNothing);
   });
 
   testWidgets('an account the API never pays is offered no payout setup', (

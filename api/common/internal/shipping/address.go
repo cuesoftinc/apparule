@@ -90,6 +90,12 @@ var email = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 // taxID is a tax number, VAT number or EORI as the carrier's customs forms take it.
 var taxID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ./-]{2,39}$`)
 
+// ValidEmail says an address is well formed enough to hand to a carrier.
+func ValidEmail(v string) bool {
+	v = strings.TrimSpace(v)
+	return v != "" && utf8.RuneCountInString(v) <= 120 && email.MatchString(v)
+}
+
 var phone = regexp.MustCompile(`^\+?[0-9][0-9 ()-]{5,18}[0-9]$`)
 
 // Validate checks an address for a carrier: required fields, a real country,
