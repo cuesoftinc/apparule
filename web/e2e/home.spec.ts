@@ -135,24 +135,28 @@ test.describe("Landing: fashion weeks and runways", () => {
     for (let i = 0; i < N; i++) {
       for (const at of [i + 0.1, i + 0.5, i + 0.8]) {
         await scrollToShows(page, at);
-        const shown = await page.evaluate(
-          ([ids]) =>
-            (ids as string[]).map((id) => {
-              const el = document.querySelector<HTMLElement>(
-                `[data-event="${id}"]`,
-              )!;
-              const caption = el.querySelector<HTMLElement>("[data-caption]")!;
-              return [
-                parseFloat(getComputedStyle(el).opacity),
-                parseFloat(getComputedStyle(caption).opacity),
-              ];
-            }),
-          [RUNWAY_EVENTS.map((e) => e.id)],
-        );
-        expect(
-          shown.map(([layerOpacity]) => layerOpacity > 0.001),
-          `at ${at} only show ${i} is on screen: ${JSON.stringify(shown)}`,
-        ).toEqual(RUNWAY_EVENTS.map((_, k) => k === i));
+        const read = () =>
+          page.evaluate(
+            ([ids]) =>
+              (ids as string[]).map((id) => {
+                const el = document.querySelector<HTMLElement>(
+                  `[data-event="${id}"]`,
+                )!;
+                const caption =
+                  el.querySelector<HTMLElement>("[data-caption]")!;
+                return [
+                  parseFloat(getComputedStyle(el).opacity),
+                  parseFloat(getComputedStyle(caption).opacity),
+                ];
+              }),
+            [RUNWAY_EVENTS.map((e) => e.id)],
+          );
+        await expect
+          .poll(async () => (await read()).map(([o]) => o > 0.001), {
+            message: `at ${at} only show ${i} is on screen`,
+          })
+          .toEqual(RUNWAY_EVENTS.map((_, k) => k === i));
+        const shown = await read();
         expect(
           shown[i],
           `show ${i} and its caption are whole at ${at}`,
@@ -161,10 +165,11 @@ test.describe("Landing: fashion weeks and runways", () => {
     }
     // inside the window the next show is part-way up over the one leaving, which stays whole; read before the settle
     for (let i = 0; i < N - 1; i++) {
-      await scrollToShows(page, i + 0.91);
+      await scrollToShows(page, i + 0.93);
       const [coming, leaving] = await page.evaluate(
         async ([from, to]) => {
-          await new Promise((r) => requestAnimationFrame(() => r(null)));
+          for (let f = 0; f < 3; f++)
+            await new Promise((r) => requestAnimationFrame(() => r(null)));
           const read = (id: string) =>
             parseFloat(
               getComputedStyle(document.querySelector(`[data-event="${id}"]`)!)

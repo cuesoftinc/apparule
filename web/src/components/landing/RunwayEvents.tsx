@@ -476,7 +476,9 @@ function Stage() {
                   height={720}
                   alt=""
                   decoding="async"
-                  loading={Math.abs(i - active) <= 1 ? "eager" : "lazy"}
+                  loading={
+                    inView && Math.abs(i - active) <= 1 ? "eager" : "lazy"
+                  }
                   draggable={false}
                   data-scene-poster="end"
                   className={FILL}
@@ -518,7 +520,7 @@ function Stage() {
                 </p>
                 <StreamingOnMedia
                   event={event}
-                  eager={Math.abs(i - active) <= 1}
+                  eager={inView && Math.abs(i - active) <= 1}
                 />
               </div>
             </div>
