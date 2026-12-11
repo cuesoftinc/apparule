@@ -2,6 +2,7 @@ import 'dart:async' show Timer, unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
@@ -15,6 +16,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -651,9 +653,9 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
+              AppLayoutTokens.pageMargin,
               AppSpaceTokens.s12,
-              AppSpaceTokens.s20,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: AppStepIndicator(
@@ -677,43 +679,60 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   }
 }
 
-/// The loading state in the loaded layout: the heading and three rows.
+/// The loading state in the loaded layout: the step indicator, the heading
+/// and three snapshot rows, on the same margin and rhythm.
 class _StepperSkeleton extends StatelessWidget {
   const _StepperSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppLayoutTokens.pageMargin,
+            AppSpaceTokens.s12,
+            AppLayoutTokens.pageMargin,
+            AppLayoutTokens.sectionGap,
+          ),
         ),
+        children: const <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s6,
+            children: <Widget>[
+              Expanded(child: AppBone(height: 3)),
+              Expanded(child: AppBone(height: 3)),
+              Expanded(child: AppBone(height: 3)),
+            ],
+          ),
+          SizedBox(height: AppSpaceTokens.s8),
+          AppBone(height: 14, width: 120),
+          SizedBox(height: AppLayoutTokens.blockGap),
+          AppBone(height: 20, width: 220),
+          SizedBox(height: AppLayoutTokens.blockGap),
+          AppBone(height: 72),
+          SizedBox(height: AppLayoutTokens.itemGap),
+          AppBone(height: 72),
+          SizedBox(height: AppLayoutTokens.itemGap),
+          AppBone(height: 72),
+        ],
       ),
-      children: const <Widget>[
-        AppBone(height: 20, width: 220),
-        SizedBox(height: AppSpaceTokens.s16),
-        AppBone(height: 72),
-        SizedBox(height: AppSpaceTokens.s12),
-        AppBone(height: 72),
-        SizedBox(height: AppSpaceTokens.s12),
-        AppBone(height: 72),
-      ],
     );
   }
 }
 
 /// The padding every step body shares under the step indicator.
 const EdgeInsets _stepPadding = EdgeInsets.fromLTRB(
-  AppSpaceTokens.s20,
-  AppSpaceTokens.s16,
-  AppSpaceTokens.s20,
-  AppSpaceTokens.s24,
+  AppLayoutTokens.pageMargin,
+  AppLayoutTokens.blockGap,
+  AppLayoutTokens.pageMargin,
+  AppLayoutTokens.sectionGap,
 );
+
+/// A card of the request: the 20 card padding.
+const EdgeInsets _cardPadding = EdgeInsets.all(AppLayoutTokens.cardPadding);
 
 /// Step 1 — the vault snapshot picker (C6/C7 integration): session rows
 /// with method, value preview, and the freshness ladder.
@@ -788,10 +807,10 @@ class _SnapshotStep extends ConsumerWidget {
           l10n.requestStep1Heading,
           style: typography.heading.copyWith(color: colors.textPrimary),
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         for (final session in sessions)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+            padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
             child: AppChoiceRow(
               title: formatMonthDayYear(session.createdAt),
               detail: detailOf(session),
@@ -803,7 +822,7 @@ class _SnapshotStep extends ConsumerWidget {
         if (selected != null &&
             _freshnessOf(selected, now) == StatusPillValue.stale)
           AppBanner(message: l10n.requestStaleWarning, tone: BannerTone.warn),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         Text(
           l10n.requestSnapshotFrozen,
           style: typography.caption.copyWith(color: colors.textSecondary),
@@ -893,7 +912,7 @@ class _DetailsStep extends StatelessWidget {
           maxLines: 3,
           hintText: l10n.requestNotesHint,
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         AppTextField(
           label: l10n.requestBudgetLabel,
           controller: budget,
@@ -906,10 +925,10 @@ class _DetailsStep extends StatelessWidget {
           unit: currencySymbol(currency),
         ),
         if (budgetBelowBase) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
+          const SizedBox(height: AppLayoutTokens.itemGap),
           AppBanner(message: l10n.requestBudgetWarning, tone: BannerTone.warn),
         ],
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         Builder(
           builder: (field) => AppSelectField(
             label: l10n.requestNeedByLabel,
@@ -920,19 +939,20 @@ class _DetailsStep extends StatelessWidget {
           ),
         ),
         if (turnaroundDays case final days?) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
+          const SizedBox(height: AppLayoutTokens.itemGap),
           AppBanner(
             message: l10n.requestTurnaroundWarning(days),
             tone: BannerTone.warn,
           ),
         ],
-        const SizedBox(height: AppSpaceTokens.s24),
+        const SizedBox(height: AppLayoutTokens.sectionGap),
         AppSectionLabel(l10n.requestDeliveryHeading),
-        const SizedBox(height: AppSpaceTokens.s12),
+        const SizedBox(height: AppLayoutTokens.itemGap),
         AppSurface(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s16,
+            spacing: AppLayoutTokens.blockGap,
             children: <Widget>[
               // D15: recipient name is part of the web REQUIRED_DELIVERY
               // set — an order must never ship addressed to a hardcoded
@@ -1044,7 +1064,7 @@ class _ReviewStepState extends State<_ReviewStep> {
           l10n.requestStep3Heading,
           style: typography.heading.copyWith(color: colors.textPrimary),
         ),
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         // D38: submit failures land here as a banner (web RequestStepper
         // parity) — duplicate_request offers the jump to C8.
         if (widget.failure case final failure?) ...<Widget>[
@@ -1068,11 +1088,12 @@ class _ReviewStepState extends State<_ReviewStep> {
                 ? () => const OrdersRoute().go(context)
                 : null,
           ),
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.blockGap),
         ],
         AppSurface(
+          padding: _cardPadding,
           child: Column(
-            spacing: AppSpaceTokens.s12,
+            spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
               reviewRow(
                 l10n.requestReviewOutfit,
@@ -1114,7 +1135,7 @@ class _ReviewStepState extends State<_ReviewStep> {
         // D65 (web parity: the aria-expanded snapshot section): every
         // value about to freeze is inspectable before submit.
         if (session case final session?) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s16),
+          const SizedBox(height: AppLayoutTokens.blockGap),
           AppSurface(
             padding: EdgeInsets.zero,
             child: Column(
@@ -1128,7 +1149,7 @@ class _ReviewStepState extends State<_ReviewStep> {
                   selected: _snapshotOpen,
                   excludeSemantics: true,
                   builder: (context, state) => Padding(
-                    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+                    padding: _cardPadding,
                     child: Row(
                       children: <Widget>[
                         Expanded(
@@ -1157,10 +1178,10 @@ class _ReviewStepState extends State<_ReviewStep> {
                 if (_snapshotOpen)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s16,
+                      AppLayoutTokens.cardPadding,
                       0,
-                      AppSpaceTokens.s16,
-                      AppSpaceTokens.s16,
+                      AppLayoutTokens.cardPadding,
+                      AppLayoutTokens.cardPadding,
                     ),
                     child: Column(
                       spacing: AppSpaceTokens.s8,
@@ -1195,8 +1216,9 @@ class _ReviewStepState extends State<_ReviewStep> {
             ),
           ),
         ],
-        const SizedBox(height: AppSpaceTokens.s16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         AppSurface(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s8,
@@ -1250,22 +1272,26 @@ class _SuccessView extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     return AppScreen(
-      actions: <Widget>[
-        Button(
+      bottomBar: FloatingActionBar.group(
+        primary: Button(
           label: l10n.requestViewOrder,
           expand: true,
           onPressed: () =>
               OrderDetailRoute(id: order.id).pushReplacement(context),
         ),
-        Button(
-          label: l10n.requestBackToFeed,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => const HomeRoute().go(context),
-        ),
-      ],
+        secondaries: <Button>[
+          Button(
+            label: l10n.requestBackToFeed,
+            kind: ButtonKind.secondary,
+            expand: true,
+            onPressed: () => const HomeRoute().go(context),
+          ),
+        ],
+      ),
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+        ),
         child: Column(
           children: <Widget>[
             const Spacer(),

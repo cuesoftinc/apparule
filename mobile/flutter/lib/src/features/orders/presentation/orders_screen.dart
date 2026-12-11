@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -109,12 +110,16 @@ class _OrdersSkeleton extends StatelessWidget {
 /// The order list's padding and the gap between its cards: the loaded list
 /// and its skeleton share them.
 const EdgeInsets _listPadding = EdgeInsets.fromLTRB(
-  AppSpaceTokens.s20,
-  AppSpaceTokens.s12,
-  AppSpaceTokens.s20,
-  AppSpaceTokens.s24,
+  AppLayoutTokens.pageMargin,
+  AppLayoutTokens.itemGap,
+  AppLayoutTokens.pageMargin,
+  AppLayoutTokens.blockGap,
 );
-const double _cardGap = AppSpaceTokens.s12;
+const double _cardGap = AppLayoutTokens.itemGap;
+
+/// The look's thumbnail on a card, and the card's own padding.
+const double _thumb = 64;
+const EdgeInsets _cardPadding = EdgeInsets.all(AppLayoutTokens.cardPadding);
 
 /// One order card before it loads: [_OrderCard]'s surface, padding and
 /// spacing around a 56 px thumbnail, two lines, the status pill and the
@@ -126,16 +131,16 @@ class _OrderCardSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final radii = Theme.of(context).extension<AppRadii>()!;
     return AppSurface(
-      padding: const EdgeInsets.all(AppSpaceTokens.s12),
+      padding: _cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s12,
+        spacing: AppSpaceTokens.s16,
         children: <Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s12,
+            spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
-              Skeleton.block(width: 56, height: 56, radius: radii.md),
+              Skeleton.block(width: _thumb, height: _thumb, radius: radii.md),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,9 +155,10 @@ class _OrderCardSkeleton extends StatelessWidget {
               Skeleton.block(width: 64, height: 24, radius: radii.pill),
             ],
           ),
-          const Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Skeleton.block(width: 96, height: 32, radius: 16),
+          Skeleton.block(
+            width: double.infinity,
+            height: 44,
+            radius: radii.md,
           ),
         ],
       ),
@@ -219,9 +225,9 @@ class _OrdersBody extends ConsumerWidget {
         if (kycLapsed)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s20,
+              AppLayoutTokens.pageMargin,
+              AppLayoutTokens.itemGap,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: AppBanner(
@@ -234,9 +240,9 @@ class _OrdersBody extends ConsumerWidget {
         if (hasDesignerSide)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s20,
+              AppLayoutTokens.pageMargin,
+              AppLayoutTokens.itemGap,
+              AppLayoutTokens.pageMargin,
               0,
             ),
             child: FittedBox(
@@ -333,21 +339,21 @@ class _OrderCard extends StatelessWidget {
     void open() => OrderDetailRoute(id: order.id).push<void>(context);
 
     return AppSurface(
-      padding: const EdgeInsets.all(AppSpaceTokens.s12),
+      padding: _cardPadding,
       onPressed: open,
       semanticLabel: '${order.orderNumber} ${order.post.caption}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s12,
+        spacing: AppSpaceTokens.s16,
         children: <Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s12,
+            spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
               ClipRRect(
                 borderRadius: BorderRadius.circular(radii.md),
                 child: SizedBox.square(
-                  dimension: 56,
+                  dimension: _thumb,
                   child: SkeletonImage(
                     image: seedMediaImage(order.post.thumbUrl),
                   ),
@@ -399,12 +405,12 @@ class _OrderCard extends StatelessWidget {
             ],
           ),
           if (action != null)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
+            // The face is the standard 44; the target is 48.
+            ButtonTouchTarget(
               child: Button(
                 label: action.$1,
                 kind: action.$2,
-                size: ButtonSize.sm,
+                expand: true,
                 onPressed: open,
               ),
             ),

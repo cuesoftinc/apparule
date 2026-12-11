@@ -174,7 +174,7 @@ class RequestSentPad extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpaceTokens.s16),
+              const SizedBox(height: AppLayoutTokens.blockGap),
               Text(
                 l10n.padRequestSentTitle,
                 style: type.title.copyWith(color: colors.textPrimary),

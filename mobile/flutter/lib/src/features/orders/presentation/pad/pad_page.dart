@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -7,7 +8,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The side inset every iPad order page keeps inside its column or pane.
-const double kPadInset = AppSpaceTokens.s16;
+const double kPadInset = AppLayoutTokens.pageMargin;
 
 /// The widest an iPad order or request button gets: a phone's full-width
 /// button, never stretched across a pane (C84).
@@ -85,7 +86,7 @@ class PadScroll extends StatelessWidget {
 class PadCard extends StatelessWidget {
   const PadCard({
     required this.child,
-    this.padding = const EdgeInsets.all(AppSpaceTokens.s16),
+    this.padding = const EdgeInsets.all(AppLayoutTokens.cardPadding),
     this.onPressed,
     this.semanticLabel,
     this.selected = false,
@@ -160,11 +161,11 @@ class PadNotice extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
-          vertical: AppSpaceTokens.s12,
+          horizontal: AppLayoutTokens.pageMargin,
+          vertical: AppLayoutTokens.itemGap,
         ),
         child: Row(
-          spacing: AppSpaceTokens.s12,
+          spacing: AppLayoutTokens.itemGap,
           children: <Widget>[
             Icon(icon, size: 24, color: tone ?? colors.accentDefault),
             Expanded(

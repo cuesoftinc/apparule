@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -177,10 +178,10 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
             ),
             itemCount: rows,
             separatorBuilder: (context, index) =>
-                const SizedBox(height: AppSpaceTokens.s16),
+                const SizedBox(height: AppLayoutTokens.itemGap),
             itemBuilder: (context, row) => Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s16,
+              spacing: AppLayoutTokens.itemGap,
               children: <Widget>[
                 for (var i = row * columns; i < (row + 1) * columns; i++)
                   Expanded(
@@ -328,9 +329,9 @@ class _OrdersSkeleton extends StatelessWidget {
           ),
           itemCount: 12,
           separatorBuilder: (context, index) =>
-              const SizedBox(height: AppSpaceTokens.s16),
+              const SizedBox(height: AppLayoutTokens.itemGap),
           itemBuilder: (context, row) => Row(
-            spacing: AppSpaceTokens.s16,
+            spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
               for (var i = 0; i < columns; i++) const Expanded(child: _card),
             ],
@@ -345,8 +346,8 @@ class _OrdersSkeleton extends StatelessWidget {
 /// order, else as many [kOrdersCardMin] cards as fit across, up to four.
 int ordersColumns(double width, {required bool inPanes}) => inPanes
     ? 1
-    : ((width - 2 * kPadInset + AppSpaceTokens.s16) /
-              (kOrdersCardMin + AppSpaceTokens.s16))
+    : ((width - 2 * kPadInset + AppLayoutTokens.itemGap) /
+              (kOrdersCardMin + AppLayoutTokens.itemGap))
           .floor()
           .clamp(1, 4);
 

@@ -48,6 +48,7 @@ class AppPressable extends StatefulWidget {
     this.autofocus = false,
     this.isButton = true,
     this.excludeSemantics = false,
+    this.minSize = 0,
     super.key,
   });
 
@@ -70,6 +71,11 @@ class AppPressable extends StatefulWidget {
 
   /// Replace the child's semantics with [semanticLabel].
   final bool excludeSemantics;
+
+  /// The least tap area, centred on the drawing: a text link passes 44 so its
+  /// target is 44 high while the text keeps its size. Zero leaves the drawing's
+  /// own size.
+  final double minSize;
 
   @override
   State<AppPressable> createState() => _AppPressableState();
@@ -108,7 +114,19 @@ class _AppPressableState extends State<AppPressable> {
       onTapCancel: enabled ? () => _setPressed(false) : null,
       onTap: widget.onPressed,
       onLongPress: enabled ? widget.onLongPress : null,
-      child: widget.builder(context, state),
+      child: widget.minSize > 0
+          ? ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: widget.minSize,
+                minHeight: widget.minSize,
+              ),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: widget.builder(context, state),
+              ),
+            )
+          : widget.builder(context, state),
     );
     child = FocusableActionDetector(
       enabled: enabled,
