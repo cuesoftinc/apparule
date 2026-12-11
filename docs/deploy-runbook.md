@@ -601,7 +601,7 @@ registry or cloud sign-in comes before the gate:
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
    requires `api/` unchanged between that commit and the tag, and downloads that run's `staging-digests`: the digests
    its services ran, for that commit (`production-release-images.sh`), plus the image it built for any service staging does
-   not run (media today; the record's `unstaged=` line). Every service is required: a record without one refuses the
+   not run (the record's `unstaged=` line; none today, since staging runs media). Every service is required: a record without one refuses the
    release, and the deploy fails a service that exists with no digest or that the stack does not declare
    (`deploy-if-exists.sh`, `REQUIRE_DECLARED`), so nothing is skipped silently. Nothing is rebuilt. It refuses when `api/` changed
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
