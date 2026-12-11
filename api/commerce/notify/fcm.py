@@ -58,7 +58,11 @@ class FCM:
                 log.warning("push refused", extra={"step": "fcm", "status": response.status_code})
                 refused[response.status_code] = refused.get(response.status_code, 0) + 1
         if sent < len(tokens):
-            log.warning("push not delivered to every device", extra={"step": "fcm", "devices": len(tokens), "sent": sent, "failed": len(tokens) - sent, "errors": errors, "refused": ",".join(f"{status}x{count}" for status, count in sorted(refused.items()))})
+            summary = ",".join(f"{status}x{count}" for status, count in sorted(refused.items()))
+            log.warning(
+                "push not delivered to every device",
+                extra={"step": "fcm", "devices": len(tokens), "sent": sent, "failed": len(tokens) - sent, "errors": errors, "refused": summary},
+            )
         return sent
 
     async def aclose(self) -> None:
