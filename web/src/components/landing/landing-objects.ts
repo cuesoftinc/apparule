@@ -152,13 +152,14 @@ export const OBJECTS = {
     },
     {
       kind: "trust-shield",
-      right: "3vw",
+      right: "7px",
       bottom: "6%",
-      width: w(80, 10, 240),
+      width: side(10, 240),
       from: { x: 50, y: 80, turn: 25 },
       depth: 70,
       pace: 1,
       tablet: true,
+      onTablet: { right: "3vw", bottom: "6%", width: w(80, 10, 240) },
     },
   ],
   getTheApp: [

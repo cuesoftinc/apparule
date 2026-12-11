@@ -27,7 +27,7 @@ export function Trust() {
         </div>
         <ul
           data-grid="trust-screens"
-          className="m-0 mx-auto flex w-full max-w-[163px] list-none justify-center p-0 min-[744px]:max-w-[200px] xl:max-w-[163px]"
+          className="m-0 mx-auto flex w-full max-w-[200px] list-none justify-center p-0 min-[744px]:max-w-[220px] min-[744px]:self-center"
         >
           {TRUST_PHONES.map((clip, index) => (
             <Reveal
@@ -41,7 +41,7 @@ export function Trust() {
                 clip={clip}
                 index={index}
                 group="trust"
-                sizes="(min-width: 1280px) 163px, (min-width: 744px) 200px, 140px"
+                sizes="(min-width: 744px) 220px, 200px"
               />
             </Reveal>
           ))}
@@ -52,7 +52,7 @@ export function Trust() {
           stagger
           tilt
           radius={20}
-          className="m-0 flex list-none flex-col gap-2 rounded-[20px] border border-ln-line bg-ln-raised p-4"
+          className="m-0 flex list-none flex-col gap-2 rounded-[20px] border border-ln-line bg-ln-raised p-4 min-[744px]:self-center"
         >
           {TRUST_CHECKS.map((check, index) => (
             <li

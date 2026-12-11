@@ -441,7 +441,7 @@ export function LookCard({
         <h3 className={clsx(ty("bodyStrong"), "w-full truncate")}>
           {look.name}
         </h3>
-        <p className={clsx(ty("caption"), "w-full truncate")}>
+        <p className={clsx(ty("caption"), "line-clamp-2 w-full")}>
           {look.designer} &middot; {look.city}
         </p>
         <Counter as="p" text={look.price} className={ty("money")} />
