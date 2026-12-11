@@ -47,6 +47,19 @@ describe("accountRepo", () => {
   );
 });
 
+describe("accountRepo language", () => {
+  it("PATCHes the language to /me/language and fills the switches the API left out", async () => {
+    apiFetch.mockResolvedValue({ ...olderApi, language: "fr" });
+    const account = await accountRepo.setLanguage("fr");
+    expect(apiFetch).toHaveBeenCalledWith("/v1/me/language", {
+      method: "PATCH",
+      json: { language: "fr" },
+    });
+    expect(account.language).toBe("fr");
+    expect(account.privacy_prefs.share_links).toBe(false);
+  });
+});
+
 describe("accountRepo profile photo", () => {
   it.each([["med_1"], [null]])(
     "PATCHes avatar_media_id %s as given",

@@ -16,6 +16,7 @@ vi.mock("@/config/env", () => ({
   },
 }));
 
+import { setActiveLocale } from "@/i18n/active";
 import { ApiError, apiFetch } from "./api";
 
 const lastSentId = (fetchMock: ReturnType<typeof vi.fn>) =>
@@ -37,6 +38,22 @@ const answer = (status: number, body: unknown, headers: HeadersInit = {}) => {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 };
+
+describe("Accept-Language on API calls", () => {
+  it("names the language the page is in, so a sign-in carries it", async () => {
+    const fetchMock = answer(200, {});
+    setActiveLocale("ar");
+    try {
+      await apiFetch("/v1/feed");
+      expect(lastSentId(fetchMock)["accept-language"]).toBe("ar");
+      setActiveLocale("en");
+      await apiFetch("/v1/feed");
+      expect(lastSentId(fetchMock)["accept-language"]).toBe("en");
+    } finally {
+      setActiveLocale("en");
+    }
+  });
+});
 
 describe("X-Request-Id on API calls", () => {
   it("every call sends one the API will keep", async () => {

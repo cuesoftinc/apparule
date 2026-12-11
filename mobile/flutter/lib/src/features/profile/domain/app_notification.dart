@@ -94,6 +94,11 @@ abstract class AppNotification with _$AppNotification {
 
     /// `null` = unread (tinted row + dot).
     DateTime? readAt,
+
+    /// What the row is laid out from without reading [text], which the
+    /// server writes in the account's language: an event reminder's `event`
+    /// title and the `when` it starts (`today` or `tomorrow`).
+    @Default(<String, String>{}) Map<String, String> params,
   }) = _AppNotification;
 
   const AppNotification._();

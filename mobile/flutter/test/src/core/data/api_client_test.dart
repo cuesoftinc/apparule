@@ -66,6 +66,7 @@ void main() {
 
   setUp(() {
     persistence = _MockPersistenceService();
+    when(() => persistence.readLanguage()).thenAnswer((_) async => null);
     container = ProviderContainer(
       overrides: [persistenceServiceProvider.overrideWithValue(persistence)],
     );
@@ -88,6 +89,25 @@ void main() {
     await dio.get<void>('https://api.example.com/api/v1/me');
 
     expect(adapter.requests.single.headers['Authorization'], 'Bearer tok-1');
+  });
+
+  test('names the language the person picked, else the device\'s', () async {
+    when(() => persistence.readSessionToken()).thenAnswer((_) async => null);
+    final adapter = _CapturingAdapter();
+    final dio = container.read(apiClientProvider)..httpClientAdapter = adapter;
+
+    // No pick: the device's language, which the test device has as English.
+    await dio.get<void>('https://api.example.com/api/v1/me');
+    expect(adapter.requests.last.headers['Accept-Language'], 'en');
+
+    when(() => persistence.readLanguage()).thenAnswer((_) async => 'ar');
+    await dio.get<void>('https://api.example.com/api/v1/me');
+    expect(adapter.requests.last.headers['Accept-Language'], 'ar');
+
+    // A stored value the app does not have is never sent.
+    when(() => persistence.readLanguage()).thenAnswer((_) async => 'de');
+    await dio.get<void>('https://api.example.com/api/v1/me');
+    expect(adapter.requests.last.headers['Accept-Language'], 'en');
   });
 
   test('a read that cannot connect is sent once more', () async {

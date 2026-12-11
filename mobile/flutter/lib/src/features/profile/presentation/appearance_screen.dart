@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
@@ -79,8 +80,18 @@ class _AppearanceBody extends ConsumerWidget {
 
     final language = ref.watch(localeControllerProvider);
 
-    void setLanguage(String? code) =>
-        unawaited(ref.read(localeControllerProvider.notifier).set(code));
+    // The pick is kept on the device and saved on the account, so what the
+    // server writes (notifications, push, email) is in the same language;
+    // the device language goes up as the language it resolves to.
+    void setLanguage(String? code) {
+      unawaited(ref.read(localeControllerProvider.notifier).set(code));
+      unawaited(
+        ref
+            .read(profileRepositoryProvider)
+            .setLanguage(code ?? deviceLanguageCode())
+            .onError<Object>((_, _) {}),
+      );
+    }
 
     void setTemplate(MeasurementTemplate value) => unawaited(
       ref

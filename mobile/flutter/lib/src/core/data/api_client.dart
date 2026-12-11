@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/parent_consent_refusals.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/session_ended.dart';
+import 'package:apparule/src/core/l10n/locale_controller.dart';
 import 'package:apparule/src/core/telemetry/telemetry_service.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -19,6 +20,10 @@ part 'api_client.g.dart';
 /// counted in [sessionEndedProvider], which signs the app out. A read that
 /// fails to connect is sent once more after a short pause: the sockets of an
 /// app woken from the background (a tapped push above all) are often dead.
+/// Every request names the language the person reads the app in
+/// (`Accept-Language`: the pick in Settings, else the device's), so a
+/// sign-in gives a new account that language and the emailed code is
+/// written in it.
 const String _retriedKey = 'connection_retried';
 const Duration _retryPause = Duration(milliseconds: 600);
 
@@ -27,6 +32,14 @@ bool _deadConnection(DioException error) =>
     error.requestOptions.extra[_retriedKey] != true &&
     (error.type == DioExceptionType.connectionError ||
         error.type == DioExceptionType.connectionTimeout);
+
+/// The interface language a request asks for: the stored pick, else the
+/// device's when the app has it, else English.
+Future<String> _requestLanguage(PersistenceService persistence) async {
+  final picked = await persistence.readLanguage();
+  if (picked != null && appLanguageCodes.contains(picked)) return picked;
+  return deviceLanguageCode();
+}
 
 @Riverpod(keepAlive: true)
 Dio apiClient(Ref ref) {
@@ -42,6 +55,9 @@ Dio apiClient(Ref ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) async {
+        options.headers['Accept-Language'] = await _requestLanguage(
+          persistence,
+        );
         final token = await persistence.readSessionToken();
         if (token != null && token.isNotEmpty) {
           options.headers['Authorization'] = 'Bearer $token';

@@ -89,6 +89,13 @@ class NotificationRepositoryApi implements NotificationRepository {
       thumbUrl: json['thumb_url'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       readAt: readAt == null ? null : DateTime.parse(readAt),
+      params: <String, String>{
+        for (final entry
+            in (json['params'] as Map<String, dynamic>? ??
+                    const <String, dynamic>{})
+                .entries)
+          if (entry.value is String) entry.key: entry.value as String,
+      },
     );
   }
 }

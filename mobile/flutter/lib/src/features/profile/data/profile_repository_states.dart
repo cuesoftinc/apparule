@@ -62,6 +62,9 @@ class ProfileRepositoryStates implements ProfileRepository {
       _inner.setBodyChoice(choice);
 
   @override
+  Future<void> setLanguage(String code) => _inner.setLanguage(code);
+
+  @override
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs) =>
       _inner.setNotificationPrefs(prefs);
 

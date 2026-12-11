@@ -208,6 +208,15 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     return _loadedMe;
   }
 
+  /// The language last saved on the account; null until one is.
+  String? language;
+
+  @override
+  Future<void> setLanguage(String code) async {
+    maybeFailNext();
+    language = code;
+  }
+
   @override
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs) async {
     await _ensureLoaded();

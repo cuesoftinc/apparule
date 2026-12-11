@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/recording_dio.dart';
@@ -175,6 +176,35 @@ void main() {
     expect(jsonDecode(rig.requests.single.body), <String, Object?>{
       'profile_location': null,
     });
+  });
+
+  test('the language goes to PATCH /me/language and a signed-out call is '
+      'ignored', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    await ProfileRepositoryApi(dio: rig.dio).setLanguage('fr');
+
+    final request = rig.requests.single;
+    expect(request.options.method, 'PATCH');
+    expect(request.options.path, '/api/v1/me/language');
+    expect(jsonDecode(request.body), <String, Object?>{'language': 'fr'});
+
+    final signedOut = RecordingDio(
+      (options, body) => jsonReply(401, <String, Object?>{
+        'error': <String, Object?>{'code': 'unauthenticated'},
+      }),
+    );
+    await ProfileRepositoryApi(dio: signedOut.dio).setLanguage('ar');
+    expect(signedOut.requests, hasLength(1));
+
+    final refused = RecordingDio(
+      (options, body) => jsonReply(422, <String, Object?>{
+        'error': <String, Object?>{'code': 'validation_failed'},
+      }),
+    );
+    await expectLater(
+      ProfileRepositoryApi(dio: refused.dio).setLanguage('de'),
+      throwsA(isA<DioException>()),
+    );
   });
 
   test('the body choice is read from the account and goes through '
