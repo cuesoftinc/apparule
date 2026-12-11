@@ -174,6 +174,7 @@ export function SettingsList({
           title={t("Height Unit")}
           subtitle={t("Enter and show your height")}
           trailing={<HeightUnitSwitch />}
+          wrap={false}
           chevron={false}
         />
         <SettingsRow

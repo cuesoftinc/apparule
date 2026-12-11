@@ -99,6 +99,9 @@ describe("BecomeDesignerPane", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Designer profile active")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Designer Profile" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Welcome, designer")).toBeNull();
   });
 
