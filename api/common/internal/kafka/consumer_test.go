@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -243,8 +244,8 @@ func TestAMessageThatKeepsFailingIsKeptNotDropped(t *testing.T) {
 	if !c.process(context.Background(), 1, example(t, "capture.measured")) {
 		t.Fatal("a kept message is committed")
 	}
-	if len(kept) != 1 || kept[0].Event != EventCaptureMeasured || kept[0].Attempts != 3 || kept[0].Cause == nil || len(kept[0].Data) == 0 {
-		t.Fatalf("want one kept message with its payload, event and cause, got %+v", kept)
+	if len(kept) != 1 || kept[0].Event != EventCaptureMeasured || kept[0].Attempts != 3 || kept[0].Cause == nil || len(kept[0].Envelope) == 0 {
+		t.Fatalf("want one kept message with its envelope, event and cause, got %+v", kept)
 	}
 }
 
@@ -256,17 +257,41 @@ func TestAContractViolationIsKeptAsItsEnvelope(t *testing.T) {
 	if !c.process(context.Background(), 1, withVersion(t, example(t, "capture.measured"), "2.0")) || r.calls != 0 {
 		t.Fatalf("an unsupported major is committed unhandled: %+v", r)
 	}
-	if len(kept) != 1 || kept[0].Event != EventCaptureMeasured || len(kept[0].Envelope) == 0 || kept[0].Data != nil {
+	if len(kept) != 1 || kept[0].Event != EventCaptureMeasured || len(kept[0].Envelope) == 0 {
 		t.Fatalf("want the envelope kept for inspection, got %+v", kept)
 	}
 }
 
-func TestADeadLetterThatCannotBeStoredIsNeverCommittedLost(t *testing.T) {
+func TestADeadLetterThatIsRefusedForGoodIsRetriedWithoutItsEnvelopeThenCommitted(t *testing.T) {
 	c := testConsumer(t, &recorder{}, 100)
-	c.SetDeadLetter(func(context.Context, DeadMessage) error { return errors.New("database away") })
+	var tries []bool
+	c.SetDeadLetter(func(_ context.Context, m DeadMessage) error {
+		tries = append(tries, m.Envelope != nil)
+		return fmt.Errorf("%w: invalid byte sequence", ErrUnstorable)
+	})
+	if !c.process(context.Background(), 1, example(t, "capture.measured")) {
+		t.Fatal("a poison message must be committed, not stall the lane")
+	}
+	if len(tries) != 2 || !tries[0] || tries[1] {
+		t.Fatalf("want one try with the envelope then one without, got %v", tries)
+	}
+}
+
+func TestADeadLetterStoreThatStaysAwayIsRetriedOnlyUpToItsCap(t *testing.T) {
+	c := testConsumer(t, &recorder{}, 100)
+	c.keepAttempts = 4
+	tries := 0
+	c.SetDeadLetter(func(context.Context, DeadMessage) error { tries++; return errors.New("database away") })
+	if !c.process(context.Background(), 1, example(t, "capture.measured")) || tries != 4 {
+		t.Fatalf("want the store tried 4 times then the message committed, tries = %d", tries)
+	}
+	// A shutdown mid-retry leaves the offset uncommitted so the message is redelivered.
+	c2 := testConsumer(t, &recorder{}, 100)
+	c2.keepAttempts, c2.backoff = 1000, 20*time.Millisecond
+	c2.SetDeadLetter(func(context.Context, DeadMessage) error { return errors.New("database away") })
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	if c.process(ctx, 1, example(t, "capture.measured")) {
-		t.Fatal("a message not stored must stay uncommitted so it is redelivered")
+	if c2.process(ctx, 1, example(t, "capture.measured")) {
+		t.Fatal("a message not stored at shutdown must stay uncommitted")
 	}
 }

@@ -233,19 +233,23 @@ type Handler func(ctx context.Context, data json.RawMessage) error
 // handler kept failing; the message is then committed (rule 10).
 type Failure func(ctx context.Context, data json.RawMessage, cause error) error
 
-// DeadMessage is a message the consumer gave up on.
+// DeadMessage identifies a message the consumer gave up on. Envelope is the
+// raw message, which carries ids and a pointer to the payload, never the
+// payload; the store keeps it only when it is small valid JSON.
 type DeadMessage struct {
 	Topic, Event, RequestID string
-	// Data is the resolved payload when the handler kept failing; Envelope is
-	// the raw message, kept when it could not be unwrapped or loaded.
-	Data     json.RawMessage
-	Envelope []byte
-	Cause    error
-	Attempts int
+	Envelope                []byte
+	Cause                   error
+	Attempts                int
 }
 
-// DeadLetter stores a DeadMessage durably; an error means it is not stored yet.
+// DeadLetter stores a DeadMessage durably; an error means it is not stored
+// yet, and one wrapping ErrUnstorable means this message can never be stored.
 type DeadLetter func(ctx context.Context, m DeadMessage) error
+
+// ErrUnstorable marks a DeadLetter failure that retrying cannot cure, such as
+// a value the database refuses.
+var ErrUnstorable = errors.New("message cannot be stored")
 
 // SetDeadLetter sets where a message that can never be handled is kept.
 func (c *Consumer) SetDeadLetter(d DeadLetter) { c.dead = d }
@@ -290,6 +294,10 @@ type Consumer struct {
 	blobs    Blobs
 	attempts int
 	backoff  time.Duration
+	// keepAttempts and keepBudget cap how long keep retries a store that is
+	// away; zero uses keepAttemptsMax and keepBudgetMax.
+	keepAttempts int
+	keepBudget   time.Duration
 	// dead receives a message that can never be handled, so it is kept
 	// instead of dropped; nil only where nothing stores it.
 	dead    DeadLetter
@@ -549,16 +557,32 @@ func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
 			slog.Error("recording the failure failed", "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", ferr)
 		}
 	}
-	return c.keep(ctx, DeadMessage{Topic: c.topic, Event: env.Type, RequestID: env.RequestID, Data: data, Cause: err, Attempts: c.attempts})
+	return c.keep(ctx, DeadMessage{Topic: c.topic, Event: env.Type, RequestID: env.RequestID, Envelope: raw, Cause: err, Attempts: c.attempts})
 }
 
+const (
+	keepAttemptsMax = 10
+	keepBudgetMax   = 2 * time.Minute
+)
+
 // keep stores a dead message and reports whether its offset may be committed.
-// A store that fails is retried until it works or ctx ends: committing first
-// would lose the message, and the database being away stops every handler too.
+// A store that is away is retried, by count and by time, because committing
+// first would lose the message. One that refuses the message for good is tried
+// once more with the envelope left out; if that is refused too, or the retries
+// run out, the message is logged by identifiers only and committed, so one
+// poison message never stalls the lane.
 func (c *Consumer) keep(ctx context.Context, m DeadMessage) bool {
 	if c.dead == nil {
 		return ctx.Err() == nil
 	}
+	attempts, budget := c.keepAttempts, c.keepBudget
+	if attempts == 0 {
+		attempts = keepAttemptsMax
+	}
+	if budget == 0 {
+		budget = keepBudgetMax
+	}
+	started := time.Now()
 	for attempt := 1; ; attempt++ {
 		err := c.dead(ctx, m)
 		if err == nil {
@@ -567,8 +591,17 @@ func (c *Consumer) keep(ctx context.Context, m DeadMessage) bool {
 		if ctx.Err() != nil {
 			return false
 		}
+		if errors.Is(err, ErrUnstorable) && m.Envelope != nil {
+			m.Envelope = nil
+			continue
+		}
+		if errors.Is(err, ErrUnstorable) || attempt >= attempts || time.Since(started) > budget {
+			slog.Error("dead message not stored; committed without it", "topic", m.Topic, "event", m.Event, "request_id", m.RequestID,
+				"attempts", attempt, "unstorable", errors.Is(err, ErrUnstorable))
+			return true
+		}
 		slog.Error("keeping the dead message failed; retrying", "topic", m.Topic, "event", m.Event, "request_id", m.RequestID, "error", err)
-		if !sleep(ctx, min(time.Duration(attempt)*time.Second, 30*time.Second)) {
+		if !sleep(ctx, min(time.Duration(attempt)*c.backoff, 30*time.Second)) {
 			return false
 		}
 	}

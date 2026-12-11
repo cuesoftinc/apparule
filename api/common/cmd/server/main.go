@@ -10,10 +10,12 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,6 +23,7 @@ import (
 	"github.com/cuesoftinc/observability/go/ddlog"
 	"github.com/cuesoftinc/observability/go/obs"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/app"
@@ -149,18 +152,25 @@ func run() error {
 	return g.Wait()
 }
 
-// keepDeadMessage stores a message a consumer gave up on, so it can be read
-// and replayed instead of lost.
+// keepDeadMessage stores what identifies a message a consumer gave up on, so
+// it can be found and replayed from its source instead of lost. A value the
+// database refuses (invalid input or a constraint, SQLSTATE class 22 or 23)
+// is reported as kafka.ErrUnstorable so the consumer stops retrying it.
 func keepDeadMessage(db *repository.DB) kafka.DeadLetter {
 	return func(ctx context.Context, m kafka.DeadMessage) error {
 		cause := ""
 		if m.Cause != nil {
 			cause = m.Cause.Error()
 		}
-		return db.AsSystem(ctx, func(tx pgx.Tx) error {
+		err := db.AsSystem(ctx, func(tx pgx.Tx) error {
 			return repository.SaveDeadMessage(ctx, tx, repository.DeadMessage{
-				Topic: m.Topic, Event: m.Event, RequestID: m.RequestID, Data: m.Data, Envelope: m.Envelope, Cause: cause, Attempts: m.Attempts,
+				Topic: m.Topic, Event: m.Event, RequestID: m.RequestID, Envelope: m.Envelope, Cause: cause, Attempts: m.Attempts,
 			})
 		})
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && (strings.HasPrefix(pg.Code, "22") || strings.HasPrefix(pg.Code, "23")) {
+			return fmt.Errorf("%w: %v", kafka.ErrUnstorable, err)
+		}
+		return err
 	}
 }
