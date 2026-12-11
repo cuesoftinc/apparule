@@ -1195,4 +1195,3 @@ func TestCreateSessionRejectsInvalidJSON(t *testing.T) {
 		t.Fatalf("code = %q, want validation_failed", got)
 	}
 }
-
