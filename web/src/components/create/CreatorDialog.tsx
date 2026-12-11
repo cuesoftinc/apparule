@@ -26,6 +26,8 @@ export interface CreatorDialogProps {
   raised?: boolean;
   /** Width from 744 px: 544 for the creators, 480 for the outfit dialogs. */
   width?: "md" | "sm";
+  /** A phone shows it as the whole screen, not a card (the creator's first step). */
+  fullOnPhone?: boolean;
 }
 
 export function CreatorDialog({
@@ -39,6 +41,7 @@ export function CreatorDialog({
   className,
   raised,
   width = "md",
+  fullOnPhone = false,
 }: CreatorDialogProps) {
   const returnFocus = useRef<HTMLElement | null>(null);
   return (
@@ -70,6 +73,8 @@ export function CreatorDialog({
             "fixed start-[calc(50%+var(--rail-half))] top-1/2 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-bg-elev shadow-lg outline-none",
             width === "md" ? "md:w-[544px]" : "md:w-[480px]",
             raised ? "z-[50]" : "z-40",
+            fullOnPhone &&
+              "max-md:inset-0 max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:rtl:translate-x-0",
             className,
           )}
         >
@@ -84,7 +89,15 @@ export function CreatorDialog({
               <X size={24} aria-hidden />
             </RadixDialog.Close>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+          <div
+            className={clsx(
+              "min-h-0 flex-1 overflow-y-auto",
+              fullOnPhone &&
+                "max-md:flex max-md:flex-col max-md:justify-center",
+            )}
+          >
+            {children}
+          </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

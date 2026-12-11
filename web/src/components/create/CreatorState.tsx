@@ -33,6 +33,7 @@ export function CreatorState({
   icon,
   actionTestId,
   className,
+  actionClassName,
   children,
 }: {
   kind: CreatorStateKind;
@@ -50,6 +51,8 @@ export function CreatorState({
   icon?: IconComponent;
   actionTestId?: string;
   className?: string;
+  /** Sizes the action when its children stack other buttons under it. */
+  actionClassName?: string;
   /** More below the action: another way forward. */
   children?: ReactNode;
 }) {
@@ -91,7 +94,7 @@ export function CreatorState({
         <Button
           kind={primary ? "primary" : "secondary"}
           size="sm"
-          className="mt-2 min-w-40"
+          className={clsx("mt-2 min-w-40", actionClassName)}
           data-testid={actionTestId}
           onClick={onAction}
         >

@@ -49,10 +49,10 @@ function Tool({
       disabled={disabled}
       onClick={onClick}
       className={clsx(
-        "grid size-12 place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard motion-reduce:transition-none",
-        "enabled:cursor-pointer enabled:hover:bg-media-pill enabled:active:bg-scrim/70",
-        "disabled:cursor-not-allowed disabled:opacity-40",
-        pressed && "bg-media-pill",
+        "grid size-12 place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard motion-reduce:transition-none",
+        "enabled:cursor-pointer enabled:hover:bg-scrim/60 enabled:active:bg-scrim/70",
+        "disabled:cursor-not-allowed disabled:text-on-media/70",
+        pressed && "bg-scrim/60",
       )}
     >
       <Icon
