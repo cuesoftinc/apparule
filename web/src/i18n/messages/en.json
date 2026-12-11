@@ -1091,7 +1091,7 @@
   "chatStatusRequestSent": "Request sent",
   "chatToday": "Today",
   "chatYesterday": "Yesterday",
-  "chatComposerHint": "Message",
+  "chatComposerHint": "Message…",
   "chatComposerRemoved": "You’re no longer in this group",
   "chatComposerBlocked": "You can’t message this account",
   "chatLoadFailedTitle": "Couldn’t load new messages",
