@@ -3027,6 +3027,11 @@
   "clientCopyTextBody": "Enviamos a {name} por SMS uma ligação para as medidas mais recentes em {contact}. Abre sem conta durante 14 dias.",
   "clientCopyNoContact": "Edita primeiro este cliente para guardar um e-mail ou um número de telefone com o indicativo do país.",
   "clientCopyAgreed": "{name} aceitou receber as medidas aqui",
+  "clientCopyStopSharing": "Parar de partilhar",
+  "clientCopyStopSharingTitle": "Parar de partilhar a cópia?",
+  "clientCopyStopSharingBody": "As ligações já enviadas a {name} deixam de mostrar as medidas. Podes enviar uma nova cópia a qualquer momento.",
+  "clientCopyStopSharingFailed": "Não foi possível parar a partilha — tenta novamente.",
+  "clientCopySharingStopped": "Partilha parada",
   "webLanguageSection": "Idioma",
   "webLanguageDevice": "Idioma do dispositivo",
   "webThemeSection": "Tema",
@@ -5087,5 +5092,10 @@
   "webCopyStoppedTitle": "Cópias paradas",
   "webCopyStoppedBody": "Deixarás de receber cópias destas de qualquer designer neste contacto, e esta ligação já não mostra as tuas medidas.",
   "webCopyExpiredBody": "Pede a {designer} que te envie uma nova cópia.",
-  "webCopyInvalidBody": "Abre a mensagem mais recente da Apparule, ou pede ao teu designer que te envie uma nova cópia."
+  "webCopyInvalidBody": "Abre a mensagem mais recente da Apparule, ou pede ao teu designer que te envie uma nova cópia.",
+  "webCopyStopSharing": "Parar de partilhar",
+  "webCopyStopSharingTitle": "Parar de partilhar a cópia?",
+  "webCopyStopSharingBody": "As ligações já enviadas a {name} deixam de mostrar as medidas. Podes enviar uma nova cópia a qualquer momento.",
+  "webCopyStopSharingFailed": "Não foi possível parar a partilha — tenta novamente.",
+  "webCopySharingStopped": "Partilha parada"
 }

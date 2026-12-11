@@ -205,6 +205,31 @@ class _ClientBody extends ConsumerWidget {
     }
   }
 
+  Future<void> _stopSharingCopies(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final confirmed = await Sheet.show<bool>(
+      context,
+      title: l10n.clientCopyStopSharingTitle,
+      child: _StopSharingConfirm(name: client.name),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(clientBookRepositoryProvider).revokeCopies(client.id);
+      showAppToastOn(
+        messenger,
+        l10n.clientCopySharingStopped,
+        kind: ToastKind.success,
+      );
+    } on Object {
+      showAppToastOn(
+        messenger,
+        l10n.clientCopyStopSharingFailed,
+        kind: ToastKind.error,
+      );
+    }
+  }
+
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     final confirmed = await Sheet.show<bool>(
@@ -361,6 +386,14 @@ class _ClientBody extends ConsumerWidget {
                       kind: ButtonKind.secondary,
                       expand: true,
                       onPressed: () => unawaited(_sendCopy(context, ref)),
+                    ),
+                  if (swaves.isNotEmpty)
+                    Button(
+                      label: l10n.clientCopyStopSharing,
+                      kind: ButtonKind.secondary,
+                      expand: true,
+                      onPressed: () =>
+                          unawaited(_stopSharingCopies(context, ref)),
                     ),
                 ],
               );
@@ -620,6 +653,42 @@ class _MeasureWays extends StatelessWidget {
           title: l10n.clientMeasureTape,
           detail: l10n.clientMeasureTapeMeta,
           onPressed: () => Navigator.of(context).pop(_MeasureWay.tape),
+        ),
+      ],
+    );
+  }
+}
+
+class _StopSharingConfirm extends StatelessWidget {
+  const _StopSharingConfirm({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        Text(
+          l10n.clientCopyStopSharingBody(name),
+          style: context.appType.body.copyWith(
+            color: context.appColors.textSecondary,
+          ),
+        ),
+        Button(
+          label: l10n.clientCopyStopSharing,
+          kind: ButtonKind.destructive,
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+        Button(
+          label: l10n.clientKeep,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(false),
         ),
       ],
     );

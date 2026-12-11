@@ -3027,6 +3027,11 @@
   "clientCopyTextBody": "نرسل إلى {name} رسالة نصية برابط لأحدث قياساته على {contact}. يُفتح الرابط دون حساب لمدة 14 يومًا.",
   "clientCopyNoContact": "عدّل هذا العميل أولًا لحفظ عنوان بريد إلكتروني أو رقم هاتف مع رمز بلده.",
   "clientCopyAgreed": "وافق {name} على استلام قياساته هنا",
+  "clientCopyStopSharing": "إيقاف المشاركة",
+  "clientCopyStopSharingTitle": "إيقاف مشاركة نسخته؟",
+  "clientCopyStopSharingBody": "الروابط المرسلة سابقًا إلى {name} لن تعرض قياساته بعد الآن. يمكنك إرسال نسخة جديدة في أي وقت.",
+  "clientCopyStopSharingFailed": "تعذّر إيقاف المشاركة — حاول مرة أخرى.",
+  "clientCopySharingStopped": "تم إيقاف المشاركة",
   "webLanguageSection": "اللغة",
   "webLanguageDevice": "لغة الجهاز",
   "webThemeSection": "السمة",
@@ -5087,5 +5092,10 @@
   "webCopyStoppedTitle": "تم إيقاف النسخ",
   "webCopyStoppedBody": "لن تصلك نسخ كهذه من أي مصمم على جهة الاتصال هذه، ولن يعرض هذا الرابط قياساتك بعد الآن.",
   "webCopyExpiredBody": "اطلب من {designer} أن يرسل لك نسخة جديدة.",
-  "webCopyInvalidBody": "افتح أحدث رسالة من Apparule، أو اطلب من مصممك إرسال نسخة جديدة."
+  "webCopyInvalidBody": "افتح أحدث رسالة من Apparule، أو اطلب من مصممك إرسال نسخة جديدة.",
+  "webCopyStopSharing": "إيقاف المشاركة",
+  "webCopyStopSharingTitle": "إيقاف مشاركة نسخته؟",
+  "webCopyStopSharingBody": "الروابط المرسلة سابقًا إلى {name} لن تعرض قياساته بعد الآن. يمكنك إرسال نسخة جديدة في أي وقت.",
+  "webCopyStopSharingFailed": "تعذّر إيقاف المشاركة — حاول مرة أخرى.",
+  "webCopySharingStopped": "تم إيقاف المشاركة"
 }

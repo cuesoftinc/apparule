@@ -112,6 +112,8 @@ func maskContact(kind, to string) string {
 
 type copyJob struct {
 	id       string
+	customer string
+	hash     string
 	kind, to string
 	designer string
 	measures []mail.ClientCopyMeasure
@@ -172,7 +174,7 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 		if display == "" {
 			display = p.Username
 		}
-		job = &copyJob{kind: kind, to: to, designer: display, expires: now.Add(clientCopyTTL).Truncate(time.Second)}
+		job = &copyJob{customer: clientID, hash: hash, kind: kind, to: to, designer: display, expires: now.Add(clientCopyTTL).Truncate(time.Second)}
 		for _, m := range latest {
 			job.measures = append(job.measures, mail.ClientCopyMeasure{Name: m.Name, ValueCM: m.ValueCM})
 		}
@@ -191,24 +193,34 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 	if err != nil {
 		return nil, err
 	}
-	if closed, err := s.copyClosed(ctx, job.id); err != nil || closed {
-		// An opt-out or a revoke landed between the checks and the send.
-		s.dropClientCopy(ctx, job.id)
-		if err != nil {
-			return nil, err
-		}
-		slog.InfoContext(ctx, "client copy refused", "step", "client_copy", "reason", "closed_before_send")
-		return nil, errCopyUnavailable()
-	}
-	if err := s.deliverCopy(ctx, job); err != nil {
-		s.dropClientCopy(ctx, job.id)
-		return nil, err
-	}
+	// The last check and the delivery run in one transaction that holds the client's and the recipient's locks and the
+	// copy's row, so a revoke or opt-out committed before it stops the send and one that arrives after waits for it.
 	detached := context.WithoutCancel(ctx)
-	if err := s.DB.AsSystem(detached, func(tx pgx.Tx) error {
+	var refused error
+	err = s.DB.AsSystem(detached, func(tx pgx.Tx) error {
+		if err := repository.LockClientCopyActors(detached, tx, job.customer, job.hash); err != nil {
+			return err
+		}
+		closed, err := repository.ClientCopyClosed(detached, tx, job.id)
+		if err != nil {
+			return err
+		}
+		if closed {
+			slog.InfoContext(ctx, "client copy refused", "step", "client_copy", "reason", "closed_before_send")
+			refused = errCopyUnavailable()
+		} else {
+			refused = s.deliverCopy(detached, job)
+		}
+		if refused != nil {
+			return repository.DeleteClientCopy(detached, tx, job.id)
+		}
 		return repository.MarkClientCopySent(detached, tx, job.id, s.Now())
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
+	}
+	if refused != nil {
+		return nil, refused
 	}
 	return &ClientCopySent{Channel: job.kind, SentTo: maskContact(job.kind, job.to), ExpiresAt: job.expires}, nil
 }
@@ -251,14 +263,6 @@ func (s *Services) checkCopyLimits(ctx context.Context, tx pgx.Tx, p *Principal,
 	})
 }
 
-func (s *Services) copyClosed(ctx context.Context, id string) (closed bool, err error) {
-	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		closed, err = repository.ClientCopyRevoked(ctx, tx, id)
-		return err
-	})
-	return closed, err
-}
-
 // RevokeClientCopies is DELETE /designer/clients/{id}/copy: every link already sent for this client stops showing
 // their measurements. The client can be sent a new copy.
 func (s *Services) RevokeClientCopies(ctx context.Context, p *Principal, clientID string) error {
@@ -269,7 +273,8 @@ func (s *Services) RevokeClientCopies(ctx context.Context, p *Principal, clientI
 		if _, err := repository.GetClient(ctx, tx, p.WorkspaceID, clientID); err != nil {
 			return err
 		}
-		return repository.RevokeClientCopies(ctx, tx, clientID, s.Now())
+		// The copies other members of the workspace sent are the caller's to stop too, but not theirs to read.
+		return repository.Bypass(ctx, tx, func() error { return repository.RevokeClientCopies(ctx, tx, clientID, s.Now()) })
 	})
 }
 
@@ -300,13 +305,6 @@ func (s *Services) deliverCopy(ctx context.Context, job *copyJob) error {
 		return newErr(http.StatusServiceUnavailable, "sms_unavailable", "We couldn't send the text. Please try again")
 	}
 	return nil
-}
-
-func (s *Services) dropClientCopy(ctx context.Context, id string) {
-	detached := context.WithoutCancel(ctx)
-	if err := s.DB.AsSystem(detached, func(tx pgx.Tx) error { return repository.DeleteClientCopy(detached, tx, id) }); err != nil {
-		slog.ErrorContext(ctx, "unsent client copy not removed", "step", "client_copy", "error", err)
-	}
 }
 
 // lockCopyLink checks a link's signature, then reads its copy. A link this server did not sign, one whose copy is

@@ -574,6 +574,10 @@ func (s *Services) AppendCorrections(ctx context.Context, p *Principal, id strin
 		if err := repository.AppendMeasurements(ctx, tx, id, row.WorkspaceID, inputs); err != nil {
 			return err
 		}
+		// An edit changes what a copy already sent to a client says: its links end.
+		if err := repository.Bypass(ctx, tx, func() error { return repository.RevokeClientCopies(ctx, tx, row.CustomerID, s.Now()) }); err != nil {
+			return err
+		}
 		row, err = repository.GetSession(ctx, tx, id)
 		if err == nil {
 			out = view(row)
@@ -601,6 +605,10 @@ func (s *Services) DeleteSession(ctx context.Context, p *Principal, id string) e
 			keys = append(keys, a.Key)
 		}
 		if err := repository.DeleteSession(ctx, tx, id); err != nil {
+			return err
+		}
+		// A copy sent to a client holds the values it was sent with: deleting a session ends it.
+		if err := repository.Bypass(ctx, tx, func() error { return repository.RevokeClientCopies(ctx, tx, gone.CustomerID, s.Now()) }); err != nil {
 			return err
 		}
 		trainKeys, err := s.dropTraining(ctx, tx, func() ([]string, error) {

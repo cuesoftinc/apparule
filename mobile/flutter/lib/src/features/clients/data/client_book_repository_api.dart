@@ -136,6 +136,11 @@ class ClientBookRepositoryApi implements ClientBookRepository {
   });
 
   @override
+  Future<void> revokeCopies(String id) => mapApiErrors(() async {
+    await _dio.delete<void>('${_client(id)}/copy');
+  });
+
+  @override
   Future<List<MeasurementShare>> myShares() => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>(_shares);
     return <MeasurementShare>[

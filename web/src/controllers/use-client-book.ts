@@ -145,6 +145,7 @@ export function useClient(id: string) {
         clientsRepo.requestShare(id, username).then(replace),
       stopShare: () => clientsRepo.stopShare(id).then(replace),
       sendCopy: () => clientsRepo.sendCopy(id),
+      revokeCopies: () => clientsRepo.revokeCopies(id),
     }),
     [id, replace, reload],
   );

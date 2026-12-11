@@ -35,6 +35,10 @@ abstract class ClientBookRepository {
   /// opens without an account. The designer confirms the client agreed.
   Future<void> sendCopy(String id);
 
+  /// Stops every link already sent for the client: they no longer show the
+  /// measurements.
+  Future<void> revokeCopies(String id);
+
   /// The client's side: the shares naming them.
   Future<List<MeasurementShare>> myShares();
 

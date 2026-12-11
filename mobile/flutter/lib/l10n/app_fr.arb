@@ -3027,5 +3027,10 @@
   "clientCopyEmailBody": "Nous envoyons à {name} ses mesures les plus récentes à {contact}, avec un lien qui s’ouvre sans compte pendant 14 jours.",
   "clientCopyTextBody": "Nous envoyons à {name} par SMS un lien vers ses mesures les plus récentes à {contact}. Il s’ouvre sans compte pendant 14 jours.",
   "clientCopyNoContact": "Modifiez d’abord ce client pour enregistrer une adresse e-mail ou un numéro de téléphone avec son indicatif.",
-  "clientCopyAgreed": "{name} a accepté de recevoir ses mesures ici"
+  "clientCopyAgreed": "{name} a accepté de recevoir ses mesures ici",
+  "clientCopyStopSharing": "Arrêter le partage",
+  "clientCopyStopSharingTitle": "Arrêter de partager sa copie ?",
+  "clientCopyStopSharingBody": "Les liens déjà envoyés à {name} n’affichent plus ses mesures. Vous pouvez envoyer une nouvelle copie à tout moment.",
+  "clientCopyStopSharingFailed": "Impossible d’arrêter le partage — réessayez.",
+  "clientCopySharingStopped": "Partage arrêté"
 }

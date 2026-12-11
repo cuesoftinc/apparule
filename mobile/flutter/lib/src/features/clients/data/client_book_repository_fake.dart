@@ -334,6 +334,11 @@ class ClientBookRepositoryFake implements ClientBookRepository {
   }
 
   @override
+  Future<void> revokeCopies(String id) async {
+    _find(id);
+  }
+
+  @override
   Future<ClientDetail> stopShare(String id) async {
     final entry = _find(id);
     final share = entry.share;

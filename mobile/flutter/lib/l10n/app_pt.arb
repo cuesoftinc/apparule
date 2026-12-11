@@ -3027,5 +3027,10 @@
   "clientCopyEmailBody": "Enviamos a {name} as medidas mais recentes para {contact}, com uma ligação que abre sem conta durante 14 dias.",
   "clientCopyTextBody": "Enviamos a {name} por SMS uma ligação para as medidas mais recentes em {contact}. Abre sem conta durante 14 dias.",
   "clientCopyNoContact": "Edita primeiro este cliente para guardar um e-mail ou um número de telefone com o indicativo do país.",
-  "clientCopyAgreed": "{name} aceitou receber as medidas aqui"
+  "clientCopyAgreed": "{name} aceitou receber as medidas aqui",
+  "clientCopyStopSharing": "Parar de partilhar",
+  "clientCopyStopSharingTitle": "Parar de partilhar a cópia?",
+  "clientCopyStopSharingBody": "As ligações já enviadas a {name} deixam de mostrar as medidas. Podes enviar uma nova cópia a qualquer momento.",
+  "clientCopyStopSharingFailed": "Não foi possível parar a partilha — tenta novamente.",
+  "clientCopySharingStopped": "Partilha parada"
 }

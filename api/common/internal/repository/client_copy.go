@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -43,17 +44,25 @@ func LockClientCopyActors(ctx context.Context, tx pgx.Tx, customerID, recipientH
 	return err
 }
 
-// RevokeClientCopies closes every open link of a client entry; the entry's contact changed, or the designer withdrew them.
+// RevokeClientCopies closes every link of a client entry, whoever in the workspace sent it, and drops the values
+// they were sent with: the entry's contact changed, its measurements were deleted or edited, or the designer withdrew
+// the copies. It reads every member's rows, so it runs under Bypass or AsSystem after the caller's access is checked.
 func RevokeClientCopies(ctx context.Context, tx pgx.Tx, customerID string, at time.Time) error {
-	_, err := tx.Exec(ctx, `UPDATE client_copy SET revoked_at = $2 WHERE customer_id = $1 AND revoked_at IS NULL`, customerID, at)
+	_, err := tx.Exec(ctx, `UPDATE client_copy SET revoked_at = coalesce(revoked_at, $2), measurements = '[]'::jsonb, measured_at = NULL
+		WHERE customer_id = $1`, customerID, at)
 	return err
 }
 
-// ClientCopyRevoked reports whether a copy was closed since it was made.
-func ClientCopyRevoked(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
-	var closed bool
-	err := tx.QueryRow(ctx, `SELECT coalesce(revoked_at IS NOT NULL, true) FROM client_copy WHERE id = $1`, id).Scan(&closed)
-	return closed, err
+// ClientCopyClosed reports whether a copy was revoked or its recipient opted out, and locks its row until the
+// transaction ends, so a revoke or opt-out waits for a delivery that has passed this check. A copy that is gone reads closed.
+func ClientCopyClosed(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var closed *bool
+	err := tx.QueryRow(ctx, `SELECT k.revoked_at IS NOT NULL OR EXISTS (SELECT 1 FROM client_copy_optout o WHERE o.recipient_hash = k.recipient_hash)
+		FROM client_copy k WHERE k.id = $1 FOR UPDATE OF k`, id).Scan(&closed)
+	if err != nil {
+		return true, ignoreNoRows(err)
+	}
+	return *closed, nil
 }
 
 // MarkClientCopySent records that the provider accepted the message.
@@ -105,7 +114,8 @@ func OptOutOfClientCopies(ctx context.Context, tx pgx.Tx, recipientHash string, 
 	if _, err := tx.Exec(ctx, `INSERT INTO client_copy_optout (recipient_hash, created_at) VALUES ($1, $2) ON CONFLICT DO NOTHING`, recipientHash, at); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `UPDATE client_copy SET revoked_at = $2 WHERE recipient_hash = $1 AND revoked_at IS NULL`, recipientHash, at)
+	_, err := tx.Exec(ctx, `UPDATE client_copy SET revoked_at = coalesce(revoked_at, $2), measurements = '[]'::jsonb, measured_at = NULL
+		WHERE recipient_hash = $1`, recipientHash, at)
 	return err
 }
 
@@ -125,5 +135,12 @@ func LockClientCopy(ctx context.Context, tx pgx.Tx, id string) (*ClientCopyRow, 
 
 func MarkClientCopyOpened(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
 	_, err := tx.Exec(ctx, `UPDATE client_copy SET opened_at = $2 WHERE id = $1 AND opened_at IS NULL`, id, at)
+	return err
+}
+
+func ignoreNoRows(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
 	return err
 }
