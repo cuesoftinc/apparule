@@ -331,10 +331,11 @@ export function SketchStudioView() {
     <AppPage>
       <PageHeader title={tNow("Sketch to 3D")} />
       <PageBody className="gap-10">
-        {/* Tools, pad, then the form on a phone and a tablet; from 1024 the
-            pad sits centred in the room left of a 380 px column, as tall as
-            the screen leaves room for, with the tools and the form stacked
-            beside it, so every control is in view. */}
+        {/* Tools, pad, then the form on a phone and a tablet (the pad is the
+            phone's full width, a tablet's as tall as leaves the form in
+            view); from 1024 the pad sits centred in the room left of a 380 px
+            column, as tall as the screen leaves room for, with the tools and
+            the form stacked beside it, so every control is in view. */}
         <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-6">
           <div
             data-testid="sketch-tools"
@@ -406,7 +407,7 @@ export function SketchStudioView() {
             </div>
           </div>
 
-          <div className="mx-auto w-[min(100%,max(20rem,calc((100dvh-11rem)*0.8)))] min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <div className="mx-auto w-full min-w-0 md:w-[min(100%,max(20rem,calc((100dvh-27rem)*0.8)))] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:w-[min(100%,max(20rem,calc((100dvh-11rem)*0.8)))]">
             {upload ? (
               // eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file
               <img
