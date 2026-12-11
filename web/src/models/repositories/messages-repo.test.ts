@@ -20,7 +20,9 @@ const ticket = {
   expires_at: "2026-12-10T12:00:00Z",
 };
 
-beforeEach(() => apiFetch.mockReset());
+beforeEach(() => {
+  apiFetch.mockReset();
+});
 
 describe("messagesRepo.uploadPhotos for an order thread", () => {
   it("asks the order for a ticket, uploads with it and returns the ids", async () => {

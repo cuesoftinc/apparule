@@ -20,7 +20,9 @@ const olderApi = {
   },
 };
 
-beforeEach(() => apiFetch.mockReset());
+beforeEach(() => {
+  apiFetch.mockReset();
+});
 
 describe("accountRepo", () => {
   it.each([

@@ -6,7 +6,9 @@ vi.mock("@/lib/api", () => ({ apiFetch: (...a: unknown[]) => apiFetch(...a) }));
 
 import { moderationRepo } from "./moderation-repo";
 
-beforeEach(() => apiFetch.mockReset());
+beforeEach(() => {
+  apiFetch.mockReset();
+});
 
 describe("moderationRepo under review", () => {
   it("reads one held item and shapes it as a review status", async () => {
