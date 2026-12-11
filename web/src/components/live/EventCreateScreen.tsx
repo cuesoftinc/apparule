@@ -41,7 +41,7 @@ import {
 } from "./EventPlaceDialogs";
 import clsx from "clsx";
 import {
-  CREATOR_FORM_GRID,
+  CREATOR_PICTURE_FORM_GRID,
   CREATOR_TOGGLE_ROW,
   CreatorPage,
   SkeletonField,
@@ -75,8 +75,8 @@ function dayLabel(day: string): string {
   return `${weekday} ${labelYmd(day)}`;
 }
 
-/** The cover picker: the tile shape at every width, 280 px at most. */
-const COVER_SHAPE = `${TILE_ASPECT} relative w-full max-w-[280px] overflow-hidden rounded-2xl`;
+/** The cover picker: the tile shape, as wide as its column. */
+const COVER_SHAPE = `${TILE_ASPECT} relative w-full overflow-hidden rounded-2xl`;
 const COVER_PICKER = `${COVER_SHAPE} bg-raised`;
 
 /** Saving: the form's own rows as skeletons, row for row (LV7). */
@@ -86,7 +86,7 @@ function PaneFormSkeleton() {
     <div
       data-testid="event-form-skeleton"
       aria-busy="true"
-      className={CREATOR_FORM_GRID}
+      className={CREATOR_PICTURE_FORM_GRID}
     >
       <span className="sr-only">{t("Publishing your event")}</span>
       <div data-form-row="picture" className="mt-6 md:mt-0">
@@ -95,7 +95,7 @@ function PaneFormSkeleton() {
         />
       </div>
       <div className="flex min-w-0 flex-col">
-        <SkeletonField row="name" className="mt-4 min-[900px]:mt-0" />
+        <SkeletonField row="name" className="mt-4 md:mt-0" />
         <div
           aria-hidden
           data-form-row="when"
@@ -335,7 +335,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
           <PaneFormSkeleton />
         ) : (
           <form
-            className={CREATOR_FORM_GRID}
+            className={CREATOR_PICTURE_FORM_GRID}
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
@@ -346,7 +346,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               <div
                 role="alert"
                 data-testid="event-form-summary"
-                className="mt-2 flex items-center gap-3 border-b border-border pb-3 md:mt-0 min-[900px]:col-span-2 min-[900px]:mb-6"
+                className="mt-2 flex items-center gap-3 border-b border-border pb-3 md:mt-0 md:col-span-2 md:mb-6"
               >
                 <CircleAlert
                   size={22}
@@ -388,7 +388,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                       src={cover.url}
                       alt=""
                       fill
-                      sizes="280px"
+                      sizes="(max-width: 899px) 100vw, 380px"
                       className="object-cover"
                       unoptimized
                     />
@@ -422,7 +422,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               ) : null}
             </div>
             <div className="flex min-w-0 flex-col">
-              <div data-form-row="name" className="mt-4 min-[900px]:mt-0">
+              <div data-form-row="name" className="mt-4 md:mt-0">
                 <TextField
                   label={t("Event Name")}
                   value={name}
