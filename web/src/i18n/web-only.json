@@ -16049,5 +16049,12 @@
     "pt": "{store}, em breve",
     "sw": "{store}, inakuja hivi karibuni",
     "ar": "{store}، قريبًا"
+  },
+  "lnThisSite": {
+    "en": "This site",
+    "fr": "Ce site",
+    "pt": "Este site",
+    "sw": "Tovuti hii",
+    "ar": "هذا الموقع"
   }
 }
