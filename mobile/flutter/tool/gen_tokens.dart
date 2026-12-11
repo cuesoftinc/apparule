@@ -284,9 +284,8 @@ void _writeWebCss(Map<String, dynamic> tokens) {
     b.writeln('  --ap-duration-$token: ${value}ms;');
   });
   _section(tokens, 'easing').forEach((token, value) {
-    b.writeln(
-      '  --ap-ease-$token: cubic-bezier(${(value as List<dynamic>).join(', ')});',
-    );
+    final curve = (value as List<dynamic>).join(', ');
+    b.writeln('  --ap-ease-$token: cubic-bezier($curve);');
   });
   _section(tokens, 'z').forEach((token, value) {
     b.writeln('  --ap-z-$token: $value;');
@@ -306,18 +305,22 @@ void _writeWebCss(Map<String, dynamic> tokens) {
   // The glass colours are new to the web, so they come from the JSON in both
   // themes (the older web colours stay in tokens.css).
   final colors = _section(tokens, 'color');
-  String glass(String mode) => [
-    for (final token in _webGlassColors)
-      '  --ap-${token.replaceFirst('overlay-', '')}: '
-          '${(colors[token]! as Map<String, dynamic>)[mode]};',
-  ].join('\n');
+  String glass(String mode, {String indent = '  '}) {
+    final lines = <String>[];
+    for (final token in _webGlassColors) {
+      final value = (colors[token]! as Map<String, dynamic>)[mode];
+      lines.add('$indent--ap-${token.replaceFirst('overlay-', '')}: $value;');
+    }
+    return lines.join('\n');
+  }
+
   b
     ..writeln(':root {\n${glass('light')}\n}')
     ..writeln('[data-theme="dark"] {\n${glass('dark')}\n}')
     ..writeln(
       '@media (prefers-color-scheme: dark) {\n'
       '  :root:not([data-theme="light"]) {\n'
-      '${glass('dark').replaceAll('\n  ', '\n    ').replaceFirst('  --', '    --')}\n'
+      '${glass('dark', indent: '    ')}\n'
       '  }\n'
       '}',
     );
