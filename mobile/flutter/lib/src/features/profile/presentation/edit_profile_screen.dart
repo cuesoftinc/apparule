@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -242,13 +243,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             padding: appScrollPadding(
               context,
               const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s20,
+                AppLayoutTokens.pageMargin,
                 AppSpaceTokens.s8,
-                AppSpaceTokens.s20,
+                AppLayoutTokens.pageMargin,
                 AppSpaceTokens.s24,
               ),
             ),
-            children: const <Widget>[SkeletonForm()],
+            children: const <Widget>[
+              SkeletonForm(gap: AppLayoutTokens.blockGap),
+            ],
           ),
         },
       ),
@@ -265,8 +268,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // across the page, on the region's margins (the Settings pane already
     // places it).
     return wide && !PaneBack.inPane(context)
-        // The form's own sides are 20.
-        ? YouInset(partSide: AppSpaceTokens.s20, child: page)
+        // The form's own sides are the 20 page margin.
+        ? YouInset(child: page)
         : page;
   }
 }
@@ -314,7 +317,7 @@ class _EditForm extends StatelessWidget {
     onHydrate(profile);
     final l10n = context.l10n;
 
-    const gap = SizedBox(height: AppSpaceTokens.s16);
+    const gap = SizedBox(height: AppLayoutTokens.blockGap);
     final name = AppTextField(
       label: l10n.editProfileDisplayName,
       controller: displayName,
@@ -348,14 +351,14 @@ class _EditForm extends StatelessWidget {
     final padding = appScrollPadding(
       context,
       const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s8,
-        AppSpaceTokens.s20,
+        AppLayoutTokens.pageMargin,
         AppSpaceTokens.s24,
       ),
     );
     final photo = Padding(
-      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+      padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
       child: EditProfileAvatar(profile: profile),
     );
     if (!wide) {
@@ -379,16 +382,16 @@ class _EditForm extends StatelessWidget {
     // rows its own), else one over the other; City and State share a row.
     final about = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppLayoutTokens.blockGap,
       children: <Widget>[name, if (showBio) bioField],
     );
     final location = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppLayoutTokens.blockGap,
       children: <Widget>[
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpaceTokens.s16,
+          spacing: AppLayoutTokens.blockGap,
           children: <Widget>[
             Expanded(child: cityField),
             Expanded(child: stateField),
@@ -407,7 +410,7 @@ class _EditForm extends StatelessWidget {
             if (box.maxWidth < 2 * min + AppSpaceTokens.s24) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpaceTokens.s16,
+                spacing: AppLayoutTokens.blockGap,
                 children: <Widget>[about, location],
               );
             }

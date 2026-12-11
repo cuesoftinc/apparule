@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -109,10 +110,10 @@ class _RolesBody extends ConsumerWidget {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
+            AppLayoutTokens.pageMargin,
             AppSpaceTokens.s8,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
+            AppLayoutTokens.pageMargin,
+            AppLayoutTokens.itemGap,
           ),
           child: Text(
             l10n.rolesIntro,

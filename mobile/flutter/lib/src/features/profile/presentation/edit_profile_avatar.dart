@@ -73,9 +73,7 @@ typedef AvatarPhotoSheetFlow =
 
 final Provider<AvatarPhotoSheetFlow> avatarPhotoSheetFlowProvider =
     Provider<AvatarPhotoSheetFlow>(
-      (ref) =>
-          (context, {required hasPhoto}) =>
-              showAvatarPhotoSheet(context, hasPhoto: hasPhoto),
+      (ref) => showAvatarPhotoSheet,
     );
 
 /// The padding the Change Photo sheet gives its rows.
@@ -399,11 +397,14 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
             ),
           ),
           const SizedBox(height: AppSpaceTokens.s8),
-          Button(
-            label: l10n.screenRetry,
-            kind: ButtonKind.secondary,
-            size: ButtonSize.sm,
-            onPressed: () => unawaited(_upload()),
+          // The face is 36; the tap area is the 48 touch target.
+          ButtonTouchTarget(
+            child: Button(
+              label: l10n.screenRetry,
+              kind: ButtonKind.secondary,
+              size: ButtonSize.sm,
+              onPressed: () => unawaited(_upload()),
+            ),
           ),
         ],
       ],

@@ -10,9 +10,9 @@ import '../../../../helpers/pump_variant.dart';
 
 /// Settings positions against the Figma frames (562:21420 iOS, 567:46235
 /// Android): the content starts under the status bar and the 44 px (iOS) or
-/// 52 px (Android) header, section heads are 48 px, rows 56 px, the icon
-/// sits 16 px in, the text 54 px in and the chevron ends 16 px from the
-/// right edge.
+/// 52 px (Android) header, the first section head is 48 px, later heads have
+/// the 32 section gap above, rows are 60 px, the icon sits 20 px in, the
+/// text 60 px in and the chevron ends 20 px from the right edge.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
 
@@ -67,36 +67,50 @@ void main() {
       expect(rows, hasLength(9));
 
       // Section heads and rows in screen order, as offsets from the content.
-      final offsets = <double>[
-        for (final w in <Widget>[
-          heads[0],
-          rows[0],
-          rows[1],
-          rows[2],
-          heads[1],
-          rows[3],
-          rows[4],
-          rows[5],
-          heads[2],
-          rows[6],
-          rows[7],
-          rows[8],
-        ])
+      final ordered = <Widget>[
+        heads[0],
+        rows[0],
+        rows[1],
+        rows[2],
+        heads[1],
+        rows[3],
+        rows[4],
+        rows[5],
+        heads[2],
+        rows[6],
+        rows[7],
+        rows[8],
+      ];
+      final tops = <double>[
+        for (final w in ordered)
           tester.getTopLeft(find.byWidget(w)).dy - contentTop,
       ];
-      expect(offsets, <double>[
-        0, 48, 104, 160, 216, 264, 320, 376, 432, 480, 536, 592, //
-      ]);
+      final heights = <double>[
+        for (final w in ordered) tester.getSize(find.byWidget(w)).height,
+      ];
+      expect(tops.first, 0);
+      // Every part starts where the one above ends.
+      for (var i = 1; i < ordered.length; i++) {
+        expect(tops[i], tops[i - 1] + heights[i - 1], reason: 'part $i');
+      }
 
-      for (final w in <Widget>[heads[0], heads[1], heads[2]]) {
-        expect(tester.getSize(find.byWidget(w)), Size(size.width, 48));
+      // The first head is a 48 row; a later head has the 32 section gap above
+      // its label and 8 below; every row is the 60 row.
+      expect(heights.first, 48);
+      for (final w in <Widget>[heads[1], heads[2]]) {
+        final head = tester.getRect(find.byWidget(w));
+        final label = tester.getRect(
+          find.descendant(of: find.byWidget(w), matching: find.byType(Text)),
+        );
+        expect(label.top - head.top, 32);
+        expect(head.bottom - label.bottom, 8);
       }
       for (final w in rows) {
-        expect(tester.getSize(find.byWidget(w)), Size(size.width, 56));
+        expect(tester.getSize(find.byWidget(w)), Size(size.width, 60));
       }
 
-      // Edit Profile: the 24 px icon 16 px in, the text 54 px in and the
-      // 20 px chevron ending 16 px from the edge, all centred in the row.
+      // Edit Profile: the 24 px icon 20 px in, the text 60 px in and the
+      // 20 px chevron ending 20 px from the edge, all centred in the row.
       final row = find.widgetWithText(AppFlatRow, 'Edit Profile');
       final rowRect = tester.getRect(row);
       final icon = tester.getRect(
@@ -105,10 +119,10 @@ void main() {
       final chevron = tester.getRect(
         find.descendant(of: row, matching: find.byType(Icon)).last,
       );
-      expect(icon.left, 16);
+      expect(icon.left, 20);
       expect(icon.size, const Size(24, 24));
       expect(icon.center.dy, rowRect.center.dy);
-      expect(chevron.right, size.width - 16);
+      expect(chevron.right, size.width - 20);
       expect(chevron.size, const Size(20, 20));
       final title = tester.getRect(
         find.descendant(of: row, matching: find.text('Edit Profile')),
@@ -116,12 +130,14 @@ void main() {
       final detail = tester.getRect(
         find.descendant(of: row, matching: find.text('Name, bio and photo')),
       );
-      expect(title.left, 54);
-      expect(detail.left, 54);
-      expect(title.top - rowRect.top, closeTo(8.5, 0.6));
-      expect(detail.top - rowRect.top, closeTo(31.5, 0.6));
+      expect(title.left, 60);
+      expect(detail.left, 60);
+      expect(
+        (title.top + detail.bottom) / 2,
+        closeTo(rowRect.center.dy, 1),
+      );
 
-      // Appearance: the value ends 14 px before the chevron.
+      // Appearance: the value ends 16 px before the chevron.
       final appearance = find.widgetWithText(AppFlatRow, 'Appearance');
       final value = tester.getRect(
         find.descendant(of: appearance, matching: find.text('System')),
@@ -129,8 +145,8 @@ void main() {
       final appearanceChevron = tester.getRect(
         find.descendant(of: appearance, matching: find.byType(Icon)).last,
       );
-      expect(appearanceChevron.right, size.width - 16);
-      expect(value.right, closeTo(appearanceChevron.left - 14, 0.6));
+      expect(appearanceChevron.right, size.width - 20);
+      expect(value.right, closeTo(appearanceChevron.left - 16, 0.6));
 
       // The bar title is centred on the screen.
       expect(

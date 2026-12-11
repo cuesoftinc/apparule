@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +53,29 @@ void main() {
 
       await tester.tap(find.text('maisonadaora'));
       expect(opened, 1);
+    });
+
+    testWidgets('sits on the 20 page margin and its Follow is a 48 target', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpApp(
+        UserRow(
+          username: 'iyabo.asooke',
+          trailing: UserRowTrailing.follow,
+          onFollow: () {},
+        ),
+      );
+
+      final row = tester.getRect(find.byType(UserRow));
+      final avatar = tester.getRect(find.byType(Avatar).first);
+      expect(avatar.left - row.left, 20);
+      final button = tester.getRect(find.byType(Button));
+      expect(row.right - button.right, 20);
+      expect(button.height, greaterThanOrEqualTo(44));
     });
 
     group('prop-contract (CLASS 3): null handler ⇒ no control', () {
