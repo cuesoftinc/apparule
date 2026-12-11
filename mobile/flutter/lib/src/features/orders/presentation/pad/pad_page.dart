@@ -199,6 +199,7 @@ class PadSelectField extends StatelessWidget {
     required this.onPressed,
     this.value,
     this.hintText,
+    this.errorText,
     this.icon = AppIcons.chevronDown,
     super.key,
   });
@@ -206,6 +207,9 @@ class PadSelectField extends StatelessWidget {
   final String label;
   final String? value;
   final String? hintText;
+
+  /// What the server found wrong with the choice, shown under the field.
+  final String? errorText;
   final IconData icon;
   final VoidCallback onPressed;
 
@@ -258,6 +262,13 @@ class PadSelectField extends StatelessWidget {
             ],
           ),
         ),
+        if (errorText != null) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s6),
+          Text(
+            errorText!,
+            style: type.caption.copyWith(color: colors.error),
+          ),
+        ],
       ],
     );
   }

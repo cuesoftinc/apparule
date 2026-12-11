@@ -189,20 +189,43 @@ void main() {
 
     // Fill five of six — still gated.
     final fields = find.byType(TextField);
-    // Order: notes · budget · recipient · line1 · city · state ·
-    // country · postal code (optional, never gates) · phone.
+    // Text fields: notes · budget · recipient · line1 · city · state ·
+    // postal code (optional, never gates) · phone; the country is a picker.
     await tester.enterText(fields.at(2), 'Temitope Adeyemi');
     await tester.enterText(fields.at(3), '14 Adeola Odeku St');
     await tester.enterText(fields.at(4), 'Lagos');
     await tester.enterText(fields.at(5), 'Lagos');
-    await tester.enterText(fields.at(6), 'NG');
+    await tester.tap(find.text('Select your country'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nigeria'));
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Continue'), isFalse);
 
     // The sixth lands — the gate opens.
-    await tester.enterText(fields.at(8), '+2348012345678');
+    await tester.enterText(fields.at(7), '+2348012345678');
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Continue'), isTrue);
+  });
+
+  testWidgets('a refused address returns to the delivery step with the '
+      "server's field errors beside the fields", (tester) async {
+    final orders = await bootToStepper(tester);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    orders.failNext = const OrderException(
+      OrderErrorCode.addressInvalid,
+      'The delivery address needs fixing',
+      <String, String>{'postal_code': 'Required, for example 100001'},
+    );
+    await tester.tap(find.text('Submit Request'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
+    expect(find.text('Required, for example 100001'), findsOneWidget);
   });
 
   testWidgets('D44: a budget below the designer base price raises the '
@@ -344,6 +367,19 @@ void main() {
       expect(orders.requestKeys, <String?>['key-from-before-the-kill']);
       // The order exists: the draft is gone.
       expect(persistence.requestDraft, isNull);
+    });
+
+    testWidgets('a country saved as its name is kept as its ISO code', (
+      tester,
+    ) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(persistence).write(draft());
+      await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('Nigeria'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      final saved = await RequestDraftStore(persistence).read();
+      expect(saved?.delivery?.country, 'NG');
     });
 
     testWidgets('typing is kept on the phone under one key', (tester) async {

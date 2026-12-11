@@ -255,6 +255,11 @@ class OrderRepositoryApi implements OrderRepository {
           (json['customer'] as Map<String, dynamic>)['id'] == viewer;
       return _order(json, isCustomer ? OrderRole.customer : OrderRole.designer);
     } on DioException catch (error) {
+      final body = error.response?.data;
+      final inner = body is Map<String, dynamic> ? body['error'] : null;
+      if (inner is Map<String, dynamic> && inner['code'] == 'address_invalid') {
+        throw _shippingError(error);
+      }
       throw switch (error.response?.statusCode) {
         409 => const OrderException(OrderErrorCode.duplicateRequest),
         400 ||
