@@ -12941,5 +12941,12 @@
     "pt": "Ative o processamento de fotos em Privacidade e consentimento para medir pela câmara, ou introduza as suas medidas manualmente.",
     "sw": "Washa uchakataji wa picha katika Faragha na idhini ili kupima kwa kamera, au weka vipimo vyako kwa mkono.",
     "ar": "فعّل معالجة الصور في الخصوصية والموافقة للقياس بالكاميرا، أو أدخل مقاساتك يدوياً."
+  },
+  "webText1675": {
+    "en": "you@example.com",
+    "fr": "you@example.com",
+    "pt": "you@example.com",
+    "sw": "you@example.com",
+    "ar": "you@example.com"
   }
 }

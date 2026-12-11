@@ -4805,5 +4805,6 @@
   "webAcc088": "Vous avez déjà une demande d’échantillon ouverte pour ce modèle.",
   "webAcc089": "Cette demande a déjà évolué, elle a donc été actualisée.",
   "webText1673": "Le traitement des photos est désactivé",
-  "webText1674": "Activez le traitement des photos dans Confidentialité et consentement pour mesurer par caméra, ou saisissez vos mesures manuellement."
+  "webText1674": "Activez le traitement des photos dans Confidentialité et consentement pour mesurer par caméra, ou saisissez vos mesures manuellement.",
+  "webText1675": "you@example.com"
 }
