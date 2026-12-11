@@ -2,6 +2,7 @@ import 'package:alchemist/alchemist.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/golden_themes.dart';
@@ -20,6 +21,35 @@ void main() {
       children: <GoldenTestScenario>[
         GoldenTestScenario(
           name: 'browse grid',
+          child: screenFrame(
+            const ExploreScreen(),
+            postRepository: PostRepositoryFake(now: () => pinned),
+            overrides: <Override>[
+              clockProvider.overrideWith(
+                (ref) =>
+                    () => pinned,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  themedGoldenTest(
+    'ExploreScreen Men',
+    fileName: 'explore_screen_men',
+    pumpBeforeTest: settleThenPrecache,
+    whilePerforming: (tester) async {
+      await tester.tap(find.text('Men'));
+      await tester.pumpAndSettle();
+      return null;
+    },
+    builder: () => GoldenTestGroup(
+      columns: 1,
+      children: <GoldenTestScenario>[
+        GoldenTestScenario(
+          name: 'Men chip on — only looks for men',
           child: screenFrame(
             const ExploreScreen(),
             postRepository: PostRepositoryFake(now: () => pinned),
