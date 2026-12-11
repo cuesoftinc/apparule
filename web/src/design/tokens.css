@@ -76,16 +76,16 @@
   /* Space, radius, motion, z-index, layout, glass and icon sizes come from
      language.generated.css (the one token source, apparule.tokens.json). */
 
-  /* ---- Type: Inter with system-stack fallback (design.md §2 Type).
-     --font-inter is the next/font variable set on <html> (layout.tsx) —
-     the same family every Figma frame renders, so type weight/width match
-     the canvas on every platform instead of drifting per-OS. ---- */
+  /* ---- Type: Plus Jakarta Sans and Space Grotesk, IBM Plex Sans Arabic for
+     Arabic glyphs, then the system stack. The --font-* variables are the
+     next/font ones set on <html> (layout.tsx). ---- */
   --ap-font-sans:
-    var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    Helvetica, Arial, sans-serif;
+    var(--font-jakarta), var(--font-plex-arabic), -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --ap-font-display:
-    var(--font-grotesk), var(--font-jakarta), -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    var(--font-grotesk), var(--font-jakarta), var(--font-plex-arabic),
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
 
   color-scheme: light;
 }

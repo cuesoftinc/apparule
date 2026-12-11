@@ -7,12 +7,20 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { DISCORD_URL } from "@/components/landing/open-source-content";
 import { OpenSourceSections } from "@/components/landing/open-source/OpenSourceSections";
 import { PageViewTracker } from "@/components/home/PageViewTracker";
-import { SITE_DESCRIPTION, SITE_TITLE, pageMetadata } from "@/data/seo";
+import {
+  localizedPageMetadata,
+  type PageSearchParams,
+} from "@/data/localized-seo";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/data/seo";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { discordRepo } from "@/models/repositories/discord-repo";
 
-export function generateMetadata(): Metadata {
-  return pageMetadata("/", SITE_TITLE, SITE_DESCRIPTION);
+export function generateMetadata({
+  searchParams,
+}: {
+  searchParams: PageSearchParams;
+}): Promise<Metadata> {
+  return localizedPageMetadata("/", SITE_TITLE, SITE_DESCRIPTION, searchParams);
 }
 
 export default async function HomePage() {

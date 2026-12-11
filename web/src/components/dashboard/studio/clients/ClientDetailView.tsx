@@ -42,6 +42,7 @@ import { swavesPasteText } from "../../vault/swaves-paste";
 import { valueText } from "../../vault/vault-data";
 import { VaultDialog } from "../../vault/VaultDialog";
 import { ClientFormDialog } from "./ClientFormDialog";
+import { SendCopyDialog } from "./SendCopyDialog";
 import { ShareRequestDialog } from "./ShareRequestDialog";
 import {
   accuracyNote,
@@ -67,7 +68,7 @@ const DATE = () =>
     year: "numeric",
   });
 
-type Card = null | "options" | "manual" | "edit" | "share" | "delete";
+type Card = null | "options" | "manual" | "edit" | "share" | "copy" | "delete";
 
 function Panel({
   title,
@@ -436,6 +437,18 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           }}
         />
       ) : null}
+      {card === "copy" ? (
+        <SendCopyDialog
+          open
+          onOpenChange={(open) => setCard(open ? "copy" : null)}
+          clientName={detail.name}
+          contact={detail.contact}
+          onSend={async () => {
+            await client.sendCopy();
+            showToast({ kind: "success", message: N_("Copy sent") });
+          }}
+        />
+      ) : null}
       <VaultDialog
         open={card === "delete"}
         onOpenChange={(open) => setCard(open ? "delete" : null)}
@@ -643,6 +656,13 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     onClick={share}
                   >
                     {t("Share Measurements")}
+                  </Button>
+                  <Button
+                    kind="ghost"
+                    data-testid="client-send-copy"
+                    onClick={() => setCard("copy")}
+                  >
+                    {t("Send Their Copy")}
                   </Button>
                 </div>
               ) : null}

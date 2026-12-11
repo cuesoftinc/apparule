@@ -70,6 +70,28 @@ describe("I18nProvider", () => {
     );
     expect(document.documentElement.lang).toBe("pt");
   });
+
+  it("opens in the language its address names, keeps it, and follows a pick in the address", async () => {
+    window.localStorage.setItem("apparule.lang", "pt");
+    window.history.replaceState(null, "", "/privacy?lang=ar");
+    try {
+      render(
+        <I18nProvider>
+          <Probe />
+        </I18nProvider>,
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId("state")).toHaveTextContent("ar/rtl"),
+      );
+      expect(window.localStorage.getItem("apparule.lang")).toBe("ar");
+
+      await act(async () => screen.getByText("fr").click());
+      expect(window.location.search).toBe("?lang=fr");
+      expect(screen.getByTestId("state")).toHaveTextContent("fr/ltr");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
 });
 
 describe("data is never translated", () => {

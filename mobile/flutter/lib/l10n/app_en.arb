@@ -6749,5 +6749,39 @@
   "sampleShipNote": "Shipping Note or Tracking",
   "sampleApprovedToast": "Sample approved",
   "sampleDeclinedToast": "Sample declined",
-  "sampleShippedToast": "Sample marked shipped"
+  "sampleShippedToast": "Sample marked shipped",
+  "clientCopySend": "Send Their Copy",
+  "clientCopySent": "Copy sent",
+  "clientCopyFailed": "Couldn’t send the copy — try again.",
+  "clientCopyEmailBody": "We email {name} their newest measurements at {contact}, with a link that opens without an account for 14 days.",
+  "@clientCopyEmailBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCopyTextBody": "We text {name} a link to their newest measurements at {contact}. It opens without an account for 14 days.",
+  "@clientCopyTextBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientCopyNoContact": "Edit this client to save an email address or a phone number with its country code first.",
+  "clientCopyAgreed": "{name} agreed to receive their measurements here",
+  "@clientCopyAgreed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

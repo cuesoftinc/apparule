@@ -286,9 +286,8 @@ class ClientBookRepositoryFake implements ClientBookRepository {
     double? heightCm,
     double? weightKg,
   }) async {
-    _find(id).sessions.add(
-      _session(valuesCm, 0, height: heightCm, weight: weightKg),
-    );
+    _find(id).sessions
+        .add(_session(valuesCm, 0, height: heightCm, weight: weightKg));
   }
 
   @override
@@ -320,6 +319,18 @@ class ClientBookRepositoryFake implements ClientBookRepository {
       displayName: '',
     );
     return _detail(entry);
+  }
+
+  @override
+  Future<void> sendCopy(String id) async {
+    final entry = _find(id);
+    if (entry.sessions.isEmpty) {
+      throw ApiFailure(
+        'Take measurements first',
+        status: 409,
+        code: 'nothing_to_send',
+      );
+    }
   }
 
   @override

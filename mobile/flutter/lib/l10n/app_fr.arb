@@ -3020,5 +3020,12 @@
   "sampleShipNote": "Note d’expédition ou suivi",
   "sampleApprovedToast": "Échantillon approuvé",
   "sampleDeclinedToast": "Échantillon refusé",
-  "sampleShippedToast": "Échantillon marqué comme expédié"
+  "sampleShippedToast": "Échantillon marqué comme expédié",
+  "clientCopySend": "Envoyer sa copie",
+  "clientCopySent": "Copie envoyée",
+  "clientCopyFailed": "La copie n’a pas pu être envoyée — réessayez.",
+  "clientCopyEmailBody": "Nous envoyons à {name} ses mesures les plus récentes à {contact}, avec un lien qui s’ouvre sans compte pendant 14 jours.",
+  "clientCopyTextBody": "Nous envoyons à {name} par SMS un lien vers ses mesures les plus récentes à {contact}. Il s’ouvre sans compte pendant 14 jours.",
+  "clientCopyNoContact": "Modifiez d’abord ce client pour enregistrer une adresse e-mail ou un numéro de téléphone avec son indicatif.",
+  "clientCopyAgreed": "{name} a accepté de recevoir ses mesures ici"
 }

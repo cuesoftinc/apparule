@@ -118,3 +118,40 @@ func (h *Handlers) AcceptShare(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) RevokeShare(w http.ResponseWriter, r *http.Request) {
 	noContent(w, r, h.S.RevokeShare(r.Context(), principal(r), r.PathValue("id")))
 }
+
+// SendClientCopy is POST /designer/clients/{id}/copy: email or text the client their measurements.
+func (h *Handlers) SendClientCopy(w http.ResponseWriter, r *http.Request) {
+	var in service.ClientCopyInput
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.SendClientCopy(r.Context(), principal(r), r.PathValue("id"), in)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// ClientCopyOpen and ClientCopyOptOut are the client's page behind the emailed or texted link: open without a
+// session (middleware.ClientCopyPath). The token travels in the body, never the path, so no request log records it.
+func (h *Handlers) ClientCopyOpen(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var in service.ClientCopyToken
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.OpenClientCopy(r.Context(), in.Token)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) ClientCopyOptOut(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var in service.ClientCopyToken
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.OptOutOfClientCopies(r.Context(), in.Token)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// RevokeClientCopies is DELETE /designer/clients/{id}/copy: stop every link already sent for the client.
+func (h *Handlers) RevokeClientCopies(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.RevokeClientCopies(r.Context(), principal(r), r.PathValue("id")))
+}

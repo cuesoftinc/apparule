@@ -40,4 +40,22 @@ describe("clientsRepo", () => {
       },
     );
   });
+
+  it("sends a copy with the designer's confirmation and keeps the link token in the body", async () => {
+    await clientsRepo.sendCopy("c1");
+    expect(apiFetch).toHaveBeenLastCalledWith("/v1/designer/clients/c1/copy", {
+      method: "POST",
+      json: { consent_confirmed: true },
+    });
+    await clientsRepo.copyLink("tok");
+    expect(apiFetch).toHaveBeenLastCalledWith("/v1/client-copy/open", {
+      method: "POST",
+      json: { token: "tok" },
+    });
+    await clientsRepo.stopCopies("tok");
+    expect(apiFetch).toHaveBeenLastCalledWith("/v1/client-copy/opt-out", {
+      method: "POST",
+      json: { token: "tok" },
+    });
+  });
 });

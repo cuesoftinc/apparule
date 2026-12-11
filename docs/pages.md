@@ -199,13 +199,14 @@ toggle, support (`/support`, the Apparule support page).
   designer's client, `403 designer_profile_required` for a non-designer).
 - Not built: asking a client who has no Apparule account for consent by link (#404, open question 7). Until then a client
   added by hand holds typed measurements the designer took, and photos are taken on the client's behalf under the same
-  consent checks as the designer's own capture.
+  consent checks as the designer's own capture. A client with no account gets their copy instead: B11's Send Their Copy
+  emails or texts it to the saved contact, with the designer confirming the client agreed.
 
 ### B11 `/dashboard/studio/clients/{id}`: Client **[As built 2026-12-10, R21]**
 - Header Client with Back, Edit and Delete Client; the contact line (or "No contact saved") and the measurement set.
 - Panels: Apparule Account (link state: none, request sent by you, request waiting for you, active, stopped, with Ask to
   Share Measurements, Cancel Request or Stop Reading Their Measurements); Measurements (newest value per measure with an
-  in or cm unit toggle; Take Measurements or Measure Again, Copy Measurements, Share Measurements); History (each session
+  in or cm unit toggle; Take Measurements or Measure Again, Copy Measurements, Share Measurements, Send Their Copy); History (each session
   marked Shared by the client, Typed by you or Photos you took, with its measure count, "not saved" while pending, a
   note when taken without weight, and a delete per session); Orders with this designer (or "Orders show here once the
   client links their Apparule account").
@@ -215,6 +216,10 @@ toggle, support (`/support`, the Apparule support page).
 - Ask to Share Measurements takes the client's Apparule username; a client who shares first appears in the book without
   being asked. A client under 18 shares only once a parent approved, and a held account shows the designer nothing of
   itself.
+- Send Their Copy (shown when the entry has a contact): a dialog says where it goes (an email address or a phone number
+  with its country code) and asks the designer to confirm the client agreed to receive it; Send emails or texts the
+  newest values with a link to `/client-copy#<token>`, a public page (no sign-in, never indexed) that shows the values
+  for 14 days, in cm or in, with Stop Receiving Copies. Expired and stopped links say so and offer no values.
 - Delete This Client? (Keep or Delete) removes the entry, its sessions and photos; the client's own account and
   measurements are untouched.
 - States: loading, load error (Try Again), the client no longer exists (`404`), and every toast (Saved to the client's

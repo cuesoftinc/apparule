@@ -3,6 +3,8 @@
 // looked at before the backend ships.
 import type {
   Client,
+  ClientCopy,
+  ClientCopySent,
   ClientDetail,
   ClientInput,
   ClientOrder,
@@ -51,6 +53,20 @@ export interface BookHost {
   accounts: Account[];
   notifications: Notification[];
 }
+
+interface MockCopy {
+  client_id: string;
+  designer: string;
+  expires_at: string;
+  stopped: boolean;
+  /** Closed by the designer: the link reads as expired. */
+  revoked: boolean;
+  /** What the copy was sent with; values taken later never show through its link. */
+  measurements: { name: string; value_cm: number }[];
+  measured_at: string | null;
+}
+
+const COPY_DAYS = 14;
 
 const id = (prefix: string) => `${prefix}-${uuid().slice(0, 8)}`;
 
@@ -492,6 +508,134 @@ export class ClientBook {
       read_at: null,
       created_at: new Date().toISOString(),
     });
+  }
+
+  private copies = new Map<string, MockCopy>();
+
+  /** POST /designer/clients/{id}/copy: the mock keeps the link instead of sending it. */
+  sendCopy(
+    designer: string,
+    clientId: string,
+    body: { consent_confirmed?: boolean },
+  ): ClientCopySent {
+    this.requireDesigner(designer);
+    const c = this.mine(designer, clientId);
+    if (body.consent_confirmed !== true) {
+      throw new MockApiError(
+        "validation_failed",
+        "Confirm that your client agreed to receive their measurements",
+        422,
+      );
+    }
+    const contact = c.contact.trim();
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+    const phone = /^\+[\d\s().-]{8,18}$/.test(contact);
+    if (!email && !phone) {
+      throw new MockApiError(
+        "validation_failed",
+        contact
+          ? "The contact must be an email address or a phone number with its country code"
+          : "Save an email address or a phone number with its country code for this client first",
+        422,
+      );
+    }
+    const sent = this.detail(designer, clientId);
+    if (sent.latest.length === 0) {
+      throw new MockApiError(
+        "nothing_to_send",
+        "Take measurements for this client before sending their copy",
+        409,
+      );
+    }
+    const expires_at = new Date(
+      Date.now() + COPY_DAYS * 86_400_000,
+    ).toISOString();
+    this.copies.set(`copy-${id("tok")}`, {
+      client_id: c.id,
+      designer,
+      expires_at,
+      stopped: false,
+      revoked: false,
+      measurements: sent.latest.map((m) => ({
+        name: m.name,
+        value_cm: m.value_cm,
+      })),
+      measured_at: sent.measured_at,
+    });
+    return {
+      channel: email ? "email" : "sms",
+      sent_to: email
+        ? `${contact[0]}***${contact.slice(contact.lastIndexOf("@"))}`
+        : `${contact.slice(0, 4)} *** ${contact.slice(-3)}`,
+      expires_at,
+    };
+  }
+
+  private copyOf(token: string): MockCopy {
+    const copy = this.copies.get(token);
+    if (!copy) throw new MockApiError("not_found", "Not found", 404);
+    return copy;
+  }
+
+  /** POST /client-copy/open: `demo-copy` always opens on the first client in the book. */
+  copyView(token: string): ClientCopy {
+    if (token === "demo-copy" && !this.copies.has(token)) {
+      const first = this.clients.find((c) => c.origin === "manual");
+      if (!first) throw new MockApiError("not_found", "Not found", 404);
+      const latest = this.detail(first.owner, first.id);
+      this.copies.set(token, {
+        client_id: first.id,
+        designer: first.owner,
+        expires_at: new Date(Date.now() + COPY_DAYS * 86_400_000).toISOString(),
+        stopped: false,
+        revoked: false,
+        measurements: latest.latest.map((m) => ({
+          name: m.name,
+          value_cm: m.value_cm,
+        })),
+        measured_at: latest.measured_at,
+      });
+    }
+    const copy = this.copyOf(token);
+    const name = this.clients.find((c) => c.id === copy.client_id)?.name ?? "";
+    const designer = this.host.accountByUsername(copy.designer);
+    const state = copy.stopped
+      ? "stopped"
+      : copy.revoked || Date.parse(copy.expires_at) <= Date.now()
+        ? "expired"
+        : "open";
+    return {
+      state,
+      client_name: name,
+      designer: {
+        username: designer.username,
+        display_name: designer.display_name,
+      },
+      expires_at: copy.expires_at,
+      measured_at: state === "open" ? copy.measured_at : null,
+      measurements: state === "open" ? copy.measurements : [],
+    };
+  }
+
+  /** DELETE /designer/clients/{id}/copy: every link sent for the client reads as expired. */
+  revokeCopies(designer: string, clientId: string): void {
+    this.requireDesigner(designer);
+    this.mine(designer, clientId);
+    for (const copy of this.copies.values()) {
+      if (copy.client_id === clientId) copy.revoked = true;
+    }
+  }
+
+  /** POST /client-copy/opt-out: every link to the same contact stops with it. */
+  copyOptOut(token: string): ClientCopy {
+    const copy = this.copyOf(token);
+    const contact = this.clients.find((c) => c.id === copy.client_id)?.contact;
+    for (const other of this.copies.values()) {
+      const same =
+        this.clients.find((c) => c.id === other.client_id)?.contact === contact;
+      if (same) other.stopped = true;
+    }
+    return this.copyView(token);
   }
 
   requestShare(designer: string, clientId: string, username: string) {

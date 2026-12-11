@@ -19,6 +19,7 @@ import { setActiveLocale } from "./active";
 import { setRenderTranslator } from "./marker";
 import {
   DEFAULT_LOCALE,
+  LANG_PARAM,
   LOCALE_COOKIE,
   LOCALE_STORAGE_KEY,
   dirOf,
@@ -78,13 +79,28 @@ export function useT(): I18n["t"] {
   return useContext(Context).t;
 }
 
-function readPick(): Locale | null {
+function readStoredPick(): Locale | null {
   try {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     return isLocale(stored) ? stored : null;
   } catch {
     return null;
   }
+}
+
+/** The language named by ?lang= in the address, the address of that language's page. */
+function readUrlPick(): Locale | null {
+  try {
+    const named = new URLSearchParams(window.location.search).get(LANG_PARAM);
+    return isLocale(named) ? named : null;
+  } catch {
+    return null;
+  }
+}
+
+// The address wins: a link to ?lang=fr opens in French whatever this device picked before.
+function readPick(): Locale | null {
+  return readUrlPick() ?? readStoredPick();
 }
 
 const pickListeners = new Set<() => void>();
@@ -94,7 +110,7 @@ function subscribePick(listener: () => void): () => void {
 }
 const noSubscription = () => () => undefined;
 
-function writePick(locale: Locale | null): void {
+function persistPick(locale: Locale | null): void {
   try {
     if (locale) window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     else window.localStorage.removeItem(LOCALE_STORAGE_KEY);
@@ -104,6 +120,25 @@ function writePick(locale: Locale | null): void {
   document.cookie = locale
     ? `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`
     : `${LOCALE_COOKIE}=; path=/; max-age=0; samesite=lax`;
+}
+
+// A pick made in the picker also rewrites ?lang= when the address carries one,
+// so the address and the page never name two languages.
+function followPickInUrl(locale: Locale | null): void {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(LANG_PARAM)) return;
+    if (locale) url.searchParams.set(LANG_PARAM, locale);
+    else url.searchParams.delete(LANG_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  } catch {
+    // An address that cannot be rewritten stays as it is.
+  }
+}
+
+function writePick(locale: Locale | null): void {
+  persistPick(locale);
+  followPickInUrl(locale);
   pickListeners.forEach((listener) => listener());
 }
 
@@ -151,6 +186,12 @@ export function I18nProvider({
       alive = false;
     };
   }, [locale]);
+
+  // A visitor who arrives by a ?lang= link keeps that language on the pages they open next.
+  useEffect(() => {
+    const named = readUrlPick();
+    if (named && readStoredPick() !== named) persistPick(named);
+  }, []);
 
   const setLocale = useCallback((next: Locale | null) => {
     writePick(next);

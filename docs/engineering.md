@@ -54,7 +54,7 @@ membership for vault-of-customers use (SME mode).
 Enforcement: middleware resolves `{account, designer?, workspace?}` from the
 verified token once per request. A route's required capability is declared in
 `api/common/internal/router/capabilities.go` (`router.CapabilityOf`): **open**
-(the anonymous reads of `middleware.AnonymousRead` and the parent's approval page), **account** (any signed-in
+(the anonymous reads of `middleware.AnonymousRead`, the parent's approval page and the client's copy page), **account** (any signed-in
 account), **designer** and **staff**. The router refuses a caller without the
 capability before the handler runs, with the refusal the route has always
 answered (`403 designer_profile_required`, or `403 forbidden` with
@@ -71,6 +71,7 @@ Routes that need more than a signed-in account:
 | Route | Needs |
 | --- | --- |
 | `DELETE /api/v1/designer/clients/{id}` | designer profile |
+| `DELETE /api/v1/designer/clients/{id}/copy` | designer profile |
 | `DELETE /api/v1/designer/clients/{id}/share` | designer profile |
 | `DELETE /api/v1/designer/cueprise-store` | designer profile |
 | `GET /api/v1/ads/campaigns` | designer profile |
@@ -95,6 +96,7 @@ Routes that need more than a signed-in account:
 | `POST /api/v1/ads/campaigns/{id}/verify-payment` | designer profile |
 | `POST /api/v1/ads/estimate` | designer profile |
 | `POST /api/v1/designer/clients` | designer profile |
+| `POST /api/v1/designer/clients/{id}/copy` | designer profile |
 | `POST /api/v1/designer/clients/{id}/share` | designer profile |
 | `POST /api/v1/designer/garment-sketches` | designer profile |
 | `POST /api/v1/designer/payout-account` | designer profile |

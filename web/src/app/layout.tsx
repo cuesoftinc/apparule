@@ -1,6 +1,10 @@
 import { DatadogAppRouter } from "@datadog/browser-rum-nextjs";
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import {
+  IBM_Plex_Sans_Arabic,
+  Plus_Jakarta_Sans,
+  Space_Grotesk,
+} from "next/font/google";
 import "./globals.css";
 import { ThemeProvider, themeInitScript } from "@/design/ThemeProvider";
 import { AuthProvider } from "@/auth/AuthContext";
@@ -30,6 +34,18 @@ const jakarta = Plus_Jakarta_Sans({
 const grotesk = Space_Grotesk({
   subsets: ["latin"],
   variable: "--font-grotesk",
+});
+
+// Arabic glyphs for the two faces above, which have none: IBM Plex Sans Arabic is a
+// neutral grotesque that sits with Space Grotesk and Plus Jakarta Sans. Its
+// @font-face carries only the arabic unicode-range and no preload link, so a page
+// without Arabic text never downloads it.
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  preload: false,
+  variable: "--font-plex-arabic",
 });
 
 const KEYWORDS = [
@@ -82,7 +98,7 @@ export default function RootLayout({
     // before React hydrates the <html> element.
     <html
       lang="en"
-      className={`${jakarta.variable} ${grotesk.variable} h-full antialiased`}
+      className={`${jakarta.variable} ${grotesk.variable} ${plexArabic.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

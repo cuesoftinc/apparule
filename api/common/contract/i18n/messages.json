@@ -90,6 +90,62 @@
     "sw": "Tazama Oda",
     "ar": "عرض الطلب"
   },
+  "mail.client_copy.body": {
+    "en": "{designer} took these measurements for you on Apparule. Keep this email for your own records.",
+    "fr": "{designer} a pris ces mesures pour vous sur Apparule. Conservez cet e-mail pour vos dossiers.",
+    "pt": "{designer} tirou estas medidas para ti na Apparule. Guarda este e-mail para os teus registos.",
+    "sw": "{designer} amechukua vipimo hivi kwa ajili yako kwenye Apparule. Hifadhi barua pepe hii kwa kumbukumbu zako.",
+    "ar": "أخذ {designer} هذه القياسات لك على Apparule. احتفظ بهذه الرسالة لسجلاتك."
+  },
+  "mail.client_copy.button": {
+    "en": "View Your Measurements",
+    "fr": "Voir vos mesures",
+    "pt": "Ver as tuas medidas",
+    "sw": "Tazama Vipimo Vyako",
+    "ar": "عرض قياساتك"
+  },
+  "mail.client_copy.eyebrow": {
+    "en": "Your Measurements",
+    "fr": "Vos mesures",
+    "pt": "As tuas medidas",
+    "sw": "Vipimo Vyako",
+    "ar": "قياساتك"
+  },
+  "mail.client_copy.headline": {
+    "en": "Your measurements from {designer}",
+    "fr": "Vos mesures de la part de {designer}",
+    "pt": "As tuas medidas de {designer}",
+    "sw": "Vipimo vyako kutoka kwa {designer}",
+    "ar": "قياساتك من {designer}"
+  },
+  "mail.client_copy.note": {
+    "en": "The link works for 14 days and needs no account. To stop copies like this from any designer, open it and choose Stop Receiving Copies.",
+    "fr": "Le lien fonctionne pendant 14 jours et ne demande pas de compte. Pour ne plus recevoir de copies de ce genre de la part d’aucun styliste, ouvrez-le et choisissez Ne plus recevoir de copies.",
+    "pt": "A ligação funciona durante 14 dias e não precisa de conta. Para deixares de receber cópias destas de qualquer designer, abre-a e escolhe Deixar de receber cópias.",
+    "sw": "Kiungo kinafanya kazi kwa siku 14 na hakihitaji akaunti. Ili kuacha kupokea nakala kama hizi kutoka kwa mbunifu yeyote, kifungue na uchague Acha Kupokea Nakala.",
+    "ar": "يعمل الرابط 14 يومًا ولا يحتاج إلى حساب. لإيقاف نسخ كهذه من أي مصمم، افتحه واختر إيقاف استلام النسخ."
+  },
+  "mail.client_copy.preheader": {
+    "en": "Your measurements from {designer}, with a link that opens without an account.",
+    "fr": "Vos mesures de la part de {designer}, avec un lien qui s’ouvre sans compte.",
+    "pt": "As tuas medidas de {designer}, com uma ligação que abre sem conta.",
+    "sw": "Vipimo vyako kutoka kwa {designer}, pamoja na kiungo kinachofunguka bila akaunti.",
+    "ar": "قياساتك من {designer}، مع رابط يُفتح دون حساب."
+  },
+  "mail.client_copy.reason": {
+    "en": "You get this email because {designer} added this address to your entry in their client book and confirmed you agreed to receive your measurements.",
+    "fr": "Vous recevez cet e-mail parce que {designer} a ajouté cette adresse à votre fiche dans son carnet de clients et a confirmé que vous acceptez de recevoir vos mesures.",
+    "pt": "Recebes este e-mail porque {designer} adicionou este endereço à tua ficha no caderno de clientes e confirmou que aceitaste receber as tuas medidas.",
+    "sw": "Unapata barua pepe hii kwa sababu {designer} aliweka anwani hii kwenye kumbukumbu yako katika daftari lake la wateja na kuthibitisha kwamba ulikubali kupokea vipimo vyako.",
+    "ar": "تصلك هذه الرسالة لأن {designer} أضاف هذا العنوان إلى بطاقتك في دفتر عملائه وأكّد أنك وافقت على استلام قياساتك."
+  },
+  "mail.client_copy.subject": {
+    "en": "{designer} sent you your measurements",
+    "fr": "{designer} vous a envoyé vos mesures",
+    "pt": "{designer} enviou-te as tuas medidas",
+    "sw": "{designer} amekutumia vipimo vyako",
+    "ar": "أرسل لك {designer} قياساتك"
+  },
   "mail.deleted.eyebrow": {
     "en": "Account Update",
     "fr": "Mise à jour du compte",
@@ -1447,5 +1503,12 @@
     "pt": "Atualização da encomenda",
     "sw": "Taarifa ya oda",
     "ar": "تحديث الطلب"
+  },
+  "sms.client_copy": {
+    "en": "{designer} sent you your measurements from Apparule: {link} (works until {date}, no account needed). To stop copies like this, open the link and choose Stop Receiving Copies.",
+    "fr": "{designer} vous a envoyé vos mesures depuis Apparule : {link} (valable jusqu’au {date}, sans compte). Pour ne plus recevoir de copies, ouvrez le lien et choisissez Ne plus recevoir de copies.",
+    "pt": "{designer} enviou-te as tuas medidas da Apparule: {link} (válido até {date}, sem conta). Para deixares de receber cópias, abre a ligação e escolhe Deixar de receber cópias.",
+    "sw": "{designer} amekutumia vipimo vyako kutoka Apparule: {link} (unafanya kazi hadi {date}, bila akaunti). Ili kuacha kupokea nakala, fungua kiungo na uchague Acha Kupokea Nakala.",
+    "ar": "أرسل لك {designer} قياساتك من Apparule: {link} (صالح حتى {date}، دون حساب). لإيقاف النسخ، افتح الرابط واختر إيقاف استلام النسخ."
   }
 }
