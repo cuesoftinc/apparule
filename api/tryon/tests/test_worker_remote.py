@@ -567,3 +567,34 @@ def test_the_idle_exit_and_settle_budget_are_read_from_the_environment():
     config = Config.from_env({**ENV, "TRYON_IDLE_EXIT": "300", "TRYON_SETTLE_BUDGET": "15"})
     assert (config.idle_exit, config.settle_budget) == (300.0, 15.0)
     assert Config.from_env(ENV).idle_exit == 0
+
+
+async def test_a_published_result_settles_common_and_a_failed_wake_never_fails_it():
+    from types import SimpleNamespace
+
+    from worker.wake import CommonWaker, WakingProducer
+
+    sent, calls = [], []
+
+    class Inner:
+        async def send(self, event, key, data, request_id=None):
+            sent.append(event)
+
+        async def dead_letter(self, key, value):
+            sent.append("dlq")
+
+    def post(url, headers, timeout):
+        calls.append((url, headers))
+        return SimpleNamespace(raise_for_status=lambda: None, content=b'{"caught_up": true}', json=lambda: {"caught_up": True})
+
+    waker = CommonWaker("https://common.example/", True, token=lambda audience: "tok", post=post)
+    await WakingProducer(Inner(), waker).send("apparule.tryon.render_result", "j1", {})
+    assert sent == ["apparule.tryon.render_result"]
+    assert calls == [("https://common.example/internal/settle", {"Authorization": "Bearer tok"})]
+
+    def broken(url, headers, timeout):
+        raise OSError("down")
+
+    assert await CommonWaker("https://common.example", False, post=broken).settle("x") == "failed"
+    assert await CommonWaker("", False).settle("x") == "off"
+    assert Config.from_env({**ENV, "WAKE_COMMON_URL": "https://c", "K_SERVICE": "svc"}).wake_common_url == "https://c"
