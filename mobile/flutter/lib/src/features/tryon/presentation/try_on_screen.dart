@@ -162,9 +162,9 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
       eyebrow: look == null
           ? ' '
           : look.city.isEmpty
-          ? look.designer
-          : l10n.tryOnEyebrow(look.designer, look.city),
-      heading: look?.title ?? ' ',
+          ? l10n.tryOnTitle
+          : l10n.tryOnEyebrow(l10n.tryOnTitle, look.city),
+      heading: look?.designer ?? ' ',
       onBack: _back,
       backLabel: l10n.bodyBack,
       trailing: state.phase == TryOnPhase.ready && offers
