@@ -82,7 +82,7 @@ const CONTEXT: Record<
     ),
     cta: N_("Open Settings"),
     ctaKind: "primary",
-    cta2: "Enter Manually Instead",
+    cta2: N_("Enter Manually Instead"),
   },
 };
 

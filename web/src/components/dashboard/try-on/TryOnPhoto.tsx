@@ -32,10 +32,10 @@ export interface PhotoCopy {
 }
 
 export const TRY_ON_PHOTO_COPY: PhotoCopy = {
-  alt: "You wearing this look",
-  note: "This picture is generated. Judge the fit in 3D.",
-  deletedBody: "Your pictures of this look are gone.",
-  consentTitle: "Use Your Photo for Try On",
+  alt: N_("You wearing this look"),
+  note: N_("This picture is generated. Judge the fit in 3D."),
+  deletedBody: N_("Your pictures of this look are gone."),
+  consentTitle: N_("Use Your Photo for Try On"),
   consentBody: CONSENT_COPY,
   deleteBody: DELETE_COPY,
 };

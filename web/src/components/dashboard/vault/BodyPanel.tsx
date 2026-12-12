@@ -38,13 +38,16 @@ const VIEW_LABEL: Record<View, string> = {
 
 /** The Measure tab's portrait (R60): the Try On picture's words, said for a portrait. */
 export const PORTRAIT_COPY: PhotoCopy = {
-  alt: "You, from your front photo",
-  note: "This picture is generated. Your measurements come from your photos, not from it.",
-  deletedBody: "Your portrait is gone.",
-  consentTitle: "Use Your Photo for Your Portrait",
+  alt: N_("You, from your front photo"),
+  note: N_(
+    "This picture is generated. Your measurements come from your photos, not from it.",
+  ),
+  deletedBody: N_("Your portrait is gone."),
+  consentTitle: N_("Use Your Photo for Your Portrait"),
   consentBody: PORTRAIT_CONSENT_COPY,
-  deleteBody:
+  deleteBody: N_(
     "Your portrait is removed from our servers. You can make a new one any time.",
+  ),
 };
 
 export interface BodyFigures {

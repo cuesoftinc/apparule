@@ -7,9 +7,8 @@ import type {
   AdPlacement,
   AdStatus,
 } from "@/models/entities/ads";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 import { pickLocale } from "@/i18n/active";
-import { tNow } from "@/i18n/marker";
 
 /** ₦12,500.00: every minor digit shown, for the summary and receipt lines. */
 export function formatMoneyExact(minor: number, currency: string): string {
@@ -42,21 +41,31 @@ export const CURRENCY_NAMES: Record<
   string,
   { short: string; long: string; picker: string }
 > = {
-  NGN: { short: "Naira", long: "Nigerian Naira", picker: "Nigerian Naira" },
-  USD: { short: "Dollar", long: "US Dollar", picker: "US Dollar" },
-  GBP: { short: "Pound", long: "British Pound", picker: "British Pound" },
-  EUR: { short: "Euro", long: "Euro", picker: "Euro" },
+  NGN: {
+    short: N_("Naira"),
+    long: N_("Nigerian Naira"),
+    picker: N_("Nigerian Naira"),
+  },
+  USD: { short: N_("Dollar"), long: N_("US Dollar"), picker: N_("US Dollar") },
+  GBP: {
+    short: N_("Pound"),
+    long: N_("British Pound"),
+    picker: N_("British Pound"),
+  },
+  EUR: { short: N_("Euro"), long: N_("Euro"), picker: N_("Euro") },
 };
 
 /** "Nigerian Naira (₦)" for the closed currency field. */
 export function currencyFieldLabel(code: string): string {
-  const name = CURRENCY_NAMES[code]?.long ?? code;
+  const long = CURRENCY_NAMES[code]?.long;
+  const name = long ? tNow(long) : code;
   return `${name} (${currencySymbol(code)})`;
 }
 
 /** "Naira (NGN)" for a picker row title. */
 export function currencyRowTitle(code: string): string {
-  return `${CURRENCY_NAMES[code]?.short ?? code} (${code})`;
+  const short = CURRENCY_NAMES[code]?.short;
+  return `${short ? tNow(short) : code} (${code})`;
 }
 
 export const CTA_LABELS: Record<AdCta, string> = {

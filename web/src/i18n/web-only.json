@@ -16238,5 +16238,152 @@
     "pt": "Os press kits são para perfis de estilista. Torna-te estilista para publicares um.",
     "sw": "Vifurushi vya waandishi wa habari ni kwa wasifu wa wabunifu. Kuwa mbunifu ili uchapishe kimoja.",
     "ar": "الملفات الصحفية لملفات المصممين. كن مصممًا لنشر ملف."
+  },
+  "webText1697": {
+    "en": "A smiling woman in a strapless Ankara dress",
+    "fr": "Une femme souriante dans une robe bustier en Ankara",
+    "pt": "Uma mulher sorridente com um vestido tomara que caia em Ankara",
+    "sw": "Mwanamke anayetabasamu amevaa gauni la Ankara lisilo na mikanda",
+    "ar": "امرأة مبتسمة ترتدي فستان أنكارا بلا حمالات"
+  },
+  "webText1698": {
+    "en": "An order’s messages stay until 30 days after it closes.",
+    "fr": "Les messages d’une commande restent jusqu’à 30 jours après sa clôture.",
+    "pt": "As mensagens de uma encomenda ficam até 30 dias depois de esta ser encerrada.",
+    "sw": "Jumbe za agizo hubaki hadi siku 30 baada ya kufungwa kwake.",
+    "ar": "تبقى رسائل الطلب حتى 30 يومًا بعد إغلاقه."
+  },
+  "webText1699": {
+    "en": "British Pound",
+    "fr": "Livre sterling",
+    "pt": "Libra esterlina",
+    "sw": "Pauni ya Uingereza",
+    "ar": "الجنيه الإسترليني"
+  },
+  "webText1700": {
+    "en": "Delivery confirmed",
+    "fr": "Livraison confirmée",
+    "pt": "Entrega confirmada",
+    "sw": "Uwasilishaji umethibitishwa",
+    "ar": "تم تأكيد التسليم"
+  },
+  "webText1701": {
+    "en": "Nigerian Naira",
+    "fr": "Naira nigérian",
+    "pt": "Naira nigeriano",
+    "sw": "Naira ya Nigeria",
+    "ar": "النيرة النيجيرية"
+  },
+  "webText1702": {
+    "en": "On those records your account is an anonymous Deleted user.",
+    "fr": "Sur ces enregistrements, votre compte devient un utilisateur anonyme nommé Deleted user.",
+    "pt": "Nesses registos, a tua conta passa a ser um utilizador anónimo chamado Deleted user.",
+    "sw": "Kwenye rekodi hizo akaunti yako inakuwa mtumiaji asiyejulikana aitwaye Deleted user.",
+    "ar": "في تلك السجلات يصبح حسابك مستخدمًا مجهولًا باسم Deleted user."
+  },
+  "webText1703": {
+    "en": "Order shipped",
+    "fr": "Commande expédiée",
+    "pt": "Encomenda enviada",
+    "sw": "Agizo limetumwa",
+    "ar": "تم شحن الطلب"
+  },
+  "webText1704": {
+    "en": "Orders, payments, payouts and sponsored post charges stay as records for as long as the law requires, without your address or measurements.",
+    "fr": "Les commandes, paiements, versements et frais des publications sponsorisées sont conservés comme enregistrements aussi longtemps que la loi l’exige, sans votre adresse ni vos mesures.",
+    "pt": "As encomendas, os pagamentos, os repasses e as cobranças de publicações patrocinadas ficam como registos durante o tempo exigido por lei, sem a tua morada nem as tuas medidas.",
+    "sw": "Maagizo, malipo, malipo kwa wabunifu na gharama za machapisho yaliyodhaminiwa hubaki kama rekodi kwa muda ambao sheria inahitaji, bila anwani wala vipimo vyako.",
+    "ar": "تبقى الطلبات والمدفوعات والتحويلات ورسوم المنشورات المموَّلة سجلات للمدة التي يشترطها القانون، دون عنوانك أو مقاساتك."
+  },
+  "webText1705": {
+    "en": "Posted to your Reels",
+    "fr": "Publié dans vos Reels",
+    "pt": "Publicado nos teus Reels",
+    "sw": "Imechapishwa kwenye Reels zako",
+    "ar": "نُشر في ريلز الخاصة بك"
+  },
+  "webText1706": {
+    "en": "Reports others made about you stay as safety records, keeping your name, what they name and their evidence for no more than 30 days from the report.",
+    "fr": "Les signalements faits à votre sujet restent comme dossiers de sécurité, avec votre nom, ce qu’ils désignent et leurs preuves pendant 30 jours au plus à compter du signalement.",
+    "pt": "As denúncias feitas sobre ti ficam como registos de segurança, com o teu nome, o que apontam e as provas durante no máximo 30 dias após a denúncia.",
+    "sw": "Ripoti ambazo wengine walitoa kukuhusu hubaki kama rekodi za usalama, zikiwa na jina lako, kinachotajwa na ushahidi wao kwa siku zisizozidi 30 tangu ripoti.",
+    "ar": "تبقى البلاغات التي قدمها آخرون عنك سجلات أمان، تحتفظ باسمك وما تشير إليه وأدلتها لمدة لا تزيد على 30 يومًا من تاريخ البلاغ."
+  },
+  "webText1707": {
+    "en": "Server logs last up to 30 days, and deleted files stay in a recovery copy for up to 7 more days.",
+    "fr": "Les journaux du serveur sont conservés jusqu’à 30 jours, et les fichiers supprimés restent dans une copie de récupération jusqu’à 7 jours de plus.",
+    "pt": "Os registos do servidor duram até 30 dias, e os ficheiros eliminados ficam numa cópia de recuperação até mais 7 dias.",
+    "sw": "Kumbukumbu za seva hudumu hadi siku 30, na faili zilizofutwa hubaki kwenye nakala ya kurejesha hadi siku 7 zaidi.",
+    "ar": "تُحفظ سجلات الخادم حتى 30 يومًا، وتبقى الملفات المحذوفة في نسخة استرداد حتى 7 أيام إضافية."
+  },
+  "webText1708": {
+    "en": "This picture is generated. Judge the fit in 3D.",
+    "fr": "Cette image est générée. Jugez la coupe en 3D.",
+    "pt": "Esta imagem é gerada. Avalia o ajuste em 3D.",
+    "sw": "Picha hii imetengenezwa. Pima jinsi inavyokutosha kwa 3D.",
+    "ar": "هذه الصورة مُولَّدة. احكم على المقاس في العرض ثلاثي الأبعاد."
+  },
+  "webText1709": {
+    "en": "This picture is generated. Your measurements come from your photos, not from it.",
+    "fr": "Cette image est générée. Vos mesures viennent de vos photos, pas d’elle.",
+    "pt": "Esta imagem é gerada. As tuas medidas vêm das tuas fotos, não dela.",
+    "sw": "Picha hii imetengenezwa. Vipimo vyako vinatoka kwenye picha zako, si kwake.",
+    "ar": "هذه الصورة مُولَّدة. مقاساتك مأخوذة من صورك، لا منها."
+  },
+  "webText1710": {
+    "en": "US Dollar",
+    "fr": "Dollar américain",
+    "pt": "Dólar americano",
+    "sw": "Dola ya Marekani",
+    "ar": "الدولار الأمريكي"
+  },
+  "webText1711": {
+    "en": "Use Your Photo for Your Portrait",
+    "fr": "Utiliser votre photo pour votre portrait",
+    "pt": "Usar a tua foto para o teu retrato",
+    "sw": "Tumia picha yako kwa picha yako ya uso",
+    "ar": "استخدم صورتك لصورتك الشخصية"
+  },
+  "webText1712": {
+    "en": "Work started",
+    "fr": "Travail commencé",
+    "pt": "Trabalho iniciado",
+    "sw": "Kazi imeanza",
+    "ar": "بدأ العمل"
+  },
+  "webText1713": {
+    "en": "You wearing this look",
+    "fr": "Vous portant ce look",
+    "pt": "Tu com este look",
+    "sw": "Wewe ukiwa umevaa vazi hili",
+    "ar": "أنت بهذه الإطلالة"
+  },
+  "webText1714": {
+    "en": "You, from your front photo",
+    "fr": "Vous, d’après votre photo de face",
+    "pt": "Tu, a partir da tua foto de frente",
+    "sw": "Wewe, kutoka kwenye picha yako ya mbele",
+    "ar": "أنت، من صورتك الأمامية"
+  },
+  "webText1715": {
+    "en": "Your pictures of this look are gone.",
+    "fr": "Vos images de ce look ont disparu.",
+    "pt": "As tuas imagens deste look desapareceram.",
+    "sw": "Picha zako za vazi hili zimeondolewa.",
+    "ar": "اختفت صورك لهذه الإطلالة."
+  },
+  "webText1716": {
+    "en": "Your portrait is gone.",
+    "fr": "Votre portrait a disparu.",
+    "pt": "O teu retrato desapareceu.",
+    "sw": "Picha yako ya uso imeondolewa.",
+    "ar": "اختفت صورتك الشخصية."
+  },
+  "webText1717": {
+    "en": "Your portrait is removed from our servers. You can make a new one any time.",
+    "fr": "Votre portrait est supprimé de nos serveurs. Vous pouvez en créer un nouveau à tout moment.",
+    "pt": "O teu retrato foi removido dos nossos servidores. Podes criar um novo quando quiseres.",
+    "sw": "Picha yako ya uso imeondolewa kwenye seva zetu. Unaweza kutengeneza mpya wakati wowote.",
+    "ar": "أُزيلت صورتك الشخصية من خوادمنا. يمكنك إنشاء صورة جديدة في أي وقت."
   }
 }

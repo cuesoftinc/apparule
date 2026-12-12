@@ -16,12 +16,13 @@ import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
 import clsx from "clsx";
 import { Check } from "@/components/icons";
+import { N_ } from "@/i18n/marker";
 
 /** The Figma Welcome Hero photograph and its Fits You pill. */
 const HERO = {
   src: "/demo/welcome-hero.jpg",
-  alt: "A smiling woman in a strapless Ankara dress",
-  pill: "Fits You · Bust 36.5 in · Shoulder 15.0 in",
+  alt: N_("A smiling woman in a strapless Ankara dress"),
+  pill: N_("Fits You · Bust 36.5 in · Shoulder 15.0 in"),
   width: 960,
   height: 1446,
   /** The head, bun to chin, in the photograph's own pixels. */
