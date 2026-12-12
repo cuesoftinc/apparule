@@ -674,3 +674,12 @@
 [dir="rtl"] [data-app-icon-flip] {
   scale: -1 1;
 }
+
+/* The API reference's own icon buttons (its Open Menu) reach 44 px on a touch screen. */
+@media (pointer: coarse) {
+  main .scalar-icon-button {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+}
