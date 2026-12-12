@@ -616,7 +616,8 @@ export function Section({
       data-screen={screen || undefined}
       className={clsx(
         "scroll-mt-(--landing-nav-h)",
-        padding && "py-16 min-[744px]:py-24 min-[1180px]:py-32",
+        padding &&
+          "py-[max(4rem,12svh)] min-[744px]:py-[max(6rem,12svh)] min-[1180px]:py-[max(8rem,12svh)]",
         screen &&
           "flex min-h-screen flex-col justify-center supports-[height:100svh]:min-h-svh",
         // on a portrait tablet a section is its content, not a screen of its own (the hero stays one)

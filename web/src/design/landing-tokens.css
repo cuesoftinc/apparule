@@ -144,7 +144,7 @@
 }
 /* Every hand-off between two grounds is one eased blend of about a third of a
    screen (32svh). Each side carries half of it: the ground above runs a
-   smoothstep curve (11 stops) into a soft middle tone and the ground below
+   smootherstep curve (11 stops) into a soft middle tone and the ground below
    continues the same curve out of it, so no edge shows. The last section hands
    off to the footer the same way. Each half is capped at half its section so
    a short section never lets the two halves overlap. */
@@ -165,7 +165,7 @@
   --ln-self: var(--ln-footer);
   position: relative;
   isolation: isolate;
-  border-top-color: transparent;
+  border-top-width: 0;
 }
 .landing [data-ground="purple"] + [data-section],
 .landing main:has(> [data-ground="purple"]:last-child) + footer {
@@ -214,15 +214,15 @@
   background: linear-gradient(
     in oklab to bottom,
     color-mix(in oklab, var(--ln-prev) 50%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-prev) 42.5%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-prev) 35.2%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-prev) 28.2%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-prev) 21.6%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-prev) 15.6%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev) 40.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev) 31.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev) 23.5%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev) 16.3%, var(--ln-self)),
     color-mix(in oklab, var(--ln-prev) 10.4%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-prev) 6.1%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-prev) 2.8%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-prev) 0.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev) 5.8%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev) 2.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev) 0.9%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev) 0.1%, var(--ln-self)),
     var(--ln-self)
   );
 }
@@ -231,15 +231,15 @@
   background: linear-gradient(
     in oklab to bottom,
     var(--ln-self),
-    color-mix(in oklab, var(--ln-next) 0.7%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-next) 2.8%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-next) 6.1%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-next) 0.1%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-next) 0.9%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-next) 2.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-next) 5.8%, var(--ln-self)),
     color-mix(in oklab, var(--ln-next) 10.4%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-next) 15.6%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-next) 21.6%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-next) 28.2%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-next) 35.2%, var(--ln-self)),
-    color-mix(in oklab, var(--ln-next) 42.5%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-next) 16.3%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-next) 23.5%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-next) 31.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-next) 40.7%, var(--ln-self)),
     color-mix(in oklab, var(--ln-next) 50%, var(--ln-self))
   );
 }
