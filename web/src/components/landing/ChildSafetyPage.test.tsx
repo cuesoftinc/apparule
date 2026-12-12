@@ -441,7 +441,7 @@ describe("Apparule Child Safety Standards", () => {
       /answer(?!s questions)|age question|\bappl(y|ies) to\b/i.test(line),
     );
     expect(asked).toEqual([
-      "The age question has no choice below 13.",
+      "The age question has an under 13 choice, which is refused and stores nothing.",
       "An account that answered 13 to 17 can’t change itself to 18 or older.",
       "An account that answered 18 or older can’t start a chat with them unless they follow that account or share an order with them.",
       "An account that answered 18 or older can’t find them by name when starting a message, and they never appear in suggested designers.",
@@ -456,9 +456,9 @@ describe("Apparule Child Safety Standards", () => {
   });
 
   it("states the age step as the app and the API take it today", () => {
-    // 13 to 17 gives a parent or guardian's email and ticks that they asked;
-    // the app sends the band, the tick and the address, and the API emails
-    // that address the approval link.
+    // 13 to 17 gives a parent or guardian's name and email and ticks that
+    // they asked; the app sends the band, the tick, the name and the address,
+    // and the API emails that address the approval link.
     const arb = ARB();
     for (const label of [
       '"ageSubtitle": "Apparule is for people 13 and over. Under 18s need a parent or guardian to agree."',
@@ -472,13 +472,13 @@ describe("Apparule Child Safety Standards", () => {
       "src/features/auth/presentation/age_consent_screen.dart",
     );
     expect(ageScreen).toContain(
-      "AgeBand.teen => _address.isNotEmpty && _askedParent,",
+      "AgeBand.teen => _nameValid && _address.isNotEmpty && _askedParent,",
     );
     expect(ageScreen).toContain("!_emailShape.hasMatch(_address)");
     expect(
       APP("src/features/auth/data/age_consent_repository_api.dart"),
     ).toMatch(
-      /requestParentConsent\(String parentEmail\) =>\s+_put\(<String, Object\?>\{\s+'band': '13_17',\s+'parent_consent': true,\s+'parent_email': parentEmail,\s+\}\)/,
+      /requestParentConsent\(\s*String parentEmail, \{\s*required String parentName,\s*\}\) => _put\(<String, Object\?>\{\s+'band': '13_17',\s+'parent_consent': true,\s+'parent_email': parentEmail,\s+'parent_name': parentName,\s+\}\)/,
     );
     const ages = API("service/glue_agebands.go");
     expect(ages).toContain(
@@ -510,13 +510,13 @@ describe("Apparule Child Safety Standards", () => {
 
   it("emails the parent or guardian a link and holds the account until they approve", () => {
     expect(fact("A parent or guardian approves 13 to 17")).toBe(
-      "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
+      "Choosing 13 to 17 asks for a parent or guardian’s name and email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
     );
     const ages = API("service/glue_agebands.go");
     // The link is made, then sent through the mailer; a link that cannot be
     // sent is removed and the person is told so, never shown as sent.
     expect(ages).toContain(
-      "send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, true)",
+      "send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, name, true)",
     );
     expect(ages).toContain(
       "if err := s.sendParentConsent(ctx, send); err != nil {",
@@ -668,7 +668,7 @@ describe("Apparule Child Safety Standards", () => {
     // three answers.
     expect(
       APP("src/features/auth/presentation/parent_consent_screen.dart"),
-    ).toContain("sendParentConsent(address)");
+    ).toContain("sendParentConsent(address, parentName: name)");
     const view = read(
       "web/src/components/parent-consent/ParentConsentView.tsx",
     );
@@ -802,17 +802,23 @@ describe("Apparule Child Safety Standards", () => {
   });
 
   it("rests the age choices, the report's privacy and the block entry points on the code", () => {
-    // The age step offers 18 or older and 13 to 17 only; the API takes no other band.
+    // The age step offers 18 or older, 13 to 17 and under 13; the API stores
+    // the first two and refuses the third without storing anything.
     const bands = APP("src/features/auth/domain/age_band.dart");
     expect([...bands.matchAll(/^\s{2}(\w+),$/gm)].map((m) => m[1])).toEqual([
       "adult",
       "teen",
+      "under13",
     ]);
-    expect(API("service/glue_agebands.go")).toContain(
+    const ageBand = API("service/glue_agebands.go");
+    expect(ageBand).toContain(
       "if in.Band != repository.AgeBand13to17 && in.Band != repository.AgeBand18Plus {",
     );
+    expect(ageBand).toMatch(
+      /if in\.Band == AgeBandUnder13 \{\s+return nil, newErr\(http\.StatusUnprocessableEntity, "under_13"/,
+    );
     expect(fact("Not for anyone under 13")).toContain(
-      "The age question has no choice below 13.",
+      "The age question has an under 13 choice, which is refused and stores nothing.",
     );
     // Only staff read the report queue or act on a report.
     const moderation = API("service/moderation.go");

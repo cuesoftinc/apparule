@@ -122,7 +122,6 @@ const NOTIFICATION_KEYS = new Set([
   "ads_and_offers",
 ]);
 const PRIVACY_KEYS = new Set([
-  "ai_processing",
   "nearby_recommendations",
   "model_training",
   "share_links",
@@ -926,7 +925,7 @@ export class MockStore {
       }
       // A change is a new consent record; the latest decision wins (api accounts.go).
       account.consent = [
-        ...account.consent.filter((c) => c.document !== "model_training"),
+        ...account.consent,
         {
           document: "model_training",
           version: "1",
@@ -1002,13 +1001,26 @@ export class MockStore {
 
   setAgeBand(
     username: string,
-    input: { band?: string; parent_consent?: boolean; parent_email?: string },
+    input: {
+      band?: string;
+      parent_consent?: boolean;
+      parent_email?: string;
+      parent_name?: string;
+    },
   ): Account {
     const account = this.accountByUsername(username);
+    // Under 13 is refused and nothing is stored (R31).
+    if (input.band === "under_13") {
+      throw new MockApiError(
+        "under_13",
+        "Apparule is for people 13 and over",
+        422,
+      );
+    }
     if (input.band !== "13_17" && input.band !== "18_plus") {
       throw new MockApiError(
         "validation_failed",
-        "band must be 13_17 or 18_plus",
+        "band must be 13_17, 18_plus or under_13",
         422,
       );
     }
@@ -1031,7 +1043,11 @@ export class MockStore {
         422,
       );
     }
-    const sent = this.queueParentConsent(account, input.parent_email ?? "");
+    const sent = this.queueParentConsent(
+      account,
+      input.parent_email ?? "",
+      input.parent_name ?? "",
+    );
     account.age_band = "13_17";
     if (account.parent_consent?.state !== "approved")
       account.parent_consent = sent;
@@ -1045,7 +1061,7 @@ export class MockStore {
   setParentConsentAs(
     username: string,
     kind: ParentConsentFixture,
-    opts: { email?: string; sentAt?: string } = {},
+    opts: { email?: string; name?: string; sentAt?: string } = {},
   ): Account {
     const account = this.accountByUsername(username);
     account.age_band = "13_17";
@@ -1066,7 +1082,11 @@ export class MockStore {
     return deepClone(account);
   }
 
-  sendParentConsent(username: string, parentEmail: string): Account {
+  sendParentConsent(
+    username: string,
+    parentEmail: string,
+    parentName: string,
+  ): Account {
     const account = this.accountByUsername(username);
     if (
       account.age_band !== "13_17" ||
@@ -1088,13 +1108,13 @@ export class MockStore {
       );
     }
     account.parent_consent = {
-      ...this.queueParentConsent(account, parentEmail),
+      ...this.queueParentConsent(account, parentEmail, parentName),
       declined_by: declinedBy,
     };
     return deepClone(account);
   }
 
-  private queueParentConsent(account: Account, raw: string) {
+  private queueParentConsent(account: Account, raw: string, rawName: string) {
     const email = raw.trim().toLowerCase();
     if (!email) {
       throw new MockApiError(
@@ -1117,10 +1137,27 @@ export class MockStore {
         422,
       );
     }
+    const name = rawName.trim();
+    const length = [...name].length;
+    if (length < 2 || length > 80) {
+      throw new MockApiError(
+        "validation_failed",
+        "Enter your parent or guardian's name, 2 to 80 characters",
+        422,
+      );
+    }
+    if (/[^\p{L}\p{M} '’.-]/u.test(name)) {
+      throw new MockApiError(
+        "validation_failed",
+        "Use letters, spaces, apostrophes and hyphens in your parent or guardian's name",
+        422,
+      );
+    }
     const now = Date.now();
     return {
       state: "pending" as const,
       parent_email: email,
+      parent_name: name,
       sent_at: new Date(now).toISOString(),
       expires_at: new Date(now + 7 * 86_400_000).toISOString(),
       expired: false,
@@ -2030,14 +2067,6 @@ export class MockStore {
       );
     }
     requireConsent(account);
-    // api/common checks the switch after consent and before the template.
-    if (!account.privacy_prefs.ai_processing) {
-      throw new MockApiError(
-        "ai_processing_off",
-        "Photo processing is off in Privacy settings; turn it on to measure by camera, or enter measurements by hand",
-        409,
-      );
-    }
     const poses: [
       pose: "front" | "side",
       name: string,

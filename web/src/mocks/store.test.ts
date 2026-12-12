@@ -243,11 +243,12 @@ describe("profile", () => {
     store.updateMe("kiki.adeyemi", {
       privacy_prefs: { model_training: false },
     });
-    const withdrawn = store
+    const records = store
       .consentFor("kiki.adeyemi")
       .filter((c) => c.document === "model_training");
-    expect(withdrawn).toHaveLength(1);
-    expect(withdrawn[0]).toMatchObject({ granted: false });
+    expect(records).toHaveLength(2);
+    expect(records.map((c) => c.granted)).toEqual([true, false]);
+    expect(store.me("kiki.adeyemi").privacy_prefs.model_training).toBe(false);
   });
 
   it("model training cannot be granted by a 13 to 17 account", () => {
@@ -359,23 +360,22 @@ describe("profile", () => {
     ).toThrow(expect.objectContaining({ code: "template_required" }));
   });
 
-  it("a scan is refused with 409 ai_processing_off while photo processing is off, and manual entry stays open", () => {
-    store.updateMe("kiki.adeyemi", { privacy_prefs: { ai_processing: false } });
+  it("a scan and manual entry are both open, and the retired ai_processing switch is refused", () => {
     expect(() =>
-      store.createCaptureSession("kiki.adeyemi", {
-        input_height_cm: 168,
-        filenameFront: "front.jpg",
-        filenameSide: "side.jpg",
+      store.updateMe("kiki.adeyemi", {
+        privacy_prefs: { ai_processing: false } as never,
       }),
     ).toThrow(
-      expect.objectContaining({ code: "ai_processing_off", status: 409 }),
+      expect.objectContaining({ code: "validation_failed", status: 422 }),
+    );
+    expect(store.me("kiki.adeyemi").privacy_prefs).not.toHaveProperty(
+      "ai_processing",
     );
     expect(
       store.createManualSession("kiki.adeyemi", {
         measurements: [{ name: "waist", value_cm: 70 }],
       }).method,
     ).toBe("manual");
-    store.updateMe("kiki.adeyemi", { privacy_prefs: { ai_processing: true } });
     expect(
       store.createCaptureSession("kiki.adeyemi", {
         input_height_cm: 168,
@@ -1606,5 +1606,68 @@ describe("profile photo", () => {
     ).toThrow(
       expect.objectContaining({ message: "That photo is already in use" }),
     );
+  });
+});
+
+describe("age band and parent consent", () => {
+  const teen = {
+    band: "13_17",
+    parent_consent: true,
+    parent_email: "mum@example.com",
+    parent_name: "Ngozi Adeyemi",
+  };
+
+  it("under 13 is refused with 422 under_13 and nothing is stored", () => {
+    const before = JSON.stringify(store.me("kiki.adeyemi"));
+    expect(() =>
+      store.setAgeBand("kiki.adeyemi", { band: "under_13" }),
+    ).toThrow(expect.objectContaining({ code: "under_13", status: 422 }));
+    expect(JSON.stringify(store.me("kiki.adeyemi"))).toBe(before);
+  });
+
+  it("13 to 17 stores the parent's name and address, and holds the account", () => {
+    const account = store.setAgeBand("kiki.adeyemi", teen);
+    expect(account.age_band).toBe("13_17");
+    expect(account.parent_consent).toMatchObject({
+      state: "pending",
+      parent_email: "mum@example.com",
+      parent_name: "Ngozi Adeyemi",
+    });
+  });
+
+  it("13 to 17 needs a name of 2 to 80 letters, spaces, apostrophes and hyphens", () => {
+    for (const parent_name of ["", "N", "x".repeat(81), "Ngozi <b>"]) {
+      expect(() =>
+        store.setAgeBand("kiki.adeyemi", { ...teen, parent_name }),
+      ).toThrow(
+        expect.objectContaining({ code: "validation_failed", status: 422 }),
+      );
+    }
+    expect(() =>
+      store.setAgeBand("kiki.adeyemi", { ...teen, parent_consent: false }),
+    ).toThrow(expect.objectContaining({ code: "parent_consent_required" }));
+    expect(store.me("kiki.adeyemi").age_band ?? null).toBeNull();
+  });
+
+  it("18 and over needs no parent", () => {
+    const account = store.setAgeBand("kiki.adeyemi", { band: "18_plus" });
+    expect(account.age_band).toBe("18_plus");
+    expect(account.parent_consent).toBeNull();
+  });
+
+  it("a new link carries the name and replaces the old one", () => {
+    store.setAgeBand("kiki.adeyemi", teen);
+    const again = store.sendParentConsent(
+      "kiki.adeyemi",
+      "dad@example.com",
+      "Tunde Adeyemi",
+    );
+    expect(again.parent_consent).toMatchObject({
+      parent_email: "dad@example.com",
+      parent_name: "Tunde Adeyemi",
+    });
+    expect(() =>
+      store.sendParentConsent("kiki.adeyemi", "dad@example.com", ""),
+    ).toThrow(expect.objectContaining({ code: "validation_failed" }));
   });
 });

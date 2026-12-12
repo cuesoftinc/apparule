@@ -9,6 +9,7 @@ export async function PUT(request: Request) {
       band?: string;
       parent_consent?: boolean;
       parent_email?: string;
+      parent_name?: string;
     }>(request);
     return jsonResponse(getStore().setAgeBand(actorUsername(request), body));
   });

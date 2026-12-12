@@ -115,6 +115,10 @@ export function useSettings(onSaved?: (account: Account) => void) {
         );
         throw new Error("pref_failed");
       }
+      // A grant or withdrawal is a new consent record: the history shows it now.
+      if (key === "model_training") {
+        await accountRepo.consent().then(setConsent, () => undefined);
+      }
     },
     [saved],
   );
