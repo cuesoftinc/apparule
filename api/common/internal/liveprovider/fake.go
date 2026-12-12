@@ -13,6 +13,8 @@ type Fake struct {
 	Channels  map[string]*FakeChannel
 	FailOpen  bool
 	FailClips bool
+	// AutoConnect simulates an encoder that sends the moment a channel opens or is re-keyed, for staging.
+	AutoConnect bool
 }
 
 // FakeChannel is what the fake remembers of one channel.
@@ -39,7 +41,7 @@ func (f *Fake) Open(_ context.Context, spec ChannelSpec) (Channel, error) {
 	}
 	f.n++
 	id := fmt.Sprintf("fake-%d", f.n)
-	f.Channels[id] = &FakeChannel{Key: fmt.Sprintf("%032d", f.n), Recording: []byte("mp4"), LengthS: 600}
+	f.Channels[id] = &FakeChannel{Key: fmt.Sprintf("%032d", f.n), Recording: []byte("mp4"), LengthS: 600, Live: f.AutoConnect}
 	return f.channel(id), nil
 }
 
@@ -58,6 +60,7 @@ func (f *Fake) Rotate(_ context.Context, channel string) (Channel, error) {
 	}
 	f.n++
 	c.Key = fmt.Sprintf("%032d", f.n)
+	c.Live = f.AutoConnect
 	return f.channel(channel), nil
 }
 
@@ -109,3 +112,6 @@ func (f *Fake) SetLive(channel string, on bool) {
 		c.Live = on
 	}
 }
+
+// SimulatesEncoder reports that channels come up with their encoder already sending.
+func (f *Fake) SimulatesEncoder() bool { return f.AutoConnect }
