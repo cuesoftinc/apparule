@@ -9,13 +9,16 @@ region="${2:-us-central1}"
 number="$(timeout 60 gcloud projects describe "$project" --format='value(projectNumber)')"
 url="https://apparule-api-tryon-${number}.${region}.run.app"
 account="apparule-common@${project}.iam.gserviceaccount.com"
-token="$(timeout 60 gcloud auth print-identity-token --impersonate-service-account="$account" --audiences="$url" --include-email)"
 out="$(mktemp)"
-trap 'rm -f "$out"' EXIT
-code="$(curl -sS --max-time 90 -o "$out" -w '%{http_code}' -X POST -H "Authorization: Bearer ${token}" "${url}/internal/settle")"
-body="$(cat "$out")"
-if [ "$code" != 200 ]; then
-	echo "wake-tryon: ${url}/internal/settle answered ${code}: ${body}" >&2
+code_file="$(mktemp)"
+trap 'rm -f "$out" "$code_file"' EXIT
+token="$(timeout 60 gcloud auth print-identity-token --impersonate-service-account="$account" --audiences="$url" --include-email)"
+printf 'header = "Authorization: Bearer %s"\n' "$token" |
+	curl -sS --max-time 90 -o "$out" -w '%{http_code}' -X POST --config - "${url}/internal/settle" >"$code_file"
+unset token
+status="$(cat "$code_file")"
+if [ "$status" != 200 ]; then
+	echo "wake-tryon: ${url}/internal/settle answered HTTP ${status}" >&2
 	exit 1
 fi
-echo "wake-tryon: ${url} answered ${body} (caught_up false means it is draining)"
+echo "wake-tryon: ${url} answered $(cat "$out") (caught_up false means it is draining)"
