@@ -165,6 +165,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           ? l10n.tryOnTitle
           : l10n.tryOnEyebrow(l10n.tryOnTitle, look.city),
       heading: look?.designer ?? ' ',
+      subtitle: look?.title ?? ' ',
+      subtitleMaxLines: 1,
       onBack: _back,
       backLabel: l10n.bodyBack,
       trailing: state.phase == TryOnPhase.ready && offers

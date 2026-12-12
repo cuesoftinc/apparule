@@ -47,6 +47,7 @@ class AppHeader extends StatelessWidget {
     this.eyebrow,
     this.heading,
     this.subtitle,
+    this.subtitleMaxLines,
     this.onBack,
     this.backLabel,
     this.trailing,
@@ -73,6 +74,9 @@ class AppHeader extends StatelessWidget {
 
   /// Large title: the page lead's secondary line.
   final String? subtitle;
+
+  /// Large title: lines the subtitle may take; all when null.
+  final int? subtitleMaxLines;
 
   /// The back button; hidden when null.
   final VoidCallback? onBack;
@@ -310,7 +314,11 @@ class AppHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         bar,
-        AppPageLead(eyebrow: eyebrow, subtitle: subtitle),
+        AppPageLead(
+          eyebrow: eyebrow,
+          subtitle: subtitle,
+          subtitleMaxLines: subtitleMaxLines,
+        ),
       ],
     );
   }

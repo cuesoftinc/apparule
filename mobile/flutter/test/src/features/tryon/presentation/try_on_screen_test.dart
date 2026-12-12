@@ -160,7 +160,8 @@ void main() {
           expect(find.byType(TryOnBodyStage), findsOneWidget);
           expect(_drawn.last.glbUrl, 'https://example.test/fitted.glb');
           for (final text in <String>[
-            'Ade Couture · Lagos',
+            'Try On · Lagos',
+            'Ade Couture',
             'Ankara Mermaid Dress',
             'Size 12 · Custom Hips',
             'Fabric',

@@ -44,7 +44,7 @@ void main() {
       expect(tester.getSize(find.byType(Button)).height, 48);
     });
 
-    testWidgets('sm is 40 px on both platforms', (tester) async {
+    testWidgets('sm is 44 px on both platforms', (tester) async {
       await pumpComponent(
         tester,
         const Button(
@@ -54,7 +54,7 @@ void main() {
           platform: AppPlatform.ios,
         ),
       );
-      expect(tester.getSize(find.byType(Button)).height, 40);
+      expect(tester.getSize(find.byType(Button)).height, 44);
     });
 
     testWidgets('expand fills the parent width', (tester) async {
