@@ -15,6 +15,7 @@ import 'package:apparule/src/features/orders/presentation/orders_view_model.dart
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// The [Decided 2026-07-16] status → pill mapping, shared by the C8 list
 /// and detail chips.
@@ -274,11 +275,10 @@ class _OrderCard extends StatelessWidget {
             children: <Widget>[
               ClipRRect(
                 borderRadius: BorderRadius.circular(radii.card),
-                child: Image(
-                  image: seedMediaImage(order.post.thumbUrl),
-                  width: 56,
-                  height: 56,
-                  fit: BoxFit.cover,
+                child: _OrderThumb(
+                  url: order.post.thumbUrl,
+                  background: colors.bg,
+                  iconColor: colors.text2,
                 ),
               ),
               const SizedBox(width: 12),
@@ -340,6 +340,38 @@ class _OrderCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OrderThumb extends StatelessWidget {
+  const _OrderThumb({
+    required this.url,
+    required this.background,
+    required this.iconColor,
+  });
+
+  final String url;
+  final Color background;
+  final Color iconColor;
+
+  Widget _placeholder() => Container(
+    width: 56,
+    height: 56,
+    color: background,
+    alignment: Alignment.center,
+    child: Icon(LucideIcons.shirt, size: 22, color: iconColor),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (url.trim().isEmpty) return _placeholder();
+    return Image(
+      image: seedMediaImage(url),
+      width: 56,
+      height: 56,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => _placeholder(),
     );
   }
 }
