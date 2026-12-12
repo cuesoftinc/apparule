@@ -24,7 +24,7 @@ const double _kAppLetterSpacing = -0.3;
 /// Violet Dark with Mist lettering in Dark, outlined paths so no font loads
 /// (assets/brand/src/wordmark-light.svg and wordmark-dark.svg).
 /// [BrandWordmarkKind.app] is the ring-a at 17.6 px beside "pparule" in
-/// Space Grotesk Regular 22 with -0.3 tracking, Ink lettering (C44).
+/// Space Grotesk Medium 22 with -0.3 tracking, Ink lettering (C44).
 class BrandWordmark extends StatelessWidget {
   const BrandWordmark({
     required this.height,
@@ -92,7 +92,7 @@ class _AppWordmark extends StatelessWidget {
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   fontFamily: AppTypography.displayFamily,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: FontWeight.w500,
                   fontSize: _kAppFontSize * scale,
                   height: _kAppHeight / _kAppFontSize,
                   letterSpacing: _kAppLetterSpacing * scale,
