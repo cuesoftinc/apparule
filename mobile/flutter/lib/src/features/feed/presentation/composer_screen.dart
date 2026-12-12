@@ -389,32 +389,35 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       int? minLines = 2,
       int? maxLines = 5,
       bool expands = false,
-    }) => TextField(
-      controller: _caption,
-      readOnly: _posting,
-      minLines: expands ? null : minLines,
-      maxLines: expands ? null : maxLines,
-      expands: expands,
-      textAlignVertical: TextAlignVertical.top,
-      maxLength: 500,
-      style: typography.body.copyWith(color: colors.textPrimary),
-      cursorColor: colors.accentDefault,
-      decoration: InputDecoration(
-        hintText: l10n.composerCaptionHint,
-        hintStyle: typography.body.copyWith(color: colors.textSecondary),
-        isDense: true,
-        filled: true,
-        fillColor: colors.bgSurface,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s12,
-          vertical: AppSpaceTokens.s12,
+    }) => Builder(
+      builder: (context) => TextField(
+        scrollPadding: FloatingBarClearance.scrollPaddingOf(context),
+        controller: _caption,
+        readOnly: _posting,
+        minLines: expands ? null : minLines,
+        maxLines: expands ? null : maxLines,
+        expands: expands,
+        textAlignVertical: TextAlignVertical.top,
+        maxLength: 500,
+        style: typography.body.copyWith(color: colors.textPrimary),
+        cursorColor: colors.accentDefault,
+        decoration: InputDecoration(
+          hintText: l10n.composerCaptionHint,
+          hintStyle: typography.body.copyWith(color: colors.textSecondary),
+          isDense: true,
+          filled: true,
+          fillColor: colors.bgSurface,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s12,
+            vertical: AppSpaceTokens.s12,
+          ),
+          border: inputBorder(colors.lineStrong),
+          enabledBorder: inputBorder(colors.lineStrong),
+          focusedBorder: inputBorder(colors.accentDefault, width: 2),
+          // The DS textarea's 0/500 counter is cropped out of the C15
+          // frames — the limit holds, the counter stays hidden.
+          counterText: '',
         ),
-        border: inputBorder(colors.lineStrong),
-        enabledBorder: inputBorder(colors.lineStrong),
-        focusedBorder: inputBorder(colors.accentDefault, width: 2),
-        // The DS textarea's 0/500 counter is cropped out of the C15
-        // frames — the limit holds, the counter stays hidden.
-        counterText: '',
       ),
     );
     final tagsStep = _media.isEmpty

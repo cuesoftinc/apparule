@@ -10,6 +10,7 @@ import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
+import 'package:apparule/src/core/ui/keyboard_dismiss.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
 import 'package:apparule/src/core/utils/format_locale.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
@@ -169,7 +170,9 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
             router: router,
             child: AdaptiveHost(
               router: router,
-              child: _formatLocaleBuilder(context, child),
+              child: KeyboardDismiss(
+                child: _formatLocaleBuilder(context, child),
+              ),
             ),
           ),
         ),

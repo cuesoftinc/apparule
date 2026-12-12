@@ -12,6 +12,30 @@ double floatingBarRestOffset(BuildContext context) => math.max(
   MediaQuery.viewPaddingOf(context).bottom - AppLayoutTokens.barSafeOverlap,
 );
 
+/// How tall the floating bar over the body is, with its gap: a text field
+/// keeps this much clear below it when the keyboard scrolls it into view.
+class FloatingBarClearance extends InheritedWidget {
+  const FloatingBarClearance({
+    required this.height,
+    required super.child,
+    super.key,
+  });
+
+  final double height;
+
+  /// The scroll padding a field in the body asks for: the usual 20 px and
+  /// the bar.
+  static EdgeInsets scrollPaddingOf(BuildContext context) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<FloatingBarClearance>();
+    return EdgeInsets.all(20).copyWith(bottom: 20 + (scope?.height ?? 0));
+  }
+
+  @override
+  bool updateShouldNotify(FloatingBarClearance oldWidget) =>
+      height != oldWidget.height;
+}
+
 /// FloatingBarHost — a body with a bar that floats over its bottom edge. The
 /// body runs the full height under the bar (content shows through and around
 /// it) and its `MediaQuery` bottom padding grows by the bar's height, so a
@@ -60,7 +84,10 @@ class _FloatingBarHostState extends State<FloatingBarHost> {
             data: media.copyWith(
               padding: media.padding.copyWith(bottom: inset),
             ),
-            child: widget.body,
+            child: FloatingBarClearance(
+              height: _barHeight + AppSpaceTokens.s8,
+              child: widget.body,
+            ),
           ),
         ),
         Positioned(
