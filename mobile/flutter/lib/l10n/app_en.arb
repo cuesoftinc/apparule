@@ -2361,6 +2361,10 @@
       }
     }
   },
+  "homeRepostedByYou": "Reposted by you",
+  "@homeRepostedByYou": {
+    "description": "Feed post: the repost row when the viewer reposted it."
+  },
   "homeAgoNow": "Just now",
   "@homeAgoNow": {
     "description": "Feed post age under a minute."

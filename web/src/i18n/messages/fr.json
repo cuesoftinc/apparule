@@ -937,6 +937,7 @@
   "homeErrorBody": "Vérifiez votre connexion et réessayez.",
   "homeTryAgain": "Réessayer",
   "homeRepostedBy": "Repartagé par {name}",
+  "homeRepostedByYou": "Republié par vous",
   "homeAgoNow": "À l’instant",
   "homeAgoMinutes": "{count, plural, one{il y a {count} minute} other{il y a {count} minutes}}",
   "homeAgoHours": "{count, plural, one{il y a {count} heure} other{il y a {count} heures}}",

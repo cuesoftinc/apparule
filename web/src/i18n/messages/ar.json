@@ -937,6 +937,7 @@
   "homeErrorBody": "تحقق من اتصالك وحاول مرة أخرى.",
   "homeTryAgain": "حاول مرة أخرى",
   "homeRepostedBy": "أعاد {name} نشره",
+  "homeRepostedByYou": "أعدت نشره",
   "homeAgoNow": "الآن",
   "homeAgoMinutes": "{count, plural, =1{قبل دقيقة} =2{قبل دقيقتين} few{قبل {count} دقائق} many{قبل {count} دقيقة} other{قبل {count} دقيقة}}",
   "homeAgoHours": "{count, plural, =1{قبل ساعة} =2{قبل ساعتين} few{قبل {count} ساعات} many{قبل {count} ساعة} other{قبل {count} ساعة}}",

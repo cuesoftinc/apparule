@@ -938,6 +938,7 @@
   "homeErrorBody": "Verifica a tua ligação e tenta novamente.",
   "homeTryAgain": "Tentar novamente",
   "homeRepostedBy": "Repartilhado por {name}",
+  "homeRepostedByYou": "Republicado por ti",
   "homeAgoNow": "Agora mesmo",
   "homeAgoMinutes": "{count, plural, one{há {count} minuto} other{há {count} minutos}}",
   "homeAgoHours": "{count, plural, one{há {count} hora} other{há {count} horas}}",

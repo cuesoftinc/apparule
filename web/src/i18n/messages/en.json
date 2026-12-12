@@ -1076,6 +1076,7 @@
   "homeErrorBody": "Check your connection and try again.",
   "homeTryAgain": "Try Again",
   "homeRepostedBy": "Reposted by {name}",
+  "homeRepostedByYou": "Reposted by you",
   "homeAgoNow": "Just now",
   "homeAgoMinutes": "{count, plural, =1{1 minute ago} other{{count} minutes ago}}",
   "homeAgoHours": "{count, plural, =1{1 hour ago} other{{count} hours ago}}",
