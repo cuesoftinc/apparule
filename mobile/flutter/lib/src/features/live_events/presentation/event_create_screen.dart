@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/utils/device_timezone.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart'
     show creativeUploadError;
@@ -30,6 +31,8 @@ import 'package:apparule/src/features/live_events/presentation/live_layout.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
+import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
+    show showOrderConfirmSheet;
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -83,6 +86,19 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     super.dispose();
   }
 
+  /// The device's time zone, read once so a publish never waits on it.
+  String _zone = 'UTC';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      deviceTimezone().then((zone) {
+        if (mounted) _zone = zone;
+      }),
+    );
+  }
+
   bool get _editing => widget.editId != null;
 
   /// Fills the form once from the event being edited.
@@ -105,9 +121,47 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
 
   Event? _editedEvent;
 
+  /// The day shown and used until one is picked: today, or tomorrow when
+  /// the default time has already passed today.
+  DateTime _dayOrDefault(DateTime now) {
+    final picked = _day;
+    if (picked != null) return picked;
+    final today = DateTime(now.year, now.month, now.day);
+    final todayAt = DateTime(
+      today.year,
+      today.month,
+      today.day,
+      _time.hour,
+      _time.minute,
+    );
+    return todayAt.isAfter(now) ? today : today.add(const Duration(days: 1));
+  }
+
   DateTime _startsAt(DateTime now) {
-    final day = _day ?? DateTime(now.year, now.month, now.day);
+    final day = _dayOrDefault(now);
     return DateTime(day.year, day.month, day.day, _time.hour, _time.minute);
+  }
+
+  /// True once anything was typed or picked, so Back asks before it drops it.
+  bool get _dirty =>
+      !_editing &&
+      !_saving &&
+      (_name.text.trim().isNotEmpty ||
+          _where.text.trim().isNotEmpty ||
+          _day != null ||
+          _week != null ||
+          _coverPath != null);
+
+  Future<void> _confirmLeave() async {
+    final l10n = context.l10n;
+    final sure = await showOrderConfirmSheet(
+      context,
+      title: l10n.eventCreateDiscardTitle,
+      body: l10n.eventCreateDiscardBody,
+      confirmLabel: l10n.summaryDiscard,
+      destructive: true,
+    );
+    if (sure == true && mounted) leaveScreen(context);
   }
 
   @override
@@ -205,15 +259,17 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
         Expanded(
+          flex: 3,
           child: Builder(
             builder: (field) => AppSelectField(
               label: l10n.eventCreateDate,
-              value: liveDayYear(_day ?? now),
+              value: _dayLabel(_dayOrDefault(now), now),
               onPressed: () => unawaited(_pickDay(field, now)),
             ),
           ),
         ),
         Expanded(
+          flex: 2,
           child: Builder(
             builder: (field) => AppSelectField(
               label: l10n.eventCreateTime,
@@ -247,6 +303,10 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       onPressed: weeks.isEmpty ? null : () => unawaited(_pickWeek(weeks)),
     );
     final fields = <Widget>[
+      if (!LiveLayout.wide(context)) ...<Widget>[
+        SizedBox(height: 140, child: _cover(context)),
+        const SizedBox(height: AppSpaceTokens.s12),
+      ],
       name,
       const SizedBox(height: AppSpaceTokens.s12),
       when,
@@ -307,48 +367,60 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
               ),
       );
     }
-    return LivePage(
-      title: title,
-      body: Builder(
-        builder: (context) => ListView(
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              0,
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s24,
-            ),
-          ),
-          children: <Widget>[
-            if (showErrors || _serverError != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-                child: AppBannerRow(
-                  tone: BannerTone.error,
-                  icon: AppIcons.alertCircle,
-                  title: _serverError != null
-                      ? l10n.goLiveSetupErrorTitle
-                      : l10n.eventCreateFixTitle(problems),
-                  message:
-                      _serverError ??
-                      (nameMissing && past
-                          ? l10n.eventCreateFixBody
-                          : nameMissing
-                          ? l10n.eventCreateNameMissing
-                          : past
-                          ? l10n.eventCreateFixTime
-                          : l10n.eventCreateLocationMissing),
-                ),
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmLeave());
+      },
+      child: LivePage(
+        title: title,
+        onBack: _dirty ? () => unawaited(_confirmLeave()) : null,
+        body: Builder(
+          builder: (context) => ListView(
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                0,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s24,
               ),
-            ...fields,
-            const AppScreenTail(),
-          ],
+            ),
+            children: <Widget>[
+              if (showErrors || _serverError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+                  child: AppBannerRow(
+                    tone: BannerTone.error,
+                    icon: AppIcons.alertCircle,
+                    title: _serverError != null
+                        ? l10n.goLiveSetupErrorTitle
+                        : l10n.eventCreateFixTitle(problems),
+                    message:
+                        _serverError ??
+                        (nameMissing && past
+                            ? l10n.eventCreateFixBody
+                            : nameMissing
+                            ? l10n.eventCreateNameMissing
+                            : past
+                            ? l10n.eventCreateFixTime
+                            : l10n.eventCreateLocationMissing),
+                  ),
+                ),
+              ...fields,
+              const AppScreenTail(),
+            ],
+          ),
         ),
+        actions: <Widget>[publish, ?saveDraft],
       ),
-      actions: <Widget>[publish, ?saveDraft],
     );
   }
+
+  /// `Sun 13 Dec`, with the year only when it is not this one, so the Date
+  /// field never clips beside Time.
+  String _dayLabel(DateTime day, DateTime now) =>
+      day.year == now.year ? liveDay(day) : liveDayYear(day);
 
   /// New Event across the iPad window (Figma iPad New Event): the cover
   /// card beside the form in landscape and across the page above it in
@@ -491,7 +563,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
       nextMonthLabel: l10n.dateSheetNextMonth,
-      initial: _day ?? now,
+      initial: _dayOrDefault(now),
       first: DateTime(now.year, now.month, now.day),
       last: now.add(const Duration(days: 365)),
     );
@@ -561,6 +633,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         ? viewer!.country
         : ref.read(deviceRegionProvider) ?? '';
     setState(() => _saving = true);
+    final zone = _zone;
     try {
       final repo = ref.read(eventRepositoryProvider);
       final Event event;
@@ -576,7 +649,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           fashionWeekId: _week?.id,
           coverMediaId: _coverId,
           description: _editedEvent?.description ?? '',
-          timezone: _editedEvent?.timezone ?? eventDefaultTimezone,
+          timezone: zone,
         );
       } else {
         event = await repo.create(
@@ -588,6 +661,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           online: online,
           fashionWeekId: _week?.id,
           coverMediaId: _coverId,
+          timezone: zone,
           publish: publish,
         );
       }

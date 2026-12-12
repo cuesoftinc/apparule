@@ -40,6 +40,7 @@ dependencies:
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
   flutter_svg: ^2.5.1
+  flutter_timezone: ^5.1.1
   # Auth cutover: the API's Google sign-in opens in a system browser tab
   # (ASWebAuthenticationSession / Custom Tabs) and returns on apparule://.
   flutter_web_auth_2: ^5.1.0
