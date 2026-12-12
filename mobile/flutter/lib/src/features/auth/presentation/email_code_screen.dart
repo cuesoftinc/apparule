@@ -185,4 +185,4 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
 /// [address] with a word joiner after each hyphen and at sign, so it wraps
 /// as one word instead of breaking inside the address.
 String _unbroken(String address) =>
-    address.replaceAllMapped(RegExp(r'[-@.]'), (m) => '\u2060${m[0]}\u2060');
+    address.replaceAllMapped(RegExp('[-@.]'), (m) => '\u2060${m[0]}\u2060');

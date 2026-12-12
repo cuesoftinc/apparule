@@ -28,7 +28,7 @@ class FloatingBarClearance extends InheritedWidget {
   static EdgeInsets scrollPaddingOf(BuildContext context) {
     final scope = context
         .dependOnInheritedWidgetOfExactType<FloatingBarClearance>();
-    return EdgeInsets.all(20).copyWith(bottom: 20 + (scope?.height ?? 0));
+    return const EdgeInsets.all(20).copyWith(bottom: 20 + (scope?.height ?? 0));
   }
 
   @override
@@ -85,7 +85,8 @@ class _FloatingBarHostState extends State<FloatingBarHost> {
               padding: media.padding.copyWith(bottom: inset),
             ),
             child: FloatingBarClearance(
-              height: _barHeight + AppSpaceTokens.s8 + AppLayoutTokens.barBottom,
+              height:
+                  _barHeight + AppSpaceTokens.s8 + AppLayoutTokens.barBottom,
               child: widget.body,
             ),
           ),

@@ -4,9 +4,9 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -207,7 +207,7 @@ String _searchKey(String text) {
     final at = from.indexOf(char);
     if (at >= 0) {
       buffer.write(to[at]);
-    } else if (RegExp(r'[-–—/]').hasMatch(char)) {
+    } else if (RegExp('[-–—/]').hasMatch(char)) {
       buffer.write(' ');
     } else if (RegExp(r'[\p{L}\p{N}\s]', unicode: true).hasMatch(char)) {
       buffer.write(char);
@@ -285,7 +285,7 @@ class _SearchSelectBodyState<T> extends State<_SearchSelectBody<T>> {
         ) -
         112 -
         media.padding.bottom;
-    final height = math.max(180.0, room - 72);
+    final height = math.max(180, room - 72);
     return SizedBox(
       height: height + 72,
       child: Column(
