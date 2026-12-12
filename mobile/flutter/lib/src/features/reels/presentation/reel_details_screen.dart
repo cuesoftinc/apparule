@@ -170,6 +170,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final compact = context.windowClass.isCompact;
     Widget screen(Widget body, {List<Widget> actions = const <Widget>[]}) =>
         AppScreen(
+          surface: true,
           title: l10n.reelCreatorTitle,
           backLabel: l10n.storyBackLabel,
           onBack: _back,
