@@ -51,8 +51,8 @@ def _json(blobs: Blobs, key: str) -> dict | None:
 class RemoteGarments:
     """The `Processor` of the garment handler when a job drapes: the design is read here from the pictures already fetched; the job does GarmentCode and the drape."""
 
-    def __init__(self, blobs: Blobs, jobs: RunJobs, reader: Callable[[list[Path], str | None], dict], prefix: str, job: str, limit: float):
-        self._blobs, self._jobs, self._reader = blobs, jobs, reader
+    def __init__(self, blobs: Blobs, jobs: RunJobs, reader: Callable[[list[Path], str | None], dict], prefix: str, job: str, limit: float, job_env: dict[str, str] | None = None):
+        self._blobs, self._jobs, self._reader, self._job_env = blobs, jobs, reader, dict(job_env or {})
         self._root, self._job, self._limit = jobs_root(prefix), job, limit
         self._cancelled = threading.Event()
 
@@ -71,7 +71,7 @@ class RemoteGarments:
                 return {"job_id": job_id, "status": "failed", "reason": f"{type(exc).__name__}: {exc}"}
             put_new(self._blobs, f"{base}/request.json", json.dumps({"job": job, "reading": reading}).encode(), "application/json")
             try:
-                execution = self._jobs.start(self._job, {"TRYON_JOB_REQUEST": f"{base}/request.json"}, self._limit)
+                execution = self._jobs.start(self._job, {**self._job_env, "TRYON_JOB_REQUEST": f"{base}/request.json"}, self._limit)
                 log.info("drape job started", extra={"job_id": job_id, "execution": execution.short})
                 self._jobs.wait(execution, self._limit + 60, self._cancelled)
             except StageError as exc:

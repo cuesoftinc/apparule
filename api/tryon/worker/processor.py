@@ -57,6 +57,11 @@ class GarmentProcessor:
         return result
 
 
+def storage_env(config: Config) -> dict[str, str]:
+    """The bucket the worker uses, sent to the drape job so one job serves every environment's bucket."""
+    return {k: v for k, v in (("STORAGE_BUCKET", config.storage_bucket), ("STORAGE_PREFIX", config.storage_prefix), ("STORAGE_DRIVER", config.storage_driver)) if v}
+
+
 def build(config: Config):
     """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); with DRAPE_HOST the GPU host over ssh; with neither, None: no garment processor."""
     if not (config.jobs.drape or config.drape.host):
@@ -71,6 +76,6 @@ def build(config: Config):
         from .remote import RemoteGarments
 
         blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
-        return RemoteGarments(blobs, RunJobs(config.jobs.drape_project or config.jobs.project, config.jobs.drape_region or config.jobs.region), reader, config.storage_prefix, config.jobs.drape, config.jobs.drape_timeout)
+        return RemoteGarments(blobs, RunJobs(config.jobs.drape_project or config.jobs.project, config.jobs.drape_region or config.jobs.region), reader, config.storage_prefix, config.jobs.drape, config.jobs.drape_timeout, storage_env(config))
     runner = Runner()
     return GarmentProcessor(reader, DrapeStage(config.drape, runner), runner)
