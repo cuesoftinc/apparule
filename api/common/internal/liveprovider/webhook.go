@@ -16,23 +16,30 @@ func hmacHex(secret, msg string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-// WebhookAuthOK accepts either credential Cloudflare uses: the shared secret
-// in Cf-Webhook-Auth (Notifications, which carry live_input.connected,
-// disconnected and errored) or the Webhook-Signature HMAC (Stream's own
-// webhooks).
-func WebhookAuthOK(secret string, h http.Header, body []byte, now time.Time) bool {
-	if secret == "" {
-		return false
-	}
-	if v := h.Get("Cf-Webhook-Auth"); v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(secret)) == 1 {
+// Secrets are the two credentials the webhook route accepts: Stream is the
+// HMAC key of Stream's own webhooks (Webhook-Signature), Notification the
+// shared secret Cloudflare Notifications send in Cf-Webhook-Auth (they carry
+// live_input.connected, disconnected and errored). An empty one is never met.
+type Secrets struct {
+	Stream       string
+	Notification string
+}
+
+// Any reports whether the route has a credential to check at all.
+func (s Secrets) Any() bool { return s.Stream != "" || s.Notification != "" }
+
+// WebhookAuthOK accepts either credential, each against its own secret.
+func WebhookAuthOK(s Secrets, h http.Header, body []byte, now time.Time) bool {
+	if v := h.Get("Cf-Webhook-Auth"); v != "" && s.Notification != "" &&
+		subtle.ConstantTimeCompare([]byte(v), []byte(s.Notification)) == 1 {
 		return true
 	}
-	return WebhookSignatureOK(secret, h.Get("Webhook-Signature"), body, now)
+	return s.Stream != "" && WebhookSignatureOK(s.Stream, h.Get("Webhook-Signature"), body, now)
 }
 
 // WebhookHandler serves the provider's webhook: a body whose credential does
 // not check is refused before anything reads it.
-func WebhookHandler(g *Gateway, secret string, now func() time.Time) http.Handler {
+func WebhookHandler(g *Gateway, secrets Secrets, now func() time.Time) http.Handler {
 	if now == nil {
 		now = time.Now
 	}
@@ -42,7 +49,7 @@ func WebhookHandler(g *Gateway, secret string, now func() time.Time) http.Handle
 			http.Error(w, "unreadable", http.StatusBadRequest)
 			return
 		}
-		if !WebhookAuthOK(secret, r.Header, body, now()) {
+		if !WebhookAuthOK(secrets, r.Header, body, now()) {
 			http.Error(w, "bad signature", http.StatusUnauthorized)
 			return
 		}
