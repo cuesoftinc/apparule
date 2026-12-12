@@ -3,20 +3,19 @@ import { render, screen } from "@testing-library/react";
 import { Avatar } from "./Avatar";
 
 describe("Avatar (§8.2)", () => {
-  it("falls back to initials when there is no image", () => {
+  it("falls back to the default silhouette, labelled with the name", () => {
     render(<Avatar name="Kiki Adeyemi" />);
-    expect(screen.getByRole("img", { name: "Kiki Adeyemi" })).toHaveAttribute(
-      "data-initials",
-      "KA",
-    );
+    const avatar = screen.getByRole("img", { name: "Kiki Adeyemi" });
+    expect(avatar.querySelector("[data-default-avatar]")).not.toBeNull();
+    expect(avatar).toHaveTextContent("");
   });
 
-  it("keeps the initials under the picture, so a slow or missing one is never a blank disc", () => {
+  it("keeps the silhouette under the picture, so a slow or missing one is never a blank disc", () => {
     const { container } = render(
       <Avatar name="Kiki Adeyemi" src="/missing.jpg" />,
     );
     expect(
-      container.querySelector('[data-initials="KA"][aria-hidden]'),
+      container.querySelector("[data-default-avatar][aria-hidden]"),
     ).not.toBeNull();
     expect(screen.getByAltText("Kiki Adeyemi")).toBeInTheDocument();
   });

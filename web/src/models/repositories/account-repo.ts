@@ -21,7 +21,7 @@ export interface AccountPatch {
   profile_location?: ProfileLocation | null;
   notification_prefs?: Partial<NotificationPrefs>;
   privacy_prefs?: Partial<PrivacyPrefs>;
-  /** The profile photo: an uploaded square image's media id, or null for the initials. */
+  /** The profile photo: an uploaded square image's media id, or null for the default silhouette. */
   avatar_media_id?: string | null;
   /** A-10 one-time chooser / settings edit — persists the manual field set. */
   measurement_template?: MeasurementTemplate;

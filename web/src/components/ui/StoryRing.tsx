@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import { Plus } from "@/components/icons";
+import { DefaultAvatarArt } from "./DefaultAvatarArt";
 import { useT } from "@/i18n/I18nProvider";
 
 export type StoryRingKind = "unseen" | "seen" | "live" | "own-add";
@@ -19,15 +20,6 @@ export interface StoryRingProps {
   name: string;
   src?: string | null;
   className?: string;
-}
-
-function initials(name: string): string {
-  return name
-    .split(/[\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
 }
 
 export function LiveBadge({ className }: { className?: string }) {
@@ -50,7 +42,6 @@ export function StoryRing({
   kind,
   size = 72,
   wide = false,
-  name,
   src,
   className,
 }: StoryRingProps) {
@@ -106,13 +97,7 @@ export function StoryRing({
             className={clsx("object-cover", wide && widePhoto)}
           />
         ) : (
-          <span
-            data-initials={initials(name)}
-            className={clsx(
-              "select-none text-micro font-semibold text-text-2 before:content-[attr(data-initials)]",
-              wide && "md:text-title",
-            )}
-          />
+          <DefaultAvatarArt className={clsx(wide && widePhoto)} />
         )}
       </span>
       {kind === "live" ? (

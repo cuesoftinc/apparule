@@ -3,7 +3,7 @@
 // Avatar — design.md §8.2: size 32 / 44 / 56 / 64 / 96 · ring: none /
 // gradient (fresh) / amber / gray · badge: none / designer-verified. Ring
 // semantics: story ring (MI-8) and measurement-freshness ring (MI-11) share
-// this atom. Initials render when no image URL is provided.
+// this atom. The default silhouette renders when no image URL is provided.
 //
 // Ring geometry (Figma master, design.md [Decided 2026-07-19]): the photo
 // is a square 1:1 box, radius 50%, object-fit cover — never stretched. The
@@ -14,6 +14,7 @@ import clsx from "clsx";
 import Image from "next/image";
 import type { Freshness } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
+import { DefaultAvatarArt } from "./DefaultAvatarArt";
 import { VerifiedDisc } from "./VerifiedBadge";
 
 export type AvatarSize = 32 | 40 | 44 | 56 | 64 | 96;
@@ -35,24 +36,10 @@ export interface AvatarProps {
   ring?: AvatarRing;
   verified?: boolean;
   src?: string | null;
-  /** Display or user name — drives alt text + initials fallback. */
+  /** Display or user name — the accessible label. */
   name: string;
   className?: string;
 }
-
-function initials(name: string): string {
-  return name
-    .split(/[\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
-// Figma master (42:189): solid border-token fill, text-2 initials (12px at 32
-// to 28px at 96), drawn as generated content.
-const INITIALS =
-  "grid select-none place-items-center rounded-pill bg-border font-semibold text-text-2 before:content-[attr(data-initials)]";
 
 export function Avatar({
   size = 44,
@@ -71,14 +58,6 @@ export function Avatar({
   // otherwise overrides the height attribute and the avatar renders at the
   // photo's natural aspect ratio: a lozenge, not a circle (W2.1 live-QA).
   const dimension = { width: box, height: box };
-  const initialsSize =
-    size >= 96
-      ? "text-title-lg"
-      : size >= 56
-        ? "text-body-lg"
-        : size >= 44
-          ? "text-body"
-          : "text-micro";
   return (
     <span
       data-ring={ring}
@@ -95,17 +74,12 @@ export function Avatar({
         )}
       >
         {src ? (
-          // The initials sit under the photo, so a slow image never shows an empty disc.
+          // The silhouette sits under the photo, so a slow image never shows an empty disc.
           <span
             style={dimension}
             className="relative grid place-items-center rounded-pill"
           >
-            <span
-              aria-hidden
-              data-initials={initials(name)}
-              style={dimension}
-              className={clsx(INITIALS, initialsSize)}
-            />
+            <DefaultAvatarArt className="rounded-pill" />
             <Image
               src={src}
               alt={name}
@@ -121,14 +95,14 @@ export function Avatar({
           <span
             role="img"
             aria-label={name}
-            data-initials={initials(name)}
             style={dimension}
             className={clsx(
-              INITIALS,
-              initialsSize,
+              "block rounded-pill",
               ring !== "none" && "border-2 border-bg",
             )}
-          />
+          >
+            <DefaultAvatarArt />
+          </span>
         )}
       </span>
       {verified ? (
