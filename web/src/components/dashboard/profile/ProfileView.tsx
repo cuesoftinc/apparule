@@ -55,6 +55,7 @@ import { useToasts } from "../toast-context";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
+import { useIsBlocked } from "@/controllers/use-moderation";
 import { useUnderReview } from "@/controllers/use-under-review";
 import { UnderReviewBanner } from "./UnderReviewBanner";
 import { PausedBanner } from "../safety/PausedBanner";
@@ -99,6 +100,10 @@ export function ProfileView({ username }: { username: string }) {
   const [blocking, setBlocking] = useState(false);
 
   const self = profile?.viewer_is_self ?? account?.username === username;
+  const blockedByMe = useIsBlocked(
+    username,
+    error === "not_found" && account !== null && !self,
+  );
   const held = useUnderReview(self);
   const isPrivate = profile?.is_private === true && !self;
   const designer = profile?.kind === "designer" ? profile : null;
@@ -292,6 +297,29 @@ export function ProfileView({ username }: { username: string }) {
     </AppPage>
   );
 
+  if (error === "not_found" && blockedByMe.blocked) {
+    return shell(
+      <PageState>
+        <EmptyState
+          context="profile"
+          icon={Lock}
+          title={t("You blocked @{username}", { username })}
+          line={t("Unblock them to see their profile and looks again.")}
+          ctaLabel={t("Unblock")}
+          onCta={() =>
+            void blockedByMe.unblock().catch(() =>
+              showToast({
+                kind: "error",
+                message: t("Couldn’t unblock @{username}. Try again.", {
+                  username,
+                }),
+              }),
+            )
+          }
+        />
+      </PageState>,
+    );
+  }
   if (error === "not_found") {
     return shell(
       <PageState>

@@ -199,7 +199,7 @@ describe("useComposer", () => {
       }),
     );
     expect(onPublished).toHaveBeenCalled();
-    expect(push).toHaveBeenCalledWith("/dashboard");
+    expect(push).toHaveBeenCalledWith("/p/post-new");
   });
 
   it("says the safety check is starting while a photo waits for it", async () => {
@@ -454,7 +454,7 @@ describe("useComposer tag suggestions", () => {
     expect(result.current.failure).toBeNull();
     await act(() => result.current.publish());
     expect(create.mock.calls[0]![0].style_tags).toEqual([]);
-    expect(push).toHaveBeenCalledWith("/dashboard");
+    expect(push).toHaveBeenCalledWith("/p/p1");
   });
 
   it("a picture the gate refuses early is met again at Publish, where the refusal shows", async () => {

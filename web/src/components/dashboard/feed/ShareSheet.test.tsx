@@ -184,3 +184,16 @@ describe("Send To", () => {
     expect(screen.queryByText("Report Post")).toBeNull();
   });
 });
+
+describe("Share Link + My Measurements", () => {
+  it("says only the link was copied when nothing is measured", async () => {
+    show();
+    await userEvent.click(
+      await screen.findByTestId("share-link-with-measurements"),
+    );
+    expect(copyText).toHaveBeenCalledWith(expect.not.stringContaining("\n"));
+    expect(
+      await screen.findByText("Link copied. You have no measurements yet"),
+    ).toBeInTheDocument();
+  });
+});
