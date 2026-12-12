@@ -96,7 +96,7 @@ describe("TryOnPhoto", () => {
     expect(screen.queryByText("Add Your Measurements")).toBeNull();
     expect(
       screen.getByRole("link", { name: "Choose Body Look" }),
-    ).toHaveAttribute("href", "/dashboard/vault");
+    ).toHaveAttribute("href", "/dashboard/measure#body-look");
   });
 
   it("Delete This Picture asks to confirm before it deletes", async () => {
