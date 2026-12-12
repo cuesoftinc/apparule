@@ -12,6 +12,7 @@ import 'package:apparule/src/features/profile/data/roles_repository.dart'
     show myRolesProvider, organiserRole;
 import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:flutter/widgets.dart' show Navigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
