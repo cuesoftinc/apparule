@@ -181,10 +181,13 @@ const MEDIA_CAP = {
 function MediaPane({
   post,
   variant,
+  capped,
   className,
 }: {
   post: Post;
   variant: PostDetailVariant;
+  /** The docked comment bars are drawn: the picture leaves room above them. */
+  capped: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -197,7 +200,7 @@ function MediaPane({
         data-testid="post-detail-media"
         className={clsx(
           "relative aspect-[4/5] w-full overflow-hidden rounded-card bg-border/30",
-          MEDIA_CAP[variant],
+          capped ? MEDIA_CAP[variant] : "md:max-h-full",
         )}
       >
         <Image
@@ -605,6 +608,7 @@ export function PostDetailView({
       <MediaPane
         post={post}
         variant={variant}
+        capped={!signedOut}
         className={clsx(
           PLACE[variant].media,
           variant === "page" && !signedOut && "lg:flex lg:items-center",
