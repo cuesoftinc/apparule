@@ -111,7 +111,9 @@ class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
         ),
         AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
           EmptyStateBody(
-            kind: EmptyStateKind.orderUnavailable,
+            kind: isNotFound(error)
+                ? EmptyStateKind.orderNotFound
+                : EmptyStateKind.orderUnavailable,
             onCta: () => const OrdersRoute().go(context),
             padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
           ),

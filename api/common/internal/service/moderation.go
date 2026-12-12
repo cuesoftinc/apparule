@@ -28,8 +28,8 @@ var reportKinds = map[string]bool{"post": true, "comment": true, "account": true
 var reportReasons = map[string]bool{"spam": true, "inappropriate": true, "counterfeit": true, "harassment": true, "other": true,
 	"minor_safety": true, "scam": true, "impersonation": true, "misleading_ad": true, "intellectual_property": true}
 
-// reportsPerHour bounds one account's reports (a dated default, 5 Dec 2026).
-const reportsPerHour = 20
+// reportsPerHour bounds one account's reports (owner direction, 12 Dec 2026).
+const reportsPerHour = 10
 
 // autoHideReporters distinct reporters hide a story, a live chat message or an
 // ad pending review (D81).

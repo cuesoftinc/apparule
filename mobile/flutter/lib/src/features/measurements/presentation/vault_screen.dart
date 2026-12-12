@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
@@ -833,23 +834,31 @@ Future<void> _export(
     final dateStr = session.createdAt.toIso8601String().split('T').first;
     final XFile file;
     final String fileName;
-    switch (format) {
-      case _ExportFormat.pdf:
-        final bytes = await repository.exportSessionPdf(session.id);
-        fileName = 'apparule-session-$dateStr.pdf';
-        file = XFile.fromData(
-          bytes,
-          mimeType: 'application/pdf',
-          name: fileName,
-        );
-      case _ExportFormat.csv:
-        final csv = await repository.exportSessionCsv(session.id);
-        fileName = 'apparule-session-$dateStr.csv';
-        file = XFile.fromData(
-          utf8.encode(csv),
-          mimeType: 'text/csv',
-          name: fileName,
-        );
+    try {
+      switch (format) {
+        case _ExportFormat.pdf:
+          final bytes = await repository.exportSessionPdf(session.id);
+          fileName = 'apparule-session-$dateStr.pdf';
+          file = XFile.fromData(
+            bytes,
+            mimeType: 'application/pdf',
+            name: fileName,
+          );
+        case _ExportFormat.csv:
+          final csv = await repository.exportSessionCsv(session.id);
+          fileName = 'apparule-session-$dateStr.csv';
+          file = XFile.fromData(
+            utf8.encode(csv),
+            mimeType: 'text/csv',
+            name: fileName,
+          );
+      }
+    } on Object catch (error) {
+      if (!isRateLimited(error)) rethrow;
+      if (context.mounted) {
+        showAppToast(context, l10n.slowDownExports, kind: ToastKind.error);
+      }
+      return;
     }
     try {
       await SharePlus.instance.share(

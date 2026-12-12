@@ -53,6 +53,7 @@ import {
   measuredPhrase,
   weightMissing,
 } from "./vault-data";
+import { slowDownMessage } from "@/lib/slow-down";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 
@@ -178,12 +179,18 @@ export function VaultView({
           }),
         });
       },
-      () =>
-        showToast({
-          kind: "error",
-          message: N_("Couldn’t export the session"),
-          onRetry: () => void exportSession(session, format),
-        }),
+      (error: unknown) => {
+        const slowDown = slowDownMessage(error, "exports");
+        showToast(
+          slowDown
+            ? { kind: "error", message: slowDown }
+            : {
+                kind: "error",
+                message: N_("Couldn’t export the session"),
+                onRetry: () => void exportSession(session, format),
+              },
+        );
+      },
     );
 
   const retake = async () => {

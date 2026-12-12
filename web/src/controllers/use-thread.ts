@@ -23,7 +23,11 @@ interface Draft {
   replyToId?: string;
 }
 
-export function useThread(orderId: string, viewerPartyId: string | null) {
+export function useThread(
+  orderId: string,
+  viewerPartyId: string | null,
+  onSendRefused?: (error: unknown) => void,
+) {
   const [messages, setMessages] = useState<OutgoingMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -34,6 +38,10 @@ export function useThread(orderId: string, viewerPartyId: string | null) {
   // `send` diffs against it to spot the scripted counterparty reply.
   const knownIds = useRef<Set<string>>(new Set());
   const messagesRef = useRef<OutgoingMessage[]>([]);
+  const refused = useRef(onSendRefused);
+  useEffect(() => {
+    refused.current = onSendRefused;
+  });
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
@@ -149,7 +157,8 @@ export function useThread(orderId: string, viewerPartyId: string | null) {
             ]);
           }, TYPING_MS);
         }
-      } catch {
+      } catch (e) {
+        refused.current?.(e);
         setMessages((prev) =>
           prev.map((m) =>
             m.id === optimistic.id ? { ...m, state: "failed" } : m,

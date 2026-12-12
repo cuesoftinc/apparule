@@ -148,7 +148,7 @@ export function PoseDropzone({
         <>
           {failed && tooDark ? (
             <span role="alert" className="text-caption text-error">
-              {t("Too dark — add more light")}
+              {t("Too dark — move to brighter light")}
             </span>
           ) : failed && fileRejected ? (
             <span role="alert" className="text-caption text-error">

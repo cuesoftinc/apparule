@@ -11,7 +11,8 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Pencil, Trash2 } from "@/components/icons";
+import { ChevronRight, Lock, Pencil, Trash2 } from "@/components/icons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useCapture } from "@/controllers/use-capture";
 import { useClient } from "@/controllers/use-client-book";
 import { copyText } from "@/lib/copy-text";
@@ -292,6 +293,23 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         <PageBody>
           <ClientDetailSkeleton />
         </PageBody>
+      </AppPage>
+    );
+  }
+  if (client.notFound) {
+    return (
+      <AppPage className="px-page">
+        <PageHeader title={t("Client")} back={back} />
+        <PageState>
+          <EmptyState
+            context="profile"
+            icon={Lock}
+            title={t("This client isn’t available")}
+            line={t("It may have been removed.")}
+            ctaLabel={t("Back to Clients")}
+            onCta={() => router.push("/dashboard/studio/clients")}
+          />
+        </PageState>
       </AppPage>
     );
   }

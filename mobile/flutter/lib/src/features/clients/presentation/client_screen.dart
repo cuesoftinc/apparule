@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -67,11 +69,16 @@ class ClientScreen extends ConsumerWidget {
       error: (error, _) => Scaffold(
         backgroundColor: context.pageGround,
         body: SafeArea(
-          child: ErrorState(
-            message: l10n.clientDetailError,
-            retryLabel: l10n.screenRetry,
-            onRetry: () => ref.invalidate(clientDetailProvider(clientId)),
-          ),
+          child: isNotFound(error)
+              ? NotFoundState(
+                  kind: EmptyStateKind.clientNotFound,
+                  onBack: back,
+                )
+              : ErrorState(
+                  message: l10n.clientDetailError,
+                  retryLabel: l10n.screenRetry,
+                  onRetry: () => ref.invalidate(clientDetailProvider(clientId)),
+                ),
         ),
       ),
       loading: () => Scaffold(

@@ -103,7 +103,7 @@ export interface EmptyStateProps {
   className?: string;
 }
 
-// Figma "Empty State": 60px accent-tint circle with a violet glyph, a title,
+// Figma "Empty State": 64px accent-tint circle with a violet glyph, a title,
 // one muted line, one button.
 export function EmptyState({
   context,
@@ -134,10 +134,10 @@ export function EmptyState({
       <span
         className={clsx(
           "grid place-items-center rounded-pill bg-accent-tint text-accent",
-          master ? "size-16" : "mb-1 size-[60px]",
+          master ? "size-16" : "mb-1 size-16",
         )}
       >
-        <Icon size={master ? 28 : 24} aria-hidden />
+        <Icon size={28} aria-hidden />
       </span>
       {title ? (
         <h2
