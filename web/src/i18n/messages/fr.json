@@ -5446,5 +5446,14 @@
   "webText1717": "Votre portrait est supprimé de nos serveurs. Vous pouvez en créer un nouveau à tout moment.",
   "webParentNameRule": "Saisissez le nom de votre parent ou tuteur (2 à 80 caractères).",
   "webParentNameChars": "Utilisez des lettres, des espaces, des apostrophes et des traits d’union dans le nom de votre parent ou tuteur.",
-  "webParentOrGuardian": "Parent ou tuteur"
+  "webParentOrGuardian": "Parent ou tuteur",
+  "webEditPostTitle": "Modifier la publication",
+  "webPostUpdated": "Publication mise à jour",
+  "webPostUpdateFailed": "Impossible de mettre à jour la publication",
+  "webUnfollowAction": "Ne plus suivre",
+  "webUnfollowFailed": "Impossible de ne plus suivre",
+  "webLinkCopiedNoMeasurements": "Lien copié. Vous n’avez pas encore de mensurations",
+  "webDeleteCommentLabel": "Supprimer le commentaire de {username}",
+  "webUnblockToSeeProfile": "Débloquez ce compte pour revoir son profil et ses créations.",
+  "webSearchModelToTag": "Recherchez un mannequin à identifier."
 }

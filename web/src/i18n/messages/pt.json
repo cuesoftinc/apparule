@@ -5446,5 +5446,14 @@
   "webText1717": "O teu retrato foi removido dos nossos servidores. Podes criar um novo quando quiseres.",
   "webParentNameRule": "Introduz o nome do teu pai ou encarregado de educação (2 a 80 carateres).",
   "webParentNameChars": "Usa letras, espaços, apóstrofos e hífenes no nome do teu pai ou encarregado de educação.",
-  "webParentOrGuardian": "Pai ou encarregado de educação"
+  "webParentOrGuardian": "Pai ou encarregado de educação",
+  "webEditPostTitle": "Editar publicação",
+  "webPostUpdated": "Publicação atualizada",
+  "webPostUpdateFailed": "Não foi possível atualizar a publicação",
+  "webUnfollowAction": "Deixar de seguir",
+  "webUnfollowFailed": "Não foi possível deixar de seguir",
+  "webLinkCopiedNoMeasurements": "Link copiado. Você ainda não tem medidas",
+  "webDeleteCommentLabel": "Excluir o comentário de {username}",
+  "webUnblockToSeeProfile": "Desbloqueie para ver o perfil e os looks novamente.",
+  "webSearchModelToTag": "Procure um modelo para marcar."
 }
