@@ -206,7 +206,7 @@ void main() {
       expect(find.byType(PostDetailScreen), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('More options').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Request This Outfit').first);
+      await tester.tap(find.text('Request This Outfit').last);
       await tester.pumpAndSettle();
       expect(find.byType(CaptureGuideScreen), findsOneWidget);
       final container = ProviderScope.containerOf(
@@ -227,7 +227,7 @@ void main() {
       );
       await tester.tap(find.bySemanticsLabel('More options').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Request This Outfit').first);
+      await tester.tap(find.text('Request This Outfit').last);
       await tester.pumpAndSettle();
       expect(find.byType(CaptureGuideScreen), findsNothing);
     });

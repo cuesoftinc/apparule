@@ -10,6 +10,7 @@
 //               first and last frames (<id>-<theme>-first.avif, -last.avif).
 // "pending" is a clip with nothing to show yet; a device never renders one
 // (the fallback guard fails on a screen with no picture).
+import { N_ } from "@/i18n/marker";
 import type { PhoneScreen } from "./landing-pictures";
 
 export type DeviceKind = "iphone" | "android";
@@ -51,7 +52,9 @@ export const CLIPS: Record<ClipId, Clip> = {
   capture: {
     id: "capture",
     device: "iphone",
-    alt: "The Body Capture screen: a front photo with the outline guide and Ready to Capture",
+    alt: N_(
+      "The Body Capture screen: a front photo with the outline guide and Ready to Capture",
+    ),
     stage: "recording",
     picture: null,
     seconds: 8,
@@ -59,7 +62,9 @@ export const CLIPS: Record<ClipId, Clip> = {
   measurements: {
     id: "measurements",
     device: "iphone",
-    alt: "The Your Measurements screen: a list of measurements and Save to Vault",
+    alt: N_(
+      "The Your Measurements screen: a list of measurements and Save to Vault",
+    ),
     stage: "recording",
     picture: null,
     seconds: 8,
@@ -67,7 +72,9 @@ export const CLIPS: Record<ClipId, Clip> = {
   body: {
     id: "body",
     device: "iphone",
-    alt: "Your Body: the 3D body turning from the front to the side and back",
+    alt: N_(
+      "Your Body: the 3D body turning from the front to the side and back",
+    ),
     stage: "picture",
     picture: "body",
     seconds: 6,
@@ -75,7 +82,7 @@ export const CLIPS: Record<ClipId, Clip> = {
   "try-on": {
     id: "try-on",
     device: "iphone",
-    alt: "Try On: a look placed on the 3D body with the fit of each area",
+    alt: N_("Try On: a look placed on the 3D body with the fit of each area"),
     stage: "picture",
     picture: "try-on",
     seconds: 8,
@@ -83,7 +90,9 @@ export const CLIPS: Record<ClipId, Clip> = {
   request: {
     id: "request",
     device: "iphone",
-    alt: "The Request an Outfit screen: the request to review and a Submit Request button",
+    alt: N_(
+      "The Request an Outfit screen: the request to review and a Submit Request button",
+    ),
     stage: "recording",
     picture: null,
     seconds: 6,
@@ -91,7 +100,9 @@ export const CLIPS: Record<ClipId, Clip> = {
   "designer-profile": {
     id: "designer-profile",
     device: "iphone",
-    alt: "A designer profile: counts, Follow and Message buttons and a grid of looks",
+    alt: N_(
+      "A designer profile: counts, Follow and Message buttons and a grid of looks",
+    ),
     stage: "recording",
     picture: null,
     seconds: 8,
@@ -99,7 +110,9 @@ export const CLIPS: Record<ClipId, Clip> = {
   orders: {
     id: "orders",
     device: "iphone",
-    alt: "The Orders screen: a list of made-to-measure orders with their status",
+    alt: N_(
+      "The Orders screen: a list of made-to-measure orders with their status",
+    ),
     stage: "recording",
     picture: null,
     seconds: 8,
@@ -107,7 +120,9 @@ export const CLIPS: Record<ClipId, Clip> = {
   vault: {
     id: "vault",
     device: "iphone",
-    alt: "The Account and Data screen, then the private Measurement Vault with its values",
+    alt: N_(
+      "The Account and Data screen, then the private Measurement Vault with its values",
+    ),
     stage: "recording",
     picture: null,
     seconds: 8,
@@ -115,7 +130,9 @@ export const CLIPS: Record<ClipId, Clip> = {
   "reels-ios": {
     id: "reels-ios",
     device: "iphone",
-    alt: "A Reel of a lace gown from Atelier Ifeoma with the Follow button and look tag, then a swipe to the next Reel",
+    alt: N_(
+      "A Reel of a lace gown from Atelier Ifeoma with the Follow button and look tag, then a swipe to the next Reel",
+    ),
     stage: "recording",
     picture: null,
     seconds: 6,
@@ -123,7 +140,7 @@ export const CLIPS: Record<ClipId, Clip> = {
   "feed-android": {
     id: "feed-android",
     device: "android",
-    alt: "The Apparule feed: stories and a designer's post",
+    alt: N_("The Apparule feed: stories and a designer's post"),
     stage: "picture",
     picture: "feed",
     seconds: 8,

@@ -157,11 +157,11 @@ class MediaAction extends StatelessWidget {
             ),
           );
         }
-        // Inline glyphs sit 16 apart (Instagram's action row): 8 each side
-        // of a 24 glyph, a 40 wide and 48 high target.
+        // Inline glyphs: 8 each side of a 24 glyph, at least a 44 wide and
+        // 48 high target.
         return ConstrainedBox(
           constraints: const BoxConstraints(
-            minWidth: AppSpaceTokens.s40,
+            minWidth: 44,
             minHeight: AppLayoutTokens.touchTarget,
           ),
           child: Padding(

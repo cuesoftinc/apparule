@@ -1,5 +1,6 @@
 "use client";
 
+import { N_, tNow } from "@/i18n/marker";
 import { Pressable } from "@/components/ui/Pressable";
 import {
   useEffect,
@@ -22,7 +23,7 @@ export interface CodeSnippetTab {
 export const CARD_INSET = "p-4 min-[360px]:p-6";
 
 const CHIP = clsx(
-  "inline-flex h-8 items-center rounded-full px-3 [-webkit-tap-highlight-color:transparent]",
+  "inline-flex h-8 pointer-coarse:h-11 items-center rounded-full px-3 [-webkit-tap-highlight-color:transparent]",
   TYPE.label,
   MOTION,
   FOCUS,
@@ -45,7 +46,7 @@ const CHIP_ON = clsx(
  */
 export function CodeSnippet({
   tabs,
-  label = "Install method",
+  label = N_("Install method"),
   children,
   className,
 }: {
@@ -136,20 +137,27 @@ export function CodeSnippet({
         </div>
         <Pressable
           type="button"
-          aria-label={copied ? "Copied" : "Copy commands"}
+          aria-label={copied ? N_("Copied") : N_("Copy commands")}
           onClick={copy}
           className={clsx(CHIP, "shrink-0", copied ? CHIP_ON : CHIP_OFF)}
         >
-          {copied ? "Copied" : "Copy"}
+          {copied ? N_("Copied") : N_("Copy")}
         </Pressable>
       </div>
       <div
         ref={linesRef}
         data-code-lines=""
         role="region"
-        aria-label={`${tabs[active].label} commands`}
+        aria-label={tNow("{name} commands", { name: tabs[active].label })}
         tabIndex={scrolls ? 0 : undefined}
-        className={clsx("mt-4 overflow-x-auto rounded-md", FOCUS)}
+        dir="ltr"
+        className={clsx(
+          "mt-4 overflow-x-auto rounded-md",
+          // a line wider than the card fades out at its edge, so the cut reads as more to scroll to
+          scrolls &&
+            "[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]",
+          FOCUS,
+        )}
       >
         <div className="flex w-max min-w-full flex-col gap-1">
           {tabs[active].code.split("\n").map((line) => (

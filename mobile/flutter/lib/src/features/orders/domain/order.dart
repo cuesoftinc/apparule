@@ -78,8 +78,12 @@ enum DeclineReason {
 
   final String wireName;
 
-  static DeclineReason fromWireName(String name) =>
-      values.firstWhere((reason) => reason.wireName == name);
+  /// A reason the app does not know (older rows hold the designer's own
+  /// words) reads as [other], so one such order never fails the whole list.
+  static DeclineReason fromWireName(String name) => values.firstWhere(
+    (reason) => reason.wireName == name,
+    orElse: () => other,
+  );
 }
 
 /// Dispute reason enum (order-lifecycle.md §1; web `DisputeReason` parity).

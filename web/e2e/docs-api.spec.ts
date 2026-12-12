@@ -30,10 +30,16 @@ test.describe("API reference — /docs/api", () => {
     const response = await page.goto("/docs/api");
     expect(response?.status()).toBe(200);
 
-    // Marketing nav chrome is present on the public docs surface.
+    // The landing's own bar is the header of the public docs surface, and the page has its h1.
     await expect(
-      page.getByRole("link", { name: "Star cuesoftinc/apparule on GitHub" }),
+      page.getByRole("link", { name: "Apparule, back to the top" }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Get the App" }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "API reference", level: 1 }),
+    ).toHaveCount(1);
 
     // Arm the payload gate (2026-07-21): Scalar mounts on the first user
     // gesture — a pointer move is the lightest real-visitor signal.
@@ -53,22 +59,15 @@ test.describe("API reference — /docs/api", () => {
     await expect(page.getByText("Developer Tools")).toHaveCount(0);
   });
 
-  test("payload gate: a bounce never mounts Scalar; the first gesture does", async ({
+  test("the reference mounts on its own once the page has settled, with no gesture", async ({
     page,
   }) => {
     await page.goto("/docs/api");
-    // Pre-gesture: the SSR'd placeholder reserves the embed's viewport
-    // slice and offers the explicit Load affordance — the ~1MB Scalar
-    // chunk group is not on the bounce path.
+    // Before it has settled the placeholder reserves the embed's viewport slice and offers the explicit Load affordance.
     await expect(
       page.getByRole("button", { name: "Load the interactive API reference" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Apparule API" }),
-    ).toHaveCount(0);
-
-    // First gesture arms the gate; the reference streams in.
-    await armReference(page);
+    // A visitor who touches nothing still gets the reference.
     await expect(
       page.getByRole("heading", { name: "Apparule API" }),
     ).toBeVisible({ timeout: 20_000 });

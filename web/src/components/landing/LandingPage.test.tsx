@@ -266,11 +266,13 @@ describe("landing clips", () => {
 });
 
 describe("StoreBadge", () => {
-  it("is a picture, not a control, until the store listing URL is set", () => {
+  it("says it is coming, and is not a link, until the store listing URL is set", () => {
     expect(STORE_URLS.appStore).toBeNull();
     render(<StoreBadge store="appStore" />);
     expect(
-      screen.getByRole("img", { name: "Download on the App Store" }),
+      screen.getByRole("img", {
+        name: "Download on the App Store, coming soon",
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
   });

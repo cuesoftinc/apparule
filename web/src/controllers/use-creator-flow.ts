@@ -81,6 +81,7 @@ export function useCreatorFlow({
 
   const camera = useCamera({
     enabled: cameraOn,
+    session: position !== null,
     maxRecordMs: LIMITS[kind].maxMs,
     onRecorded: (recorded) => accept(recorded),
   });

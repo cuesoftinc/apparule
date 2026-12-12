@@ -69,9 +69,19 @@ class StoryRepositoryApi implements StoryRepository {
   @override
   Future<StoryGroup> group(String username) => mapApiErrors(() async {
     final me = await _viewer.me();
-    final response = await _dio.get<Map<String, dynamic>>(
-      '/api/v1/profiles/$username/stories',
-    );
+    final Response<Map<String, dynamic>> response;
+    try {
+      response = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/profiles/$username/stories',
+      );
+    } on DioException catch (error) {
+      // The API answers 404 for an account with no story up; for the
+      // viewer's own that is an empty group, not a failure.
+      if (error.response?.statusCode == 404 && username == me.username) {
+        return StoryGroup(username: username, items: const <StoryItem>[]);
+      }
+      rethrow;
+    }
     return StoryGroup(
       username: username,
       items: <StoryItem>[

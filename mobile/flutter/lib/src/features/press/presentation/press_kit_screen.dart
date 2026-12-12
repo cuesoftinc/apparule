@@ -4,12 +4,12 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -118,7 +118,7 @@ class _KitReader extends ConsumerWidget {
     List<PressKitImage> images,
   ) => SizedBox(
     height: kit.downloadable
-        ? 104 + AppSpaceTokens.s8 + AppLayoutTokens.controlHeightSm
+        ? 104 + AppSpaceTokens.s8 + AppIconButton.touchTarget
         : 104,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,

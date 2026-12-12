@@ -295,7 +295,12 @@ class _HomeList extends ConsumerWidget {
           unawaited(LiveViewerRoute(id: stream).push<void>(context));
         }
       case StoryTrayKind.own:
-        unawaited(const OwnStoryRoute().push<void>(context));
+        // Nothing of theirs is up: the create flow, never an empty viewer.
+        unawaited(
+          entry.hasStory
+              ? const OwnStoryRoute().push<void>(context)
+              : const StoryCreatorRoute().push<void>(context),
+        );
       case StoryTrayKind.unseen:
       case StoryTrayKind.seen:
         unawaited(

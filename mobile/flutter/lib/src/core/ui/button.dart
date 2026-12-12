@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:material_ui/material_ui.dart';
@@ -113,7 +114,7 @@ class Button extends StatelessWidget {
     final height = matchField
         ? kFieldMinHeight
         : compact
-        ? AppLayoutTokens.controlHeightSm
+        ? AppIconButton.touchTarget
         : AppLayoutTokens.controlHeight;
     final ghost = kind == ButtonKind.ghost;
     final horizontal = compact

@@ -1,4 +1,5 @@
 import { preload } from "react-dom";
+import { N_ } from "@/i18n/marker";
 import { RunwayVideo } from "./RunwayVideo";
 import { StoreBadges } from "./StoreBadge";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
@@ -11,8 +12,9 @@ import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
 /** The runway clip's own first frame (`make runway-poster`): the film's poster, fetched first. */
 const RUNWAY_POSTER = "/landing/runway/hero-walk-first.avif";
 /** The film's description: its accessible name. */
-const FILM_ALT =
-  "A model in a blue wax-print mermaid gown walking down a runway";
+const FILM_ALT = N_(
+  "A model in a blue wax-print mermaid gown walking down a runway",
+);
 
 // Runway Tile: the Runway Walk clip with its Motion Cue (RunwayVideo); its
 // poster is the clip's own first frame.

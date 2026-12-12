@@ -88,14 +88,14 @@
 }
 [data-theme="dark"] .landing {
   --ln-g-purple: #4538b4;
-  --ln-g-sand: #2a251e;
+  --ln-g-sand: #171d2c;
   --ln-g-ink: #141824;
   --ln-g-soft: #1b2130;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
     --ln-g-purple: #4538b4;
-    --ln-g-sand: #2a251e;
+    --ln-g-sand: #171d2c;
     --ln-g-ink: #141824;
     --ln-g-soft: #1b2130;
   }
@@ -119,9 +119,9 @@
   --ln-line: rgb(255 255 255 / 0.2);
   --ln-line-strong: rgb(255 255 255 / 0.4);
   --ln-text: #ffffff;
-  --ln-text-2: rgb(255 255 255 / 0.82);
+  --ln-text-2: rgb(255 255 255 / 0.96);
   --ln-accent: #ffffff;
-  --ln-accent-pressed: #e9e6fd;
+  --ln-accent-pressed: #f6f4ff;
   --ln-accent-tint: rgb(255 255 255 / 0.14);
   --ln-on-accent: #3d2fb0;
   --ln-hover: rgb(255 255 255 / 0.1);
@@ -358,4 +358,21 @@
 /* the ground blend replaces the corner glow, whose box ends in a hard edge at the top of a section */
 .landing [data-ground] .ln-glow {
   display: none;
+}
+
+/* a page in another language waits for its words (the init script marks it) instead of showing English in a translated frame; four seconds at most */
+html[data-i18n="loading"] .landing {
+  visibility: hidden;
+  animation: ln-i18n-show 0s linear 4s forwards;
+}
+@keyframes ln-i18n-show {
+  to {
+    visibility: visible;
+  }
+}
+
+/* the landing's own faces carry size-adjusted fallbacks that would draw Arabic: Arabic takes the Arabic face first */
+:root:lang(ar) .landing .font-ln-body,
+:root:lang(ar) .landing .font-ln-display {
+  font-family: var(--ap-font-sans);
 }

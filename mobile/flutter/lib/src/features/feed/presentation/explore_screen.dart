@@ -567,6 +567,14 @@ class _Results extends ConsumerWidget {
 
     if (!searching) {
       if (posts.isEmpty) return empty();
+      // A narrowed grid is the page: the filtered looks sit right under the
+      // chips, not under the browse sections they do not filter.
+      if (filters.narrowed) {
+        return scroll(<Widget>[
+          head(l10n.discoverLooksTitle),
+          _grid(context, posts),
+        ]);
+      }
       final near = ref.watch(suggestedDesignersProvider).value;
       final nearYou = near == null || near.isEmpty
           ? const <Widget>[]

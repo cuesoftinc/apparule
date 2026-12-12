@@ -5,14 +5,14 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
@@ -389,32 +389,35 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       int? minLines = 2,
       int? maxLines = 5,
       bool expands = false,
-    }) => TextField(
-      controller: _caption,
-      readOnly: _posting,
-      minLines: expands ? null : minLines,
-      maxLines: expands ? null : maxLines,
-      expands: expands,
-      textAlignVertical: TextAlignVertical.top,
-      maxLength: 500,
-      style: typography.body.copyWith(color: colors.textPrimary),
-      cursorColor: colors.accentDefault,
-      decoration: InputDecoration(
-        hintText: l10n.composerCaptionHint,
-        hintStyle: typography.body.copyWith(color: colors.textSecondary),
-        isDense: true,
-        filled: true,
-        fillColor: colors.bgSurface,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s12,
-          vertical: AppSpaceTokens.s12,
+    }) => Builder(
+      builder: (context) => TextField(
+        scrollPadding: FloatingBarClearance.scrollPaddingOf(context),
+        controller: _caption,
+        readOnly: _posting,
+        minLines: expands ? null : minLines,
+        maxLines: expands ? null : maxLines,
+        expands: expands,
+        textAlignVertical: TextAlignVertical.top,
+        maxLength: 500,
+        style: typography.body.copyWith(color: colors.textPrimary),
+        cursorColor: colors.accentDefault,
+        decoration: InputDecoration(
+          hintText: l10n.composerCaptionHint,
+          hintStyle: typography.body.copyWith(color: colors.textSecondary),
+          isDense: true,
+          filled: true,
+          fillColor: colors.bgSurface,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s12,
+            vertical: AppSpaceTokens.s12,
+          ),
+          border: inputBorder(colors.lineStrong),
+          enabledBorder: inputBorder(colors.lineStrong),
+          focusedBorder: inputBorder(colors.accentDefault, width: 2),
+          // The DS textarea's 0/500 counter is cropped out of the C15
+          // frames — the limit holds, the counter stays hidden.
+          counterText: '',
         ),
-        border: inputBorder(colors.lineStrong),
-        enabledBorder: inputBorder(colors.lineStrong),
-        focusedBorder: inputBorder(colors.accentDefault, width: 2),
-        // The DS textarea's 0/500 counter is cropped out of the C15
-        // frames — the limit holds, the counter stays hidden.
-        counterText: '',
       ),
     );
     final tagsStep = _media.isEmpty
@@ -516,59 +519,51 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: context.pageGround,
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.composerTitle,
-        onBack: back,
-      ),
-      resizeToAvoidBottomInset: false,
-      body: FloatingBarHost(
-        body: KeyboardFit(
-          child: Builder(
-            builder: (context) => ListView(
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s24,
-                ),
-              ),
-              children: <Widget>[
-                photosLabel,
-                const SizedBox(height: AppSpaceTokens.s8),
-                if (_media.isEmpty) ...<Widget>[
-                  _AddZone(
-                    label: l10n.composerAddPhotos,
-                    onTap: _posting ? null : _addPhotos,
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s12),
-                  limits,
-                ] else
-                  grid(),
-                ...refusalCards,
-                const SizedBox(height: AppSpaceTokens.s24),
-                captionLabel,
-                const SizedBox(height: AppSpaceTokens.s8),
-                captionField(),
-                if (snapshotOffered) ...<Widget>[
-                  const SizedBox(height: AppSpaceTokens.s24),
-                  snapshot,
-                ],
-                if (tagsStep != null) ...<Widget>[
-                  const SizedBox(height: AppSpaceTokens.s24),
-                  tagsStep,
-                ],
-                const SizedBox(height: AppSpaceTokens.s24),
-                modelTags,
-              ],
+    return AppScreen(
+      title: l10n.composerTitle,
+      backLabel: l10n.storyBackLabel,
+      onBack: back,
+      actions: <Widget>[postButton],
+      body: Builder(
+        builder: (context) => ListView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppLayoutTokens.pageMargin,
+              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
+              AppSpaceTokens.s24,
             ),
           ),
+          children: <Widget>[
+            photosLabel,
+            const SizedBox(height: AppSpaceTokens.s8),
+            if (_media.isEmpty) ...<Widget>[
+              _AddZone(
+                label: l10n.composerAddPhotos,
+                onTap: _posting ? null : _addPhotos,
+              ),
+              const SizedBox(height: AppSpaceTokens.s12),
+              limits,
+            ] else
+              grid(),
+            ...refusalCards,
+            const SizedBox(height: AppSpaceTokens.s24),
+            captionLabel,
+            const SizedBox(height: AppSpaceTokens.s8),
+            captionField(),
+            if (snapshotOffered) ...<Widget>[
+              const SizedBox(height: AppSpaceTokens.s24),
+              snapshot,
+            ],
+            if (tagsStep != null) ...<Widget>[
+              const SizedBox(height: AppSpaceTokens.s24),
+              tagsStep,
+            ],
+            const SizedBox(height: AppSpaceTokens.s24),
+            modelTags,
+          ],
         ),
-        bar: FloatingActionBar(actions: <Widget>[postButton]),
       ),
     );
   }
@@ -754,36 +749,42 @@ class _MediaTile extends StatelessWidget {
               onPressed: onRemove,
               semanticLabel: removeLabel,
               excludeSemantics: true,
-              builder: (context, state) => Padding(
-                padding: const EdgeInsets.all(AppSpaceTokens.s4),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: <Widget>[
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: state.pressed
-                              ? colors.textPrimary
-                              : _onMediaScrim,
-                          shape: BoxShape.circle,
-                        ),
-                        child: SizedBox.expand(
-                          child: Icon(
-                            AppIcons.close,
-                            size: 12,
-                            color: colors.textOnMedia,
+              builder: (context, state) => SizedBox.square(
+                dimension: 44,
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpaceTokens.s4),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: <Widget>[
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: state.pressed
+                                  ? colors.textPrimary
+                                  : _onMediaScrim,
+                              shape: BoxShape.circle,
+                            ),
+                            child: SizedBox.expand(
+                              child: Icon(
+                                AppIcons.close,
+                                size: 12,
+                                color: colors.textOnMedia,
+                              ),
+                            ),
                           ),
-                        ),
+                          ...appControlOverlays(
+                            context,
+                            state,
+                            radius: BorderRadius.circular(radii.full),
+                            ringInset: 2,
+                          ),
+                        ],
                       ),
-                      ...appControlOverlays(
-                        context,
-                        state,
-                        radius: BorderRadius.circular(radii.full),
-                        ringInset: 2,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

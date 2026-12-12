@@ -350,7 +350,10 @@ class AppLoadFailed extends StatelessWidget {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppLayoutTokens.sectionGap),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+          vertical: AppLayoutTokens.sectionGap,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: AppLayoutTokens.itemGap,

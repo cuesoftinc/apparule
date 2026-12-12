@@ -603,7 +603,7 @@
   "captureStepCheck": "Step 2 of 2 · Quality Check",
   "captureTip1": "Stand 2–3 m away",
   "captureTip2": "Arms slightly out",
-  "captureTip2Side": "Arms at your sides",
+  "captureTip2Side": "Arms slightly forward",
   "captureTip3": "Wear fitted clothes",
   "captureTip4": "Use a plain wall",
   "captureHeightLabel": "Your Height",
@@ -877,7 +877,7 @@
   "discoverDesignersTitle": "Designers",
   "discoverNearYouTitle": "Designers Near You",
   "discoverEventsRow": "Events",
-  "discoverEventsMeta": "Shows, launches and pop-ups, or host your own",
+  "discoverEventsMeta": "Shows, launches and pop-ups, or host one",
   "discoverFashionWeeksRow": "Fashion Weeks",
   "discoverFashionWeeksMeta": "Weeks, shows and events by city",
   "discoverReelsTitle": "Reels",
@@ -2278,7 +2278,7 @@
   "@youShortcutSaved": {
     "description": "You tab shortcut row: shows the saved looks."
   },
-  "youShortcutVault": "Try-On Vault",
+  "youShortcutVault": "Measurement Vault",
   "@youShortcutVault": {
     "description": "You tab shortcut row: opens the measurement and try-on vault."
   },
@@ -2435,6 +2435,14 @@
   "reelsEmptyBody": "Reels from the designers you follow show up here.",
   "@reelsEmptyBody": {
     "description": "Reels empty state body."
+  },
+  "reelsForYouEmptyTitle": "No Reels yet",
+  "@reelsForYouEmptyTitle": {
+    "description": "Reels For You empty state title."
+  },
+  "reelsForYouEmptyBody": "New Reels from designers show up here. Check back soon.",
+  "@reelsForYouEmptyBody": {
+    "description": "Reels For You empty state body."
   },
   "reelsErrorTitle": "Couldn’t load Reels",
   "@reelsErrorTitle": {
@@ -3759,7 +3767,7 @@
   "reportSheetTitleReview": "Report Review",
   "reportNounReview": "review",
   "reviewsTitle": "Reviews",
-  "reviewsCount": "{count, plural, =0{No Reviews Yet} =1{1 Review} other{{count} Reviews}}",
+  "reviewsCount": "{count, plural, =0{No reviews yet} =1{1 Review} other{{count} Reviews}}",
   "@reviewsCount": {
     "description": "The reviews row on a profile or a look, and the summary under the average.",
     "placeholders": {
@@ -5078,7 +5086,7 @@
       }
     }
   },
-  "clientCaptureTip2Side": "Arms at their sides",
+  "clientCaptureTip2Side": "Arms slightly forward",
   "clientCaptureHeightLabel": "{name}’s Height",
   "@clientCaptureHeightLabel": {
     "placeholders": {
@@ -5806,7 +5814,7 @@
   "measureOptionCameraBody": "Two photos — we measure automatically",
   "measureOptionManualTitle": "Enter manually",
   "measureOptionManualBody": "Tape-measure your key metrics",
-  "measureOverlayFitBody": "Fit Your Whole Body in the Outline",
+  "measureOverlayFitBody": "Fit your whole body in the outline",
   "measureOverlayReady": "Ready to Capture",
   "measureCountdownLabel": "Capturing in {count}",
   "@measureCountdownLabel": {

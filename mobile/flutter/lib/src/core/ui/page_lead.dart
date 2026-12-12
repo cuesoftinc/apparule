@@ -8,11 +8,18 @@ import 'package:material_ui/material_ui.dart';
 /// header. 20 px sides, 8 px above, 20 px below, with or
 /// without the subtitle.
 class AppPageLead extends StatelessWidget {
-  const AppPageLead({this.eyebrow, this.subtitle, super.key})
-    : assert(eyebrow != null || subtitle != null, 'a lead needs a line');
+  const AppPageLead({
+    this.eyebrow,
+    this.subtitle,
+    this.subtitleMaxLines,
+    super.key,
+  }) : assert(eyebrow != null || subtitle != null, 'a lead needs a line');
 
   final String? eyebrow;
   final String? subtitle;
+
+  /// Lines the subtitle may take before it ends in an ellipsis; all when null.
+  final int? subtitleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +55,8 @@ class AppPageLead extends StatelessWidget {
                 width: double.infinity,
                 child: Text(
                   subtitle!,
+                  maxLines: subtitleMaxLines,
+                  overflow: TextOverflow.ellipsis,
                   style: typography.body.copyWith(color: colors.textSecondary),
                 ),
               ),

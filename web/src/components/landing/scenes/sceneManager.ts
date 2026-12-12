@@ -122,6 +122,7 @@ let engine: Engine | null = null;
 let loading: AbortController | null = null;
 let failed = false;
 let observer: IntersectionObserver | null = null;
+let warm: IntersectionObserver | null = null;
 let resizer: ResizeObserver | null = null;
 let raf = 0;
 let last = 0;
@@ -281,6 +282,13 @@ function start() {
     },
     { rootMargin: "100% 0px 100% 0px" },
   );
+  // the engine and its models start well ahead of the first scene, so the canvas is drawn by the time it is on screen
+  warm = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void startEngine();
+    },
+    { rootMargin: "250% 0px 250% 0px" },
+  );
   resizer = new ResizeObserver(markAllDirty);
   const onScroll = () => schedule();
   const onTheme = () => markAllDirty();
@@ -297,6 +305,7 @@ function start() {
   motion.addEventListener("change", onTheme);
   teardown = () => {
     observer?.disconnect();
+    warm?.disconnect();
     resizer?.disconnect();
     watch.disconnect();
     window.removeEventListener("scroll", onScroll);
@@ -306,6 +315,7 @@ function start() {
     cancelAnimationFrame(raf);
     raf = 0;
     observer = null;
+    warm = null;
     resizer = null;
   };
 }
@@ -331,10 +341,12 @@ export function registerSurface(surface: Surface): () => void {
   live.add(item);
   if (!teardown) start();
   observer?.observe(surface.track);
+  warm?.observe(surface.track);
   resizer?.observe(surface.canvas);
   return () => {
     live.delete(item);
     observer?.unobserve(surface.track);
+    warm?.unobserve(surface.track);
     resizer?.unobserve(surface.canvas);
     if (live.size === 0) {
       teardown?.();

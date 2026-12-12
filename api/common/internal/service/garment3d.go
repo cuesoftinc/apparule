@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"path"
 	"sort"
@@ -342,12 +343,12 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 		if err != nil {
 			return err
 		}
-		for _, m := range session.Measurements {
-			measures[m.Name] = m.ValueCM
-		}
-		if len(measures) == 0 {
+		girths, ok := bodyGirthsOf(session)
+		if !ok || len(girths) != 3 {
 			return noMeasurements()
 		}
+		measures["height"] = math.Round(*session.InputHeightCM*10) / 10
+		measures["bust"], measures["waist"], measures["hips"] = girths["bust"], girths["waist"], girths["hip"]
 		_, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
 		if err != nil {
 			return err

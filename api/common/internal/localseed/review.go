@@ -118,7 +118,7 @@ var reviewDesignerOrders = []SpecOrder{
 		Notes:         "Could it be a little longer, to the ankle?",
 		Events:        []SpecEvent{{Kind: "requested", Actor: "customer", AgeHours: 80}, {Kind: "declined", Actor: "designer", AgeHours: 70}},
 		Delivery:      SpecDelivery{RecipientName: "Sanne de Vries", City: "Amsterdam", State: "North Holland", Country: "NL"},
-		DeclineReason: "Fully booked this month. Please ask again in a few weeks.",
+		DeclineReason: "workload",
 		Messages: []SpecMessage{
 			{From: "customer", Body: "Hi, is there any chance of having it by the end of the month?", AgeHours: 79},
 			{From: "designer", Body: "Sorry, I am fully booked this month, so I have to decline this one.", AgeHours: 70},

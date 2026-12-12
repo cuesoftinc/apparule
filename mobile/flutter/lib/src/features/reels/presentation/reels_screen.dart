@@ -485,6 +485,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       width = math.max<double>(0, fromHeight);
       height = width * 16 / 9;
     }
+    // One player in a portrait window fills the screen, as on a phone, with
+    // the rail floating over it.
+    final bleed = !panel && !AdaptiveMetrics.isLandscape(context.windowSize);
+    if (bleed) {
+      width = size.width;
+      height = size.height;
+    }
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final belowPlayer = (size.height - height) / AppSpaceTokens.s2;
     final player = SizedBox(
@@ -494,7 +501,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         fit: StackFit.expand,
         children: <Widget>[
           ClipRRect(
-            borderRadius: BorderRadius.circular(AppSpaceTokens.s32),
+            borderRadius: BorderRadius.circular(bleed ? 0 : AppSpaceTokens.s32),
             child: ColoredBox(
               color: context.appColors.overlayScrim,
               child: MediaQuery.removePadding(
@@ -566,6 +573,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ),
       );
     }
+    if (bleed) return SizedBox.expand(child: player);
     if (current == null && !loading) {
       return Padding(
         padding: EdgeInsetsDirectional.only(start: start, end: margin),
@@ -635,14 +643,21 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       child: Padding(
         padding: EdgeInsets.only(top: wide ? 0 : (ios ? 256 : 287.5)),
         child: empty
-            ? StateMessage(
-                kind: StateMessageKind.empty,
-                icon: AppIcons.video,
-                title: l10n.reelsEmptyTitle,
-                body: l10n.reelsEmptyBody,
-                actionLabel: l10n.reelsFindDesigners,
-                onAction: () => const ExploreRoute().go(context),
-              )
+            ? (_tab == ReelsTab.following
+                  ? StateMessage(
+                      kind: StateMessageKind.empty,
+                      icon: AppIcons.video,
+                      title: l10n.reelsEmptyTitle,
+                      body: l10n.reelsEmptyBody,
+                      actionLabel: l10n.reelsFindDesigners,
+                      onAction: () => const ExploreRoute().go(context),
+                    )
+                  : StateMessage(
+                      kind: StateMessageKind.empty,
+                      icon: AppIcons.video,
+                      title: l10n.reelsForYouEmptyTitle,
+                      body: l10n.reelsForYouEmptyBody,
+                    ))
             : StateMessage(
                 kind: StateMessageKind.error,
                 icon: AppIcons.alertCircle,

@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -89,11 +88,11 @@ class StoryTray extends StatelessWidget {
   /// always starts at the page margin and scrolls.
   double _startPad(BuildContext context, double width, int count) {
     if (context.windowClass.isCompact || _showHint || count == 0) {
-      return AppLayoutTokens.pageMargin;
+      return AppSpaceTokens.s16;
     }
     final content = count * 72.0 + (count - 1) * AppSpaceTokens.s12;
     final pad = (width - content) / 2;
-    return pad > AppLayoutTokens.pageMargin ? pad : AppLayoutTokens.pageMargin;
+    return pad > AppSpaceTokens.s16 ? pad : AppSpaceTokens.s16;
   }
 
   Widget _row(
@@ -110,7 +109,7 @@ class StoryTray extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
         startPad,
         AppSpaceTokens.s8,
-        AppLayoutTokens.pageMargin,
+        AppSpaceTokens.s16,
         AppSpaceTokens.s12,
       ),
       itemCount: count,

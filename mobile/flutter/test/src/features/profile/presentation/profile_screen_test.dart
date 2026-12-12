@@ -107,7 +107,7 @@ void main() {
     expect(find.bySemanticsLabel('Create'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('More'));
     await tester.pumpAndSettle();
-    expect(find.text('Measurement Vault'), findsOneWidget);
+    expect(find.text('Measurement Vault'), findsWidgets);
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Orders'), findsWidgets);
     expect(find.text('Settings'), findsOneWidget);

@@ -88,6 +88,14 @@ class _FilterSheetState extends State<_FilterSheet> {
       children: children,
     );
 
+    // A long set of chips is one row that scrolls sideways, never a ragged
+    // second row.
+    Widget chipRow(List<Widget> children) => SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(spacing: AppSpaceTokens.s8, children: children),
+    );
+
     final categoryLabels = <ExploreCategory, String>{
       ExploreCategory.women: l10n.discoverChipWomen,
       ExploreCategory.men: l10n.discoverChipMen,
@@ -171,7 +179,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                chips(<Widget>[
+                chipRow(<Widget>[
                   for (final code in _currencies)
                     AppChip(
                       label: currencySymbol(code),
@@ -216,7 +224,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
         section(
           l10n.discoverFilterSort,
-          chips(<Widget>[
+          chipRow(<Widget>[
             for (final entry in sortLabels.entries)
               AppChip(
                 label: entry.value,

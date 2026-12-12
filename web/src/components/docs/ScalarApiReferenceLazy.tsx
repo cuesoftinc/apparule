@@ -61,11 +61,14 @@ export function ScalarApiReferenceLazy() {
   useEffect(() => {
     if (wanted) return;
     const arm = () => setWanted(true);
+    // a page nobody touches still draws its reference, once the shell has settled
+    const settled = window.setTimeout(arm, 1500);
     const options: AddEventListenerOptions = { once: true, passive: true };
     for (const event of INTENT_EVENTS) {
       window.addEventListener(event, arm, options);
     }
     return () => {
+      window.clearTimeout(settled);
       for (const event of INTENT_EVENTS) {
         window.removeEventListener(event, arm);
       }

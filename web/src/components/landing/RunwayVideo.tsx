@@ -1,5 +1,6 @@
 "use client";
 
+import { N_, tNow } from "@/i18n/marker";
 import { FloatingBar } from "@/components/ui/FloatingBar";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
@@ -258,11 +259,13 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           if (!scrubbing) paint(event.currentTarget.currentTime);
         }}
       />
-      <Pill className="absolute bottom-[52px] start-4">Runway Walk</Pill>
+      <Pill className="absolute bottom-[52px] start-4">
+        {N_("Runway Walk")}
+      </Pill>
       <FloatingBar
         role="group"
         shadow={false}
-        aria-label="Runway Walk controls"
+        aria-label={N_("Runway Walk controls")}
         data-tapped={tapped ? "" : undefined}
         className={clsx(
           "absolute bottom-4 start-4 flex items-center gap-2 bg-ln-ground/70 py-1.5 pe-2.5 ps-1.5 transition-opacity duration-200 ease-standard motion-reduce:transition-none [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground",
@@ -273,10 +276,12 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         <Pressable
           type="button"
           data-testid="runway-play"
-          aria-label={playing ? "Pause Runway Walk" : "Play Runway Walk"}
+          aria-label={
+            playing ? N_("Pause Runway Walk") : N_("Play Runway Walk")
+          }
           onClick={toggle}
           className={clsx(
-            "-m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full",
+            "-m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full pointer-coarse:-m-2 pointer-coarse:size-11",
             CONTROL,
             STATE.ghost,
           )}
@@ -291,12 +296,15 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           data-testid="runway-scrub"
           role="slider"
           tabIndex={0}
-          aria-label="Seek Runway Walk"
+          aria-label={N_("Seek Runway Walk")}
           aria-orientation="horizontal"
           aria-valuemin={0}
           aria-valuemax={Math.round(length)}
           aria-valuenow={second}
-          aria-valuetext={`${formatClock(second)} of ${formatClock(length)}`}
+          aria-valuetext={tNow("{time} of {length}", {
+            time: formatClock(second),
+            length: formatClock(length),
+          })}
           onKeyDown={onKey}
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -312,7 +320,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           }}
           onPointerCancel={() => setScrubbing(false)}
           className={clsx(
-            "group relative -my-1.5 -mx-1 flex h-7 w-16 shrink-0 cursor-pointer touch-none items-center rounded-full px-1",
+            "group relative -my-1.5 -mx-1 flex h-7 w-16 pointer-coarse:-my-2 pointer-coarse:h-11 shrink-0 cursor-pointer touch-none items-center rounded-full px-1",
             FOCUS,
           )}
         >

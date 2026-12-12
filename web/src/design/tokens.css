@@ -90,6 +90,16 @@
   color-scheme: light;
 }
 
+/* Arabic pages take IBM Plex Sans Arabic first: the Latin faces' own size-adjusted
+   fallbacks cover every character, so behind them the Arabic face was never asked for
+   and Arabic drew in the system font. */
+:root:lang(ar) {
+  --ap-font-sans:
+    var(--font-plex-arabic), -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+  --ap-font-display: var(--ap-font-sans);
+}
+
 /* Dark mode — manual override (theme provider sets data-theme on <html>) */
 [data-theme="dark"] {
   --ap-bg: #242b3b; /* true black dark mode, IG-style */

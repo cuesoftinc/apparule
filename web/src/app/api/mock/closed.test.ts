@@ -125,6 +125,7 @@ describe("no other mock or dev-only route is reachable in a non-test build", () 
     expect(outside).toEqual([
       ".well-known/apple-app-site-association/route.ts",
       ".well-known/assetlinks.json/route.ts",
+      "api/github-stars/route.ts",
       "api/v1/[...path]/route.ts",
       "docs/api/openapi.yaml/route.ts",
       "llms.txt/route.ts",

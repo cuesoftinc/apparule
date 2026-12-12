@@ -133,7 +133,7 @@ export function ReviewsDialog({
 
 /**
  * The row on a profile or a look that opens the reviews: the average, the
- * stars and the count, or "No Reviews Yet" before the first.
+ * stars and the count, or "No reviews yet" before the first.
  */
 export function ReviewsEntry({
   average,
@@ -162,7 +162,7 @@ export function ReviewsEntry({
           <span className="text-text-2">· {reviewCountLabel(count)}</span>
         </>
       ) : (
-        <span className="text-text-2">{t("No Reviews Yet")}</span>
+        <span className="text-text-2">{t("No reviews yet")}</span>
       )}
     </Pressable>
   );

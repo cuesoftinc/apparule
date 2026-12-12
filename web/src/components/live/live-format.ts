@@ -8,6 +8,7 @@ import type {
 } from "@/models/entities/live";
 import { pickLocale } from "@/i18n/active";
 import { tNow } from "@/i18n/marker";
+import { joinPlace } from "@/lib/format";
 
 const DEFAULT_ZONE = "Africa/Lagos";
 
@@ -85,18 +86,20 @@ export function eventCardLine(event: EventItem): string {
 
 /** "House of Adé · Ibadan · Sun 13 Dec" (an event row's line). */
 export function eventRowLine(event: EventItem): string {
-  const bits = [
-    event.host?.display_name,
-    event.venue?.city,
-    formatDay(event.starts_at, event.timezone),
-  ];
-  return bits.filter(Boolean).join(" · ");
+  return joinPlace(
+    [
+      event.host?.display_name,
+      event.venue?.city,
+      formatDay(event.starts_at, event.timezone),
+    ],
+    " · ",
+  );
 }
 
 /** "Landmark Centre, Lagos" or "Online". */
 export function eventPlace(event: EventItem): string {
   if (event.venue) {
-    return [event.venue.name, event.venue.city].filter(Boolean).join(", ");
+    return joinPlace([event.venue.name, event.venue.city]);
   }
   return tNow("Online");
 }

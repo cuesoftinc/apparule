@@ -79,6 +79,11 @@ abstract final class AppIcons {
     0xe408,
     fontFamily: _regular,
   ); // shareNetwork
+  static const IconData signOut = IconData(
+    0xe42a,
+    fontFamily: _regular,
+    matchTextDirection: true,
+  ); // signOut
   static const IconData arrowBack = IconData(
     0xe058,
     fontFamily: _regular,

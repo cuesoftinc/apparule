@@ -1,5 +1,6 @@
 "use client";
 
+import { N_ } from "@/i18n/marker";
 import { Pressable } from "@/components/ui/Pressable";
 import {
   useEffect,
@@ -22,7 +23,7 @@ export interface NavMenuLink {
 const OUT_MS = 150;
 
 /** The bar's Get the App: under 360 the bar has no room for it beside Menu, and it stays in the sheet. */
-export const BAR_CTA = "max-[360px]:hidden";
+export const BAR_CTA = "whitespace-nowrap max-[360px]:hidden";
 
 /**
  * Menu and Close (§1.6): drawn 40 tall with the button's 12 px corners, so
@@ -32,7 +33,7 @@ export const BAR_CTA = "max-[360px]:hidden";
  * ring.
  */
 export const MENU_CONTROL = clsx(
-  "relative grid size-[40px] shrink-0 place-items-center rounded-(--ln-radius-button)",
+  "relative grid size-[40px] shrink-0 place-items-center rounded-(--ln-radius-button) pointer-coarse:size-11",
   "before:absolute before:-inset-[2px] before:content-['']",
   CONTROL,
   STATE.control,
@@ -49,7 +50,8 @@ export function wideFrom(openSource: boolean) {
 }
 
 /** Hidden from the width where the bar shows every link. */
-export function hiddenWhenWide(openSource: boolean) {
+export function hiddenWhenWide(openSource: boolean, always = false) {
+  if (always) return "";
   return openSource ? "min-[1280px]:hidden" : "min-[834px]:hidden";
 }
 
@@ -127,19 +129,25 @@ export function NavMenu({
   open,
   links,
   homeHref,
+  current,
   onClose,
   menuButton,
   openSource = false,
+  always = false,
 }: {
   open: boolean;
   links: readonly NavMenuLink[];
   homeHref: string;
+  /** The id of the section the page is at: its link is the current one. */
+  current?: string;
   /** Called once the sheet is asked to close; the nav sets `open` to false. */
   onClose: () => void;
   /** The Menu button: focus returns to it on close. */
   menuButton: RefObject<HTMLButtonElement | null>;
   /** The open-source edition: the sheet stays up to 1279. */
   openSource?: boolean;
+  /** The bar has no room for its links in this language: the sheet stays available at every width. */
+  always?: boolean;
 }) {
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
@@ -198,13 +206,13 @@ export function NavMenu({
 
   // the sheet exists only under the width where the bar shows every link: a wider window closes it
   useEffect(() => {
-    if (!open) return;
+    if (!open || always) return;
     const wide = window.matchMedia(`(min-width: ${wideFrom(openSource)}px)`);
     const onChange = () => closeWhenWide(wide.matches);
     onChange();
     wide.addEventListener("change", onChange);
     return () => wide.removeEventListener("change", onChange);
-  }, [open, openSource]);
+  }, [open, openSource, always]);
 
   // keys are heard on the document, so Escape and Tab work wherever focus is,
   // also after a click on an empty part of the sheet drops it to the body
@@ -251,12 +259,12 @@ export function NavMenu({
       id="landing-menu"
       role="dialog"
       aria-modal="true"
-      aria-label="Menu"
+      aria-label={N_("Menu")}
       data-menu=""
       data-state={closing ? "closing" : "open"}
       className={clsx(
         "fixed inset-0 z-50 flex flex-col overscroll-contain bg-ln-ground",
-        hiddenWhenWide(openSource),
+        hiddenWhenWide(openSource, always),
         "opacity-100 transition-opacity duration-200 ease-standard starting:opacity-0",
         "data-[state=closing]:pointer-events-none data-[state=closing]:opacity-0 data-[state=closing]:duration-150",
         "motion-reduce:transition-none",
@@ -267,15 +275,19 @@ export function NavMenu({
         <Container className="flex items-center justify-between gap-2">
           <a
             href={`${homeHref}#top`}
-            aria-label="Apparule, back to the top"
+            aria-label={N_("Apparule, back to the top")}
             onClick={close}
-            className={clsx("rounded-lg", CONTROL, STATE.ghost)}
+            className={clsx(
+              "inline-flex min-h-11 items-center rounded-lg",
+              CONTROL,
+              STATE.ghost,
+            )}
           >
             <BrandWordmark className="block h-7 w-auto" />
           </a>
           <Pressable
             type="button"
-            aria-label="Close"
+            aria-label={N_("Close")}
             onClick={close}
             className={MENU_CONTROL}
           >
@@ -283,13 +295,14 @@ export function NavMenu({
           </Pressable>
         </Container>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         {/* phones: rows and hairlines run the sheet's full width, the text on
-            the page margin; from 744: two columns on the grid, read down */}
-        <div className="min-[744px]:mx-auto min-[744px]:w-full min-[744px]:max-w-[calc(1200px+2*var(--ln-margin))] min-[744px]:px-(--ln-margin)">
+            the page margin; from 744: two columns on the grid, read down and
+            centred in the room above the button, which is the sheet's width */}
+        <div className="min-[744px]:mx-auto min-[744px]:flex min-[744px]:w-full min-[744px]:max-w-[calc(1200px+2*var(--ln-margin))] min-[744px]:flex-1 min-[744px]:items-center min-[744px]:px-(--ln-margin)">
           <ul
             data-menu-links=""
-            className="m-0 grid list-none p-0 min-[744px]:grid-flow-col min-[744px]:grid-cols-2 min-[744px]:gap-x-(--ln-gutter) min-[744px]:pt-4"
+            className="m-0 grid w-full list-none p-0 min-[744px]:grid-flow-col min-[744px]:grid-cols-2 min-[744px]:gap-x-(--ln-gutter) min-[744px]:pt-4"
             style={{
               gridTemplateRows: `repeat(${Math.ceil(links.length / 2)}, auto)`,
             }}
@@ -306,6 +319,9 @@ export function NavMenu({
               >
                 <a
                   href={`${homeHref}${link.href}`}
+                  aria-current={
+                    link.href === `#${current}` ? "location" : undefined
+                  }
                   data-menu-link=""
                   data-text-edge=""
                   onClick={close}
@@ -324,13 +340,13 @@ export function NavMenu({
             ))}
           </ul>
         </div>
-        <Container className="pb-[max(24px,env(safe-area-inset-bottom))]">
+        <Container className="mt-auto pb-[max(24px,env(safe-area-inset-bottom))]">
           <LandingButton
             href={`${homeHref}#get-the-app`}
             onClick={close}
-            className="mt-6 h-12! w-full min-[744px]:mt-8 min-[744px]:w-auto"
+            className="mt-6 h-12! w-full"
           >
-            Get the App
+            {N_("Get the App")}
           </LandingButton>
         </Container>
       </div>

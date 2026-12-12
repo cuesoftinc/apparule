@@ -55,8 +55,8 @@ const EVENTS_HOME = "/dashboard/events";
 const PANE =
   "flex min-h-screen flex-col md:min-h-0 md:flex-1 min-[880px]:shrink-0 min-[880px]:grow";
 
-/** The event's cover: the tile shape, a sheet top on a phone, from 744 capped at 420 px wide and a third of the screen tall so the title and answer chips show in the first screen. */
-const COVER = `${TILE_ASPECT} rounded-t-3xl md:max-h-[min(560px,34vh)] md:max-w-[420px] md:rounded-2xl`;
+/** The event's cover: the tile shape, a sheet top on a phone, from 744 the pane's width, under half the screen tall so the title and answer chips show in the first screen. */
+const COVER = `${TILE_ASPECT} rounded-t-3xl md:max-h-[min(560px,45vh)] md:rounded-2xl`;
 
 const FOOT =
   "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-body font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none";
@@ -233,7 +233,7 @@ function EventBody({
             fill
             priority
             sizes="(max-width: 743px) 100vw, 820px"
-            className="object-cover"
+            className="object-cover object-[50%_25%]"
           />
         ) : null}
         <div
@@ -281,7 +281,7 @@ function EventBody({
           <DateBlock
             iso={event.starts_at}
             timeZone={event.timezone}
-            className="w-11"
+            className="w-11 min-[880px]:hidden"
           />
           <div className="min-w-0">
             <h2 className="font-display text-title-lg font-bold leading-8 text-text">

@@ -14,15 +14,22 @@ import { OBJECT_FILES, type ObjectKind } from "./object-files";
 // plays it in reverse. A resting float is the only idle motion, and none of it
 // runs under Reduce Motion. Objects sit on the bare ground beside the copy and
 // never take a pointer.
-export interface Placement {
-  kind: ObjectKind;
-  /** Position of its top left corner in the section: CSS lengths. */
+/** Where an object sits in its section: CSS lengths. */
+export interface Position {
   left?: string;
   right?: string;
   top?: string;
   bottom?: string;
-  /** Width as a CSS length; the height follows the picture. */
+  /** The height follows the picture. */
+  width?: string;
+}
+
+export interface Placement extends Position {
+  kind: ObjectKind;
   width: string;
+  /** Its place under 744 and from 744 under 1264, where the desktop place would sit on the copy. */
+  onPhone?: Position;
+  onTablet?: Position;
   /** Where it flies in from, in px of travel, and the turn it unwinds. */
   from?: { x?: number; y?: number; turn?: number };
   /** How far it drifts against the scroll, in px: larger is nearer. */
@@ -31,7 +38,7 @@ export interface Placement {
   angle?: number;
   /** Shown from tablet width only. */
   tablet?: boolean;
-  /** Shown from desktop width only. */
+  /** Shown from 1264 only. */
   desktop?: boolean;
   /** The idle float's pace: 0 slow, 1 medium, 2 slower still. */
   pace?: 0 | 1 | 2;
@@ -120,12 +127,25 @@ export function Objects({
           edge === undefined
             ? undefined
             : `calc(${edge} + ${depth + Math.max(flight, 0) + 36}px)`;
+        // the three places an object can have are custom properties; motion.css picks the one for the screen
+        const places = (position: Position, prefix: string) => {
+          // a place of its own names every edge it uses; the others are auto, never the desktop's
+          const own = prefix !== "";
+          return {
+            [`--ln-${prefix}l`]: position.left ?? (own ? "auto" : undefined),
+            [`--ln-${prefix}r`]: position.right ?? (own ? "auto" : undefined),
+            [`--ln-${prefix}t`]:
+              room(position.top, -flightY) ?? (own ? "auto" : undefined),
+            [`--ln-${prefix}b`]:
+              room(position.bottom, flightY) ?? (own ? "auto" : undefined),
+            [`--ln-${prefix}w`]:
+              position.width ?? (own ? item.width : undefined),
+          };
+        };
         const style = {
-          left: item.left,
-          right: item.right,
-          top: room(item.top, -flightY),
-          bottom: room(item.bottom, flightY),
-          width: item.width,
+          ...places(item, ""),
+          ...(item.onTablet ? places(item.onTablet, "t") : {}),
+          ...(item.onPhone ? places(item.onPhone, "p") : {}),
           "--ln-fx": `${from.x ?? 0}px`,
           "--ln-fy": `${flightY}px`,
           "--ln-fs": 0.55,
@@ -141,7 +161,7 @@ export function Objects({
             className={clsx(
               "absolute",
               item.tablet && "hidden min-[744px]:block",
-              item.desktop && "hidden min-[1180px]:block",
+              item.desktop && "hidden min-[1264px]:block",
             )}
           >
             <Parallax amplitude={item.depth ?? 60}>

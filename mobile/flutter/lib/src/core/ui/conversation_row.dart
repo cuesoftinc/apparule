@@ -84,26 +84,48 @@ class ConversationRow extends StatelessWidget {
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          Flexible(
-                            child: UserText(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type.bodyStrong.copyWith(
-                                color: colors.textPrimary,
-                              ),
+                          Expanded(
+                            child: Row(
+                              children: <Widget>[
+                                Flexible(
+                                  child: UserText(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: type.bodyStrong.copyWith(
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                if (kind == ConversationKind.order ||
+                                    kind ==
+                                        ConversationKind.request) ...<Widget>[
+                                  const SizedBox(width: AppSpaceTokens.s6),
+                                  Text(
+                                    kind == ConversationKind.order
+                                        ? (orderTag ??
+                                              context.l10n.messagesOrderTag)
+                                        : (requestTag ??
+                                              context.l10n.messagesRequestTag),
+                                    style: type.caption.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          if (kind == ConversationKind.order ||
-                              kind == ConversationKind.request) ...<Widget>[
-                            const SizedBox(width: AppSpaceTokens.s6),
-                            Text(
-                              kind == ConversationKind.order
-                                  ? (orderTag ?? context.l10n.messagesOrderTag)
-                                  : (requestTag ??
-                                        context.l10n.messagesRequestTag),
-                              style: type.caption.copyWith(
-                                color: colors.textSecondary,
+                          // The unread dot ends the name line, so the time
+                          // under it ends at the page margin.
+                          if (unread) ...<Widget>[
+                            const SizedBox(width: AppSpaceTokens.s8),
+                            SizedBox.square(
+                              dimension: 8,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: colors.accentDefault,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                             ),
                           ],
@@ -139,19 +161,6 @@ class ConversationRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                // The dot's slot is always there, so every time lines up.
-                const SizedBox(width: AppSpaceTokens.s8),
-                SizedBox.square(
-                  dimension: 8,
-                  child: unread
-                      ? DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.accentDefault,
-                            shape: BoxShape.circle,
-                          ),
-                        )
-                      : null,
-                ),
               ],
             ),
           ),
@@ -172,7 +181,7 @@ class ConversationRow extends StatelessWidget {
                 image: image,
                 width: 56,
                 height: 56,
-                radius: context.appRadii.md,
+                radius: context.appRadii.full,
               ),
               PositionedDirectional(
                 start: 34,

@@ -243,7 +243,7 @@ class _SettingsBody extends ConsumerWidget {
               open(SettingsPage.appearance, const AppearanceRoute()),
         ),
         AppFlatRow(
-          icon: AppIcons.user,
+          icon: AppIcons.tryOn,
           title: l10n.settingsBodyRow,
           detail: l10n.settingsBodyMeta,
           value: switch (profile.bodyChoice) {
@@ -354,7 +354,7 @@ class _SettingsBody extends ConsumerWidget {
               unawaited(const RolesSettingsRoute().push<void>(context)),
         ),
         AppFlatRow(
-          icon: AppIcons.arrowBack,
+          icon: AppIcons.signOut,
           title: l10n.accountDataLogOut,
           chevron: false,
           onPressed: () =>

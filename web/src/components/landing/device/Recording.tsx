@@ -1,5 +1,6 @@
 "use client";
 
+import { N_, tNow } from "@/i18n/marker";
 import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
@@ -404,19 +405,17 @@ export function Recording({
 
 // ---- the control -----------------------------------------------------------
 
-const GLYPH = { Play: "play", Pause: "pause" } as const;
-
 /** The 44 px circle under the device: Pause while playing, else Play. Hidden until the device is hovered or the control has focus (in every state: playing, paused, Reduce Motion, slow connection); a tap shows it for 3 s on a screen that cannot hover. */
 export function RecordingControl({ player }: { player: Player }) {
   const describedBy = useId();
-  const label = player.phase === "playing" ? "Pause" : "Play";
+  const playing = player.phase === "playing";
   return (
     <>
       <Pressable
         type="button"
         data-device-control=""
         data-tapped={player.tapped ? "" : undefined}
-        aria-label={label}
+        aria-label={playing ? N_("Pause") : N_("Play")}
         aria-describedby={describedBy}
         onClick={player.press}
         className={clsx(
@@ -426,7 +425,7 @@ export function RecordingControl({ player }: { player: Player }) {
           CONTROL,
         )}
       >
-        <Glyph name={GLYPH[label]} size={20} />
+        <Glyph name={playing ? "pause" : "play"} size={20} />
       </Pressable>
       <span id={describedBy} className="sr-only">
         {player.clip.alt}

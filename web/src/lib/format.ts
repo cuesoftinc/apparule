@@ -370,3 +370,21 @@ export function formatAgoLong(iso: string, now: Date = new Date()): string {
   if (days < 30) return unit(days, "day");
   return `on ${formatAgo(iso, now)}`;
 }
+
+/** A place line ("Landmark Centre, Lagos"): empty parts and a part that repeats an earlier one (city equal to state) are dropped. */
+export function joinPlace(
+  parts: readonly (string | null | undefined)[],
+  separator = ", ",
+): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of parts) {
+    const text = part?.trim();
+    if (!text) continue;
+    const key = text.toLocaleLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+  }
+  return out.join(separator);
+}
