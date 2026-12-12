@@ -418,15 +418,18 @@ class _FlipChip extends StatelessWidget {
         onPressed: onPressed,
         radius: BorderRadius.circular(context.appRadii.full),
         semanticLabel: label,
-        builder: (context, state) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.mediaPill,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            AppIcons.flip,
-            size: AppIconTokens.md,
-            color: colors.textOnMedia,
+        builder: (context, state) => SizedBox.square(
+          dimension: 44,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.mediaPill,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              AppIcons.flip,
+              size: AppIconTokens.md,
+              color: colors.textOnMedia,
+            ),
           ),
         ),
       ),
@@ -524,10 +527,11 @@ class _CameraStep extends StatelessWidget {
             child: dev,
           ),
         if (state.canFlip)
-          // Above the guide's corner mark and level with the guide pill.
+          // Centred on the Ready chip's centre line (16 up, 24 high) and on
+          // the corner marks' 14 px inset.
           PositionedDirectional(
-            bottom: AppSpaceTokens.s4,
-            end: AppSpaceTokens.s32,
+            bottom: 6,
+            end: 14,
             child: _FlipChip(
               label: state.facing == CameraFacing.back
                   ? l10n.captureFlipToFront
