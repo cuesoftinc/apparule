@@ -48,7 +48,7 @@ env:
       {"service":"commerce","image":"apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]},
       {"service":"media","image":"apparule-api-media","context":".","file":"api/media/Dockerfile","paths":["api/media","api/common/contract"]},
       {"service":"realtime","image":"apparule-api-realtime","context":".","file":"api/realtime/Dockerfile","paths":["api/realtime"]},
-      {"service":"tryon","image":"apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/common/contract"]},
+      {"service":"tryon","image":"apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/segmentation/body3d","api/common/contract"]},
       {"service":"web","image":"apparule-web","context":".","file":"web/Dockerfile","paths":["web","docs/api/openapi.yaml"]}
     ]
 

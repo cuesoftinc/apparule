@@ -108,7 +108,7 @@ def run_fit(config: Config, blobs: Blobs, request_key: str) -> int:
     from tryon.fitstore import GcsFitStore
 
     request = json.loads(blobs.get(request_key))
-    result = service.fit(GcsFitStore(blobs), request, service.default_body_for)
+    result = service.fit(GcsFitStore(blobs), request, service.default_fitted_body)
     if result["status"] != "ready":
         window = os.environ.get("TRYON_FIT_WINDOW", "0")
         stem = request_key[: -len(".request.json")]

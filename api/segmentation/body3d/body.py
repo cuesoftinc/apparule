@@ -111,6 +111,15 @@ def solve_height_param(params: BodyParams, target_cm: float, tolerance_cm: float
         return mid
 
 
+def face_parts(faces: np.ndarray) -> np.ndarray:
+    """0 body, 1 eye, 2 tongue for each face of the Anny mesh (any pose or phenotype: the topology is the same)."""
+    base_of_face = _base_index_map()[faces]
+    part = np.zeros(len(faces), dtype=np.int8)
+    part[((base_of_face >= EYE_RANGE[0]) & (base_of_face <= EYE_RANGE[1])).all(axis=1)] = 1
+    part[((base_of_face >= TONGUE_RANGE[0]) & (base_of_face <= TONGUE_RANGE[1])).all(axis=1)] = 2
+    return part
+
+
 def build_geometry(params: BodyParams, height_cm: float | None = None) -> BodyGeometry:
     params.validate()
     height_param = params.height
@@ -142,12 +151,7 @@ def build_geometry(params: BodyParams, height_cm: float | None = None) -> BodyGe
     native_full = _to_gltf(full_verts) * 10.0
     native_full[:, 1] -= shift * 10.0
     bone_heads = {name: _to_gltf(heads[i]) - np.array([0.0, shift, 0.0]) for i, name in enumerate(labels)}
-    base_of_face = base_index[faces]
-    part = np.zeros(len(faces), dtype=np.int8)
-    in_eye = ((base_of_face >= EYE_RANGE[0]) & (base_of_face <= EYE_RANGE[1])).all(axis=1)
-    in_tongue = ((base_of_face >= TONGUE_RANGE[0]) & (base_of_face <= TONGUE_RANGE[1])).all(axis=1)
-    part[in_eye] = 1
-    part[in_tongue] = 2
+    part = face_parts(faces)
     return BodyGeometry(
         params=params,
         vertices=gl,

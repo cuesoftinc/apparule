@@ -1,6 +1,6 @@
 # BuildKit per-Dockerfile ignore (repo-root context: docker build -f
-# api/tryon/Dockerfile .). Only the worker, the library, the tools GarmentCode
-# runs through, the reference bodies, the stock base clothing pictures and the
+# api/tryon/Dockerfile .). Only the worker, the library, the 3D body's hair code
+# (api/segmentation/body3d), the tools GarmentCode runs through, the reference bodies, the stock base clothing pictures and the
 # contract schemas ship into the context.
 *
 !api/tryon/requirements.txt
@@ -10,6 +10,7 @@
 !api/tryon/requirements-drape.txt
 !api/tryon/tryon
 !api/tryon/worker
+!api/segmentation/body3d/*.py
 !api/tryon/tools/garment_box.py
 !api/tryon/tools/drape_open.py
 !api/tryon/assets/base-clothing

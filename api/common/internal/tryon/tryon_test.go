@@ -28,11 +28,11 @@ func serve(t *testing.T, status int, body string, seen *FitRequest) *HTTP {
 func TestFitPostsTheRequestAndReadsReady(t *testing.T) {
 	var seen FitRequest
 	c := serve(t, 200, `{"status":"ready","glb_key":"a/b.glb"}`, &seen)
-	got, err := c.Fit(context.Background(), FitRequest{PostID: "p", GarmentGLBKey: "g.glb", Wearer: "female", Measures: map[string]float64{"waist": 70.5}, MeasuresHash: "h"})
+	got, err := c.Fit(context.Background(), FitRequest{PostID: "p", GarmentGLBKey: "g.glb", Wearer: "female", Measures: map[string]float64{"waist": 70.5}, Look: &Look{Hair: "afro", HairColour: "black"}, MeasuresHash: "h"})
 	if err != nil || got.Status != "ready" || got.GLBKey != "a/b.glb" {
 		t.Fatalf("got %+v, %v", got, err)
 	}
-	if seen.PostID != "p" || seen.GarmentGLBKey != "g.glb" || seen.Wearer != "female" || seen.Measures["waist"] != 70.5 || seen.MeasuresHash != "h" {
+	if seen.PostID != "p" || seen.GarmentGLBKey != "g.glb" || seen.Wearer != "female" || seen.Measures["waist"] != 70.5 || seen.MeasuresHash != "h" || seen.Look == nil || seen.Look.Hair != "afro" || seen.Look.HairColour != "black" {
 		t.Fatalf("worker saw %+v", seen)
 	}
 }
