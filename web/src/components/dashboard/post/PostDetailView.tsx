@@ -320,12 +320,6 @@ export function PostDetailView({
   const { account } = useAuth();
   const { showToast } = useToasts();
   const wide = useMediaQuery("(min-width: 744px)");
-  // From the split layout the composer floats over the foot of the thread's
-  // own scroller, which rests its last comment clear of it.
-  const split = useMediaQuery(
-    variant === "dialog" ? "(min-width: 1024px)" : "(min-width: 744px)",
-  );
-  const threadRef = useRef<HTMLDivElement>(null);
   const viewerCurrency = useViewerCurrency();
   const rates = useFxRates();
   const me: CommentAuthorSeed | null = account
@@ -462,8 +456,6 @@ export function PostDetailView({
   const composer = (
     <Composer
       variant="comment"
-      placement={split && !signedOut ? "absolute" : "inline"}
-      scrollRef={threadRef}
       value={draft}
       onValueChange={setDraft}
       onSend={() => void sendComment()}
@@ -593,14 +585,13 @@ export function PostDetailView({
       />
 
       <div
-        ref={threadRef}
         className={clsx(
           "min-h-0",
           variant === "dialog"
-            ? clsx(PLACE.dialog.body, "lg:overflow-y-auto lg:pb-bar-inset")
+            ? clsx(PLACE.dialog.body, "lg:overflow-y-auto")
             : signedOut
               ? "md:col-start-2 md:row-start-3 md:row-span-2"
-              : clsx(PLACE.page.body, "md:overflow-y-auto md:pb-bar-inset"),
+              : clsx(PLACE.page.body, "md:overflow-y-auto"),
         )}
       >
         <ActionRow
@@ -739,11 +730,13 @@ export function PostDetailView({
       {wide && !signedOut ? (
         <div
           className={clsx(
+            // the reaction bar and composer are one solid block in the
+            // panel's own surface at its foot; the thread ends at its top edge
+            "flow-root",
+            PLACE[variant].foot,
             variant === "dialog"
-              ? // the tablet dialog scrolls as one column: the composer stays
-                // at its foot; from 1024 it floats over the thread's foot
-                "md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10 md:max-lg:bg-bg-elev lg:pointer-events-none lg:relative lg:z-10 lg:col-start-2 lg:row-start-3"
-              : "md:pointer-events-none md:relative md:z-10 md:col-start-2 md:row-start-3",
+              ? "bg-bg-elev md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10"
+              : "bg-bg",
           )}
         >
           {composer}
