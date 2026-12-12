@@ -578,14 +578,22 @@ class _PostPanes extends ConsumerWidget {
               height: double.infinity,
               radius: 0,
             )
-          : WholePicture(
-              image: seedMediaImage(post.media.first.url),
-              aspect: 0.8,
-              child: PostFeedCard(
-                opensDetail: false,
-                post: post,
-                ring: ring,
-                part: FeedPostPart.media,
+          // The picture on the page's own ground: no blurred mat running
+          // under the rail.
+          : ColoredBox(
+              color: colors.bgSurface,
+              child: LayoutBuilder(
+                builder: (context, box) => Center(
+                  child: SizedBox.fromSize(
+                    size: WholePicture.fit(box.biggest, 0.8),
+                    child: PostFeedCard(
+                      opensDetail: false,
+                      post: post,
+                      ring: ring,
+                      part: FeedPostPart.media,
+                    ),
+                  ),
+                ),
               ),
             ),
       details: post == null
