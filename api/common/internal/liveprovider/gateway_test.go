@@ -583,3 +583,42 @@ func TestCloudflareInputsRequireSignedPlaybackOnlyWhenSigningIsSetUp(t *testing.
 		t.Fatalf("requireSignedURLs by setting: %v", got)
 	}
 }
+
+// The body Cloudflare Notifications post for stream_live_notifications, with the fields around data.
+const notificationBody = `{"name":"Stream Live Notifications","text":"Live input connected","data":{"notification_name":"Stream Live Notifications","input_id":"%s","event_type":"%s","updated_at":"2026-12-12T10:00:00.855717910Z"},"ts":1765533600,"account_id":"3b397fbe3032553a92ce46c52e963b80"}`
+
+func TestNotificationsPayloadDrivesTheEncoderStateAndIgnoresOtherInputs(t *testing.T) {
+	g, out, _ := newGateway(t, NewFake())
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	srv := httptest.NewServer(WebhookHandler(g, "whsec", nil))
+	defer srv.Close()
+	post := func(input, event string) int {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader(fmt.Sprintf(notificationBody, input, event)))
+		req.Header.Set("cf-webhook-auth", "whsec")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	for _, step := range []struct{ input, event, want string }{
+		{"fake-1", "live_input.connected", "ingest_connected"},
+		{"fake-1", "live_input.disconnected", "ingest_lost"},
+		{"fake-1", "live_input.errored", "ingest_lost"},
+	} {
+		if code := post(step.input, step.event); code != 204 {
+			t.Fatalf("%s: %d", step.event, code)
+		}
+		if got := out.states(); got[len(got)-1] != step.want {
+			t.Fatalf("%s: states %v", step.event, got)
+		}
+	}
+	before := len(out.states())
+	if code := post("another-deployments-input", "live_input.connected"); code != 204 {
+		t.Fatalf("an input this deployment never opened: %d", code)
+	}
+	if got := len(out.states()); got != before {
+		t.Fatalf("an unknown input reached the lane: %d new states", got-before)
+	}
+}

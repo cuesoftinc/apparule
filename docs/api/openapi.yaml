@@ -2075,14 +2075,14 @@ paths:
   /webhooks/live:
     post:
       tags: [webhooks]
-      summary: "The live channel provider's signed event (Webhook-Signature), passed with its raw body to the live provider service, whose status and body come back; signature-auth only, never bearer"
+      summary: "The live channel provider's event, signed with Webhook-Signature (Stream) or the shared secret in Cf-Webhook-Auth (Cloudflare Notifications), passed with its raw body to the live provider service, whose status and body come back; signature-auth only, never bearer"
       security: []
-      parameters: [{ name: Webhook-Signature, in: header, required: true, schema: { type: string }, description: "the provider's signature header, checked by the live provider service" }]
+      parameters: [{ name: Webhook-Signature, in: header, required: false, schema: { type: string }, description: "Stream's signature header, checked by the live provider service; one of this and Cf-Webhook-Auth is required" }, { name: Cf-Webhook-Auth, in: header, required: false, schema: { type: string }, description: "the shared secret Cloudflare Notifications send, compared in constant time by the live provider service" }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, description: "the provider's event, read as raw bytes (up to 64 KB) and not parsed here" } } } }
       responses:
         "204": { description: Processed }
         "400": { description: "invalid_body (the body is over 64 KB or unreadable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "401": { description: "invalid_signature (no header, answered by common as the error envelope) or a bad signature (the provider's own plain-text answer)" }
+        "401": { description: "invalid_signature (neither header, answered by common as the error envelope) or a bad credential (the provider's own plain-text answer)" }
         "403": { description: "The provider's plain-text refusal where no webhook secret is set (it polls instead)" }
         "500": { description: "The provider's plain-text answer when it could not handle the event" }
         "502": { description: "live_unreachable (the live provider did not answer)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
