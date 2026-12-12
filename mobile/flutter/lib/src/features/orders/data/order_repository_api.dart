@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/data/api_json.dart' show JsonPage, fetchPage;
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
@@ -79,29 +81,26 @@ class OrderRepositoryApi implements OrderRepository {
       orderFromJson(json, role);
 
   @override
-  Future<List<Order>> orders() async {
-    final customer = await _pages(
-      _requestsPath,
-      query: const <String, Object?>{'role': 'customer'},
-    );
-    // A viewer without a designer profile has no designer book.
-    final designer =
-        await _pages(
-          _requestsPath,
-          query: const <String, Object?>{'role': 'designer'},
-        ).onError<DioException>((error, _) {
-          if (error.response?.statusCode == 403) {
-            return <Map<String, dynamic>>[];
-          }
-          throw error;
-        });
-    final all = <Order>[
-      for (final json in customer) _order(json, OrderRole.customer),
-      for (final json in designer) _order(json, OrderRole.designer),
-    ];
-    DateTime activity(Order order) =>
-        order.events.isEmpty ? order.createdAt : order.events.last.createdAt;
-    return all..sort((a, b) => activity(b).compareTo(activity(a)));
+  Future<PagedPage<Order>> ordersPage(OrderRole role, {String? cursor}) async {
+    final JsonPage page;
+    try {
+      page = await fetchPage(
+        _dio,
+        _requestsPath,
+        query: <String, Object?>{'role': role.name},
+        cursor: cursor,
+        limit: 20,
+      );
+    } on DioException catch (error) {
+      // A viewer without a designer profile has no designer book.
+      if (role == OrderRole.designer && error.response?.statusCode == 403) {
+        return const PagedPage<Order>(<Order>[]);
+      }
+      rethrow;
+    }
+    return PagedPage<Order>(<Order>[
+      for (final json in page.items) _order(json, role),
+    ], page.nextCursor);
   }
 
   @override

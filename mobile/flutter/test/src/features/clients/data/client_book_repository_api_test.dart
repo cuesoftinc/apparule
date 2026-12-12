@@ -60,10 +60,10 @@ void main() {
       reply = <String, Object?>{
         'items': <Object?>[_client()],
       };
-      final clients = await repository.clients(
+      final clients = (await repository.clientsPage(
         query: ' zain ',
         sort: ClientSort.measured,
-      );
+      )).items;
       final request = adapter.requests.single.options;
       expect(request.path, '/api/v1/designer/clients');
       expect(request.queryParameters['q'], 'zain');
@@ -75,7 +75,7 @@ void main() {
     });
 
     test('sends no sort for the name order and no empty search', () async {
-      await repository.clients();
+      await repository.clientsPage();
       final query = adapter.requests.single.options.queryParameters;
       expect(query.containsKey('q'), isFalse);
       expect(query.containsKey('sort'), isFalse);
@@ -206,7 +206,10 @@ void main() {
             'message': 'Enable a designer profile',
           },
         };
-        await expectLater(repository.clients(), throwsA(isA<NoAccessError>()));
+        await expectLater(
+          repository.clientsPage(),
+          throwsA(isA<NoAccessError>()),
+        );
       },
     );
   });
@@ -256,7 +259,7 @@ void main() {
       reply = <String, Object?>{
         'items': <Object?>[share],
       };
-      final mine = await repository.myShares();
+      final mine = (await repository.mySharesPage()).items;
       expect(mine.single.status, ShareStatus.pending);
       expect(mine.single.requestedByDesigner, isTrue);
       reply = share;

@@ -1,13 +1,16 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/clients/domain/client_book.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The designer's client book and a client's own measurement shares.
 abstract class ClientBookRepository {
-  /// The caller's book, searched by name or contact and sorted by [sort].
-  Future<List<Client>> clients({
+  /// One page of the caller's book, searched by name or contact and sorted
+  /// by [sort].
+  Future<PagedPage<Client>> clientsPage({
     String query = '',
     ClientSort sort = ClientSort.name,
+    String? cursor,
   });
 
   Future<ClientDetail> client(String id);
@@ -39,8 +42,8 @@ abstract class ClientBookRepository {
   /// measurements.
   Future<void> revokeCopies(String id);
 
-  /// The client's side: the shares naming them.
-  Future<List<MeasurementShare>> myShares();
+  /// One page of the client's side: the shares naming them.
+  Future<PagedPage<MeasurementShare>> mySharesPage({String? cursor});
 
   Future<MeasurementShare> shareWith(String designerUsername);
 

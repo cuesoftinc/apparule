@@ -1,3 +1,6 @@
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_reload.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
@@ -6,6 +9,8 @@ import 'package:apparule/src/features/profile/presentation/notifications_view_mo
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncNotifierProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'follow_list_view_model.g.dart';
@@ -13,20 +18,49 @@ part 'follow_list_view_model.g.dart';
 /// Which C12 tab a list derivation serves.
 enum FollowListKind { followers, following }
 
-/// C12's list derivation — one family instance per (username, tab); the
-/// controller below invalidates the whole family after a morph so both
-/// tabs re-derive from the mutated graph.
-@riverpod
-Future<List<UserSummary>> followList(
-  Ref ref, {
-  required String username,
-  required FollowListKind kind,
-}) {
-  final repository = ref.watch(postRepositoryProvider);
-  return switch (kind) {
-    FollowListKind.followers => repository.followersOf(username),
-    FollowListKind.following => repository.followingOf(username),
-  };
+/// The followers or the following of one account.
+typedef FollowListArgs = ({String username, FollowListKind kind});
+
+/// C12's list: one family instance per (username, tab), a page of people at a
+/// time. The controller below invalidates the whole family after a morph so
+/// both tabs re-derive from the mutated graph; a reload keeps as many people
+/// on the list as were loaded, so the list keeps its length and the reader
+/// keeps their place.
+// ignore: specify_nonobvious_property_types, the family type is not exported.
+final followListProvider = AsyncNotifierProvider.autoDispose
+    .family<FollowListNotifier, PagedState<UserSummary>, FollowListArgs>(
+      FollowListNotifier.new,
+    );
+
+class FollowListNotifier extends PagedNotifier<UserSummary> {
+  FollowListNotifier(this.arg);
+
+  final FollowListArgs arg;
+
+  @override
+  Future<PagedPage<UserSummary>> fetchPage(String? cursor) {
+    final repository = ref.read(postRepositoryProvider);
+    return switch (arg.kind) {
+      FollowListKind.followers => repository.followersPage(
+        arg.username,
+        cursor: cursor,
+      ),
+      FollowListKind.following => repository.followingPage(
+        arg.username,
+        cursor: cursor,
+      ),
+    };
+  }
+
+  @override
+  Object keyOf(UserSummary item) => item.username;
+
+  @override
+  Future<PagedState<UserSummary>> build() => readPagesUpTo<UserSummary>(
+    fetchPage,
+    keyOf,
+    keep: state.value?.items.length ?? 0,
+  );
 }
 
 /// The MI-7 follow morph façade — optimistic by construction (the

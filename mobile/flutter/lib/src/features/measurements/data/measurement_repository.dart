@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -16,6 +17,10 @@ part 'measurement_repository.g.dart';
 abstract class MeasurementRepository {
   /// All saved (`complete`) vault sessions, newest first (C7).
   Future<List<MeasurementSession>> vaultSessions();
+
+  /// One page of the saved vault sessions, newest first: the session
+  /// history list.
+  Future<PagedPage<MeasurementSession>> vaultSessionsPage({String? cursor});
 
   /// The height the newest session froze — pre-fills the per-session
   /// height step (flows/vault.md §1: stored per account; changing it

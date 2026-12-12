@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -58,16 +59,16 @@ class SafetyRepositoryFake with FailNextSeam implements SafetyRepository {
       _blocked.containsKey(username);
 
   @override
-  Future<List<BlockedAccount>> blocked() async {
+  Future<PagedPage<BlockedAccount>> blockedPage({String? cursor}) async {
     maybeFailNext();
-    return <BlockedAccount>[
+    return pageOfList(<BlockedAccount>[
       for (final entry in _blocked.entries.toList().reversed)
         BlockedAccount(
           username: entry.key,
           displayName: entry.key,
           blockedAt: entry.value,
         ),
-    ];
+    ], cursor);
   }
 
   @override

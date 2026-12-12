@@ -1,6 +1,8 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
@@ -8,7 +10,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -47,7 +48,7 @@ class BlockedAccountsScreen extends ConsumerWidget {
       },
       body: Builder(
         builder: (context) => switch (state) {
-          AsyncData(:final value) when value.isEmpty => Center(
+          AsyncValue(:final value?) when value.items.isEmpty => Center(
             child: StateMessage(
               kind: StateMessageKind.empty,
               icon: AppIcons.block,
@@ -55,15 +56,20 @@ class BlockedAccountsScreen extends ConsumerWidget {
               body: l10n.blockedAccountsEmptyBody,
             ),
           ),
-          AsyncData(:final value) => ListView(
-            padding: appScrollPadding(
+          AsyncValue(:final value?) => PagedListView<BlockedAccount>(
+            state: value,
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            onRefresh: () => runAction(
               context,
-              const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+              ref.read(blockedAccountsProvider.notifier).refresh,
             ),
-            children: <Widget>[
-              for (final account in value)
+            onLoadMore: () => unawaited(
+              ref.read(blockedAccountsProvider.notifier).loadMore(),
+            ),
+            onRetry: () =>
+                unawaited(ref.read(blockedAccountsProvider.notifier).retry()),
+            itemBuilder: (context, account, index) =>
                 _BlockedRow(key: ValueKey(account.username), account: account),
-            ],
           ),
           AsyncError() => Center(
             child: StateMessage(

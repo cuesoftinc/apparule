@@ -310,7 +310,7 @@ void main() {
       });
     });
 
-    final list = await repository.comments('post-1');
+    final list = (await repository.commentsPage('post-1')).items;
     final added = await repository.addComment('post-1', 'Thanks');
 
     expect(list.map((c) => c.id), ['c1']);
@@ -339,7 +339,7 @@ void main() {
       }),
     );
 
-    final list = await repository.comments('post-1');
+    final list = (await repository.commentsPage('post-1')).items;
 
     expect(list.map((c) => c.author.pressVerified), [true, false, false]);
     expect(list.map((c) => c.author.buyerVerified), [false, true, false]);

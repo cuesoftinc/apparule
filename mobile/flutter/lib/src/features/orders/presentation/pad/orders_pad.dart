@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
@@ -133,9 +136,13 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final state = ref.watch(ordersViewModelProvider);
-    final orders = state.value;
+    final pages = state.value;
+    final orders = pages?.items;
     final hasDesignerSide =
-        orders?.any((order) => order.viewerRole == OrderRole.designer) ?? false;
+        (pages != null &&
+            ref.read(ordersViewModelProvider.notifier).hasDesignerBook) ||
+        (orders?.any((order) => order.viewerRole == OrderRole.designer) ??
+            false);
     final visible = <Order>[
       for (final order in orders ?? const <Order>[])
         if ((!hasDesignerSide || order.viewerRole == _role) &&
@@ -148,12 +155,12 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
     ]);
 
     final content = switch (state) {
-      AsyncData() when orders!.isEmpty => EmptyStateBody(
+      AsyncData() when orders!.isEmpty && !pages!.hasMore => EmptyStateBody(
         kind: EmptyStateKind.orders,
         onCta: () => const ExploreRoute().go(context),
         padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
       ),
-      AsyncData() when visible.isEmpty => Center(
+      AsyncData() when visible.isEmpty && !pages!.hasMore => Center(
         child: Padding(
           padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
           child: StateMessage(
@@ -168,18 +175,31 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
           // Across the region (no list beside an order) the cards stand in
           // as many columns as fit, so the list uses the width (C84).
           final columns = ordersColumns(box.maxWidth, inPanes: widget.inPanes);
-          final rows = (visible.length / columns).ceil();
-          return ListView.separated(
+          final rows = PagedState<int>(
+            items: List<int>.generate(
+              (visible.length / columns).ceil(),
+              (i) => i,
+            ),
+            nextCursor: pages!.nextCursor,
+            loadingMore: pages.loadingMore,
+            loadMoreError: pages.loadMoreError,
+          );
+          final notifier = ref.read(ordersViewModelProvider.notifier);
+          return PagedListView<int>(
+            state: rows,
+            screenInsets: false,
             padding: const EdgeInsets.fromLTRB(
               kPadInset,
               AppSpaceTokens.s8,
               kPadInset,
               AppSpaceTokens.s32,
             ),
-            itemCount: rows,
             separatorBuilder: (context, index) =>
                 const SizedBox(height: AppLayoutTokens.itemGap),
-            itemBuilder: (context, row) => Row(
+            onRefresh: () => runAction(context, notifier.refresh),
+            onLoadMore: () => unawaited(notifier.loadMore()),
+            onRetry: () => unawaited(notifier.retry()),
+            itemBuilder: (context, row, index) => Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppLayoutTokens.itemGap,
               children: <Widget>[
@@ -497,10 +517,13 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
   @override
   Widget build(BuildContext context) {
     final orders = ref.watch(ordersViewModelProvider);
-    final list = orders.value;
+    final pages = orders.value;
+    final list = pages?.items;
     final loading = list == null && !orders.hasError;
     final solo =
-        widget.secondary == null && !loading && (list == null || list.isEmpty);
+        widget.secondary == null &&
+        !loading &&
+        (list == null || (list.isEmpty && !pages!.hasMore));
     if (solo) {
       // Empty or Error: the list's header and filters across the region and
       // the state centred in the room below (C84).

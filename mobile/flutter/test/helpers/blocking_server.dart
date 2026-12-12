@@ -98,10 +98,16 @@ class BlockingPosts extends PostRepositoryFake {
       PagedPage<Post>(await _othersLooks(username));
 
   @override
-  Future<List<PostComment>> comments(String postId) async =>
-      (await super.comments(
-        postId,
-      )).where((c) => !server.hides(c.author.username)).toList();
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async {
+    final page = await super.commentsPage(postId, cursor: cursor);
+    return PagedPage<PostComment>(<PostComment>[
+      for (final c in page.items)
+        if (!server.hides(c.author.username)) c,
+    ], page.nextCursor);
+  }
 
   @override
   Future<PublicProfile> publicProfile(String username) async {

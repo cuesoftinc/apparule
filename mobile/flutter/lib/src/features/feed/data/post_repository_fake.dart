@@ -595,13 +595,17 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<List<PostComment>> comments(String postId) async {
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async {
     await _ensureLoaded();
-    return <PostComment>[
+    final all = <PostComment>[
       for (final comment in _comments)
         if (comment.postId == postId)
           comment.copyWith(liked: _likedCommentIds.contains(comment.id)),
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return pageOfList(all, cursor);
   }
 
   @override
@@ -773,6 +777,18 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
         if (edge.$1 == username) _summaryOf(edge.$2),
     ];
   }
+
+  @override
+  Future<PagedPage<UserSummary>> followersPage(
+    String username, {
+    String? cursor,
+  }) async => pageOfList(await followersOf(username), cursor);
+
+  @override
+  Future<PagedPage<UserSummary>> followingPage(
+    String username, {
+    String? cursor,
+  }) async => pageOfList(await followingOf(username), cursor);
 
   // -- C15 composer (web store `createPost` parity) --------------------------
 

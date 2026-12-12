@@ -144,15 +144,20 @@ void main() {
     return jsonDecode(request.body) as Map<String, dynamic>;
   }
 
-  test('orders merges both roles, newest activity first', () async {
-    final orders = await build().orders();
+  test('ordersPage reads one role a page at a time', () async {
+    final designer = (await build().ordersPage(OrderRole.designer)).items;
+    final customer = (await build().ordersPage(OrderRole.customer)).items;
 
-    expect(orders.map((o) => o.id), ['r-2', 'r-1']);
-    expect(orders.map((o) => o.viewerRole), [
-      OrderRole.designer,
-      OrderRole.customer,
-    ]);
-    final first = orders.last;
+    expect(designer.map((o) => o.id), ['r-2']);
+    expect(designer.single.viewerRole, OrderRole.designer);
+    expect(customer.map((o) => o.id), ['r-1']);
+    expect(customer.single.viewerRole, OrderRole.customer);
+    final queries = adapter.requests
+        .map((r) => r.options.queryParameters)
+        .toList();
+    expect(queries.map((q) => q['role']), ['designer', 'customer']);
+    expect(queries.every((q) => q['limit'] == 20), isTrue);
+    final first = customer.single;
     expect(first.status, OrderStatus.requested);
     expect(first.snapshot.measurements.single.valueCm, 90.5);
     expect(first.payment?.state, PaymentState.held);
@@ -162,9 +167,10 @@ void main() {
   test('a 403 on the designer book reads as no designer orders', () async {
     designerForbidden = true;
 
-    final orders = await build().orders();
+    final designer = await build().ordersPage(OrderRole.designer);
 
-    expect(orders.map((o) => o.id), ['r-1']);
+    expect(designer.items, isEmpty);
+    expect(designer.nextCursor, isNull);
   });
 
   test('order reads the viewer side off GET /me', () async {
@@ -811,7 +817,7 @@ void main() {
     expect(await build().lastDeliveryAddress(), isNull);
   });
 
-  test('pages follow next_cursor', () async {
+  test('ordersPage hands on the next cursor and sends it back', () async {
     var page = 0;
     useReply((options, body) {
       if (options.path == '/api/v1/me') return stubJson(200, _me);
@@ -825,8 +831,15 @@ void main() {
       });
     });
 
-    final orders = await build().orders();
+    final first = await build().ordersPage(OrderRole.customer);
+    final second = await build().ordersPage(
+      OrderRole.customer,
+      cursor: first.nextCursor,
+    );
 
-    expect(orders, hasLength(3));
+    expect(first.items.single.id, 'r-1');
+    expect(first.nextCursor, 'c1');
+    expect(second.items.single.id, 'r-2');
+    expect(adapter.requests.last.options.queryParameters['cursor'], 'c1');
   });
 }

@@ -196,7 +196,10 @@ void main() {
       ),
       contains(target),
     );
-    expect(await container.read(blockedAccountsProvider.future), isEmpty);
+    expect(
+      (await container.read(blockedAccountsProvider.future)).items,
+      isEmpty,
+    );
 
     final actions = container.read(blockActionsProvider.notifier);
     await actions.block(
@@ -233,7 +236,7 @@ void main() {
     expect(
       (await container.read(
         blockedAccountsProvider.future,
-      )).map((a) => a.username),
+      )).items.map((a) => a.username),
       containsAll(<String>[target, reelAuthor, storyAuthor]),
     );
     // The block carries where it was made, for the staff signal.
@@ -249,7 +252,7 @@ void main() {
     expect(
       (await container.read(
         blockedAccountsProvider.future,
-      )).map((a) => a.username),
+      )).items.map((a) => a.username),
       isNot(contains(target)),
     );
   });
@@ -309,7 +312,7 @@ void main() {
     String? commenter;
     for (final p in (await container.read(explore.future)).items) {
       final cs = await container.read(commentsViewModelProvider(p.id).future);
-      final other = cs
+      final other = cs.items
           .where((c) => c.author.username != p.designer.username)
           .firstOrNull;
       if (other != null) {
@@ -339,7 +342,9 @@ void main() {
       contains(designer),
     );
     expect(
-      (await container.read(comments.future)).map((c) => c.author.username),
+      (await container.read(
+        comments.future,
+      )).items.map((c) => c.author.username),
       contains(commenter),
     );
     expect((await container.read(profile.future)).username, designer);
@@ -366,7 +371,9 @@ void main() {
       isNot(contains(designer)),
     );
     expect(
-      (await container.read(comments.future)).map((c) => c.author.username),
+      (await container.read(
+        comments.future,
+      )).items.map((c) => c.author.username),
       isNot(contains(commenter)),
     );
     expect(() => container.read(profile.future), throwsA(isA<NotFoundError>()));
@@ -465,10 +472,10 @@ void main() {
       )),
       'story viewers': storyViewersProvider(post.id),
       'ad advertiser line': adAdvertiserLineProvider(target),
-      'follow list': followListProvider(
+      'follow list': followListProvider((
         username: target,
         kind: FollowListKind.followers,
-      ),
+      )),
       'following set': viewerFollowingSetProvider,
       'notifications': notificationsViewModelProvider,
       'notifications dot': homeUnreadNotificationsProvider,
