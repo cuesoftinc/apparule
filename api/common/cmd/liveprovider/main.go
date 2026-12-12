@@ -24,6 +24,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
+	_ "github.com/cuesoftinc/apparule/api/common/internal/tracegate"
 )
 
 func main() {
