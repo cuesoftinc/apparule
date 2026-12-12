@@ -50,7 +50,8 @@ export function wideFrom(openSource: boolean) {
 }
 
 /** Hidden from the width where the bar shows every link. */
-export function hiddenWhenWide(openSource: boolean) {
+export function hiddenWhenWide(openSource: boolean, always = false) {
+  if (always) return "";
   return openSource ? "min-[1280px]:hidden" : "min-[834px]:hidden";
 }
 
@@ -132,6 +133,7 @@ export function NavMenu({
   onClose,
   menuButton,
   openSource = false,
+  always = false,
 }: {
   open: boolean;
   links: readonly NavMenuLink[];
@@ -144,6 +146,8 @@ export function NavMenu({
   menuButton: RefObject<HTMLButtonElement | null>;
   /** The open-source edition: the sheet stays up to 1279. */
   openSource?: boolean;
+  /** The bar has no room for its links in this language: the sheet stays available at every width. */
+  always?: boolean;
 }) {
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
@@ -202,13 +206,13 @@ export function NavMenu({
 
   // the sheet exists only under the width where the bar shows every link: a wider window closes it
   useEffect(() => {
-    if (!open) return;
+    if (!open || always) return;
     const wide = window.matchMedia(`(min-width: ${wideFrom(openSource)}px)`);
     const onChange = () => closeWhenWide(wide.matches);
     onChange();
     wide.addEventListener("change", onChange);
     return () => wide.removeEventListener("change", onChange);
-  }, [open, openSource]);
+  }, [open, openSource, always]);
 
   // keys are heard on the document, so Escape and Tab work wherever focus is,
   // also after a click on an empty part of the sheet drops it to the body
@@ -260,7 +264,7 @@ export function NavMenu({
       data-state={closing ? "closing" : "open"}
       className={clsx(
         "fixed inset-0 z-50 flex flex-col overscroll-contain bg-ln-ground",
-        hiddenWhenWide(openSource),
+        hiddenWhenWide(openSource, always),
         "opacity-100 transition-opacity duration-200 ease-standard starting:opacity-0",
         "data-[state=closing]:pointer-events-none data-[state=closing]:opacity-0 data-[state=closing]:duration-150",
         "motion-reduce:transition-none",

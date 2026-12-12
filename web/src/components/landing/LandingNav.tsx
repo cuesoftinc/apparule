@@ -3,7 +3,13 @@
 import { N_ } from "@/i18n/marker";
 import { FloatingBar } from "@/components/ui/FloatingBar";
 import { Pressable } from "@/components/ui/Pressable";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
@@ -42,6 +48,11 @@ export function LandingNav({
   const [menuOpen, setMenuOpen] = useState(false);
   const [under, setUnder] = useState<string | undefined>(undefined);
   const [current, setCurrent] = useState<string | undefined>(undefined);
+  // how much of the bar's links fit in this language: 0 all, 1 the first four, 2 none (the Menu holds them)
+  const [level, setLevel] = useState<0 | 1 | 2>(0);
+  // under 834 the button goes into the Menu when its words and the logo leave no room for both
+  const [ctaHidden, setCtaHidden] = useState(false);
+  const twin = useRef<HTMLUListElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const scrolled = solid || scrolledBy;
   const overHero = !solid && heroUnder;
@@ -89,6 +100,56 @@ export function LandingNav({
   }, []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
+  // the links are measured in an invisible twin; the bar drops its extra links, then all of them, before it would run off the screen
+  useLayoutEffect(() => {
+    const bar = navRef.current;
+    const measure = twin.current;
+    const inner = bar?.firstElementChild as HTMLElement | null;
+    if (!bar || !measure || !inner) return;
+    const fit = () => {
+      const view = window.innerWidth;
+      const style = getComputedStyle(inner);
+      const room =
+        inner.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      const label = (measure.lastElementChild as HTMLElement).offsetWidth;
+      if (view < 834) {
+        const logoWidth = (inner.firstElementChild as HTMLElement).offsetWidth;
+        setCtaHidden(logoWidth + label + 48 + 44 + 2 * 8 > room);
+        return setLevel(0);
+      }
+      setCtaHidden(false);
+      const widths = [...measure.children].slice(0, -1).map((li, i) => ({
+        extra: links[i]?.extra ?? false,
+        width: (li as HTMLElement).offsetWidth,
+      }));
+      const sum = (list: typeof widths) =>
+        list.reduce((total, item) => total + item.width, 0) +
+        Math.max(list.length - 1, 0) * 8;
+      const logo = (inner.firstElementChild as HTMLElement).offsetWidth;
+      const cta =
+        (inner.querySelector("a[href$='#get-the-app']") as HTMLElement | null)
+          ?.offsetWidth ?? 0;
+      const menu = 44 + 8;
+      const spare = room - logo - cta - 8 - 2 * 16;
+      const core = widths.filter((item) => !item.extra);
+      const wantExtras = openSource && view >= 1280;
+      const menuShown = openSource ? view < 1280 : view < 834;
+      if (sum(wantExtras ? widths : core) + (menuShown ? menu : 0) <= spare)
+        return setLevel(0);
+      if (openSource && wantExtras && sum(core) + menu <= spare)
+        return setLevel(1);
+      setLevel(2);
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(inner);
+    watch.observe(measure);
+    return () => watch.disconnect();
+    // the links change with the language, which the twin's own size reports
+  }, [links.length, openSource]);
+
   return (
     <>
       <FloatingBar
@@ -120,11 +181,48 @@ export function LandingNav({
           >
             <BrandWordmark className="block h-[28px] w-auto" />
           </a>
-          <ul className="m-0 hidden list-none items-center gap-[8px] p-0 min-[834px]:flex">
+          <ul
+            aria-hidden="true"
+            inert
+            ref={twin}
+            className="pointer-events-none invisible absolute -z-10 m-0 flex w-max list-none gap-[8px] p-0 [inset-inline-start:-9999px]"
+          >
+            {links.map((link) => (
+              <li key={link.label}>
+                <span
+                  className={clsx(
+                    ty("bodyStrong"),
+                    "block px-[12px] py-[12px] whitespace-nowrap",
+                  )}
+                >
+                  {link.label}
+                </span>
+              </li>
+            ))}
+            <li>
+              <span
+                className={clsx(ty("bodyStrong"), "block whitespace-nowrap")}
+              >
+                {N_("Get the App")}
+              </span>
+            </li>
+          </ul>
+          <ul
+            className={clsx(
+              "m-0 hidden list-none items-center gap-[8px] p-0",
+              level < 2 && "min-[834px]:flex",
+            )}
+          >
             {links.map((link) => (
               <li
                 key={link.label}
-                className={link.extra ? "hidden min-[1280px]:block" : undefined}
+                className={
+                  link.extra
+                    ? level === 0
+                      ? "hidden min-[1280px]:block"
+                      : "hidden"
+                    : undefined
+                }
               >
                 <a
                   href={`${homeHref}${link.href}`}
@@ -148,7 +246,7 @@ export function LandingNav({
             <LandingButton
               href={`${homeHref}#get-the-app`}
               size="nav"
-              className={BAR_CTA}
+              className={clsx(BAR_CTA, ctaHidden && "hidden!")}
             >
               {N_("Get the App")}
             </LandingButton>
@@ -160,7 +258,10 @@ export function LandingNav({
               aria-expanded={menuOpen}
               aria-controls={menuOpen ? "landing-menu" : undefined}
               onClick={() => setMenuOpen(true)}
-              className={clsx(MENU_CONTROL, hiddenWhenWide(openSource))}
+              className={clsx(
+                MENU_CONTROL,
+                hiddenWhenWide(openSource, level > 0),
+              )}
             >
               <Glyph name="menu" />
             </Pressable>
@@ -175,6 +276,7 @@ export function LandingNav({
         onClose={closeMenu}
         menuButton={menuButton}
         openSource={openSource}
+        always={level > 0}
       />
     </>
   );

@@ -65,6 +65,8 @@ export function negotiate(
 /**
  * Runs before first paint: sets <html lang dir> from `?lang=` in the address,
  * else the pick on this device, else the browser's languages, so a right-to-left
- * page never flashes left to right. Kept in step with `negotiate` and `dirOf`.
+ * page never flashes left to right. A page in another language is marked
+ * `data-i18n=loading` until its catalog is in (the provider clears it), so the
+ * landing never shows English words in a right-to-left or translated frame. Kept in step with `negotiate` and `dirOf`.
  */
-export const localeInitScript = `(function(){try{var s=["en","fr","pt","sw","ar"],l=null,q=/[?&]${LANG_PARAM}=([a-z]+)(?:&|$)/.exec(location.search);if(q&&s.indexOf(q[1])>=0)l=q[1];else{try{l=localStorage.getItem("${LOCALE_STORAGE_KEY}")}catch(e){}}if(s.indexOf(l)<0){l="en";var n=navigator.languages||[navigator.language];for(var i=0;i<n.length;i++){var b=String(n[i]).toLowerCase().split("-")[0];if(s.indexOf(b)>=0){l=b;break}}}var d=document.documentElement;d.lang=l;d.dir=l==="ar"?"rtl":"ltr"}catch(e){}})()`;
+export const localeInitScript = `(function(){try{var s=["en","fr","pt","sw","ar"],l=null,q=/[?&]${LANG_PARAM}=([a-z]+)(?:&|$)/.exec(location.search);if(q&&s.indexOf(q[1])>=0)l=q[1];else{try{l=localStorage.getItem("${LOCALE_STORAGE_KEY}")}catch(e){}}if(s.indexOf(l)<0){l="en";var n=navigator.languages||[navigator.language];for(var i=0;i<n.length;i++){var b=String(n[i]).toLowerCase().split("-")[0];if(s.indexOf(b)>=0){l=b;break}}}var d=document.documentElement;d.lang=l;d.dir=l==="ar"?"rtl":"ltr";if(l!=="en")d.setAttribute("data-i18n","loading")}catch(e){}})()`;
