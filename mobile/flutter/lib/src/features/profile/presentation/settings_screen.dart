@@ -148,7 +148,7 @@ bool _showsAds(WidgetRef ref) {
     return false;
   }
   if (ref.capabilityAllows(Capability.buyPromotion)) return true;
-  return ref.watch(adsCampaignsProvider).value?.isNotEmpty ?? false;
+  return ref.watch(adsCampaignsProvider).value?.items.isNotEmpty ?? false;
 }
 
 class _SettingsBody extends ConsumerWidget {

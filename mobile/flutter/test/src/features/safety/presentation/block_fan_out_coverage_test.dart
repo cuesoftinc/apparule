@@ -11,10 +11,8 @@ const String _contentRepositories =
 const Map<String, String> _ownOnly = <String, String>{
   'adsOwnPostsProvider': "the viewer's own looks to promote",
   'adsTotalsProvider': "the viewer's own campaign totals",
-  'adsCampaignsProvider': "the viewer's own campaigns",
   'adsCampaignProvider': "one of the viewer's own campaigns",
   'adsReportProvider': "the viewer's own campaign report",
-  'adsReceiptsProvider': "the viewer's own receipts",
   'adsRateCardProvider': 'the price list',
   '_weeksProvider': 'the fashion week calendar',
   'bodyRepositoryProvider': "the viewer's own body",

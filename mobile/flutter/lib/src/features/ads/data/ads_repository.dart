@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 abstract class AdsRepository {
   /// The viewer's campaigns, newest first; [status] limits to one.
   Future<List<Campaign>> campaigns({CampaignStatus? status});
+
+  /// One page of [campaigns].
+  Future<PagedPage<Campaign>> campaignsPage({
+    CampaignStatus? status,
+    String? cursor,
+  });
 
   Future<Campaign> campaign(String id);
 
@@ -78,7 +85,7 @@ abstract class AdsRepository {
 
   Future<CampaignReport> report(String id);
 
-  Future<List<Receipt>> receipts();
+  Future<PagedPage<Receipt>> receiptsPage({String? cursor});
 
   Future<Receipt> receipt(String id);
 

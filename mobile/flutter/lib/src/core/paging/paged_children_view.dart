@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
 import 'package:apparule/src/core/paging/paged_notifier.dart';
@@ -16,7 +18,9 @@ import 'package:material_ui/material_ui.dart';
 /// The near-end ask is always handed over ([PagedNotifier.loadMore] ignores
 /// it while a page loads, after the last and while a failed one waits):
 /// [AppRefreshScrollView] changes its widget tree when the ask goes null, and
-/// that would drop the scroll position each time a page starts loading.
+/// that would drop the scroll position each time a page starts loading. The
+/// ask is made after the frame: a scroll can report its size while the tree
+/// builds, and a provider may not change then.
 class PagedSliversView<T> extends StatelessWidget {
   const PagedSliversView({
     required this.state,
@@ -42,7 +46,7 @@ class PagedSliversView<T> extends StatelessWidget {
     padding: padding,
     screenInsets: screenInsets,
     onRefresh: onRefresh ?? notifier.refresh,
-    onNearEnd: notifier.loadMore,
+    onNearEnd: () => unawaited(Future<void>.microtask(notifier.loadMore)),
     slivers: <Widget>[
       ...slivers,
       PagedFooter<T>(state: state, onRetry: notifier.retry),
