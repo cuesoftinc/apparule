@@ -126,6 +126,7 @@ void main() {
     await tester.pump();
     expect(_enabled(tester), isTrue);
 
+    await tester.ensureVisible(find.text('Send Consent Request'));
     await tester.tap(find.text('Send Consent Request'));
     await tester.pumpAndSettle();
 
@@ -149,6 +150,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'parent');
     await tester.tap(find.text('I have asked my parent or guardian'));
     await tester.pump();
+    await tester.ensureVisible(find.text('Send Consent Request'));
     await tester.tap(find.text('Send Consent Request'));
     await tester.pump();
 
@@ -173,6 +175,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'me@example.com');
     await tester.tap(find.text('I have asked my parent or guardian'));
     await tester.pump();
+    await tester.ensureVisible(find.text('Send Consent Request'));
     await tester.tap(find.text('Send Consent Request'));
     await tester.pumpAndSettle();
 
