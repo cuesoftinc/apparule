@@ -5446,5 +5446,15 @@
   "webText1717": "Your portrait is removed from our servers. You can make a new one any time.",
   "webParentNameRule": "Enter your parent or guardian's name (2 to 80 characters).",
   "webParentNameChars": "Use letters, spaces, apostrophes and hyphens in your parent or guardian's name.",
-  "webParentOrGuardian": "Parent or Guardian"
+  "webParentOrGuardian": "Parent or Guardian",
+  "webOrderDetailsLink": "Order Details",
+  "webSelectState": "Select a state",
+  "webOrderDue": "Due {date}",
+  "webStillNeeded": "Still needed: {fields}",
+  "webNoRequestsYet": "This designer isn't taking requests yet",
+  "webOrderDueToday": "Due today",
+  "webOrderOneDayLeft": "1 day left",
+  "webOrderDaysLeft": "{count} days left",
+  "webOrderOneDayOverdue": "1 day overdue",
+  "webOrderDaysOverdue": "{count} days overdue"
 }

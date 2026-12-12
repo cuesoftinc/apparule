@@ -52,7 +52,16 @@ describe("OrderDetailsPane", () => {
     expect(screen.getByText("Snapshot · 6 values")).toBeInTheDocument();
     expect(screen.getByText("Delivery")).toBeInTheDocument();
     expect(screen.getByText("Kiki Adeyemi")).toBeInTheDocument();
-    expect(screen.getByText("14 Adeola Odeku St, Lagos")).toBeInTheDocument();
+    expect(
+      screen.getByText("14 Adeola Odeku St, Lagos, Lagos, Nigeria"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("delivery-row")).toHaveTextContent(
+      "+2348012345678",
+    );
+    expect(screen.getByTestId("budget-row")).toHaveTextContent("₦50,000");
+    expect(screen.getByTestId("snapshot-row")).not.toHaveTextContent(
+      "mediapipe_2d_v2",
+    );
     expect(
       screen.getByText("Slightly longer sleeves, please"),
     ).toBeInTheDocument();
@@ -63,13 +72,11 @@ describe("OrderDetailsPane", () => {
     expect(screen.getByTestId("accuracy-disclaimer")).toBeInTheDocument();
   });
 
-  it("values show in inches and centimetres, four of them until opened", async () => {
+  it("values show in inches and centimetres, every one of them", () => {
     show();
     const values = screen.getByTestId("snapshot-values");
-    expect(values.querySelectorAll("li")).toHaveLength(4);
-    expect(values).toHaveTextContent("15.0 in · 38.1 cm");
-    await userEvent.click(screen.getByTestId("snapshot-row"));
     expect(values.querySelectorAll("li")).toHaveLength(6);
+    expect(values).toHaveTextContent("15.0 in · 38.1 cm");
   });
 
   it("shows the empty row, never a date or a method, once the copy is erased", () => {

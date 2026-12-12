@@ -5446,5 +5446,15 @@
   "webText1717": "O teu retrato foi removido dos nossos servidores. Podes criar um novo quando quiseres.",
   "webParentNameRule": "Introduz o nome do teu pai ou encarregado de educação (2 a 80 carateres).",
   "webParentNameChars": "Usa letras, espaços, apóstrofos e hífenes no nome do teu pai ou encarregado de educação.",
-  "webParentOrGuardian": "Pai ou encarregado de educação"
+  "webParentOrGuardian": "Pai ou encarregado de educação",
+  "webOrderDetailsLink": "Detalhes do pedido",
+  "webSelectState": "Selecione um estado",
+  "webOrderDue": "Entrega em {date}",
+  "webStillNeeded": "Ainda falta: {fields}",
+  "webNoRequestsYet": "Este designer ainda não aceita pedidos",
+  "webOrderDueToday": "Entrega hoje",
+  "webOrderOneDayLeft": "falta 1 dia",
+  "webOrderDaysLeft": "faltam {count} dias",
+  "webOrderOneDayOverdue": "1 dia de atraso",
+  "webOrderDaysOverdue": "{count} dias de atraso"
 }

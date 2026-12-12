@@ -5446,5 +5446,15 @@
   "webText1717": "Picha yako ya uso imeondolewa kwenye seva zetu. Unaweza kutengeneza mpya wakati wowote.",
   "webParentNameRule": "Weka jina la mzazi au mlezi wako (herufi 2 hadi 80).",
   "webParentNameChars": "Tumia herufi, nafasi, apostrofi na vistari vifupi katika jina la mzazi au mlezi wako.",
-  "webParentOrGuardian": "Mzazi au mlezi"
+  "webParentOrGuardian": "Mzazi au mlezi",
+  "webOrderDetailsLink": "Maelezo ya agizo",
+  "webSelectState": "Chagua jimbo",
+  "webOrderDue": "Inatakiwa {date}",
+  "webStillNeeded": "Bado inahitajika: {fields}",
+  "webNoRequestsYet": "Mbunifu huyu bado hapokei maombi",
+  "webOrderDueToday": "Inatakiwa leo",
+  "webOrderOneDayLeft": "siku 1 imebaki",
+  "webOrderDaysLeft": "siku {count} zimebaki",
+  "webOrderOneDayOverdue": "siku 1 imepita",
+  "webOrderDaysOverdue": "siku {count} zimepita"
 }

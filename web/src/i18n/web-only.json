@@ -16350,5 +16350,75 @@
     "pt": "Pai ou encarregado de educação",
     "sw": "Mzazi au mlezi",
     "ar": "الوالد أو الوصي"
+  },
+  "webOrderDetailsLink": {
+    "en": "Order Details",
+    "fr": "Détails de la commande",
+    "pt": "Detalhes do pedido",
+    "sw": "Maelezo ya agizo",
+    "ar": "تفاصيل الطلب"
+  },
+  "webSelectState": {
+    "en": "Select a state",
+    "fr": "Choisissez un État",
+    "pt": "Selecione um estado",
+    "sw": "Chagua jimbo",
+    "ar": "اختر ولاية"
+  },
+  "webOrderDue": {
+    "en": "Due {date}",
+    "fr": "À rendre le {date}",
+    "pt": "Entrega em {date}",
+    "sw": "Inatakiwa {date}",
+    "ar": "موعد التسليم {date}"
+  },
+  "webStillNeeded": {
+    "en": "Still needed: {fields}",
+    "fr": "Encore requis : {fields}",
+    "pt": "Ainda falta: {fields}",
+    "sw": "Bado inahitajika: {fields}",
+    "ar": "لا يزال مطلوبًا: {fields}"
+  },
+  "webNoRequestsYet": {
+    "en": "This designer isn't taking requests yet",
+    "fr": "Ce créateur n’accepte pas encore de demandes",
+    "pt": "Este designer ainda não aceita pedidos",
+    "sw": "Mbunifu huyu bado hapokei maombi",
+    "ar": "هذا المصمم لا يقبل الطلبات بعد"
+  },
+  "webOrderDueToday": {
+    "en": "Due today",
+    "fr": "À rendre aujourd’hui",
+    "pt": "Entrega hoje",
+    "sw": "Inatakiwa leo",
+    "ar": "مستحق اليوم"
+  },
+  "webOrderOneDayLeft": {
+    "en": "1 day left",
+    "fr": "1 jour restant",
+    "pt": "falta 1 dia",
+    "sw": "siku 1 imebaki",
+    "ar": "باقي يوم واحد"
+  },
+  "webOrderDaysLeft": {
+    "en": "{count} days left",
+    "fr": "{count} jours restants",
+    "pt": "faltam {count} dias",
+    "sw": "siku {count} zimebaki",
+    "ar": "باقي {count} أيام"
+  },
+  "webOrderOneDayOverdue": {
+    "en": "1 day overdue",
+    "fr": "1 jour de retard",
+    "pt": "1 dia de atraso",
+    "sw": "siku 1 imepita",
+    "ar": "متأخر يوم واحد"
+  },
+  "webOrderDaysOverdue": {
+    "en": "{count} days overdue",
+    "fr": "{count} jours de retard",
+    "pt": "{count} dias de atraso",
+    "sw": "siku {count} zimepita",
+    "ar": "متأخر {count} أيام"
   }
 }
