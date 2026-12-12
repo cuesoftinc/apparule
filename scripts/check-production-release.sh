@@ -3,7 +3,9 @@
 # production workflow names the staging environment or project, runs a script from the tag's tree, signs in before its
 # gate, skips a gate, check, deploy or read-back step with its own if: or continue-on-error:, promotes digests staging did
 # not record or leaves out the web rollout and its read-back, or when another workflow
-# names the Production project or any environment but Sandbox. Exit 1 means it read nothing.
+# names the Production project or any environment but Sandbox, with one exception: mobile-android-store.yml may run in
+# the Production environment, which holds its Play publishing secrets, only as a manual run on main (see play_workflow).
+# Exit 1 means it read nothing.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -233,6 +235,30 @@ environments_of() {
   ' "$1"
 }
 
+# The Android store workflow is the one other workflow allowed in Production: it needs the Play publishing secrets that
+# environment holds. It may run there only as a manual run of main: workflow_dispatch alone, every job guarded to
+# refs/heads/main and in Production, every checkout from main, and nothing allowed to continue on error.
+play_workflow=.github/workflows/mobile-android-store.yml
+play_problem() { bad=$((bad + 1)); echo "$play_workflow: $*"; }
+check_play_workflow() {
+  local file=$play_workflow on_block triggers play_jobs guarded in_production checkouts from_main
+  on_block=$(awk '/^on:/ { inside = 1; next } inside && /^[^[:space:]#]/ { exit } inside { print }' "$file")
+  triggers=$(sed -nE 's/^  ([a-z_]+):.*/\1/p' <<<"$on_block" | sort -u | tr '\n' ' ')
+  [ "$triggers" = "workflow_dispatch " ] || play_problem "triggers on '${triggers% }', not workflow_dispatch alone"
+  play_jobs=$(awk '/^jobs:/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { n++ } END { print n + 0 }' "$file")
+  guarded=$(grep -cxF "    if: github.ref == 'refs/heads/main'" "$file")
+  in_production=$(grep -cxE '    environment: Production' "$file")
+  [ "$play_jobs" -gt 0 ] && [ "$guarded" -eq "$play_jobs" ] && [ "$(grep -cE '^    if:' "$file")" -eq "$play_jobs" ] ||
+    play_problem "$guarded of $play_jobs jobs carry the exact refs/heads/main if: guard"
+  [ "$in_production" -eq "$play_jobs" ] && [ "$(grep -cE '^    environment:' "$file")" -eq "$play_jobs" ] ||
+    play_problem "$in_production of $play_jobs jobs run in the literal Production environment"
+  checkouts=$(steps_of "$file" | awk -F'\t' '$3 ~ /C/' | wc -l | tr -d ' ')
+  from_main=$(steps_of "$file" | awk -F'\t' '$3 ~ /C/ && $3 ~ /M/' | wc -l | tr -d ' ')
+  [ "$checkouts" -gt 0 ] && [ "$checkouts" -eq "$from_main" ] || play_problem "$from_main of $checkouts checkouts take main"
+  grep -q 'continue-on-error' "$file" && play_problem "carries continue-on-error:"
+  return 0
+}
+
 # No other workflow reaches production: every environment it declares is the literal Sandbox, never an expression.
 shopt -s nullglob
 others=0
@@ -240,15 +266,22 @@ other_environments=0
 for file in .github/workflows/*.yml .github/workflows/*.yaml; do
   [ "$file" = "$prod" ] && continue
   others=$((others + 1))
-  if grep -nE 'environment:[[:space:]]*Production|name:[[:space:]]*Production|apparule-website' "$file" >/dev/null; then
+  allowed=Sandbox
+  production_names='environment:[[:space:]]*Production|name:[[:space:]]*Production|apparule-website'
+  if [ "$file" = "$play_workflow" ]; then
+    check_play_workflow
+    allowed=Production
+    production_names='name:[[:space:]]*Production|apparule-website'
+  fi
+  if grep -nE "$production_names" "$file" >/dev/null; then
     bad=$((bad + 1))
-    echo "$file: names the Production environment or project: $(grep -nE 'environment:[[:space:]]*Production|name:[[:space:]]*Production|apparule-website' "$file" | head -n 1)"
+    echo "$file: names the Production environment or project: $(grep -nE "$production_names" "$file" | head -n 1)"
   fi
   while IFS=: read -r number value; do
     other_environments=$((other_environments + 1))
-    if [ "$value" != Sandbox ]; then
+    if [ "$value" != "$allowed" ]; then
       bad=$((bad + 1))
-      echo "$file:$number: environment '$value' is not the literal Sandbox"
+      echo "$file:$number: environment '$value' is not the literal $allowed"
     fi
   done < <(environments_of "$file")
 done
