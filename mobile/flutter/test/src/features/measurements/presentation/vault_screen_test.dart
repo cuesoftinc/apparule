@@ -311,7 +311,8 @@ void main() {
     final pdfBytes = await pdfFile.readAsBytes();
     final pdfContent = latin1.decode(pdfBytes);
     expect(pdfContent, startsWith('%PDF-1.4'));
-    expect(pdfContent, contains(r'Shoulder: 16.7 in \(42.5 cm\)'));
+    expect(pdfContent, contains('Shoulder: 16.7 in)'));
+    expect(pdfContent, isNot(contains('cm)')));
 
     // The history sheet is still open — tap export again to test CSV
     await tester.tap(find.bySemanticsLabel('Export Session').first);
@@ -353,7 +354,8 @@ void main() {
     final pdfBytes = await fakeShare.lastParams!.files!.first.readAsBytes();
     final pdfContent = latin1.decode(pdfBytes);
     expect(pdfContent, startsWith('%PDF-1.4'));
-    expect(pdfContent, contains(r'Shoulder: 16.7 in \(42.5 cm\)'));
+    expect(pdfContent, contains('Shoulder: 16.7 in)'));
+    expect(pdfContent, isNot(contains('cm)')));
   });
 
   testWidgets('rows are 60 high flat rows on the 20 margin, the lead and the '

@@ -366,7 +366,10 @@ class MeasurementRepositoryFake
   }
 
   @override
-  Future<Uint8List> exportSessionPdf(String sessionId) async {
+  Future<Uint8List> exportSessionPdf(
+    String sessionId, {
+    MeasureUnit unit = MeasureUnit.inch,
+  }) async {
     maybeFailNext();
     final vault = await _ensureVault();
     final session = vault.firstWhere(
@@ -399,9 +402,10 @@ class MeasurementRepositoryFake
     ];
     for (final measurement in session.measurements) {
       final label = humanizeMeasureName(measurement.name);
-      final inches = (measurement.valueCm / cmPerInch).toStringAsFixed(1);
-      final cm = measurement.valueCm.toStringAsFixed(1);
-      lines.add('$label: $inches in ($cm cm)');
+      final value = unit == MeasureUnit.cm
+          ? '${measurement.valueCm.toStringAsFixed(1)} cm'
+          : '${(measurement.valueCm / cmPerInch).toStringAsFixed(1)} in';
+      lines.add('$label: $value');
     }
     lines.addAll(<String>['', kApparuleLink]);
     return minimalPdf(lines);

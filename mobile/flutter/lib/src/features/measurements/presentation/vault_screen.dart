@@ -579,6 +579,7 @@ class _VaultBody extends ConsumerWidget {
                       newest: newest,
                       latestValues: latestValues,
                       swavesText: swavesText,
+                      unit: unit,
                     ),
                   ),
                 ),
@@ -618,6 +619,7 @@ Future<void> shareMeasurements(
   required MeasurementSession newest,
   required List<Measurement> latestValues,
   required String swavesText,
+  required MeasureUnit unit,
 }) async {
   final l10n = context.l10n;
   final format = await Sheet.show<_ShareFormat>(
@@ -652,7 +654,10 @@ Future<void> shareMeasurements(
     case _ShareFormat.pdf:
       final fileName = 'apparule-session-$dateStr.pdf';
       try {
-        final bytes = await repository.exportSessionPdf(newest.id);
+        final bytes = await repository.exportSessionPdf(
+          newest.id,
+          unit: unit,
+        );
         final file = XFile.fromData(
           bytes,
           mimeType: 'application/pdf',

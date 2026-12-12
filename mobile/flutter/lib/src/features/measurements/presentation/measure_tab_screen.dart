@@ -199,6 +199,7 @@ class _MeasureBody extends ConsumerWidget {
               newest: newest,
               latestValues: latest,
               swavesText: swaves,
+              unit: unit,
             ),
           ),
         );
