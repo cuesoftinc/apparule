@@ -49,14 +49,19 @@ fp = D.get("floor_param")
 if fp:
     floor = body["height"] - body["head_l"]
     lo, hi = D.get("floor_lo", 0.2), D.get("floor_hi", 3.6)
+
+    def total(v):
+        put(fp, v)
+        try:
+            return MetaGarment(a.name, body, design).length()
+        except BaseException:
+            return 1e9
+
+    if abs(total(lo) - total(hi)) < 1e-6:
+        sys.exit(f"floor param {fp} does not move this garment's hem; name the length setting of the skirt, trousers or top it uses")
     for _ in range(26):
         mid = (lo + hi) / 2
-        put(fp, mid)
-        try:
-            tot = MetaGarment(a.name, body, design).length()
-        except BaseException:
-            tot = 1e9
-        if tot > floor - D.get("hem_gap", 8.0):
+        if total(mid) > floor - D.get("hem_gap", 8.0):
             hi = mid
         else:
             lo = mid
@@ -65,6 +70,8 @@ if fp:
 g = MetaGarment(a.name, body, design)
 pat = g.assembly()
 print("length", round(g.length(), 1), "floor", round(body["height"] - body["head_l"], 1), "self-intersecting", g.is_self_intersecting())
+if fp and g.length() < body["height"] - body["head_l"] - D.get("hem_gap", 8.0) - 10.0:
+    print("WARNING: the hem stops more than 10 cm short of the floor; the setting is at the end of its range")
 out = ROOT / "patterns"
 out.mkdir(exist_ok=True)
 el = out / a.name

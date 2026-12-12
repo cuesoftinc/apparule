@@ -177,3 +177,39 @@ def test_when_both_models_give_a_bad_reading_the_error_is_claudes(tmp_path):
     img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
     with pytest.raises(DesignError, match="could not be read"):
         _chain_reader("nope", "still nope", [])([img], None)
+
+
+FULL = flat_schema(
+    {
+        "meta": {
+            "upper": {"v": None, "range": ["FittedShirt", "Shirt", None], "type": "select_null"},
+            "bottom": {"v": None, "range": ["SkirtCircle", "Skirt2", "PencilSkirt", "GodetSkirt", None], "type": "select_null"},
+        },
+        "shirt": {"length": {"v": 1.2, "range": [0.5, 3.5], "type": "float"}},
+        "skirt": {"length": {"v": 0.2, "range": [-0.2, 0.95], "type": "float"}},
+        "flare-skirt": {"length": {"v": 0.2, "range": [-0.2, 0.95], "type": "float"}},
+        "pencil-skirt": {"length": {"v": 0.4, "range": [0.2, 0.95], "type": "float"}},
+        "godet-skirt": {"base": {"v": "PencilSkirt", "range": ["Skirt2", "PencilSkirt"], "type": "select"}},
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("settings", "named", "expected"),
+    [
+        ({"meta.bottom": "SkirtCircle"}, "skirt.length", "flare-skirt.length"),  # a setting of another skirt moves nothing: the gown stayed knee length
+        ({"meta.bottom": "Skirt2"}, "flare-skirt.length", "skirt.length"),
+        ({"meta.bottom": "PencilSkirt"}, "pencil-skirt.length", "pencil-skirt.length"),
+        ({"meta.bottom": "GodetSkirt"}, "pencil-skirt.length", "pencil-skirt.length"),
+        ({"meta.bottom": "GodetSkirt", "godet-skirt.base": "Skirt2"}, "pencil-skirt.length", "skirt.length"),
+        ({"meta.upper": "Shirt"}, "skirt.length", "shirt.length"),
+        ({"meta.bottom": "SkirtCircle"}, None, None),  # null stays a hem above the floor
+    ],
+)
+def test_the_floor_setting_is_the_one_that_moves_the_chosen_hem(settings, named, expected):
+    reading = parse_reading(answer(settings=settings, floor_param=named), FULL)
+    assert reading["design"]["floor_param"] == expected
+
+
+def test_the_prompt_tells_the_model_which_setting_each_skirt_takes():
+    assert "flare-skirt.length for SkirtCircle" in build_prompt(SCHEMA, None)

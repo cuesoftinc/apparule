@@ -95,7 +95,14 @@ def transfer(
     w = 1.0 / np.maximum(d, 1.0) ** 2
     w /= w.sum(1, keepdims=True)
     out = garment_v + _smooth(np.einsum("nk,nkc->nc", w, (new_body_v - ref_body_v)[idx]), garment_f, 2)
-    return lift_off_skin(out, garment_f, new_body_v, new_body_f, gap_cm)
+    return rest_on_floor(lift_off_skin(out, garment_f, new_body_v, new_body_f, gap_cm), new_body_v, gap_cm)
+
+
+def rest_on_floor(cloth_v: np.ndarray, body_v: np.ndarray, gap_cm: float = 0.5) -> np.ndarray:
+    """No cloth vertex below the body's soles: a hem the drape left under the floor (older drapes had no floor) is raised onto it."""
+    out = cloth_v.copy()
+    out[:, 1] = np.maximum(out[:, 1], body_v[:, 1].min() + gap_cm)
+    return out
 
 
 def lift_off_skin(cloth_v: np.ndarray, cloth_f: np.ndarray, body_v: np.ndarray, body_f: np.ndarray, gap_cm: float = 0.5) -> np.ndarray:
@@ -171,6 +178,11 @@ def vertex_normals(v: np.ndarray, f: np.ndarray) -> np.ndarray:
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
 
+def srgb_to_linear(rgb: list[float]) -> list[float]:
+    """sRGB channels (0 to 1) to the linear values glTF's baseColorFactor holds; viewers convert back for the screen."""
+    return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+
+
 def _frame(v: np.ndarray, floor: float) -> np.ndarray:
     return (v - np.array([0.0, floor, 0.0])) / 100.0
 
@@ -193,7 +205,7 @@ def write_glb(
         b.g.materials.append(Material(name="skin", pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[0.55, 0.38, 0.28, 1.0], metallicFactor=0.0, roughnessFactor=0.55)))
         bv = _frame(body_v, floor)
         b.mesh("body", bv, vertex_normals(bv, body_f), None, body_f, len(b.g.materials) - 1)
-    rgb = [int(base_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    rgb = srgb_to_linear([int(base_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)])
     b.g.materials.append(
         Material(name=GARMENT_MATERIAL, doubleSided=True, pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[*rgb, 1.0], metallicFactor=0.0, roughnessFactor=0.8))
     )
@@ -227,7 +239,7 @@ def run_job(job: dict, images: list[Path], out_dir: Path, ad: Adapters) -> dict:
         reading = ad.read_design(images, job.get("wearer_hint"))
         cloth_v, cloth_f, ref_v = ad.drape(reading, job["job_id"])
         _, body_f = ad.body(reading["wearer"])
-        cloth_v = lift_off_skin(cloth_v, cloth_f, ref_v, body_f)
+        cloth_v = rest_on_floor(lift_off_skin(cloth_v, cloth_f, ref_v, body_f), ref_v)
         out_dir.mkdir(parents=True, exist_ok=True)
         glb = out_dir / f"{job['job_id']}.glb"
         write_glb(glb, cloth_v, cloth_f, ref_v, body_f, reading["base_colour"], {"summary": reading.get("summary", "")})

@@ -32,6 +32,8 @@ DAMPING = 2.0  # 1/s
 MAX_SPEED = 1500.0  # cm/s
 BODY_THICKNESS = 0.3  # cm kept between the cloth and the body
 BODY_FRICTION = 0.5
+GROUND_THICKNESS = 0.3  # cm kept between the cloth and the floor plane (y = 0, the soles)
+GROUND_FRICTION = 0.5
 SELF_RADIUS = 0.35  # cm; two particles closer than twice this are pushed apart
 SELF_SKIP = 1.6  # cm; particles that start closer than this (neighbours, seams) never repel each other
 ZERO_GRAVITY_FRAMES = 20  # the seams close first
@@ -189,6 +191,16 @@ def body_collide(x: wp.array(dtype=wp.vec3), prev: wp.array(dtype=wp.vec3), mesh
 
 
 @wp.kernel
+def ground(x: wp.array(dtype=wp.vec3), prev: wp.array(dtype=wp.vec3), level: float, friction: float):
+    """The floor: a hem that reaches it rests on it, where it would otherwise hang through the floor and bunch under the feet."""
+    i = wp.tid()
+    p = x[i]
+    if p[1] < level:
+        move = p - prev[i]
+        x[i] = wp.vec3(prev[i][0] + move[0] * (1.0 - friction), level, prev[i][2] + move[2] * (1.0 - friction))
+
+
+@wp.kernel
 def finish(x: wp.array(dtype=wp.vec3), prev: wp.array(dtype=wp.vec3), v: wp.array(dtype=wp.vec3), dt: float, vmax: float):
     i = wp.tid()
     vi = (x[i] - prev[i]) / dt
@@ -216,7 +228,7 @@ def attachments(labels: dict, body: dict) -> list[tuple[list[int], tuple[float, 
     return out
 
 
-def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: int, every: int = 0, device=None, log=print):
+def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: int, every: int = 0, device=None, log=print, floor: float = 0.0):
     """Frames (the box position, every `every`-th frame, the last) and the number of frames run; stops early once the cloth has settled."""
     device = device or wp.get_preferred_device()
     n = len(cloth_v)
@@ -267,6 +279,7 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
             wp.launch(repel, dim=n, inputs=[grid.id, x, start, SELF_RADIUS, SELF_SKIP, dx, count], device=device)
             wp.launch(apply_corrections, dim=n, inputs=[x, dx, count, 1.0], device=device)
             wp.launch(body_collide, dim=n, inputs=[x, prev, body.id, BODY_THICKNESS, BODY_FRICTION, 30.0], device=device)
+            wp.launch(ground, dim=n, inputs=[x, prev, floor + GROUND_THICKNESS, GROUND_FRICTION], device=device)
             wp.launch(finish, dim=n, inputs=[x, prev, v, dt, MAX_SPEED], device=device)
         if frame % 10 == 9:
             now = x.numpy()
@@ -316,7 +329,7 @@ def main(argv=None) -> None:
     lens_path = folder / f"{a.name}_orig_lens.pickle"
     orig_lens = pickle.loads(lens_path.read_bytes()) if lens_path.exists() else None  # noqa: S301  written by garment_box.py in the same job
     labels = yaml.safe_load((folder / f"{a.name}_vertex_labels.yaml").read_text()) or {}
-    frames, ran = simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, attachments(labels, body_info), a.steps, a.every)
+    frames, ran = simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, attachments(labels, body_info), a.steps, a.every, floor=float(body_v[:, 1].min()))
     np.savez_compressed(
         a.out,
         frames=frames,
