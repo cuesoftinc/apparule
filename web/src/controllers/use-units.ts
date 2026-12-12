@@ -11,6 +11,7 @@ import {
   systemForLocale,
   type UnitSystem,
 } from "@/lib/height";
+import { accountRepo } from "@/models/repositories/account-repo";
 import { useLocalPref } from "./use-local-pref";
 
 const SYSTEM_KEY = "apparule.unit_system";
@@ -36,7 +37,13 @@ export function useUnits() {
 
   return {
     system,
-    setSystem: (next: UnitSystem) => setStored(next),
+    setSystem: (next: UnitSystem) => {
+      setStored(next);
+      // The pick also lives on the account, so every export is written in it.
+      void accountRepo
+        .updateMe({ measurement_unit: next === "metric" ? "cm" : "in" })
+        .catch(() => undefined);
+    },
     heightCm,
     setHeightCm: (cm: number) => setStoredHeight(String(cm)),
   };
