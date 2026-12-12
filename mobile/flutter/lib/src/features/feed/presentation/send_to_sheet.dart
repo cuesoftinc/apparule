@@ -371,7 +371,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
           ? (p.city.isEmpty
                 ? l10n.sendToDesigner
                 : l10n.newMessageDesigner(p.city))
-          : l10n.newMessagePerson(p.username, p.city),
+          : (p.city.isEmpty
+                ? '@${p.username}'
+                : l10n.newMessagePerson(p.username, p.city)),
       image: seedMediaImageOrNull(p.avatarAsset),
       trailing: MemberTrailing.check,
       selected: _selected.any((s) => s.username == p.username),

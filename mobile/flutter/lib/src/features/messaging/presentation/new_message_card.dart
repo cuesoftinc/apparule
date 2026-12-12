@@ -413,8 +413,12 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
                 key: ValueKey<String>(p.username),
                 name: p.displayName,
                 handle: p.isDesigner
-                    ? l10n.newMessageDesigner(p.city)
-                    : l10n.newMessagePerson(p.username, p.city),
+                    ? (p.city.isEmpty
+                          ? l10n.sendToDesigner
+                          : l10n.newMessageDesigner(p.city))
+                    : (p.city.isEmpty
+                          ? '@${p.username}'
+                          : l10n.newMessagePerson(p.username, p.city)),
                 image: seedMediaImageOrNull(p.avatarAsset),
                 onPressed: () => _toggle(p),
               ),
