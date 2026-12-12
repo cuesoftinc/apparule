@@ -2278,7 +2278,7 @@
   "@youShortcutSaved": {
     "description": "You tab shortcut row: shows the saved looks."
   },
-  "youShortcutVault": "Try-On Vault",
+  "youShortcutVault": "Measurement Vault",
   "@youShortcutVault": {
     "description": "You tab shortcut row: opens the measurement and try-on vault."
   },

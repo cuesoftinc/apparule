@@ -59,7 +59,6 @@ class _CreateChooserBody extends ConsumerWidget {
             icon: AppIcons.camera,
             title: l10n.createChooserMeasureTitle,
             subtitle: l10n.createChooserMeasureMeta,
-            primary: true,
             onTap: () {
               Navigator.of(context).pop();
               // The guide-first-run branch lives in the shared launcher.

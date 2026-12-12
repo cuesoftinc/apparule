@@ -5,6 +5,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_bar.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -519,59 +521,51 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: context.pageGround,
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.composerTitle,
-        onBack: back,
-      ),
-      resizeToAvoidBottomInset: false,
-      body: FloatingBarHost(
-        body: KeyboardFit(
-          child: Builder(
-            builder: (context) => ListView(
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s24,
-                ),
-              ),
-              children: <Widget>[
-                photosLabel,
-                const SizedBox(height: AppSpaceTokens.s8),
-                if (_media.isEmpty) ...<Widget>[
-                  _AddZone(
-                    label: l10n.composerAddPhotos,
-                    onTap: _posting ? null : _addPhotos,
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s12),
-                  limits,
-                ] else
-                  grid(),
-                ...refusalCards,
-                const SizedBox(height: AppSpaceTokens.s24),
-                captionLabel,
-                const SizedBox(height: AppSpaceTokens.s8),
-                captionField(),
-                if (snapshotOffered) ...<Widget>[
-                  const SizedBox(height: AppSpaceTokens.s24),
-                  snapshot,
-                ],
-                if (tagsStep != null) ...<Widget>[
-                  const SizedBox(height: AppSpaceTokens.s24),
-                  tagsStep,
-                ],
-                const SizedBox(height: AppSpaceTokens.s24),
-                modelTags,
-              ],
+    return AppScreen(
+      title: l10n.composerTitle,
+      backLabel: l10n.storyBackLabel,
+      onBack: back,
+      actions: <Widget>[postButton],
+      body: Builder(
+        builder: (context) => ListView(
+          padding: appScrollPadding(
+            context,
+            const EdgeInsets.fromLTRB(
+              AppLayoutTokens.pageMargin,
+              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
+              AppSpaceTokens.s24,
             ),
           ),
+          children: <Widget>[
+            photosLabel,
+            const SizedBox(height: AppSpaceTokens.s8),
+            if (_media.isEmpty) ...<Widget>[
+              _AddZone(
+                label: l10n.composerAddPhotos,
+                onTap: _posting ? null : _addPhotos,
+              ),
+              const SizedBox(height: AppSpaceTokens.s12),
+              limits,
+            ] else
+              grid(),
+            ...refusalCards,
+            const SizedBox(height: AppSpaceTokens.s24),
+            captionLabel,
+            const SizedBox(height: AppSpaceTokens.s8),
+            captionField(),
+            if (snapshotOffered) ...<Widget>[
+              const SizedBox(height: AppSpaceTokens.s24),
+              snapshot,
+            ],
+            if (tagsStep != null) ...<Widget>[
+              const SizedBox(height: AppSpaceTokens.s24),
+              tagsStep,
+            ],
+            const SizedBox(height: AppSpaceTokens.s24),
+            modelTags,
+          ],
         ),
-        bar: FloatingActionBar(actions: <Widget>[postButton]),
       ),
     );
   }

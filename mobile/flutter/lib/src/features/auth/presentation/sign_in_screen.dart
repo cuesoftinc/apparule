@@ -235,6 +235,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
     return Scaffold(
       body: SafeArea(
+        top: false,
         minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
         child: CustomScrollView(
           slivers: <Widget>[
@@ -374,14 +375,27 @@ class _LegalLineState extends State<_LegalLine> {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
+    final link = TextStyle(
+      color: colors.accentPressed,
+      decoration: TextDecoration.underline,
+      decorationColor: colors.accentPressed,
+    );
     return Text.rich(
       TextSpan(
         style: typography.caption.copyWith(color: colors.textSecondary),
         children: <InlineSpan>[
           TextSpan(text: '${l10n.welcomeLegalPrefix} '),
-          TextSpan(text: l10n.welcomeLegalTerms, recognizer: _terms),
+          TextSpan(
+            text: l10n.welcomeLegalTerms,
+            recognizer: _terms,
+            style: link,
+          ),
           TextSpan(text: ' ${l10n.welcomeLegalAnd} '),
-          TextSpan(text: l10n.welcomeLegalPrivacy, recognizer: _privacy),
+          TextSpan(
+            text: l10n.welcomeLegalPrivacy,
+            recognizer: _privacy,
+            style: link,
+          ),
           TextSpan(text: l10n.welcomeLegalEnd),
         ],
       ),

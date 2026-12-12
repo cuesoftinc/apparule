@@ -133,7 +133,7 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
             ? null
             : draft.phone
             ? l10n.phoneCodeSubtitle(draft.address)
-            : l10n.emailCodeSubtitle(draft.address),
+            : l10n.emailCodeSubtitle(_unbroken(draft.address)),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,3 +181,8 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
     );
   }
 }
+
+/// [address] with a word joiner after each hyphen and at sign, so it wraps
+/// as one word instead of breaking inside the address.
+String _unbroken(String address) =>
+    address.replaceAllMapped(RegExp(r'[-@.]'), (m) => '\u2060${m[0]}\u2060');
