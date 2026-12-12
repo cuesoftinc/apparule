@@ -580,6 +580,7 @@ export function Section({
   padding = true,
   screen = false,
   fill = false,
+  bare = false,
   labelledBy,
   children,
   className,
@@ -598,6 +599,8 @@ export function Section({
   screen?: boolean;
   /** The content takes the section's whole height (a hero whose art fills what the copy leaves). */
   fill?: boolean;
+  /** The children run the screen's full width, outside the content column. */
+  bare?: boolean;
   labelledBy?: string;
   children: ReactNode;
   className?: string;
@@ -630,14 +633,18 @@ export function Section({
         <Parallax amplitude={90} className="ln-glow" />
       </div>
       {objects ? <Objects items={objects} topFade={id !== "top"} /> : null}
-      <Container
-        className={clsx(
-          objects && "relative z-10",
-          fill && "flex min-h-0 flex-1 flex-col",
-        )}
-      >
-        {children}
-      </Container>
+      {bare ? (
+        <div className={clsx(objects && "relative z-10")}>{children}</div>
+      ) : (
+        <Container
+          className={clsx(
+            objects && "relative z-10",
+            fill && "flex min-h-0 flex-1 flex-col",
+          )}
+        >
+          {children}
+        </Container>
+      )}
     </Reveal>
   );
 }

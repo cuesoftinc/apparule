@@ -2,13 +2,11 @@
   "name": "apparule-og-card",
   "version": "0.0.0",
   "private": true,
-  "description": "Renders the Apparule link cards with the Cuesoft design system. Kept apart from the web app so installing the web app needs no package token.",
+  "type": "module",
+  "description": "Renders the Apparule link cards in the site's own fonts and landing button. Kept apart from the web app so installing the web app needs no Playwright browser.",
   "scripts": {
-    "og": "cuesoft-og-card --config commercial.config.mjs && cuesoft-og-card --config open-source.config.mjs",
-    "og:check": "cuesoft-og-card --config commercial.config.mjs --check && cuesoft-og-card --config open-source.config.mjs --check"
-  },
-  "dependencies": {
-    "@cuesoftinc/design-system": "1.126.0"
+    "og": "node render.mjs --config commercial.config.mjs && node render.mjs --config open-source.config.mjs",
+    "og:check": "node render.mjs --config commercial.config.mjs --check && node render.mjs --config open-source.config.mjs --check"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"

@@ -183,10 +183,10 @@ run-commerce: api/commerce/.env ## Run api/commerce natively on :8083
 run-web: ## Run the web app natively on :3000
 	cd web && npm install && npm run dev
 
-og: ## Render both link cards (public/og-image*.png) with the design system pinned in web/tools/og-card; NODE_AUTH_TOKEN needs read:packages on the cuesoftinc registry
+og: ## Render both link cards (public/og-image*.png) in the landing's fonts and round button with web/tools/og-card
 	cd web/tools/og-card && npm ci && npm run og
 
-og-check: ## Fail when a link card is not what the pinned design system renders from its config; same token as og
+og-check: ## Fail when a link card is not what web/tools/og-card renders from its config
 	cd web/tools/og-card && npm ci && npm run og:check
 
 email-header: ## Redraw the email header bands (web/public/email) from the wordmark; needs web/node_modules
