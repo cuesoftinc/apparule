@@ -95,6 +95,9 @@ test.describe("desktop 1440", () => {
     await page.getByRole("radio", { name: "cm" }).click();
     await page.reload();
     await expect(page.getByRole("radio", { name: "cm" })).toBeChecked();
+    // The unit is saved on the mock account every test shares: leave it as found.
+    await page.getByRole("radio", { name: "ft in" }).click();
+    await expect(page.getByRole("radio", { name: "ft in" })).toBeChecked();
   });
 
   test("Edit Profile and Profile Location save and read back", async ({

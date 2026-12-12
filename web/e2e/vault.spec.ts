@@ -33,7 +33,12 @@ async function signIn(page: Page) {
 }
 
 async function openVault(page: Page) {
-  // Imperial to start; a pick made in the page survives reloads.
+  // Imperial to start: the account's saved unit wins over the browser's, and
+  // the mock account is shared by every test, so a cm pick must not carry over.
+  await page.request.patch("/api/mock/v1/me", {
+    data: { measurement_unit: "in" },
+  });
+  // A pick made in the page survives reloads.
   await page.addInitScript(() => {
     if (!localStorage.getItem("apparule.unit_system"))
       localStorage.setItem("apparule.unit_system", "imperial");
