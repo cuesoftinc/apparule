@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,7 +106,11 @@ class ProcessingConstellation extends StatelessWidget {
                     padding: const EdgeInsetsDirectional.only(
                       end: AppSpaceTokens.s4,
                     ),
-                    child: Icon(icon, size: 14, color: statusColor),
+                    child: Icon(
+                      icon,
+                      size: AppIconTokens.tiny,
+                      color: statusColor,
+                    ),
                   ),
                 Flexible(
                   child: Text(

@@ -3,6 +3,7 @@ import 'dart:async' show Timer, unawaited;
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -1268,7 +1269,7 @@ class _ReviewStepState extends State<_ReviewStep> {
                           _snapshotOpen
                               ? AppIcons.chevronUp
                               : AppIcons.chevronDown,
-                          size: 20,
+                          size: AppIconTokens.sm,
                           color: colors.textSecondary,
                         ),
                       ],
@@ -1411,7 +1412,7 @@ class _SuccessView extends StatelessWidget {
                   alignment: Alignment.bottomCenter,
                   child: Icon(
                     AppIcons.check,
-                    size: 48,
+                    size: AppIconTokens.hero,
                     color: colors.stateFits,
                   ),
                 ),

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -256,7 +257,7 @@ class EstimateCard extends StatelessWidget {
             children: <Widget>[
               Icon(
                 below ? AppIcons.alert : AppIcons.target,
-                size: 16,
+                size: AppIconTokens.small,
                 color: below ? colors.stateTight : colors.textSecondary,
               ),
               const SizedBox(width: AppSpaceTokens.s6),
@@ -366,7 +367,7 @@ class ReviewResultCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(glyph, size: 20, color: ink),
+              Icon(glyph, size: AppIconTokens.sm, color: ink),
               const SizedBox(width: AppSpaceTokens.s8),
               Expanded(
                 child: Text(

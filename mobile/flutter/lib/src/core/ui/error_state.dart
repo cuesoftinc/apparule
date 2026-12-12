@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -38,7 +39,7 @@ class ErrorState extends StatelessWidget {
               kind == ErrorStateKind.offline
                   ? AppIcons.wifiOff
                   : AppIcons.alert,
-              size: 32,
+              size: AppIconTokens.xl,
               color: colors.textSecondary,
             ),
             const SizedBox(height: AppSpaceTokens.s12),

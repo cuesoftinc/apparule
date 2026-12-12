@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
@@ -445,9 +446,8 @@ class _TierSummary extends ConsumerWidget {
           Button(
             label: none ? l10n.goLiveAddTiers : l10n.goLiveEditTiers,
             kind: ButtonKind.ghost,
-            onPressed: () => unawaited(
-              EventTicketsRoute(id: event.id).push<void>(context),
-            ),
+            onPressed: () =>
+                unawaited(EventTicketsRoute(id: event.id).push<void>(context)),
           ),
         ],
       ),
@@ -477,7 +477,7 @@ class _SwitchRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           const SizedBox(width: AppSpaceTokens.s16),
-          Icon(icon, size: 20, color: colors.textPrimary),
+          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
           const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Text(
@@ -534,7 +534,11 @@ class _Preview extends StatelessWidget {
                 color: colors.glassPill,
                 shape: BoxShape.circle,
               ),
-              child: Icon(AppIcons.flip, size: 18, color: colors.textOnMedia),
+              child: Icon(
+                AppIcons.flip,
+                size: AppIconTokens.compact,
+                color: colors.textOnMedia,
+              ),
             ),
           ),
         ),

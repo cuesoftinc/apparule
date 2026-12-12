@@ -545,10 +545,7 @@ class _CommentsSkeleton extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Skeleton.block(
-                              width: double.infinity,
-                              height: 12,
-                            ),
+                            Skeleton.block(width: double.infinity, height: 12),
                             SizedBox(height: AppSpaceTokens.s8),
                             Skeleton.block(width: 140, height: 12),
                           ],

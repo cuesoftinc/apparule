@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -102,7 +103,7 @@ class MeasurementCard extends StatelessWidget {
                           source == MeasurementSource.scan
                               ? AppIcons.camera
                               : AppIcons.edit,
-                          size: 12,
+                          size: AppIconTokens.micro,
                           color: colors.text2,
                         ),
                         const SizedBox(width: AppSpaceTokens.s4),

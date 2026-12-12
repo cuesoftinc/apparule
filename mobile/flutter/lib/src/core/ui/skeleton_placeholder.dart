@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Temporary skeleton-wave scaffolding: the shared body every placeholder
@@ -27,7 +28,7 @@ class SkeletonPlaceholder extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 48, color: colors.text2),
+            Icon(icon, size: AppIconTokens.hero, color: colors.text2),
             SizedBox(height: spacing.s4),
             Text(
               title,

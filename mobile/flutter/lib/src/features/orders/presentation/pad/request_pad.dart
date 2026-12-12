@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -436,7 +437,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
         child: Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            Icon(icon, size: 24, color: colors.textPrimary),
+            Icon(icon, size: AppIconTokens.md, color: colors.textPrimary),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -510,7 +511,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
             onPressed: () => setState(() => _open = !_open),
             trailing: Icon(
               _open ? AppIcons.chevronUp : AppIcons.chevronRight,
-              size: 20,
+              size: AppIconTokens.sm,
               color: colors.textSecondary,
             ),
           ),

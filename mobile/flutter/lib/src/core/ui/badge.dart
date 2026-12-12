@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,7 +124,7 @@ class AppBadge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (glyph != null) ...<Widget>[
-              Icon(glyph, size: 14, color: ink),
+              Icon(glyph, size: AppIconTokens.tiny, color: ink),
               const SizedBox(width: AppSpaceTokens.s6),
             ],
             Flexible(

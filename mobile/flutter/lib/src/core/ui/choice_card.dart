@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -56,7 +57,7 @@ class ChoiceCard extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 28, color: colors.text),
+              Icon(icon, size: AppIconTokens.lg, color: colors.text),
               const SizedBox(width: AppSpaceTokens.s14),
               Expanded(
                 child: Column(
@@ -77,7 +78,11 @@ class ChoiceCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpaceTokens.s14),
-              Icon(AppIcons.chevronRight, size: 20, color: colors.text),
+              Icon(
+                AppIcons.chevronRight,
+                size: AppIconTokens.sm,
+                color: colors.text,
+              ),
             ],
           ),
         ),

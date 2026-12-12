@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -60,7 +61,11 @@ class RecipientChip extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpaceTokens.s6),
-                Icon(AppIcons.close, size: 16, color: colors.textPrimary),
+                Icon(
+                  AppIcons.close,
+                  size: AppIconTokens.small,
+                  color: colors.textPrimary,
+                ),
               ],
             ),
           ),

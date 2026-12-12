@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
@@ -191,10 +192,7 @@ class _OrderDetailSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(
-        context,
-        _bodyPadding,
-      ),
+      padding: appScrollPadding(context, _bodyPadding),
       children: const <Widget>[
         AppBone(height: 112),
         SizedBox(height: AppLayoutTokens.sectionGap),
@@ -911,7 +909,11 @@ class _SnapshotCard extends StatelessWidget {
           Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              Icon(AppIcons.ruler, size: 18, color: colors.textSecondary),
+              Icon(
+                AppIcons.ruler,
+                size: AppIconTokens.compact,
+                color: colors.textSecondary,
+              ),
               Expanded(
                 child: Text(
                   l10n.orderSnapshotHeading,
@@ -1360,9 +1362,7 @@ class _ThreadPhotos extends StatelessWidget {
                 child: Center(
                   child: Text(
                     '+$extra',
-                    style: typography.heading.copyWith(
-                      color: colors.bgSurface,
-                    ),
+                    style: typography.heading.copyWith(color: colors.bgSurface),
                   ),
                 ),
               ),

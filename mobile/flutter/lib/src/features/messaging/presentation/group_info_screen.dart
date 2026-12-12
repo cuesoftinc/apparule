@@ -330,13 +330,7 @@ class _BodyState extends ConsumerState<_Body> {
     if (context.windowClass.isCompact) {
       return ListView(
         padding: padding,
-        children: <Widget>[
-          ...head,
-          addPeople,
-          mute,
-          ...members,
-          ...exits,
-        ],
+        children: <Widget>[...head, addPeople, mute, ...members, ...exits],
       );
     }
     // In an iPad pane every row runs the same width, so the switch, the

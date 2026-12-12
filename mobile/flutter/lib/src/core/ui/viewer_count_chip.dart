@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -28,7 +29,11 @@ class ViewerCountChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(AppIcons.eye, size: 14, color: colors.textOnMedia),
+            Icon(
+              AppIcons.eye,
+              size: AppIconTokens.tiny,
+              color: colors.textOnMedia,
+            ),
             const SizedBox(width: AppSpaceTokens.s4),
             Text(
               count,

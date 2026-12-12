@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -88,13 +89,17 @@ class MemberRow extends StatelessWidget {
                   child: selected
                       ? Icon(
                           AppIcons.check,
-                          size: 14,
+                          size: AppIconTokens.tiny,
                           color: colors.textOnAccent,
                         )
                       : null,
                 ),
               if (trailing == MemberTrailing.remove)
-                Icon(AppIcons.close, size: 20, color: colors.textSecondary),
+                Icon(
+                  AppIcons.close,
+                  size: AppIconTokens.sm,
+                  color: colors.textSecondary,
+                ),
             ],
           ),
         ),

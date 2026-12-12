@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
@@ -89,7 +90,7 @@ class CoverPicker extends StatelessWidget {
                         child: SizedBox.expand(
                           child: Icon(
                             AppIcons.plus,
-                            size: 20,
+                            size: AppIconTokens.sm,
                             color: colors.textSecondary,
                           ),
                         ),
@@ -119,7 +120,7 @@ class CoverPicker extends StatelessWidget {
                                 ),
                                 child: Icon(
                                   AppIcons.check,
-                                  size: 12,
+                                  size: AppIconTokens.micro,
                                   color: colors.textOnAccent,
                                 ),
                               ),

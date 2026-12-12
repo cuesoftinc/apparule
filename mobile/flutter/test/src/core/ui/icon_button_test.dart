@@ -19,7 +19,7 @@ void main() {
 
   group('AppIconButton variants', () {
     testWidgets(
-      'faces are 40, 44 and 48 with 20, 22 and 24 glyphs, taps at least 44',
+      'faces are 40, 44 and 48 with 20, 24 and 24 glyphs, taps at least 44',
       (
         tester,
       ) async {
@@ -59,7 +59,7 @@ void main() {
         }
         expect(
           AppIconButtonSize.values.map((s) => (s.box, s.glyph)),
-          <(double, double)>[(40, 20), (44, 22), (48, 24)],
+          <(double, double)>[(40, 20), (44, 24), (48, 24)],
         );
       },
     );

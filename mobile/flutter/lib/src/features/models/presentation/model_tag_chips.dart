@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -169,7 +170,11 @@ class _Chip extends StatelessWidget {
               tag.displayName,
               style: type.label.copyWith(color: colors.textPrimary),
             ),
-            Icon(AppIcons.chevronRight, size: 14, color: colors.textSecondary),
+            Icon(
+              AppIcons.chevronRight,
+              size: AppIconTokens.tiny,
+              color: colors.textSecondary,
+            ),
           ],
         ),
       ),

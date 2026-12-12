@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
@@ -164,7 +165,7 @@ class ModelTile extends StatelessWidget {
                     ),
                     child: Icon(
                       AppIcons.close,
-                      size: 16,
+                      size: AppIconTokens.small,
                       color: colors.textOnMedia,
                     ),
                   ),

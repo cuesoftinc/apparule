@@ -358,7 +358,11 @@ class AppLoadFailed extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: AppLayoutTokens.itemGap,
           children: <Widget>[
-            Icon(AppIcons.alert, size: 28, color: colors.stateDanger),
+            Icon(
+              AppIcons.alert,
+              size: AppIconTokens.lg,
+              color: colors.stateDanger,
+            ),
             Text(
               message,
               textAlign: TextAlign.center,

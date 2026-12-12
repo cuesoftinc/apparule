@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,9 +9,9 @@ import 'package:material_ui/material_ui.dart';
 /// target), each with a larger glyph. The face is that size; the tap area is
 /// never under [AppIconButton.touchTarget].
 enum AppIconButtonSize {
-  s(40, 20),
-  m(44, 22),
-  l(48, 24);
+  s(40, AppIconTokens.sm),
+  m(44, AppIconTokens.md),
+  l(48, AppIconTokens.md);
 
   const AppIconButtonSize(this.box, this.glyph);
 

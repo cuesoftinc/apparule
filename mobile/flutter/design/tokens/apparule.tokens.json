@@ -162,11 +162,17 @@
     "emphasized": [0.05, 0.7, 0.1, 1]
   },
   "icon": {
+    "micro": 12,
+    "tiny": 14,
+    "small": 16,
+    "compact": 18,
     "sm": 20,
     "md": 24,
     "lg": 28,
     "xl": 32,
-    "tab-ios": 22
+    "xxl": 40,
+    "hero": 48,
+    "tab-ios": 24
   },
   "scroll": {
     "hide-distance": 56,

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -91,7 +92,7 @@ class AppSectionHead extends StatelessWidget {
                           const SizedBox(width: AppSpaceTokens.s2),
                           Icon(
                             AppIcons.chevronRight,
-                            size: 16,
+                            size: AppIconTokens.small,
                             color: colors.textSecondary,
                           ),
                         ],
@@ -245,7 +246,7 @@ class AppFlatRow extends StatelessWidget {
               if (icon != null)
                 Icon(
                   icon,
-                  size: 24,
+                  size: AppIconTokens.md,
                   color: plainIcon ? colors.textPrimary : ink,
                 ),
               Expanded(
@@ -306,7 +307,11 @@ class AppFlatRow extends StatelessWidget {
               width: 20,
               height: 20,
               child: selected
-                  ? Icon(AppIcons.check, size: 20, color: colors.accentDefault)
+                  ? Icon(
+                      AppIcons.check,
+                      size: AppIconTokens.sm,
+                      color: colors.accentDefault,
+                    )
                   : null,
             ),
           ),
@@ -341,7 +346,7 @@ class _Chevron extends StatelessWidget {
     // The glyph's ink ends 4 px inside its box; the box ends where a switch
     // ends, so the two trailing edges line up.
     offset: const Offset(4, 0),
-    child: Icon(AppIcons.chevronRight, size: 20, color: color),
+    child: Icon(AppIcons.chevronRight, size: AppIconTokens.sm, color: color),
   );
 }
 

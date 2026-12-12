@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,7 +106,7 @@ class _TabCell extends StatelessWidget {
               ),
               child: Center(
                 child: item.icon != null
-                    ? Icon(item.icon, size: 22, color: color)
+                    ? Icon(item.icon, size: AppIconTokens.md, color: color)
                     : Text(
                         item.label!,
                         textAlign: TextAlign.center,

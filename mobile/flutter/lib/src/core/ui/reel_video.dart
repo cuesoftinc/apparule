@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
@@ -351,7 +352,11 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
                   shape: BoxShape.circle,
                   border: Border.all(color: colors.glassRim),
                 ),
-                child: Icon(AppIcons.play, size: 28, color: colors.textOnMedia),
+                child: Icon(
+                  AppIcons.play,
+                  size: AppIconTokens.lg,
+                  color: colors.textOnMedia,
+                ),
               ),
             ),
           ),

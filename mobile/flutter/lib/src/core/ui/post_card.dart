@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_row.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
@@ -165,7 +166,7 @@ class _PostCardState extends State<PostCard> {
                           height: 36,
                           child: Icon(
                             AppIcons.more,
-                            size: 24,
+                            size: AppIconTokens.md,
                             color: colors.text,
                           ),
                         ),

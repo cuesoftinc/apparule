@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -161,7 +162,7 @@ class AppToast extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(glyph, size: 18, color: accent),
+            Icon(glyph, size: AppIconTokens.compact, color: accent),
             const SizedBox(width: AppSpaceTokens.s8),
             Flexible(
               child: Text(

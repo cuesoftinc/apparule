@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -265,7 +266,7 @@ class _Sent extends StatelessWidget {
               dimension: 64,
               child: Icon(
                 AppIcons.check,
-                size: 24,
+                size: AppIconTokens.md,
                 color: colors.accentPressed,
               ),
             ),

@@ -4,6 +4,7 @@ import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -196,7 +197,11 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
-              Icon(AppIcons.alert, size: 20, color: colors.textSecondary),
+              Icon(
+                AppIcons.alert,
+                size: AppIconTokens.sm,
+                color: colors.textSecondary,
+              ),
               Expanded(
                 child: Text(
                   l10n.payoutUnavailable,
@@ -218,7 +223,11 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSpaceTokens.s12,
               children: <Widget>[
-                Icon(AppIcons.alert, size: 20, color: colors.stateDanger),
+                Icon(
+                  AppIcons.alert,
+                  size: AppIconTokens.sm,
+                  color: colors.stateDanger,
+                ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

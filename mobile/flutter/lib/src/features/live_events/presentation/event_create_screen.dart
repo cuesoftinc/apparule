@@ -4,6 +4,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart'
     show deviceRegionProvider;
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -422,7 +423,11 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                 mainAxisSize: MainAxisSize.min,
                 spacing: AppSpaceTokens.s8,
                 children: <Widget>[
-                  Icon(AppIcons.image, size: 32, color: colors.textSecondary),
+                  Icon(
+                    AppIcons.image,
+                    size: AppIconTokens.xl,
+                    color: colors.textSecondary,
+                  ),
                   Text(
                     l10n.eventCreateCover,
                     style: context.appType.bodyStrong.copyWith(

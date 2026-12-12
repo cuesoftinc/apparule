@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -87,7 +88,11 @@ class ProcessingCard extends StatelessWidget {
                 if (failed)
                   const SizedBox.shrink()
                 else if (ready)
-                  Icon(AppIcons.circleCheck, size: 20, color: colors.stateFits)
+                  Icon(
+                    AppIcons.circleCheck,
+                    size: AppIconTokens.sm,
+                    color: colors.stateFits,
+                  )
                 else
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadiusTokens.full),
@@ -121,7 +126,7 @@ class ProcessingCard extends StatelessWidget {
                 dimension: 44,
                 child: Icon(
                   AppIcons.close,
-                  size: 20,
+                  size: AppIconTokens.sm,
                   color: colors.textPrimary,
                 ),
               ),

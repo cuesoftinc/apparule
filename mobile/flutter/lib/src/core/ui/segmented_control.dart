@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -151,7 +152,11 @@ class _Segment extends StatelessWidget {
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 if (selected)
-                  Icon(AppIcons.check, size: 18, color: colors.accentPressed),
+                  Icon(
+                    AppIcons.check,
+                    size: AppIconTokens.compact,
+                    color: colors.accentPressed,
+                  ),
                 Text(
                   label,
                   maxLines: 1,

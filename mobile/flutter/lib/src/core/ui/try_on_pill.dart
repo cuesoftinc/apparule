@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -38,7 +39,11 @@ class TryOnPill extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(AppIcons.tryOn, size: 16, color: colors.textOnMedia),
+                Icon(
+                  AppIcons.tryOn,
+                  size: AppIconTokens.small,
+                  color: colors.textOnMedia,
+                ),
                 const SizedBox(width: AppSpaceTokens.s8),
                 Text(
                   label,

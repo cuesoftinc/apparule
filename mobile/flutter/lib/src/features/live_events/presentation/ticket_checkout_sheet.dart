@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -281,7 +282,7 @@ class _Notice extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: AppSpaceTokens.s8,
       children: <Widget>[
-        Icon(icon, size: 32, color: colors.textSecondary),
+        Icon(icon, size: AppIconTokens.xl, color: colors.textSecondary),
         Text(
           title,
           textAlign: TextAlign.center,

@@ -164,11 +164,7 @@ class _OrderCardSkeleton extends StatelessWidget {
               Skeleton.block(width: 64, height: 24, radius: radii.pill),
             ],
           ),
-          Skeleton.block(
-            width: double.infinity,
-            height: 44,
-            radius: radii.md,
-          ),
+          Skeleton.block(width: double.infinity, height: 44, radius: radii.md),
         ],
       ),
     );

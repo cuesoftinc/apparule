@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -164,7 +165,11 @@ class ReviewsEntry extends ConsumerWidget {
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 if (value.summary.count > 0) ...<Widget>[
-                  Icon(Icons.star_rounded, size: 18, color: colors.stateTight),
+                  Icon(
+                    Icons.star_rounded,
+                    size: AppIconTokens.compact,
+                    color: colors.stateTight,
+                  ),
                   Text(
                     value.summary.average.toStringAsFixed(1),
                     key: const ValueKey<String>('reviews-average'),
@@ -353,7 +358,7 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                         height: 44,
                         child: Icon(
                           AppIcons.close,
-                          size: 16,
+                          size: AppIconTokens.small,
                           color: colors.textOnMedia,
                         ),
                       ),

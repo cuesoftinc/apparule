@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
@@ -445,7 +446,11 @@ class DesignerGatePage extends StatelessWidget {
               color: colors.accentTint,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 22, color: colors.accentDefault),
+            child: Icon(
+              icon,
+              size: AppIconTokens.md,
+              color: colors.accentDefault,
+            ),
           ),
           const SizedBox(height: AppSpaceTokens.s4),
           Text(title, style: type.display.copyWith(color: colors.textPrimary)),

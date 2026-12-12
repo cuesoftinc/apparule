@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -1140,7 +1141,7 @@ class _Details extends StatelessWidget {
       child: Row(
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          Icon(icon, size: 24, color: colors.textPrimary),
+          Icon(icon, size: AppIconTokens.md, color: colors.textPrimary),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1368,7 +1369,11 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
         Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            Icon(AppIcons.camera, size: 24, color: colors.textSecondary),
+            Icon(
+              AppIcons.camera,
+              size: AppIconTokens.md,
+              color: colors.textSecondary,
+            ),
             Text(
               l10n.padDisputeAddPhotos,
               style: type.body.copyWith(color: colors.textPrimary),

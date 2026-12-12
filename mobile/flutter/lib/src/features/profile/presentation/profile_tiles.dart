@@ -150,9 +150,7 @@ class ProfileTabSliver extends ConsumerWidget {
         StateMessage(
           kind: StateMessageKind.error,
           icon: AppIcons.alertCircle,
-          title: context.l10n.profileTilesErrorTitle(
-            _errorName(context, tab),
-          ),
+          title: context.l10n.profileTilesErrorTitle(_errorName(context, tab)),
           body: context.l10n.discoverErrorBody,
           actionLabel: context.l10n.discoverErrorAction,
           onAction: () => ref.invalidate(profileTilesProvider(key)),

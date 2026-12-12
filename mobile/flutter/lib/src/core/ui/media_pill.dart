@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +45,8 @@ class AppMediaPill extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: AppSpaceTokens.s6,
       children: <Widget>[
-        if (icon != null) Icon(icon, size: 14, color: colors.textOnMedia),
+        if (icon != null)
+          Icon(icon, size: AppIconTokens.tiny, color: colors.textOnMedia),
         Flexible(
           child: Text(
             label,

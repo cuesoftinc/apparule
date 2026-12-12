@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -247,7 +248,7 @@ class ReelPlayer extends StatelessWidget {
                   ),
                   child: Icon(
                     AppIcons.play,
-                    size: 28,
+                    size: AppIconTokens.lg,
                     color: colors.textOnMedia,
                   ),
                 ),
@@ -400,7 +401,7 @@ class ReelPlayer extends StatelessWidget {
                     children: <Widget>[
                       Icon(
                         AppIcons.note,
-                        size: 14,
+                        size: AppIconTokens.tiny,
                         color: colors.textOnMediaSoft,
                       ),
                       const SizedBox(width: AppSpaceTokens.s8),
