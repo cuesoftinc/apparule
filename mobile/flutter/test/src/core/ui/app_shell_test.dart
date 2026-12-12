@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/slow_drag.dart';
+
 /// A tab screen: a top bar over a list that reports into the shell's scope.
 class _Page extends StatelessWidget {
   const _Page(this.tab);
@@ -19,15 +21,24 @@ class _Page extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: TopBarHost(
-      ground: AppTheme.light().scaffoldBackgroundColor,
-      bar: SizedBox(key: ValueKey('bar ${tab.name}'), height: 56),
-      body: ListView.builder(
-        key: ValueKey('list ${tab.name}'),
-        itemCount: 60,
-        itemBuilder: (context, i) => SizedBox(height: 80, child: Text('$i')),
-      ),
-    ),
+    // Measure has no top bar: its plain list still drives the tab bar.
+    body: tab == AppTab.measure
+        ? ListView.builder(
+            key: ValueKey('list ${tab.name}'),
+            itemCount: 60,
+            itemBuilder: (context, i) =>
+                SizedBox(height: 80, child: Text('$i')),
+          )
+        : TopBarHost(
+            ground: AppTheme.light().scaffoldBackgroundColor,
+            bar: SizedBox(key: ValueKey('bar ${tab.name}'), height: 56),
+            body: ListView.builder(
+              key: ValueKey('list ${tab.name}'),
+              itemCount: 60,
+              itemBuilder: (context, i) =>
+                  SizedBox(height: 80, child: Text('$i')),
+            ),
+          ),
   );
 }
 
@@ -91,7 +102,7 @@ double _topBarOpacity(WidgetTester tester, AppTab tab) => tester
     .opacity;
 
 Future<void> _scroll(WidgetTester tester, AppTab tab, double dy) async {
-  await tester.drag(find.byKey(ValueKey('list ${tab.name}')), Offset(0, -dy));
+  await slowDrag(tester, find.byKey(ValueKey('list ${tab.name}')), dy);
   await tester.pumpAndSettle();
 }
 
@@ -142,24 +153,47 @@ void main() {
     expect(_pillWidth(tester), full);
   });
 
-  testWidgets('changing tab shows both bars again; Reels never tightens', (
+  testWidgets(
+    'changing tab shows both bars again; Reels and Measure tighten too',
+    (
+      tester,
+    ) async {
+      await _pump(tester);
+      final full = _pillWidth(tester);
+      await _scroll(tester, AppTab.home, 300);
+      expect(_pillWidth(tester), lessThan(full));
+      await tester.tap(find.bySemanticsLabel(AppTab.discover.label(_en)));
+      await tester.pumpAndSettle();
+      expect(_pillWidth(tester), full);
+      await _scroll(tester, AppTab.discover, 300);
+      expect(_topBarOpacity(tester, AppTab.discover), 0);
+
+      await tester.tap(find.bySemanticsLabel(AppTab.measure.label(_en)));
+      await tester.pumpAndSettle();
+      expect(_pillWidth(tester), full);
+      await _scroll(tester, AppTab.measure, 300);
+      expect(_pillWidth(tester), lessThan(full));
+
+      await tester.tap(find.bySemanticsLabel(AppTab.reels.label(_en)));
+      await tester.pumpAndSettle();
+      expect(_pillWidth(tester), full);
+      await _scroll(tester, AppTab.reels, 300);
+      expect(_pillWidth(tester), lessThan(full));
+    },
+  );
+
+  testWidgets('reduced motion tightens the tab bar with no nudge', (
     tester,
   ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await _pump(tester);
     final full = _pillWidth(tester);
-    await _scroll(tester, AppTab.home, 300);
+    await _scroll(tester, AppTab.home, 20);
+    expect(_pillWidth(tester), full);
+    await _scroll(tester, AppTab.home, 40);
     expect(_pillWidth(tester), lessThan(full));
-    await tester.tap(find.bySemanticsLabel(AppTab.discover.label(_en)));
-    await tester.pumpAndSettle();
-    expect(_pillWidth(tester), full);
-    await _scroll(tester, AppTab.discover, 300);
-    expect(_topBarOpacity(tester, AppTab.discover), 0);
-
-    await tester.tap(find.bySemanticsLabel(AppTab.reels.label(_en)));
-    await tester.pumpAndSettle();
-    expect(_pillWidth(tester), full);
-    await _scroll(tester, AppTab.reels, 300);
-    expect(_pillWidth(tester), full);
   });
 }
 

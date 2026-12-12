@@ -45,10 +45,10 @@ enum AppTab {
 /// [FloatingGlass], the same on both platforms, over content that shows
 /// through and around it (C61). iOS: glass, native Liquid Glass on iOS 26 and
 /// later (C62), tightening while the list scrolls down and returning on
-/// scroll up ([BarScrollScope]). Android: solid with a soft shadow and no
-/// blur, the same size and place, never tightening (R113). The active tab
-/// sits in an accent-tint capsule; the You tab shows the viewer's avatar.
-/// Reels ([onMedia]) never tightens.
+/// scroll up, on every tab including Reels, as iPhone Instagram's does
+/// ([BarScrollScope]). Android: solid with a soft shadow and no blur, the
+/// same size and place, never tightening (R113). The active tab sits in an
+/// accent-tint capsule; the You tab shows the viewer's avatar.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     required this.active,
@@ -84,7 +84,7 @@ class AppTabBar extends StatelessWidget {
     // The side rail is the only navigation from medium up.
     if (context.windowClass.hasRail) return const SizedBox.shrink();
     final ios = AppPlatform.resolve(context, platform).isIos;
-    final scroll = ios && !onMedia ? BarScrollScope.maybeOf(context) : null;
+    final scroll = ios ? BarScrollScope.maybeOf(context) : null;
     return Padding(
       padding: EdgeInsets.only(bottom: floatingBarRestOffset(context)),
       child: Center(
@@ -101,8 +101,8 @@ class AppTabBar extends StatelessWidget {
 
   /// The pill at [shrunk] 0 (full) to 1 (tightened). iOS: 358 x 60 on a 402
   /// window, 22 from the sides and the bottom, 24 icons; tightened it is 0.84
-  /// as wide, 0.825 as high, with 20 icons, about the same centre line. Android
-  /// keeps its size.
+  /// as wide and as high, with 20 icons, on the same centre line (measured on
+  /// iPhone Instagram). Android keeps its size.
   Widget _pill(BuildContext context, double shrunk) {
     final ios = AppPlatform.resolve(context, platform).isIos;
     final margin = ios
@@ -134,8 +134,10 @@ class AppTabBar extends StatelessWidget {
             width: width,
             height: height,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppLayoutTokens.barInset,
+              padding: EdgeInsets.symmetric(
+                horizontal: ios
+                    ? width * AppLayoutTokens.barPadRatioIos
+                    : AppLayoutTokens.barInset,
               ),
               child: Row(
                 children: <Widget>[
@@ -146,6 +148,9 @@ class AppTabBar extends StatelessWidget {
                         tab: tab,
                         iconSize: iconSize,
                         height: height,
+                        capsuleWidth: ios
+                            ? width * AppLayoutTokens.barCapsuleRatioIos
+                            : null,
                       ),
                     ),
                 ],
@@ -164,6 +169,7 @@ class _TabItem extends StatelessWidget {
     required this.tab,
     required this.iconSize,
     required this.height,
+    required this.capsuleWidth,
   });
 
   final AppTabBar bar;
@@ -173,11 +179,17 @@ class _TabItem extends StatelessWidget {
   /// The pill's height now; the touch target is all of it.
   final double height;
 
+  /// The active capsule's width: on iOS wider than the tab's slot, as
+  /// Instagram draws it; null fills the slot.
+  final double? capsuleWidth;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final active = tab == bar.active;
-    final capsuleHeight = height - 2 * AppSpaceTokens.s6;
+    final capsuleHeight = capsuleWidth == null
+        ? height - 2 * AppSpaceTokens.s6
+        : height * AppLayoutTokens.barCapsuleHeightRatioIos;
     final radius = BorderRadius.circular(context.appRadii.full);
     final ink = active ? colors.accentPressed : colors.textPrimary;
     final icon = active ? tab.iconFilled : tab.icon;
@@ -208,15 +220,18 @@ class _TabItem extends StatelessWidget {
         excludeSemantics: false,
         dim: false,
         builder: (context, state) => Center(
-          child: Container(
-            width: double.infinity,
-            height: capsuleHeight,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: active ? colors.accentTint : null,
-              borderRadius: radius,
+          child: OverflowBox(
+            maxWidth: capsuleWidth,
+            child: Container(
+              width: capsuleWidth ?? double.infinity,
+              height: capsuleHeight,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? colors.accentTint : null,
+                borderRadius: radius,
+              ),
+              child: glyph,
             ),
-            child: glyph,
           ),
         ),
       ),
