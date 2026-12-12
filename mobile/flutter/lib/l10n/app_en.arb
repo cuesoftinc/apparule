@@ -459,6 +459,7 @@
   },
   "guideStep3Title": "Set Your Phone Up",
   "guideStep3Body1": "Stand your phone upright on a flat surface, camera facing you, and step 5–6 feet back.",
+  "guideStep3Body4": "Ask a friend to take it with the back camera, or flip to the front camera and use the timer.",
   "guideStep3Body2": "Make sure no one else is in the frame.",
   "guideStep3Body3": "Face the light — even, bright lighting keeps the photo sharp.",
   "@guideStep3Body3": {
@@ -611,6 +612,8 @@
   "captureHeightSave": "Save Height",
   "captureShutterLabel": "Take Photo",
   "captureTimerChip": "Timer 5s",
+  "captureFlipToFront": "Switch to front camera",
+  "captureFlipToBack": "Switch to back camera",
   "photoCheckTitle": "Photo Check",
   "photoCheckHeading": "One Small Fix Needed",
   "photoCheckHeadingBoth": "Two Photos Need a Retake",
@@ -4951,6 +4954,14 @@
   },
   "clientGuideStep3Body1": "Stand the phone upright on a flat surface, camera facing {name}, and step 5–6 feet back.",
   "@clientGuideStep3Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep3Body4": "Take it with the back camera, or flip to the front camera if {name} takes it themselves.",
+  "@clientGuideStep3Body4": {
     "placeholders": {
       "name": {
         "type": "String"

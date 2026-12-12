@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/capture_outline_paths.dart'
     show CaptureBody;
 import 'package:apparule/src/core/ui/capture_overlay.dart';
@@ -489,6 +490,23 @@ class _CameraStep extends StatelessWidget {
             top: AppSpaceTokens.s4,
             end: AppSpaceTokens.s4,
             child: dev,
+          ),
+        if (state.canFlip)
+          // Above the guide's corner mark and level with the guide pill.
+          PositionedDirectional(
+            bottom: AppSpaceTokens.s4,
+            end: AppSpaceTokens.s32,
+            child: CreatorTool(
+              spec: CreatorToolSpec(
+                icon: AppIcons.flip,
+                label: state.facing == CameraFacing.back
+                    ? l10n.captureFlipToFront
+                    : l10n.captureFlipToBack,
+                onPressed: counting
+                    ? null
+                    : () => unawaited(viewModel.flipCamera()),
+              ),
+            ),
           ),
       ],
     );

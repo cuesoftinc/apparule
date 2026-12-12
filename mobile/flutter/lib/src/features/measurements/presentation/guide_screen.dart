@@ -77,6 +77,7 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
             : l10n.clientGuideStep3Title,
         bullets: <String>[
           pick(l10n.guideStep3Body1, l10n.clientGuideStep3Body1),
+          pick(l10n.guideStep3Body4, l10n.clientGuideStep3Body4),
           l10n.guideStep3Body2,
           // The lighting bullet — NEW canvas copy teaching the
           // poor_lighting/blurry QC checks up front.

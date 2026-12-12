@@ -9,6 +9,7 @@ import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
+import 'package:apparule/src/features/measurements/data/capture_facing.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
@@ -66,6 +67,10 @@ abstract class CaptureState with _$CaptureState {
 
     /// The camera acquired and previewing.
     @Default(false) bool cameraReady,
+
+    /// The lens in use and whether the device has another to switch to.
+    @Default(CameraFacing.back) CameraFacing facing,
+    @Default(false) bool canFlip,
 
     /// The Timer chip: off (default, Figma) only the shutter captures; on, the
     /// viewfinder arms the 3-2-1 by itself after the searching beat.
@@ -207,9 +212,14 @@ class CaptureViewModel extends _$CaptureViewModel {
       );
     }
     try {
-      await ref.read(cameraServiceProvider).initialize();
+      final camera = ref.read(cameraServiceProvider);
+      await camera.initialize(facing: ref.read(captureFacingProvider));
       if (!ref.mounted) return;
-      state = state.copyWith(cameraReady: true);
+      state = state.copyWith(
+        cameraReady: true,
+        facing: camera.facing,
+        canFlip: camera.canFlip,
+      );
       if (draft != null && draft.complete) {
         await _resumeDraft();
         return;
@@ -304,6 +314,32 @@ class CaptureViewModel extends _$CaptureViewModel {
       _armAutoCapture();
     } else {
       _disarmAutoCapture();
+    }
+  }
+
+  bool _flipping = false;
+
+  /// The flip control: switches between the back and front lens and keeps
+  /// the choice for the session. Not while a photo is being taken.
+  Future<void> flipCamera() async {
+    if (state.step != CaptureStep.camera || !state.cameraReady) return;
+    if (!state.canFlip || _flipping || _capturing) return;
+    if (state.countdown != null) return;
+    _flipping = true;
+    _disarmAutoCapture();
+    state = state.copyWith(cameraReady: false);
+    final camera = ref.read(cameraServiceProvider);
+    try {
+      final facing = await camera.flip();
+      if (!ref.mounted) return;
+      ref.read(captureFacingProvider.notifier).choose(facing);
+      state = state.copyWith(facing: facing);
+    } finally {
+      _flipping = false;
+      if (ref.mounted) {
+        state = state.copyWith(cameraReady: camera.isReady);
+        _armAutoCapture();
+      }
     }
   }
 
