@@ -13,7 +13,7 @@ class _Feed implements FeedRepository {
   @override
   Future<List<FeedItem>> forYou({int page = 0}) async {
     if (page > 0) return const <FeedItem>[];
-    final reels = await ReelRepositoryFake().reels();
+    final reels = (await ReelRepositoryFake().reelsPage()).items;
     return <FeedItem>[
       for (final r in reels.take(3))
         FeedReelItem(

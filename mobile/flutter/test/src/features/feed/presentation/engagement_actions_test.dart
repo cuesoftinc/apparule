@@ -1,5 +1,6 @@
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/api_errors.dart' show NoAccessError;
+import 'package:apparule/src/core/ui/profile_tabs.dart' show ProfileTab;
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
@@ -10,6 +11,7 @@ import 'package:apparule/src/features/feed/presentation/engagement_actions.dart'
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +33,18 @@ List<Post> _posts(HomeFeedPages pages) => <Post>[
 ];
 
 final HomeFeedListProvider _following = homeFeedListProvider(FeedTab.following);
+
+/// The ids on the own profile's Looks grid, read from its first page.
+Future<List<String>> _lookIds(ProviderContainer container) async {
+  final profile = await container.read(profileViewModelProvider.future);
+  final tiles = await container.read(
+    profileTilesProvider((
+      username: profile!.profile.username,
+      tab: ProfileTab.looks,
+    )).future,
+  );
+  return <String>[for (final tile in tiles.items) tile.id];
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -100,14 +114,14 @@ void main() {
   test('toggleSave: the C9 saved-looks grid re-derives', () async {
     await container.read(engagementActionsProvider.notifier).toggleSave(postId);
 
-    final profile = await container.read(profileViewModelProvider.future);
+    await container.read(profileViewModelProvider.future);
     final detail = await container.read(
       postDetailViewModelProvider(postId).future,
     );
 
     expect(detail.saved, isTrue);
     // A shopper's Looks tab lists the saved looks.
-    expect(profile?.looks.map((post) => post.id), contains(postId));
+    expect(await _lookIds(container), contains(postId));
     expect(profileRebuilds, greaterThanOrEqualTo(1));
   });
 
@@ -192,7 +206,10 @@ void main() {
         ..listen(_following, (previous, next) {
           if (next.hasValue) feedRebuilds++;
         })
-        ..listen(exploreViewModelProvider(), (previous, next) {
+        ..listen(exploreViewModelProvider(const ExploreArgs()), (
+          previous,
+          next,
+        ) {
           if (next.hasValue) exploreRebuilds++;
         })
         ..listen(profileViewModelProvider, (previous, next) {
@@ -200,7 +217,9 @@ void main() {
         });
 
       await container.read(_following.future);
-      await container.read(exploreViewModelProvider().future);
+      await container.read(
+        exploreViewModelProvider(const ExploreArgs()).future,
+      );
       await container.read(profileViewModelProvider.future);
       feedRebuilds = 0;
       exploreRebuilds = 0;
@@ -218,14 +237,16 @@ void main() {
           );
 
       final feed = _posts(await container.read(_following.future));
-      final explore = await container.read(exploreViewModelProvider().future);
-      final profile = await container.read(profileViewModelProvider.future);
+      final explore = await container.read(
+        exploreViewModelProvider(const ExploreArgs()).future,
+      );
+      await container.read(profileViewModelProvider.future);
 
       // The two-surface acceptance: feed top + own-profile grid.
       expect(feed.first.id, created.id);
-      expect(profile?.looks.map((post) => post.id), contains(created.id));
+      expect(await _lookIds(container), contains(created.id));
       // Explore's recency grid gained it too (declared member #3).
-      expect(explore.posts.map((post) => post.id), contains(created.id));
+      expect(explore.items.map((post) => post.id), contains(created.id));
       // The publish carries the vault snapshot ref (M-11 differentiator).
       expect(feed.first.snapshotSessionId, 'ms-vault-latest');
 
@@ -282,7 +303,10 @@ void main() {
       addTearDown(container.dispose);
       container
         ..listen(_following, (previous, next) {})
-        ..listen(exploreViewModelProvider(), (previous, next) {})
+        ..listen(
+          exploreViewModelProvider(const ExploreArgs()),
+          (previous, next) {},
+        )
         ..listen(profileViewModelProvider, (previous, next) {});
     });
 
@@ -301,14 +325,13 @@ void main() {
           .deletePost(created.id);
 
       final feed = _posts(await container.read(_following.future));
-      final explore = await container.read(exploreViewModelProvider().future);
-      final profile = await container.read(profileViewModelProvider.future);
-      expect(feed.map((post) => post.id), isNot(contains(created.id)));
-      expect(explore.posts.map((post) => post.id), isNot(contains(created.id)));
-      expect(
-        profile?.looks.map((post) => post.id),
-        isNot(contains(created.id)),
+      final explore = await container.read(
+        exploreViewModelProvider(const ExploreArgs()).future,
       );
+      await container.read(profileViewModelProvider.future);
+      expect(feed.map((post) => post.id), isNot(contains(created.id)));
+      expect(explore.items.map((post) => post.id), isNot(contains(created.id)));
+      expect(await _lookIds(container), isNot(contains(created.id)));
       await expectLater(repository.post(created.id), throwsA(isA<Error>()));
     });
 

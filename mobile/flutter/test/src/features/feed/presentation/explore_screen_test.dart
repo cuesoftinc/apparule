@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
@@ -8,7 +9,7 @@ import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
-import 'package:apparule/src/features/feed/domain/explore_results.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
@@ -26,19 +27,21 @@ class _WaitAfterFailPosts extends PostRepositoryFake {
   int _calls = 0;
 
   @override
-  Future<ExploreResults> explore({
+  Future<PagedPage<Post>> explorePage({
     String query = '',
     String? tag,
     String? category,
     bool nearMe = false,
+    String? cursor,
   }) async {
     if (_calls++ == 0) throw StateError('Explore unavailable');
     await release.future;
-    return super.explore(
+    return super.explorePage(
       query: query,
       tag: tag,
       category: category,
       nearMe: nearMe,
+      cursor: cursor,
     );
   }
 }

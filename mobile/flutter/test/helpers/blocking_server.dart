@@ -1,10 +1,10 @@
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_conversations.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
-import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
@@ -59,19 +59,24 @@ class BlockingPosts extends PostRepositoryFake {
       (await super.homeFeed()).where(_shown).toList();
 
   @override
-  Future<ExploreResults> explore({
+  Future<PagedPage<Post>> explorePage({
     String query = '',
     String? tag,
     String? category,
     bool nearMe = false,
+    String? cursor,
   }) async {
-    final all = await super.explore(
+    final all = await super.explorePage(
       query: query,
       tag: tag,
       category: category,
       nearMe: nearMe,
+      cursor: cursor,
     );
-    return all.copyWith(posts: all.posts.where(_shown).toList());
+    return PagedPage<Post>(
+      all.items.where(_shown).toList(),
+      all.nextCursor,
+    );
   }
 
   /// What the API answers for a profile's Reposts and Tagged tabs: other
@@ -83,10 +88,14 @@ class BlockingPosts extends PostRepositoryFake {
   ];
 
   @override
-  Future<List<Post>> repostsOf(String username) => _othersLooks(username);
+  Future<PagedPage<Post>> repostsPage(
+    String username, {
+    String? cursor,
+  }) async => PagedPage<Post>(await _othersLooks(username));
 
   @override
-  Future<List<Post>> taggedIn(String username) => _othersLooks(username);
+  Future<PagedPage<Post>> taggedPage(String username, {String? cursor}) async =>
+      PagedPage<Post>(await _othersLooks(username));
 
   @override
   Future<List<PostComment>> comments(String postId) async =>
@@ -121,10 +130,16 @@ class BlockingReels extends ReelRepositoryFake {
   final BlockingServer server;
 
   @override
-  Future<List<Reel>> reels({bool following = false}) async =>
-      (await super.reels(
-        following: following,
-      )).where((r) => !server.hides(r.designer)).toList();
+  Future<PagedPage<Reel>> reelsPage({
+    bool following = false,
+    String? cursor,
+  }) async {
+    final all = await super.reelsPage(following: following, cursor: cursor);
+    return PagedPage<Reel>(
+      all.items.where((r) => !server.hides(r.designer)).toList(),
+      all.nextCursor,
+    );
+  }
 }
 
 class BlockingStories extends StoryRepositoryFake {
