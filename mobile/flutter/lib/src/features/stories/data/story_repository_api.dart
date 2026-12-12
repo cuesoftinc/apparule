@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/stories/data/story_json.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
@@ -102,15 +103,18 @@ class StoryRepositoryApi implements StoryRepository {
   );
 
   @override
-  Future<List<StoryViewer>> viewers(String itemId) => mapApiErrors(
-    () async => <StoryViewer>[
-      for (final json in await fetchAll(
-        _dio,
-        '/api/v1/stories/$itemId/viewers',
-      ))
-        storyViewerFromJson(json),
-    ],
-  );
+  Future<PagedPage<StoryViewer>> viewersPage(String itemId, {String? cursor}) =>
+      mapApiErrors(() async {
+        final page = await fetchPage(
+          _dio,
+          '/api/v1/stories/$itemId/viewers',
+          cursor: cursor,
+          limit: 20,
+        );
+        return PagedPage<StoryViewer>(<StoryViewer>[
+          for (final json in page.items) storyViewerFromJson(json),
+        ], page.nextCursor);
+      });
 
   @override
   Future<StoryItem> post({

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
@@ -133,15 +134,22 @@ class StoryRepositoryFake implements StoryRepository {
   }
 
   @override
-  Future<List<StoryViewer>> viewers(String itemId) async {
+  Future<PagedPage<StoryViewer>> viewersPage(
+    String itemId, {
+    String? cursor,
+  }) async {
     switch (_state) {
       case 'viewers-loading':
-        return Completer<List<StoryViewer>>().future;
+        return Completer<PagedPage<StoryViewer>>().future;
       case 'viewers-empty':
-        return const <StoryViewer>[];
+        return const PagedPage<StoryViewer>(<StoryViewer>[]);
       case 'viewers-error':
         throw StateError('offline');
     }
+    return pageOfList(_viewersOf(itemId), cursor);
+  }
+
+  List<StoryViewer> _viewersOf(String itemId) {
     final cached = _viewers[itemId];
     if (cached != null) return cached;
     final sample = sampleStories.firstWhere(

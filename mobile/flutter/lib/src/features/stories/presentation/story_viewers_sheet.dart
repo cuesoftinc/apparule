@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart'
+    show nearEnd;
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
@@ -10,6 +12,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -78,7 +81,9 @@ class StoryViewersSheet extends ConsumerWidget {
     final height = fixed < media.size.height * 0.85
         ? fixed
         : media.size.height * 0.85;
-    final list = viewers.value;
+    final page = viewers.value;
+    final list = page?.items;
+    final notifier = ref.read(storyViewersProvider(item.id).notifier);
 
     final card = context.windowClass.hasRail;
 
@@ -116,7 +121,7 @@ class StoryViewersSheet extends ConsumerWidget {
           ],
         );
       }
-      if (list.isEmpty) {
+      if (list.isEmpty && !page!.hasMore) {
         return centred(
           StateMessage(
             kind: StateMessageKind.empty,
@@ -149,6 +154,23 @@ class StoryViewersSheet extends ConsumerWidget {
                   ? () => unawaited(_openChat(context, ref, v))
                   : () => unawaited(_openProfile(context, v)),
             ),
+          if (page!.loadMoreError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
+              child: Center(
+                child: Button(
+                  label: l10n.homeTryAgain,
+                  kind: ButtonKind.secondary,
+                  size: ButtonSize.sm,
+                  onPressed: notifier.retry,
+                ),
+              ),
+            )
+          else if (page.loadingMore)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
+              child: Center(child: AppSpinner(size: 22)),
+            ),
           MenuItem(
             icon: AppIcons.close,
             label: l10n.storyDelete,
@@ -161,7 +183,11 @@ class StoryViewersSheet extends ConsumerWidget {
     }
 
     if (card) {
-      return _ViewersCard(title: l10n.storyViewersTitle, child: body(0));
+      return _ViewersCard(
+        title: l10n.storyViewersTitle,
+        onNearEnd: () => unawaited(Future<void>.microtask(notifier.loadMore)),
+        child: body(0),
+      );
     }
     return Align(
       alignment: Alignment.bottomCenter,
@@ -214,13 +240,17 @@ class StoryViewersSheet extends ConsumerWidget {
                   ),
                 ),
                 Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, box) => SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppLayoutTokens.pageMargin,
-                        vertical: AppSpaceTokens.s4,
+                  child: _NearEnd(
+                    onNearEnd: () =>
+                        unawaited(Future<void>.microtask(notifier.loadMore)),
+                    child: LayoutBuilder(
+                      builder: (context, box) => SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppLayoutTokens.pageMargin,
+                          vertical: AppSpaceTokens.s4,
+                        ),
+                        child: body(box.maxHeight - AppSpaceTokens.s8),
                       ),
-                      child: body(box.maxHeight - AppSpaceTokens.s8),
                     ),
                   ),
                 ),
@@ -305,10 +335,15 @@ class StoryViewersSheet extends ConsumerWidget {
 /// corner 20, no grabber, the title on the head (a drag down on it
 /// dismisses), sized to its content up to 85% of the window height.
 class _ViewersCard extends StatefulWidget {
-  const _ViewersCard({required this.title, required this.child});
+  const _ViewersCard({
+    required this.title,
+    required this.child,
+    required this.onNearEnd,
+  });
 
   final String title;
   final Widget child;
+  final VoidCallback onNearEnd;
 
   @override
   State<_ViewersCard> createState() => _ViewersCardState();
@@ -373,14 +408,17 @@ class _ViewersCardState extends State<_ViewersCard> {
                       ),
                     ),
                     Flexible(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppLayoutTokens.pageMargin,
-                          AppSpaceTokens.s4,
-                          AppLayoutTokens.pageMargin,
-                          0,
+                      child: _NearEnd(
+                        onNearEnd: widget.onNearEnd,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppLayoutTokens.pageMargin,
+                            AppSpaceTokens.s4,
+                            AppLayoutTokens.pageMargin,
+                            0,
+                          ),
+                          child: widget.child,
                         ),
-                        child: widget.child,
                       ),
                     ),
                     const SizedBox(height: AppSpaceTokens.s4),
@@ -393,4 +431,29 @@ class _ViewersCardState extends State<_ViewersCard> {
       ),
     );
   }
+}
+
+/// Asks for the next page of the viewers one screen before the end of the
+/// list's scroll, and again as the list grows while still near it.
+class _NearEnd extends StatelessWidget {
+  const _NearEnd({required this.onNearEnd, required this.child});
+
+  final VoidCallback onNearEnd;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.depth == 0 && nearEnd(n.metrics)) onNearEnd();
+          return false;
+        },
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) {
+            if (n.depth == 0 && nearEnd(n.metrics)) onNearEnd();
+            return false;
+          },
+          child: child,
+        ),
+      );
 }

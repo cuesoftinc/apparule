@@ -478,7 +478,7 @@ class _SeenByStrip extends ConsumerWidget {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final viewers = ref.watch(storyViewersProvider(item.id)).value;
+    final viewers = ref.watch(storyViewersProvider(item.id)).value?.items;
     final count = item.viewCount ?? viewers?.length ?? 0;
     final reactions = viewers?.where((v) => v.reaction != null).length ?? 0;
     final faces = (viewers ?? const <StoryViewer>[]).take(3).toList();
