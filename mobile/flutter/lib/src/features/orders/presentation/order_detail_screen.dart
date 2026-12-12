@@ -234,7 +234,28 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
   /// scrolls the dispute section on stage.
   final GlobalKey _disputeSectionKey = GlobalKey();
 
+  /// The end of the thread: a new message scrolls it into view, so a sent
+  /// message is seen at once instead of waiting below the order.
+  final GlobalKey _threadEndKey = GlobalKey();
+
   Order get _order => widget.state.order;
+
+  @override
+  void didUpdateWidget(_OrderDetailBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state.messages.length > oldWidget.state.messages.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final end = _threadEndKey.currentContext;
+        if (!mounted || end == null) return;
+        unawaited(
+          Scrollable.ensureVisible(
+            end,
+            duration: const Duration(milliseconds: 200),
+          ),
+        );
+      });
+    }
+  }
 
   OrderDetailViewModel get _viewModel =>
       ref.read(orderDetailViewModelProvider(_order.id).notifier);
@@ -517,6 +538,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               child: TypingBubble(),
             ),
           ),
+        SizedBox(key: _threadEndKey, height: 1),
         _OrderActionBar(state: state, shippingOff: widget.shippingOff),
       ],
     );

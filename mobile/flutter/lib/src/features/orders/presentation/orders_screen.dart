@@ -59,7 +59,7 @@ class OrdersScreen extends ConsumerStatefulWidget {
 }
 
 class _OrdersScreenState extends ConsumerState<OrdersScreen> {
-  OrderRole _role = OrderRole.customer;
+  OrderRole? _role;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +85,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       body: switch (state) {
         AsyncData(:final value) => _OrdersBody(
           pages: value,
-          role: _role,
+          role: _role ?? defaultOrderRole(value.items),
           onRole: (role) => setState(() => _role = role),
         ),
         AsyncError() => AppLoadFailed(

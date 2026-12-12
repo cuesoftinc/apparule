@@ -120,7 +120,7 @@ class OrdersPadList extends ConsumerStatefulWidget {
 }
 
 class _OrdersPadListState extends ConsumerState<OrdersPadList> {
-  OrderRole _role = OrderRole.customer;
+  OrderRole? _chosenRole;
   OrdersFilter _filter = OrdersFilter.all;
 
   void _open(Order order) {
@@ -138,6 +138,7 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
     final state = ref.watch(ordersViewModelProvider);
     final pages = state.value;
     final orders = pages?.items;
+    final role = _chosenRole ?? defaultOrderRole(orders ?? const <Order>[]);
     final hasDesignerSide =
         (pages != null &&
             ref.read(ordersViewModelProvider.notifier).hasDesignerBook) ||
@@ -145,7 +146,7 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
             false);
     final visible = <Order>[
       for (final order in orders ?? const <Order>[])
-        if ((!hasDesignerSide || order.viewerRole == _role) &&
+        if ((!hasDesignerSide || order.viewerRole == role) &&
             _filter.admits(order.status))
           order,
     ];
@@ -266,8 +267,8 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
                       (OrderRole.customer, l10n.ordersAsCustomer),
                       (OrderRole.designer, l10n.ordersAsDesigner),
                     ],
-                    selected: _role,
-                    onChanged: (role) => setState(() => _role = role),
+                    selected: role,
+                    onChanged: (role) => setState(() => _chosenRole = role),
                   ),
                 ),
               ),
