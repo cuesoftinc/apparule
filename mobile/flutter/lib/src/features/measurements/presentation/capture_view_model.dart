@@ -11,6 +11,7 @@ import 'package:apparule/src/features/measurements/data/camera_service_fake.dart
 import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/capture_facing.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/data/light_meter.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -75,6 +76,10 @@ abstract class CaptureState with _$CaptureState {
     /// The Timer chip: off (default, Figma) only the shutter captures; on, the
     /// viewfinder arms the 3-2-1 by itself after the searching beat.
     @Default(false) bool autoTimer,
+
+    /// The view is too dark to measure: the shutter and the timer wait for
+    /// better light.
+    @Default(false) bool tooDark,
 
     /// Non-null while the 3-2-1 runs (MI-12).
     CountdownCount? countdown,
@@ -145,6 +150,8 @@ abstract class CaptureState with _$CaptureState {
 class CaptureViewModel extends _$CaptureViewModel {
   Timer? _alignTimer;
   Timer? _countdownTimer;
+  StreamSubscription<double>? _lightSub;
+  final LightGate _light = LightGate();
   bool _capturing = false;
 
   /// Dispose-safe mirrors of the pending/saved state — Riverpod forbids
@@ -169,6 +176,7 @@ class CaptureViewModel extends _$CaptureViewModel {
     ref.onDispose(() {
       _alignTimer?.cancel();
       _countdownTimer?.cancel();
+      unawaited(_lightSub?.cancel());
       // Leaving the results without saving purges the pending session
       // ("Retake discards" semantics, flows/vault.md §1) and its draft, and
       // releases the camera. Leaving before the photos were measured keeps
@@ -220,6 +228,7 @@ class CaptureViewModel extends _$CaptureViewModel {
         facing: camera.facing,
         canFlip: camera.canFlip,
       );
+      _watchLight(camera);
       if (draft != null && draft.complete) {
         await _resumeDraft();
         return;
@@ -294,7 +303,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// control layer). Leaving the screen cancels it (provider dispose).
   void _armAutoCapture() {
     _alignTimer?.cancel();
-    if (!state.autoTimer) return;
+    if (!state.autoTimer || state.tooDark) return;
     _alignTimer = Timer(kCaptureAlignDelay, _startCountdown);
   }
 
@@ -317,6 +326,23 @@ class CaptureViewModel extends _$CaptureViewModel {
     }
   }
 
+  /// The light meter feeds the dark / bright state: in the dark nothing
+  /// fires and a running 3-2-1 stops; it re-arms when the light is back.
+  void _watchLight(CameraService camera) {
+    if (camera is! LightMeter) return;
+    unawaited(_lightSub?.cancel());
+    _lightSub = (camera as LightMeter).lightLevels.listen((luma) {
+      final dark = _light.update(luma);
+      if (!ref.mounted || dark == state.tooDark) return;
+      state = state.copyWith(tooDark: dark);
+      if (dark) {
+        _disarmAutoCapture();
+      } else if (state.step == CaptureStep.camera && state.cameraReady) {
+        _armAutoCapture();
+      }
+    });
+  }
+
   bool _flipping = false;
 
   /// The flip control: switches between the back and front lens and keeps
@@ -327,7 +353,9 @@ class CaptureViewModel extends _$CaptureViewModel {
     if (state.countdown != null) return;
     _flipping = true;
     _disarmAutoCapture();
-    state = state.copyWith(cameraReady: false);
+    // The other lens sees other light: judge it afresh.
+    _light.reset();
+    state = state.copyWith(cameraReady: false, tooDark: false);
     final camera = ref.read(cameraServiceProvider);
     try {
       final facing = await camera.flip();
@@ -347,7 +375,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// beat and any running countdown.
   Future<void> captureNow() async {
     if (state.step != CaptureStep.camera || !state.cameraReady) return;
-    if (_capturing) return;
+    if (_capturing || state.tooDark) return;
     _disarmAutoCapture();
     await _capturePose();
   }
@@ -365,7 +393,11 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// Runs the 3-2-1 (MI-12), then captures the current pose on
   /// completion.
   void _startCountdown() {
-    if (state.countdown != null || state.step != CaptureStep.camera) return;
+    if (state.countdown != null ||
+        state.step != CaptureStep.camera ||
+        state.tooDark) {
+      return;
+    }
     state = state.copyWith(countdown: CountdownCount.three);
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       switch (state.countdown) {

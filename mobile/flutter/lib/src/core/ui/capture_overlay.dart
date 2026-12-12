@@ -35,6 +35,7 @@ class CaptureOverlay extends StatelessWidget {
     this.body = CaptureBody.neutral,
     this.countdown = CountdownCount.three,
     this.qcCode,
+    this.tooDark = false,
     this.child,
     this.expand = false,
     this.card = false,
@@ -64,6 +65,10 @@ class CaptureOverlay extends StatelessWidget {
 
   /// `qc-hint` guide: the fail code to surface (first failure only).
   final QcFailCode? qcCode;
+
+  /// The view is too dark to measure: the bottom pill asks for better light
+  /// in place of "Ready to Capture".
+  final bool tooDark;
 
   /// The camera viewport (preview/photo); fills the frame behind the
   /// guide.
@@ -120,7 +125,34 @@ class CaptureOverlay extends StatelessWidget {
               ),
             ),
           ),
-        if (ready)
+        if (tooDark)
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              // Centred like the Ready chip on the same line; the width stays
+              // clear of the corner marks and the flip chip, scaling down if
+              // a translation runs long.
+              padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+              child: SizedBox(
+                height: 24,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Semantics(
+                      label: context.l10n.measureLightTooDarkA11y,
+                      excludeSemantics: true,
+                      child: AppBadge(
+                        label: context.l10n.measureLightTooDark,
+                        kind: AppBadgeKind.tight,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        else if (ready)
           Align(
             alignment: Alignment.bottomCenter,
             child: Padding(

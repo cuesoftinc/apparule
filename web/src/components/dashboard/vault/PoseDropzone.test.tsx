@@ -92,4 +92,16 @@ describe("PoseDropzone", () => {
     expect(screen.queryByAltText("Front Photo preview")).toBeNull();
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
+
+  it("too dark: names the reason and offers Use another photo", () => {
+    render(<PoseDropzone {...base} failed tooDark />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Too dark — add more light",
+    );
+    expect(screen.queryByText(IMAGE_RULE)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Use another photo" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Choose File" })).toBeNull();
+  });
 });
