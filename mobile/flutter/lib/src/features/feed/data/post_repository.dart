@@ -85,6 +85,10 @@ abstract class PostRepository {
   /// C11 comment heart: sets it to [on], idempotently.
   Future<PostComment> setCommentLiked(String commentId, {required bool on});
 
+  /// Deletes a comment (and the replies under it): its author, or the author
+  /// of the post, may.
+  Future<void> deleteComment(String commentId);
+
   /// The C9 `/profile/{username}` header — counts derive from the same
   /// follow graph the feed re-derives from (the web store's P1 realism
   /// invariant: the header and the followers sheet never disagree).

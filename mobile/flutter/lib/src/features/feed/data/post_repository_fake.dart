@@ -655,6 +655,25 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     return updated.copyWith(liked: on);
   }
 
+  @override
+  Future<void> deleteComment(String commentId) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final comment = _comments.where((c) => c.id == commentId).firstOrNull;
+    if (comment == null) throw StateError('Comment not found: $commentId');
+    final gone = <String>{
+      for (final c in _comments)
+        if (c.id == commentId || c.parentId == commentId) c.id,
+    };
+    _comments.removeWhere((c) => gone.contains(c.id));
+    final post = _posts.where((p) => p.id == comment.postId).firstOrNull;
+    if (post != null) {
+      _posts[_posts.indexOf(post)] = post.copyWith(
+        commentCount: max(0, post.commentCount - gone.length),
+      );
+    }
+  }
+
   // -- profiles & social lists (C9/C12 — web store parity) ------------------
 
   /// Designer-status seam (recorded, fix-wave Lane A): this list and

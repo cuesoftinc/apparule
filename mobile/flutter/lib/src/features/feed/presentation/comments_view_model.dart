@@ -172,6 +172,27 @@ class CommentsViewModel extends PagedNotifier<PostComment> {
     return _likes.request(commentId, on, confirmed: !on);
   }
 
+  /// Takes the comment (and its replies) off the list at once, then sends the
+  /// delete; the rows come back when it fails.
+  Future<void> deleteComment(String commentId) async {
+    final before = state.value?.items;
+    if (before == null) return;
+    mutate(
+      (items) => <PostComment>[
+        for (final c in items)
+          if (c.id != commentId && c.parentId != commentId) c,
+      ],
+    );
+    try {
+      await ref
+          .read(engagementActionsProvider.notifier)
+          .deleteComment(postId, commentId);
+    } on Object {
+      if (ref.mounted) mutate((_) => before);
+      rethrow;
+    }
+  }
+
   static PostComment _withLiked(PostComment row, bool on) => row.liked == on
       ? row
       : row.copyWith(

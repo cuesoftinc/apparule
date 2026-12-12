@@ -92,7 +92,7 @@ class CommentRow extends StatelessWidget {
     final soft = reels ? colors.textOnMediaSoft : colors.textSecondary;
     final reply = kind == CommentKind.reply || indent;
     final author = kind == CommentKind.author;
-    final textInk = author && !reels ? colors.accentDefault : ink;
+    final textInk = ink;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onLongPress: onLongPress,
@@ -186,7 +186,7 @@ class CommentRow extends StatelessWidget {
                       _withMention(
                         text,
                         type.body.copyWith(color: textInk),
-                        reels ? colors.violetSoft : null,
+                        reels ? colors.violetSoft : colors.accentPressed,
                       ),
                     ),
                     AppTapArea(

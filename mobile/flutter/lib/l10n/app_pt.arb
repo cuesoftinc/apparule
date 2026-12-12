@@ -3111,5 +3111,9 @@
   "fieldHintModelBust": "p. ex. 88",
   "fieldHintModelWaist": "p. ex. 66",
   "fieldHintModelHip": "p. ex. 94",
-  "fieldHintModelShoe": "p. ex. 38"
+  "fieldHintModelShoe": "p. ex. 38",
+  "commentDeleteTitle": "Excluir comentário?",
+  "commentDeleteBody": "Ele é removido para todos, junto com as respostas.",
+  "commentDeleteAction": "Excluir comentário",
+  "commentDeleteFailed": "Comentário não excluído. Tente novamente."
 }
