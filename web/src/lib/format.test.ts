@@ -10,6 +10,7 @@ import {
   formatAgoLong,
   formatAgoPhrase,
   formatCm,
+  joinPlace,
   formatDateTimeUtc,
   formatDateUtc,
   formatStampUtc,
@@ -222,5 +223,16 @@ describe("event and age phrases (Discover, post detail)", () => {
     expect(formatAgoLong(ago(60_000), now)).toBe("1 minute ago");
     expect(formatAgoLong(ago(19 * 3_600_000), now)).toBe("19 hours ago");
     expect(formatAgoLong(ago(2 * 86_400_000), now)).toBe("2 days ago");
+  });
+});
+
+describe("joinPlace", () => {
+  it("drops empty parts and repeats", () => {
+    expect(joinPlace(["Lagos", "lagos", null, "Nigeria"])).toBe(
+      "Lagos, Nigeria",
+    );
+    expect(joinPlace(["Landmark Centre", "Lagos"])).toBe(
+      "Landmark Centre, Lagos",
+    );
   });
 });
