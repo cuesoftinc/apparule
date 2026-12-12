@@ -36,15 +36,10 @@ export interface ReelCommentsPanelProps {
   className?: string;
 }
 
-function Body({ text, author }: { text: string; author: boolean }) {
+function Body({ text }: { text: string }) {
   const parts = text.split(/(@[\w.]+)/g);
   return (
-    <p
-      className={clsx(
-        "whitespace-pre-wrap break-words text-body",
-        author ? "text-accent-text" : "text-text",
-      )}
-    >
+    <p className="whitespace-pre-wrap break-words text-body text-text">
       {parts.map((part, i) =>
         part.startsWith("@") ? (
           <span key={i} className="text-accent-text">
@@ -67,6 +62,8 @@ interface RowProps {
   onReply: () => void;
   /** Reports the comment; absent on the viewer's own. */
   onReport?: () => void;
+  /** Deletes the comment; present for its author and the Reel's designer. */
+  onDelete?: () => void;
 }
 
 function Row({
@@ -77,6 +74,7 @@ function Row({
   onLike,
   onReply,
   onReport,
+  onDelete,
 }: RowProps) {
   const t = useT();
   return (
@@ -108,7 +106,7 @@ function Row({
             </span>
           ) : null}
         </div>
-        <Body text={comment.body} author={isAuthor} />
+        <Body text={comment.body} />
         <div className="mt-2 flex items-center gap-4">
           <Pressable
             type="button"
@@ -132,6 +130,18 @@ function Row({
               {t("Report")}
             </Pressable>
           ) : null}
+          {onDelete && !posting ? (
+            <Pressable
+              type="button"
+              aria-label={t("Delete {username}'s comment", {
+                username: comment.author.username,
+              })}
+              onClick={onDelete}
+              className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
+            >
+              {t("Delete")}
+            </Pressable>
+          ) : null}
         </div>
       </div>
       <Pressable
@@ -145,7 +155,9 @@ function Row({
           size={20}
           className={clsx(comment.liked && "fill-like text-like")}
         />
-        <span className="text-caption tabular-nums">{comment.like_count}</span>
+        <span className="h-4 text-caption tabular-nums">
+          {comment.like_count > 0 ? comment.like_count : ""}
+        </span>
       </Pressable>
     </li>
   );
@@ -222,6 +234,11 @@ export function ReelCommentsPanel({
   const [reporting, setReporting] = useState<ReelComment | null>(null);
   const reportFor = (c: ReelComment) =>
     me && c.author.username !== me.username ? () => setReporting(c) : undefined;
+
+  const deleteFor = (c: ReelComment) =>
+    me && (c.author.username === me.username || designerId === me.id)
+      ? () => void comments.remove(c.id)
+      : undefined;
 
   return (
     <section
@@ -312,6 +329,7 @@ export function ReelCommentsPanel({
                     onLike={() => comments.toggleLike(comment.id)}
                     onReply={() => startReply(comment)}
                     onReport={reportFor(comment)}
+                    onDelete={deleteFor(comment)}
                   />
                   {replies.map((r) => (
                     <Row
@@ -323,6 +341,7 @@ export function ReelCommentsPanel({
                       onLike={() => comments.toggleLike(r.id)}
                       onReply={() => startReply(r)}
                       onReport={reportFor(r)}
+                      onDelete={deleteFor(r)}
                     />
                   ))}
                 </ul>
