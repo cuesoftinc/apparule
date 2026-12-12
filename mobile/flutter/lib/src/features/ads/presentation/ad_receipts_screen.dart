@@ -1,10 +1,11 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/receipt_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -297,13 +298,15 @@ class _ReceiptBody extends StatelessWidget {
         ),
         if (r.pdfUrl != null) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s12),
-          Button(
-            label: context.l10n.copy058,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => launchUrl(
-              Uri.parse(r.pdfUrl!),
-              mode: LaunchMode.externalApplication,
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: AppIconButton(
+              icon: AppIcons.download,
+              semanticLabel: context.l10n.copy058,
+              onPressed: () => launchUrl(
+                Uri.parse(r.pdfUrl!),
+                mode: LaunchMode.externalApplication,
+              ),
             ),
           ),
         ],

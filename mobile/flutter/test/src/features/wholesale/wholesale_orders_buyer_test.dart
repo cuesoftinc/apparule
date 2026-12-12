@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/icon_action.dart';
 import '../../../helpers/no_share_sheet.dart';
 import '../../../helpers/pump_app.dart';
 
@@ -176,7 +177,7 @@ void main() {
     );
     expect(find.widgetWithText(Button, 'Send Order'), findsNothing);
     expect(find.widgetWithText(Button, 'Request Sample'), findsNothing);
-    expect(find.widgetWithText(Button, 'Export Line Sheet'), findsNothing);
+    expect(iconAction('Export Line Sheet'), findsNothing);
   });
 
   testWidgets('Export Line Sheet fetches the CSV and hands it over', (
@@ -192,7 +193,7 @@ void main() {
           }
           return null;
         });
-    final export = find.widgetWithText(Button, 'Export Line Sheet');
+    final export = iconAction('Export Line Sheet');
     await tester.ensureVisible(export);
     await tester.tap(export);
     await tester.pumpAndSettle();

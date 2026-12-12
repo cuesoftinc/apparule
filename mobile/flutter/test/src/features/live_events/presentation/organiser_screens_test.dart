@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/pump_app.dart';
 import 'live_stubs.dart';
 
@@ -161,7 +162,7 @@ void main() {
         ..list = <Event>[_host('dr', EventStatus.draft)];
       await _pump(tester, const EventScreen(id: 'dr'), events);
       expect(find.text('This event is a draft'), findsOneWidget);
-      expect(find.text('Edit Event'), findsOneWidget);
+      expect(iconAction('Edit Event'), findsOneWidget);
       expect(find.text('Tickets'), findsOneWidget);
       expect(find.text('Invite Designers'), findsOneWidget);
       expect(find.text('Delete Draft'), findsOneWidget);
@@ -189,7 +190,7 @@ void main() {
     testWidgets('a guest sees no host tools', (tester) async {
       final events = StubEvents()..list = <Event>[event('g')];
       await _pump(tester, const EventScreen(id: 'g'), events, viewer: _shopper);
-      expect(find.text('Edit Event'), findsNothing);
+      expect(iconAction('Edit Event'), findsNothing);
       expect(find.text('Cancel Event'), findsNothing);
       expect(find.text('Get Tickets'), findsNothing);
     });

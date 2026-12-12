@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/pump_app.dart';
 
 const SignedInViewer _designer = SignedInViewer(
@@ -158,12 +159,12 @@ void main() {
       expect(find.text('29.3 in'), findsOneWidget);
       // The actions end the list, below the rows and the history.
       await tester.scrollUntilVisible(
-        find.text('Copy Measurements'),
+        iconAction('Copy Measurements'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Copy Measurements'), findsOneWidget);
-      expect(find.text('Measure Again'), findsOneWidget);
+      expect(iconAction('Copy Measurements'), findsOneWidget);
+      expect(iconAction('Measure Again'), findsOneWidget);
     });
 
     testWidgets('cm shows the values in centimetres', (tester) async {
@@ -192,12 +193,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Take Measurements'),
+        iconAction('Take Measurements'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Take Measurements'), findsOneWidget);
-      expect(find.text('Copy Measurements'), findsNothing);
+      expect(iconAction('Take Measurements'), findsOneWidget);
+      expect(iconAction('Copy Measurements'), findsNothing);
     });
 
     testWidgets('loading draws skeletons before the client', (tester) async {
