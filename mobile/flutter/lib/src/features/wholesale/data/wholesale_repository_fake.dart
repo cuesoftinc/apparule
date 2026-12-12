@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/press/domain/press_models.dart';
 import 'package:apparule/src/features/wholesale/data/wholesale_repository.dart';
 import 'package:apparule/src/features/wholesale/domain/wholesale_models.dart';
@@ -223,7 +224,8 @@ class WholesaleRepositoryFake with FailNextSeam implements WholesaleRepository {
   }
 
   @override
-  Future<List<Inquiry>> inquiries() async => <Inquiry>[..._inquiries];
+  Future<PagedPage<Inquiry>> inquiriesPage({String? cursor}) async =>
+      pageOfList(<Inquiry>[..._inquiries], cursor);
 
   @override
   Future<Inquiry> inquiry(String id) async =>
@@ -440,11 +442,13 @@ class WholesaleRepositoryFake with FailNextSeam implements WholesaleRepository {
   }
 
   @override
-  Future<List<WholesaleOrder>> orders({OrderState? state}) async =>
-      <WholesaleOrder>[
-        for (final order in _orders)
-          if (state == null || order.state == state) order,
-      ];
+  Future<PagedPage<WholesaleOrder>> ordersPage({
+    OrderState? state,
+    String? cursor,
+  }) async => pageOfList(<WholesaleOrder>[
+    for (final order in _orders)
+      if (state == null || order.state == state) order,
+  ], cursor);
 
   @override
   Future<WholesaleOrder> order(String id) async {
@@ -601,11 +605,13 @@ class WholesaleRepositoryFake with FailNextSeam implements WholesaleRepository {
   }
 
   @override
-  Future<List<SampleRequest>> samples({SampleState? state}) async =>
-      <SampleRequest>[
-        for (final sample in _samples)
-          if (state == null || sample.state == state) sample,
-      ];
+  Future<PagedPage<SampleRequest>> samplesPage({
+    SampleState? state,
+    String? cursor,
+  }) async => pageOfList(<SampleRequest>[
+    for (final sample in _samples)
+      if (state == null || sample.state == state) sample,
+  ], cursor);
 
   @override
   Future<SampleRequest> sample(String id) async {

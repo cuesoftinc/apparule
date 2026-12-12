@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -32,13 +33,18 @@ class InquiriesScreen extends ConsumerWidget {
     return LivePage(
       title: l10n.inquiriesTitle,
       body: switch (list) {
-        AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-          icon: AppIcons.messages,
-          title: l10n.inquiriesEmpty,
-        ),
-        AsyncValue(:final value?) => ListView(
+        AsyncValue(:final value?) when value.items.isEmpty && !value.hasMore =>
+          LiveStateView.empty(
+            icon: AppIcons.messages,
+            title: l10n.inquiriesEmpty,
+          ),
+        AsyncValue(:final value?) => PagedChildrenView<Inquiry>(
+          state: value,
+          notifier: ref.read(inquiriesProvider.notifier),
+          padding: EdgeInsets.zero,
+          screenInsets: false,
           children: <Widget>[
-            for (final inquiry in value)
+            for (final inquiry in value.items)
               AppFlatRow(
                 icon: AppIcons.messages,
                 title: inquiry.subject,
