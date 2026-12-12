@@ -182,32 +182,6 @@ export function LandingNav({
             <BrandWordmark className="block h-[28px] w-auto" />
           </a>
           <ul
-            aria-hidden="true"
-            inert
-            ref={twin}
-            className="pointer-events-none invisible absolute -z-10 m-0 flex w-max list-none gap-[8px] p-0 [inset-inline-start:-9999px]"
-          >
-            {links.map((link) => (
-              <li key={link.label}>
-                <span
-                  className={clsx(
-                    ty("bodyStrong"),
-                    "block px-[12px] py-[12px] whitespace-nowrap",
-                  )}
-                >
-                  {link.label}
-                </span>
-              </li>
-            ))}
-            <li>
-              <span
-                className={clsx(ty("bodyStrong"), "block whitespace-nowrap")}
-              >
-                {N_("Get the App")}
-              </span>
-            </li>
-          </ul>
-          <ul
             className={clsx(
               "m-0 hidden list-none items-center gap-[8px] p-0",
               level < 2 && "min-[834px]:flex",
@@ -267,6 +241,31 @@ export function LandingNav({
             </Pressable>
           </div>
         </Container>
+        {/* the links' widths, read where nothing sees them: outside the bar's row and out of the reading order */}
+        <ul
+          aria-hidden="true"
+          inert
+          ref={twin}
+          className="pointer-events-none invisible absolute -z-10 m-0 flex w-max list-none gap-[8px] p-0 [inset-inline-start:-9999px]"
+        >
+          {links.map((link) => (
+            <li key={link.label}>
+              <span
+                className={clsx(
+                  ty("bodyStrong"),
+                  "block px-[12px] py-[12px] whitespace-nowrap",
+                )}
+              >
+                {link.label}
+              </span>
+            </li>
+          ))}
+          <li>
+            <span className={clsx(ty("bodyStrong"), "block whitespace-nowrap")}>
+              {N_("Get the App")}
+            </span>
+          </li>
+        </ul>
       </FloatingBar>
       <NavMenu
         open={menuOpen}
