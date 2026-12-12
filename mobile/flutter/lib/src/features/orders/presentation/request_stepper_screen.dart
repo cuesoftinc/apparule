@@ -457,6 +457,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     }
 
     return AppScreen(
+      title: l10n.profileRequestOutfit,
       onBack: () {
         if (_step > 0) {
           _goToStep(_step - 1);
@@ -818,10 +819,6 @@ class _SnapshotStep extends ConsumerWidget {
     return StatusPillValue.stale;
   }
 
-  static String _trim(double value) => value == value.truncateToDouble()
-      ? value.truncate().toString()
-      : value.toString();
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -848,8 +845,8 @@ class _SnapshotStep extends ConsumerWidget {
           .take(2)
           .map(
             (measurement) =>
-                '${measurement.name.split('_').first} '
-                '${_trim(measurement.valueCm)}',
+                '${humanizeMeasureName(measurement.name, l10n).toLowerCase()} '
+                '${formatCm(measurement.valueCm)}',
           )
           .join(' · ');
       final method = session.isManual

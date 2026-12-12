@@ -46,7 +46,12 @@ class FloatingActionBar extends StatelessWidget {
     return FloatingGlass(
       radius: BorderRadius.circular(context.appRadii.xxl),
       child: Padding(
-        padding: const EdgeInsets.all(AppLayoutTokens.barInset),
+        // The pill is 4 px wider than the button each side, so the button
+        // is the page's 362 px between its 20 px margins.
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s4,
+          vertical: AppLayoutTokens.barInset,
+        ),
         child: ButtonTouchTarget(child: content),
       ),
     );
