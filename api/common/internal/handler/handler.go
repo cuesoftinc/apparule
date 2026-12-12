@@ -60,6 +60,8 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		case "measurement_template":
 			in.TemplateSet = true
 			err = json.Unmarshal(v, &in.MeasurementTemplate)
+		case "measurement_unit":
+			err = json.Unmarshal(v, &in.MeasurementUnit)
 		case "body_choice":
 			err = json.Unmarshal(v, &in.BodyChoice)
 		case "avatar_media_id":

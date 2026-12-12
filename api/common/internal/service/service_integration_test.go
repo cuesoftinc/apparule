@@ -504,6 +504,34 @@ func TestCaptureFlow(t *testing.T) {
 	if err != nil || !strings.HasPrefix(exp.URL, "https://signed.test/apparule/test/exports/") {
 		t.Fatalf("export: %v %+v", err, exp)
 	}
+
+	// With no unit sent, the export is written in the unit the account saved; inches when it saved none.
+	pdfOf := func(unit string) []byte {
+		t.Helper()
+		out, err := e.s.ExportSession(ctx, kiki, started.ID, "pdf", unit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.store.objects[strings.TrimPrefix(out.URL, "https://signed.test/")]
+	}
+	// The PDF's font objects are written in map order, so two renders differ in bytes but not in length; the two units differ in length.
+	sameDoc := func(a, b []byte) bool { return len(a) == len(b) }
+	inches, centimetres := pdfOf("in"), pdfOf("cm")
+	if sameDoc(inches, centimetres) || !sameDoc(pdfOf(""), inches) {
+		t.Fatal("an account with no saved unit must get inches by default")
+	}
+	for unit, want := range map[string][]byte{"cm": centimetres, "in": inches} {
+		if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementUnit: &unit}); err != nil {
+			t.Fatal(err)
+		}
+		if !sameDoc(pdfOf(""), want) {
+			t.Fatalf("a saved unit %s must be the export default", unit)
+		}
+	}
+	bad := "yards"
+	if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementUnit: &bad}); code(err) != "validation_failed" {
+		t.Fatalf("an unknown unit is refused: %v", err)
+	}
 }
 
 func TestAnUnreadableCaptureCanBeRetakenOnEitherPose(t *testing.T) {

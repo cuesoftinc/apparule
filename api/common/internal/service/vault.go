@@ -645,9 +645,11 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 	if format != "csv" && format != "pdf" {
 		return nil, invalid("format must be csv or pdf")
 	}
-	unit, err := normalizeUnit(unit)
-	if err != nil {
-		return nil, err
+	if strings.TrimSpace(unit) != "" {
+		var err error
+		if unit, err = normalizeUnit(unit); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.take(ctx, p, ratelimit.Rule{Name: "exports", Max: exportsPerDay, Window: 24 * time.Hour}); err != nil {
 		return nil, err
@@ -660,6 +662,13 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 			return err
 		}
 		name, _ = repository.CustomerName(ctx, tx, row.CustomerID)
+		if unit == "" {
+			saved, err := repository.AccountMeasurementUnit(ctx, tx, p.AccountID)
+			if err != nil {
+				return err
+			}
+			unit, _ = normalizeUnit(saved)
+		}
 		return nil
 	}); err != nil {
 		return nil, err
@@ -667,6 +676,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 	if row.Status != "complete" && row.Status != "pending_save" {
 		return nil, conflict("invalid_transition", "Only measured sessions can be exported")
 	}
+	unit, _ = normalizeUnit(unit)
 	data, contentType, err := renderExport(row, format, name, unit)
 	if err != nil {
 		return nil, err

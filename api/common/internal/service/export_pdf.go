@@ -85,6 +85,7 @@ func drawExportPDF(d exportDoc, created time.Time) ([]byte, error) {
 	pdf := fpdf.New("P", "mm", "A4", "")
 	pdf.SetCompression(true)
 	pdf.SetCreationDate(created)
+	pdf.SetModificationDate(created)
 	pdf.SetTitle("Apparule measurements", true)
 	pdf.SetAuthor("Apparule by Cuesoft", true)
 	pdf.SetMargins(pdfMargin, pdfMargin, pdfMargin)
