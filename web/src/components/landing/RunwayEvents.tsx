@@ -719,8 +719,6 @@ export function RunwayEvents() {
       data-ground="sand"
       className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text pt-16 supports-[height:100svh]:min-h-svh min-[744px]:pt-24 min-[1180px]:pt-32 motion-reduce:pb-16 motion-reduce:min-[744px]:pb-24 motion-reduce:min-[1180px]:pb-32"
     >
-      <span data-morph="start" aria-hidden="true" />
-      <span data-morph="end" aria-hidden="true" />
       <Objects items={OBJECTS.events} />
       <Container className="relative z-10">
         <SectionHeader

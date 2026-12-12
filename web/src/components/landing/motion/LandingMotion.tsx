@@ -34,38 +34,6 @@ export function LandingMotion() {
     };
   }, []);
 
-  // Each section's opening stretch blends from the ground of the section above
-  // (`--ln-prev`); read from the sections themselves, and again when the theme flips.
-  useEffect(() => {
-    const root = bar.current?.closest<HTMLElement>(".landing");
-    if (!root) return;
-    const link = () => {
-      const sections = [
-        ...root.querySelectorAll<HTMLElement>("main > section"),
-      ];
-      const ground = (section?: HTMLElement) =>
-        section ? getComputedStyle(section).backgroundColor : "";
-      sections.forEach((section, i) => {
-        if (!section.querySelector(":scope > [data-morph]")) return;
-        if (i > 0)
-          section.style.setProperty("--ln-prev", ground(sections[i - 1]));
-        if (i < sections.length - 1)
-          section.style.setProperty("--ln-next", ground(sections[i + 1]));
-      });
-    };
-    link();
-    const watcher = new MutationObserver(link);
-    watcher.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-    const stop = watchReducedMotion(link);
-    return () => {
-      watcher.disconnect();
-      stop();
-    };
-  }, []);
-
   // `data-scrolling="fast"` while the page is flicked: the stylesheet pauses
   // the phone stories and snaps the cards' slide out, so scrolling stays free.
   useEffect(() => {

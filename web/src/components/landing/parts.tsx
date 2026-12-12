@@ -625,12 +625,6 @@ export function Section({
         className,
       )}
     >
-      {own ? (
-        <>
-          <span data-morph="start" aria-hidden="true" />
-          <span data-morph="end" aria-hidden="true" />
-        </>
-      ) : null}
       <div className="ln-backdrop" aria-hidden="true">
         <Parallax amplitude={90} className="ln-glow" />
       </div>
