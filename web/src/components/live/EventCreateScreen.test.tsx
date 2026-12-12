@@ -220,6 +220,7 @@ describe("EventCreateScreen", () => {
     await user.click(screen.getByRole("button", { name: "Publish Event" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0][0].cover_media_id).toBe("media-1");
+    expect(upload.mock.calls[0][1]).toMatchObject({ kind: "event_cover" });
   });
 
   it("a cover that can't be uploaded says so and leaves the form usable", async () => {

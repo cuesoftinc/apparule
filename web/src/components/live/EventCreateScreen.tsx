@@ -240,6 +240,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     setCover({ id: "", url: URL.createObjectURL(file), uploading: true });
     try {
       const media = await postsRepo.uploadMedia(file, {
+        kind: "event_cover",
         onSafetyCheckStarting: () =>
           setCover((c) => (c ? { ...c, starting: true } : c)),
       });
