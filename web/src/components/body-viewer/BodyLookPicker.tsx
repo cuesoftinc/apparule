@@ -69,6 +69,7 @@ export function BodyLookPicker({
   const wrap = isWrap(look.hair);
   return (
     <section
+      id="body-look"
       aria-label={t("Your body's look")}
       aria-busy={busy}
       data-testid="body-look"

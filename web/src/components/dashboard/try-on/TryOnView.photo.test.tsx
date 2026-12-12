@@ -177,7 +177,7 @@ describe("TryOnView, Photo and 3D (R59)", () => {
     render(<TryOnView postId="p1" />);
     expect(
       await screen.findByRole("link", { name: "Choose Body Look" }),
-    ).toHaveAttribute("href", "/dashboard/vault");
+    ).toHaveAttribute("href", "/dashboard/measure#body-look");
   });
 
   it("asks consent, Allow then makes the picture", async () => {

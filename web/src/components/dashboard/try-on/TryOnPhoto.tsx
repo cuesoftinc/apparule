@@ -73,7 +73,7 @@ function noticeFor(
           ),
           action: {
             label: N_("Choose Body Look"),
-            href: "/dashboard/vault",
+            href: "/dashboard/measure#body-look",
           },
         };
       }
