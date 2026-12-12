@@ -109,20 +109,30 @@ class YouShortcuts extends StatelessWidget {
           () => unawaited(const DesignerStudioRoute().push<void>(context)),
         ),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(
-        AppLayoutTokens.pageMargin,
-        0,
-        AppLayoutTokens.pageMargin,
-        AppLayoutTokens.itemGap,
-      ),
-      child: Row(
-        spacing: AppLayoutTokens.itemGap,
-        children: <Widget>[
-          for (final (label, onTap) in pills)
-            AppChip(label: label, onPressed: onTap),
-        ],
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(
+          AppLayoutTokens.pageMargin,
+          0,
+          AppLayoutTokens.pageMargin,
+          AppLayoutTokens.itemGap,
+        ),
+        // The pills spread across the page's width.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: box.maxWidth - 2 * AppLayoutTokens.pageMargin,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: AppLayoutTokens.itemGap,
+            children: <Widget>[
+              for (final (label, onTap) in pills)
+                AppChip(label: label, onPressed: onTap),
+            ],
+          ),
+        ),
       ),
     );
   }

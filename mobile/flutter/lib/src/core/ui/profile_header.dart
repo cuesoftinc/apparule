@@ -281,27 +281,29 @@ class ProfileHeader extends StatelessWidget {
       dim: false,
       builder: (context, state) => ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Text(
-              stat.figure,
-              maxLines: 1,
-              style: type.name.copyWith(
-                fontSize: 16,
-                height: 20 / 16,
-                color: colors.textPrimary,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Text(
+                stat.figure,
+                maxLines: 1,
+                style: type.name.copyWith(
+                  fontSize: 16,
+                  height: 20 / 16,
+                  color: colors.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpaceTokens.s2),
-            Text(
-              stat.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-          ],
+              const SizedBox(height: AppSpaceTokens.s2),
+              Text(
+                stat.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
+            ],
+          ),
         ),
       ),
     );
