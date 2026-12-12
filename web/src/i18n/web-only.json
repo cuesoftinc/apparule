@@ -2113,27 +2113,6 @@
     "sw": "Imeshindwa kupakia oda hii",
     "ar": "تعذّر تحميل هذا الطلب"
   },
-  "webText0295": {
-    "en": "You can't view this order",
-    "fr": "Vous ne pouvez pas voir cette commande",
-    "pt": "Não podes ver esta encomenda",
-    "sw": "Huwezi kuona oda hii",
-    "ar": "لا يمكنك عرض هذا الطلب"
-  },
-  "webText0296": {
-    "en": "Only the buyer and the designer can see an order.",
-    "fr": "Seuls l’acheteur et le styliste peuvent voir une commande.",
-    "pt": "Só o comprador e o estilista podem ver uma encomenda.",
-    "sw": "Mnunuzi na mbunifu pekee ndio wanaoweza kuona oda.",
-    "ar": "المشتري والمصمم فقط يمكنهما رؤية الطلب."
-  },
-  "webText0297": {
-    "en": "Back to Orders",
-    "fr": "Retour aux commandes",
-    "pt": "Voltar às encomendas",
-    "sw": "Rudi kwenye oda",
-    "ar": "العودة إلى الطلبات"
-  },
   "webText0298": {
     "en": "Back to order",
     "fr": "Retour à la commande",
@@ -2224,13 +2203,6 @@
     "pt": "Imagem seguinte",
     "sw": "Picha inayofuata",
     "ar": "الصورة التالية"
-  },
-  "webText0311": {
-    "en": "This post isn't available",
-    "fr": "Cette publication n’est pas disponible",
-    "pt": "Esta publicação não está disponível",
-    "sw": "Chapisho hili halipatikani",
-    "ar": "هذا المنشور غير متاح"
   },
   "webText0312": {
     "en": "Sign in to request this outfit made to your measurements.",
@@ -2329,13 +2301,6 @@
     "pt": "Esta conta é privada",
     "sw": "Akaunti hii ni ya faragha",
     "ar": "هذا الحساب خاص"
-  },
-  "webText0326": {
-    "en": "This profile isn’t available",
-    "fr": "Ce profil n’est pas disponible",
-    "pt": "Este perfil não está disponível",
-    "sw": "Wasifu huu haupatikani",
-    "ar": "هذا الملف الشخصي غير متاح"
   },
   "webText0327": {
     "en": "Couldn’t load this profile",
@@ -6361,13 +6326,6 @@
     "pt": "Segue este estilista para veres os looks dele.",
     "sw": "Mfuate mbunifu huyu ili uone mavazi yake.",
     "ar": "تابع هذا المصمم لرؤية إطلالاته."
-  },
-  "webText0892": {
-    "en": "It may have been removed or made private.",
-    "fr": "Il a peut-être été supprimé ou rendu privé.",
-    "pt": "Pode ter sido removido ou tornado privado.",
-    "sw": "Huenda iliondolewa au kufanywa ya faragha.",
-    "ar": "ربما حُذف أو أصبح خاصًا."
   },
   "webText0893": {
     "en": "Stars",

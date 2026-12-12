@@ -26,6 +26,8 @@ import { useOrder } from "@/controllers/use-orders";
 import { useBlockedAccounts } from "@/controllers/use-moderation";
 import { useThread, type OutgoingMessage } from "@/controllers/use-thread";
 import { quoteFor } from "@/lib/thread-quote";
+import { slowDownMessage } from "@/lib/slow-down";
+import { useToasts } from "../toast-context";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { MenuItem, Popover } from "@/components/ui/Popover";
@@ -34,7 +36,7 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { ThreadBubble } from "@/components/ui/ThreadBubble";
 import { Composer } from "@/components/ui/Composer";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
-import { OrderPaneNoAccess } from "./OrderPane";
+import { OrderPaneNoAccess, OrderPaneNotFound } from "./OrderPane";
 import { Bone } from "@/components/ui/Skeleton";
 import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
 import { useViewerRole } from "./order-pane-data";
@@ -92,10 +94,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
   const t = useT();
   const { barProps } = useHideOnScroll({ below: 744 });
   const router = useRouter();
+  const { showToast } = useToasts();
   const detail = useOrder(orderId);
   const order = detail.order;
   const { role, viewerPartyId, counterparty } = useViewerRole(order);
-  const thread = useThread(orderId, viewerPartyId);
+  const thread = useThread(orderId, viewerPartyId, (error) => {
+    const message = slowDownMessage(error, "messages");
+    if (message) showToast({ kind: "error", message });
+  });
   const blocks = useBlockedAccounts();
   // The pair the viewer blocked: the API refuses a photo on the thread (403),
   // so the composer is drawn closed with the reason, as a blocked chat is.
@@ -130,6 +136,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
   }, [count, thread.loading]);
 
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
+  if (detail.notFound) {
+    return (
+      <OrderPaneNotFound
+        title={t("Order")}
+        onBack={() => router.push("/dashboard/orders")}
+      />
+    );
+  }
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess

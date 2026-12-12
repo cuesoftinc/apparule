@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
@@ -107,6 +108,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(safety.filedReports.single.reason, ReportReason.other);
     expect(safety.filedReports.single.detail, 'Not fashion');
+  });
+
+  testWidgets('a 429 on a report says to slow down', (tester) async {
+    await open(tester, const ReportSubject(ReportSubjectKind.post, 'p1'));
+    safety.failNext = RateLimitedError('too many');
+    await tester.tap(find.text('Spam or scam'));
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Couldn’t send your report'), findsOneWidget);
+    expect(
+      find.text('You’ve sent a lot of reports. Try again in a little while.'),
+      findsOneWidget,
+    );
+    expect(find.text('Check your connection and try again.'), findsNothing);
   });
 
   testWidgets('a failed send shows the error and Try Again resends', (

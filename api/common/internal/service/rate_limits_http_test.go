@@ -65,7 +65,7 @@ func TestOrderThreadMessagesAreRateLimited(t *testing.T) {
 	}
 }
 
-// Reports are limited to 20 an hour per account; the refusal names the wait.
+// Reports are limited to 10 an hour per account; the refusal names the wait.
 func TestReportsAreRateLimited(t *testing.T) {
 	c := newChat(t)
 	mr := miniredis.RunT(t)
@@ -73,13 +73,13 @@ func TestReportsAreRateLimited(t *testing.T) {
 	kiki := c.user(t, "kiki")
 	report := map[string]any{"subject_kind": "post", "subject_id": "11111111-1111-4111-8111-111111111111", "reason": "spam"}
 
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 10; i++ {
 		if status, _, out := c.callWithHeaders(t, kiki, "POST", "/reports", report); status == 429 {
 			t.Fatalf("report %d is within the limit: %v", i, out)
 		}
 	}
 	status, retry, out := c.callWithHeaders(t, kiki, "POST", "/reports", report)
-	wantRetryAfter(t, "the 21st report", status, retry, out)
+	wantRetryAfter(t, "the 11th report", status, retry, out)
 }
 
 // Session exports are limited to 20 a day per account; the refusal names the

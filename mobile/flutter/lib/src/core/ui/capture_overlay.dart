@@ -129,25 +129,13 @@ class CaptureOverlay extends StatelessWidget {
           Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
-              // Centred like the Ready chip on the same line; the width stays
-              // clear of the corner marks and the flip chip, scaling down if
-              // a translation runs long.
               padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
-              child: SizedBox(
-                height: 24,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Semantics(
-                      label: context.l10n.measureLightTooDarkA11y,
-                      excludeSemantics: true,
-                      child: AppBadge(
-                        label: context.l10n.measureLightTooDark,
-                        kind: AppBadgeKind.tight,
-                      ),
-                    ),
-                  ),
+              child: Semantics(
+                label: context.l10n.measureLightTooDarkA11y,
+                excludeSemantics: true,
+                child: AppBadge(
+                  label: context.l10n.measureLightTooDark,
+                  kind: AppBadgeKind.tight,
                 ),
               ),
             ),
