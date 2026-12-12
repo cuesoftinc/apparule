@@ -294,7 +294,7 @@ class ProfileHeader extends StatelessWidget {
               Text(
                 stat.figure,
                 maxLines: 1,
-                style: type.name.copyWith(
+                style: type.countLarge.copyWith(
                   fontSize: 16,
                   height: 20 / 16,
                   color: colors.textPrimary,
@@ -305,7 +305,7 @@ class ProfileHeader extends StatelessWidget {
                 stat.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: type.caption.copyWith(color: colors.textSecondary),
+                style: type.caption.copyWith(color: colors.textPrimary),
               ),
             ],
           ),
