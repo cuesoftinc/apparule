@@ -64,7 +64,6 @@ function defaultPrefs() {
 
 function defaultPrivacy() {
   return {
-    ai_processing: true,
     nearby_recommendations: true,
     model_training: false,
     share_links: false,

@@ -62,7 +62,9 @@ void main() {
             )
             as AgeConsentRepositoryFake;
     if (parent != null) {
-      await tester.runAsync(() => repository.requestParentConsent(parent));
+      await tester.runAsync(
+        () => repository.requestParentConsent(parent, parentName: 'Ada Mum'),
+      );
     }
     if (approve || decline) repository.approve(declined: decline);
     container.invalidate(parentConsentStatusProvider);
@@ -123,7 +125,10 @@ void main() {
             )
             as AgeConsentRepositoryFake;
     await tester.runAsync(
-      () => repository.requestParentConsent('mum@example.com'),
+      () => repository.requestParentConsent(
+        'mum@example.com',
+        parentName: 'Ada Mum',
+      ),
     );
     repository.approve();
     container.invalidate(parentConsentStatusProvider);
@@ -184,7 +189,7 @@ void main() {
       ]) {
         expect(find.text(row), findsOneWidget, reason: row);
       }
-      await tester.enterText(find.byType(EditableText), 'dad@example.com');
+      await tester.enterText(find.byType(EditableText).last, 'dad@example.com');
       await tester.tap(find.widgetWithText(Button, 'Send New Link'));
       await tester.pumpAndSettle();
 
@@ -192,6 +197,38 @@ void main() {
       expect(find.text('Link sent to dad@example.com'), findsOneWidget);
     });
   }
+
+  testWidgets('a held teen sees the parent name, and a new link sends the name '
+      'with the address', (tester) async {
+    final repository = await pump(
+      tester,
+      const ParentConsentScreen(held: true),
+    );
+
+    expect(find.textContaining('Ada Mum'), findsWidgets);
+    final name = tester.widget<EditableText>(find.byType(EditableText).first);
+    expect(name.controller.text, 'Ada Mum');
+    await tester.enterText(find.byType(EditableText).first, 'Dad Ade');
+    await tester.enterText(find.byType(EditableText).last, 'dad@example.com');
+    await tester.tap(find.widgetWithText(Button, 'Send New Link'));
+    await tester.pumpAndSettle();
+
+    expect(repository.parentRequests.last, 'dad@example.com');
+    expect(repository.parentNames.last, 'Dad Ade');
+  });
+
+  testWidgets('a new link needs the parent name', (tester) async {
+    final repository = await pump(
+      tester,
+      const ParentConsentScreen(held: true),
+    );
+    await tester.enterText(find.byType(EditableText).first, 'A');
+    await tester.tap(find.widgetWithText(Button, 'Send New Link'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter at least 2 characters.'), findsOneWidget);
+    expect(repository.parentRequests, <String>['mum@example.com']);
+  });
 
   testWidgets('the Settings page has no hold rows', (tester) async {
     await pump(tester, const ParentConsentScreen(), approve: true);
@@ -205,7 +242,7 @@ void main() {
       tester,
       const ParentConsentScreen(held: true),
     );
-    await tester.enterText(find.byType(EditableText), 'not an email');
+    await tester.enterText(find.byType(EditableText).last, 'not an email');
     await tester.tap(find.widgetWithText(Button, 'Send New Link'));
     await tester.pumpAndSettle();
 
@@ -235,7 +272,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    final field = tester.widget<EditableText>(find.byType(EditableText));
+    final field = tester.widget<EditableText>(
+      find.byType(EditableText).last,
+    );
     expect(field.readOnly, isTrue);
     expect(field.controller.text, 'mum@example.com');
     await tester.tap(find.widgetWithText(Button, 'Send New Link'));

@@ -24,11 +24,17 @@ export function parentConsentAs(
   kind: ParentConsentFixture,
   {
     email = "mum@example.com",
+    name = "Ngozi Adeyemi",
     sentAt = "2026-12-07T10:00:00Z",
-  }: { email?: string; sentAt?: string } = {},
+  }: { email?: string; name?: string; sentAt?: string } = {},
 ): ParentConsent {
   const expires = new Date(Date.parse(sentAt) + 7 * DAY).toISOString();
-  const base = { parent_email: email, sent_at: sentAt, declined_by: null };
+  const base = {
+    parent_email: email,
+    parent_name: name,
+    sent_at: sentAt,
+    declined_by: null,
+  };
   switch (kind) {
     case "waiting":
       return { ...base, state: "pending", expires_at: expires, expired: false };
@@ -57,6 +63,7 @@ export function parentConsentAs(
         ...base,
         state: "pending",
         parent_email: null,
+        parent_name: null,
         expires_at: expires,
         expired: true,
       };

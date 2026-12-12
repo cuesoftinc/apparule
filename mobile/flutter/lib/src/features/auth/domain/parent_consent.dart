@@ -15,11 +15,12 @@ enum ParentConsentState {
 }
 
 /// A 13 to 17 account's approval: the state, and the newest link's address,
-/// send time and expiry.
+/// the parent's name, send time and expiry.
 class ParentConsentStatus {
   const ParentConsentStatus({
     required this.state,
     this.parentEmail,
+    this.parentName,
     this.sentAt,
     this.expiresAt,
     this.expired = false,
@@ -34,6 +35,7 @@ class ParentConsentStatus {
     return ParentConsentStatus(
       state: state,
       parentEmail: json['parent_email'] as String?,
+      parentName: json['parent_name'] as String?,
       sentAt: DateTime.tryParse(json['sent_at'] as String? ?? ''),
       expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? ''),
       expired: json['expired'] == true,
@@ -43,6 +45,9 @@ class ParentConsentStatus {
 
   final ParentConsentState state;
   final String? parentEmail;
+
+  /// The parent or guardian's name, as the teen gave it.
+  final String? parentName;
   final DateTime? sentAt;
   final DateTime? expiresAt;
 

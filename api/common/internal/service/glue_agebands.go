@@ -6,7 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -19,18 +23,24 @@ import (
 
 // AgeBandInput is PUT /me/age-band: the band from the Age and Parent Consent
 // screen. The date of birth is never sent or stored (D72). A 13 to 17 answer
-// carries the parent or guardian's address the approval link is emailed to.
+// carries the parent or guardian's name and the address the approval link is
+// emailed to. Under 13 is refused and nothing is stored.
 type AgeBandInput struct {
 	Band          string `json:"band"`
 	ParentConsent bool   `json:"parent_consent"`
 	ParentEmail   string `json:"parent_email"`
+	ParentName    string `json:"parent_name"`
 }
 
 // ParentConsentInput is POST /me/parent-consent: send the link again, to the
-// same or a corrected address.
+// same or a corrected address and name.
 type ParentConsentInput struct {
 	ParentEmail string `json:"parent_email"`
+	ParentName  string `json:"parent_name"`
 }
+
+// AgeBandUnder13 is the band a person under 13 answers: Apparule refuses it.
+const AgeBandUnder13 = "under_13"
 
 // The parent consent clocks (flows/trust-safety.md §3): a link lives a week,
 // one reminder goes after three days, and a new link can be asked every ten
@@ -56,16 +66,23 @@ func (s *Services) SetAgeBand(ctx context.Context, p *Principal, in AgeBandInput
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if in.Band == AgeBandUnder13 {
+		return nil, newErr(http.StatusUnprocessableEntity, "under_13", "Apparule is for people 13 and over")
+	}
 	if in.Band != repository.AgeBand13to17 && in.Band != repository.AgeBand18Plus {
-		return nil, invalid("band must be 13_17 or 18_plus")
+		return nil, invalid("band must be 13_17, 18_plus or under_13")
 	}
 	teen := in.Band == repository.AgeBand13to17
 	parent := auth.NormalizeEmail(in.ParentEmail)
+	name := strings.TrimSpace(in.ParentName)
 	if teen {
 		if !in.ParentConsent {
 			return nil, newErr(422, "parent_consent_required", "An account of 13 to 17 needs a parent's consent")
 		}
 		if err := checkParentEmail(p, parent); err != nil {
+			return nil, err
+		}
+		if err := checkParentName(name); err != nil {
 			return nil, err
 		}
 	}
@@ -89,7 +106,7 @@ func (s *Services) SetAgeBand(ctx context.Context, p *Principal, in AgeBandInput
 				}
 				return repository.CloseOpenConsentRequests(ctx, tx, p.AccountID, s.Now())
 			}
-			send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, true)
+			send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, name, true)
 			if err != nil {
 				return err
 			}
@@ -115,7 +132,11 @@ func (s *Services) RequestParentConsent(ctx context.Context, p *Principal, in Pa
 		return nil, err
 	}
 	parent := auth.NormalizeEmail(in.ParentEmail)
+	name := strings.TrimSpace(in.ParentName)
 	if err := checkParentEmail(p, parent); err != nil {
+		return nil, err
+	}
+	if err := checkParentName(name); err != nil {
 		return nil, err
 	}
 	var send *consentMail
@@ -128,7 +149,7 @@ func (s *Services) RequestParentConsent(ctx context.Context, p *Principal, in Pa
 			return conflict("parent_consent_not_needed", "Only an account of 13 to 17 needs a parent's approval")
 		}
 		return repository.Bypass(ctx, tx, func() error {
-			send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, false)
+			send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, name, false)
 			return err
 		})
 	})
@@ -158,11 +179,33 @@ func checkParentEmail(p *Principal, parent string) error {
 	return nil
 }
 
+// parentNameDomainLike is a dot between two letters, as in a web address.
+var parentNameDomainLike = regexp.MustCompile(`\p{L}\.\p{L}`)
+
+// checkParentName accepts a trimmed name of 2 to 80 characters made of
+// letters, spaces, apostrophes, hyphens and dots, with no dot between two
+// letters, so it reads as a name in the email and never as an address or link.
+func checkParentName(name string) error {
+	n := utf8.RuneCountInString(name)
+	if n < 2 || n > 80 {
+		return invalid("Enter your parent or guardian's name, 2 to 80 characters")
+	}
+	for _, r := range name {
+		if !unicode.IsLetter(r) && !unicode.IsMark(r) && !strings.ContainsRune(" '’-.", r) {
+			return invalid("Use letters, spaces, apostrophes and hyphens in your parent or guardian's name")
+		}
+	}
+	if parentNameDomainLike.MatchString(name) {
+		return invalid("Use letters, spaces, apostrophes and hyphens in your parent or guardian's name")
+	}
+	return nil
+}
+
 // consentMail is a link to email once the transaction that stored it commits.
 type consentMail struct {
-	requestID, accountID, to, link string
-	expires                        time.Time
-	reminder                       bool
+	requestID, accountID, to, name, link string
+	expires                              time.Time
+	reminder                             bool
 	// declinedOn is set when this parent declined before and is asked again.
 	declinedOn *time.Time
 }
@@ -174,7 +217,7 @@ type consentMail struct {
 // parent declined, a new link goes only to that parent, and says it is asked
 // again; another address needs support. The account's state and the earlier
 // links change only once the email is accepted (sendParentConsent).
-func (s *Services) queueParentConsent(ctx context.Context, tx pgx.Tx, accountID, parent string, idempotent bool) (*consentMail, error) {
+func (s *Services) queueParentConsent(ctx context.Context, tx pgx.Tx, accountID, parent, parentName string, idempotent bool) (*consentMail, error) {
 	state, err := repository.ParentConsentStateOf(ctx, tx, accountID)
 	if err != nil {
 		return nil, err
@@ -231,7 +274,7 @@ func (s *Services) queueParentConsent(ctx context.Context, tx pgx.Tx, accountID,
 		return nil, e
 	}
 	expires := now.Add(ParentConsentTTL).Truncate(time.Second)
-	id, err := repository.InsertConsentRequest(ctx, tx, accountID, parent, now, expires)
+	id, err := repository.InsertConsentRequest(ctx, tx, accountID, parent, parentName, now, expires)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +303,7 @@ func (s *Services) consentMailFor(req *repository.ConsentRequest, reminder bool)
 	}
 	// The token rides in the fragment, which a browser never sends, so no
 	// server or load balancer log records it; the page posts it in a body.
-	return &consentMail{requestID: req.ID, accountID: req.AccountID, to: req.ParentEmail,
+	return &consentMail{requestID: req.ID, accountID: req.AccountID, to: req.ParentEmail, name: req.ParentName,
 		link: s.Config.WebURL + "/parent-consent#" + token, expires: req.ExpiresAt, reminder: reminder}, nil
 }
 
@@ -339,9 +382,10 @@ func (s *Services) dropConsentRequest(ctx context.Context, id string) {
 }
 
 // parentConsentSlots is the email to the parent or guardian: what Apparule
-// is, what approving allows, and the one link that decides it. Nothing the
-// child typed (their name or username) is in it, so the email cannot carry
-// someone else's words; the page behind the link says who asked.
+// is, what approving allows, and the one link that decides it. It greets the
+// parent by the name the child gave for them; nothing else the child typed
+// (their own name or username) is in it, and the page behind the link says
+// who asked.
 func parentConsentSlots(m *consentMail) email.Slots {
 	title := "Approve an Apparule account for someone in your care"
 	paragraphs := []string{
@@ -353,6 +397,9 @@ func parentConsentSlots(m *consentMail) email.Slots {
 	if m.declinedOn != nil {
 		title = "Asked again: " + title
 		paragraphs = append(paragraphs[:1], append([]string{fmt.Sprintf("You declined this account on %s. They asked you again; you can approve now, decline again or ignore this email.", consentDate(*m.declinedOn))}, paragraphs[1:]...)...)
+	}
+	if m.name != "" {
+		paragraphs = append([]string{"Hello " + m.name + ","}, paragraphs...)
 	}
 	if m.reminder {
 		title = "Reminder: " + title

@@ -12788,12 +12788,12 @@
     "sw": "Si kwa mtu yeyote aliye chini ya miaka 13",
     "ar": "غير مخصص لمن هم دون 13 عامًا"
   },
-  "publicTheAgeQuestionHasNo": {
-    "en": "The age question has no choice below 13. If we learn that an account belongs to someone under 13, we suspend it.",
-    "fr": "La question sur l’âge ne propose aucun choix en dessous de 13 ans. Si nous apprenons qu’un compte appartient à une personne de moins de 13 ans, nous le suspendons.",
-    "pt": "A pergunta sobre a idade não tem nenhuma opção abaixo dos 13 anos. Se soubermos que uma conta pertence a alguém com menos de 13 anos, suspendemo-la.",
-    "sw": "Swali la umri halina chaguo lolote chini ya miaka 13. Tukigundua kwamba akaunti ni ya mtu aliye chini ya miaka 13, tunaisimamisha.",
-    "ar": "لا يتضمن سؤال العمر أي خيار دون 13 عامًا. وإذا علمنا أن حسابًا يعود لشخص دون 13 عامًا، فإننا نعلّقه."
+  "publicTheAgeQuestionHasAn": {
+    "en": "The age question has an under 13 choice, which is refused and stores nothing. If we learn that an account belongs to someone under 13, we suspend it.",
+    "fr": "La question sur l’âge propose un choix de moins de 13 ans, qui est refusé et ne conserve rien. Si nous apprenons qu’un compte appartient à une personne de moins de 13 ans, nous le suspendons.",
+    "pt": "A pergunta sobre a idade tem uma opção de menos de 13 anos, que é recusada e não guarda nada. Se soubermos que uma conta pertence a alguém com menos de 13 anos, suspendemo-la.",
+    "sw": "Swali la umri lina chaguo la chini ya miaka 13, ambalo hukataliwa na halihifadhi chochote. Tukigundua kwamba akaunti ni ya mtu aliye chini ya miaka 13, tunaisimamisha.",
+    "ar": "يتضمن سؤال العمر خيار «دون 13 عامًا»، ويُرفض هذا الخيار ولا يُحفظ شيء. وإذا علمنا أن حسابًا يعود لشخص دون 13 عامًا، فإننا نعلّقه."
   },
   "publicAParentOrGuardianApproves": {
     "en": "A parent or guardian approves 13 to 17",
@@ -12803,11 +12803,11 @@
     "ar": "يوافق أحد الوالدين أو الوصي على الأعمار من 13 إلى 17 عامًا"
   },
   "publicChoosing13To17Asks": {
-    "en": "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
-    "fr": "Choisir 13 à 17 ans demande l’e-mail d’un parent ou tuteur, et nous lui envoyons par e-mail un lien pour approuver le compte. Tant qu’il n’a pas approuvé, le compte ne peut pas utiliser Apparule : il s’ouvre uniquement sur son écran Accord parental, et personne d’autre ne peut le voir.",
-    "pt": "Escolher 13 a 17 anos pede o e-mail de um pai ou encarregado de educação, e enviamos-lhe por e-mail uma ligação para aprovar a conta. Até aprovar, a conta não pode usar a Apparule: abre-se apenas no ecrã Aprovação parental, e mais ninguém a pode ver.",
-    "sw": "Kuchagua miaka 13 hadi 17 kunaomba barua pepe ya mzazi au mlezi, nasi tunamtumia kiungo kwa barua pepe ili aidhinishe akaunti. Hadi atakapoidhinisha, akaunti haiwezi kutumia Apparule: inafunguka tu kwenye skrini ya Idhini ya mzazi, na hakuna mtu mwingine anayeweza kuiona.",
-    "ar": "يتطلب اختيار 13 إلى 17 عامًا إدخال البريد الإلكتروني لأحد الوالدين أو الوصي، ونرسل إليه رابطًا بالبريد الإلكتروني للموافقة على الحساب. وإلى أن يوافق، لا يمكن للحساب استخدام Apparule: إذ يُفتح على شاشة «موافقة الوالدين» فقط، ولا يستطيع أي شخص آخر رؤيته."
+    "en": "Choosing 13 to 17 asks for a parent or guardian’s name and email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
+    "fr": "Choisir 13 à 17 ans demande le nom et l’e-mail d’un parent ou tuteur, et nous lui envoyons par e-mail un lien pour approuver le compte. Tant qu’il n’a pas approuvé, le compte ne peut pas utiliser Apparule : il s’ouvre uniquement sur son écran Accord parental, et personne d’autre ne peut le voir.",
+    "pt": "Escolher 13 a 17 anos pede o nome e o e-mail de um pai ou encarregado de educação, e enviamos-lhe por e-mail uma ligação para aprovar a conta. Até aprovar, a conta não pode usar a Apparule: abre-se apenas no ecrã Aprovação parental, e mais ninguém a pode ver.",
+    "sw": "Kuchagua miaka 13 hadi 17 kunaomba jina na barua pepe ya mzazi au mlezi, nasi tunamtumia kiungo kwa barua pepe ili aidhinishe akaunti. Hadi atakapoidhinisha, akaunti haiwezi kutumia Apparule: inafunguka tu kwenye skrini ya Idhini ya mzazi, na hakuna mtu mwingine anayeweza kuiona.",
+    "ar": "يتطلب اختيار 13 إلى 17 عامًا إدخال اسم أحد الوالدين أو الوصي وبريده الإلكتروني، ونرسل إليه رابطًا بالبريد الإلكتروني للموافقة على الحساب. وإلى أن يوافق، لا يمكن للحساب استخدام Apparule: إذ يُفتح على شاشة «موافقة الوالدين» فقط، ولا يستطيع أي شخص آخر رؤيته."
   },
   "publicTheyCanWithdrawTheirApproval": {
     "en": "They can withdraw their approval",
@@ -14201,20 +14201,6 @@
     "pt": "Este pedido já avançou, por isso foi atualizado.",
     "sw": "Ombi hili tayari limeendelea, kwa hivyo limesasishwa.",
     "ar": "تقدّم هذا الطلب بالفعل، لذا جرى تحديثه."
-  },
-  "webText1673": {
-    "en": "Photo processing is off",
-    "fr": "Le traitement des photos est désactivé",
-    "pt": "O processamento de fotos está desativado",
-    "sw": "Uchakataji wa picha umezimwa",
-    "ar": "معالجة الصور متوقفة"
-  },
-  "webText1674": {
-    "en": "Turn on photo processing in Privacy and Consent to measure by camera, or enter your measurements by hand.",
-    "fr": "Activez le traitement des photos dans Confidentialité et consentement pour mesurer par caméra, ou saisissez vos mesures manuellement.",
-    "pt": "Ative o processamento de fotos em Privacidade e consentimento para medir pela câmara, ou introduza as suas medidas manualmente.",
-    "sw": "Washa uchakataji wa picha katika Faragha na idhini ili kupima kwa kamera, au weka vipimo vyako kwa mkono.",
-    "ar": "فعّل معالجة الصور في الخصوصية والموافقة للقياس بالكاميرا، أو أدخل مقاساتك يدوياً."
   },
   "webText1675": {
     "en": "you@example.com",
@@ -16343,5 +16329,26 @@
     "pt": "O teu retrato foi removido dos nossos servidores. Podes criar um novo quando quiseres.",
     "sw": "Picha yako ya uso imeondolewa kwenye seva zetu. Unaweza kutengeneza mpya wakati wowote.",
     "ar": "أُزيلت صورتك الشخصية من خوادمنا. يمكنك إنشاء صورة جديدة في أي وقت."
+  },
+  "webParentNameRule": {
+    "en": "Enter your parent or guardian's name (2 to 80 characters).",
+    "fr": "Saisissez le nom de votre parent ou tuteur (2 à 80 caractères).",
+    "pt": "Introduz o nome do teu pai ou encarregado de educação (2 a 80 carateres).",
+    "sw": "Weka jina la mzazi au mlezi wako (herufi 2 hadi 80).",
+    "ar": "أدخل اسم والدك أو وصيّك (من حرفين إلى 80 حرفًا)."
+  },
+  "webParentNameChars": {
+    "en": "Use letters, spaces, apostrophes and hyphens in your parent or guardian's name.",
+    "fr": "Utilisez des lettres, des espaces, des apostrophes et des traits d’union dans le nom de votre parent ou tuteur.",
+    "pt": "Usa letras, espaços, apóstrofos e hífenes no nome do teu pai ou encarregado de educação.",
+    "sw": "Tumia herufi, nafasi, apostrofi na vistari vifupi katika jina la mzazi au mlezi wako.",
+    "ar": "استخدم الحروف والمسافات والفواصل العليا والواصلات في اسم والدك أو وصيّك."
+  },
+  "webParentOrGuardian": {
+    "en": "Parent or Guardian",
+    "fr": "Parent ou tuteur",
+    "pt": "Pai ou encarregado de educação",
+    "sw": "Mzazi au mlezi",
+    "ar": "الوالد أو الوصي"
   }
 }

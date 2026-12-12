@@ -1,5 +1,5 @@
 // Mock test harness: POST /api/mock/v1/testing/parent-consent {kind, email?,
-// sent_at?} puts the signed-in account in one parent approval state, shaped
+// name?, sent_at?} puts the signed-in account in one parent approval state, shaped
 // as GET /me sends it (mocks/parent-consent-fixtures), so pictures and
 // journeys show what a held teen sees. Outside the API contract (testing/).
 import {
@@ -20,6 +20,7 @@ export async function POST(request: Request) {
     const body = await readJson<{
       kind?: string;
       email?: string;
+      name?: string;
       sent_at?: string;
     }>(request);
     const kind = body.kind as ParentConsentFixture;
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
     return jsonResponse(
       getStore().setParentConsentAs(actorUsername(request), kind, {
         email: body.email,
+        name: body.name,
         sentAt: body.sent_at,
       }),
     );

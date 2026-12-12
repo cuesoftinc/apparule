@@ -91,7 +91,9 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ParentConsentScreen)),
     );
-    await tester.runAsync(() => consent.requestParentConsent(parent));
+    await tester.runAsync(
+      () => consent.requestParentConsent(parent, parentName: 'Ada Mum'),
+    );
     consent.approve(declined: true);
     container.invalidate(parentConsentStatusProvider);
     await tester.pumpAndSettle();
@@ -156,7 +158,7 @@ void main() {
     expect(row, findsOneWidget);
     final flat = tester.widget<AppFlatRow>(row);
     expect(flat.value, isNull);
-    expect(flat.detail, startsWith('$long\n'));
+    expect(flat.detail, startsWith('Ada Mum\n$long\n'));
     expect(flat.detail, contains('Sent '));
     expect(flat.detail, matches(RegExp(r'\nSent \d{1,2} [A-Z][a-z]+ \d{4}$')));
     final text = find.descendant(of: row, matching: find.textContaining(long));

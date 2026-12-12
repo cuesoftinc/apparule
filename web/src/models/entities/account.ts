@@ -36,12 +36,10 @@ export interface NotificationPrefs {
 
 /**
  * Privacy toggles (C-rulings 6 Nov 2026). Model training and share links are
- * opt-ins, off until switched on and withdrawable; photo processing and
- * nearby recommendations are on until switched off. Carried on the account the
- * way notification_prefs is.
+ * opt-ins, off until switched on and withdrawable; nearby recommendations are
+ * on until switched off. Carried on the account the way notification_prefs is.
  */
 export interface PrivacyPrefs {
-  ai_processing: boolean;
   nearby_recommendations: boolean;
   model_training: boolean;
   share_links: boolean;
@@ -55,6 +53,8 @@ export interface ParentConsent {
   state: "pending" | "approved" | "declined";
   /** The newest link's address and send time; null when none was sent. */
   parent_email: string | null;
+  /** The parent or guardian's name as the account gave it; null once forgotten. */
+  parent_name?: string | null;
   sent_at: string | null;
   /** The newest link's expiry; `expired` once it no longer works. */
   expires_at: string | null;
@@ -62,6 +62,9 @@ export interface ParentConsent {
   /** Who declined; once set, a new link goes only to that address. */
   declined_by?: string | null;
 }
+
+/** What the age step sends: under 13 is always refused and never stored. */
+export type AgeAnswer = "13_17" | "18_plus" | "under_13";
 
 /** The parent or guardian's answer from the link. */
 export type ConsentDecision = "approve" | "decline" | "withdraw";

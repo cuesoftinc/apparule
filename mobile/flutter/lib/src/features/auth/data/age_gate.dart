@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
@@ -25,13 +26,27 @@ class AgeGate extends _$AgeGate {
     ref.invalidate(bodyGateProvider);
   }
 
-  /// 13 to 17, with the parent's address: the account is held from here,
-  /// so the approval is read again and the router keeps it on Parent
+  /// Under 13: the engine refuses and stores nothing, and the gate stays as
+  /// it was (the account has not answered). Only the engine's own `under_13`
+  /// refusal is swallowed.
+  Future<void> declareUnder13() async {
+    try {
+      await ref.read(ageConsentRepositoryProvider).declareUnder13();
+    } on Object catch (error) {
+      if (apiErrorCode(error) != 'under_13') rethrow;
+    }
+  }
+
+  /// 13 to 17, with the parent's name and address: the account is held from
+  /// here, so the approval is read again and the router keeps it on Parent
   /// Approval.
-  Future<void> requestParentConsent(String parentEmail) async {
+  Future<void> requestParentConsent(
+    String parentEmail, {
+    required String parentName,
+  }) async {
     await ref
         .read(ageConsentRepositoryProvider)
-        .requestParentConsent(parentEmail);
+        .requestParentConsent(parentEmail, parentName: parentName);
     state = const AsyncData<bool>(true);
     ref.invalidate(parentConsentStatusProvider);
   }

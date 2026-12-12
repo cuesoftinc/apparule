@@ -33,7 +33,6 @@ export function baseAccount(overrides: Partial<Account> = {}): Account {
       ads_and_offers: false,
     },
     privacy_prefs: {
-      ai_processing: true,
       nearby_recommendations: true,
       model_training: false,
       share_links: false,

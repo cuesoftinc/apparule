@@ -601,7 +601,7 @@ func TestSharesEndWhenAnAccountBecomesHeld(t *testing.T) {
 	if r := e.call(t, adult, "POST", "/api/v1/me/measurement-shares", map[string]any{"designer": ada.Username}); r.Status != 201 {
 		t.Fatalf("share: %d %s", r.Status, r.Raw)
 	}
-	if st, body := g.call(t, adult, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "dayo-mum@example.com"}); st != 200 {
+	if st, body := g.call(t, adult, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "dayo-mum@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("age band: %d %v", st, body)
 	}
 	if n := e.scalar(t, `SELECT count(*) FROM client_share WHERE client_account_id = $1 AND status = 'revoked'`, adult.AccountID); n != 1 {

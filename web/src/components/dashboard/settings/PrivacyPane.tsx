@@ -1,8 +1,9 @@
 "use client";
 
-// Privacy and Consent (B7, data-model.md §4): the two opt-in switches, the
-// blocked accounts with Unblock, the consent history and the capture-data
-// retention note.
+// Privacy and Consent (B7, data-model.md §4): the opt-in switches (model
+// training is off until granted, each grant or withdrawal a new record, and
+// never available under 18), the blocked accounts with Unblock, the consent
+// history and the capture-data retention note.
 import { useRouter } from "next/navigation";
 import {
   Camera,
@@ -85,6 +86,8 @@ export function PrivacyPane() {
       showToast({ kind: "error", message: N_("Couldn't save the preference") }),
     );
   const history = historyRows(consent);
+  // Under 18 can never grant model training; the switch is shown off and locked.
+  const teen = account?.age_band === "13_17";
 
   return (
     <section
@@ -108,18 +111,6 @@ export function PrivacyPane() {
         <div className="flex flex-col">
           <GroupTitle>{t("Consent")}</GroupTitle>
           <SettingsRow
-            icon={Camera}
-            title={t("privacyAiToggle")}
-            subtitle={t("privacyAiHelper")}
-            trailing={
-              <Switch
-                aria-label={t("privacyAiToggle")}
-                checked={account.privacy_prefs.ai_processing}
-                onCheckedChange={(v) => toggle("ai_processing", v)}
-              />
-            }
-          />
-          <SettingsRow
             icon={MapPin}
             title={t("privacyNearbyToggle")}
             subtitle={t("privacyNearbyHelper")}
@@ -135,18 +126,15 @@ export function PrivacyPane() {
             icon={Ruler}
             title={t("Help Improve Measurements")}
             subtitle={t(
-              account.age_band === "13_17"
+              teen
                 ? "Only accounts aged 18 and over can switch this on."
                 : "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
             )}
             trailing={
               <Switch
                 aria-label={t("Help Improve Measurements")}
-                checked={account.privacy_prefs.model_training}
-                disabled={
-                  account.age_band === "13_17" &&
-                  !account.privacy_prefs.model_training
-                }
+                checked={!teen && account.privacy_prefs.model_training}
+                disabled={teen}
                 onCheckedChange={(v) => toggle("model_training", v)}
               />
             }

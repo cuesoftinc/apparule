@@ -5,8 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// The age step without an engine: the answer is kept as a local flag per
 /// account (SharedPreferences, like the other UI flags) and the parent's
-/// address is recorded in memory only. Nothing is emailed; a 13 to 17 answer
-/// waits for approval until [approve] (tests) says otherwise.
+/// address and name are recorded in memory only. Nothing is emailed; a 13 to
+/// 17 answer waits for approval until [approve] (tests) says otherwise. An
+/// under-13 answer is refused and stores nothing.
 class AgeConsentRepositoryFake implements AgeConsentRepository {
   /// `account` names the signed-in account the answer belongs to; without
   /// one (unit tests) there is a single answer.
@@ -26,6 +27,12 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
 
   /// The parent addresses asked so far, newest last — for test assertions.
   final List<String> parentRequests = <String>[];
+
+  /// The parent names given with each request, in the same order.
+  final List<String> parentNames = <String>[];
+
+  /// How many under-13 answers were refused (nothing is stored for them).
+  int under13Refusals = 0;
 
   /// When set, the next 13 to 17 answer or new link throws it, as the engine
   /// refuses one (tests).
@@ -52,9 +59,22 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
   }
 
   @override
-  Future<void> requestParentConsent(String parentEmail) async {
+  Future<void> declareUnder13() async {
+    under13Refusals++;
+    throw ApiFailure(
+      'Apparule is for people 13 and over',
+      status: 422,
+      code: 'under_13',
+    );
+  }
+
+  @override
+  Future<void> requestParentConsent(
+    String parentEmail, {
+    required String parentName,
+  }) async {
     _refuse();
-    _record(parentEmail);
+    _record(parentEmail, parentName);
     await _markDone();
   }
 
@@ -62,7 +82,10 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
   Future<ParentConsentStatus?> parentConsent() async => _status;
 
   @override
-  Future<ParentConsentStatus?> sendParentConsent(String parentEmail) async {
+  Future<ParentConsentStatus?> sendParentConsent(
+    String parentEmail, {
+    required String parentName,
+  }) async {
     if (_status?.state == ParentConsentState.approved) return _status;
     _refuse();
     final declinedBy = _declinedBy;
@@ -73,7 +96,7 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
         code: 'parent_consent_declined',
       );
     }
-    _record(parentEmail);
+    _record(parentEmail, parentName);
     return _status;
   }
 
@@ -87,6 +110,7 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
           ? ParentConsentState.declined
           : ParentConsentState.approved,
       parentEmail: current.parentEmail,
+      parentName: current.parentName,
       sentAt: current.sentAt,
       declinedBy: _declinedBy,
     );
@@ -99,6 +123,7 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
     _status = ParentConsentStatus(
       state: current.state,
       parentEmail: current.parentEmail,
+      parentName: current.parentName,
       sentAt: current.sentAt,
       expiresAt: current.expiresAt,
       expired: true,
@@ -113,12 +138,14 @@ class AgeConsentRepositoryFake implements AgeConsentRepository {
     throw error;
   }
 
-  void _record(String parentEmail) {
+  void _record(String parentEmail, String parentName) {
     parentRequests.add(parentEmail);
+    parentNames.add(parentName);
     final now = DateTime.now();
     _status = ParentConsentStatus(
       state: ParentConsentState.pending,
       parentEmail: parentEmail,
+      parentName: parentName,
       sentAt: now,
       expiresAt: now.add(const Duration(days: 7)),
       declinedBy: _declinedBy,

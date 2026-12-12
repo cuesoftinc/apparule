@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import type {
   Account,
+  AgeAnswer,
   ConsentDecision,
   Notification,
   ParentConsentLink,
@@ -13,7 +14,7 @@ import type {
 import { PARENT_CONSENT_NOTICES } from "@/models/entities/notification";
 import { accountRepo } from "@/models/repositories/account-repo";
 import { notificationsRepo } from "@/models/repositories/notifications-repo";
-import { tNow } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 /** A refusal in the words the screen shows. */
 export function parentEmailError(error: unknown): string {
@@ -35,6 +36,11 @@ export function parentEmailError(error: unknown): string {
     if (error.code === "rate_limited") {
       return tNow("Wait a few minutes before sending another link.");
     }
+    if (isNameRefusal(error)) {
+      return tNow(
+        /letters/i.test(error.message) ? NAME_CHARS_RULE : NAME_LENGTH_RULE,
+      );
+    }
     if (
       error.code === "validation_failed" ||
       error.code === "parent_email_required"
@@ -48,23 +54,74 @@ export function parentEmailError(error: unknown): string {
   return tNow("Something went wrong. Try again.");
 }
 
-/** The age step: 18 or older, or 13 to 17 with the parent's address. */
+export const NAME_LENGTH_RULE = N_(
+  "Enter your parent or guardian's name (2 to 80 characters).",
+);
+export const NAME_CHARS_RULE = N_(
+  "Use letters, spaces, apostrophes and hyphens in your parent or guardian's name.",
+);
+
+/**
+ * What is wrong with a parent or guardian's name, as the API checks it: 2 to
+ * 80 characters once trimmed, made of letters, spaces, apostrophes and
+ * hyphens, with a dot only after a non-letter ("J. Smith", never "a.b").
+ */
+export function parentNameProblem(name: string): string | null {
+  const text = name.trim();
+  const length = [...text].length;
+  if (length < 2 || length > 80) return NAME_LENGTH_RULE;
+  let prev = "";
+  for (const ch of text) {
+    const ok =
+      /[\p{L}\p{M} '’-]/u.test(ch) || (ch === "." && !/\p{L}/u.test(prev));
+    if (!ok || (prev === "." && /\p{L}/u.test(ch))) return NAME_CHARS_RULE;
+    prev = ch;
+  }
+  return null;
+}
+
+/** The API refused the name (its message names it, or details.field does). */
+function isNameRefusal(error: ApiError): boolean {
+  return (
+    error.code === "parent_name_required" ||
+    (error.code === "validation_failed" &&
+      (error.details?.field === "parent_name" || /name/i.test(error.message)))
+  );
+}
+
+/**
+ * The age step: 18 or older, 13 to 17 with the parent or guardian's name and
+ * address, or under 13, which the API refuses (422 under_13) and stores
+ * nothing; `refused` then shows the refusal.
+ */
 export function useAgeStep(onDone: (account: Account) => void | Promise<void>) {
   const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState(false);
   const [error, setError] = useState<{
     message: string;
-    field: boolean;
+    field: "email" | "name" | null;
   } | null>(null);
   const submit = useCallback(
-    async (band: "13_17" | "18_plus", parentEmail?: string) => {
+    async (band: AgeAnswer, parent?: { name: string; email: string }) => {
       setBusy(true);
       setError(null);
       try {
-        await onDone(await accountRepo.setAgeBand(band, parentEmail));
+        await onDone(await accountRepo.setAgeBand(band, parent));
       } catch (e) {
+        if (e instanceof ApiError && e.code === "under_13") {
+          setRefused(true);
+          return;
+        }
         setError({
           message: parentEmailError(e),
-          field: e instanceof ApiError && isAddressRefusal(e.code),
+          field:
+            e instanceof ApiError
+              ? isNameRefusal(e)
+                ? "name"
+                : isAddressRefusal(e.code)
+                  ? "email"
+                  : null
+              : null,
         });
       } finally {
         setBusy(false);
@@ -75,8 +132,13 @@ export function useAgeStep(onDone: (account: Account) => void | Promise<void>) {
   return {
     submit,
     busy,
+    /** The API refused an under-13 answer. */
+    refused,
+    clearRefusal: () => setRefused(false),
     /** A refusal of the address itself, shown on the field. */
-    fieldError: error?.field ? error.message : null,
+    fieldError: error?.field === "email" ? error.message : null,
+    /** A refusal of the name, shown on its field. */
+    nameError: error?.field === "name" ? error.message : null,
     /** Any other failure, shown under the form. */
     formError: error && !error.field ? error.message : null,
     clearError: () => setError(null),
@@ -96,11 +158,11 @@ export function useParentConsentResend(onSent: (account: Account) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = useCallback(
-    async (parentEmail: string) => {
+    async (parent: { name: string; email: string }) => {
       setBusy(true);
       setError(null);
       try {
-        onSent(await accountRepo.sendParentConsent(parentEmail));
+        onSent(await accountRepo.sendParentConsent(parent));
         return true;
       } catch (e) {
         setError(parentEmailError(e));
