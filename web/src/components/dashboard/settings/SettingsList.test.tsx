@@ -108,8 +108,9 @@ describe("SettingsList", () => {
     expect(screen.queryByTestId("settings-row-payout")).not.toBeInTheDocument();
     expect(screen.getByTestId("settings-row-earnings")).toBeInTheDocument();
     expect(screen.getByTestId("settings-row-designer")).toHaveTextContent(
-      "Designer profile activePayouts aren't available on this account",
+      "Designer ProfilePayouts aren't available on this account",
     );
+    expect(screen.queryByText("Become a Designer")).toBeNull();
     expect(screen.queryByText("Sell made to measure looks")).toBeNull();
   });
 

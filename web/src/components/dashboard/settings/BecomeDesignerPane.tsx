@@ -82,13 +82,17 @@ export function BecomeDesignerPane() {
   const submitting = application.phase === "submitting";
   const canSubmit = brandName.trim().length > 0 && agreed && !submitting;
 
+  const title = alreadyDesigner
+    ? t("Designer Profile")
+    : t("Become a Designer");
+
   return (
     <section
-      aria-label={t("Become a Designer")}
+      aria-label={title}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="designer-pane"
     >
-      <PaneHeader title={t("Become a Designer")} onBack={back} hideBackOnWide />
+      <PaneHeader title={title} onBack={back} hideBackOnWide />
       {application.phase === "submitted" ? (
         <Sent
           title={t("Welcome, designer")}

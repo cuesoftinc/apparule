@@ -27,8 +27,10 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { Switch } from "@/components/ui/Switch";
 import { useMyModelProfile } from "@/controllers/use-models";
-import { ApiError } from "@/lib/api";
+import { useSafetyCheckLine } from "@/controllers/use-safety-check-line";
+import { SafetyStartingLine } from "@/components/ui/SafetyStartingLine";
 import { modelsRepo } from "@/models/repositories/models-repo";
+import { uploadProblem } from "@/models/repositories/upload";
 import type {
   ModelProfileWrite,
   ModelSizes,
@@ -140,22 +142,24 @@ function AddItemDialog({
   } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const safety = useSafetyCheckLine();
   async function pick(files: File[]) {
     const file = files[0];
     if (!file) return;
     setUploadError(null);
     setProgress(0);
     try {
-      const done = await modelsRepo.uploadPicture(file, setProgress);
+      const done = await modelsRepo.uploadPicture(
+        file,
+        setProgress,
+        safety.onStarting,
+      );
       setPicture({ ...done, name: file.name });
     } catch (error) {
-      setUploadError(
-        error instanceof ApiError
-          ? error.message
-          : "Couldn't upload that picture",
-      );
+      setUploadError(uploadProblem(error));
     } finally {
       setProgress(null);
+      safety.clear();
     }
   }
   const [wasOpen, setWasOpen] = useState(open);
@@ -219,6 +223,7 @@ function AddItemDialog({
             fileLabel={picture?.name}
             onFiles={(files) => void pick(files.slice(0, 1))}
           />
+          {safety.starting ? <SafetyStartingLine /> : null}
           {picture ? (
             <p
               data-testid="portfolio-picture"

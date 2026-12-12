@@ -49,6 +49,11 @@ function initials(name: string): string {
     .join("");
 }
 
+// Figma master (42:189): solid border-token fill, text-2 initials (12px at 32
+// to 28px at 96), drawn as generated content.
+const INITIALS =
+  "grid select-none place-items-center rounded-pill bg-border font-semibold text-text-2 before:content-[attr(data-initials)]";
+
 export function Avatar({
   size = 44,
   ring = "none",
@@ -66,6 +71,14 @@ export function Avatar({
   // otherwise overrides the height attribute and the avatar renders at the
   // photo's natural aspect ratio: a lozenge, not a circle (W2.1 live-QA).
   const dimension = { width: box, height: box };
+  const initialsSize =
+    size >= 96
+      ? "text-title-lg"
+      : size >= 56
+        ? "text-body-lg"
+        : size >= 44
+          ? "text-body"
+          : "text-micro";
   return (
     <span
       data-ring={ring}
@@ -82,16 +95,28 @@ export function Avatar({
         )}
       >
         {src ? (
-          <Image
-            src={src}
-            alt={name}
-            {...dimension}
+          // The initials sit under the photo, so a slow image never shows an empty disc.
+          <span
             style={dimension}
-            className={clsx(
-              "rounded-pill object-cover",
-              ring !== "none" && "border-2 border-bg",
-            )}
-          />
+            className="relative grid place-items-center rounded-pill"
+          >
+            <span
+              aria-hidden
+              data-initials={initials(name)}
+              style={dimension}
+              className={clsx(INITIALS, initialsSize)}
+            />
+            <Image
+              src={src}
+              alt={name}
+              {...dimension}
+              style={dimension}
+              className={clsx(
+                "absolute inset-0 rounded-pill object-cover",
+                ring !== "none" && "border-2 border-bg",
+              )}
+            />
+          </span>
         ) : (
           <span
             role="img"
@@ -99,17 +124,9 @@ export function Avatar({
             data-initials={initials(name)}
             style={dimension}
             className={clsx(
-              // Figma master (42:189): solid border-token fill, text-2
-              // initials (12px at 32 → 28px at 96), drawn as generated content.
-              "grid select-none place-items-center rounded-pill bg-border font-semibold text-text-2 before:content-[attr(data-initials)]",
+              INITIALS,
+              initialsSize,
               ring !== "none" && "border-2 border-bg",
-              size >= 96
-                ? "text-title-lg"
-                : size >= 56
-                  ? "text-body-lg"
-                  : size >= 44
-                    ? "text-body"
-                    : "text-micro",
             )}
           />
         )}

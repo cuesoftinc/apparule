@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { GarmentSketch } from "@/models";
+import { ApiError } from "@/lib/api";
 
 const auth = vi.hoisted(() => ({
   account: { username: "amara", designer: { enabled: true } } as {
@@ -122,9 +123,43 @@ describe("SketchStudioView", () => {
         title: "Wrap dress",
       }),
     );
-    expect(upload).toHaveBeenCalledWith(file, { kind: "sketch" });
+    expect(upload).toHaveBeenCalledWith(
+      file,
+      expect.objectContaining({ kind: "sketch" }),
+    );
     expect(toPng).not.toHaveBeenCalled();
     await waitFor(() => expect(repo.sketches).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows the safety-check line while it starts and a failure with Try Again, never a spinner", async () => {
+    let fail: (e: unknown) => void = () => {};
+    upload.mockImplementationOnce(
+      (_file: File, o: { onSafetyCheckStarting?: () => void }) =>
+        new Promise((_, reject) => {
+          o.onSafetyCheckStarting?.();
+          fail = reject;
+        }),
+    );
+    render(<SketchStudioView />);
+    await userEvent.upload(
+      screen.getByTestId("sketch-file"),
+      new File(["x"], "mine.png", { type: "image/png" }),
+    );
+    await userEvent.type(screen.getByLabelText("Title"), "Wrap dress");
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findByTestId("safety-starting")).toHaveTextContent(
+      "Starting the safety check, up to two minutes",
+    );
+    fail(
+      new ApiError("service_unavailable", "x", 503, {
+        reason: "moderation_unavailable",
+      }),
+    );
+    expect(await screen.findByTestId("sketch-failure")).toHaveTextContent(
+      "The safety check isn’t answering",
+    );
+    expect(screen.queryByTestId("safety-starting")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try Again" })).toBeEnabled();
   });
 
   it("lists the sketches with their status and previews a ready one in the stage", async () => {
