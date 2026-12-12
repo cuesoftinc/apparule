@@ -18,6 +18,8 @@ FASHION_REFUSE_MAX and UNSAFE_REFUSE_MIN, which `create` insists are the
 calibrated values.
 """
 
+import os
+import sys
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -126,6 +128,15 @@ def scores_of(similarity: dict[str, float], nsfw_probability: float) -> FrameSco
     return FrameScores(fashion=banded_fashion(similarity["score"]), unsafe=unsafe, capture_nudity=capture)
 
 
+def forbid_hub_calls() -> None:
+    """local_files_only still lets transformers ask huggingface.co (revision and template lookups); the hub's own offline switch stops every call, and is read once at import."""
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    hub = sys.modules.get("huggingface_hub.constants")
+    if hub is not None:
+        hub.HF_HUB_OFFLINE = True
+
+
 class SiglipClassifier:
     version = VERSION
 
@@ -137,6 +148,8 @@ class SiglipClassifier:
             )
         self.cache_dir = settings.model_cache_dir or None
         self.offline = settings.model_offline
+        if self.offline:
+            forbid_hub_calls()
         self.threads = settings.model_threads
         self._loaded = False
 

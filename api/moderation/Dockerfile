@@ -29,7 +29,8 @@ RUN useradd -m -u 10001 appuser && chown -R appuser /app
 COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
 
-ENV MODEL_CACHE_DIR=/models MODEL_OFFLINE=true
+# The weights are baked in: HF_HUB_OFFLINE stops the lookups at huggingface.co that local_files_only still makes at load.
+ENV MODEL_CACHE_DIR=/models MODEL_OFFLINE=true HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 ENV PORT=8084
 EXPOSE 8084
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

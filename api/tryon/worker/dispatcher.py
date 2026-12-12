@@ -3,6 +3,8 @@
 An invalid record (schema, unsupported major, wrong lane, a data_ref outside our prefix or too big) is dead-lettered at once. A store or bus fault is retried
 with exponential backoff; a record that keeps failing is dead-lettered after `attempts`. A request that dead-letters is also answered `failed` with a fixed
 sentence (never the exception's text), so common's row does not stay queued.
+A request of ours that this worker has no handler for (a garment with no drape configured) is dead-lettered with that reason, never committed unseen:
+its row stays queued and the record waits on the dead-letter topic to be replayed.
 """
 
 from __future__ import annotations
@@ -17,12 +19,15 @@ from .contract import Contract
 from .envelope import DEFAULT_MAX_DATA_BYTES, InvalidMessage, event_of, open_envelope
 from .handler import GAVE_UP
 from .ports import ObjectStore, Producer
+from .topics import GARMENT_REQUESTED, RENDER_REQUESTED
 
 log = logging.getLogger("tryon.worker")
 
 ATTEMPTS = 3
 BACKOFF_SECONDS = 1.0
 NOT_VALID = "The request was not valid."
+OWN_REQUESTS = frozenset({GARMENT_REQUESTED, RENDER_REQUESTED})
+NO_HANDLER = "NoHandler"
 
 
 class RequestHandler(Protocol):
@@ -68,6 +73,8 @@ class Dispatcher:
 
     async def handle(self, topic: str, value: object) -> None:
         if not self.handles(value):
+            if event_of(value) in OWN_REQUESTS:
+                await self._unhandled(value)
             return  # another product's record, or an event we only send: skipped without a word
         assert isinstance(value, dict)
         handler = self._handlers[value["type"]]
@@ -91,6 +98,12 @@ class Dispatcher:
         await self._dead_letter(value, type(error).__name__, str(self._attempts), self._attempts, data)
         if data is not None:
             await self._answer(lambda: handler.fail(data, request_id, GAVE_UP), request_id)
+
+    async def _unhandled(self, value: dict) -> None:
+        event = value["type"]
+        request_id = value.get("request_id") if isinstance(value.get("request_id"), str) else None
+        log.warning("no handler for a request of ours; dead-lettered", extra={"request_id": request_id, "event": event})
+        await self._dead_letter(value, NO_HANDLER, f"no handler for {event} on this worker", 0, None)
 
     async def _reject(self, handler: RequestHandler, value: dict, exc: InvalidMessage, request_id: str | None) -> None:
         # Never log the payload: the kind and the schema path only.

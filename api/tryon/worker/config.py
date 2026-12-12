@@ -48,7 +48,7 @@ class JobsConfig:
     region: str = ""  # TRYON_JOBS_REGION
     drape_project: str = ""  # TRYON_DRAPE_JOBS_PROJECT: project of the drape job; empty = project
     drape_region: str = ""  # TRYON_DRAPE_JOBS_REGION: region of the drape job (a GPU region apart from the body job's); empty = region
-    drape: str = ""  # TRYON_DRAPE_JOB: the job that drapes a garment (GPU); empty = garment_requested is not consumed by a job
+    drape: str = ""  # TRYON_DRAPE_JOB: the job that drapes a garment (GPU); empty = garment_requested is dead-lettered unhandled
     body: str = ""  # TRYON_BODY_JOB: the job that builds Anny bodies (portraits, fits); empty = body portraits and POST /v1/fit are off
     drape_timeout: float = 2700.0  # TRYON_DRAPE_JOB_TIMEOUT: one drape execution, cold start included; under TRYON_JOB_TIMEOUT
     body_timeout: float = 280.0  # TRYON_BODY_JOB_TIMEOUT: one body portrait execution, cold start included

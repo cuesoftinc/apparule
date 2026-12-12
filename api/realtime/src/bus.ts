@@ -62,6 +62,8 @@ export class RedisBus implements Bus {
       retryStrategy: backoffMs,
       // start() connects once the network answers.
       lazyConnect: true,
+      // The account may not run INFO; ioredis warns on every reconnect that the ready check was skipped.
+      enableReadyCheck: false,
     };
     this.pub = new Redis(options);
     this.sub = new Redis({ ...options, maxRetriesPerRequest: null });

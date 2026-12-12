@@ -318,6 +318,29 @@ def test_other_products_events_are_skipped_silently(rig, caplog):
     assert rig.processor.calls == [] and rig.sender.sent == [] and rig.store.calls == [] and [r for r in caplog.records if r.name.startswith("tryon")] == []
 
 
+def test_a_garment_with_no_drape_handler_is_dead_lettered_with_a_reason_and_never_lost(contract, tmp_path, caplog):
+    rig = Rig(contract, tmp_path, FakeProcessor("ok"))
+    producer = EnvelopeProducer(rig.sender, contract, rig.store, PREFIX, DLQ)
+    rig.dispatcher = Dispatcher({}, contract, rig.store, producer, PREFIX, attempts=3, backoff=0)
+    message = rig.request()
+    with caplog.at_level(logging.WARNING):
+        rig.deliver(message)
+    [record] = rig.dead_letters()
+    assert record["original"] == message
+    assert record["error_type"] == "NoHandler" and "garment_requested" in record["detail"] and record["attempts"] == 0
+    assert rig.results() == [] and rig.processor.calls == []
+    assert [r.message for r in caplog.records if r.name.startswith("tryon")] == ["no handler for a request of ours; dead-lettered"]
+
+
+def test_a_render_request_with_no_handler_is_dead_lettered_too_and_a_garment_with_one_is_not(rig):
+    render = example("tryon.render_requested")
+    rig.deliver(render)
+    [record] = rig.dead_letters()
+    assert record["original"] == render and record["error_type"] == "NoHandler"
+    rig.deliver(rig.request())
+    assert len(rig.dead_letters()) == 1 and len(rig.results()) == 1
+
+
 def test_a_job_past_its_wall_clock_limit_is_cancelled_and_answered_failed(contract, tmp_path):
     rig = Rig(contract, tmp_path, FakeProcessor("block"), job_timeout=0.3, cancel_grace=5)
     message = rig.request()

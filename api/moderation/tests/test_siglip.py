@@ -1,5 +1,9 @@
 import hashlib
 import json
+import os
+import sys
+import types
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -86,3 +90,25 @@ def test_the_capture_nudity_cut_is_lower_and_never_weaker():
     nsfw = siglip.scores_of(clean, siglip.FLAG_FALCONSAI)
     assert rules.judge_item(0, "image", [nsfw], ("safety",), POLICY, capture=True).outcome == "refused_unsafe"
     assert siglip.CAPTURE_NUDITY_MARGIN < siglip.FLAG_MARGIN["nudity_sexual"]
+
+
+def test_an_offline_classifier_switches_the_hub_off_before_any_model_load(monkeypatch):
+    hub = types.ModuleType("huggingface_hub.constants")
+    hub.HF_HUB_OFFLINE = False
+    monkeypatch.setitem(sys.modules, "huggingface_hub.constants", hub)
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    monkeypatch.delenv("TRANSFORMERS_OFFLINE", raising=False)
+
+    siglip.SiglipClassifier(Settings(model_offline=False))
+    assert "HF_HUB_OFFLINE" not in os.environ and hub.HF_HUB_OFFLINE is False
+
+    siglip.SiglipClassifier(Settings(model_offline=True))
+    assert os.environ["HF_HUB_OFFLINE"] == "1" and os.environ["TRANSFORMERS_OFFLINE"] == "1" and hub.HF_HUB_OFFLINE is True
+    monkeypatch.delenv("HF_HUB_OFFLINE")
+    monkeypatch.delenv("TRANSFORMERS_OFFLINE")
+
+
+def test_the_image_sets_the_hub_offline_after_the_weights_are_fetched():
+    text = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
+    assert text.index("python fetch_weights.py") < text.index("HF_HUB_OFFLINE=1")
+    assert "MODEL_OFFLINE=true" in text and "TRANSFORMERS_OFFLINE=1" in text

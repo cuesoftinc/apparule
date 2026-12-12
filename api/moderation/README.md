@@ -121,7 +121,7 @@ at all or with weights it cannot load.
 The real model needs `requirements-model.txt` (torch, transformers) and its
 weights: `MODEL_CACHE_DIR` (default: the Hugging Face cache) holds them,
 `python -m classifier.weights DIR` downloads the pinned revisions,
-`MODEL_OFFLINE=true` forbids fetching at start (the image sets it), and
+`MODEL_OFFLINE=true` forbids fetching at start and turns the hub's own offline switch on (the image sets it with `HF_HUB_OFFLINE=1`), and
 `MODEL_THREADS` sets the CPU threads. The image build (`WITH_MODEL=true`, the
 default) installs both; `make up-moderation-model` runs it in compose.
 

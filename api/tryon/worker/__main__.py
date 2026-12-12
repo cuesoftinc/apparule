@@ -37,7 +37,7 @@ def _base(config: Config) -> dict:
 
 
 def handlers_for(config: Config, store, producer, renders) -> tuple[dict, object | None]:
-    """Renders always; garments only with a drape (TRYON_DRAPE_JOB, or DRAPE_HOST for the GPU host); without one garment_requested is skipped."""
+    """Renders always; garments only with a drape (TRYON_DRAPE_JOB, or DRAPE_HOST for the GPU host); without one the dispatcher dead-letters garment_requested with that reason."""
     handlers = {RENDER_REQUESTED: renders}
     if not (config.drape.garmentcode_dir or config.jobs.drape):
         return handlers, None
