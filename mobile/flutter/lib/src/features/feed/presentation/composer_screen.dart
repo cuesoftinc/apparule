@@ -757,36 +757,42 @@ class _MediaTile extends StatelessWidget {
               onPressed: onRemove,
               semanticLabel: removeLabel,
               excludeSemantics: true,
-              builder: (context, state) => Padding(
-                padding: const EdgeInsets.all(AppSpaceTokens.s4),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: <Widget>[
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: state.pressed
-                              ? colors.textPrimary
-                              : _onMediaScrim,
-                          shape: BoxShape.circle,
-                        ),
-                        child: SizedBox.expand(
-                          child: Icon(
-                            AppIcons.close,
-                            size: 12,
-                            color: colors.textOnMedia,
+              builder: (context, state) => SizedBox.square(
+                dimension: 44,
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpaceTokens.s4),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: <Widget>[
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: state.pressed
+                                  ? colors.textPrimary
+                                  : _onMediaScrim,
+                              shape: BoxShape.circle,
+                            ),
+                            child: SizedBox.expand(
+                              child: Icon(
+                                AppIcons.close,
+                                size: 12,
+                                color: colors.textOnMedia,
+                              ),
+                            ),
                           ),
-                        ),
+                          ...appControlOverlays(
+                            context,
+                            state,
+                            radius: BorderRadius.circular(radii.full),
+                            ringInset: 2,
+                          ),
+                        ],
                       ),
-                      ...appControlOverlays(
-                        context,
-                        state,
-                        radius: BorderRadius.circular(radii.full),
-                        ringInset: 2,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
