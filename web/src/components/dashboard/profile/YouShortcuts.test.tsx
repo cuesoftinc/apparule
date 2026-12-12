@@ -4,14 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { YouShortcuts } from "./YouShortcuts";
 
 describe("YouShortcuts (R15)", () => {
-  it("a shopper gets Orders, Saved and Try-On Vault", async () => {
+  it("a shopper gets Orders, Saved and Measurement Vault", async () => {
     const onSaved = vi.fn();
     render(<YouShortcuts designer={false} onSaved={onSaved} />);
     expect(screen.getByRole("link", { name: "Orders" })).toHaveAttribute(
       "href",
       "/dashboard/orders",
     );
-    expect(screen.getByRole("link", { name: "Try-On Vault" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Measurement Vault" })).toHaveAttribute(
       "href",
       "/dashboard/vault",
     );
