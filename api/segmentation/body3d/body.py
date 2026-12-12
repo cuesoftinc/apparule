@@ -39,6 +39,8 @@ class BodyGeometry:
     height_cm: float
     anthropometry: dict[str, float]
     floor_shift: float
+    head_face: np.ndarray | None = None  # (F,) bool, the head chart faces of a refined body (see refine.py)
+    character: str | None = None
 
 
 def _models():

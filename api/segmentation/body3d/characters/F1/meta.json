@@ -1,0 +1,35 @@
+{
+ "atlas": [
+  4096,
+  2048
+ ],
+ "skin_gain": [
+  0.9293885827064514,
+  0.5237683653831482,
+  0.3694395422935486
+ ],
+ "bake_size": 4096,
+ "views": [
+  "front",
+  "three_quarter",
+  "three_quarter_mirror",
+  "side",
+  "side_mirror"
+ ],
+ "device": "mps",
+ "seconds": 47,
+ "hair": {
+  "min_length_m": 0.006,
+  "card_m": 0.036,
+  "cards_per_layer": 380,
+  "coil_radius_px": 34,
+  "strands": 60,
+  "atlas_seed": 5,
+  "rgb": [
+   12,
+   9,
+   8
+  ],
+  "length_scale": 1.7
+ }
+}

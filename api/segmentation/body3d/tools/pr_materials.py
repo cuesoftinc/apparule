@@ -56,9 +56,9 @@ def find_image(name_part: str) -> bpy.types.Image | None:
     return None
 
 
-def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1.0) -> None:
+def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1.0, prefix: str = "skin_") -> None:
     """Skin: baked albedo, roughness and normal from the exporter, random-walk subsurface at skin depths, micro pores and fine lines."""
-    albedo, orm, normal = find_image("skin_albedo"), find_image("skin_occlusion_roughness"), find_image("skin_normal")
+    albedo, orm, normal = find_image(f"{prefix}albedo"), find_image(f"{prefix}occlusion_roughness"), find_image(f"{prefix}normal")
     nt, nodes, links = _nodes(mat)
     out = nodes.new("ShaderNodeOutputMaterial")
     out.location = (1200, 0)

@@ -46,9 +46,11 @@ def configure_render(samples: int, width: int, height: int, exposure: float) -> 
             raise RuntimeError("no gpu")
         for device in prefs.devices:
             device.use = device.type == kind
-        print("BODY3D_DEVICE", kind, flush=True)
+        print("BODY3D_DEVICE", kind, [d.name for d in prefs.devices if d.use], flush=True)
         cycles.device = "GPU"
-    except Exception:  # noqa: BLE001 - CPU fallback
+    except Exception:  # noqa: BLE001 - CPU only when asked for with BODY3D_DEVICE=cpu
+        if os.environ.get("BODY3D_DEVICE", "").lower() != "cpu":
+            raise
         cycles.device = "CPU"
     scene.render.resolution_x, scene.render.resolution_y = width, height
     scene.render.resolution_percentage = 100
