@@ -8,7 +8,13 @@
 // dialog. Render-only over useExplore and useLiveBoard.
 import { ButtonLink } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "@/components/icons";
@@ -386,7 +392,15 @@ export function ExploreView() {
           key={post.id}
           className={
             shortSet
-              ? "w-[calc((100%-4px)/3)] md:w-[calc((100%-6px)/4)]"
+              ? // under 1024 the few looks share the whole width (one tile at half), centred
+                "w-[calc((100%-2px*(var(--short-n)-1))/var(--short-n))] lg:w-[calc((100%-6px)/4)]"
+              : undefined
+          }
+          style={
+            shortSet
+              ? ({
+                  "--short-n": Math.max(2, explore.posts.length),
+                } as CSSProperties)
               : undefined
           }
         >
