@@ -30,6 +30,9 @@ export function parseRender(raw: unknown): TryOnRender | null {
         }
       : null;
   }
+  if (r.status === "failed") {
+    return { status: "failed", image_url: null, person_kind: null };
+  }
   return r.status === "rendering"
     ? { status: "rendering", image_url: null, person_kind: null }
     : null;

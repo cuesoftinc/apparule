@@ -5,6 +5,7 @@ import type { RenderAnswer, TryOnLook } from "@/models";
 
 const repo = vi.hoisted(() => ({
   render: vi.fn(),
+  look: vi.fn(),
   deleteRender: vi.fn(),
   setConsent: vi.fn(),
 }));
@@ -193,6 +194,26 @@ describe("useTryOnPhoto", () => {
     await waitFor(() => expect(result.current.state.kind).toBe("failed"));
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.state.kind).toBe("ready"));
+  });
+
+  it("a picture the server holds as failed is not asked for again by itself", async () => {
+    const { result } = renderHook(() =>
+      useTryOnPhoto("p1", look({ status: "failed" }), none, true, FAST),
+    );
+    await waitFor(() => expect(result.current.state.kind).toBe("failed"));
+    expect(repo.render).not.toHaveBeenCalled();
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.state.kind).toBe("ready"));
+  });
+
+  it("stops asking when the worker's render fails, so no hourly limit is spent", async () => {
+    repo.render.mockResolvedValue({ status: "rendering" });
+    repo.look.mockResolvedValue(look({ status: "failed" }));
+    const { result } = renderHook(() =>
+      useTryOnPhoto("p1", look(), none, true, FAST),
+    );
+    await waitFor(() => expect(result.current.state.kind).toBe("failed"));
+    expect(repo.render).toHaveBeenCalledTimes(1);
   });
 
   it("deletes the pictures and says so; a failed delete is a failure", async () => {
