@@ -82,8 +82,9 @@ function alpha(colour: string): number {
 }
 
 // The breathing room above and below the hero's content under the nav (the
-// rebuilt hero, spec C85 P2): none, the room under the nav alone.
-const ROOM = { above: 0, below: 0 };
+// rebuilt hero, spec C85 P2): none above; 48 px below, the floor the cards'
+// scroll shift (44 px) never carries them past.
+const ROOM = { above: 0, below: 48 };
 
 async function measureFirstScreen(
   browser: Browser,

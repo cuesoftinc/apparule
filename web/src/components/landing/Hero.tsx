@@ -22,7 +22,7 @@ function RunwayTile() {
   return (
     <div
       data-span
-      className="group/film relative h-full min-h-0 overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)"
+      className="group/film relative aspect-[9/16] w-full overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)"
     >
       <RunwayVideo poster={RUNWAY_POSTER} alt={FILM_ALT} />
     </div>
@@ -44,7 +44,7 @@ export function Hero() {
       fill
       padding={false}
       labelledBy="hero-heading"
-      className="pt-(--landing-nav-h) pb-0"
+      className="pt-(--landing-nav-h) pb-12"
     >
       <div className="flex flex-1 flex-col items-center gap-10 pt-(--ap-space-24) min-[744px]:gap-14">
         <div className="flex max-w-[860px] flex-col items-center gap-6 text-center min-[744px]:gap-8">
@@ -83,7 +83,7 @@ export function Hero() {
             from="left"
             tilt
             fill
-            className="w-[64%] shrink-0 snap-start min-[744px]:col-start-2 min-[744px]:row-start-1 min-[744px]:h-full min-[744px]:w-auto min-[744px]:shrink"
+            className="w-[58%] shrink-0 snap-start min-[744px]:col-start-2 min-[744px]:row-start-1 min-[744px]:w-auto min-[744px]:shrink"
           >
             <RunwayTile />
           </Reveal>

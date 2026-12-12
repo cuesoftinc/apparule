@@ -33,9 +33,9 @@ export function HeroArt({ children }: { children: ReactNode }) {
       aria-label={phone ? N_("Sample runway, post and designer") : undefined}
       tabIndex={phone ? 0 : undefined}
       className={clsx(
-        "flex min-h-[21rem] w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-px-5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-        "-mx-5 px-5 outline-offset-2",
-        "min-[744px]:mx-0 min-[744px]:grid min-[744px]:h-[clamp(24rem,56svh,44rem)] min-[744px]:snap-none min-[744px]:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] min-[744px]:grid-rows-[minmax(0,1fr)] min-[744px]:items-end min-[744px]:gap-5 min-[744px]:overflow-visible min-[744px]:px-0",
+        "flex min-h-[23rem] w-[calc(100%+2.5rem)] snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-px-5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "-mx-5 px-5 pb-8 outline-offset-2",
+        "min-[744px]:mx-0 min-[744px]:w-full min-[744px]:grid min-[744px]:h-auto min-[744px]:snap-none min-[744px]:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] min-[1180px]:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,1fr)] min-[744px]:grid-rows-[auto] min-[744px]:items-end min-[744px]:gap-5 min-[744px]:overflow-visible min-[744px]:px-0 min-[744px]:pb-0",
       )}
     >
       {children}
