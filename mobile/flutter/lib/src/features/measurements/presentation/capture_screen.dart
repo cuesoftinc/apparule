@@ -527,11 +527,11 @@ class _CameraStep extends StatelessWidget {
             child: dev,
           ),
         if (state.canFlip)
-          // Centred on the Ready chip's centre line (16 up, 24 high) and on
-          // the corner marks' 14 px inset.
+          // Centred on the Ready chip's centre line (16 up, 24 high) and 8
+          // clear of the corner mark's arm (14 in, 24 long).
           PositionedDirectional(
             bottom: 6,
-            end: 14,
+            end: 46,
             child: _FlipChip(
               label: state.facing == CameraFacing.back
                   ? l10n.captureFlipToFront
