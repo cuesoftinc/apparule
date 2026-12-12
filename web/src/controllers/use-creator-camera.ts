@@ -65,10 +65,13 @@ function frameOf(video: HTMLVideoElement): Promise<Blob> {
 
 export function useCamera({
   enabled,
+  session,
   maxRecordMs,
   onRecorded,
 }: {
   enabled: boolean;
+  /** The creator is open (on any step): a press of Turn On Camera lasts that long. */
+  session?: boolean;
   maxRecordMs: number;
   /** A recording ended: stopped by the person or by the length limit. */
   onRecorded: (media: CapturedMedia) => void;
@@ -82,7 +85,7 @@ export function useCamera({
   const recorderRef = useRef<MediaRecorder | null>(null);
   const [facing, setFacing] = useState<Facing>("user");
   const [attempt, setAttempt] = useState(0);
-  const { gate, ask } = useCameraGate(enabled);
+  const { gate, ask } = useCameraGate(enabled, session);
   const open = enabled && gate === "open";
   // The outcome belongs to one try (a facing and an attempt); another try is
   // "starting" until it answers.
