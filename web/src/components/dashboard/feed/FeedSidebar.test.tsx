@@ -1,4 +1,4 @@
-// B1 right column: each suggested designer shows their photo, initials when there is none.
+// B1 right column: each suggested designer shows their photo, the default silhouette when there is none.
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
@@ -42,7 +42,7 @@ import { FeedSidebar } from "./FeedSidebar";
 import { ToastProvider } from "../toast-context";
 
 describe("FeedSidebar suggested designers", () => {
-  it("shows the photo, or initials when the designer has none", () => {
+  it("shows the photo, or the default silhouette when the designer has none", () => {
     render(
       <ToastProvider>
         <FeedSidebar onUnfollow={vi.fn()} hideFreshness />
@@ -51,9 +51,10 @@ describe("FeedSidebar suggested designers", () => {
     expect(screen.getByAltText("tunde.o").getAttribute("src")).toContain(
       encodeURIComponent("https://img.example/tunde.jpg"),
     );
-    expect(screen.getByRole("img", { name: "ada.stitches" })).toHaveAttribute(
-      "data-initials",
-      "AS",
-    );
+    expect(
+      screen
+        .getByRole("img", { name: "ada.stitches" })
+        .querySelector("[data-default-avatar]"),
+    ).not.toBeNull();
   });
 });
