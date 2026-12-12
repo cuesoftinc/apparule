@@ -66,9 +66,8 @@ export async function whipPublish(
         for (const track of next.getTracks()) {
           const sender = senders.get(track.kind);
           if (!sender) continue;
-          const copy = track.clone();
-          await sender.replaceTrack(copy);
-          replaced.push(copy);
+          await sender.replaceTrack(track);
+          replaced.push(track);
         }
         const kept = new Set(replaced.map((t) => t.kind));
         sent.filter((t) => kept.has(t.kind)).forEach((t) => t.stop());

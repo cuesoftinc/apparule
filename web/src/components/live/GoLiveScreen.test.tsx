@@ -245,6 +245,50 @@ describe("GoLiveScreen", () => {
     expect(await screen.findByTestId("go-live-problem")).toHaveTextContent(
       "Couldn't start the stream",
     );
+    // The stream that never started is closed, so the host is not locked out.
+    expect(end).toHaveBeenCalledWith("live-new");
+  });
+
+  it("a host with no looks sees no Pinned Look or Running Order, and can go back", async () => {
+    posts.mockResolvedValue({ items: [], next_cursor: null });
+    render(<GoLiveScreen />);
+    expect(await screen.findByLabelText("Title")).toBeVisible();
+    expect(screen.queryByText("Pinned Look")).toBeNull();
+    expect(screen.queryByText("Running Order")).toBeNull();
+    expect(screen.getByRole("link", { name: /Back to runways/ })).toBeVisible();
+  });
+
+  it("waits for the encoder to connect before it starts", async () => {
+    const user = userEvent.setup();
+    start
+      .mockReset()
+      .mockRejectedValueOnce(
+        new ApiError("stream_not_ready", "Connect your encoder first", 409),
+      )
+      .mockResolvedValue(stream({ id: "live-new" }));
+    render(<GoLiveScreen />);
+    await user.type(screen.getByLabelText("Title"), "Fittings");
+    await user.click(screen.getByRole("button", { name: "Go Live" }));
+    await waitFor(() => expect(push).toHaveBeenCalled(), { timeout: 4000 });
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(end).not.toHaveBeenCalled();
+  });
+
+  it("a host locked out by an open stream can end it from the page", async () => {
+    const user = userEvent.setup();
+    create.mockRejectedValueOnce(
+      new ApiError("live_already_active", "x", 409, { stream_id: "old-1" }),
+    );
+    render(<GoLiveScreen />);
+    await user.type(screen.getByLabelText("Title"), "Fittings");
+    await user.click(screen.getByRole("button", { name: "Go Live" }));
+    await user.click(
+      await screen.findByRole("button", { name: "End Live Stream" }),
+    );
+    expect(end).toHaveBeenCalledWith("old-1");
+    await waitFor(() =>
+      expect(screen.queryByTestId("go-live-problem")).toBeNull(),
+    );
   });
 
   it("a refusal for age or role is told in the page, not as a failure", async () => {
