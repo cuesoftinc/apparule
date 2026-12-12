@@ -142,41 +142,114 @@
   --ln-surface: #5a49d6;
   --ln-raised: #6657e0;
 }
-/* The ground changes over the two empty stretches either side of a section
-   boundary: the section above ends half way to the next ground and the next
-   begins from there (`--ln-prev` and `--ln-next` are set from script). */
-.landing [data-morph] {
-  position: absolute;
-  inset-inline: 0;
-  height: 4rem;
-  z-index: -1;
-  pointer-events: none;
+/* Every hand-off between two grounds is one eased blend of about a third of a
+   screen (32svh). Each side carries half of it: the ground above runs a
+   smootherstep curve (11 stops) into a soft middle tone and the ground below
+   continues the same curve out of it, so no edge shows. The last section hands
+   off to the footer the same way. Each half is capped at half its section so
+   a short section never lets the two halves overlap. The blends are the
+   sections' own background layers, so no section gains a stacking context. */
+.landing {
+  --ln-blend: 16vh;
+  --ln-footer: var(--ln-surface);
 }
-.landing [data-morph="start"] {
-  top: 0;
-  background: linear-gradient(
-    in oklab to bottom,
-    color-mix(in oklab, var(--ln-prev, var(--ln-ground)) 50%, var(--ln-ground)),
-    var(--ln-ground)
-  );
-}
-.landing [data-morph="end"] {
-  bottom: 0;
-  background: linear-gradient(
-    in oklab to bottom,
-    var(--ln-ground),
-    color-mix(in oklab, var(--ln-next, var(--ln-ground)) 50%, var(--ln-ground))
-  );
-}
-@media (min-width: 744px) {
-  .landing [data-morph] {
-    height: 6rem;
+@supports (height: 1svh) {
+  .landing {
+    --ln-blend: 16svh;
   }
 }
-@media (min-width: 1180px) {
-  .landing [data-morph] {
-    height: 8rem;
-  }
+.landing [data-section][data-ground] {
+  --ln-self: var(--ln-ground);
+}
+.landing main + footer {
+  --ln-self: var(--ln-footer);
+  border-top-width: 0;
+}
+.landing [data-ground="purple"] + [data-section],
+.landing main:has(> [data-ground="purple"]:last-child) + footer {
+  --ln-prev: var(--ln-g-purple);
+}
+.landing [data-ground="sand"] + [data-section],
+.landing main:has(> [data-ground="sand"]:last-child) + footer {
+  --ln-prev: var(--ln-g-sand);
+}
+.landing [data-ground="ink"] + [data-section],
+.landing main:has(> [data-ground="ink"]:last-child) + footer {
+  --ln-prev: var(--ln-g-ink);
+}
+.landing [data-ground="soft"] + [data-section],
+.landing main:has(> [data-ground="soft"]:last-child) + footer {
+  --ln-prev: var(--ln-g-soft);
+}
+.landing [data-section]:has(+ [data-ground="purple"]) {
+  --ln-next: var(--ln-g-purple);
+}
+.landing [data-section]:has(+ [data-ground="sand"]) {
+  --ln-next: var(--ln-g-sand);
+}
+.landing [data-section]:has(+ [data-ground="ink"]) {
+  --ln-next: var(--ln-g-ink);
+}
+.landing [data-section]:has(+ [data-ground="soft"]) {
+  --ln-next: var(--ln-g-soft);
+}
+.landing main > [data-section][data-ground]:last-child {
+  --ln-next: var(--ln-footer);
+}
+.landing [data-section][data-ground],
+.landing main + footer {
+  background-image: linear-gradient(
+    in oklab to bottom,
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 50%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 40.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 31.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 23.5%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 16.3%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 10.4%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 5.8%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 2.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 0.9%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 0.1%, var(--ln-self)),
+    var(--ln-self)
+  );
+  background-size: 100% calc(min(var(--ln-blend), 50%) + 1px);
+  background-position: left top;
+  background-repeat: no-repeat;
+}
+.landing [data-section][data-ground] {
+  background-image:
+    linear-gradient(
+      in oklab to bottom,
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 50%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 40.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 31.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 23.5%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 16.3%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 10.4%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 5.8%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 2.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 0.9%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 0.1%, var(--ln-self)),
+      var(--ln-self)
+    ),
+    linear-gradient(
+      in oklab to bottom,
+      var(--ln-self),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 0.1%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 0.9%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 2.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 5.8%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 10.4%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 16.3%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 23.5%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 31.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 40.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 50%, var(--ln-self))
+    );
+  background-size: 100% calc(min(var(--ln-blend), 50%) + 1px);
+  background-position:
+    left top,
+    left bottom -1px;
 }
 
 /*

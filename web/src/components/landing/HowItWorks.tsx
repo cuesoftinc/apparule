@@ -26,8 +26,6 @@ export function HowItWorks() {
       data-ground="sand"
       className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text supports-[height:100svh]:min-h-svh"
     >
-      <span data-morph="start" aria-hidden="true" />
-      <span data-morph="end" aria-hidden="true" />
       <HowWalk />
       <div className="hidden py-16 motion-reduce:block min-[744px]:py-24 min-[1180px]:py-32">
         <Container>
