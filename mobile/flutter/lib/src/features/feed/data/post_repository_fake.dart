@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_media.dart'
     show sampleAvatarAsset;
 import 'package:apparule/src/core/sample/sample_posts.dart'
@@ -12,7 +13,6 @@ import 'package:apparule/src/core/sample/sample_posts.dart'
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
-import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
@@ -425,11 +425,12 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   };
 
   @override
-  Future<ExploreResults> explore({
+  Future<PagedPage<Post>> explorePage({
     String query = '',
     String? tag,
     String? category,
     bool nearMe = false,
+    String? cursor,
   }) async {
     await _ensureLoaded();
     var posts = _posts.toList();
@@ -477,24 +478,29 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
           });
       posts = <Post>[for (final entry in decorated) entry.$3];
     }
-    final designers = needle.isEmpty
-        ? const <DesignerSummary>[]
-        : _designers
-              .where(
-                (designer) =>
-                    designer.username.contains(needle) ||
+    return pageOfList(posts.map(_view).toList(), cursor);
+  }
+
+  @override
+  Future<PagedPage<DesignerSummary>> designersPage(
+    String query, {
+    String? cursor,
+  }) async {
+    await _ensureLoaded();
+    final needle = query.trim().toLowerCase();
+    return pageOfList(
+      needle.isEmpty
+          ? const <DesignerSummary>[]
+          : <DesignerSummary>[
+              for (final designer in _designers)
+                if (designer.username.contains(needle) ||
                     designer.displayName.toLowerCase().contains(needle) ||
-                    (_designerBios[designer.username] ?? '').contains(needle),
-              )
-              .map(
-                (designer) => designer.copyWith(
-                  viewerFollows: _follows.contains(designer.username),
-                ),
-              )
-              .toList();
-    return ExploreResults(
-      posts: posts.map(_view).toList(),
-      designers: designers,
+                    (_designerBios[designer.username] ?? '').contains(needle))
+                  designer.copyWith(
+                    viewerFollows: _follows.contains(designer.username),
+                  ),
+            ],
+      cursor,
     );
   }
 
@@ -723,24 +729,31 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<List<Post>> savedPosts() async {
+  Future<PagedPage<Post>> postsPage(String username, {String? cursor}) async =>
+      pageOfList(await postsBy(username), cursor);
+
+  @override
+  Future<PagedPage<Post>> savedPostsPage({String? cursor}) async {
     await _ensureLoaded();
-    return <Post>[
-      for (final post in _posts)
-        if (_savedPostIds.contains(post.id)) _view(post),
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return pageOfList(
+      <Post>[
+        for (final post in _posts)
+          if (_savedPostIds.contains(post.id)) _view(post),
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+      cursor,
+    );
   }
 
   @override
-  Future<List<Post>> repostsOf(String username) async {
+  Future<PagedPage<Post>> repostsPage(String username, {String? cursor}) async {
     await _ensureLoaded();
-    return const <Post>[];
+    return const PagedPage<Post>(<Post>[]);
   }
 
   @override
-  Future<List<Post>> taggedIn(String username) async {
+  Future<PagedPage<Post>> taggedPage(String username, {String? cursor}) async {
     await _ensureLoaded();
-    return const <Post>[];
+    return const PagedPage<Post>(<Post>[]);
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/data/reel_json.dart';
@@ -18,16 +19,26 @@ class ReelRepositoryApi implements ReelRepository {
   final Dio _dio;
   final MediaUploader _uploader;
 
+  static const int _pageSize = 20;
+
+  Future<PagedPage<Reel>> _page(String path, String? cursor) =>
+      mapApiErrors(() async {
+        final page = await fetchPage(
+          _dio,
+          path,
+          cursor: cursor,
+          limit: _pageSize,
+        );
+        return PagedPage<Reel>(<Reel>[
+          for (final json in page.items) reelFromJson(json),
+        ], page.nextCursor);
+      });
+
   @override
-  Future<List<Reel>> reels({bool following = false}) => mapApiErrors(
-    () async => <Reel>[
-      for (final json in await fetchAll(
-        _dio,
-        following ? '/api/v1/reels/following' : '/api/v1/reels',
-      ))
-        reelFromJson(json),
-    ],
-  );
+  Future<PagedPage<Reel>> reelsPage({
+    bool following = false,
+    String? cursor,
+  }) => _page(following ? '/api/v1/reels/following' : '/api/v1/reels', cursor);
 
   @override
   Future<Reel> reel(String id) => mapApiErrors(() async {
@@ -109,13 +120,6 @@ class ReelRepositoryApi implements ReelRepository {
       mapApiErrors(() => _dio.delete<void>('/api/v1/posts/$id'));
 
   @override
-  Future<List<Reel>> viewsFor(String username) => mapApiErrors(
-    () async => <Reel>[
-      for (final json in await fetchAll(
-        _dio,
-        '/api/v1/profiles/$username/reels',
-      ))
-        reelFromJson(json),
-    ],
-  );
+  Future<PagedPage<Reel>> viewsPage(String username, {String? cursor}) =>
+      _page('/api/v1/profiles/$username/reels', cursor);
 }

@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/models/data/model_json.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
@@ -45,14 +46,20 @@ class ModelsRepositoryApi implements ModelsRepository {
   });
 
   @override
-  Future<List<TaggedLook>> taggedLooks(String username) => mapApiErrors(
-    () async => <TaggedLook>[
-      for (final json in await _all(
-        '/api/v1/models/${Uri.encodeComponent(username)}/tagged-posts',
-      ))
-        taggedLookFromJson(json),
-    ],
-  );
+  Future<PagedPage<TaggedLook>> taggedLooksPage(
+    String username, {
+    String? cursor,
+  }) => mapApiErrors(() async {
+    final page = await fetchPage(
+      _dio,
+      '/api/v1/models/${Uri.encodeComponent(username)}/tagged-posts',
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<TaggedLook>(<TaggedLook>[
+      for (final json in page.items) taggedLookFromJson(json),
+    ], page.nextCursor);
+  });
 
   @override
   Future<MyModelProfile> myProfile() => mapApiErrors(() async {
