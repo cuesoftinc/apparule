@@ -208,6 +208,7 @@ class _BookingFormState extends ConsumerState<BookingForm> {
             controller: _rate,
             currency: currency,
             label: l10n.bookingRate,
+            hintText: l10n.fieldHintAmount,
             enabled: !_sending,
             onChanged: (minor) => _rateMinor = minor,
           ),

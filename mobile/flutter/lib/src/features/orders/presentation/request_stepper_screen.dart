@@ -709,30 +709,18 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     }
 
     return (
-      body: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppLayoutTokens.pageMargin,
-              AppSpaceTokens.s12,
-              AppLayoutTokens.pageMargin,
-              0,
-            ),
-            child: AppStepIndicator(
-              step: _step + 1,
-              steps: _steps,
-              label: l10n.requestStepTitle(_step + 1, _steps),
-            ),
-          ),
-          Expanded(
-            // MI-10 (D62): step bodies slide 24px through the shared
-            // primitive, keyed by step so the switcher sees the swap.
-            child: StepSlide(
-              reverse: _steppedBack,
-              child: KeyedSubtree(key: ValueKey<int>(_step), child: body),
-            ),
-          ),
-        ],
+      body: AppStepFrame(
+        indicator: AppStepIndicator(
+          step: _step + 1,
+          steps: _steps,
+          label: l10n.requestStepTitle(_step + 1, _steps),
+        ),
+        // MI-10 (D62): step bodies slide 24px through the shared
+        // primitive, keyed by step so the switcher sees the swap.
+        child: StepSlide(
+          reverse: _steppedBack,
+          child: KeyedSubtree(key: ValueKey<int>(_step), child: body),
+        ),
       ),
       cta: cta,
     );
@@ -1016,15 +1004,30 @@ class _DetailsStep extends StatelessWidget {
             // D15: recipient name is part of the web REQUIRED_DELIVERY
             // set — an order must never ship addressed to a hardcoded
             // persona.
-            for (final (key, fieldLabel, controller)
-                in <(String, String, TextEditingController)>[
-                  ('name', l10n.requestRecipientName, recipient),
-                  ('line1', l10n.requestAddressLine1, line1),
-                  ('city', l10n.requestCity, city),
-                  ('state', l10n.requestState, state),
-                  ('country', l10n.requestCountry, country),
-                  ('postal_code', l10n.shippingPostalCode, postal),
-                  ('phone', l10n.requestPhone, phone),
+            for (final (key, fieldLabel, controller, hint)
+                in <(String, String, TextEditingController, String)>[
+                  (
+                    'name',
+                    l10n.requestRecipientName,
+                    recipient,
+                    l10n.padRequestHintName,
+                  ),
+                  (
+                    'line1',
+                    l10n.requestAddressLine1,
+                    line1,
+                    l10n.padRequestHintAddress,
+                  ),
+                  ('city', l10n.requestCity, city, l10n.padRequestHintCity),
+                  ('state', l10n.requestState, state, l10n.fieldHintState),
+                  ('country', l10n.requestCountry, country, ''),
+                  (
+                    'postal_code',
+                    l10n.shippingPostalCode,
+                    postal,
+                    l10n.fieldHintPostalCode,
+                  ),
+                  ('phone', l10n.requestPhone, phone, l10n.fieldHintPhone),
                 ])
               if (key == 'country')
                 CountryField(
@@ -1036,6 +1039,7 @@ class _DetailsStep extends StatelessWidget {
               else
                 AppTextField(
                   label: fieldLabel,
+                  hintText: hint,
                   controller: controller,
                   errorText: errors[key],
                   invalid: errors.containsKey(key),

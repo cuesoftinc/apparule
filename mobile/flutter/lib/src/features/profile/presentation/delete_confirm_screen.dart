@@ -73,6 +73,7 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
     final form = <Widget>[
       AppTextField(
         label: l10n.deleteConfirmFieldLabel,
+        hintText: l10n.fieldHintDeleteConfirm,
         controller: _confirm,
         helperText: l10n.deleteConfirmHelper,
         errorText: _failed ? l10n.deleteConfirmError : null,

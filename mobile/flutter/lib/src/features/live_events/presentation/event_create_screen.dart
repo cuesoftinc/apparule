@@ -200,6 +200,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     final weeks = ref.watch(_weeksProvider).value ?? const <FashionWeek>[];
     final name = AppTextField(
       label: l10n.eventCreateName,
+      hintText: l10n.fieldHintEventName,
       controller: _name,
       textCapitalization: TextCapitalization.words,
       maxLength: 120,

@@ -240,10 +240,14 @@ class _ValueFieldState extends State<_ValueField> {
                 inputFormatters: <TextInputFormatter>[
                   FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                 ],
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
+                  hintText: context.l10n.fieldHintMeasureInches,
+                  hintStyle: typography.body14.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
                     vertical: AppSpaceTokens.s14,
                   ),
                 ),

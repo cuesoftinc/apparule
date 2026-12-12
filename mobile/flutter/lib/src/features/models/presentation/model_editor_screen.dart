@@ -213,10 +213,12 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
     final digits = <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly];
     Widget number(
       String label,
-      TextEditingController controller, {
+      TextEditingController controller,
+      String hint, {
       String? error,
     }) => AppTextField(
       label: label,
+      hintText: hint,
       controller: controller,
       errorText: error,
       keyboardType: TextInputType.number,
@@ -265,6 +267,7 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
             const SizedBox(height: AppSpaceTokens.s12),
             AppTextField(
               label: l10n.modelBio,
+              hintText: l10n.fieldHintBio,
               controller: _bio,
               minLines: 3,
               maxLines: 6,
@@ -274,22 +277,29 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
             const SizedBox(height: AppSpaceTokens.s12),
             AppTextField(
               label: l10n.modelCity,
+              hintText: l10n.padRequestHintCity,
               controller: _city,
               enabled: !_saving,
             ),
             const SizedBox(height: AppSpaceTokens.s12),
-            number(l10n.modelHeightField, _height, error: _heightError),
+            number(
+              l10n.modelHeightField,
+              _height,
+              l10n.fieldHintModelHeight,
+              error: _heightError,
+            ),
             const SizedBox(height: AppSpaceTokens.s12),
-            number(l10n.modelBustField, _bust),
+            number(l10n.modelBustField, _bust, l10n.fieldHintModelBust),
             const SizedBox(height: AppSpaceTokens.s12),
-            number(l10n.modelWaistField, _waist),
+            number(l10n.modelWaistField, _waist, l10n.fieldHintModelWaist),
             const SizedBox(height: AppSpaceTokens.s12),
-            number(l10n.modelHipField, _hip),
+            number(l10n.modelHipField, _hip, l10n.fieldHintModelHip),
             const SizedBox(height: AppSpaceTokens.s12),
-            number(l10n.modelShoeField, _shoe),
+            number(l10n.modelShoeField, _shoe, l10n.fieldHintModelShoe),
             const SizedBox(height: AppSpaceTokens.s12),
             AppTextField(
               label: l10n.modelDressField,
+              hintText: l10n.fieldHintDressSize,
               controller: _dress,
               enabled: !_saving,
             ),
@@ -434,6 +444,7 @@ class _PortfolioFormState extends ConsumerState<_PortfolioForm> {
         ),
         AppTextField(
           label: l10n.modelPortfolioTitleField,
+          hintText: l10n.fieldHintPortfolioTitle,
           controller: _title,
           enabled: !_saving,
           onChanged: (_) => setState(() {}),

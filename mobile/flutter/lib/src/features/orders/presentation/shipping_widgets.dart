@@ -867,6 +867,17 @@ class _AddressFormState extends State<_AddressForm> {
           else
             AppTextField(
               label: label,
+              hintText: switch (key) {
+                'name' => l10n.padRequestHintName,
+                'line1' => l10n.padRequestHintAddress,
+                'city' => l10n.padRequestHintCity,
+                'state' => l10n.fieldHintState,
+                'postal_code' => l10n.fieldHintPostalCode,
+                'phone' => l10n.fieldHintPhone,
+                'email' => l10n.fieldHintEmail,
+                'company' => l10n.fieldHintCompany,
+                _ => l10n.fieldHintTaxId,
+              },
               controller: _c[key],
               errorText: _errors[key],
               invalid: _errors.containsKey(key),

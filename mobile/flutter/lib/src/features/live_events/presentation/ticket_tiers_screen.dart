@@ -321,11 +321,13 @@ class _TierFormState extends State<TierForm> {
           controller: _price,
           currency: currency,
           label: l10n.ticketTierPrice,
+          hintText: l10n.fieldHintAmount,
           enabled: !locked,
           onChanged: (minor) => _priceMinor = minor,
         ),
         AppTextField(
           label: l10n.ticketTierQuantity,
+          hintText: l10n.fieldHintCount,
           controller: _quantity,
           enabled: !locked,
           keyboardType: TextInputType.number,

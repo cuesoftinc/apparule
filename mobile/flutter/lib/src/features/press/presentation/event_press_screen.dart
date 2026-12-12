@@ -182,6 +182,7 @@ class _PassFormState extends State<_PassForm> {
       children: <Widget>[
         AppTextField(
           label: l10n.pressRequestNote,
+          hintText: l10n.fieldHintNoteOrganiser,
           controller: _note,
           minLines: 3,
           maxLines: 5,

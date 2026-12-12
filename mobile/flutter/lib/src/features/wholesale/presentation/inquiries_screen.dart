@@ -192,11 +192,13 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                 if (_quoting) ...<Widget>[
                   AppTextField(
                     label: l10n.inquiryQuoteUnits,
+                    hintText: l10n.fieldHintCount,
                     controller: _units,
                     keyboardType: TextInputType.number,
                   ),
                   AppTextField(
                     label: l10n.inquiryQuotePrice,
+                    hintText: l10n.fieldHintAmount,
                     controller: _price,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -204,6 +206,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                   ),
                   AppTextField(
                     label: l10n.inquiryQuoteLead,
+                    hintText: l10n.fieldHintLeadDays,
                     controller: _lead,
                     keyboardType: TextInputType.number,
                   ),
