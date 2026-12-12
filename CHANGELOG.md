@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Feed, Explore and profile media run edge to edge on iPad.
+- Post detail stacks in one column on iPad with the comment bar clear of comments.
+- Request dialog is full screen on phones with Continue below the form.
+- Country picker searches, lists real countries in order and selects with Enter.
+- 3D body tab stops waiting after two minutes and offers Try Again.
+- Measure and Vault show Height, Shoulder and Trouser in one balanced row.
+- Settings rows wrap long titles; Buyer and Press say when the role is off.
+- Help and Support opens inside the app with a back path.
+- Reels viewer is full bleed on iPad.
+- Empty story and Reels messages no longer ask followers to follow designers.
+- Sign-in names the wait when too many codes are requested.
+- Feed, profile and shell requests load in a lighter order.
 - Web writes from every listed first-party origin pass the cookie check.
 - Video check scores the frames before and after every cut.
 - Video with too many scene changes is told to trim it or use fewer cuts.
