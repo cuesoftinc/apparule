@@ -161,10 +161,7 @@ export function InboxPane({
     <section
       aria-label={t("Conversations")}
       data-testid="inbox-pane"
-      className={clsx(
-        "flex min-h-0 flex-1 flex-col",
-        MESSAGES_FRAME.paneTop,
-      )}
+      className={clsx("flex min-h-0 flex-1 flex-col", MESSAGES_FRAME.paneTop)}
     >
       <MessagesHeader onCompose={onCompose} />
       {bare ? (
