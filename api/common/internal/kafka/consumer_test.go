@@ -295,3 +295,19 @@ func TestADeadLetterStoreThatStaysAwayIsRetriedOnlyUpToItsCap(t *testing.T) {
 		t.Fatal("a message not stored at shutdown must stay uncommitted")
 	}
 }
+
+func TestAFailingFetchBacksOffUpToACap(t *testing.T) {
+	base := time.Second
+	want := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 8 * time.Second, 8 * time.Second}
+	for failed, w := range want {
+		if got := fetchBackoff(base, failed); got != w {
+			t.Fatalf("fetchBackoff(%s, %d) = %s; want %s", base, failed, got, w)
+		}
+	}
+	if got := fetchBackoff(time.Millisecond, 3); got != 8*time.Millisecond {
+		t.Fatalf("a test backoff of 1ms after 3 failures = %s; want 8ms", got)
+	}
+	if got := fetchBackoff(time.Hour, 5); got != time.Hour {
+		t.Fatalf("a base above the cap = %s; want the base itself", got)
+	}
+}

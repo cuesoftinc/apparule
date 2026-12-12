@@ -54,6 +54,8 @@ type HTTP struct {
 	BaseURL string
 	Client  *http.Client
 	Token   func(ctx context.Context, audience string) (string, error)
+	// Wait overrides FitWait when set.
+	Wait time.Duration
 }
 
 const metadataIdentity = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
@@ -82,13 +84,33 @@ func NewAuthenticated(baseURL string) *HTTP {
 	return h
 }
 
+// FitWait is how long one Fit call waits for the worker before it answers processing: the worker scales to zero and a
+// cold start takes about 30 s, more than the app waits for one answer (its receive timeout is 20 s), so a request that
+// outlasts it fails in the app though the fit goes on. The app asks again and the next call finds the worker up.
+const FitWait = 12 * time.Second
+
 // NewHTTP is a client with a bounded timeout.
 func NewHTTP(baseURL string) *HTTP {
 	return &HTTP{BaseURL: strings.TrimRight(baseURL, "/"), Client: &http.Client{Timeout: 30 * time.Second}}
 }
 
-// Fit posts the request and reads {status, glb_key}.
+// Fit posts the request and reads {status, glb_key}; a worker that has not answered within FitWait (h.Wait when set)
+// is answered as processing.
 func (h *HTTP) Fit(ctx context.Context, req FitRequest) (*FitResult, error) {
+	wait := FitWait
+	if h.Wait > 0 {
+		wait = h.Wait
+	}
+	waited, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	out, err := h.fit(waited, req)
+	if err != nil && ctx.Err() == nil && waited.Err() != nil {
+		return &FitResult{Status: "processing"}, nil
+	}
+	return out, err
+}
+
+func (h *HTTP) fit(ctx context.Context, req FitRequest) (*FitResult, error) {
 	body, err := json.Marshal(req)
 	if err != nil {
 		return nil, err

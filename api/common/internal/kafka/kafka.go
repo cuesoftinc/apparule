@@ -343,6 +343,7 @@ func (c *Consumer) Running() bool { return c.running.Load() }
 func (c *Consumer) Run(ctx context.Context) error {
 	c.running.Store(true)
 	defer func() { c.running.Store(false); _ = c.reader.Close() }()
+	failed := 0
 	for {
 		msg, err := c.reader.FetchMessage(ctx)
 		if err != nil {
@@ -350,11 +351,13 @@ func (c *Consumer) Run(ctx context.Context) error {
 				return nil
 			}
 			slog.Warn("fetch failed; retrying", "topic", c.topic, "error", err)
-			if !sleep(ctx, c.backoff) {
+			if !sleep(ctx, fetchBackoff(c.backoff, failed)) {
 				return nil
 			}
+			failed++
 			continue
 		}
+		failed = 0
 		if !c.process(ctx, msg.Offset, msg.Value) {
 			return nil // ctx ended mid-work: leave the offset for redelivery
 		}
@@ -393,6 +396,7 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 		idle = drainIdle
 	}
 	var lastErr error
+	failed := 0
 	for {
 		ok, err := c.caughtUp(bctx)
 		if err == nil && ok {
@@ -406,6 +410,7 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 		stop()
 		switch {
 		case err == nil:
+			failed = 0
 			if !c.process(ctx, msg.Offset, msg.Value) {
 				return false, nil // ctx ended mid-work: leave the offset for redelivery
 			}
@@ -419,9 +424,10 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 		default:
 			lastErr = err
 			slog.Warn("fetch failed; retrying", "topic", c.topic, "error", err)
-			if !sleep(bctx, c.backoff) {
+			if !sleep(bctx, fetchBackoff(c.backoff, failed)) {
 				return false, lastErr
 			}
+			failed++
 		}
 	}
 }
@@ -614,6 +620,22 @@ func typeOf(raw []byte) string {
 	}
 	_ = json.Unmarshal(raw, &head)
 	return head.Type
+}
+
+// fetchMaxBackoff caps the wait between failed fetches.
+const fetchMaxBackoff = 8 * time.Second
+
+// fetchBackoff is the wait after the failed-th failed fetch in a row: base, then doubling to fetchMaxBackoff, so a
+// broker that cannot be dialled is not redialled every second from every lane (each unanswered dial holds one of the
+// instance's few NAT ports for 30 s, and a retry storm keeps them all taken).
+func fetchBackoff(base time.Duration, failed int) time.Duration {
+	if failed < 0 {
+		failed = 0
+	}
+	if failed > 8 {
+		failed = 8
+	}
+	return min(base<<failed, max(fetchMaxBackoff, base))
 }
 
 func sleep(ctx context.Context, d time.Duration) bool {
