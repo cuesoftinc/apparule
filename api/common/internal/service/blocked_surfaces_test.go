@@ -74,7 +74,7 @@ func TestABlockHidesTheOtherAccountFromEverySurface(t *testing.T) {
 		if st != 200 {
 			t.Fatalf("%s as %s: %d %v", s.name, viewer.Username, st, out)
 		}
-		return strings.Contains(stringOf(out), s.want(made[other.AccountID], other))
+		return holdsValue(out, s.want(made[other.AccountID], other))
 	}
 	sweep := func(want bool, only func(surface) bool) {
 		t.Helper()
@@ -103,7 +103,7 @@ func TestABlockHidesTheOtherAccountFromEverySurface(t *testing.T) {
 		if st != 200 {
 			t.Fatalf("suggested: %d %v", st, out)
 		}
-		return strings.Contains(stringOf(out), bola.Username)
+		return holdsValue(out, bola.Username)
 	}
 	if !suggests() {
 		t.Fatal("before the block, suggestions list bola")
@@ -124,4 +124,27 @@ func TestABlockHidesTheOtherAccountFromEverySurface(t *testing.T) {
 		t.Fatalf("unblock: %d %v", st, body)
 	}
 	sweep(true, func(s surface) bool { return !s.followBound })
+}
+
+// holdsValue reports whether any string in the answer equals want: a username
+// or an id, never a stretch of some other text (an id's hex digits can spell a
+// short username).
+func holdsValue(v any, want string) bool {
+	switch x := v.(type) {
+	case string:
+		return x == want
+	case map[string]any:
+		for _, e := range x {
+			if holdsValue(e, want) {
+				return true
+			}
+		}
+	case []any:
+		for _, e := range x {
+			if holdsValue(e, want) {
+				return true
+			}
+		}
+	}
+	return false
 }
