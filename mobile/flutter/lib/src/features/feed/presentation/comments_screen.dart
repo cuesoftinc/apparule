@@ -27,6 +27,7 @@ import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
@@ -442,7 +443,11 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final state = ref.watch(commentsViewModelProvider(widget.postId));
+    final state = withoutBlocked<List<PostComment>>(
+      ref.watch(commentsViewModelProvider(widget.postId)),
+      ref.watch(blockedAuthorsProvider),
+      withoutBlockedComments,
+    );
     final comments = threadComments(state.value ?? const <PostComment>[]);
     final authorUsername = ref
         .watch(postDetailViewModelProvider(widget.postId))

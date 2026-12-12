@@ -28,6 +28,7 @@ import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -199,7 +200,11 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context, widget.platform).isIos;
     final media = MediaQuery.of(context);
-    final state = ref.watch(commentsViewModelProvider(widget.reelId));
+    final state = withoutBlocked<List<PostComment>>(
+      ref.watch(commentsViewModelProvider(widget.reelId)),
+      ref.watch(blockedAuthorsProvider),
+      withoutBlockedComments,
+    );
     final comments = threadComments(state.value ?? const <PostComment>[]);
     final author = ref.watch(reelDesignerProvider(widget.reelId)).value;
     final height = media.size.height * 0.85 < 605

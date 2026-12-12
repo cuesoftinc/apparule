@@ -6,6 +6,7 @@ import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -15,6 +16,28 @@ part 'home_feed_list_view_model.g.dart';
 /// What the Home list renders: the cards loaded so far and whether another
 /// page may exist.
 typedef HomeFeedPages = ({List<FeedItem> items, bool hasMore});
+
+/// [feed] without the cards of the accounts this phone blocked (their posts,
+/// Reels and what they reposted), at once, whatever the re-read has reached.
+AsyncValue<HomeFeedPages> homeFeedWithoutBlocked(
+  AsyncValue<HomeFeedPages> feed,
+  Set<String> hidden,
+) => withoutBlocked<HomeFeedPages>(
+  feed,
+  hidden,
+  (pages, blocked) => (
+    items: <FeedItem>[
+      for (final item in pages.items)
+        if (!switch (item) {
+          FeedPostItem(:final post) => blocked(post.designer.username),
+          FeedReelItem(:final reel) => blocked(reel.designer),
+          _ => false,
+        })
+          item,
+    ],
+    hasMore: pages.hasMore,
+  ),
+);
 
 /// The Home list of one tab (Following or For You): pages of cards from the
 /// [FeedRepository], each page appended as the list nears its end. Engagement

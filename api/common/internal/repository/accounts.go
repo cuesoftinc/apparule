@@ -776,6 +776,12 @@ func DeleteDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token string) 
 	return err
 }
 
+// DeleteDeviceTokens drops every push token of the account.
+func DeleteDeviceTokens(ctx context.Context, tx pgx.Tx, accountID string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM device_token WHERE account_id = $1`, accountID)
+	return err
+}
+
 // PruneDeviceTokens drops tokens their phone has not registered for olderThan:
 // the app registers at every launch, so a silent token belongs to a phone
 // that was reset, reinstalled or left behind, and FCM refuses it.

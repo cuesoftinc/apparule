@@ -62,6 +62,7 @@ func actorAccount(a *model.Actor) any {
 func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int) ([]model.Notification, error) {
 	rows, err := tx.Query(ctx, `SELECT id, account_id, kind, payload_ref, text, params, actor, thumb_key, read_at, created_at
 		FROM notification WHERE account_id = $1 AND kind = ANY($2)
+			AND (actor_account_id IS NULL OR NOT app_blocked($1::uuid, actor_account_id))
 		ORDER BY created_at DESC, id OFFSET $3 LIMIT $4`, accountID, kinds, offset, limit)
 	if err != nil {
 		return nil, err

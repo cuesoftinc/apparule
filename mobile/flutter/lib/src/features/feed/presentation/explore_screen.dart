@@ -38,6 +38,7 @@ import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -220,11 +221,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final type = context.appType;
     final searching = _query.isNotEmpty;
     final rail = ref.watch(runwayRailProvider);
-    final explore = ref.watch(
-      exploreViewModelProvider(
-        query: _query,
-        category: _filters.categoryFor(searching: searching),
-        nearMe: _filters.fitsYou,
+    final explore = withoutBlocked<ExploreResults>(
+      ref.watch(
+        exploreViewModelProvider(
+          query: _query,
+          category: _filters.categoryFor(searching: searching),
+          nearMe: _filters.fitsYou,
+        ),
+      ),
+      ref.watch(blockedAuthorsProvider),
+      (results, blocked) => results.copyWith(
+        posts: <Post>[
+          for (final p in results.posts)
+            if (!blocked(p.designer.username)) p,
+        ],
+        designers: <DesignerSummary>[
+          for (final d in results.designers)
+            if (!blocked(d.username)) d,
+        ],
       ),
     );
     final showRecent =

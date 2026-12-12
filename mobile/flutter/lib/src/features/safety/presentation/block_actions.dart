@@ -21,6 +21,7 @@ import 'package:apparule/src/features/profile/presentation/profile_view_model.da
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
@@ -64,12 +65,14 @@ class BlockActions extends Notifier<void> {
   /// the staff signal names.
   Future<void> block(String username, {ReportSubject? from}) async {
     await ref.read(safetyRepositoryProvider).block(username, from: from);
+    ref.read(blockedAuthorsProvider.notifier).block(username);
     _fanOut();
   }
 
   /// Unblocks [username]; their content returns everywhere.
   Future<void> unblock(String username) async {
     await ref.read(safetyRepositoryProvider).unblock(username);
+    ref.read(blockedAuthorsProvider.notifier).unblock(username);
     _fanOut();
   }
 

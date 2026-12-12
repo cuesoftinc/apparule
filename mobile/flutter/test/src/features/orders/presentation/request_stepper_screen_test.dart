@@ -12,9 +12,11 @@ import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
+import 'package:apparule/src/features/profile/presentation/own_country.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +39,7 @@ void main() {
     OrderRepositoryFake? orderRepository,
     InMemoryPersistenceService? persistence,
     String postId = 'post-adaora-ivory-mermaid',
+    List<Override> overrides = const <Override>[],
   }) async {
     disableTestAnimations(tester);
     tester.view.physicalSize = const Size(390, 1800);
@@ -51,6 +54,7 @@ void main() {
       orderRepository: orders,
       measurementRepository: measurementRepository,
       persistenceService: persistence,
+      overrides: overrides,
     );
     routerOf(tester).go(RequestRoute(postId: postId).location);
     await tester.pumpAndSettle();
@@ -178,6 +182,8 @@ void main() {
     await bootToStepper(
       tester,
       orderRepository: OrderRepositoryFake(bundle: _EmptyAssetBundle()),
+      // No saved location and no device region: no country is assumed.
+      overrides: <Override>[ownCountryProvider.overrideWithValue(null)],
     );
 
     await tester.tap(find.text('Continue'));
@@ -208,6 +214,25 @@ void main() {
     await tester.enterText(fields.at(7), '+2348012345678');
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Continue'), isTrue);
+  });
+
+  testWidgets('with no earlier delivery the country starts on the own '
+      'account country or the device region, never a fixed one', (
+    tester,
+  ) async {
+    await bootToStepper(
+      tester,
+      orderRepository: OrderRepositoryFake(bundle: _EmptyAssetBundle()),
+      overrides: <Override>[ownCountryProvider.overrideWithValue('KE')],
+    );
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
+
+    expect(find.text('Kenya'), findsOneWidget);
+    expect(find.text('Nigeria'), findsNothing);
+    expect(find.text('Select your country'), findsNothing);
   });
 
   testWidgets('a refused address returns to the delivery step with the '
