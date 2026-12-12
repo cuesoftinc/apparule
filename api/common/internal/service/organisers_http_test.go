@@ -567,6 +567,11 @@ func TestEventsMineListsEveryStatusOfTheCallersEvents(t *testing.T) {
 	if len(got) != 4 || got[0] != cancelled || got[1] != pub || got[2] != draft || got[3] != past {
 		t.Fatalf("organiser's own events, latest start first (want %v): %v", want, got)
 	}
+	for _, m := range list(t, e.call(t, org, "GET", "/events?mine=1", nil)) {
+		if m["is_host"] != true {
+			t.Fatalf("an event in my list says is_host: %v", m)
+		}
+	}
 	if g := ids(e.call(t, org, "GET", "/events?mine=true", nil)); len(g) != 4 {
 		t.Fatalf("mine=true: %v", g)
 	}
