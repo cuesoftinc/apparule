@@ -48,7 +48,15 @@ func (f *Fake) Open(_ context.Context, spec ChannelSpec) (Channel, error) {
 func (f *Fake) channel(id string) Channel {
 	c := f.Channels[id]
 	return Channel{ID: id, RTMPURL: "rtmps://fake.example/live", StreamKey: c.Key, SRTURL: "srt://fake.example:778?streamid=" + id,
-		WHIPURL: "https://fake.example/whip/" + id, Manifest: "https://fake.example/" + id + "/manifest/video.m3u8", PlaybackKind: "ll_hls"}
+		WHIPURL: f.whipURL(id), Manifest: "https://fake.example/" + id + "/manifest/video.m3u8", PlaybackKind: "ll_hls"}
+}
+
+// whipURL is empty for a simulated encoder: nothing at fake.example takes a camera feed.
+func (f *Fake) whipURL(id string) string {
+	if f.AutoConnect {
+		return ""
+	}
+	return "https://fake.example/whip/" + id
 }
 
 func (f *Fake) Rotate(_ context.Context, channel string) (Channel, error) {
