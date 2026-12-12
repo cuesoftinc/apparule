@@ -33,11 +33,14 @@ COPY api/tryon/tryon ./tryon
 COPY api/tryon/worker ./worker
 # The shopper's hair on the fitted body is the 3D body's own (api/segmentation/body3d: hair, hair_shells, headwear, garments, body, params, noise).
 COPY api/segmentation/body3d/*.py ./body3d/
-COPY api/tryon/tools/garment_box.py api/tryon/tools/drape_open.py ./tools/
+COPY api/tryon/tools/garment_box.py api/tryon/tools/drape_open.py api/tryon/tools/warm_anny_cache.py ./tools/
 COPY api/tryon/assets/base-clothing ./assets/base-clothing
 COPY api/tryon/assets/g3d ./assets/g3d
 COPY api/common/contract/*.schema.json ./contract/
-RUN useradd -m -u 10001 appuser && chown -R appuser /app
+# Anny builds its model data from source files into ANNY_CACHE_DIR on first use (about 85 s a run); built here, the jobs read it from the image.
+ENV ANNY_CACHE_DIR=/opt/anny-cache
+RUN /opt/venv/bin/python tools/warm_anny_cache.py
+RUN useradd -m -u 10001 appuser && chown -R appuser /app /opt/anny-cache
 COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
 

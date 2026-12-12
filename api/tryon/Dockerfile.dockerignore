@@ -13,6 +13,7 @@
 !api/segmentation/body3d/*.py
 !api/tryon/tools/garment_box.py
 !api/tryon/tools/drape_open.py
+!api/tryon/tools/warm_anny_cache.py
 !api/tryon/assets/base-clothing
 !api/tryon/assets/g3d
 !api/common/contract/*.schema.json

@@ -73,6 +73,10 @@ def _fit_rotation(resid, label: str):
     return best_x
 
 
+NEUTRAL_MODEL = dict(topology="anny", phenotypes="default", local_changes="none")
+LOOK_MODEL = dict(topology="anny", phenotypes="all", local_changes="default", facial_actions="all")
+
+
 def build_anny_body(name: str, sex: str, params: dict[str, float], arm_angle_deg: float = 28.0, look: dict | None = None) -> Body:
     """Pose arms straight at `arm_angle_deg` from vertical and return the body in cm.
 
@@ -84,10 +88,10 @@ def build_anny_body(name: str, sex: str, params: dict[str, float], arm_angle_deg
     from anny import Anny
 
     if look is None:
-        model = Anny(topology="anny", phenotypes="default", local_changes="none").to(dtype=torch.float32)
+        model = Anny(**NEUTRAL_MODEL).to(dtype=torch.float32)
         extra: dict[str, dict[str, float]] = {}
     else:
-        model = Anny(topology="anny", phenotypes="all", local_changes="default", facial_actions="all").to(dtype=torch.float32)
+        model = Anny(**LOOK_MODEL).to(dtype=torch.float32)
         extra = {"local_changes_kwargs": dict(look.get("local_changes_kwargs", {})), "facial_actions": dict(look.get("facial_actions", {}))}
     labels = model.bone_labels
     idx = {k: labels.index(k) for k in labels}

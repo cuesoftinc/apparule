@@ -16,7 +16,9 @@ def _model():
         import torch
         from anny import Anny
 
-        _MODEL = Anny(topology="anny", phenotypes="default", local_changes="none").to(dtype=torch.float32)
+        from .anny_body import NEUTRAL_MODEL
+
+        _MODEL = Anny(**NEUTRAL_MODEL).to(dtype=torch.float32)
     return _MODEL
 
 
