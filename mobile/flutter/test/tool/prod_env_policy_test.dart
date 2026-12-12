@@ -7,9 +7,17 @@ import '../../tool/store/prod_env_policy.dart';
 /// A store build carries the backend and the Play project and nothing that
 /// brings fakes, sample data or state pictures into the app.
 void main() {
+  const firebase = <String, Object?>{
+    'FIREBASE_API_KEY': 'public-key',
+    'FIREBASE_PROJECT_ID': 'apparule-prod',
+    'FIREBASE_MESSAGING_SENDER_ID': '1234567890',
+    'FIREBASE_APP_ID_IOS': '1:1234567890:ios:abc',
+    'FIREBASE_APP_ID_ANDROID': '1:1234567890:android:abc',
+  };
   const store = <String, Object?>{
     'API_URL': storeApiUrl,
     'APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER': storePlayIntegrityProject,
+    ...firebase,
   };
 
   test('every define the app reads is classified for store builds', () {
@@ -69,22 +77,16 @@ void main() {
     expect(problems.single, contains('DD_CLIENT_TOKEN'));
   });
 
-  test('the Firebase defines are optional but never empty', () {
-    const firebase = {
-      'FIREBASE_API_KEY': 'public-key',
-      'FIREBASE_PROJECT_ID': 'apparule-prod',
-      'FIREBASE_MESSAGING_SENDER_ID': '1234567890',
-      'FIREBASE_APP_ID_IOS': '1:1234567890:ios:abc',
-      'FIREBASE_APP_ID_ANDROID': '1:1234567890:android:abc',
-    };
-    expect(prodEnvViolations({...store, ...firebase}), isEmpty);
-    final problems = prodEnvViolations({
-      ...store,
-      ...firebase,
-      'FIREBASE_API_KEY': '',
-    });
-    expect(problems, hasLength(1));
-    expect(problems.single, contains('FIREBASE_API_KEY'));
+  test('a store build without a Firebase define, or with one empty, fails', () {
+    for (final name in firebase.keys) {
+      final missing = {...store}..remove(name);
+      final absent = prodEnvViolations(missing);
+      expect(absent, hasLength(1), reason: name);
+      expect(absent.single, contains(name));
+      final empty = prodEnvViolations({...store, name: ''});
+      expect(empty, hasLength(1), reason: name);
+      expect(empty.single, contains(name));
+    }
   });
 
   test('each dev-phone switch fails a store build', () {
@@ -101,7 +103,7 @@ void main() {
   });
 
   test('a missing, wrong or unknown key fails a store build', () {
-    expect(prodEnvViolations(const {}), hasLength(2));
+    expect(prodEnvViolations(const {}), hasLength(2 + firebase.length));
     expect(
       prodEnvViolations({...store, 'API_URL': 'http://apparule.cuesoft.io'}),
       isNotEmpty,
