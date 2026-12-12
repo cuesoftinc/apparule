@@ -18,6 +18,8 @@ import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
+import { PagedFooter } from "@/components/ui/PagedFooter";
+import type { MorePagesView } from "@/controllers/use-more-pages";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -61,6 +63,8 @@ export interface ProfileGridProps {
   looksAreSaved?: boolean;
   onOpen: (tile: ProfileTileData) => void;
   onRetry: () => void;
+  /** The tab's next pages: they load as the end of the grid scrolls in. */
+  more?: MorePagesView;
 }
 
 function Empty({
@@ -152,6 +156,7 @@ export function ProfileGrid({
   looksAreSaved,
   onOpen,
   onRetry,
+  more,
 }: ProfileGridProps) {
   const t = useT();
   const centred = "flex flex-col items-center";
@@ -209,22 +214,37 @@ export function ProfileGrid({
           <Empty tab={tab} own={own} looksAreSaved={looksAreSaved} />
         </div>
       ) : (
-        <ul className={gridFor(state.tiles.length)} data-testid="profile-grid">
-          {state.tiles.map((tile) => (
-            <li key={`${tile.kind}-${tile.id}`}>
-              <GridTile
-                src={tile.src ?? undefined}
-                alt={tile.alt}
-                likeCount={tile.likeCount}
-                commentCount={tile.commentCount}
-                carousel={tile.carousel}
-                views={tile.views}
-                reposted={tile.reposted}
-                onClick={() => onOpen(tile)}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul
+            className={gridFor(state.tiles.length)}
+            data-testid="profile-grid"
+          >
+            {state.tiles.map((tile) => (
+              <li key={`${tile.kind}-${tile.id}`}>
+                <GridTile
+                  src={tile.src ?? undefined}
+                  alt={tile.alt}
+                  likeCount={tile.likeCount}
+                  commentCount={tile.commentCount}
+                  carousel={tile.carousel}
+                  views={tile.views}
+                  reposted={tile.reposted}
+                  onClick={() => onOpen(tile)}
+                />
+              </li>
+            ))}
+          </ul>
+          {more ? (
+            <PagedFooter
+              hasMore={more.hasMore}
+              loading={more.loadingMore}
+              failed={more.loadMoreFailed}
+              onLoadMore={more.loadMore}
+              count={state.tiles.length}
+              testId="profile-footer"
+            />
+          ) : null}
+        </>
       )}
     </div>
   );
