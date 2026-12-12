@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-12
+
+### Fixed
+
+- Database updates move data past row-level security, so the API starts.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added
