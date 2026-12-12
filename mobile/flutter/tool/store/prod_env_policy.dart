@@ -5,7 +5,8 @@ library;
 
 /// How a store build treats one compile-time define.
 enum StoreDefine {
-  /// The release cannot work without it.
+  /// The release cannot work without it (push stays off without the Firebase
+  /// project values, so a store build without them is refused).
   required,
 
   /// The release works without it; a store build sets it when the service
@@ -25,11 +26,11 @@ const Map<String, StoreDefine> appDefines = <String, StoreDefine>{
   'CAPTURE_PHOTOS': StoreDefine.refused,
   'DD_APPLICATION_ID': StoreDefine.optional,
   'DD_CLIENT_TOKEN': StoreDefine.optional,
-  'FIREBASE_API_KEY': StoreDefine.optional,
-  'FIREBASE_APP_ID_ANDROID': StoreDefine.optional,
-  'FIREBASE_APP_ID_IOS': StoreDefine.optional,
-  'FIREBASE_MESSAGING_SENDER_ID': StoreDefine.optional,
-  'FIREBASE_PROJECT_ID': StoreDefine.optional,
+  'FIREBASE_API_KEY': StoreDefine.required,
+  'FIREBASE_APP_ID_ANDROID': StoreDefine.required,
+  'FIREBASE_APP_ID_IOS': StoreDefine.required,
+  'FIREBASE_MESSAGING_SENDER_ID': StoreDefine.required,
+  'FIREBASE_PROJECT_ID': StoreDefine.required,
   'HIDE_SIGN_IN_PROVIDERS': StoreDefine.refused,
   'SAMPLE_DISCOVER': StoreDefine.refused,
   'SAMPLE_MESSAGES': StoreDefine.refused,

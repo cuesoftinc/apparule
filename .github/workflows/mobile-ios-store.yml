@@ -6,6 +6,7 @@
 #   secrets   ASC_KEY_P8                      the App Store Connect API key (.p8 text)
 #   variables ASC_KEY_ID, ASC_ISSUER_ID       that key's id and its issuer id
 #             DD_APPLICATION_ID, DD_CLIENT_TOKEN  optional, public Datadog RUM values; RUM stays off without both
+#             FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID  public push values; the build is refused without them
 # Blocked on the owner: an Apple Developer account with the app record io.cuesoft.apparule, and an Admin-role App Store Connect API key
 # (Xcode needs it to manage the distribution certificate and profile).
 name: mobile-ios-store
@@ -47,6 +48,11 @@ jobs:
         env:
           DD_APPLICATION_ID: ${{ vars.DD_APPLICATION_ID }}
           DD_CLIENT_TOKEN: ${{ vars.DD_CLIENT_TOKEN }}
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID_ANDROID: ${{ vars.FIREBASE_APP_ID_ANDROID }}
+          FIREBASE_APP_ID_IOS: ${{ vars.FIREBASE_APP_ID_IOS }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         run: make mobile-store-env mobile-store-preflight
 
       - name: Archive the signed app and upload it to App Store Connect

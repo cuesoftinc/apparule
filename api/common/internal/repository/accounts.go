@@ -776,6 +776,14 @@ func DeleteDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token string) 
 	return err
 }
 
+// PruneDeviceTokens drops tokens their phone has not registered for olderThan:
+// the app registers at every launch, so a silent token belongs to a phone
+// that was reset, reinstalled or left behind, and FCM refuses it.
+func PruneDeviceTokens(ctx context.Context, tx pgx.Tx, olderThan time.Duration) (int64, error) {
+	tag, err := tx.Exec(ctx, `DELETE FROM device_token WHERE updated_at < now() - make_interval(secs => $1)`, olderThan.Seconds())
+	return tag.RowsAffected(), err
+}
+
 func DeviceTokens(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
 	rows, err := tx.Query(ctx, `SELECT token FROM device_token WHERE account_id = $1 ORDER BY updated_at DESC LIMIT 10`, accountID)
 	if err != nil {
