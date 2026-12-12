@@ -331,6 +331,7 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		for name, prune := range map[string]func() (int64, error){
 			"threads":       func() (int64, error) { return repository.PruneThreads(ctx, tx, 30*24*time.Hour) },
 			"notifications": func() (int64, error) { return repository.PruneNotifications(ctx, tx, 90*24*time.Hour) },
+			"device_tokens": func() (int64, error) { return repository.PruneDeviceTokens(ctx, tx, 60*24*time.Hour) },
 			"outbox":        func() (int64, error) { return repository.PruneOutbox(ctx, tx, 7*24*time.Hour) },
 			"dead_messages": func() (int64, error) { return repository.PruneDeadMessages(ctx, tx, 30*24*time.Hour) },
 			"idempotency":   func() (int64, error) { return repository.PruneIdempotency(ctx, tx, 7*24*time.Hour) },

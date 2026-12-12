@@ -1,6 +1,9 @@
 package service_test
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 // A phone's token follows whoever signed in last: a sign-out that never
 // reached the API must not leave the next account's registration refused.
@@ -44,5 +47,28 @@ func TestALikeQueuesAPushForTheAuthorsRegisteredPhones(t *testing.T) {
 	}
 	if n := g.count(t, `SELECT count(*) FROM outbox WHERE event = 'apparule.notifications.created' AND payload->'recipient'->'push_tokens' = to_jsonb(ARRAY[$1::text])`, device); n != 1 {
 		t.Fatalf("the like should queue one push for the registered phone, got %d", n)
+	}
+}
+
+// The app registers at every launch, so the retention sweep drops a token its
+// phone has not registered for 60 days, and keeps a recent one.
+func TestRetentionDropsADeviceTokenSilentFor60Days(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.person(t, "ada")
+	const stale, fresh = "fcm-stale-phone-token-0123456789", "fcm-fresh-phone-token-0123456789"
+	for _, token := range []string{stale, fresh} {
+		if st, body := g.call(t, ada, "POST", "/me/devices", map[string]any{"token": token, "platform": "android"}); st != 204 {
+			t.Fatalf("register: %d %v", st, body)
+		}
+	}
+	g.exec(t, `UPDATE device_token SET updated_at = now() - interval '61 days' WHERE token = $1`, stale)
+	if err := g.sweeper().Retention(context.Background()); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if n := g.count(t, `SELECT count(*) FROM device_token WHERE token = $1`, stale); n != 0 {
+		t.Fatalf("a token silent for 61 days should go, rows left: %d", n)
+	}
+	if n := g.count(t, `SELECT count(*) FROM device_token WHERE token = $1`, fresh); n != 1 {
+		t.Fatalf("a recent token should stay, rows: %d", n)
 	}
 }
