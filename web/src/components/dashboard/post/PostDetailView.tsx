@@ -595,7 +595,7 @@ export function PostDetailView({
           variant === "dialog"
             ? clsx(PLACE.dialog.body, "lg:overflow-y-auto")
             : signedOut
-              ? "lg:col-start-2 lg:row-start-3 lg:row-span-2"
+              ? "lg:col-start-2 lg:row-start-3"
               : clsx(PLACE.page.body, "lg:overflow-y-auto"),
         )}
       >
