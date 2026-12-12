@@ -83,6 +83,9 @@ function BalancedRow({
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(parent);
+    // A chip widens when the web font replaces the fallback: fit again, or the last line is a lone chip.
+    for (const kid of row.children) observer.observe(kid);
+    void document.fonts?.ready.then(fit);
     return () => observer.disconnect();
   }, [children]);
   return (
