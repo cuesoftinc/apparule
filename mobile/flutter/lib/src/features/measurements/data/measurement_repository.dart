@@ -103,10 +103,11 @@ abstract class MeasurementRepository {
   /// `POST /sessions/{id}/exports` with `{format: 'pdf'}`).
   /// The `*Remote` twin requests the served export; the fake
   /// renders the sample PDF locally. Every value is written in [unit], the
-  /// length unit the person picked; inches are the app default.
+  /// length unit the person picked; with none given the API writes it in the
+  /// unit saved on the account, inches when it has none.
   Future<Uint8List> exportSessionPdf(
     String sessionId, {
-    MeasureUnit unit = MeasureUnit.inch,
+    MeasureUnit? unit,
   });
 }
 

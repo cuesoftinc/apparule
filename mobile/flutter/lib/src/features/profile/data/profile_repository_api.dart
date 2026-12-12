@@ -89,6 +89,11 @@ class ProfileRepositoryApi implements ProfileRepository {
       _patch(<String, Object?>{'body_choice': choice.name});
 
   @override
+  Future<void> setMeasurementUnit(String unit) async {
+    await _patch(<String, Object?>{'measurement_unit': unit});
+  }
+
+  @override
   Future<void> setLanguage(String code) async {
     try {
       await _dio.patch<Object>(

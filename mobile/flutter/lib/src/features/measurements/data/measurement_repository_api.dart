@@ -611,7 +611,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   @override
   Future<Uint8List> exportSessionPdf(
     String sessionId, {
-    MeasureUnit unit = MeasureUnit.inch,
+    MeasureUnit? unit,
   }) async {
     final response = await _export<List<int>>(
       sessionId,

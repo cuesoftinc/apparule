@@ -368,7 +368,7 @@ class MeasurementRepositoryFake
   @override
   Future<Uint8List> exportSessionPdf(
     String sessionId, {
-    MeasureUnit unit = MeasureUnit.inch,
+    MeasureUnit? unit,
   }) async {
     maybeFailNext();
     final vault = await _ensureVault();

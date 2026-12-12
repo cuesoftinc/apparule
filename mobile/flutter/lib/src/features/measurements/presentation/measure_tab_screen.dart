@@ -144,6 +144,9 @@ class _MeasureBody extends ConsumerWidget {
     final wide = isYouWide(context);
 
     return MeasurementsView(
+      onUnitChanged: (unit) => unawaited(
+        saveMeasurementUnit(ref, unit),
+      ),
       title: l10n.measureTabTitle,
       eyebrow: days < 1 ? l10n.vaultEyebrowToday : l10n.vaultEyebrowDays(days),
       heading: l10n.vaultHeading,
