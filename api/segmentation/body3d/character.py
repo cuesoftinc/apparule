@@ -1,0 +1,275 @@
+"""The two baseline characters (R154, R155): a sculpted, photo-textured head fitted from reference photos, placed on any measurement-driven body.
+
+A character is a folder under `characters/` made by `tools/character_fit.py` and `tools/character_bake.py`:
+    fit.npz        the head's refined vertices as positions in the head frame (origin between the eyes, unit = eyes to crown) and the weight that blends
+    them over the body's own head
+    head_*.jpg/png the head's albedo (photo projected), occlusion-roughness-metal and normal maps over one square window of the body's UV chart
+    meta.json      the UV window, the skin gain that matches the body's skin to the photo's, eye and hair settings
+Only the head belongs to the character: the body's shape still comes from the measurements, and the head is scaled by the body's own head frame.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy.spatial import cKDTree
+
+from .body import EYE_RANGE, BodyGeometry
+from .refine import refine_head
+
+CHARACTERS_DIR = Path(__file__).parent / "characters"
+IDS = ("F1", "M1")
+LID_DROP_UP = 0.0007  # metres: the upper lids come down and the lower lids up, so the eyes are a little less wide open
+LID_RISE_LOW = 0.0004
+EYE_SETBACK = 0.0012  # metres: the eyeballs sit this much deeper than the eyelids' average, so the lids cover the top of the iris like a relaxed eye
+
+
+@dataclass
+class Character:
+    id: str
+    target_local: np.ndarray
+    blend: np.ndarray
+    skin_gain: np.ndarray
+    meta: dict
+    albedo: np.ndarray
+    orm: np.ndarray
+    normal: np.ndarray
+    hair: dict | None = None
+    chin_y_local: float = 0.0
+    neck: dict | None = None  # the photo's neck and ear placement in the head frame (see tools/character_neck.py)
+
+
+def load_neck(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    return {k: np.array(v) for k, v in np.load(path).items()}
+
+
+@lru_cache(maxsize=4)
+def load(character_id: str, directory: str | None = None) -> Character:
+    if character_id not in IDS:
+        raise ValueError(f"unknown character {character_id!r}; choose from {list(IDS)}")
+    root = Path(directory) if directory else CHARACTERS_DIR / character_id
+    meta = json.loads((root / "meta.json").read_text())
+    fit = np.load(root / "fit.npz")
+    hair = None
+    if (root / "hair_hull.npz").exists():
+        hull = np.load(root / "hair_hull.npz")
+        hair = {
+            **meta["hair"],
+            "centre_local": hull["centre_local"],
+            "hull": hull["hull"].astype(np.float64),
+            "skull": hull["skull"].astype(np.float64),
+            "coverage": np.asarray(Image.open(root / "hair_coverage.png").convert("L")),
+        }
+    return Character(
+        id=character_id,
+        target_local=fit["target_local"],
+        blend=fit["blend"],
+        skin_gain=np.array(meta["skin_gain"], dtype=np.float32),
+        meta=meta,
+        albedo=np.asarray(Image.open(root / "head_albedo.jpg").convert("RGB")),
+        orm=np.asarray(Image.open(root / "head_orm.jpg").convert("RGB")),
+        normal=np.asarray(Image.open(root / "head_normal.jpg").convert("RGB")),
+        hair=hair,
+        chin_y_local=float(fit["chin_y_local"]),
+        neck=load_neck(root / "neck.npz"),
+    )
+
+
+def head_frame(geom: BodyGeometry) -> tuple[np.ndarray, float]:
+    """Origin (between the eyes) and unit length (eyes to crown) of a body's head."""
+    origin = geom.vertices[np.unique(geom.faces[geom.part == 1])].mean(axis=0)
+    return origin, float(geom.vertices[:, 1].max() - origin[1])
+
+
+def sculpt(geom: BodyGeometry, ch: Character) -> BodyGeometry:
+    """Refine the body's head and move it onto the character's face. Eye, brow and lash proxies follow through `full_vertices_native`."""
+    refined = refine_head(geom)
+    if len(refined.vertices) != len(ch.target_local):
+        raise ValueError("the character was fitted to a different head topology")
+    origin, unit = head_frame(refined)
+    orig = refined.vertices.copy()
+    target = origin + unit * ch.target_local.astype(np.float64)
+    refined.vertices = refined.vertices + ch.blend[:, None].astype(np.float64) * (target - refined.vertices)
+    refine_features(refined)
+    if ch.neck is not None:
+        place_neck_and_ears(refined, ch, origin, unit)
+    smooth_neck_surface(refined, origin[1] + ch.chin_y_local * unit)
+    # the eye, brow and lash proxies follow the skin through everything above (fit, lids, pose, neck): nearest-vertex displacement
+    disp = refined.vertices - orig
+    moving = np.nonzero(np.linalg.norm(disp, axis=1) > 1e-7)[0]
+    tree = cKDTree(orig[moving])
+    full = refined.full_vertices_native / 10.0
+    dist, idx = tree.query(full, k=4)
+    w = 1.0 / np.maximum(dist, 1e-4) ** 2
+    w /= w.sum(axis=1, keepdims=True)
+    near = dist[:, 0] < 0.02
+    field = np.einsum("ij,ijk->ik", w, disp[moving][idx]) * near[:, None]
+    # each eyeball moves rigidly with the eyelids around it, so it keeps its seat in the socket
+    skin_ids = np.unique(refined.faces[refined.part == 0])
+    skin_pts = orig[skin_ids]
+    for side in (1.0, -1.0):
+        ids = np.arange(EYE_RANGE[0], EYE_RANGE[1] + 1)
+        eye = refined.full_vertices_native[ids] / 10.0
+        sel = ids[eye[:, 0] * side > 0]
+        centre = (refined.full_vertices_native[sel] / 10.0).mean(axis=0)
+        close = np.linalg.norm(skin_pts - centre, axis=1) < 0.022
+        shift = np.median(disp[skin_ids[close]], axis=0) if close.any() else np.zeros(3)
+        field[sel] = shift + np.array([0.0, 0.0, -EYE_SETBACK])
+    refined.full_vertices_native = refined.full_vertices_native + field * 10.0
+    refined.character = ch.id
+    return refined
+
+
+def refine_features(geom: BodyGeometry) -> None:
+    """Settle the lids a little (the fit leaves the eyes a touch wide) and relax the ears' coarse triangles."""
+    v = geom.vertices
+    skin = np.zeros(len(v), dtype=bool)
+    skin[np.unique(geom.faces[geom.part == 0])] = True
+    eye_ids = np.unique(geom.faces[geom.part == 1])
+    for side in (1.0, -1.0):
+        pts = v[eye_ids]
+        pts = pts[pts[:, 0] * side > 0]
+        c = pts.mean(axis=0)
+        near = skin & (np.linalg.norm((v - c) * np.array([1.0, 1.0, 0.5]), axis=1) < 0.017)
+        up = near & (v[:, 1] > c[1] + 0.0015)
+        low = near & (v[:, 1] < c[1] - 0.0015)
+        v[up, 1] -= LID_DROP_UP
+        v[low, 1] += LID_RISE_LOW
+    origin, _ = head_frame(geom)
+    ear = skin & (np.abs(v[:, 0]) > 0.066) & (np.abs(v[:, 1] - (origin[1] - 0.02)) < 0.045) & (v[:, 2] < origin[2] + 0.02)
+    avg = _mesh_average(geom)
+    w = ear.astype(float)
+    for _ in range(8):
+        v += (0.5 * w)[:, None] * (avg @ v - v)
+        v += (-0.53 * w)[:, None] * (avg @ v - v)
+
+
+def _mesh_average(geom: BodyGeometry):
+    import scipy.sparse as sp
+
+    f = geom.faces[geom.part != 1]
+    n = len(geom.vertices)
+    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0)
+    adj = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n))
+    adj = (adj + adj.T).tocsr()
+    return sp.diags(1.0 / np.maximum(np.asarray(adj.sum(axis=1)).ravel(), 1)) @ adj
+
+
+def smooth_neck_surface(geom: BodyGeometry, chin: float, rounds: int = 14) -> None:
+    """Relax the neck surface (Taubin: shrink then inflate) so the refined mesh leaves no ribs or strings down the neck where the new triangles meet the old."""
+    y = geom.vertices[:, 1]
+    w = _smooth((y - (chin - 0.2)) / 0.04) * (1.0 - _smooth((y - (chin - 0.012)) / 0.02))
+    if not w.any():
+        return
+    avg = _mesh_average(geom)
+    v = geom.vertices
+    for _ in range(rounds):
+        v += (0.5 * w)[:, None] * (avg @ v - v)
+        v += (-0.53 * w)[:, None] * (avg @ v - v)
+
+
+def _smooth(a: np.ndarray) -> np.ndarray:
+    t = np.clip(a, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def place_neck_and_ears(geom: BodyGeometry, ch: Character, origin: np.ndarray, unit: float) -> None:
+    """Move the ears and the neck to where the side photo has them (edges and half width of the neck at each height, rear edge of the ears; head frame)."""
+    nk = ch.neck
+    v = geom.vertices
+    chin = origin[1] + ch.chin_y_local * unit
+    pitch = float(nk.get("pose_pitch_deg", 0.0))
+    if abs(pitch) > 1e-3:
+        pivot = origin + np.array([0.0, -1.5, -0.75]) * unit
+        phi = np.radians(pitch) * _smooth((v[:, 1] - (chin - 0.16)) / 0.14)
+        dy, dz0 = v[:, 1] - pivot[1], v[:, 2] - pivot[2]
+        v[:, 1] = pivot[1] + dy * np.cos(phi) - dz0 * np.sin(phi)
+        v[:, 2] = pivot[2] + dy * np.sin(phi) + dz0 * np.cos(phi)
+    ear = nk["ear_dz_local"] * unit
+    if abs(ear) > 1e-5:
+        centre = origin + nk["ear_centre_local"] * unit
+        for side in (1.0, -1.0):
+            c = centre * np.array([side, 1.0, 1.0])
+            d = np.linalg.norm(v - c, axis=1)
+            v[:, 2] += ear * np.exp(-((d / 0.055) ** 2))
+    if "jaw_ys_local" in nk and len(nk["jaw_ys_local"]) > 2:
+        jy = origin[1] + nk["jaw_ys_local"] * unit
+        skin_pre = np.zeros(len(v), dtype=bool)
+        skin_pre[np.unique(geom.faces[geom.part == 0])] = True
+        face = skin_pre & (v[:, 2] > origin[2] - 0.03)
+        cur_j = np.array([np.abs(v[face & (np.abs(v[:, 1] - y) < 0.004), 0]).max() if (face & (np.abs(v[:, 1] - y) < 0.004)).any() else np.nan for y in jy])
+        okj = ~np.isnan(cur_j)
+        if okj.sum() >= 3:
+            order_j = np.argsort(jy[okj])
+            y = v[:, 1]
+            cur = np.interp(y, jy[okj][order_j], cur_j[okj][order_j])
+            tgt = np.interp(y, jy[okj][order_j], (nk["jaw_hw_local"] * unit)[okj][order_j])
+            win = _smooth((y - (chin - 0.004)) / 0.012) * (1.0 - _smooth((y - (chin + 0.03)) / 0.015))
+            lat = np.exp(-((np.abs(v[:, 0]) / (1.4 * cur + 1e-6)) ** 4))
+            ratio = np.clip(tgt / np.maximum(cur, 1e-4), 0.88, 1.12)
+            v[:, 0] += win * lat * (v[:, 0] * ratio - v[:, 0])
+    ys = origin[1] + nk["ys_local"] * unit
+    skin_v = np.zeros(len(v), dtype=bool)
+    skin_v[np.unique(geom.faces[geom.part == 0])] = True
+    cur = np.full((len(ys), 3), np.nan)
+    for i, y in enumerate(ys):
+        sel = (np.abs(v[:, 1] - y) < 0.005) & (np.abs(v[:, 0]) < 0.1) & skin_v
+        if sel.sum() > 6:
+            cur[i] = (v[sel, 2].max(), v[sel, 2].min(), np.abs(v[sel, 0]).max())
+    ok = ~np.isnan(cur[:, 0])
+    if ok.sum() < 3:
+        return
+    tgt = np.stack([origin[2] + nk["zf_local"] * unit, origin[2] + nk["zb_local"] * unit, nk["hw_local"] * unit], axis=1)
+    y = v[:, 1]
+    yk = ys[ok][np.argsort(ys[ok])]
+    zf, zb, hw = (np.interp(y, yk, cur[ok][np.argsort(ys[ok]), c]) for c in range(3))
+    zf_t, zb_t, hw_t = (np.interp(y, yk, tgt[ok][np.argsort(ys[ok]), c]) for c in range(3))
+    band = _smooth((y - (chin - 0.15)) / 0.05) * (1.0 - _smooth((y - (chin - 0.02)) / 0.04))
+    lateral = np.exp(-((np.abs(v[:, 0]) / (1.5 * hw + 1e-6)) ** 4))
+    b = band * lateral
+    scale_z = np.clip((zf_t - zb_t) / np.maximum(zf - zb, 1e-4), 0.7, 1.3)
+    new_z = zb_t + (v[:, 2] - zb) * scale_z
+    new_x = v[:, 0] * np.clip(hw_t / np.maximum(hw, 1e-4), 0.85, 1.15)
+    disp = np.stack([b * (new_x - v[:, 0]), np.zeros(len(v)), b * (new_z - v[:, 2])], axis=1)
+    # smooth the displacement over the mesh so the neck bends as one surface: no crease, ridge or ring
+    import scipy.sparse as sp
+
+    f = geom.faces[geom.part != 1]
+    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0)
+    adj = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v), len(v)))
+    adj = (adj + adj.T).tocsr()
+    inv = sp.diags(1.0 / np.maximum(np.asarray(adj.sum(axis=1)).ravel(), 1))
+    for _ in range(30):
+        disp = 0.5 * disp + 0.5 * (inv @ (adj @ disp))
+    v += disp
+
+
+def match_skin(albedo: np.ndarray, ch: Character) -> np.ndarray:
+    """The body's procedural albedo (uint8 sRGB) scaled in linear light by the gain that makes it the photo's skin tone, so head and body meet without a step."""
+    from scipy import ndimage
+
+    from .textures import _load_segmentation, linear_to_srgb, srgb_to_linear
+
+    size = albedo.shape[0]
+    seg = _load_segmentation(size)
+    inside = np.zeros((size, size), dtype=bool)
+    for label in ("mouth_cavity", "eye_cavity.L", "eye_cavity.R", "tongue", "eye_back.L", "eye_back.R", "eye_front.L", "eye_front.R"):
+        inside |= seg[label]
+    keep = ndimage.gaussian_filter(inside.astype(np.float32), 1.5)[..., None]
+    lin = srgb_to_linear(albedo.astype(np.float32) / 255.0)
+    out = lin * (1.0 - keep) * ch.skin_gain + lin * keep * ch.skin_gain**0.6  # mouth cavities follow the skin's tone, more gently
+    # the sockets round the eyes take the surrounding skin's own tone, darker, so no pink rim shows at the lids
+    eyes = np.zeros((size, size), dtype=bool)
+    for label in ("eye_cavity.L", "eye_cavity.R", "eye_back.L", "eye_back.R", "eye_front.L", "eye_front.R"):
+        eyes |= seg[label]
+    skin_mean = out[~inside & (lin.sum(axis=2) > 0.02)].mean(axis=0)
+    soft = ndimage.gaussian_filter(eyes.astype(np.float32), 1.5)[..., None]
+    out = out * (1.0 - soft) + skin_mean * 0.55 * soft
+    return (linear_to_srgb(out) * 255.0 + 0.5).astype(np.uint8)

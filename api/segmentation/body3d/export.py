@@ -12,9 +12,13 @@ from PIL import Image
 from . import __version__
 from .assets import makehuman_dir
 from .body import BodyGeometry, build_geometry, compute_tangents, split_uv_vertices, vertex_normals
+from .character import head_frame, match_skin, sculpt
+from .character import load as load_character
 from .garments import build_garments, knit_tile
 from .gltf import GltfBuilder
+from .haircards import build_cards
 from .headcover import HAIR_MATERIAL, LINING_EXTENSIONS, WRAP_EXTENSIONS, build_hair, build_wrap, hijab_under_cloth
+from .headuv import corner_uv, split_corners
 from .params import CLOTHING_COLOURS, HAIR_COLOURS, SKIN_TONES, WRAPS, BodyParams, hair_rgb
 from .proxies import Proxy, fit_proxy, load_proxy
 from .rings import RING_LABELS, measure_rings, ribbon_mesh, worn_ring
@@ -71,6 +75,50 @@ def _proxy_primitive(proxy: Proxy, positions_native: np.ndarray, material: int, 
     }
 
 
+def _head_primitive(gltf, geom, faces, normals, character, texture_size, jpeg_quality, extensions) -> dict[str, Any]:
+    """The character's head as its own primitive: cylinder UV, its photo albedo and its own occlusion-roughness and normal maps."""
+    origin, unit = head_frame(geom)
+    uv = corner_uv(geom.vertices, faces, origin, unit)
+    source, corner, tris = split_corners(faces, uv)
+    positions = geom.vertices[source]
+    nrm = normals[source]
+    uv_obj = corner.copy()
+    tangents = compute_tangents(positions, nrm, uv_obj, tris)
+    uv_gltf = uv_obj.copy()
+    uv_gltf[:, 1] = 1.0 - uv_gltf[:, 1]
+    width = min(character.albedo.shape[1], texture_size * 2)
+
+    def tex(array: np.ndarray, name: str, quality: int) -> int:
+        h = width // 2
+        img = array if array.shape[1] == width else np.asarray(Image.fromarray(array).resize((width, h), Image.LANCZOS))
+        return gltf.add_texture(gltf.add_image(_jpeg(img, quality), "image/jpeg", name))
+
+    material = gltf.add_material(
+        {
+            "name": "skin_head",
+            "pbrMetallicRoughness": {
+                "baseColorTexture": {"index": tex(character.albedo, "skin_head_albedo", jpeg_quality)},
+                "metallicFactor": 0.0,
+                "roughnessFactor": 1.0,
+                "metallicRoughnessTexture": {"index": (orm := tex(character.orm, "skin_head_occlusion_roughness", jpeg_quality))},
+            },
+            "normalTexture": {"index": tex(character.normal, "skin_head_normal", min(98, jpeg_quality + 4)), "scale": 1.0},
+            "occlusionTexture": {"index": orm, "strength": 0.9},
+            "extensions": extensions,
+        }
+    )
+    return {
+        "attributes": {
+            "POSITION": positions.astype(np.float32),
+            "NORMAL": nrm.astype(np.float32),
+            "TANGENT": tangents.astype(np.float32),
+            "TEXCOORD_0": uv_gltf.astype(np.float32),
+        },
+        "indices": tris.astype(np.uint32),
+        "material": material,
+    }
+
+
 def build_glb(
     params: BodyParams,
     path: str | Path,
@@ -89,12 +137,17 @@ def build_glb(
     """Write the body to `path` and return its metadata (measurements, sizes, params)."""
     geom = geometry or build_geometry(params, height_cm)
     params = geom.params
+    character = load_character(params.character) if params.character else None
+    if character is not None and geom.character is None:
+        geom = sculpt(geom, character)
     body_faces = geom.faces[geom.part != 1]
     ring_map = measure_rings(geom.vertices, body_faces, geom.bone_heads)
     ao = None
     if ao_image:
         ao = np.asarray(Image.open(ao_image).convert("L").resize((texture_size, texture_size), Image.LANCZOS), dtype=np.float32) / 255.0
     skin = skin or make_skin_maps(geom, texture_size, ao=ao)
+    if character is not None:
+        skin.albedo = match_skin(skin.albedo, character)
     gltf = GltfBuilder(f"apparule body3d {__version__}")
 
     # --- skin ---
@@ -103,17 +156,18 @@ def build_glb(
     orm_tex = gltf.add_texture(gltf.add_image(_jpeg(_resize(skin.orm, texture_size), jpeg_quality), "image/jpeg", "skin_occlusion_roughness"))
     normal_tex = gltf.add_texture(gltf.add_image(_jpeg(_resize(skin.normal, texture_size), min(98, jpeg_quality + 4)), "image/jpeg", "skin_normal"))
     sheen = (0.55 * base_lin + 0.25).clip(0, 1)
+    skin_material_extensions = {
+        "KHR_materials_ior": {"ior": 1.4},
+        "KHR_materials_clearcoat": {"clearcoatFactor": 0.04, "clearcoatRoughnessFactor": 0.35},
+        "KHR_materials_sheen": {"sheenColorFactor": [float(x) for x in sheen], "sheenRoughnessFactor": 0.55},
+    }
     skin_material = gltf.add_material(
         {
             "name": "skin",
             "pbrMetallicRoughness": {"baseColorTexture": {"index": albedo_tex}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": orm_tex}},
             "normalTexture": {"index": normal_tex, "scale": 1.0},
             "occlusionTexture": {"index": orm_tex, "strength": 0.9},
-            "extensions": {
-                "KHR_materials_ior": {"ior": 1.4},
-                "KHR_materials_clearcoat": {"clearcoatFactor": 0.04, "clearcoatRoughnessFactor": 0.35},
-                "KHR_materials_sheen": {"sheenColorFactor": [float(x) for x in sheen], "sheenRoughnessFactor": 0.55},
-            },
+            "extensions": skin_material_extensions,
         }
     )
 
@@ -129,25 +183,26 @@ def build_glb(
         face_uv = face_uv[:, ::-1]
         faces = faces_oriented
     normals = vertex_normals(geom.vertices, faces)
-    sp = split_uv_vertices(geom.vertices, faces, face_uv, geom.uv, {"normal": normals})
+    head_sel = geom.head_face[keep] if character is not None else np.zeros(len(faces), dtype=bool)
+    sp = split_uv_vertices(geom.vertices, faces[~head_sel], face_uv[~head_sel], geom.uv, {"normal": normals})
     tangents = compute_tangents(sp["positions"], sp["normal"], sp["uv"], sp["faces"])
     uv_gltf = sp["uv"].copy()
     uv_gltf[:, 1] = 1.0 - uv_gltf[:, 1]
-    body_mesh = gltf.add_mesh(
-        "body",
-        [
-            {
-                "attributes": {
-                    "POSITION": sp["positions"].astype(np.float32),
-                    "NORMAL": sp["normal"].astype(np.float32),
-                    "TANGENT": tangents.astype(np.float32),
-                    "TEXCOORD_0": uv_gltf.astype(np.float32),
-                },
-                "indices": sp["faces"].astype(np.uint32),
-                "material": skin_material,
-            }
-        ],
-    )
+    primitives = [
+        {
+            "attributes": {
+                "POSITION": sp["positions"].astype(np.float32),
+                "NORMAL": sp["normal"].astype(np.float32),
+                "TANGENT": tangents.astype(np.float32),
+                "TEXCOORD_0": uv_gltf.astype(np.float32),
+            },
+            "indices": sp["faces"].astype(np.uint32),
+            "material": skin_material,
+        }
+    ]
+    if character is not None:
+        primitives.append(_head_primitive(gltf, geom, faces[head_sel], normals, character, texture_size, jpeg_quality, skin_material_extensions))
+    body_mesh = gltf.add_mesh("body", primitives)
     children = [gltf.add_node("body", mesh=body_mesh)]
 
     # --- clothes: real garment meshes with a jersey fabric ---
@@ -213,8 +268,10 @@ def build_glb(
 
     # --- eyes ---
     eye_proxy = load_proxy(makehuman_dir("eyes", "high-poly"), "high-poly")
-    eye_rgba = Image.open(makehuman_dir("eyes", "materials") / f"{params.eye_colour}_eye.png").convert("RGBA")
+    eye_rgba = Image.open(makehuman_dir("eyes", "materials") / f"{params.eye_colour.removeprefix('dark')}_eye.png").convert("RGBA")
     eye_img = eye_rgba.convert("RGB")
+    if params.eye_colour.startswith("dark"):
+        eye_img = Image.fromarray((np.asarray(eye_img).astype(np.float32) * 0.5).astype(np.uint8))
     if params.eye_colour.startswith("brown"):
         hsv = np.asarray(eye_img.convert("HSV")).astype(np.float32)
         hsv[..., 1] *= 0.62
@@ -274,7 +331,22 @@ def build_glb(
         )
         pos = fit_proxy(lash, geom.full_vertices_native)
         children.append(gltf.add_node("eyelashes", mesh=gltf.add_mesh("eyelashes", [_proxy_primitive(lash, pos, mat)])))
-    if hair and params.hair and params.hair not in WRAPS and params.hair != "bald":
+    cards = build_cards(geom, character) if (character is not None and hair) else None
+    if cards is not None:
+        tex = gltf.add_texture(gltf.add_image(_png(Image.fromarray(cards.atlas, "RGBA")), "image/png", "hair_cards"))
+        mat = gltf.add_material(
+            {
+                "name": "hair",
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 1.0},
+                "extensions": {"KHR_materials_specular": {"specularFactor": 0.0}},
+                "alphaMode": "MASK",
+                "alphaCutoff": 0.45,
+                "doubleSided": True,
+            }
+        )
+        prim = {"attributes": {"POSITION": cards.positions, "NORMAL": cards.normals, "TEXCOORD_0": cards.uv}, "indices": cards.indices, "material": mat}
+        children.append(gltf.add_node("hair", mesh=gltf.add_mesh("hair", [prim])))
+    elif hair and params.hair and params.hair not in WRAPS and params.hair != "bald":
         grown = build_hair(geom, params.hair, params.hair_colour)
         strands, shells, lining = grown.strands, grown.shells, grown.lining
         if hair_npz:

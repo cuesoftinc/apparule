@@ -56,9 +56,11 @@ def find_image(name_part: str) -> bpy.types.Image | None:
     return None
 
 
-def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1.0) -> None:
+def build_skin(
+    mat: bpy.types.Material, tone: str, deep: float, pores: float = 1.0, prefix: str = "skin_", gloss: float = 1.0, ior: float = 1.4, sheen: float = 1.0, soft_sss: bool = False
+) -> None:
     """Skin: baked albedo, roughness and normal from the exporter, random-walk subsurface at skin depths, micro pores and fine lines."""
-    albedo, orm, normal = find_image("skin_albedo"), find_image("skin_occlusion_roughness"), find_image("skin_normal")
+    albedo, orm, normal = find_image(f"{prefix}albedo"), find_image(f"{prefix}occlusion_roughness"), find_image(f"{prefix}normal")
     nt, nodes, links = _nodes(mat)
     out = nodes.new("ShaderNodeOutputMaterial")
     out.location = (1200, 0)
@@ -215,13 +217,13 @@ def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
     bsdf.subsurface_method = "RANDOM_WALK_SKIN"
-    bsdf.inputs["Subsurface Weight"].default_value = 0.6
+    bsdf.inputs["Subsurface Weight"].default_value = 0.35 if soft_sss else 0.6
     scale = SSS_SCALE.get(tone, 0.003)
     bsdf.inputs["Subsurface Scale"].default_value = scale
-    bsdf.inputs["Subsurface Radius"].default_value = (1.0, 0.36, 0.22)
-    bsdf.inputs["IOR"].default_value = 1.4
-    bsdf.inputs["Specular IOR Level"].default_value = 0.42
-    bsdf.inputs["Sheen Weight"].default_value = 0.05 + 0.05 * deep
+    bsdf.inputs["Subsurface Radius"].default_value = (1.0, 0.55, 0.4) if soft_sss else (1.0, 0.36, 0.22)  # a milder, less red scatter keeps deep skin from reading orange
+    bsdf.inputs["IOR"].default_value = ior  # a lower value keeps the grazing reflection of the studio backdrop from veiling the head
+    bsdf.inputs["Specular IOR Level"].default_value = 0.42 * gloss
+    bsdf.inputs["Sheen Weight"].default_value = (0.05 + 0.05 * deep) * sheen
     bsdf.inputs["Sheen Roughness"].default_value = 0.45
     bsdf.inputs["Sheen Tint"].default_value = (1.0, 0.92, 0.88, 1.0)
     # Sebum: a thin glossy film where the baked roughness is low (nose, forehead, chin, lips), mottled so it never reads as plastic.
@@ -230,7 +232,7 @@ def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1
     coat.inputs["From Min"].default_value = 0.56
     coat.inputs["From Max"].default_value = 0.40
     coat.inputs["To Min"].default_value = 0.0
-    coat.inputs["To Max"].default_value = 0.22 + 0.06 * deep
+    coat.inputs["To Max"].default_value = (0.22 + 0.06 * deep) * gloss
     links.new(rough.outputs["Result"], coat.inputs["Value"])
     links.new(coat.outputs["Result"], bsdf.inputs["Coat Weight"])
     bsdf.inputs["Coat Roughness"].default_value = 0.30
@@ -300,6 +302,7 @@ def gltf_to_blender(points: np.ndarray) -> np.ndarray:
 
 EYE_COLOURS = {
     "brown": ((0.010, 0.004, 0.002), (0.062, 0.026, 0.008)),
+    "darkbrown": ((0.005, 0.002, 0.001), (0.028, 0.011, 0.004)),
     "brownlight": ((0.04, 0.018, 0.006), (0.16, 0.08, 0.026)),
     "green": ((0.03, 0.05, 0.02), (0.14, 0.17, 0.05)),
     "bluegreen": ((0.02, 0.06, 0.06), (0.10, 0.20, 0.17)),
@@ -469,9 +472,9 @@ def build_eye_materials(colour: str, deep: float, radius: float = 0.012) -> tupl
     links.new(sclera.outputs[2], side_mix.inputs[7])
     links.new(side_mix.outputs[2], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.12
-    bsdf.inputs["Specular IOR Level"].default_value = 0.6
+    bsdf.inputs["Specular IOR Level"].default_value = 0.12  # a dark iris with one small catchlight: a strong reflection would grey the pupil
     bsdf.inputs["Subsurface Weight"].default_value = 0.0
-    bsdf.inputs["Coat Weight"].default_value = 0.2
+    bsdf.inputs["Coat Weight"].default_value = 0.0
     bsdf.inputs["Coat Roughness"].default_value = 0.0
     bsdf.inputs["Coat IOR"].default_value = 1.33
 
@@ -484,7 +487,7 @@ def build_eye_materials(colour: str, deep: float, radius: float = 0.012) -> tupl
     o2.location = (900, 0)
     glossy = n2.new("ShaderNodeBsdfGlossy")
     glossy.inputs["Roughness"].default_value = 0.02
-    glossy.inputs["Color"].default_value = (0.42, 0.42, 0.42, 1.0)
+    glossy.inputs["Color"].default_value = (0.05, 0.05, 0.05, 1.0)  # a small catchlight, not a grey veil over the iris
     glossy.location = (100, 100)
     transp = n2.new("ShaderNodeBsdfTransparent")
     transp.location = (100, -80)

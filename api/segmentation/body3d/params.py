@@ -41,7 +41,7 @@ WRAP_COLOURS: tuple[str, ...] = ("ivory", "black", "navy", "sage", "terracotta",
 # Headwear is cloth, not hair: BodyParams.hair names one of these and hair_colour then names a fabric from WRAP_COLOURS.
 WRAPS: tuple[str, ...] = ("hijab", "head_wrap")
 
-EYE_COLOURS = ("brown", "brownlight", "green", "bluegreen", "blue", "grey")
+EYE_COLOURS = ("brown", "darkbrown", "brownlight", "green", "bluegreen", "blue", "grey")
 
 
 def hair_styles() -> tuple[str, ...]:
@@ -85,6 +85,7 @@ class BodyParams:
     eyelashes: str | None = "eyelashes01"
     eye_colour: str = "brown"
     freckles: float = 0.0
+    character: str | None = None  # "F1" or "M1": the head is the character's sculpted, photo-textured head (R154, R155); the body still follows the measurements
     clothing: str = "grey"
     face: dict[str, float] = field(default_factory=dict)
     expression: dict[str, float] = field(default_factory=dict)
@@ -122,6 +123,8 @@ class BodyParams:
                     raise ValueError(f"{label} value {key} must be within [{low}, 1], got {value}")
         if self.clothing not in CLOTHING_COLOURS:
             raise ValueError(f"unknown clothing colour {self.clothing!r}; choose from {sorted(CLOTHING_COLOURS)}")
+        if self.character is not None and self.character not in ("F1", "M1"):
+            raise ValueError(f"unknown character {self.character!r}; choose from ['F1', 'M1']")
         if self.eye_colour not in EYE_COLOURS:
             raise ValueError(f"unknown eye colour {self.eye_colour!r}; choose from {sorted(EYE_COLOURS)}")
         if self.hair is not None and self.hair not in hair_styles():
@@ -315,3 +318,9 @@ PRESETS["chosen"] = replace(PRESETS["amara"], name="chosen", hair="low_cut", hai
 
 # The male model shown beside the chosen woman on the landing (R118): chidi's build and face with the chosen woman's short cropped black hair, deep brown skin.
 PRESETS["chosen_man"] = replace(PRESETS["chidi"], name="chosen_man", hair="low_cut", hair_colour="black", skin_tone="deep")
+
+# The baseline characters (R154, R155): F1 (oval face, soft jaw, cropped natural hair) and M1 (square jaw, short fade, light stubble). The head is the
+# character's; everything else follows the measurements.
+_CHARACTER = {"face": {}, "expression": {}, "hair": None, "eyebrows": None, "eye_colour": "darkbrown"}
+PRESETS["f1"] = replace(PRESETS["chosen"], name="f1", character="F1", **_CHARACTER)
+PRESETS["m1"] = replace(PRESETS["chosen_man"], name="m1", character="M1", **_CHARACTER)

@@ -17,7 +17,7 @@ def configure_render(samples: int, width: int, height: int, exposure: float) -> 
     cycles = scene.cycles
     cycles.samples = samples
     cycles.use_adaptive_sampling = True
-    cycles.adaptive_threshold = 0.01
+    cycles.adaptive_threshold = 0.005
     cycles.use_denoising = True
     cycles.denoiser = "OPENIMAGEDENOISE"
     cycles.max_bounces = 12
@@ -46,9 +46,11 @@ def configure_render(samples: int, width: int, height: int, exposure: float) -> 
             raise RuntimeError("no gpu")
         for device in prefs.devices:
             device.use = device.type == kind
-        print("BODY3D_DEVICE", kind, flush=True)
+        print("BODY3D_DEVICE", kind, [d.name for d in prefs.devices if d.use], flush=True)
         cycles.device = "GPU"
-    except Exception:  # noqa: BLE001 - CPU fallback
+    except Exception:  # noqa: BLE001 - CPU only when asked for with BODY3D_DEVICE=cpu
+        if os.environ.get("BODY3D_DEVICE", "").lower() != "cpu":
+            raise
         cycles.device = "CPU"
     scene.render.resolution_x, scene.render.resolution_y = width, height
     scene.render.resolution_percentage = 100
@@ -203,3 +205,16 @@ def finish_image(path: str, vignette: float = 0.18, grain: float = 0.012, seed: 
     image.filepath_raw = path
     image.save()
     bpy.data.images.remove(image)
+
+
+def make_world_neutral() -> None:
+    """A uniform white world and the plain sRGB transform: the render then shows albedo times one even light, which is what a photo's skin colour is compared with."""
+    world = bpy.context.scene.world
+    nodes, links = world.node_tree.nodes, world.node_tree.links
+    background = next(n for n in nodes if n.type == "BACKGROUND")
+    for link in list(background.inputs["Color"].links):
+        links.remove(link)
+    background.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    background.inputs["Strength"].default_value = 1.0
+    bpy.context.scene.view_settings.view_transform = "Standard"
+    bpy.context.scene.view_settings.look = "None"
