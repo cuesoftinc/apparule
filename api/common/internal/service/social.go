@@ -788,7 +788,7 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 
 // blockSignalsPerHour bounds the staff rows one account's blocks file, as
 // reportsPerHour bounds its reports (a dated default, 8 Dec 2026).
-const blockSignalsPerHour = reportsPerHour
+const blockSignalsPerHour = 20
 
 // blockTogglesPerMinute bounds how often one person can flip a block on one
 // account, and blockRecheckGap how often a block signals api/realtime for it.

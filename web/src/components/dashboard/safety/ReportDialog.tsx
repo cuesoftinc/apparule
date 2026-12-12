@@ -15,6 +15,7 @@ import { BannerRow } from "./BannerRow";
 import { BlockDialog, type BlockTarget } from "./BlockDialog";
 import { ChoiceList, ChoiceListSkeleton } from "./ChoiceList";
 import { choicesFor, subjectCopy } from "./report-reasons";
+import { slowDownMessage } from "@/lib/slow-down";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface ReportDialogProps {
@@ -44,6 +45,7 @@ export function ReportDialog({
   const [choiceKey, setChoiceKey] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("choosing");
   const [blocking, setBlocking] = useState(false);
+  const [slowDown, setSlowDown] = useState<string | null>(null);
   const choices = choicesFor(subject.kind);
   // A live chat line goes out as subject live with a live_comment: id.
   const { title, noun } = subjectCopy(
@@ -56,6 +58,7 @@ export function ReportDialog({
     setChoiceKey(null);
     setPhase("choosing");
     setBlocking(false);
+    setSlowDown(null);
   };
 
   const change = (next: boolean) => {
@@ -67,10 +70,12 @@ export function ReportDialog({
     const choice = choices.find((c) => c.key === choiceKey);
     if (!choice || phase === "sending") return;
     setPhase("sending");
+    setSlowDown(null);
     try {
       await fileReport(subject.kind, subject.id, choice.reason, choice.detail);
       setPhase("sent");
-    } catch {
+    } catch (e) {
+      setSlowDown(slowDownMessage(e, "reports"));
       setPhase("failed");
     }
   };
@@ -131,7 +136,7 @@ export function ReportDialog({
                 title={t("Couldn’t send your report")}
                 className="mb-3.5"
               >
-                {t("Check your connection and try again.")}
+                {slowDown ?? t("Check your connection and try again.")}
               </BannerRow>
             ) : null}
             {sending ? (

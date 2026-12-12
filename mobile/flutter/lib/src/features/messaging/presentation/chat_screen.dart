@@ -291,8 +291,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       await _repo.send(widget.id, trimmed, replyToId: replyId);
       _pending.removeWhere((m) => m.id == pending.id);
       await _load();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
+      if (isRateLimited(error)) {
+        showAppToast(
+          context,
+          context.l10n.slowDownMessages,
+          kind: ToastKind.error,
+        );
+      }
       setState(() {
         final i = _pending.indexWhere((m) => m.id == pending.id);
         if (i >= 0) _pending[i] = pending.copyWith(state: MessageState.failed);

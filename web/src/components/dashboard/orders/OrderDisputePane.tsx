@@ -19,6 +19,7 @@ import {
   OrderPaneError,
   OrderPaneLoading,
   OrderPaneNoAccess,
+  OrderPaneNotFound,
 } from "./OrderPane";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -39,6 +40,14 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
         onBack={toOrder}
         drillIn
         backLabel={t("Back to order")}
+      />
+    );
+  }
+  if (detail.notFound) {
+    return (
+      <OrderPaneNotFound
+        title={t("Order")}
+        onBack={() => router.push("/dashboard/orders")}
       />
     );
   }
