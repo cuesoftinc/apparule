@@ -179,6 +179,15 @@ void main() {
     expect(repo.rendered.length, 1);
   });
 
+  testWidgets("the frame is the render's 2:3, at most 360 wide", (
+    tester,
+  ) async {
+    await _pump(tester, TryOnRepositoryFake());
+    final frame = tester.getRect(find.byType(TryOnPhotoFrame));
+    expect(frame.width / frame.height, closeTo(2 / 3, 0.001));
+    expect(frame.width, lessThanOrEqualTo(360));
+  });
+
   group("the Rendering… skeleton is the picture's rectangle", () {
     testWidgets('a new fabric dims the old picture under the skeleton', (
       tester,

@@ -2,7 +2,6 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/reel_grid_tile.dart' show feedPhotoAspect;
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
@@ -12,10 +11,16 @@ import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart'
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The rectangle of the photo-realistic picture: the portrait ratio of a
-/// feed photo, as wide as the room allows. The picture, its "Rendering…"
-/// skeleton and the loading skeleton are all drawn in this one frame, so the
-/// page does not move when the picture lands.
+/// The render's own portrait ratio (768 x 1152), so the whole person shows.
+const double tryOnPhotoAspect = 2 / 3;
+
+/// The widest the picture's frame draws: 360 x 540.
+const double kTryOnPhotoMaxWidth = 360;
+
+/// The rectangle of the photo-realistic picture: the render's 2:3 portrait,
+/// centred, as wide as the room allows up to [kTryOnPhotoMaxWidth]. The
+/// picture, its "Rendering…" skeleton and the loading skeleton are all drawn
+/// in this one frame, so the page does not move when the picture lands.
 ///
 /// With a [height] the frame is that high and as wide as the room (the
 /// Measure tab's portrait, in the rectangle of its 3D stage).
@@ -30,7 +35,13 @@ class TryOnPhotoFrame extends StatelessWidget {
     final card = TryOnStageCard(child: child);
     final fixed = height;
     return fixed == null
-        ? AspectRatio(aspectRatio: feedPhotoAspect, child: card)
+        ? Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kTryOnPhotoMaxWidth),
+              child: AspectRatio(aspectRatio: tryOnPhotoAspect, child: card),
+            ),
+          )
         : SizedBox(height: fixed, child: card);
   }
 }
