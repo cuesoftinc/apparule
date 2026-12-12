@@ -1,9 +1,11 @@
+import 'package:apparule/src/core/async/intent_queue.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/post_engagement_overlay.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -14,7 +16,8 @@ part 'engagement_actions.g.dart';
 /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
 /// outside this façade is banned.
 ///
-/// DECLARED invalidation fan-out — like/save/comment ⇒
+/// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+/// like/save/repost/comment ⇒
 ///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
@@ -39,27 +42,65 @@ class EngagementActions extends _$EngagementActions {
   @override
   void build() {}
 
-  /// MI-1/MI-2 like toggle — returns the updated post for the caller's
-  /// local echo; every declared surface re-derives.
-  Future<Post> toggleLike(String postId) async {
-    final updated = await ref.read(postRepositoryProvider).toggleLike(postId);
-    _fanOut(postId);
-    return updated;
+  late final IntentQueue<bool, Post> _queue = IntentQueue<bool, Post>(
+    send: (key, on) {
+      final (kind, postId) = _split(key);
+      final repository = ref.read(postRepositoryProvider);
+      return switch (kind) {
+        EngagementKind.like => repository.setLiked(postId, on: on),
+        EngagementKind.save => repository.setSaved(postId, on: on),
+        EngagementKind.repost => repository.setReposted(postId, on: on),
+      };
+    },
+    onConfirmed: (key, on, post, {required stale}) {
+      final (kind, postId) = _split(key);
+      ref
+          .read(postEngagementOverlayProvider.notifier)
+          .confirm(postId, kind, value: on);
+    },
+    onRolledBack: (key, confirmed, error) {
+      final (kind, postId) = _split(key);
+      ref
+          .read(postEngagementOverlayProvider.notifier)
+          .rollBack(postId, kind, to: confirmed);
+    },
+    onIdle: (key) => _fanOut(_split(key).$2),
+  );
+
+  static String _key(EngagementKind kind, String postId) =>
+      '${kind.name}:$postId';
+
+  static (EngagementKind, String) _split(String key) {
+    final cut = key.indexOf(':');
+    return (
+      EngagementKind.values.byName(key.substring(0, cut)),
+      key.substring(cut + 1),
+    );
   }
 
-  /// MI-3 save toggle.
-  Future<Post> toggleSave(String postId) async {
-    final updated = await ref.read(postRepositoryProvider).toggleSave(postId);
-    _fanOut(postId);
-    return updated;
+  /// Flips [kind] on [raw] to [on] THIS frame on every surface that draws
+  /// the post, then sends the wanted value in the background. Rapid taps
+  /// coalesce to the last value; the future completes when the server has
+  /// settled and throws only when the newest tap failed (the surface has
+  /// already rolled back by then).
+  Future<void> _set(Post raw, EngagementKind kind, {required bool on}) {
+    final confirmed = ref
+        .read(postEngagementOverlayProvider.notifier)
+        .intend(raw, kind, on: on);
+    return _queue.request(_key(kind, raw.id), on, confirmed: confirmed);
   }
 
-  /// Repost toggle.
-  Future<Post> toggleRepost(String postId) async {
-    final updated = await ref.read(postRepositoryProvider).toggleRepost(postId);
-    _fanOut(postId);
-    return updated;
-  }
+  /// MI-1/MI-2 like: [raw] is the post as the server last showed it.
+  Future<void> setLiked(Post raw, {required bool on}) =>
+      _set(raw, EngagementKind.like, on: on);
+
+  /// MI-3 save.
+  Future<void> setSaved(Post raw, {required bool on}) =>
+      _set(raw, EngagementKind.save, on: on);
+
+  /// Repost.
+  Future<void> setReposted(Post raw, {required bool on}) =>
+      _set(raw, EngagementKind.repost, on: on);
 
   /// One more share of the post, counted when the share sheet sends or copies.
   Future<void> countShare(String postId) async {
@@ -67,20 +108,32 @@ class EngagementActions extends _$EngagementActions {
     _fanOut(postId);
   }
 
-  /// MI-18 comment post — the count echoes into C2's "View all N
-  /// comments" and C4 beneath the sheet (D33). [parentId] threads a
-  /// reply under its parent row (C11 reply-indent, D27).
+  /// MI-18 comment post: the count ticks up at once and ticks back when
+  /// the send fails. [clientKey] makes a retried send post once. [parentId]
+  /// threads a reply under its parent row (C11 reply-indent, D27).
   Future<PostComment> addComment(
     String postId,
     String body, {
     String? parentId,
+    String? clientKey,
   }) async {
-    final comment = await ref
-        .read(postRepositoryProvider)
-        .addComment(postId, body, parentId: parentId);
-    _fanOut(postId);
-    return comment;
+    final overlay = ref.read(postEngagementOverlayProvider.notifier)
+      ..addComments(postId, 1);
+    try {
+      final comment = await ref
+          .read(postRepositoryProvider)
+          .addComment(postId, body, parentId: parentId, clientKey: clientKey);
+      _fanOut(postId);
+      return comment;
+    } on Object {
+      overlay.addComments(postId, -1);
+      rethrow;
+    }
   }
+
+  /// C11 comment heart, sent as the wanted state.
+  Future<PostComment> setCommentLiked(String commentId, {required bool on}) =>
+      ref.read(postRepositoryProvider).setCommentLiked(commentId, on: on);
 
   /// The C15 composer publish — creates the post, then every surface
   /// that derives from the post corpus re-derives (the declared create

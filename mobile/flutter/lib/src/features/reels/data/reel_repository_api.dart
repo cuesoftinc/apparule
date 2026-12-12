@@ -36,10 +36,10 @@ class ReelRepositoryApi implements ReelRepository {
   });
 
   @override
-  Future<Reel> toggleLike(String id) => _toggle(id, 'like', (r) => r.liked);
+  Future<Reel> setLiked(String id, {required bool on}) => _set(id, 'like', on);
 
   @override
-  Future<Reel> toggleSave(String id) => _toggle(id, 'save', (r) => r.saved);
+  Future<Reel> setSaved(String id, {required bool on}) => _set(id, 'save', on);
 
   @override
   Future<Reel> countShare(String id) async {
@@ -48,14 +48,13 @@ class ReelRepositoryApi implements ReelRepository {
   }
 
   @override
-  Future<Reel> toggleRepost(String id) =>
-      _toggle(id, 'repost', (r) => r.reposted);
+  Future<Reel> setReposted(String id, {required bool on}) =>
+      _set(id, 'repost', on);
 
-  Future<Reel> _toggle(String id, String kind, bool Function(Reel) isOn) async {
-    final current = await reel(id);
+  Future<Reel> _set(String id, String kind, bool on) async {
     final path = '/api/v1/posts/$id/$kind';
     await mapApiErrors(
-      () => isOn(current) ? _dio.delete<void>(path) : _dio.post<void>(path),
+      () => on ? _dio.post<void>(path) : _dio.delete<void>(path),
     );
     return reel(id);
   }

@@ -352,7 +352,7 @@ func (h *Handlers) AddComment(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	c, err := h.S.AddComment(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ParentID)
+	c, err := h.S.AddCommentKeyed(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ParentID, idempotencyKey(r))
 	h.respond(w, r, http.StatusCreated, c, err)
 }
 

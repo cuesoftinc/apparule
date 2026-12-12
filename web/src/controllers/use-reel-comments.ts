@@ -5,6 +5,7 @@
 // the panel. Views render from it and never fetch.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReelComment } from "@/models/entities/reel";
+import { runIntent } from "@/lib/optimistic";
 import { reelsRepo } from "@/models/repositories/reels-repo";
 import { useOnBlockChange } from "./block-events";
 
@@ -33,6 +34,9 @@ export function useReelComments(
   const [cursor, setCursor] = useState<string | null>(null);
   const [posting, setPosting] = useState<Set<string>>(new Set());
   const [sendFailed, setSendFailed] = useState(false);
+  const failedDraft = useRef<{ body: string; parentId: string | null } | null>(
+    null,
+  );
   const [boundId, setBoundId] = useState(reelId);
   const requestRef = useRef(0);
   const seq = useRef(0);
@@ -102,6 +106,7 @@ export function useReelComments(
         created_at: new Date().toISOString(),
       };
       setSendFailed(false);
+      failedDraft.current = null;
       setItems((prev) => [...prev, temp]);
       setPosting((prev) => new Set(prev).add(tempId));
       try {
@@ -111,6 +116,7 @@ export function useReelComments(
         return true;
       } catch {
         setItems((prev) => prev.filter((c) => c.id !== tempId));
+        failedDraft.current = { body: text, parentId };
         setSendFailed(true);
         return false;
       } finally {
@@ -124,24 +130,51 @@ export function useReelComments(
     [reelId, me, onCountChange],
   );
 
+  /** Sends the comment that failed again, as it was written. */
+  const retrySend = useCallback(async (): Promise<boolean> => {
+    const draft = failedDraft.current;
+    if (!draft) return false;
+    return send(draft.body, draft.parentId);
+  }, [send]);
+
   const toggleLike = useCallback(
     (commentId: string) => {
       const current = items.find((c) => c.id === commentId);
-      if (!current) return;
-      const on = !current.liked;
-      const apply = (liked: boolean, delta: number) =>
+      if (!current || current.id.startsWith("tmp-")) return;
+      const set = (liked: boolean, count: number) =>
         setItems((prev) =>
           prev.map((c) =>
-            c.id === commentId
-              ? { ...c, liked, like_count: c.like_count + delta }
-              : c,
+            c.id === commentId ? { ...c, liked, like_count: count } : c,
           ),
         );
-      apply(on, on ? 1 : -1);
-      const call = on
-        ? reelsRepo.likeComment(commentId)
-        : reelsRepo.unlikeComment(commentId);
-      void call.catch(() => apply(!on, on ? -1 : 1));
+      void runIntent<
+        { on: boolean; count: number },
+        boolean,
+        number | undefined
+      >({
+        key: `comment-like:${commentId}`,
+        desired: !current.liked,
+        read: () => ({ on: current.liked, count: current.like_count }),
+        wireOf: (state) => state.on,
+        project: (confirmed, want) =>
+          want === confirmed.on
+            ? confirmed
+            : {
+                on: want,
+                count: Math.max(0, confirmed.count + (want ? 1 : -1)),
+              },
+        apply: (state) => set(state.on, state.count),
+        send: async (want) => {
+          const answer = await (want
+            ? reelsRepo.likeComment(commentId)
+            : reelsRepo.unlikeComment(commentId));
+          return typeof answer?.like_count === "number"
+            ? answer.like_count
+            : undefined;
+        },
+        reconcile: (count, projected) =>
+          count === undefined ? projected : { ...projected, count },
+      }).catch(() => undefined);
     },
     [items],
   );
@@ -176,6 +209,7 @@ export function useReelComments(
     retry,
     loadMore,
     send,
+    retrySend,
     toggleLike,
   };
 }

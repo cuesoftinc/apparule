@@ -1,5 +1,6 @@
 import 'dart:async' show Timer, unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -200,6 +201,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (state == AppLifecycleState.resumed && _thread != null) {
       unawaited(_load());
     }
+  }
+
+  /// Shows [change] on the message at once, sends it, and puts the thread
+  /// back with a short toast when the send fails; the thread is re-read
+  /// when it lands.
+  Future<void> _applyToMessage(
+    String id,
+    Message Function(Message) change,
+    Future<void> Function() send,
+  ) async {
+    final before = _thread;
+    if (before != null) {
+      setState(() => _thread = before.withMessage(id, change));
+    }
+    final ok = await runAction(
+      context,
+      send,
+      rollback: () {
+        if (mounted) setState(() => _thread = before);
+      },
+    );
+    if (ok && mounted) await _load();
   }
 
   Future<void> _load() async {
@@ -941,8 +964,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (!mounted || result == null) return;
     switch (result.action) {
       case MessageAction.react:
-        await _repo.react(widget.id, message.id, result.emoji ?? '');
-        await _load();
+        final emoji = result.emoji ?? '';
+        await _applyToMessage(
+          message.id,
+          (m) => emoji.isEmpty
+              ? m.copyWith(clearReaction: true)
+              : m.copyWith(reaction: emoji),
+          () => _repo.react(widget.id, message.id, emoji),
+        );
       case MessageAction.reply:
         _replyTo_(message);
       case MessageAction.copy:
@@ -964,8 +993,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         );
         if (blocked && mounted) _leave();
       case MessageAction.delete:
-        await _repo.deleteMessage(widget.id, message.id);
-        await _load();
+        await _applyToMessage(
+          message.id,
+          (m) => m.copyWith(kind: MessageKind.deleted),
+          () => _repo.deleteMessage(widget.id, message.id),
+        );
     }
   }
 }

@@ -3,7 +3,7 @@
 // Moderation controllers: the B7a staff queue (open reports, the audit trail
 // and the actions), the user-side report and block calls (SOC-009) and the
 // Under Review read of an owner's held post.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   BlockedAccount,
   ModerationAction,
@@ -88,6 +88,10 @@ async function readAllBlocked(): Promise<BlockedAccount[]> {
  */
 export function useBlockedAccounts() {
   const [accounts, setAccounts] = useState<BlockedAccount[]>([]);
+  const accountsRef = useRef<BlockedAccount[]>([]);
+  useEffect(() => {
+    accountsRef.current = accounts;
+  }, [accounts]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -117,9 +121,24 @@ export function useBlockedAccounts() {
     return load();
   }, [load]);
 
+  /** The row leaves at once; a failed unblock puts it back where it was. */
   const unblock = useCallback(async (username: string) => {
-    await moderationRepo.unblock(username);
+    const before = accountsRef.current;
+    const index = before.findIndex((a) => a.account.username === username);
+    const removed = before[index];
     setAccounts((prev) => prev.filter((a) => a.account.username !== username));
+    try {
+      await moderationRepo.unblock(username);
+    } catch (error) {
+      if (removed) {
+        setAccounts((prev) =>
+          prev.some((a) => a.account.username === username)
+            ? prev
+            : [...prev.slice(0, index), removed, ...prev.slice(index)],
+        );
+      }
+      throw error;
+    }
     announceBlockChange({ username, blocked: false });
   }, []);
 
