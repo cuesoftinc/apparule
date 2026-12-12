@@ -113,10 +113,7 @@ export function OrderPane({
 /** The pane title's place while the order loads. */
 export function PaneTitleBone() {
   return (
-    <span
-      className="flex h-[26px] items-center md:h-[30px]"
-      aria-hidden
-    >
+    <span className="flex h-[26px] items-center md:h-[30px]" aria-hidden>
       <Bone className="h-4 w-40 rounded-pill" />
     </span>
   );
