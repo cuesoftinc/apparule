@@ -182,7 +182,7 @@ void main() {
     expect(await notifications.unreadOrderCount(), 0);
 
     // Only order kinds flipped — the social unreads still tint C10.
-    final rows = await notifications.notifications();
+    final rows = (await notifications.notificationsPage()).items;
     expect(rows.where((row) => row.unread).length, 2);
   });
 }

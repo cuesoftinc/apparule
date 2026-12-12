@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:flutter/services.dart';
@@ -77,9 +78,9 @@ class NotificationRepositoryFake
   }
 
   @override
-  Future<List<AppNotification>> notifications() async {
+  Future<PagedPage<AppNotification>> notificationsPage({String? cursor}) async {
     await _ensureLoaded();
-    return List<AppNotification>.unmodifiable(_notifications);
+    return pageOfList(_notifications, cursor);
   }
 
   @override

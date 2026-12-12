@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/grounded_stream.dart';
@@ -145,7 +148,7 @@ class _NotificationsBody extends ConsumerWidget {
     required this.inPanes,
   });
 
-  final List<AppNotification> notifications;
+  final PagedState<AppNotification> notifications;
   final bool inPanes;
 
   @override
@@ -155,7 +158,7 @@ class _NotificationsBody extends ConsumerWidget {
     final ordersFailed =
         repository is NotificationOrdersStatus &&
         (repository as NotificationOrdersStatus).orderUpdatesFailed;
-    if (notifications.isEmpty && !ordersFailed) {
+    if (notifications.items.isEmpty && !ordersFailed) {
       return const EmptyStateBody(
         kind: EmptyStateKind.notifications,
         aboveTabBar: true,
@@ -172,46 +175,60 @@ class _NotificationsBody extends ConsumerWidget {
         rollback: () => ref.invalidate(notificationsViewModelProvider),
       ),
     );
+    final model = ref.read(notificationsViewModelProvider.notifier);
     final fresh = <AppNotification>[
-      for (final n in notifications)
+      for (final n in notifications.items)
         if (n.unread) n,
     ];
     final earlier = <AppNotification>[
-      for (final n in notifications)
+      for (final n in notifications.items)
         if (!n.unread) n,
     ];
-    return ListView(
-      padding: appScrollPadding(context, EdgeInsets.zero),
-      children: <Widget>[
-        if (ordersFailed)
-          AppBannerRow(
-            title: l10n.notificationsOrdersFailedTitle,
-            message: l10n.notificationsOrdersFailedBody,
-            icon: AppIcons.alertCircle,
-            tone: BannerTone.error,
-          ),
-        if (fresh.isNotEmpty) ...<Widget>[
-          AppSectionHead(l10n.notificationsNew),
-          for (final n in fresh)
-            _NotificationRow(
-              notification: n,
-              now: now,
-              inPanes: inPanes,
-              onClear: clear,
-            ),
-        ],
-        if (earlier.isNotEmpty) ...<Widget>[
-          if (fresh.isNotEmpty)
-            const SizedBox(height: AppLayoutTokens.blockGap),
-          AppSectionHead(l10n.notificationsEarlier),
-          for (final n in earlier)
-            _NotificationRow(
-              notification: n,
-              now: now,
-              inPanes: inPanes,
-              onClear: clear,
-            ),
-        ],
+    final more =
+        notifications.hasMore &&
+        !notifications.loadingMore &&
+        notifications.loadMoreError == null;
+    return AppRefreshScrollView(
+      onRefresh: () => runAction(context, model.refresh),
+      onNearEnd: more ? () => unawaited(model.loadMore()) : null,
+      slivers: <Widget>[
+        SliverList(
+          delegate: SliverChildListDelegate(<Widget>[
+            if (ordersFailed)
+              AppBannerRow(
+                title: l10n.notificationsOrdersFailedTitle,
+                message: l10n.notificationsOrdersFailedBody,
+                icon: AppIcons.alertCircle,
+                tone: BannerTone.error,
+              ),
+            if (fresh.isNotEmpty) ...<Widget>[
+              AppSectionHead(l10n.notificationsNew),
+              for (final n in fresh)
+                _NotificationRow(
+                  notification: n,
+                  now: now,
+                  inPanes: inPanes,
+                  onClear: clear,
+                ),
+            ],
+            if (earlier.isNotEmpty) ...<Widget>[
+              if (fresh.isNotEmpty)
+                const SizedBox(height: AppLayoutTokens.blockGap),
+              AppSectionHead(l10n.notificationsEarlier),
+              for (final n in earlier)
+                _NotificationRow(
+                  notification: n,
+                  now: now,
+                  inPanes: inPanes,
+                  onClear: clear,
+                ),
+            ],
+          ]),
+        ),
+        PagedFooter<AppNotification>(
+          state: notifications,
+          onRetry: () => unawaited(model.retry()),
+        ),
       ],
     );
   }

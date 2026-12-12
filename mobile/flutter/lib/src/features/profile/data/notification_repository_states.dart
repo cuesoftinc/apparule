@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 
@@ -33,7 +34,12 @@ class NotificationRepositoryStates
   }
 
   @override
-  Future<List<AppNotification>> notifications() async {
+  Future<PagedPage<AppNotification>> notificationsPage({String? cursor}) async {
+    if (cursor != null) return pageOfList(_sampleList(), cursor);
+    return pageOfList(await _firstRead(), null);
+  }
+
+  Future<List<AppNotification>> _firstRead() async {
     if (!_visitRead) return _sampleList();
     _visitRead = false;
     _ordersFailed = _visits == 3;
