@@ -426,7 +426,7 @@ function EventBody({
         ) : null}
         <div
           data-testid="event-foot"
-          className="mt-6 pb-28 md:sticky md:bottom-0 md:z-10 md:mt-auto md:bg-bg md:pb-6 md:pt-6 min-[880px]:pb-0"
+          className="mt-6 pb-28 md:mt-auto md:pb-6 md:pt-6 min-[880px]:pb-0"
         >
           {phase === "live" && event.live ? (
             <Link

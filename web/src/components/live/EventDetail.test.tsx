@@ -77,6 +77,11 @@ describe("EventDetail", () => {
     expect(screen.getByRole("link", { name: "Press Kit" })).toBeVisible();
   });
 
+  it("leaves the Add to Calendar button in the flow, never pinned over the page", () => {
+    setup(ready(event({ starts_at: "2099-12-05T18:00:00Z" })));
+    expect(screen.getByTestId("event-foot").className).not.toMatch(/sticky/);
+  });
+
   it("always gives the host the Press Kit", () => {
     kitState.kit = null;
     setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: true })));

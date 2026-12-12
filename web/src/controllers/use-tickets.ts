@@ -160,6 +160,18 @@ export function useEventTiers(eventId: string | null, enabled: boolean) {
   return { state, reload };
 }
 
+/** The codes the viewer already holds for one event, so a reload still says so. */
+export function useHeldTickets(eventId: string, refreshKey: unknown) {
+  const { state } = useLoad<IssuedTicket[]>(
+    async () =>
+      (await ticketsRepo.mine()).items
+        .filter((row) => row.event.id === eventId)
+        .map((row) => row.ticket),
+    `held-${eventId}-${String(refreshKey)}`,
+  );
+  return state.status === "ready" ? state.data : [];
+}
+
 export type CheckoutState =
   | { status: "idle" }
   | { status: "paying" }
