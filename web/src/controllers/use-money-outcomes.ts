@@ -5,18 +5,29 @@ import { useCallback, useEffect, useState } from "react";
 import type { StaffMoneyOutcome } from "@/models";
 import { ApiError } from "@/lib/api";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
+import { useMorePages } from "./use-more-pages";
 
 export function useMoneyOutcomes() {
   const [outcomes, setOutcomes] = useState<StaffMoneyOutcome[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [forbidden, setForbidden] = useState(false);
+  const more = useMorePages<StaffMoneyOutcome>(
+    (cursor) => moderationRepo.moneyOutcomes(cursor),
+    (items) =>
+      setOutcomes((current) => [
+        ...current,
+        ...items.filter((o) => !current.some((c) => c.id === o.id)),
+      ]),
+  );
+  const { start: startMore } = more;
 
   const load = useCallback(
     () =>
       moderationRepo.moneyOutcomes().then(
         (page) => {
           setOutcomes(page.items);
+          startMore(page.next_cursor);
           setError(false);
           setForbidden(false);
           setLoading(false);
@@ -30,7 +41,7 @@ export function useMoneyOutcomes() {
           setLoading(false);
         },
       ),
-    [],
+    [startMore],
   );
 
   useEffect(() => {
@@ -55,5 +66,5 @@ export function useMoneyOutcomes() {
     [],
   );
 
-  return { outcomes, loading, error, forbidden, reload, resolve, drop };
+  return { outcomes, loading, error, forbidden, reload, resolve, drop, more };
 }

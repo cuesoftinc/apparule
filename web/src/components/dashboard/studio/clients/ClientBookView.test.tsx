@@ -1,9 +1,10 @@
 // The client book page (R21): loading rows that match the loaded rows (R35),
 // the rows, search, sort, the empty states and the designers-only state.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Client } from "@/models/entities/client-book";
 import { ToastProvider } from "../../toast-context";
+import { stubIntersection } from "@/components/ui/test-intersection";
 
 const useClientList = vi.fn();
 const push = vi.fn();
@@ -165,21 +166,42 @@ describe("the book", () => {
 });
 
 describe("more clients", () => {
-  it("offers Show More, and draws the next page's rows while it loads", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks for the next page as the end of the list scrolls in", async () => {
+    const watch = stubIntersection();
     const loadMore = vi.fn();
     useClientList.mockReturnValue(
       state({ items: [client({})], hasMore: true, loadMore }),
     );
-    const { unmount } = view();
-    fireEvent.click(screen.getByTestId("clients-show-more"));
-    expect(loadMore).toHaveBeenCalled();
-    unmount();
+    view();
+    await watch.enter();
+    expect(loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the next page's rows while it loads", () => {
+    stubIntersection();
     useClientList.mockReturnValue(
       state({ items: [client({})], hasMore: true, loadingMore: true }),
     );
     view();
     expect(screen.getByTestId("clients-loading-more")).toBeInTheDocument();
-    expect(screen.queryByTestId("clients-show-more")).toBeNull();
+  });
+
+  it("a failed page shows Try Again, which asks for it again", () => {
+    stubIntersection();
+    const loadMore = vi.fn();
+    useClientList.mockReturnValue(
+      state({
+        items: [client({})],
+        hasMore: true,
+        loadMoreFailed: true,
+        loadMore,
+      }),
+    );
+    view();
+    fireEvent.click(screen.getByTestId("clients-footer-retry"));
+    expect(loadMore).toHaveBeenCalledTimes(1);
   });
 });
 
