@@ -30,6 +30,10 @@ const TIMEOUT_MS = 4000;
 const POST_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MOCK_ID = /^[\w.-]{1,64}$/;
 
+/** Whether an address segment can be a post: an id, or in TEST_MODE the mock's ids. */
+export const isPostId = (id: string): boolean =>
+  env.testMode ? MOCK_ID.test(id) : POST_ID.test(id);
+
 /** Where the post is read: the API, or the in-app mock in TEST_MODE. */
 const postUrl = (id: string, caller: CallerHeaders): string | null => {
   if (env.testMode) {

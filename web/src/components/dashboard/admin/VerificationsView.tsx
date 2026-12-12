@@ -20,6 +20,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
+import { joinPlace } from "@/lib/format";
 import {
   AppPage,
   PageBody,
@@ -135,7 +136,7 @@ function QueueRow({
 }) {
   const t = useT();
   const { detail, verification } = item;
-  const place = [detail.city, detail.country].filter(Boolean).join(", ");
+  const place = joinPlace([detail.city, detail.country]);
   const evidence = verification.evidence_url ?? "";
   return (
     <li

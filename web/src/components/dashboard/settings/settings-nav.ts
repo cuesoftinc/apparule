@@ -12,6 +12,7 @@ import {
   Newspaper,
   Package,
   Ruler,
+  Shield,
   ShoppingBag,
   Sparkles,
   Store,
@@ -100,7 +101,7 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
       title: N_("Privacy and Consent"),
       subtitle: N_("Model training and consent history"),
       href: "/dashboard/settings/privacy",
-      icon: Lock,
+      icon: Shield,
     },
     {
       pane: "sharing",
@@ -112,7 +113,7 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
     {
       pane: "location",
       title: N_("Profile Location"),
-      subtitle: N_("Used to recommend nearby designers"),
+      subtitle: N_("Country for prices and payouts, city for nearby designers"),
       href: "/dashboard/settings/location",
       icon: MapPin,
     },

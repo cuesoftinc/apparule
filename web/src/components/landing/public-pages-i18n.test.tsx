@@ -27,6 +27,14 @@ import {
   SUPPORT_PAGE,
 } from "./public-pages-content";
 import { SupportPage } from "./SupportPage";
+import { LandingPage } from "./LandingPage";
+import {
+  FOOTER,
+  HERO,
+  NAV_LINKS,
+  SECTION_COPY,
+  STEPS,
+} from "./landing-content";
 
 // Messages load on demand: under load they take longer than the default second.
 configure({ asyncUtilTimeout: 8000 });
@@ -193,4 +201,39 @@ describe("the language strip on a public page", () => {
     );
     expect(document.documentElement.dir).toBe("ltr");
   });
+});
+
+describe("the landing page", () => {
+  it("has every brand line in the catalog in each language, other than the words that read the same", () => {
+    const same = ["FAQ", "13+", "Legal", "Cuesoft Inc."];
+    for (const part of [HERO, SECTION_COPY, STEPS, NAV_LINKS, FOOTER])
+      for (const english of copy(part)) {
+        if (same.includes(english) || english.length < 4) continue;
+        const key = keyForEnglish(english) as string;
+        expect(key, `no catalog entry for "${english}"`).toBeDefined();
+        for (const [code, catalog] of Object.entries(CATALOGS))
+          if (!SAME[code]?.includes(english))
+            expect(catalog[key], `${code}: ${english}`).not.toBe(english);
+      }
+  });
+
+  it.each(PICKED)(
+    "shows its headline in the language picked: %s",
+    async (code, catalog) => {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, code);
+      render(
+        <I18nProvider>
+          <LandingPage />
+        </I18nProvider>,
+      );
+      const headline = (catalog as Record<string, string>)[
+        keyForEnglish(HERO.headline) as string
+      ];
+      await waitFor(() =>
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+          headline,
+        ),
+      );
+    },
+  );
 });

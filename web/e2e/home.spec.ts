@@ -131,7 +131,7 @@ test.describe("Landing: fashion weeks and runways", () => {
     }
     expect(new Set(pinned).size, `the stage stays pinned: ${pinned}`).toBe(1);
 
-    // a show holds whole until the last 0.18 of its scroll: at rest exactly one show is on screen, at full strength with its caption
+    // a show holds whole until the last 0.04 of its scroll: at rest exactly one show is on screen, at full strength with its caption
     for (let i = 0; i < N; i++) {
       for (const at of [i + 0.1, i + 0.5, i + 0.8]) {
         await scrollToShows(page, at);
@@ -165,7 +165,7 @@ test.describe("Landing: fashion weeks and runways", () => {
     }
     // inside the window the next show is part-way up over the one leaving, which stays whole; read before the settle
     for (let i = 0; i < N - 1; i++) {
-      await scrollToShows(page, i + 0.93);
+      await scrollToShows(page, i + 0.982);
       const [coming, leaving] = await page.evaluate(
         async ([from, to]) => {
           for (let f = 0; f < 3; f++)

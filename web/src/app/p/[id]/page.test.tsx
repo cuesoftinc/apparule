@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const headersMock = vi.fn();
 vi.mock("next/headers", () => ({ headers: () => headersMock() }));
 const repoGet = vi.fn();
+const postId = vi.fn((id: string) => id !== "nope");
 vi.mock("@/models/repositories/post-preview-repo", () => ({
   postPreviewRepo: { get: (...args: unknown[]) => repoGet(...args) },
+  isPostId: (id: string) => postId(id),
 }));
 vi.mock("./PostPermalink", () => ({
   PostPermalink: ({ postId }: { postId: string }) => `permalink ${postId}`,
@@ -63,5 +65,12 @@ describe("/p/{id} metadata", () => {
   it("renders the permalink body for the id", async () => {
     const element = await PostPermalinkPage(params("post-1"));
     expect(element.props.postId).toBe("post-1");
+  });
+});
+
+describe("/p/{id} page", () => {
+  it("is a 404 for an address that cannot be a post", async () => {
+    await expect(PostPermalinkPage(params("nope"))).rejects.toThrow();
+    await expect(PostPermalinkPage(params("post-1"))).resolves.toBeTruthy();
   });
 });

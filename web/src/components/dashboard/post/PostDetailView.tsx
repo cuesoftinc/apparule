@@ -320,6 +320,12 @@ export function PostDetailView({
   const { account } = useAuth();
   const { showToast } = useToasts();
   const wide = useMediaQuery("(min-width: 744px)");
+  // From the split layout the composer floats over the foot of the thread's
+  // own scroller, which rests its last comment clear of it.
+  const split = useMediaQuery(
+    variant === "dialog" ? "(min-width: 1024px)" : "(min-width: 744px)",
+  );
+  const threadRef = useRef<HTMLDivElement>(null);
   const viewerCurrency = useViewerCurrency();
   const rates = useFxRates();
   const me: CommentAuthorSeed | null = account
@@ -356,7 +362,13 @@ export function PostDetailView({
   }
   if (detail.notFound) {
     return (
-      <div className="grid min-h-80 place-items-center">
+      <div
+        className={
+          signedOut
+            ? "grid min-h-[60svh] place-items-center"
+            : "grid min-h-80 place-items-center"
+        }
+      >
         <EmptyState
           context="feed"
           icon={Lock}
@@ -450,6 +462,8 @@ export function PostDetailView({
   const composer = (
     <Composer
       variant="comment"
+      placement={split && !signedOut ? "absolute" : "inline"}
+      scrollRef={threadRef}
       value={draft}
       onValueChange={setDraft}
       onSend={() => void sendComment()}
@@ -579,13 +593,14 @@ export function PostDetailView({
       />
 
       <div
+        ref={threadRef}
         className={clsx(
           "min-h-0",
           variant === "dialog"
-            ? clsx(PLACE.dialog.body, "lg:overflow-y-auto")
+            ? clsx(PLACE.dialog.body, "lg:overflow-y-auto lg:pb-bar-inset")
             : signedOut
               ? "md:col-start-2 md:row-start-3 md:row-span-2"
-              : clsx(PLACE.page.body, "md:overflow-y-auto"),
+              : clsx(PLACE.page.body, "md:overflow-y-auto md:pb-bar-inset"),
         )}
       >
         <ActionRow
@@ -670,7 +685,7 @@ export function PostDetailView({
           <ReviewsLink
             scope={{ kind: "post", id: post.id }}
             designerName={post.designer.username}
-            className="mx-1 w-fit"
+            className="mx-[calc(var(--spacing-card)-0.75rem)] w-fit"
           />
         )}
 
@@ -680,7 +695,7 @@ export function PostDetailView({
             data-testid="message-designer"
             disabled={chat.status === "working"}
             onClick={() => void messageDesigner()}
-            className="mx-card mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            className="mx-[calc(var(--spacing-card)-0.75rem)] mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <Send size={18} aria-hidden />
 
@@ -724,11 +739,11 @@ export function PostDetailView({
       {wide && !signedOut ? (
         <div
           className={clsx(
-            PLACE[variant].foot,
-            // the tablet dialog scrolls as one column: the composer stays
-            // at its foot
-            variant === "dialog" &&
-              "md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10 md:max-lg:bg-bg-elev",
+            variant === "dialog"
+              ? // the tablet dialog scrolls as one column: the composer stays
+                // at its foot; from 1024 it floats over the thread's foot
+                "md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10 md:max-lg:bg-bg-elev lg:pointer-events-none lg:relative lg:z-10 lg:col-start-2 lg:row-start-3"
+              : "md:pointer-events-none md:relative md:z-10 md:col-start-2 md:row-start-3",
           )}
         >
           {composer}

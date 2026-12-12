@@ -3,9 +3,13 @@
 // from the post, so a shared link shows the look.
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 import type { PageSearchParams } from "@/data/localized-seo";
 import { LANG_PARAM, localeFromParam } from "@/i18n/config";
-import { postPreviewRepo } from "@/models/repositories/post-preview-repo";
+import {
+  isPostId,
+  postPreviewRepo,
+} from "@/models/repositories/post-preview-repo";
 import { PostPermalink } from "./PostPermalink";
 import { FALLBACK_METADATA, postMetadata } from "./post-metadata";
 
@@ -28,5 +32,7 @@ export default async function PostPermalinkPage({
   params,
 }: Pick<Props, "params">) {
   const { id } = await params;
+  // an address that cannot be a post is a 404; a well-formed one the visitor may not read stays the unavailable state, since its owner can open it
+  if (!isPostId(id)) notFound();
   return <PostPermalink postId={id} />;
 }

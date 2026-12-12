@@ -1,5 +1,6 @@
 "use client";
 
+import { N_, tNow } from "@/i18n/marker";
 import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -53,11 +54,15 @@ function Viewer({
   onClose(): void;
 }) {
   const [index, setIndex] = useState(start);
+  const [loaded, setLoaded] = useState(false);
   const total = EVENT_PICTURES.length;
   const panel = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const step = useCallback(
-    (by: number) => setIndex((i) => (i + by + total) % total),
+    (by: number) => {
+      setLoaded(false);
+      setIndex((i) => (i + by + total) % total);
+    },
     [total],
   );
 
@@ -68,9 +73,10 @@ function Viewer({
     closeButton.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowLeft") step(-1);
-      else if (e.key === "ArrowRight") step(1);
-      else if (e.key === "Tab") {
+      else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const rtl = document.documentElement.dir === "rtl";
+        step((e.key === "ArrowRight") !== rtl ? 1 : -1);
+      } else if (e.key === "Tab") {
         const items = panel.current?.querySelectorAll<HTMLElement>("button");
         if (!items?.length) return;
         const first = items[0];
@@ -98,9 +104,9 @@ function Viewer({
       ref={panel}
       role="dialog"
       aria-modal="true"
-      aria-label={`${event.name}, pictures`}
+      aria-label={tNow("{event}, pictures", { event: event.name })}
       data-picture-viewer=""
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/95 p-4 font-ln-body"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-black font-ln-body"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -108,30 +114,68 @@ function Viewer({
       <Pressable
         ref={closeButton}
         type="button"
-        aria-label="Close"
+        aria-label={N_("Close")}
         onClick={onClose}
-        className={clsx(ROUND, CONTROL, "absolute end-4 top-4")}
+        className={clsx(
+          ROUND,
+          CONTROL,
+          "absolute end-4 top-[max(1rem,env(safe-area-inset-top))] z-[2]",
+        )}
       >
         <Glyph d={CLOSE} />
       </Pressable>
+      {/* the thumbnail, already loaded, blurred to fill the screen behind the picture */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a decorative backdrop */}
       <img
+        src={eventPicture(event.art, picture.kind)}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="absolute inset-0 size-full scale-125 object-cover opacity-50 blur-2xl"
+      />
+      {loaded ? null : (
+        <span
+          role="status"
+          aria-label={N_("Loading")}
+          className="absolute z-[1] size-8 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
+        />
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element -- the full-size picture */}
+      <img
+        key={picture.kind}
+        ref={(node) => {
+          if (node?.complete && node.naturalWidth > 0) setLoaded(true);
+        }}
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
         src={eventPictureFull(event.art, picture.kind)}
         width={1600}
         height={1067}
-        alt={`${picture.label}, a generated picture for ${event.name}`}
+        alt={tNow("{label}, a generated picture for {event}", {
+          label: tNow(picture.label),
+          event: event.name,
+        })}
         draggable={false}
         data-picture-full=""
-        className="max-h-[70svh] w-full max-w-[min(100%,960px)] rounded-xl object-contain"
+        className={clsx(
+          "relative z-[1] max-h-[calc(100svh-9rem)] w-full object-contain transition-opacity duration-200 ease-standard motion-reduce:transition-none min-[744px]:max-w-[min(100%,960px)] min-[744px]:rounded-xl",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
       />
-      <p className={clsx(ty("body", INK.onMedia), "m-0 mt-4 text-center")}>
-        {event.name} · {picture.label}
+      <p
+        className={clsx(
+          ty("body", INK.onMedia),
+          "relative z-[1] m-0 mt-4 px-4 text-center",
+        )}
+      >
+        {event.name} · {tNow(picture.label)}
       </p>
-      <div className="mt-3 flex items-center gap-4">
+      <div className="relative z-[1] mt-3 flex items-center gap-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Pressable
           type="button"
-          aria-label="Previous picture"
+          aria-label={N_("Previous picture")}
           onClick={() => step(-1)}
-          className={clsx(ROUND, CONTROL)}
+          className={clsx(ROUND, CONTROL, "rtl:[&>svg]:rotate-180")}
         >
           <Glyph d={ARROW} />
         </Pressable>
@@ -143,9 +187,13 @@ function Viewer({
         </span>
         <Pressable
           type="button"
-          aria-label="Next picture"
+          aria-label={N_("Next picture")}
           onClick={() => step(1)}
-          className={clsx(ROUND, CONTROL, "[&>svg]:rotate-180")}
+          className={clsx(
+            ROUND,
+            CONTROL,
+            "[&>svg]:rotate-180 rtl:[&>svg]:rotate-0",
+          )}
         >
           <Glyph d={ARROW} />
         </Pressable>
@@ -173,14 +221,19 @@ export function EventPictures({
     <>
       <ul
         data-picture-strip=""
-        aria-label={`${event.name}, around the venue`}
+        aria-label={tNow("{event}, around the venue", {
+          event: event.name,
+        })}
         className={clsx("m-0 flex list-none items-center gap-2 p-0", className)}
       >
         {EVENT_PICTURES.map((picture, i) => (
           <li key={picture.kind} className="m-0">
             <Pressable
               type="button"
-              aria-label={`Open ${picture.label}, ${event.name}`}
+              aria-label={tNow("Open {label}, {event}", {
+                label: tNow(picture.label),
+                event: event.name,
+              })}
               aria-haspopup="dialog"
               onClick={() => setOpen(i)}
               className={clsx(

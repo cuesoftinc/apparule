@@ -74,7 +74,8 @@ export const fieldFrame = (
   clsx(
     "flex rounded-card bg-bg-elev px-3 transition-colors duration-120 ease-standard",
     multiline ? "flex-col items-start gap-2 py-3" : "h-11 items-center gap-2",
-    "focus-within:border-2 focus-within:border-accent-start motion-reduce:transition-none",
+    // the 2 px focus border takes 1 px from the padding, so nothing inside the field moves
+    "focus-within:border-2 focus-within:border-accent-start focus-within:px-[calc(0.75rem-1px)] motion-reduce:transition-none",
     error ? "border-[1.5px] border-error" : "border border-border",
     disabled && "opacity-40",
   );

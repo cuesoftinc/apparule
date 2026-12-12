@@ -1,5 +1,6 @@
 "use client";
 
+import { N_, tNow } from "@/i18n/marker";
 import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
@@ -59,9 +60,9 @@ function describe(node: ArchNode): string {
   const zone = zoneOf(node.group);
   const where =
     zone.groups.length > 1
-      ? `${zone.label}, ${groupOf(node.group).label}`
-      : zone.label;
-  return `${where}. ${node.role}`;
+      ? `${tNow(zone.label)}, ${tNow(groupOf(node.group).label)}`
+      : tNow(zone.label);
+  return `${where}. ${tNow(node.role)}`;
 }
 
 /** The component's illustration, in the theme the page shows (both are in the page; CSS shows one). */
@@ -92,7 +93,7 @@ function ArchIcon({ node, className }: { node: ArchNode; className?: string }) {
 function LinkList({ visible }: { visible: boolean }) {
   return (
     <ul
-      aria-label="Connections"
+      aria-label={N_("Connections")}
       className={clsx(
         visible
           ? "mt-6 grid list-none gap-x-6 gap-y-1 p-0 min-[744px]:grid-cols-2"
@@ -101,7 +102,10 @@ function LinkList({ visible }: { visible: boolean }) {
     >
       {LINKS.map((link) => (
         <li key={link.id} className={TYPE.caption}>
-          {nodeById(link.from).label} {link.both ? "⇄" : "→"}{" "}
+          {nodeById(link.from).label}{" "}
+          <span className="inline-block rtl:-scale-x-100">
+            {link.both ? "⇄" : "→"}
+          </span>{" "}
           {nodeById(link.to).label}: {link.label} ({LINK_KINDS[link.kind]})
         </li>
       ))}
@@ -603,7 +607,7 @@ export function ArchitectureDiagram() {
                   "pointer-events-none absolute inset-0 grid place-items-center",
                 )}
               >
-                Loading the architecture map
+                {N_("Loading the architecture map")}
               </p>
             ) : null}
             {ZONES.map((zone) => (
@@ -643,7 +647,7 @@ export function ArchitectureDiagram() {
               ),
             )}
             <ul
-              aria-label="Architecture services"
+              aria-label={N_("Architecture services")}
               className="pointer-events-none absolute inset-0 m-0 list-none p-0"
             >
               {NODES.map((node) => (
@@ -673,7 +677,7 @@ export function ArchitectureDiagram() {
                       TYPE.label,
                       FOCUS,
                       MOTION,
-                      "pointer-events-auto absolute start-0 top-0 h-7 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
+                      "pointer-events-auto absolute start-0 top-0 h-7 pointer-coarse:h-11 cursor-pointer truncate rounded-full px-2 hover:bg-ln-accent-tint active:bg-ln-pressed",
                       pinned === node.id && "bg-ln-accent-tint",
                       status !== "ready" && "opacity-0",
                     )}
@@ -691,7 +695,11 @@ export function ArchitectureDiagram() {
               id={cardId}
               data-testid="architecture-card"
               role="group"
-              aria-label={shown ? `${shown.label} details` : undefined}
+              aria-label={
+                shown
+                  ? tNow("{name} details", { name: shown.label })
+                  : undefined
+              }
               aria-hidden={shown ? undefined : true}
               style={{ visibility: "hidden" }}
               className={clsx(
@@ -731,7 +739,7 @@ export function ArchitectureDiagram() {
                   "pointer-events-none absolute inset-x-4 grid place-items-center rounded-2xl border border-dashed border-ln-line",
                 )}
               >
-                Hover or tap a component for what it does
+                {N_("Hover or tap a component for what it does")}
               </p>
             ) : null}
             <LinkList visible={false} />
@@ -739,7 +747,7 @@ export function ArchitectureDiagram() {
         )}
       </div>
       <ul
-        aria-label="Legend"
+        aria-label={N_("Legend")}
         className="mt-3 flex list-none flex-wrap items-center gap-x-5 gap-y-1 p-0"
       >
         {(Object.keys(LINK_KINDS) as LinkKind[]).map((kind) => (
@@ -752,7 +760,9 @@ export function ArchitectureDiagram() {
           </li>
         ))}
         {unavailable || mode === "wide" ? null : (
-          <li className={TYPE.caption}>Tap a component for what it does</li>
+          <li className={TYPE.caption}>
+            {N_("Tap a component for what it does")}
+          </li>
         )}
       </ul>
     </div>

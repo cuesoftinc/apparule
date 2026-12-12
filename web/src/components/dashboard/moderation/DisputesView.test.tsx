@@ -307,7 +307,7 @@ describe("DisputesView details and thread", () => {
     expect(
       await within(dialog).findByTestId("dispute-measurements"),
     ).toHaveTextContent("waist72 cm");
-    expect(dialog).toHaveTextContent("Lagos, Lagos, NG");
+    expect(dialog).toHaveTextContent("Lagos, NG");
     const thread = within(dialog).getByTestId("dispute-thread");
     const rows = within(thread).getAllByRole("listitem");
     expect(rows).toHaveLength(3);

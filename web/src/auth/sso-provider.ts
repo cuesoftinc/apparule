@@ -250,7 +250,7 @@ export class SsoAuthProvider implements AuthProviderAdapter {
   /** flows/auth.md §2: any failure reads as signed out, never a throw. */
   async restore(): Promise<AuthSession | null> {
     try {
-      return { account: await accountRepo.me() };
+      return { account: await accountRepo.restore() };
     } catch {
       return null;
     }

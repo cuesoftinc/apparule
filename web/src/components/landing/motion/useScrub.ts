@@ -98,6 +98,13 @@ export function useScrub(
       const box = el.getBoundingClientRect();
       const vh = window.innerHeight;
       const scrollY = window.scrollY;
+      // where the box comes to rest when the page is scrolled to its end: an element near the foot cannot rise as far as a full arrival asks, so its arrival completes there
+      const pageHeight = document.documentElement.scrollHeight;
+      const rest = box.top + scrollY - (pageHeight - vh);
+      const span =
+        pageHeight > 0
+          ? Math.max(1, Math.min(vh * ENTER_SPAN, vh * ENTER_FROM - rest))
+          : vh * ENTER_SPAN;
       return () => {
         if (leaveOnly) {
           // already on screen at the top of the page: it holds through the first 0.12 of a screen of scroll, then leaves by the time its foot reaches the top
@@ -112,7 +119,7 @@ export function useScrub(
           );
           return;
         }
-        const raw = (vh * ENTER_FROM - box.top) / (vh * ENTER_SPAN);
+        const raw = (vh * ENTER_FROM - box.top) / span;
         el.style.setProperty("--ln-in", ease(raw).toFixed(3));
         el.style.setProperty(
           "--ln-out",

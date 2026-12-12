@@ -15,6 +15,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 import { useToasts } from "../toast-context";
 import { DISPUTE_REASONS } from "../orders/OrderDialogs";
+import { joinPlace } from "@/lib/format";
 
 const BODY_MAX = 1000;
 
@@ -118,8 +119,11 @@ function Detail({
           {t("Delivery")}
         </h4>
         <p className="text-body text-text">
-          {order.delivery.city}, {order.delivery.state},{" "}
-          {order.delivery.country}
+          {joinPlace([
+            order.delivery.city,
+            order.delivery.state,
+            order.delivery.country,
+          ])}
         </p>
       </section>
       <section

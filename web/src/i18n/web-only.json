@@ -56,11 +56,11 @@
     "ar": "موقع الملف الشخصي"
   },
   "webProfileLocationMeta": {
-    "en": "Used to recommend nearby designers",
-    "fr": "Sert à recommander des stylistes proches",
-    "pt": "Usada para recomendar estilistas próximos",
-    "sw": "Hutumika kupendekeza wabunifu walio karibu",
-    "ar": "تُستخدم للتوصية بمصممين قريبين"
+    "en": "Country for prices and payouts, city for nearby designers",
+    "fr": "Pays pour les prix et paiements, ville pour les stylistes proches",
+    "pt": "País para preços e pagamentos, cidade para estilistas próximos",
+    "sw": "Nchi kwa bei na malipo, jiji kwa wabunifu walio karibu",
+    "ar": "البلد للأسعار والمدفوعات، والمدينة للمصممين القريبين"
   },
   "webCheckConnection": {
     "en": "Check your connection and try again.",
@@ -6398,7 +6398,7 @@
     "ar": "الصورة {number} من مراجعتك"
   },
   "webText0897": {
-    "en": "No Reviews Yet",
+    "en": "No reviews yet",
     "fr": "Aucun avis pour l’instant",
     "pt": "Ainda sem avaliações",
     "sw": "Bado hakuna maoni",
@@ -14595,10 +14595,1494 @@
     "ar": "علامتك والمدفوعات"
   },
   "webLocationIntro": {
-    "en": "Your country is needed for payouts and pricing. City and state are optional and help recommend designers near you. None of it is shown on your profile.",
-    "fr": "Votre pays est nécessaire pour les paiements et les prix. La ville et la région sont facultatives et aident à recommander des créateurs près de chez vous. Rien de cela n’apparaît sur votre profil.",
-    "pt": "O teu país é necessário para os pagamentos e os preços. A cidade e o estado são opcionais e ajudam a recomendar designers perto de ti. Nada disto aparece no teu perfil.",
-    "sw": "Nchi yako inahitajika kwa malipo na bei. Jiji na jimbo ni hiari na husaidia kupendekeza wabunifu walio karibu nawe. Hakuna kati ya haya kinachoonyeshwa kwenye wasifu wako.",
-    "ar": "بلدك مطلوب للمدفوعات والأسعار. المدينة والولاية اختياريتان وتساعدان في اقتراح مصممين قريبين منك. لا شيء من ذلك يظهر في ملفك."
+    "en": "Your country is used for prices and payouts and is never shown publicly. City and state are optional and only help recommend designers near you.",
+    "fr": "Votre pays sert aux prix et aux paiements et n’est jamais affiché publiquement. La ville et la région sont facultatives et aident seulement à recommander des stylistes près de chez vous.",
+    "pt": "O teu país é usado para preços e pagamentos e nunca é mostrado publicamente. A cidade e o estado são opcionais e servem apenas para recomendar estilistas perto de ti.",
+    "sw": "Nchi yako hutumika kwa bei na malipo na haionyeshwi hadharani kamwe. Jiji na jimbo ni hiari na husaidia tu kupendekeza wabunifu walio karibu nawe.",
+    "ar": "يُستخدم بلدك للأسعار والمدفوعات ولا يظهر علنًا أبدًا. المدينة والولاية اختياريتان وتساعدان فقط في اقتراح مصممين قريبين منك."
+  },
+  "webText0357": {
+    "en": "Optional. Used to recommend designers near you; it is never shown on your profile.",
+    "fr": "Facultatif. Sert à recommander des stylistes près de chez vous ; jamais affiché sur votre profil.",
+    "pt": "Opcional. Usado para recomendar estilistas perto de ti; nunca é mostrado no teu perfil.",
+    "sw": "Si lazima. Hutumika kupendekeza wabunifu walio karibu nawe; haionyeshwi kamwe kwenye wasifu wako.",
+    "ar": "اختياري. يُستخدم للتوصية بمصممين قريبين منك؛ ولا يظهر أبدًا في ملفك الشخصي."
+  },
+  "lnPictures": {
+    "en": "{event}, pictures",
+    "fr": "{event}, images",
+    "pt": "{event}, imagens",
+    "sw": "{event}, picha",
+    "ar": "{event}، صور"
+  },
+  "lnAGeneratedPictureFor": {
+    "en": "{label}, a generated picture for {event}",
+    "fr": "{label}, image générée pour {event}",
+    "pt": "{label}, uma imagem gerada para {event}",
+    "sw": "{label}, picha iliyotengenezwa kwa {event}",
+    "ar": "{label}، صورة مُنشأة لـ{event}"
+  },
+  "lnAroundTheVenue": {
+    "en": "{event}, around the venue",
+    "fr": "{event}, autour du lieu",
+    "pt": "{event}, à volta do local",
+    "sw": "{event}, kuzunguka ukumbi",
+    "ar": "{event}، أجواء المكان"
+  },
+  "lnOpen": {
+    "en": "Open {label}, {event}",
+    "fr": "Ouvrir {label}, {event}",
+    "pt": "Abrir {label}, {event}",
+    "sw": "Fungua {label}, {event}",
+    "ar": "افتح {label}، {event}"
+  },
+  "lnAModelInABlue": {
+    "en": "A model in a blue wax-print mermaid gown walking down a runway",
+    "fr": "Une mannequin en robe sirène bleue en wax défilant sur un podium",
+    "pt": "Uma modelo com um vestido sereia azul de estampado wax a desfilar numa passerelle",
+    "sw": "Mwanamitindo aliyevaa gauni la bluu la kitambaa cha wax-print lenye umbo la nguva, akitembea jukwaani",
+    "ar": "عارضة بفستان أزرق بقصّة حورية البحر من قماش الواكس المطبوع تمشي على منصة العرض"
+  },
+  "lnSampleRunwayPostAndDesigner": {
+    "en": "Sample runway, post and designer",
+    "fr": "Exemple de défilé, de publication et de styliste",
+    "pt": "Exemplo de desfile, publicação e estilista",
+    "sw": "Onyesho la mitindo, chapisho na mbunifu wa mfano",
+    "ar": "نموذج لعرض أزياء ومنشور ومصمم"
+  },
+  "lnStep": {
+    "en": "Step {n}",
+    "fr": "Étape {n}",
+    "pt": "Passo {n}",
+    "sw": "Hatua {n}",
+    "ar": "الخطوة {n}"
+  },
+  "lnApparuleBackToTheTop": {
+    "en": "Apparule, back to the top",
+    "fr": "Apparule, retour en haut de page",
+    "pt": "Apparule, voltar ao topo",
+    "sw": "Apparule, rudi juu",
+    "ar": "Apparule، العودة إلى الأعلى"
+  },
+  "lnMenu": {
+    "en": "Menu",
+    "fr": "Menu",
+    "pt": "Menu",
+    "sw": "Menyu",
+    "ar": "القائمة"
+  },
+  "lnStreamingExclusivelyOnApparuleNext": {
+    "en": "Streaming Exclusively on Apparule · Next Edition {month}",
+    "fr": "En exclusivité sur Apparule · Prochaine édition {month}",
+    "pt": "Em exclusivo na Apparule · Próxima edição {month}",
+    "sw": "Inarushwa moja kwa moja kwenye Apparule pekee · Toleo lijalo {month}",
+    "ar": "بث حصري على Apparule · النسخة القادمة {month}"
+  },
+  "lnRemindMeAbout": {
+    "en": "Remind Me about {event}",
+    "fr": "Me rappeler {event}",
+    "pt": "Lembrar-me de {event}",
+    "sw": "Nikumbushe kuhusu {event}",
+    "ar": "ذكّرني بـ{event}"
+  },
+  "lnCarousel": {
+    "en": "carousel",
+    "fr": "carrousel",
+    "pt": "carrossel",
+    "sw": "karuseli",
+    "ar": "شريط متحرك"
+  },
+  "lnFashionWeeksAndRunways": {
+    "en": "Fashion weeks and runways",
+    "fr": "Semaines de la mode et défilés",
+    "pt": "Semanas da moda e desfiles",
+    "sw": "Wiki za mitindo na maonyesho ya mavazi",
+    "ar": "أسابيع الموضة وعروض الأزياء"
+  },
+  "lnSlide": {
+    "en": "slide",
+    "fr": "diapositive",
+    "pt": "diapositivo",
+    "sw": "slaidi",
+    "ar": "شريحة"
+  },
+  "lnAGeneratedLookOnA": {
+    "en": "A generated look, {look}, on a runway styled after {event}",
+    "fr": "Un look généré, {look}, sur un podium inspiré de {event}",
+    "pt": "Um look gerado, {look}, numa passerelle inspirada em {event}",
+    "sw": "Vazi lililotengenezwa, {look}, kwenye jukwaa lililobuniwa kama {event}",
+    "ar": "إطلالة مُنشأة، {look}، على منصة عرض مستوحاة من {event}"
+  },
+  "lnFashionWeeksAndRunways2": {
+    "en": "Fashion Weeks and Runways",
+    "fr": "Semaines de la mode et défilés",
+    "pt": "Semanas da moda e desfiles",
+    "sw": "Wiki za mitindo na maonyesho ya mavazi",
+    "ar": "أسابيع الموضة وعروض الأزياء"
+  },
+  "lnRunwayWalkControls": {
+    "en": "Runway Walk controls",
+    "fr": "Commandes du défilé",
+    "pt": "Controlos do desfile",
+    "sw": "Vidhibiti vya onyesho la mitindo",
+    "ar": "أزرار التحكم في عرض الأزياء"
+  },
+  "lnOf": {
+    "en": "{time} of {length}",
+    "fr": "{time} sur {length}",
+    "pt": "{time} de {length}",
+    "sw": "{time} kati ya {length}",
+    "ar": "{time} من {length}"
+  },
+  "lnLoadingThe3DScene": {
+    "en": "Loading the 3D scene",
+    "fr": "Chargement de la scène 3D",
+    "pt": "A carregar a cena 3D",
+    "sw": "Inapakia mandhari ya 3D",
+    "ar": "جارٍ تحميل المشهد ثلاثي الأبعاد"
+  },
+  "lnThisDeviceCannotDrawThe": {
+    "en": "This device cannot draw the 3D scene.",
+    "fr": "Cet appareil ne peut pas afficher la scène 3D.",
+    "pt": "Este dispositivo não consegue mostrar a cena 3D.",
+    "sw": "Kifaa hiki hakiwezi kuonyesha mandhari ya 3D.",
+    "ar": "لا يستطيع هذا الجهاز عرض المشهد ثلاثي الأبعاد."
+  },
+  "lnDownloadOnTheAppStore": {
+    "en": "Download on the App Store",
+    "fr": "Télécharger dans l’App Store",
+    "pt": "Transferir na App Store",
+    "sw": "Pakua kwenye App Store",
+    "ar": "حمّل التطبيق من App Store"
+  },
+  "lnGetItOnGooglePlay": {
+    "en": "Get it on Google Play",
+    "fr": "Disponible sur Google Play",
+    "pt": "Disponível no Google Play",
+    "sw": "Ipate kwenye Google Play",
+    "ar": "احصل عليه من Google Play"
+  },
+  "lnTheBodyCaptureScreenA": {
+    "en": "The Body Capture screen: a front photo with the outline guide and Ready to Capture",
+    "fr": "L’écran Capture du corps : une photo de face avec le contour guide et « Prêt à Capturer »",
+    "pt": "O ecrã Captura corporal: uma foto de frente com o contorno-guia e Pronto para capturar",
+    "sw": "Skrini ya Kunasa mwili: picha ya mbele yenye mwongozo wa umbo na ujumbe wa Tayari kunasa",
+    "ar": "شاشة تصوير الجسم: صورة أمامية مع دليل الإطار وعبارة «جاهز للالتقاط»"
+  },
+  "lnTheYourMeasurementsScreenA": {
+    "en": "The Your Measurements screen: a list of measurements and Save to Vault",
+    "fr": "L’écran Vos mensurations : la liste des mensurations et « Enregistrer dans le coffre »",
+    "pt": "O ecrã As tuas medidas: uma lista de medidas e Guardar no cofre",
+    "sw": "Skrini ya Vipimo vyako: orodha ya vipimo na Hifadhi kwenye hifadhi",
+    "ar": "شاشة مقاساتك: قائمة بالمقاسات وزر «حفظ في الخزنة»"
+  },
+  "lnYourBodyThe3DBody": {
+    "en": "Your Body: the 3D body turning from the front to the side and back",
+    "fr": "Votre corps : le corps en 3D qui pivote de face vers le profil, puis le dos",
+    "pt": "O teu corpo: o corpo 3D a rodar de frente para o lado e para as costas",
+    "sw": "Mwili wako: mwili wa 3D ukigeuka kutoka mbele hadi pembeni na nyuma",
+    "ar": "جسمك: الجسم ثلاثي الأبعاد يدور من الأمام إلى الجانب ثم الخلف"
+  },
+  "lnTryOnALookPlaced": {
+    "en": "Try On: a look placed on the 3D body with the fit of each area",
+    "fr": "Essayer : un look posé sur le corps en 3D, avec la coupe de chaque zone",
+    "pt": "Experimentar: um look sobre o corpo 3D com o ajuste de cada zona",
+    "sw": "Jaribu: vazi limewekwa kwenye mwili wa 3D pamoja na jinsi kila sehemu inavyokutosha",
+    "ar": "جرّب: إطلالة موضوعة على الجسم ثلاثي الأبعاد مع مدى ملاءمتها لكل منطقة"
+  },
+  "lnTheRequestAnOutfitScreen": {
+    "en": "The Request an Outfit screen: the request to review and a Submit Request button",
+    "fr": "L’écran Demander une tenue : la demande à vérifier et un bouton « Envoyer la demande »",
+    "pt": "O ecrã Pedir um look: o pedido para rever e um botão Enviar pedido",
+    "sw": "Skrini ya Omba vazi: ombi la kukagua na kitufe cha Tuma ombi",
+    "ar": "شاشة «اطلب إطلالة»: الطلب للمراجعة وزر «إرسال الطلب»"
+  },
+  "lnADesignerProfileCountsFollow": {
+    "en": "A designer profile: counts, Follow and Message buttons and a grid of looks",
+    "fr": "Un profil de styliste : compteurs, boutons Suivre et Message, et une grille de looks",
+    "pt": "Um perfil de estilista: contagens, botões Seguir e Mensagem e uma grelha de looks",
+    "sw": "Wasifu wa mbunifu: idadi, vitufe vya Fuata na Ujumbe, na gridi ya mavazi",
+    "ar": "ملف مصمم: الأعداد وزرا «متابعة» و«رسالة» وشبكة إطلالات"
+  },
+  "lnTheOrdersScreenAList": {
+    "en": "The Orders screen: a list of made-to-measure orders with their status",
+    "fr": "L’écran Commandes : la liste des commandes sur mesure avec leur statut",
+    "pt": "O ecrã Encomendas: uma lista de encomendas por medida com o respetivo estado",
+    "sw": "Skrini ya Oda: orodha ya oda za kushonwa kwa vipimo pamoja na hali zake",
+    "ar": "شاشة الطلبات: قائمة بطلبات «حسب المقاس» مع حالة كل طلب"
+  },
+  "lnTheAccountAndDataScreen": {
+    "en": "The Account and Data screen, then the private Measurement Vault with its values",
+    "fr": "L’écran Compte et données, puis le Coffre de mesures privé avec ses valeurs",
+    "pt": "O ecrã Conta e dados, depois o Cofre de medidas privado com os respetivos valores",
+    "sw": "Skrini ya Akaunti na data, kisha Hifadhi ya vipimo ya faragha yenye thamani zake",
+    "ar": "شاشة «الحساب والبيانات»، ثم خزنة المقاسات الخاصة بقيمها"
+  },
+  "lnAReelOfALace": {
+    "en": "A Reel of a lace gown from Atelier Ifeoma with the Follow button and look tag, then a swipe to the next Reel",
+    "fr": "Un Reel d’une robe en dentelle d’Atelier Ifeoma avec le bouton Suivre et l’étiquette du look, puis un glissement vers le Reel suivant",
+    "pt": "Um Reel de um vestido de renda do Atelier Ifeoma com o botão Seguir e a etiqueta do look, depois um deslize para o Reel seguinte",
+    "sw": "Reel ya gauni la lesi kutoka Atelier Ifeoma ikiwa na kitufe cha Fuata na lebo ya vazi, kisha kutelezesha hadi Reel inayofuata",
+    "ar": "ريل لفستان من الدانتيل من Atelier Ifeoma مع زر المتابعة ووسم الإطلالة، ثم تمرير إلى الريل التالي"
+  },
+  "lnTheApparuleFeedStoriesAnd": {
+    "en": "The Apparule feed: stories and a designer's post",
+    "fr": "Le fil Apparule : des stories et la publication d’un styliste",
+    "pt": "O feed da Apparule: stories e uma publicação de um estilista",
+    "sw": "Mlisho wa Apparule: hadithi na chapisho la mbunifu",
+    "ar": "خلاصة Apparule: قصص ومنشور لمصمم"
+  },
+  "lnScenes": {
+    "en": "Scenes",
+    "fr": "Scènes",
+    "pt": "Cenas",
+    "sw": "Mandhari",
+    "ar": "مشاهد"
+  },
+  "lnTrust": {
+    "en": "Trust",
+    "fr": "Confiance",
+    "pt": "Confiança",
+    "sw": "Uaminifu",
+    "ar": "الثقة"
+  },
+  "lnSeeHowItWorks": {
+    "en": "See How It Works",
+    "fr": "Voir comment ça marche",
+    "pt": "Ver como funciona",
+    "sw": "Tazama inavyofanya kazi",
+    "ar": "اكتشف كيف يعمل"
+  },
+  "lnSeeItFirst": {
+    "en": "See It First",
+    "fr": "Voir en premier",
+    "pt": "Ver primeiro",
+    "sw": "Ione kwanza",
+    "ar": "شاهده أولًا"
+  },
+  "lnFromSketchToRunwayWalk": {
+    "en": "From Sketch to Runway Walk",
+    "fr": "Du croquis au défilé",
+    "pt": "Do esboço ao desfile",
+    "sw": "Kutoka mchoro hadi jukwaani",
+    "ar": "من الرسم إلى عرض الأزياء"
+  },
+  "lnASketchBecomesADress": {
+    "en": "A sketch becomes a dress, two photos become your body and a look walks the runway.",
+    "fr": "Un croquis devient une robe, deux photos deviennent votre corps et un look défile sur le podium.",
+    "pt": "Um esboço torna-se um vestido, duas fotos tornam-se o teu corpo e um look desfila na passerelle.",
+    "sw": "Mchoro huwa gauni, picha mbili huwa mwili wako, na vazi hutembea jukwaani.",
+    "ar": "يتحول الرسم إلى فستان، وتتحول صورتان إلى جسمك، وتمشي الإطلالة على منصة العرض."
+  },
+  "lnJoinAsADesigner": {
+    "en": "Join as a Designer",
+    "fr": "Rejoindre en tant que styliste",
+    "pt": "Junta-te como estilista",
+    "sw": "Jiunge kama mbunifu",
+    "ar": "انضم كمصمم"
+  },
+  "lnYourBodyYourCall": {
+    "en": "Your Body, Your Call",
+    "fr": "Votre corps, votre choix",
+    "pt": "O teu corpo, a tua decisão",
+    "sw": "Mwili wako, uamuzi wako",
+    "ar": "جسمك، قرارك"
+  },
+  "lnYourPhotosAndMeasurementsAre": {
+    "en": "Your photos and measurements are private by default, and nothing is shared without your say.",
+    "fr": "Vos photos et vos mensurations sont privées par défaut, et rien n’est partagé sans votre accord.",
+    "pt": "As tuas fotos e medidas são privadas por predefinição e nada é partilhado sem a tua autorização.",
+    "sw": "Picha na vipimo vyako ni vya faragha kwa chaguo-msingi, na hakuna kinachoshirikiwa bila ridhaa yako.",
+    "ar": "صورك ومقاساتك خاصة افتراضيًا، ولا يُشارك شيء منها دون إذنك."
+  },
+  "lnJoinFashionSSocialRunway": {
+    "en": "Join Fashion’s Social Runway",
+    "fr": "Rejoignez le podium social de la mode",
+    "pt": "Entra na passerelle social da moda",
+    "sw": "Jiunge na jukwaa la kijamii la mitindo",
+    "ar": "انضم إلى منصة الموضة الاجتماعية"
+  },
+  "lnDownloadApparuleForIPhoneOr": {
+    "en": "Download Apparule for iPhone or Android, follow designers and try every look on your own body.",
+    "fr": "Téléchargez Apparule sur iPhone ou Android, suivez des stylistes et essayez chaque look sur votre propre corps.",
+    "pt": "Transfere a Apparule para iPhone ou Android, segue estilistas e experimenta cada look no teu corpo.",
+    "sw": "Pakua Apparule kwa iPhone au Android, fuata wabunifu na ujaribu kila vazi kwenye mwili wako mwenyewe.",
+    "ar": "حمّل Apparule لآيفون أو أندرويد، وتابع المصممين وجرّب كل إطلالة على جسمك."
+  },
+  "lnAbujaMadeToMeasure": {
+    "en": "Abuja · Made to Measure",
+    "fr": "Abuja · Sur mesure",
+    "pt": "Abuja · Por medida",
+    "sw": "Abuja · Kwa vipimo",
+    "ar": "Abuja · حسب المقاس"
+  },
+  "lnAWomanWithBraidedHair": {
+    "en": "A woman with braided hair in a strapless Ankara dress",
+    "fr": "Une femme aux cheveux tressés dans une robe bustier en Ankara",
+    "pt": "Uma mulher de cabelo entrançado com um vestido de Ankara sem alças",
+    "sw": "Mwanamke aliyesuka nywele, amevaa gauni la Ankara lisilo na mikanda",
+    "ar": "امرأة بشعر مضفور في فستان Ankara بلا حمالات"
+  },
+  "lnAbout12m": {
+    "en": "about ₦1.2m",
+    "fr": "environ ₦1,2 M",
+    "pt": "cerca de ₦1.2m",
+    "sw": "takriban ₦1.2m",
+    "ar": "نحو ₦1.2m"
+  },
+  "lnAtelierZainabStraplessAnkaraDress": {
+    "en": "Atelier Zainab Strapless Ankara dress, cut to your measure and ready in three weeks… more",
+    "fr": "Atelier Zainab Robe bustier en Ankara, coupée à vos mesures et prête en trois semaines… plus",
+    "pt": "Atelier Zainab Vestido de Ankara sem alças, cortado à tua medida e pronto em três semanas… mais",
+    "sw": "Atelier Zainab Gauni la Ankara lisilo na mikanda, limekatwa kwa vipimo vyako na tayari ndani ya wiki tatu… zaidi",
+    "ar": "Atelier Zainab فستان Ankara بلا حمالات، يُفصَّل على مقاسك ويكون جاهزًا خلال ثلاثة أسابيع… المزيد"
+  },
+  "lnViewAll86Comments": {
+    "en": "View all 86 comments",
+    "fr": "Voir les 86 commentaires",
+    "pt": "Ver os 86 comentários",
+    "sw": "Tazama maoni yote 86",
+    "ar": "عرض كل 86 تعليقًا"
+  },
+  "ln19HoursAgo": {
+    "en": "19 hours ago",
+    "fr": "il y a 19 heures",
+    "pt": "há 19 horas",
+    "sw": "saa 19 zilizopita",
+    "ar": "قبل 19 ساعة"
+  },
+  "lnACoupleInMatchingOlive": {
+    "en": "A couple in matching olive agbada and gele",
+    "fr": "Un couple en agbada et gele olive assortis",
+    "pt": "Um casal com agbada e gele a condizer, em verde-azeitona",
+    "sw": "Wanandoa waliovaa agbada na gele zinazolingana za kijani cha zeituni",
+    "ar": "زوجان بزي agbada وgele متطابقين بلون الزيتون"
+  },
+  "lnAtelierZainabAgbadaAndGele": {
+    "en": "Atelier Zainab Agbada and gele set for two, made to your measurements.",
+    "fr": "Atelier Zainab Ensemble agbada et gele pour deux, fait à vos mesures.",
+    "pt": "Atelier Zainab Conjunto de agbada e gele para dois, feito às tuas medidas.",
+    "sw": "Atelier Zainab Seti ya agbada na gele kwa watu wawili, imeshonwa kwa vipimo vyako.",
+    "ar": "Atelier Zainab طقم agbada وgele لشخصين، يُفصَّل على مقاساتك."
+  },
+  "lnViewAll52Comments": {
+    "en": "View all 52 comments",
+    "fr": "Voir les 52 commentaires",
+    "pt": "Ver os 52 comentários",
+    "sw": "Tazama maoni yote 52",
+    "ar": "عرض كل 52 تعليقًا"
+  },
+  "ln2DaysAgo": {
+    "en": "2 days ago",
+    "fr": "il y a 2 jours",
+    "pt": "há 2 dias",
+    "sw": "siku 2 zilizopita",
+    "ar": "قبل يومين"
+  },
+  "lnAnkaraSuit": {
+    "en": "Ankara Suit",
+    "fr": "Costume Ankara",
+    "pt": "Fato de Ankara",
+    "sw": "Suti ya Ankara",
+    "ar": "بدلة Ankara"
+  },
+  "lnAWomanInAYellow": {
+    "en": "A woman in a yellow and blue Ankara co-ord set on a beach",
+    "fr": "Une femme en ensemble coordonné Ankara jaune et bleu sur une plage",
+    "pt": "Uma mulher com um conjunto de Ankara amarelo e azul numa praia",
+    "sw": "Mwanamke aliyevaa seti ya Ankara ya njano na bluu ufukweni",
+    "ar": "امرأة بطقم Ankara منسّق أصفر وأزرق على الشاطئ"
+  },
+  "lnIroAndBubaSet": {
+    "en": "Iro and Buba Set",
+    "fr": "Ensemble iro et buba",
+    "pt": "Conjunto iro e buba",
+    "sw": "Seti ya iro na buba",
+    "ar": "طقم iro وbuba"
+  },
+  "lnAWomanInANavy": {
+    "en": "A woman in a navy iro and buba with a matching head wrap",
+    "fr": "Une femme en iro et buba bleu marine avec un foulard de tête assorti",
+    "pt": "Uma mulher com iro e buba azul-marinho e um lenço de cabeça a condizer",
+    "sw": "Mwanamke aliyevaa iro na buba za buluu iliyokolea pamoja na kitambaa cha kichwani kinacholingana",
+    "ar": "امرأة بطقم iro وbuba كحلي مع غطاء رأس متناسق"
+  },
+  "lnEmbroideredKaftan": {
+    "en": "Embroidered Kaftan",
+    "fr": "Kaftan brodé",
+    "pt": "Kaftan bordado",
+    "sw": "Kaftan iliyopambwa kwa darizi",
+    "ar": "Kaftan مطرّز"
+  },
+  "lnAWomanInALinen": {
+    "en": "A woman in a linen kaftan with red embroidery on the shoulders",
+    "fr": "Une femme en kaftan de lin avec une broderie rouge sur les épaules",
+    "pt": "Uma mulher com um kaftan de linho com bordado vermelho nos ombros",
+    "sw": "Mwanamke aliyevaa kaftan ya kitani yenye darizi nyekundu mabegani",
+    "ar": "امرأة بـkaftan من الكتان مع تطريز أحمر على الكتفين"
+  },
+  "lnAsoOkeAgbada": {
+    "en": "Aso Oke Agbada",
+    "fr": "Agbada en aso oke",
+    "pt": "Agbada em aso oke",
+    "sw": "Agbada ya aso oke",
+    "ar": "Agbada من aso oke"
+  },
+  "lnAManInABlue": {
+    "en": "A man in a blue agbada with gold embroidery and a cap",
+    "fr": "Un homme en agbada bleu brodé d’or, coiffé d’un bonnet",
+    "pt": "Um homem com uma agbada azul com bordado dourado e um barrete",
+    "sw": "Mwanamume aliyevaa agbada ya bluu yenye darizi ya dhahabu na kofia",
+    "ar": "رجل بزي agbada أزرق بتطريز ذهبي وقبعة"
+  },
+  "lnAManInAnOrange": {
+    "en": "A man in an orange and teal Ankara bomber jacket",
+    "fr": "Un homme en blouson bomber Ankara orange et bleu-vert",
+    "pt": "Um homem com um blusão bomber de Ankara laranja e azul-petróleo",
+    "sw": "Mwanamume aliyevaa koti la bomber la Ankara la rangi ya machungwa na kijani-bluu",
+    "ar": "رجل بسترة بومبر Ankara برتقالية وأزرق مخضر"
+  },
+  "lnAWomanInAPrinted": {
+    "en": "A woman in a printed wax-cloth blouse and long skirt",
+    "fr": "Une femme en blouse et longue jupe en tissu wax imprimé",
+    "pt": "Uma mulher com uma blusa de tecido wax estampado e uma saia comprida",
+    "sw": "Mwanamke aliyevaa blauzi ya kitambaa cha wax chenye michoro na sketi ndefu",
+    "ar": "امرأة ببلوزة من قماش الواكس المطبوع وتنورة طويلة"
+  },
+  "lnOccasionWear": {
+    "en": "Occasion wear",
+    "fr": "Tenues de cérémonie",
+    "pt": "Roupa de ocasião",
+    "sw": "Mavazi ya hafla",
+    "ar": "ملابس المناسبات"
+  },
+  "ln124kFollowers": {
+    "en": "12.4k followers",
+    "fr": "12,4 k abonnés",
+    "pt": "12.4k seguidores",
+    "sw": "wafuasi 12.4k",
+    "ar": "12.4k متابِع"
+  },
+  "lnAManInABright": {
+    "en": "A man in a bright Ankara two-piece suit",
+    "fr": "Un homme en costume deux-pièces Ankara éclatant",
+    "pt": "Um homem com um fato de duas peças de Ankara em cores vivas",
+    "sw": "Mwanamume aliyevaa suti ya vipande viwili ya Ankara yenye rangi angavu",
+    "ar": "رجل ببدلة Ankara زاهية من قطعتين"
+  },
+  "lnAnkaraAndAsoOke": {
+    "en": "Ankara and aso oke",
+    "fr": "Ankara et aso oke",
+    "pt": "Ankara e aso oke",
+    "sw": "Ankara na aso oke",
+    "ar": "Ankara وaso oke"
+  },
+  "ln81kFollowers": {
+    "en": "8.1k followers",
+    "fr": "8,1 k abonnés",
+    "pt": "8.1k seguidores",
+    "sw": "wafuasi 8.1k",
+    "ar": "8.1k متابِع"
+  },
+  "lnATailorPinningABodice": {
+    "en": "A tailor pinning a bodice on a dress form",
+    "fr": "Un tailleur épinglant un corsage sur un mannequin de couture",
+    "pt": "Um alfaiate a prender com alfinetes um corpete num manequim",
+    "sw": "Mshonaji akibandika kwa pini sehemu ya juu ya gauni kwenye maniken",
+    "ar": "خيّاط يثبّت صدرية فستان بالدبابيس على مانيكان"
+  },
+  "lnAFrontAndASide": {
+    "en": "A front and a side photo against a plain wall.",
+    "fr": "Une photo de face et une de profil devant un mur uni.",
+    "pt": "Uma foto de frente e outra de lado, contra uma parede lisa.",
+    "sw": "Picha ya mbele na ya pembeni mbele ya ukuta usio na michoro.",
+    "ar": "صورة أمامية وصورة جانبية أمام جدار سادة."
+  },
+  "lnGetYourMeasurements": {
+    "en": "Get Your Measurements",
+    "fr": "Obtenez vos mensurations",
+    "pt": "Obtém as tuas medidas",
+    "sw": "Pata vipimo vyako",
+    "ar": "احصل على مقاساتك"
+  },
+  "lnWeReadYourSizeFrom": {
+    "en": "We read your size from the photos and you check every figure.",
+    "fr": "Nous lisons votre taille sur les photos et vous vérifiez chaque valeur.",
+    "pt": "Lemos o teu tamanho a partir das fotos e tu confirmas cada valor.",
+    "sw": "Tunasoma ukubwa wako kutoka kwenye picha, nawe unahakiki kila kipimo.",
+    "ar": "نقرأ مقاسك من الصور، وتراجع أنت كل رقم."
+  },
+  "lnSeeYour3DBody": {
+    "en": "See Your 3D Body",
+    "fr": "Voyez votre corps en 3D",
+    "pt": "Vê o teu corpo 3D",
+    "sw": "Ona mwili wako wa 3D",
+    "ar": "شاهد جسمك ثلاثي الأبعاد"
+  },
+  "lnYourBodyIsBuiltIn": {
+    "en": "Your body is built in 3D from the two photos and kept in your private vault.",
+    "fr": "Votre corps est modélisé en 3D à partir des deux photos et conservé dans votre coffre privé.",
+    "pt": "O teu corpo é criado em 3D a partir das duas fotos e guardado no teu cofre privado.",
+    "sw": "Mwili wako unajengwa kwa 3D kutoka kwenye picha mbili na kuhifadhiwa kwenye hifadhi yako ya faragha.",
+    "ar": "يُبنى جسمك بثلاثة أبعاد من الصورتين ويُحفظ في خزنتك الخاصة."
+  },
+  "lnSeeHowEachLookFits": {
+    "en": "See how each look fits you, with every area read out.",
+    "fr": "Voyez comment chaque look vous va, zone par zone.",
+    "pt": "Vê como cada look te fica, com cada zona indicada.",
+    "sw": "Ona jinsi kila vazi linavyokutosha, kukiwa na usomaji wa kila sehemu.",
+    "ar": "شاهد مدى ملاءمة كل إطلالة لك، مع قراءة كل منطقة."
+  },
+  "lnOrderMadeToMeasure": {
+    "en": "Order Made to Measure",
+    "fr": "Commandez sur mesure",
+    "pt": "Encomenda por medida",
+    "sw": "Agiza kwa vipimo",
+    "ar": "اطلب حسب المقاس"
+  },
+  "lnTheDesignerCutsToYour": {
+    "en": "The designer cuts to your numbers and you pay securely in the app.",
+    "fr": "Le styliste coupe selon vos mesures et vous payez en toute sécurité dans l’application.",
+    "pt": "O estilista corta pelas tuas medidas e tu pagas com segurança na aplicação.",
+    "sw": "Mbunifu hukata kwa vipimo vyako nawe unalipa kwa usalama ndani ya programu.",
+    "ar": "يقصّ المصمم على مقاساتك، وتدفع بأمان داخل التطبيق."
+  },
+  "lnABodyFormingFrom2": {
+    "en": "A Body Forming from 2 Photos",
+    "fr": "Un corps qui prend forme à partir de 2 photos",
+    "pt": "Um corpo criado a partir de 2 fotos",
+    "sw": "Mwili unaojengeka kutoka picha 2",
+    "ar": "جسم يتشكل من صورتين"
+  },
+  "lnYourFrontAndSidePhotos": {
+    "en": "Your front and side photos become a 3D body you can see from the front, side and back, with your measurements drawn on.",
+    "fr": "Vos photos de face et de profil deviennent un corps en 3D que vous voyez de face, de profil et de dos, avec vos mensurations tracées dessus.",
+    "pt": "As tuas fotos de frente e de lado tornam-se um corpo 3D que podes ver de frente, de lado e de costas, com as tuas medidas desenhadas.",
+    "sw": "Picha zako za mbele na pembeni huwa mwili wa 3D unaoweza kuuona kutoka mbele, pembeni na nyuma, ukiwa na vipimo vyako vimewekwa juu yake.",
+    "ar": "تتحول صورتك الأمامية والجانبية إلى جسم ثلاثي الأبعاد تراه من الأمام والجانب والخلف، وعليه مقاساتك مرسومة."
+  },
+  "lnUploadYourDesigns": {
+    "en": "Upload Your Designs",
+    "fr": "Téléversez vos créations",
+    "pt": "Carrega os teus designs",
+    "sw": "Pakia miundo yako",
+    "ar": "ارفع تصاميمك"
+  },
+  "lnAddEachLookWithIts": {
+    "en": "Add each look with its fabrics and colours, and set your price.",
+    "fr": "Ajoutez chaque look avec ses tissus et ses couleurs, et fixez votre prix.",
+    "pt": "Adiciona cada look com os seus tecidos e cores e define o teu preço.",
+    "sw": "Ongeza kila vazi pamoja na vitambaa na rangi zake, kisha weka bei yako.",
+    "ar": "أضف كل إطلالة مع أقمشتها وألوانها، وحدّد سعرك."
+  },
+  "lnDrawInTheSketchPad": {
+    "en": "Draw in the Sketch Pad",
+    "fr": "Dessinez dans le carnet de croquis",
+    "pt": "Desenha no bloco de esboços",
+    "sw": "Chora kwenye ubao wa michoro",
+    "ar": "ارسم في لوح الرسم"
+  },
+  "lnSketchALookAndIt": {
+    "en": "Sketch a look and it becomes a 3D garment people can try on.",
+    "fr": "Croquez un look et il devient un vêtement 3D que chacun peut essayer.",
+    "pt": "Esboça um look e ele passa a ser uma peça 3D que as pessoas podem experimentar.",
+    "sw": "Chora vazi nalo huwa vazi la 3D ambalo watu wanaweza kujaribu.",
+    "ar": "ارسم إطلالة لتصبح قطعة ثلاثية الأبعاد يجرّبها الناس."
+  },
+  "lnSellWithBuiltInCommissions": {
+    "en": "Sell with Built-In Commissions",
+    "fr": "Vendez avec les demandes intégrées",
+    "pt": "Vende com encomendas integradas",
+    "sw": "Uza kwa maombi ya kushona yaliyojengewa ndani",
+    "ar": "بِع عبر طلبات التفصيل المدمجة"
+  },
+  "lnTakeMadeToMeasureOrders": {
+    "en": "Take made-to-measure orders with commissions built in.",
+    "fr": "Prenez des commandes sur mesure, avec les demandes intégrées.",
+    "pt": "Recebe encomendas por medida, com todo o processo já integrado.",
+    "sw": "Pokea oda za kushonwa kwa vipimo, maombi ya kushona yakiwa yamejengewa ndani.",
+    "ar": "استقبل طلبات حسب المقاس مع نظام طلبات التفصيل المدمج."
+  },
+  "lnOrConnectACuepriseStore": {
+    "en": "Or Connect a Cueprise Store",
+    "fr": "Ou connectez une boutique Cueprise",
+    "pt": "Ou liga uma loja Cueprise",
+    "sw": "Au unganisha duka la Cueprise",
+    "ar": "أو اربط متجر Cueprise"
+  },
+  "lnAlreadySellWithCuepriseConnect": {
+    "en": "Already sell with Cueprise? Connect your store and your products appear here.",
+    "fr": "Vous vendez déjà avec Cueprise ? Connectez votre boutique et vos produits apparaissent ici.",
+    "pt": "Já vendes com a Cueprise? Liga a tua loja e os teus produtos aparecem aqui.",
+    "sw": "Tayari unauza kwa Cueprise? Unganisha duka lako na bidhaa zako zitaonekana hapa.",
+    "ar": "تبيع عبر Cueprise بالفعل؟ اربط متجرك لتظهر منتجاتك هنا."
+  },
+  "lnPromotedPostsLabelledSponsored": {
+    "en": "Promoted Posts, Labelled Sponsored",
+    "fr": "Publications promues, étiquetées Sponsorisé",
+    "pt": "Publicações promovidas, marcadas como Patrocinado",
+    "sw": "Machapisho yaliyotangazwa, yenye lebo ya Imedhaminiwa",
+    "ar": "منشورات مروَّجة بوسم «ممول»"
+  },
+  "lnPromoteAPostToReach": {
+    "en": "Promote a post to reach more shoppers. Every promoted post carries a Sponsored label.",
+    "fr": "Promouvez une publication pour toucher plus d’acheteurs. Chaque publication promue porte l’étiquette Sponsorisé.",
+    "pt": "Promove uma publicação para chegares a mais compradores. Cada publicação promovida tem a etiqueta Patrocinado.",
+    "sw": "Tangaza chapisho ili uwafikie wanunuzi zaidi. Kila chapisho lililotangazwa lina lebo ya Imedhaminiwa.",
+    "ar": "روّج لمنشور ليصل إلى مزيد من المتسوقين. يحمل كل منشور مروَّج وسم «ممول»."
+  },
+  "lnMeasurementsStayInYourVault": {
+    "en": "Measurements stay in your vault",
+    "fr": "Les mensurations restent dans votre coffre",
+    "pt": "As medidas ficam no teu cofre",
+    "sw": "Vipimo hubaki kwenye hifadhi yako",
+    "ar": "تبقى مقاساتك في خزنتك"
+  },
+  "lnPrivate": {
+    "en": "Private",
+    "fr": "Privé",
+    "pt": "Privado",
+    "sw": "Faragha",
+    "ar": "خاصة"
+  },
+  "lnYouChooseWhatADesigner": {
+    "en": "You choose what a designer sees",
+    "fr": "Vous choisissez ce qu’un styliste voit",
+    "pt": "Tu escolhes o que um estilista vê",
+    "sw": "Wewe huchagua mbunifu anachokiona",
+    "ar": "أنت تختار ما يراه المصمم"
+  },
+  "lnAges13AndOverWith": {
+    "en": "Ages 13 and over, with a parent",
+    "fr": "13 ans et plus, avec un parent",
+    "pt": "A partir dos 13 anos, com encarregado de educação",
+    "sw": "Miaka 13 na zaidi, pamoja na mzazi",
+    "ar": "من 13 عامًا فأكثر، مع أحد الوالدين"
+  },
+  "ln13": {
+    "en": "13+",
+    "fr": "13+",
+    "pt": "13+",
+    "sw": "13+",
+    "ar": "13+"
+  },
+  "lnFashionThatFitsYouMade": {
+    "en": "Fashion that fits you, made to measure by designers.",
+    "fr": "Une mode qui vous va, faite sur mesure par des stylistes.",
+    "pt": "Moda que te assenta, feita por estilistas à tua medida.",
+    "sw": "Mitindo inayokutosha, iliyoshonwa kwa vipimo na wabunifu.",
+    "ar": "أزياء تناسبك، يُفصّلها المصممون على مقاسك."
+  },
+  "lnHowItWorks": {
+    "en": "How it works",
+    "fr": "Comment ça marche",
+    "pt": "Como funciona",
+    "sw": "Inavyofanya kazi",
+    "ar": "كيف يعمل"
+  },
+  "lnScrollScenes": {
+    "en": "Scroll scenes",
+    "fr": "Scènes au défilement",
+    "pt": "Cenas ao deslizar",
+    "sw": "Mandhari za kusogeza",
+    "ar": "مشاهد التمرير"
+  },
+  "lnTrustAndPrivacy": {
+    "en": "Trust and privacy",
+    "fr": "Confiance et confidentialité",
+    "pt": "Confiança e privacidade",
+    "sw": "Uaminifu na faragha",
+    "ar": "الثقة والخصوصية"
+  },
+  "lnTermsOfUse": {
+    "en": "Terms of use",
+    "fr": "Conditions d’utilisation",
+    "pt": "Termos de utilização",
+    "sw": "Masharti ya matumizi",
+    "ar": "شروط الاستخدام"
+  },
+  "lnAgeAndParentConsent": {
+    "en": "Age and parent consent",
+    "fr": "Âge et accord parental",
+    "pt": "Idade e consentimento dos pais",
+    "sw": "Umri na idhini ya mzazi",
+    "ar": "العمر وموافقة ولي الأمر"
+  },
+  "lnHelpCentre": {
+    "en": "Help centre",
+    "fr": "Centre d’aide",
+    "pt": "Centro de ajuda",
+    "sw": "Kituo cha msaada",
+    "ar": "مركز المساعدة"
+  },
+  "lnContactUs": {
+    "en": "Contact us",
+    "fr": "Nous contacter",
+    "pt": "Contacta-nos",
+    "sw": "Wasiliana nasi",
+    "ar": "تواصل معنا"
+  },
+  "lnPhotosAndPrivacy": {
+    "en": "Photos and privacy",
+    "fr": "Photos et confidentialité",
+    "pt": "Fotos e privacidade",
+    "sw": "Picha na faragha",
+    "ar": "الصور والخصوصية"
+  },
+  "lnDeleteMyAccount": {
+    "en": "Delete my account",
+    "fr": "Supprimer mon compte",
+    "pt": "Eliminar a minha conta",
+    "sw": "Futa akaunti yangu",
+    "ar": "حذف حسابي"
+  },
+  "lnChildSafety": {
+    "en": "Child safety",
+    "fr": "Sécurité des enfants",
+    "pt": "Segurança infantil",
+    "sw": "Usalama wa watoto",
+    "ar": "سلامة الأطفال"
+  },
+  "ln": {
+    "en": "© ",
+    "fr": "© ",
+    "pt": "© ",
+    "sw": "© ",
+    "ar": "© "
+  },
+  "ln2026ApparuleIsAProduct": {
+    "en": " 2026. Apparule™ is a Product of ",
+    "fr": " 2026. Apparule™ est un produit de ",
+    "pt": " 2026. Apparule™ é um produto da ",
+    "sw": " 2026. Apparule™ ni bidhaa ya ",
+    "ar": " 2026. Apparule™ منتج من "
+  },
+  "lnAllRightsReserved": {
+    "en": " All Rights Reserved.",
+    "fr": " Tous droits réservés.",
+    "pt": " Todos os direitos reservados.",
+    "sw": " Haki zote zimehifadhiwa.",
+    "ar": " جميع الحقوق محفوظة."
+  },
+  "lnConnections": {
+    "en": "Connections",
+    "fr": "Connexions",
+    "pt": "Ligações",
+    "sw": "Miunganisho",
+    "ar": "الاتصالات"
+  },
+  "lnLoadingTheArchitectureMap": {
+    "en": "Loading the architecture map",
+    "fr": "Chargement du plan d’architecture",
+    "pt": "A carregar o mapa da arquitetura",
+    "sw": "Inapakia ramani ya usanifu",
+    "ar": "جارٍ تحميل خريطة البنية"
+  },
+  "lnArchitectureServices": {
+    "en": "Architecture services",
+    "fr": "Services de l’architecture",
+    "pt": "Serviços da arquitetura",
+    "sw": "Huduma za usanifu",
+    "ar": "خدمات البنية"
+  },
+  "lnDetails": {
+    "en": "{name} details",
+    "fr": "Détails de {name}",
+    "pt": "Detalhes de {name}",
+    "sw": "Maelezo ya {name}",
+    "ar": "تفاصيل {name}"
+  },
+  "lnHoverOrTapAComponent": {
+    "en": "Hover or tap a component for what it does",
+    "fr": "Survolez ou touchez un composant pour voir son rôle",
+    "pt": "Passa o rato ou toca num componente para ver o que faz",
+    "sw": "Elea juu au gusa kijenzi ili kuona kinachofanya",
+    "ar": "مرّر المؤشر أو المس مكوّنًا لمعرفة وظيفته"
+  },
+  "lnLegend": {
+    "en": "Legend",
+    "fr": "Légende",
+    "pt": "Legenda",
+    "sw": "Maelezo ya alama",
+    "ar": "دليل الرموز"
+  },
+  "lnTapAComponentForWhat": {
+    "en": "Tap a component for what it does",
+    "fr": "Touchez un composant pour voir son rôle",
+    "pt": "Toca num componente para ver o que faz",
+    "sw": "Gusa kijenzi ili kuona kinachofanya",
+    "ar": "المس مكوّنًا لمعرفة وظيفته"
+  },
+  "lnCommands": {
+    "en": "{name} commands",
+    "fr": "Commandes {name}",
+    "pt": "Comandos de {name}",
+    "sw": "Amri za {name}",
+    "ar": "أوامر {name}"
+  },
+  "lnGoodFirstIssues": {
+    "en": "Good First Issues →",
+    "fr": "Bons premiers tickets →",
+    "pt": "Boas issues para começar →",
+    "sw": "Masuala mazuri ya kuanzia →",
+    "ar": "مشكلات مناسبة للبداية ←"
+  },
+  "lnCONTRIBUTINGMd": {
+    "en": "CONTRIBUTING.md →",
+    "fr": "CONTRIBUTING.md →",
+    "pt": "CONTRIBUTING.md →",
+    "sw": "CONTRIBUTING.md →",
+    "ar": "CONTRIBUTING.md ←"
+  },
+  "lnApparuleLabOnDiscord": {
+    "en": "#apparule-lab on Discord →",
+    "fr": "#apparule-lab sur Discord →",
+    "pt": "#apparule-lab no Discord →",
+    "sw": "#apparule-lab kwenye Discord →",
+    "ar": "#apparule-lab على Discord ←"
+  },
+  "lnStarOnGitHub": {
+    "en": "Star on GitHub",
+    "fr": "Étoile sur GitHub",
+    "pt": "Dar estrela no GitHub",
+    "sw": "Weka nyota kwenye GitHub",
+    "ar": "ضع نجمة على GitHub"
+  },
+  "lnShips": {
+    "en": "Ships",
+    "fr": "Inclus",
+    "pt": "Inclui",
+    "sw": "Inayojumuishwa",
+    "ar": "ما يتضمنه"
+  },
+  "lnClients": {
+    "en": "Clients",
+    "fr": "Clients",
+    "pt": "Clientes",
+    "sw": "Programu za mteja",
+    "ar": "تطبيقات العميل"
+  },
+  "lnProviders": {
+    "en": "Providers",
+    "fr": "Fournisseurs",
+    "pt": "Fornecedores",
+    "sw": "Watoa huduma",
+    "ar": "المزوّدون"
+  },
+  "lnAPIAndGateway": {
+    "en": "API and Gateway",
+    "fr": "API et passerelle",
+    "pt": "API e gateway",
+    "sw": "API na Gateway",
+    "ar": "واجهة API والبوابة"
+  },
+  "lnDataAndEvents": {
+    "en": "Data and Events",
+    "fr": "Données et événements",
+    "pt": "Dados e eventos",
+    "sw": "Data na matukio",
+    "ar": "البيانات والأحداث"
+  },
+  "lnWorkers": {
+    "en": "Workers",
+    "fr": "Workers",
+    "pt": "Workers",
+    "sw": "Workers",
+    "ar": "المعالِجات"
+  },
+  "lnTheAppGuidedTwoPose": {
+    "en": "The app: guided two-pose capture, feed, orders.",
+    "fr": "L’application : capture guidée en deux poses, fil, commandes.",
+    "pt": "A aplicação: captura guiada em duas poses, feed, encomendas.",
+    "sw": "Programu: kunasa kwa mwongozo kwa pozi mbili, mlisho, oda.",
+    "ar": "التطبيق: التقاط موجَّه بوضعيتين، والخلاصة، والطلبات."
+  },
+  "lnLandingDocsHubAndDashboard": {
+    "en": "Landing, docs hub and dashboard; proxies /api/v1.",
+    "fr": "Page d’accueil, portail de documentation et tableau de bord ; sert de proxy pour /api/v1.",
+    "pt": "Página inicial, centro de documentação e painel; faz proxy de /api/v1.",
+    "sw": "Ukurasa wa kuwasili, kituo cha nyaraka na dashibodi; hufanya proksi ya /api/v1.",
+    "ar": "صفحة الهبوط ومركز التوثيق ولوحة التحكم؛ ويعمل وكيلًا لـ/api/v1."
+  },
+  "lnSweeps": {
+    "en": "Sweeps",
+    "fr": "Balayages",
+    "pt": "Varrimentos",
+    "sw": "Kazi zilizopangwa",
+    "ar": "عمليات المسح"
+  },
+  "lnScheduledSweepsCapturesOrdersReconcile": {
+    "en": "Scheduled sweeps: captures, orders, reconcile and retention.",
+    "fr": "Balayages planifiés : captures, commandes, rapprochement et rétention.",
+    "pt": "Varrimentos agendados: capturas, encomendas, reconciliação e retenção.",
+    "sw": "Kazi zilizopangwa: kunasa, oda, upatanisho wa hesabu na uhifadhi.",
+    "ar": "عمليات مسح مجدولة: اللقطات والطلبات والمطابقة والاحتفاظ بالبيانات."
+  },
+  "lnTheWholeProductAPIAuth": {
+    "en": "The whole product API: auth, social, orders; authorizes every upload and stores every decision.",
+    "fr": "L’API de tout le produit : authentification, social, commandes ; elle autorise chaque envoi et enregistre chaque décision.",
+    "pt": "A API de todo o produto: autenticação, social, encomendas; autoriza cada upload e guarda cada decisão.",
+    "sw": "API ya bidhaa nzima: uthibitishaji, mitandao ya kijamii, oda; huidhinisha kila upakiaji na kuhifadhi kila uamuzi.",
+    "ar": "واجهة API للمنتج كاملًا: المصادقة والتواصل الاجتماعي والطلبات؛ تأذن بكل رفع وتحفظ كل قرار."
+  },
+  "lnThinGatewayVerifiesTicketsChecks": {
+    "en": "Thin gateway: verifies tickets, checks and cleans images, hands off by pointer.",
+    "fr": "Passerelle légère : vérifie les tickets, contrôle et nettoie les images, transmet par pointeur.",
+    "pt": "Gateway leve: verifica tickets, valida e limpa imagens, passa o trabalho por ponteiro.",
+    "sw": "Gateway nyembamba: hukagua tiketi, hukagua na kusafisha picha, na kukabidhi kwa kielekezi.",
+    "ar": "بوابة خفيفة: تتحقق من التذاكر، وتفحص الصور وتنظّفها، وتسلّمها بمؤشر."
+  },
+  "lnSocketGatewayATicketOpens": {
+    "en": "Socket gateway: a ticket opens one socket per app or tab, and Redis pings fan out to it.",
+    "fr": "Passerelle de sockets : un ticket ouvre un socket par application ou par onglet, et les pings Redis y sont diffusés.",
+    "pt": "Gateway de sockets: um ticket abre um socket por aplicação ou separador, e os pings do Redis são distribuídos por ele.",
+    "sw": "Gateway ya socket: tiketi hufungua socket moja kwa kila programu au kichupo, na pings za Redis husambazwa kwake.",
+    "ar": "بوابة Socket: تفتح التذكرة socket واحدًا لكل تطبيق أو تبويب، وتصله إشارات Redis."
+  },
+  "lnTheSystemOfRecordRead": {
+    "en": "The system of record, read and written only by api/common, with row-level security.",
+    "fr": "Le système de référence, lu et écrit uniquement par api/common, avec sécurité au niveau des lignes.",
+    "pt": "O sistema de registo, lido e escrito apenas por api/common, com segurança ao nível da linha.",
+    "sw": "Mfumo mkuu wa kumbukumbu, unaosomwa na kuandikwa na api/common pekee, wenye usalama wa kiwango cha safu.",
+    "ar": "السجل المرجعي للنظام، يقرأه ويكتب فيه api/common وحده، مع أمان على مستوى الصفوف."
+  },
+  "lnHoldsTheRateLimitWindows": {
+    "en": "Holds the rate-limit windows and the ping channels api/realtime fans out.",
+    "fr": "Conserve les fenêtres de limitation de débit et les canaux de ping que api/realtime diffuse.",
+    "pt": "Guarda as janelas de limitação de taxa e os canais de ping que api/realtime distribui.",
+    "sw": "Huhifadhi madirisha ya kikomo cha kasi na chaneli za ping ambazo api/realtime husambaza.",
+    "ar": "يحتفظ بنوافذ تحديد المعدّل وقنوات الإشارات التي يوزّعها api/realtime."
+  },
+  "lnTheSharedBusCuelabsUploads": {
+    "en": "The shared bus: cuelabs.uploads, cuelabs.requests and cuelabs.results.",
+    "fr": "Le bus partagé : cuelabs.uploads, cuelabs.requests et cuelabs.results.",
+    "pt": "O barramento partilhado: cuelabs.uploads, cuelabs.requests e cuelabs.results.",
+    "sw": "Basi la pamoja: cuelabs.uploads, cuelabs.requests na cuelabs.results.",
+    "ar": "الناقل المشترك: cuelabs.uploads وcuelabs.requests وcuelabs.results."
+  },
+  "lnObjectStorage": {
+    "en": "Object storage",
+    "fr": "Stockage d’objets",
+    "pt": "Armazenamento de objetos",
+    "sw": "Hifadhi ya vitu",
+    "ar": "تخزين الكائنات"
+  },
+  "lnHoldsTheImagesTmpCaptures": {
+    "en": "Holds the images: tmp, captures, media, attachments and exports.",
+    "fr": "Conserve les images : tmp, captures, médias, pièces jointes et exports.",
+    "pt": "Guarda as imagens: tmp, captures, media, attachments e exports.",
+    "sw": "Huhifadhi picha: tmp, captures, media, attachments na exports.",
+    "ar": "يحفظ الصور: tmp وcaptures وmedia وattachments وexports."
+  },
+  "lnEveryMoneyDecisionPlusPush": {
+    "en": "Every money decision, plus push and email delivery.",
+    "fr": "Chaque décision financière, plus l’envoi des notifications push et des e-mails.",
+    "pt": "Todas as decisões de dinheiro, mais o envio de push e e-mail.",
+    "sw": "Kila uamuzi wa fedha, pamoja na utumaji wa arifa za push na barua pepe.",
+    "ar": "كل قرار مالي، إضافةً إلى تسليم الإشعارات الفورية والبريد."
+  },
+  "lnPoseQCAndBodyMeasurements": {
+    "en": "Pose QC and body measurements from the two photos.",
+    "fr": "Contrôle qualité de la pose et mensurations du corps à partir des deux photos.",
+    "pt": "Controlo de qualidade da pose e medidas corporais a partir das duas fotos.",
+    "sw": "Ukaguzi wa ubora wa pozi na vipimo vya mwili kutoka kwenye picha mbili.",
+    "ar": "فحص جودة الوضعية وقياسات الجسم من الصورتين."
+  },
+  "lnVideoTranscodingAndLiveChannels": {
+    "en": "Video transcoding and live channels.",
+    "fr": "Transcodage vidéo et canaux en direct.",
+    "pt": "Transcodificação de vídeo e canais em direto.",
+    "sw": "Ubadilishaji wa umbizo la video (transcoding) na chaneli za moja kwa moja.",
+    "ar": "تحويل ترميز الفيديو والقنوات المباشرة."
+  },
+  "lnTheUploadGateFashionAnd": {
+    "en": "The upload gate: fashion and safety verdicts on images and video frames.",
+    "fr": "La porte d’envoi : verdicts mode et sécurité sur les images et les trames vidéo.",
+    "pt": "A porta de entrada dos uploads: veredictos de moda e segurança sobre imagens e fotogramas de vídeo.",
+    "sw": "Lango la upakiaji: hukumu za mitindo na usalama kwenye picha na fremu za video.",
+    "ar": "بوابة الرفع: أحكام الموضة والسلامة على الصور وإطارات الفيديو."
+  },
+  "lnChargesTransfersAndRefundsSigned": {
+    "en": "Charges, transfers and refunds; signed webhooks reach api/common.",
+    "fr": "Encaissements, transferts et remboursements ; des webhooks signés parviennent à api/common.",
+    "pt": "Cobranças, transferências e reembolsos; webhooks assinados chegam a api/common.",
+    "sw": "Makato, uhamisho na marejesho; webhooks zilizosainiwa hufika api/common.",
+    "ar": "الرسوم والتحويلات والمبالغ المستردة؛ وتصل webhooks الموقّعة إلى api/common."
+  },
+  "lnPaymentProviderForTheCurrencies": {
+    "en": "Payment provider for the currencies Paystack does not serve.",
+    "fr": "Prestataire de paiement pour les devises que Paystack ne couvre pas.",
+    "pt": "Fornecedor de pagamentos para as moedas que o Paystack não serve.",
+    "sw": "Mtoa huduma wa malipo kwa sarafu ambazo Paystack haihudumii.",
+    "ar": "مزوّد دفع للعملات التي لا يدعمها Paystack."
+  },
+  "lnDeliversTheMoneyEmails": {
+    "en": "Delivers the money emails.",
+    "fr": "Envoie les e-mails financiers.",
+    "pt": "Envia os e-mails financeiros.",
+    "sw": "Hutuma barua pepe za fedha.",
+    "ar": "يسلّم رسائل البريد المالية."
+  },
+  "lnDeliversPushNotifications": {
+    "en": "Delivers push notifications.",
+    "fr": "Envoie les notifications push.",
+    "pt": "Envia notificações push.",
+    "sw": "Hutuma arifa za push.",
+    "ar": "يسلّم الإشعارات الفورية."
+  },
+  "lnRESTCalls": {
+    "en": "REST calls",
+    "fr": "Appels REST",
+    "pt": "Chamadas REST",
+    "sw": "Miito ya REST",
+    "ar": "استدعاءات REST"
+  },
+  "lnUploadsWithATicket": {
+    "en": "Uploads with a ticket",
+    "fr": "Envois avec un ticket",
+    "pt": "Uploads com ticket",
+    "sw": "Upakiaji kwa tiketi",
+    "ar": "رفع بتذكرة"
+  },
+  "lnApiV1Proxy": {
+    "en": "/api/v1 proxy",
+    "fr": "Proxy /api/v1",
+    "pt": "Proxy de /api/v1",
+    "sw": "Proksi ya /api/v1",
+    "ar": "وكيل /api/v1"
+  },
+  "lnUploadsThroughTheProxy": {
+    "en": "Uploads through the proxy",
+    "fr": "Envois via le proxy",
+    "pt": "Uploads através do proxy",
+    "sw": "Upakiaji kupitia proksi",
+    "ar": "رفع عبر الوكيل"
+  },
+  "lnOneSocketPerAppOpened": {
+    "en": "One socket per app, opened with a ticket",
+    "fr": "Un socket par application, ouvert avec un ticket",
+    "pt": "Um socket por aplicação, aberto com um ticket",
+    "sw": "Socket moja kwa kila programu, inayofunguliwa kwa tiketi",
+    "ar": "socket واحد لكل تطبيق، يُفتح بتذكرة"
+  },
+  "lnOneSocketPerTabOpened": {
+    "en": "One socket per tab, opened with a ticket",
+    "fr": "Un socket par onglet, ouvert avec un ticket",
+    "pt": "Um socket por separador, aberto com um ticket",
+    "sw": "Socket moja kwa kila kichupo, inayofunguliwa kwa tiketi",
+    "ar": "socket واحد لكل تبويب، يُفتح بتذكرة"
+  },
+  "lnSignedWebhooks": {
+    "en": "Signed webhooks",
+    "fr": "Webhooks signés",
+    "pt": "Webhooks assinados",
+    "sw": "Webhooks zilizosainiwa",
+    "ar": "Webhooks موقّعة"
+  },
+  "lnScheduledSweeps": {
+    "en": "Scheduled sweeps",
+    "fr": "Balayages planifiés",
+    "pt": "Varrimentos agendados",
+    "sw": "Kazi zilizopangwa",
+    "ar": "عمليات مسح مجدولة"
+  },
+  "lnSolePostgresClient": {
+    "en": "Sole Postgres client",
+    "fr": "Seul client Postgres",
+    "pt": "Único cliente do Postgres",
+    "sw": "Mteja pekee wa Postgres",
+    "ar": "عميل Postgres الوحيد"
+  },
+  "lnRateLimitsPublishesPings": {
+    "en": "Rate limits, publishes pings",
+    "fr": "Limites de débit, publie les pings",
+    "pt": "Limites de taxa, publica pings",
+    "sw": "Hudhibiti kasi, hutuma pings",
+    "ar": "تحديد المعدّل، ونشر الإشارات"
+  },
+  "lnMovesConfirmedImages": {
+    "en": "Moves confirmed images",
+    "fr": "Déplace les images confirmées",
+    "pt": "Move as imagens confirmadas",
+    "sw": "Huhamisha picha zilizothibitishwa",
+    "ar": "ينقل الصور المؤكدة"
+  },
+  "lnOutboxOutResultsIn": {
+    "en": "Outbox out, results in",
+    "fr": "Outbox en sortie, résultats en entrée",
+    "pt": "Outbox à saída, resultados à entrada",
+    "sw": "Outbox nje, matokeo ndani",
+    "ar": "outbox صادر، ونتائج واردة"
+  },
+  "lnSubscribesToPingChannels": {
+    "en": "Subscribes to ping channels",
+    "fr": "S’abonne aux canaux de ping",
+    "pt": "Subscreve os canais de ping",
+    "sw": "Hujisajili kwenye chaneli za ping",
+    "ar": "يشترك في قنوات الإشارات"
+  },
+  "lnPointersOnCuelabsUploads": {
+    "en": "Pointers on cuelabs.uploads",
+    "fr": "Pointeurs sur cuelabs.uploads",
+    "pt": "Ponteiros em cuelabs.uploads",
+    "sw": "Vielekezi kwenye cuelabs.uploads",
+    "ar": "مؤشرات على cuelabs.uploads"
+  },
+  "lnCleanedImagesToTmp": {
+    "en": "Cleaned images to tmp",
+    "fr": "Images nettoyées vers tmp",
+    "pt": "Imagens limpas para tmp",
+    "sw": "Picha zilizosafishwa hadi tmp",
+    "ar": "صور منظّفة إلى tmp"
+  },
+  "lnAVerdictBeforeAnythingIs": {
+    "en": "A verdict before anything is stored",
+    "fr": "Un verdict avant tout stockage",
+    "pt": "Um veredicto antes de guardar o que quer que seja",
+    "sw": "Hukumu kabla chochote hakijahifadhiwa",
+    "ar": "حكم قبل تخزين أي شيء"
+  },
+  "lnCaptureReadyInCaptureMeasured": {
+    "en": "capture.ready in, capture.measured out",
+    "fr": "capture.ready en entrée, capture.measured en sortie",
+    "pt": "capture.ready à entrada, capture.measured à saída",
+    "sw": "capture.ready ndani, capture.measured nje",
+    "ar": "capture.ready وارد، وcapture.measured صادر"
+  },
+  "lnReadsTheTmpImages": {
+    "en": "Reads the tmp images",
+    "fr": "Lit les images de tmp",
+    "pt": "Lê as imagens de tmp",
+    "sw": "Husoma picha za tmp",
+    "ar": "يقرأ صور tmp"
+  },
+  "lnOrdersAndProviderEventsIn": {
+    "en": "Orders and provider events in, payments.outcome out",
+    "fr": "Commandes et événements du fournisseur en entrée, payments.outcome en sortie",
+    "pt": "Encomendas e eventos do fornecedor à entrada, payments.outcome à saída",
+    "sw": "Oda na matukio ya mtoa huduma ndani, payments.outcome nje",
+    "ar": "الطلبات وأحداث المزوّد واردة، وpayments.outcome صادر"
+  },
+  "lnTranscodeAndLiveRequestsIn": {
+    "en": "Transcode and live requests in, results out",
+    "fr": "Demandes de transcodage et de direct en entrée, résultats en sortie",
+    "pt": "Pedidos de transcodificação e de direto à entrada, resultados à saída",
+    "sw": "Maombi ya transcode na ya moja kwa moja ndani, matokeo nje",
+    "ar": "طلبات التحويل والبث المباشر واردة، والنتائج صادرة"
+  },
+  "lnLiveFramesForAVerdict": {
+    "en": "Live frames for a verdict",
+    "fr": "Trames du direct pour un verdict",
+    "pt": "Fotogramas em direto para um veredicto",
+    "sw": "Fremu za moja kwa moja kwa ajili ya hukumu",
+    "ar": "إطارات البث المباشر لإصدار حكم"
+  },
+  "lnWritesTheVideoLadder": {
+    "en": "Writes the video ladder",
+    "fr": "Écrit l’échelle de débits vidéo",
+    "pt": "Escreve a escada de qualidades do vídeo",
+    "sw": "Huandika ngazi za video",
+    "ar": "يكتب سلّم جودات الفيديو"
+  },
+  "lnTransfersAndRefunds": {
+    "en": "Transfers and refunds",
+    "fr": "Transferts et remboursements",
+    "pt": "Transferências e reembolsos",
+    "sw": "Uhamisho na marejesho",
+    "ar": "التحويلات والمبالغ المستردة"
+  },
+  "lnPayments": {
+    "en": "Payments",
+    "fr": "Paiements",
+    "pt": "Pagamentos",
+    "sw": "Malipo",
+    "ar": "المدفوعات"
+  },
+  "lnMoneyEmails": {
+    "en": "Money emails",
+    "fr": "E-mails financiers",
+    "pt": "E-mails financeiros",
+    "sw": "Barua pepe za fedha",
+    "ar": "رسائل البريد المالية"
+  },
+  "lnPush": {
+    "en": "Push",
+    "fr": "Push",
+    "pt": "Push",
+    "sw": "Push",
+    "ar": "الإشعارات الفورية"
+  },
+  "lnKafkaEvent": {
+    "en": "Kafka event",
+    "fr": "Événement Kafka",
+    "pt": "Evento Kafka",
+    "sw": "Tukio la Kafka",
+    "ar": "حدث Kafka"
+  },
+  "lnData": {
+    "en": "Data",
+    "fr": "Données",
+    "pt": "Dados",
+    "sw": "Data",
+    "ar": "البيانات"
+  },
+  "lnSelfHost": {
+    "en": "Self-Host",
+    "fr": "Auto-hébergement",
+    "pt": "Auto-alojamento",
+    "sw": "Jiendeshee",
+    "ar": "استضافة ذاتية"
+  },
+  "lnDevelopers": {
+    "en": "Developers",
+    "fr": "Développeurs",
+    "pt": "Programadores",
+    "sw": "Wasanidi",
+    "ar": "المطورون"
+  },
+  "lnFAQ": {
+    "en": "FAQ",
+    "fr": "FAQ",
+    "pt": "FAQ",
+    "sw": "Maswali",
+    "ar": "الأسئلة الشائعة"
+  },
+  "lnOpenSource": {
+    "en": "Open Source",
+    "fr": "Open source",
+    "pt": "Código aberto",
+    "sw": "Chanzo huria",
+    "ar": "مفتوح المصدر"
+  },
+  "lnForDevelopersHackOnThe": {
+    "en": "For Developers — Hack on the Interesting Parts",
+    "fr": "Pour les développeurs — plongez dans les parties intéressantes",
+    "pt": "Para programadores — mexe nas partes interessantes",
+    "sw": "Kwa wasanidi — shughulikia sehemu za kusisimua",
+    "ar": "للمطورين — اعمل على الأجزاء الشيّقة"
+  },
+  "lnFlutterGoNodePythonCV": {
+    "en": "Flutter · Go · Node · Python CV · Next.js — MIT licensed, api/common + function-named services",
+    "fr": "Flutter · Go · Node · Python vision · Next.js — sous licence MIT, api/common + services nommés d’après leur fonction",
+    "pt": "Flutter · Go · Node · Python CV · Next.js — licença MIT, api/common + serviços com nome pela função",
+    "sw": "Flutter · Go · Node · Python CV · Next.js — leseni ya MIT, api/common + huduma zilizopewa majina kwa kazi zake",
+    "ar": "Flutter · Go · Node · Python CV · Next.js — برخصة MIT، وapi/common مع خدمات سُمّيت بحسب وظائفها"
+  },
+  "lnMediaPipePoseQC": {
+    "en": "MediaPipe Pose QC",
+    "fr": "Contrôle qualité de pose MediaPipe",
+    "pt": "MediaPipe Pose QC",
+    "sw": "Ukaguzi wa pozi kwa MediaPipe",
+    "ar": "فحص جودة الوضعية بـ MediaPipe"
+  },
+  "lnQualityGatesInPythonThat": {
+    "en": "Quality gates in Python that reject blur, tilt and partial bodies before they reach the model — 11 failure codes, each with its own retake guidance.",
+    "fr": "Des contrôles qualité en Python qui rejettent le flou, l’inclinaison et les corps partiels avant qu’ils n’atteignent le modèle — 11 codes d’échec, chacun avec ses propres conseils pour refaire la photo.",
+    "pt": "Verificações de qualidade em Python que rejeitam desfoque, inclinação e corpos parciais antes de chegarem ao modelo — 11 códigos de falha, cada um com a sua orientação para repetir a foto.",
+    "sw": "Vizuizi vya ubora kwa Python vinavyokataa picha zenye ukungu, zilizoinama au zisizoonyesha mwili mzima kabla hazijafika kwenye modeli — misimbo 11 ya hitilafu, kila msimbo na mwongozo wake wa kupiga upya.",
+    "ar": "بوابات جودة بلغة Python ترفض الصور الضبابية والمائلة والأجسام الجزئية قبل وصولها إلى النموذج — 11 رمزًا للفشل، ولكل رمز إرشاد خاص لإعادة الالتقاط."
+  },
+  "lnAnnyBodyModeling": {
+    "en": "Anny Body Modeling",
+    "fr": "Modélisation du corps Anny",
+    "pt": "Modelação corporal com Anny",
+    "sw": "Uundaji wa mwili kwa Anny",
+    "ar": "نمذجة الجسم بـ Anny"
+  },
+  "lnFitAParametricBodyMesh": {
+    "en": "Fit a parametric body mesh from two views, then turn vertices into tape-measure girths. CV that ships to real tailors, not a paper demo.",
+    "fr": "Ajustez un maillage corporel paramétrique à partir de deux vues, puis transformez les sommets en tours de mesure au mètre ruban. De la vision par ordinateur livrée à de vrais tailleurs, pas une simple démo de recherche.",
+    "pt": "Ajusta uma malha corporal paramétrica a partir de duas vistas e transforma os vértices em perímetros de fita métrica. Visão computacional que serve alfaiates a sério, não uma demo de artigo científico.",
+    "sw": "Linganisha mesh ya mwili ya kiparametriki kutoka mionekano miwili, kisha ubadilishe vipeo kuwa vipimo vya mzingo vya utepe. CV inayowafikia washonaji halisi, si onyesho la kitafiti tu.",
+    "ar": "ركّب شبكة جسم بارامترية من منظورين، ثم حوّل رؤوسها (vertices) إلى محيطات كما يقيسها شريط القياس. رؤية حاسوبية تصل إلى خيّاطين حقيقيين، لا مجرد عرض تجريبي لورقة بحثية."
+  },
+  "lnEscrowOrderLifecycle": {
+    "en": "Escrow Order Lifecycle",
+    "fr": "Cycle de vie d’une commande sous séquestre",
+    "pt": "Ciclo de vida da encomenda em garantia",
+    "sw": "Mzunguko wa oda kwa dhamana (escrow)",
+    "ar": "دورة حياة الطلب بالضمان"
+  },
+  "lnAGoOrderStateMachine": {
+    "en": "A Go order state machine with every money decision in Python: quotes, escrow holds, auto-refund deadlines, payouts on a balanced ledger. Every transition tested.",
+    "fr": "Une machine à états de commande en Go, avec chaque décision financière en Python : devis, retenues sous séquestre, délais de remboursement automatique, versements sur un grand livre équilibré. Chaque transition est testée.",
+    "pt": "Uma máquina de estados de encomendas em Go, com todas as decisões de dinheiro em Python: orçamentos, retenções em garantia, prazos de reembolso automático, pagamentos num livro-razão equilibrado. Cada transição testada.",
+    "sw": "Mashine ya hali za oda kwa Go, na kila uamuzi wa fedha kwa Python: bei, malipo yanayoshikiliwa kwa dhamana, tarehe za kurejesha pesa kiotomatiki, malipo kwa wabunifu kwenye leja iliyosawazishwa. Kila mpito umejaribiwa.",
+    "ar": "آلة حالات للطلب بلغة Go، وكل قرار مالي بلغة Python: عروض الأسعار، وحجز الأموال في الضمان، ومواعيد الاسترداد التلقائي، والدفعات على دفتر متوازن. كل انتقال مختبَر."
+  },
+  "lnSelfHostOwnYourData": {
+    "en": "Self-Host — Own Your Data",
+    "fr": "Auto-hébergement — gardez vos données",
+    "pt": "Auto-alojamento — os teus dados são teus",
+    "sw": "Jiendeshee — miliki data yako",
+    "ar": "استضافة ذاتية — بياناتك ملكك"
+  },
+  "lnRunApparuleForYourAtelier": {
+    "en": "Run Apparule for your atelier, your fashion school, or your city's designer community. One command brings up every service — API, CV pipeline, dashboard — on your own Postgres and S3-compatible storage. Your customers' measurements never leave your box.",
+    "fr": "Faites tourner Apparule pour votre atelier, votre école de mode ou la communauté de stylistes de votre ville. Une seule commande lance tous les services — API, pipeline de vision, tableau de bord — sur votre propre Postgres et un stockage compatible S3. Les mensurations de vos clients ne quittent jamais votre machine.",
+    "pt": "Põe a Apparule a funcionar para o teu atelier, a tua escola de moda ou a comunidade de estilistas da tua cidade. Um comando levanta todos os serviços — API, pipeline de visão computacional, painel — no teu próprio Postgres e em armazenamento compatível com S3. As medidas dos teus clientes nunca saem do teu servidor.",
+    "sw": "Endesha Apparule kwa atelier yako, shule yako ya mitindo, au jumuiya ya wabunifu wa jiji lako. Amri moja huwasha kila huduma — API, mfumo wa CV, dashibodi — kwenye Postgres yako na hifadhi inayooana na S3. Vipimo vya wateja wako havitoki kamwe kwenye seva yako.",
+    "ar": "شغّل Apparule لأتيليهك أو مدرسة الأزياء أو مجتمع المصممين في مدينتك. أمر واحد يشغّل كل الخدمات — API وخط الرؤية الحاسوبية ولوحة التحكم — على Postgres وتخزين متوافق مع S3 خاصين بك. لا تغادر مقاسات عملائك خادمك أبدًا."
+  },
+  "lnAllServicesYourStorageNo": {
+    "en": "All services, your storage, no lock-in.",
+    "fr": "Tous les services, votre stockage, sans dépendance.",
+    "pt": "Todos os serviços, o teu armazenamento, sem dependência de fornecedor.",
+    "sw": "Huduma zote, hifadhi yako, bila kufungwa na muuzaji mmoja.",
+    "ar": "كل الخدمات، وتخزينك أنت، دون ارتباط بمزوّد."
+  },
+  "lnReadTheSelfHostGuide": {
+    "en": "Read the Self-Host Guide →",
+    "fr": "Lire le guide d’auto-hébergement →",
+    "pt": "Ler o guia de auto-alojamento →",
+    "sw": "Soma mwongozo wa kujiendeshea →",
+    "ar": "اقرأ دليل الاستضافة الذاتية ←"
+  },
+  "lnFrequentlyAsked": {
+    "en": "Frequently Asked",
+    "fr": "Questions fréquentes",
+    "pt": "Perguntas frequentes",
+    "sw": "Yanayoulizwa mara kwa mara",
+    "ar": "أسئلة شائعة"
+  },
+  "lnHowAccurateAreCameraMeasurements": {
+    "en": "How accurate are camera measurements?",
+    "fr": "Quelle est la précision des mensurations par appareil photo ?",
+    "pt": "Quão precisas são as medidas tiradas pela câmara?",
+    "sw": "Vipimo vya kamera ni sahihi kwa kiasi gani?",
+    "ar": "ما مدى دقة المقاسات المأخوذة بالكاميرا؟"
+  },
+  "lnWeTargetWithin08": {
+    "en": "We target within ±0.8 in of a professional tape measure for most values. Good lighting and a full-body frame matter — the capture guide checks both, and you can correct any value manually.",
+    "fr": "Nous visons ±0,8 po d’un mètre ruban professionnel pour la plupart des valeurs. Une bonne lumière et un cadre en pied comptent — le guide de capture vérifie les deux, et vous pouvez corriger n’importe quelle valeur à la main.",
+    "pt": "O nosso objetivo é ficar a ±0.8 in de uma fita métrica profissional na maioria dos valores. Uma boa iluminação e um enquadramento do corpo inteiro contam — o guia de captura verifica ambos e podes corrigir qualquer valor manualmente.",
+    "sw": "Tunalenga kuwa ndani ya ±0.8 in ya utepe wa kitaalamu kwa vipimo vingi. Mwanga mzuri na picha ya mwili mzima ni muhimu — mwongozo wa kunasa hukagua yote mawili, na unaweza kurekebisha kipimo chochote kwa mkono.",
+    "ar": "نستهدف أن تكون القيم ضمن ±0.8 بوصة من شريط القياس المهني في معظمها. الإضاءة الجيدة وإطار يُظهر الجسم كاملًا مهمّان — ويفحصهما دليل الالتقاط، ويمكنك تصحيح أي قيمة يدويًا."
+  },
+  "lnWhatHappensToMyPhotos": {
+    "en": "What happens to my photos?",
+    "fr": "Que deviennent mes photos ?",
+    "pt": "O que acontece às minhas fotos?",
+    "sw": "Picha zangu hufanywa nini?",
+    "ar": "ماذا يحدث لصوري؟"
+  },
+  "lnCapturePhotosAreUsedTo": {
+    "en": "Capture photos are used to compute your measurements, then auto-deleted within 30 days. The measurements live in your private vault — visible to no one, and shared only as a frozen snapshot inside a commission request you choose to send.",
+    "fr": "Les photos de capture servent à calculer vos mensurations, puis sont supprimées automatiquement sous 30 jours. Les mensurations vivent dans votre coffre privé — visibles par personne, et partagées uniquement sous forme de relevé figé dans une demande de commande que vous choisissez d’envoyer.",
+    "pt": "As fotos da captura servem para calcular as tuas medidas e são eliminadas automaticamente em 30 dias. As medidas ficam no teu cofre privado — invisíveis para todos e partilhadas apenas como um instantâneo fixo num pedido de encomenda que decidas enviar.",
+    "sw": "Picha za kunasa hutumika kukokotoa vipimo vyako, kisha hufutwa kiotomatiki ndani ya siku 30. Vipimo hukaa kwenye hifadhi yako ya faragha — havionekani kwa mtu yeyote, na hushirikiwa tu kama picha iliyofungwa ndani ya ombi la kushona unalochagua kutuma.",
+    "ar": "تُستخدم صور الالتقاط لحساب مقاساتك، ثم تُحذف تلقائيًا خلال 30 يومًا. وتبقى المقاسات في خزنتك الخاصة — لا يراها أحد، ولا تُشارك إلا كلقطة مثبّتة داخل طلب تختار إرساله."
+  },
+  "lnHowDoPaymentsAndEscrow": {
+    "en": "How do payments and escrow work?",
+    "fr": "Comment fonctionnent les paiements et le séquestre ?",
+    "pt": "Como funcionam os pagamentos e a garantia?",
+    "sw": "Malipo na dhamana (escrow) hufanyaje kazi?",
+    "ar": "كيف تعمل المدفوعات والضمان؟"
+  },
+  "lnYouPayWhenYouAccept": {
+    "en": "You pay when you accept a designer's quote, and the money is held in escrow — not sent ahead. Funds release to the designer when you confirm delivery; opening a dispute freezes payout until it's resolved. The platform fee is an itemized 10% of the quote.",
+    "fr": "Vous payez quand vous acceptez le devis d’un styliste, et l’argent est conservé sous séquestre — il n’est pas versé d’avance. Les fonds sont libérés au styliste quand vous confirmez la livraison ; l’ouverture d’un litige gèle le versement jusqu’à sa résolution. Les frais de la plateforme sont de 10 % du devis, détaillés ligne par ligne.",
+    "pt": "Pagas quando aceitas o orçamento de um estilista e o dinheiro fica retido em garantia — não é enviado antecipadamente. Os fundos são libertados para o estilista quando confirmas a entrega; abrir uma disputa congela o pagamento até ser resolvida. A taxa da plataforma é de 10% do orçamento, discriminada.",
+    "sw": "Unalipa unapokubali bei ya mbunifu, na pesa hushikiliwa kwa dhamana (escrow) — hazitumwi mapema. Fedha humfikia mbunifu unapothibitisha uwasilishaji; kufungua mzozo husimamisha malipo hadi utatuliwe. Ada ya jukwaa ni 10% ya bei, iliyoorodheshwa wazi.",
+    "ar": "تدفع عندما تقبل عرض سعر المصمم، ويُحتجز المبلغ في الضمان — ولا يُرسل مقدمًا. تُحرَّر الأموال للمصمم عندما تؤكد التسليم؛ وفتح نزاع يجمّد الدفع حتى يُحل. رسوم المنصة 10% من عرض السعر، وتظهر مفصّلة بنودًا."
+  },
+  "lnWhatDoINeedTo": {
+    "en": "What do I need to self-host?",
+    "fr": "De quoi ai-je besoin pour l’auto-hébergement ?",
+    "pt": "O que preciso para fazer auto-alojamento?",
+    "sw": "Ninahitaji nini ili kujiendeshea?",
+    "ar": "ماذا أحتاج للاستضافة الذاتية؟"
+  },
+  "lnDockerAndOneCommandDocker": {
+    "en": "Docker and one command: docker compose up -d brings up everything that ships — common (Go), uploads (Node), segmentation and commerce (Python), and the web app — on your own Postgres, Kafka and S3-compatible storage. The self-host guide covers sizing and configuration.",
+    "fr": "Docker et une commande : docker compose up -d lance tout ce qui est livré — common (Go), uploads (Node), segmentation et commerce (Python) et l’application web — sur votre propre Postgres, Kafka et stockage compatible S3. Le guide d’auto-hébergement couvre le dimensionnement et la configuration.",
+    "pt": "Docker e um comando: docker compose up -d levanta tudo o que vem incluído — common (Go), uploads (Node), segmentation e commerce (Python) e a aplicação web — no teu próprio Postgres, Kafka e armazenamento compatível com S3. O guia de auto-alojamento cobre dimensionamento e configuração.",
+    "sw": "Docker na amri moja: docker compose up -d huwasha kila kinachotolewa — common (Go), uploads (Node), segmentation na commerce (Python), na programu ya wavuti — kwenye Postgres, Kafka na hifadhi yako inayooana na S3. Mwongozo wa kujiendeshea unaeleza ukubwa wa rasilimali na usanidi.",
+    "ar": "Docker وأمر واحد: docker compose up -d يشغّل كل ما يُشحن — common (Go) وuploads (Node) وsegmentation وcommerce (Python) وتطبيق الويب — على Postgres وKafka وتخزين متوافق مع S3 خاصة بك. يغطي دليل الاستضافة الذاتية الأحجام والإعداد."
+  },
+  "lnWhatLicenseIsApparuleUnder": {
+    "en": "What license is Apparule under?",
+    "fr": "Sous quelle licence est Apparule ?",
+    "pt": "Com que licença é distribuída a Apparule?",
+    "sw": "Apparule ina leseni gani?",
+    "ar": "ما رخصة Apparule؟"
+  },
+  "lnMITTheWholeProductMobile": {
+    "en": "MIT. The whole product — mobile app, web, API, and the measurement pipeline — is open-source under the MIT license: fork it, self-host it, build on it.",
+    "fr": "MIT. Tout le produit — application mobile, web, API et pipeline de mesure — est open source sous licence MIT : forkez-le, auto-hébergez-le, construisez dessus.",
+    "pt": "MIT. Todo o produto — aplicação móvel, web, API e o pipeline de medição — é de código aberto sob a licença MIT: faz fork, faz auto-alojamento, constrói sobre ele.",
+    "sw": "MIT. Bidhaa nzima — programu ya simu, wavuti, API, na mfumo wa vipimo — ni chanzo huria chini ya leseni ya MIT: ichukue kwa fork, ijiendeshee, na ujenge juu yake.",
+    "ar": "MIT. المنتج كله — تطبيق الجوال والويب وواجهة API وخط القياس — مفتوح المصدر برخصة MIT: انسخه (fork) واستضفه بنفسك وابنِ عليه."
+  },
+  "lnRoadmap": {
+    "en": "Roadmap →",
+    "fr": "Feuille de route →",
+    "pt": "Roteiro →",
+    "sw": "Ramani ya njia →",
+    "ar": "خارطة الطريق ←"
+  },
+  "lnAnOpenSourceProductBy": {
+    "en": "An open-source product by CueLABS™",
+    "fr": "Un produit open source de CueLABS™",
+    "pt": "Um produto de código aberto da CueLABS™",
+    "sw": "Bidhaa ya chanzo huria ya CueLABS™",
+    "ar": "منتج مفتوح المصدر من CueLABS™"
+  },
+  "lnGetMeasuredOnceDressLike": {
+    "en": "Get Measured Once. Dress Like It Was Always Made for You.",
+    "fr": "Mesurez-vous une fois. Habillez-vous comme si tout avait été fait pour vous.",
+    "pt": "Mede-te uma vez. Veste roupa que parece sempre feita para ti.",
+    "sw": "Pimwa mara moja. Vaa kana kwamba kila vazi lilishonwa kwa ajili yako.",
+    "ar": "قِس مقاساتك مرة واحدة. وارتدِ ما كأنه فُصِّل لك دائمًا."
+  },
+  "lnOpenSourceMITLicensedSelf": {
+    "en": "Open-source · MIT licensed · Self-host in one line",
+    "fr": "Open source · Licence MIT · Auto-hébergement en une ligne",
+    "pt": "Código aberto · licença MIT · Auto-alojamento numa linha",
+    "sw": "Chanzo huria · leseni ya MIT · Jiendeshee kwa mstari mmoja",
+    "ar": "مفتوح المصدر · برخصة MIT · استضافة ذاتية بسطر واحد"
+  },
+  "lnPhotoOf": {
+    "en": "Photo of {name}",
+    "fr": "Photo de {name}",
+    "pt": "Foto de {name}",
+    "sw": "Picha ya {name}",
+    "ar": "صورة {name}"
+  },
+  "lnSamplePostBy": {
+    "en": "Sample post by {designer}",
+    "fr": "Exemple de publication de {designer}",
+    "pt": "Publicação de exemplo de {designer}",
+    "sw": "Chapisho la mfano la {designer}",
+    "ar": "منشور تجريبي من {designer}"
+  },
+  "lnApparuleWhereFashionWalks": {
+    "en": "Apparule — Where Fashion Walks",
+    "fr": "Apparule — Là où la mode défile",
+    "pt": "Apparule — Onde a moda desfila",
+    "sw": "Apparule — Mahali mitindo inapotembea",
+    "ar": "Apparule — حيث تسير الموضة"
+  },
+  "lnComingSoon": {
+    "en": "Coming soon",
+    "fr": "Bientôt disponible",
+    "pt": "Em breve",
+    "sw": "Inakuja hivi karibuni",
+    "ar": "قريبًا"
+  },
+  "lnStoreComingSoon": {
+    "en": "{store}, coming soon",
+    "fr": "{store}, bientôt disponible",
+    "pt": "{store}, em breve",
+    "sw": "{store}, inakuja hivi karibuni",
+    "ar": "{store}، قريبًا"
+  },
+  "lnThisSite": {
+    "en": "This site",
+    "fr": "Ce site",
+    "pt": "Este site",
+    "sw": "Tovuti hii",
+    "ar": "هذا الموقع"
   }
 }

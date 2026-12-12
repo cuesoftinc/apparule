@@ -14,7 +14,7 @@ export function GetTheAppBanner() {
       </span>
       <Link
         href="/#get-the-app"
-        className="cursor-pointer rounded-full bg-accent px-4 py-2 text-body font-medium text-white"
+        className="cursor-pointer rounded-card bg-accent px-4 py-2 text-body font-semibold text-white"
       >
         {t("Get the App")}
       </Link>

@@ -23,7 +23,7 @@ void main() {
         tester,
         const CaptureOverlay(guide: CaptureGuide.searching),
       );
-      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
+      expect(find.text('Fit your whole body in the outline'), findsOneWidget);
       expect(find.text('Ready to Capture'), findsNothing);
     });
 
@@ -33,7 +33,7 @@ void main() {
         const CaptureOverlay(guide: CaptureGuide.aligned),
       );
       expect(find.text('Ready to Capture'), findsOneWidget);
-      expect(find.text('Fit Your Whole Body in the Outline'), findsNothing);
+      expect(find.text('Fit your whole body in the outline'), findsNothing);
     });
 
     testWidgets('countdown guide hosts the CountdownRing', (tester) async {
