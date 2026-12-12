@@ -13,9 +13,9 @@ describe.each([
     const { container } = render(<Page />);
     const root = container.querySelector(part);
     expect(root, part).not.toBeNull();
-    const hrefs = [...(root?.querySelectorAll("a[href*='#']") ?? [])].map(
-      (a) => a.getAttribute("href") ?? "",
-    );
+    const hrefs = [...(root?.querySelectorAll("a[href*='#']") ?? [])]
+      .map((a) => a.getAttribute("href") ?? "")
+      .filter((href) => !href.startsWith("/child-safety"));
     expect(hrefs.length, `${part} anchors`).toBeGreaterThan(0);
     for (const href of hrefs) expect(href, part).toMatch(/^\/#[a-z-]+$/);
   });

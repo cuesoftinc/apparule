@@ -1,5 +1,6 @@
 // ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
 import clsx from "clsx";
+import { tNow } from "@/i18n/marker";
 import { HOW_PHONES } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
 import { Reveal } from "./motion/Reveal";
@@ -58,7 +59,7 @@ function HowSteps() {
           >
             <FeatureCard
               icon={step.icon}
-              eyebrow={`Step ${index + 1}`}
+              eyebrow={tNow("Step {n}", { n: index + 1 })}
               title={step.title}
               body={step.body}
               className="w-full"

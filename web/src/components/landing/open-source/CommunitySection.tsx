@@ -1,5 +1,6 @@
 "use client";
 
+import { N_ } from "@/i18n/marker";
 import clsx from "clsx";
 import { DiscordMark } from "@/components/icons/DiscordMark";
 import {
@@ -62,7 +63,7 @@ export function CommunitySection({
             href={DISCORD_URL}
             target="_blank"
             rel="noreferrer"
-            aria-label="Join Discord"
+            aria-label={N_("Join Discord")}
             className="shrink-0"
           >
             {card.join}

@@ -176,12 +176,19 @@ export function I18nProvider({
     setActiveLocale(locale);
     document.documentElement.lang = locale;
     document.documentElement.dir = dirOf(locale);
-    void loadMessages(locale).then((loaded) => {
-      if (!alive || loaded === shown.current) return;
-      shown.current = loaded;
-      setMessages(loaded);
-      setEpoch((n) => n + 1);
-    });
+    const ready = () => document.documentElement.removeAttribute("data-i18n");
+    void loadMessages(locale)
+      .then((loaded) => {
+        if (!alive) return;
+        if (loaded !== shown.current) {
+          shown.current = loaded;
+          setMessages(loaded);
+          setEpoch((n) => n + 1);
+        }
+        // the new words are in the tree on the next frame
+        requestAnimationFrame(ready);
+      })
+      .catch(ready);
     return () => {
       alive = false;
     };

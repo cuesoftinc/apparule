@@ -6,8 +6,9 @@ import type { DeviceKind } from "../landing-clips";
 // finish in both themes, the screen under it. The frame box is Figma file A's
 // Phone Mockup, 411 by 869, with the screen at 9, 8 and 393 by 852; the
 // bezel drawing is replaced by file A's exported bezel (lane F) without
-// moving the screen. Nothing is ever drawn over a screen but the bezel; at
-// rest nothing moves, and a device is never a control.
+// moving the screen. Nothing is drawn over a screen but the bezel and, on a
+// recording, its Pause and Play circle at the foot of the screen, shown on
+// hover or focus; at rest nothing moves, and a device is never a control.
 export const FRAME = { width: 411, height: 869 } as const;
 export const SCREEN = {
   x: 9,
@@ -95,7 +96,6 @@ export function DeviceFrame({
   size,
   children,
   control,
-  holdControl = control != null,
   className,
   onPointerUp,
 }: {
@@ -103,10 +103,8 @@ export function DeviceFrame({
   size: DeviceSize;
   /** The screen: a recording, a still or a picture, filling the screen rectangle. */
   children: ReactNode;
-  /** The control under the device: its 44 px circle, right-aligned, 12 px below. */
+  /** The control on the recording: its 44 px circle, centred at the foot of the screen. */
   control?: ReactNode;
-  /** Hold the 56 px control row: a device with a recording holds it (a clip's stage is fixed in the build, so nothing shifts); a still or picture never offers a control and holds no empty row under it. One frame showing several screens holds it for all. */
-  holdControl?: boolean;
   className?: string;
   /** A touch or pen release on the device (a tap shows its control). */
   onPointerUp?: PointerEventHandler<HTMLDivElement>;
@@ -145,15 +143,15 @@ export function DeviceFrame({
           {children}
         </div>
         <Bezel kind={kind} />
+        {control ? (
+          <div
+            data-device-controls=""
+            className="pointer-events-none absolute inset-x-0 bottom-[6%] flex justify-center [&>*]:pointer-events-auto"
+          >
+            {control}
+          </div>
+        ) : null}
       </div>
-      {holdControl ? (
-        <div
-          data-device-controls=""
-          className="flex h-14 items-end justify-end"
-        >
-          {control}
-        </div>
-      ) : null}
     </div>
   );
 }

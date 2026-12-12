@@ -1,6 +1,8 @@
 // The services of the Apparule stack, the one list the 3D map, its accessible list and its tests read.
 // Roles are the words of docs/architecture.md and the service READMEs; `compose` names the docker-compose.yml service each node stands for.
 
+import { N_ } from "@/i18n/marker";
+
 export type GroupId = "clients" | "gateway" | "data" | "workers" | "outside";
 export type LinkKind = "request" | "event" | "data";
 export type ZoneId = "clients" | "cloud" | "providers";
@@ -72,22 +74,27 @@ export interface ArchZone {
 }
 
 export const ZONES: readonly ArchZone[] = [
-  { id: "clients", label: "Clients", groups: ["clients"], dashed: false },
+  { id: "clients", label: N_("Clients"), groups: ["clients"], dashed: false },
   {
     id: "cloud",
-    label: "Cloud",
+    label: N_("Cloud"),
     groups: ["gateway", "data", "workers"],
     dashed: true,
   },
-  { id: "providers", label: "Providers", groups: ["outside"], dashed: false },
+  {
+    id: "providers",
+    label: N_("Providers"),
+    groups: ["outside"],
+    dashed: false,
+  },
 ];
 
 export const GROUPS: readonly ArchGroup[] = [
-  { id: "clients", label: "Clients", column: 0 },
-  { id: "gateway", label: "API and Gateway", column: 1 },
-  { id: "data", label: "Data and Events", column: 2 },
-  { id: "workers", label: "Workers", column: 3 },
-  { id: "outside", label: "Providers", column: 4 },
+  { id: "clients", label: N_("Clients"), column: 0 },
+  { id: "gateway", label: N_("API and Gateway"), column: 1 },
+  { id: "data", label: N_("Data and Events"), column: 2 },
+  { id: "workers", label: N_("Workers"), column: 3 },
+  { id: "outside", label: N_("Providers"), column: 4 },
 ];
 
 export const NODES: readonly ArchNode[] = [
@@ -99,7 +106,7 @@ export const NODES: readonly ArchNode[] = [
     group: "clients",
     row: 1.25,
     phone: 0,
-    role: "The app: guided two-pose capture, feed, orders.",
+    role: N_("The app: guided two-pose capture, feed, orders."),
   },
   {
     id: "web",
@@ -109,19 +116,19 @@ export const NODES: readonly ArchNode[] = [
     group: "clients",
     row: 2.75,
     phone: 10,
-    role: "Landing, docs hub and dashboard; proxies /api/v1.",
+    role: N_("Landing, docs hub and dashboard; proxies /api/v1."),
     compose: ["web"],
   },
   {
     id: "sweeps",
-    label: "Sweeps",
+    label: N_("Sweeps"),
     icon: "scheduler",
     tech: "Go · cmd/jobs",
     group: "gateway",
     row: 0,
     band: 0,
     phone: 0,
-    role: "Scheduled sweeps: captures, orders, reconcile and retention.",
+    role: N_("Scheduled sweeps: captures, orders, reconcile and retention."),
     compose: ["jobs"],
   },
   {
@@ -133,7 +140,9 @@ export const NODES: readonly ArchNode[] = [
     row: 1.25,
     band: 10,
     phone: 20,
-    role: "The whole product API: auth, social, orders; authorizes every upload and stores every decision.",
+    role: N_(
+      "The whole product API: auth, social, orders; authorizes every upload and stores every decision.",
+    ),
     compose: ["common"],
   },
   {
@@ -145,7 +154,9 @@ export const NODES: readonly ArchNode[] = [
     row: 3.25,
     band: 20,
     phone: 30,
-    role: "Thin gateway: verifies tickets, checks and cleans images, hands off by pointer.",
+    role: N_(
+      "Thin gateway: verifies tickets, checks and cleans images, hands off by pointer.",
+    ),
     compose: ["uploads"],
   },
   {
@@ -157,7 +168,9 @@ export const NODES: readonly ArchNode[] = [
     row: 4.5,
     band: 30,
     phone: 10,
-    role: "Socket gateway: a ticket opens one socket per app or tab, and Redis pings fan out to it.",
+    role: N_(
+      "Socket gateway: a ticket opens one socket per app or tab, and Redis pings fan out to it.",
+    ),
     compose: ["realtime"],
   },
   {
@@ -169,7 +182,9 @@ export const NODES: readonly ArchNode[] = [
     row: 0,
     band: 0,
     phone: 20,
-    role: "The system of record, read and written only by api/common, with row-level security.",
+    role: N_(
+      "The system of record, read and written only by api/common, with row-level security.",
+    ),
     compose: ["postgres"],
   },
   {
@@ -181,7 +196,9 @@ export const NODES: readonly ArchNode[] = [
     row: 1,
     band: 20,
     phone: 10,
-    role: "Holds the rate-limit windows and the ping channels api/realtime fans out.",
+    role: N_(
+      "Holds the rate-limit windows and the ping channels api/realtime fans out.",
+    ),
     compose: ["redis"],
   },
   {
@@ -193,19 +210,23 @@ export const NODES: readonly ArchNode[] = [
     row: 2,
     band: 30,
     phone: 0,
-    role: "The shared bus: cuelabs.uploads, cuelabs.requests and cuelabs.results.",
+    role: N_(
+      "The shared bus: cuelabs.uploads, cuelabs.requests and cuelabs.results.",
+    ),
     compose: ["kafka", "kafka-init"],
   },
   {
     id: "objects",
-    label: "Object storage",
+    label: N_("Object storage"),
     icon: "bucket",
     tech: "S3-compatible",
     group: "data",
     row: 3,
     band: 10,
     phone: 30,
-    role: "Holds the images: tmp, captures, media, attachments and exports.",
+    role: N_(
+      "Holds the images: tmp, captures, media, attachments and exports.",
+    ),
     compose: ["seaweedfs"],
   },
   {
@@ -216,7 +237,7 @@ export const NODES: readonly ArchNode[] = [
     group: "workers",
     row: 1,
     phone: 30,
-    role: "Every money decision, plus push and email delivery.",
+    role: N_("Every money decision, plus push and email delivery."),
     compose: ["commerce"],
   },
   {
@@ -227,7 +248,7 @@ export const NODES: readonly ArchNode[] = [
     group: "workers",
     row: 0,
     phone: 10,
-    role: "Pose QC and body measurements from the two photos.",
+    role: N_("Pose QC and body measurements from the two photos."),
     compose: ["segmentation"],
   },
   {
@@ -238,7 +259,7 @@ export const NODES: readonly ArchNode[] = [
     group: "workers",
     row: 2,
     phone: 0,
-    role: "Video transcoding and live channels.",
+    role: N_("Video transcoding and live channels."),
     compose: ["media", "mediamtx", "liveprovider"],
   },
   {
@@ -249,7 +270,9 @@ export const NODES: readonly ArchNode[] = [
     group: "workers",
     row: 3,
     phone: 20,
-    role: "The upload gate: fashion and safety verdicts on images and video frames.",
+    role: N_(
+      "The upload gate: fashion and safety verdicts on images and video frames.",
+    ),
     compose: ["moderation"],
   },
   {
@@ -260,7 +283,9 @@ export const NODES: readonly ArchNode[] = [
     group: "outside",
     row: 0,
     phone: 10,
-    role: "Charges, transfers and refunds; signed webhooks reach api/common.",
+    role: N_(
+      "Charges, transfers and refunds; signed webhooks reach api/common.",
+    ),
     external: true,
     compose: ["paystack-emulator"],
   },
@@ -272,7 +297,7 @@ export const NODES: readonly ArchNode[] = [
     group: "outside",
     row: 1,
     phone: 20,
-    role: "Payment provider for the currencies Paystack does not serve.",
+    role: N_("Payment provider for the currencies Paystack does not serve."),
     external: true,
     compose: ["stripe-emulator"],
   },
@@ -284,7 +309,7 @@ export const NODES: readonly ArchNode[] = [
     group: "outside",
     row: 2,
     phone: 0,
-    role: "Delivers the money emails.",
+    role: N_("Delivers the money emails."),
     external: true,
   },
   {
@@ -295,7 +320,7 @@ export const NODES: readonly ArchNode[] = [
     group: "outside",
     row: 3,
     phone: 30,
-    role: "Delivers push notifications.",
+    role: N_("Delivers push notifications."),
     external: true,
   },
 ];
@@ -306,77 +331,77 @@ export const LINKS: readonly ArchLink[] = [
     from: "flutter",
     to: "common",
     kind: "request",
-    label: "REST calls",
+    label: N_("REST calls"),
   },
   {
     id: "flutter-uploads",
     from: "flutter",
     to: "uploads",
     kind: "request",
-    label: "Uploads with a ticket",
+    label: N_("Uploads with a ticket"),
   },
   {
     id: "web-common",
     from: "web",
     to: "common",
     kind: "request",
-    label: "/api/v1 proxy",
+    label: N_("/api/v1 proxy"),
   },
   {
     id: "web-uploads",
     from: "web",
     to: "uploads",
     kind: "request",
-    label: "Uploads through the proxy",
+    label: N_("Uploads through the proxy"),
   },
   {
     id: "flutter-realtime",
     from: "flutter",
     to: "realtime",
     kind: "request",
-    label: "One socket per app, opened with a ticket",
+    label: N_("One socket per app, opened with a ticket"),
   },
   {
     id: "web-realtime",
     from: "web",
     to: "realtime",
     kind: "request",
-    label: "One socket per tab, opened with a ticket",
+    label: N_("One socket per tab, opened with a ticket"),
   },
   {
     id: "paystack-common",
     from: "paystack",
     to: "common",
     kind: "request",
-    label: "Signed webhooks",
+    label: N_("Signed webhooks"),
   },
   {
     id: "sweeps-common",
     from: "sweeps",
     to: "common",
     kind: "request",
-    label: "Scheduled sweeps",
+    label: N_("Scheduled sweeps"),
   },
   {
     id: "common-postgres",
     from: "common",
     to: "postgres",
     kind: "data",
-    label: "Sole Postgres client",
+    label: N_("Sole Postgres client"),
   },
   {
     id: "common-redis",
     from: "common",
     to: "redis",
     kind: "data",
-    label: "Rate limits, publishes pings",
+    label: N_("Rate limits, publishes pings"),
   },
   {
     id: "common-objects",
     from: "common",
     to: "objects",
     kind: "data",
-    label: "Moves confirmed images",
+    label: N_("Moves confirmed images"),
   },
   {
     id: "common-kafka",
@@ -384,35 +409,35 @@ export const LINKS: readonly ArchLink[] = [
     to: "kafka",
     kind: "event",
     both: true,
-    label: "Outbox out, results in",
+    label: N_("Outbox out, results in"),
   },
   {
     id: "realtime-redis",
     from: "realtime",
     to: "redis",
     kind: "event",
-    label: "Subscribes to ping channels",
+    label: N_("Subscribes to ping channels"),
   },
   {
     id: "uploads-kafka",
     from: "uploads",
     to: "kafka",
     kind: "event",
-    label: "Pointers on cuelabs.uploads",
+    label: N_("Pointers on cuelabs.uploads"),
   },
   {
     id: "uploads-objects",
     from: "uploads",
     to: "objects",
     kind: "data",
-    label: "Cleaned images to tmp",
+    label: N_("Cleaned images to tmp"),
   },
   {
     id: "uploads-moderation",
     from: "uploads",
     to: "moderation",
     kind: "request",
-    label: "A verdict before anything is stored",
+    label: N_("A verdict before anything is stored"),
   },
   {
     id: "kafka-segmentation",
@@ -420,14 +445,14 @@ export const LINKS: readonly ArchLink[] = [
     to: "segmentation",
     kind: "event",
     both: true,
-    label: "capture.ready in, capture.measured out",
+    label: N_("capture.ready in, capture.measured out"),
   },
   {
     id: "objects-segmentation",
     from: "objects",
     to: "segmentation",
     kind: "data",
-    label: "Reads the tmp images",
+    label: N_("Reads the tmp images"),
   },
   {
     id: "kafka-commerce",
@@ -435,7 +460,7 @@ export const LINKS: readonly ArchLink[] = [
     to: "commerce",
     kind: "event",
     both: true,
-    label: "Orders and provider events in, payments.outcome out",
+    label: N_("Orders and provider events in, payments.outcome out"),
   },
   {
     id: "kafka-media",
@@ -443,56 +468,56 @@ export const LINKS: readonly ArchLink[] = [
     to: "media",
     kind: "event",
     both: true,
-    label: "Transcode and live requests in, results out",
+    label: N_("Transcode and live requests in, results out"),
   },
   {
     id: "media-moderation",
     from: "media",
     to: "moderation",
     kind: "request",
-    label: "Live frames for a verdict",
+    label: N_("Live frames for a verdict"),
   },
   {
     id: "media-objects",
     from: "media",
     to: "objects",
     kind: "data",
-    label: "Writes the video ladder",
+    label: N_("Writes the video ladder"),
   },
   {
     id: "commerce-paystack",
     from: "commerce",
     to: "paystack",
     kind: "request",
-    label: "Transfers and refunds",
+    label: N_("Transfers and refunds"),
   },
   {
     id: "commerce-stripe",
     from: "commerce",
     to: "stripe",
     kind: "request",
-    label: "Payments",
+    label: N_("Payments"),
   },
   {
     id: "commerce-brevo",
     from: "commerce",
     to: "brevo",
     kind: "request",
-    label: "Money emails",
+    label: N_("Money emails"),
   },
   {
     id: "commerce-fcm",
     from: "commerce",
     to: "fcm",
     kind: "request",
-    label: "Push",
+    label: N_("Push"),
   },
 ];
 
 export const LINK_KINDS: Record<LinkKind, string> = {
-  request: "Request",
-  event: "Kafka event",
-  data: "Data",
+  request: N_("Request"),
+  event: N_("Kafka event"),
+  data: N_("Data"),
 };
 
 export function nodeById(id: string): ArchNode {

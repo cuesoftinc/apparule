@@ -362,7 +362,13 @@ export function PostDetailView({
   }
   if (detail.notFound) {
     return (
-      <div className="grid min-h-80 place-items-center">
+      <div
+        className={
+          signedOut
+            ? "grid min-h-[60svh] place-items-center"
+            : "grid min-h-80 place-items-center"
+        }
+      >
         <EmptyState
           context="feed"
           icon={Lock}

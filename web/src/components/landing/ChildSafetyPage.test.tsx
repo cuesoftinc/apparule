@@ -217,11 +217,13 @@ describe("Apparule Child Safety Standards", () => {
     ).not.toMatch(/privacy policy/i);
     for (const link of legal)
       expect(link.href, link.label).toMatch(
-        /^https:\/\/(privacy|terms)\.cuesoft\.io\/apparule\//,
+        /^(https:\/\/(privacy|terms)\.cuesoft\.io\/apparule\/|\/child-safety#who-can-use-apparule$)/,
       );
     const href = (label: string) => legal.find((l) => l.label === label)?.href;
     expect(href("Terms of use")).toBe(TERMS_URL);
-    expect(href("Age and parent consent")).toBe(PRIVACY_NOTICE_URL);
+    expect(href("Age and parent consent")).toBe(
+      "/child-safety#who-can-use-apparule",
+    );
   });
 
   it("numbers only steps taken in order, never other ways to start", () => {

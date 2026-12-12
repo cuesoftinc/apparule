@@ -166,5 +166,6 @@ describe("the first-paint script", () => {
     for (const locale of LOCALES)
       expect(localeInitScript).toContain(`"${locale}"`);
     expect(() => new Function(localeInitScript)).not.toThrow();
+    expect(localeInitScript).toContain('setAttribute("data-i18n","loading")');
   });
 });

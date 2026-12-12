@@ -4,7 +4,7 @@ import { COMMERCIAL_LIVE } from "@/lib/site";
 import { StoreBadge, STORE_URLS } from "./StoreBadge";
 
 // G7, store badges (spec C85 §1.9, decision 3): until a listing URL is set
-// a badge is a plain picture (not focusable, no pointer, hover or press);
+// a badge is a picture that says Coming Soon (focusable, not-allowed pointer, no hover or press);
 // with a URL it is a link whose states are strokes outside the box (D7);
 // and apparule.com never goes live while either URL is missing.
 
@@ -33,15 +33,21 @@ function inertFindings(el: HTMLElement): string[] {
 }
 
 describe("G7 store badges", () => {
-  it("without a URL a badge is a plain picture: not focusable, no pointer, hover or press", () => {
+  it("without a URL a badge is a labelled picture that says it is coming soon: focusable, no hover or press", () => {
     let read = 0;
     for (const store of STORES) {
       STORE_URLS[store] = null;
       const { unmount } = render(<StoreBadge store={store} />);
       const el = badge(/App Store|Google Play/);
       expect(el).toHaveAttribute("role", "img");
-      expect(inertFindings(el)).toEqual([]);
-      expect(el.querySelector("a, button, [tabindex]")).toBeNull();
+      expect(el).toHaveAttribute(
+        "aria-label",
+        expect.stringMatching(/coming soon/),
+      );
+      expect(el.tabIndex).toBe(0);
+      expect(el.className).toContain("cursor-not-allowed");
+      expect(el.className).not.toMatch(/(^|\s)(hover|active):|transition/);
+      expect(screen.getByText("Coming soon")).toBeInTheDocument();
       read += 1;
       unmount();
     }

@@ -45,12 +45,11 @@ export function DeleteAccountPage() {
               >
                 {way.steps.length > 0 ? <Steps steps={way.steps} /> : null}
                 {"action" in way && way.action ? (
-                  <LandingButton
-                    href={way.action.href}
-                    className="mt-auto w-full"
-                  >
-                    {way.action.label}
-                  </LandingButton>
+                  <div className="mt-auto w-full pt-4">
+                    <LandingButton href={way.action.href} className="w-full">
+                      {way.action.label}
+                    </LandingButton>
+                  </div>
                 ) : null}
               </InfoCard>
             ))}
