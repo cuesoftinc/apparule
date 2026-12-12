@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
@@ -64,21 +66,42 @@ class _PushHostState extends ConsumerState<PushHost> {
     const OnboardingRoute().location,
   };
 
-  bool get _inApp => !_beforeApp.contains(
-    widget.router.routerDelegate.currentConfiguration.uri.path,
-  );
+  bool get _approvalCleared {
+    final status = ref.read(parentConsentStatusProvider);
+    return status.hasValue && !(status.value?.waiting ?? false);
+  }
+
+  bool get _inApp {
+    final age = ref.read(ageGateProvider);
+    return !_beforeApp.contains(
+          widget.router.routerDelegate.currentConfiguration.uri.path,
+        ) &&
+        !age.isLoading &&
+        (age.value ?? true) &&
+        !(ref.read(bodyGateProvider).value ?? false) &&
+        _approvalCleared;
+  }
 
   Future<void> _untilInApp() {
     if (_inApp) return Future<void>.value();
     final done = Completer<void>();
-    void listener() {
-      if (!_inApp || !mounted || _uid == null) {
-        widget.router.routerDelegate.removeListener(listener);
-        if (!done.isCompleted) done.complete();
+    final subscriptions = <ProviderSubscription<Object?>>[];
+    void check() {
+      if (done.isCompleted) return;
+      if (_inApp || !mounted || _uid == null) {
+        widget.router.routerDelegate.removeListener(check);
+        for (final subscription in subscriptions) {
+          subscription.close();
+        }
+        done.complete();
       }
     }
 
-    widget.router.routerDelegate.addListener(listener);
+    widget.router.routerDelegate.addListener(check);
+    subscriptions
+      ..add(ref.listenManual(ageGateProvider, (_, _) => check()))
+      ..add(ref.listenManual(bodyGateProvider, (_, _) => check()))
+      ..add(ref.listenManual(parentConsentStatusProvider, (_, _) => check()));
     return done.future;
   }
 
