@@ -14,6 +14,7 @@ import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
 import { useOnModelTags, withModelTags } from "./model-tag-events";
 import { useOnPostDeleted } from "./post-events";
+import { useRefreshOnFocus } from "./use-refresh-on-focus";
 
 export interface FeedState {
   posts: Post[];
@@ -38,12 +39,8 @@ function togglePost(
   return posts.map((p) => (p.id === id ? mutate(p) : p));
 }
 
-/**
- * MI-6 feed page size: small enough that the seeded 7-post feed exercises
- * cursor pagination from boot (prefetch at 3 cards from the end, skeleton
- * ×2 during the fetch). Explore keeps the api.md §4 default (50).
- */
-export const FEED_PAGE_SIZE = 4;
+/** Feed page size: the API's default page (api.md §4); more load a screen before the end. */
+export const FEED_PAGE_SIZE = 20;
 
 export function useFeed(
   mode: "feed" | "explore" = "feed",
@@ -61,6 +58,7 @@ export function useFeed(
   });
   const cursorRef = useRef<string | null>(null);
   const loadingMoreRef = useRef(false);
+  const firstIdsRef = useRef<Set<string>>(new Set());
   const filtersKey = JSON.stringify(filters ?? {});
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
@@ -74,6 +72,7 @@ export function useFeed(
     return request.then(
       (page) => {
         cursorRef.current = page.next_cursor;
+        firstIdsRef.current = new Set(page.items.map((p) => p.id));
         setState({
           posts: page.items,
           loading: false,
@@ -135,7 +134,10 @@ export function useFeed(
       cursorRef.current = page.next_cursor;
       setState((s) => ({
         ...s,
-        posts: [...s.posts, ...page.items],
+        posts: [
+          ...s.posts,
+          ...page.items.filter((p) => !s.posts.some((x) => x.id === p.id)),
+        ],
         loadingMore: false,
         caughtUp: page.next_cursor === null,
       }));
@@ -148,6 +150,34 @@ export function useFeed(
       loadingMoreRef.current = false;
     }
   }, [mode, filtersKey, tab]);
+
+  /** Reads page one again without a loading state (tab return); the loaded pages stay. */
+  const refresh = useCallback(async () => {
+    if (loadingMoreRef.current) return;
+    try {
+      const page =
+        mode === "feed"
+          ? await feedRepo.feed(undefined, FEED_PAGE_SIZE, tab)
+          : await feedRepo.explore(JSON.parse(filtersKey));
+      const heldFirst = firstIdsRef.current;
+      firstIdsRef.current = new Set(page.items.map((p) => p.id));
+      setState((s) => {
+        if (s.loading || s.error) return s;
+        const tail = s.posts.filter(
+          (p) => !heldFirst.has(p.id) && !page.items.some((x) => x.id === p.id),
+        );
+        if (tail.length === 0) cursorRef.current = page.next_cursor;
+        return {
+          ...s,
+          posts: [...page.items, ...tail],
+          caughtUp: tail.length === 0 ? page.next_cursor === null : s.caughtUp,
+        };
+      });
+    } catch {
+      // keep the rendered posts; the next return converges them
+    }
+  }, [mode, filtersKey, tab]);
+  useRefreshOnFocus(refresh, enabled && mode === "feed");
 
   /**
    * Re-sync one rendered item from the server — the in-app post modal
@@ -248,6 +278,7 @@ export function useFeed(
   return {
     ...state,
     reload,
+    refresh,
     loadMore,
     syncPost,
     toggleLike,
