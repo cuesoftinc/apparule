@@ -25,11 +25,7 @@ export async function POST(request: Request, { params }: Params) {
     }
     const unit = body.unit ?? "in";
     if (unit !== "cm" && unit !== "in") {
-      throw new MockApiError(
-        "validation_failed",
-        "unit must be cm or in",
-        422,
-      );
+      throw new MockApiError("validation_failed", "unit must be cm or in", 422);
     }
     return jsonResponse(
       getStore().sessionExport(id, actorUsername(request), format, unit),
