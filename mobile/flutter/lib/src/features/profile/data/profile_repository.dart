@@ -50,7 +50,7 @@ abstract class ProfileRepository {
   /// (MI-18 optimistic at the ViewModel; the PATCH /me analogue).
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs);
 
-  /// B7 Privacy & consent sub-screen — AI-processing + nearby toggles.
+  /// B7 Privacy & consent sub-screen — nearby and model-training switches.
   Future<Profile> setPrivacyPrefs(PrivacyPrefs prefs);
 
   /// "Download my data" (B7 Account & data): the export bundle —

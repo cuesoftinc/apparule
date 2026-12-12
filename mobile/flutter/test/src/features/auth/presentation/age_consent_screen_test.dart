@@ -14,6 +14,7 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/pump_app.dart';
@@ -57,6 +58,7 @@ void main() {
         await tester.tap(find.text('I am 13 to 17'));
         await tester.pump();
 
+        expect(find.text('Parent or Guardian Name'), findsOneWidget);
         expect(find.text('Parent or Guardian Email'), findsOneWidget);
         expect(find.text('parent@example.com'), findsOneWidget);
         expect(
@@ -90,16 +92,33 @@ void main() {
     expect(await _repositoryOf(tester).isDone(), isTrue);
   });
 
-  testWidgets('13 to 17 needs the address and the tick before it sends', (
-    tester,
-  ) async {
+  testWidgets('13 to 17 needs the name, the address and the tick before it '
+      'sends', (tester) async {
     await _bootToAge(tester);
 
     await tester.tap(find.text('I am 13 to 17'));
     await tester.pump();
     expect(_enabled(tester), isFalse);
 
-    await tester.enterText(find.byType(TextField), 'parent@example.com');
+    await tester.enterText(find.byType(TextField).last, 'parent@example.com');
+    await tester.pump();
+    expect(_enabled(tester), isFalse);
+
+    // The name alone is not enough either: a one-character name is refused
+    // on the field and keeps the button off.
+    await tester.enterText(find.byType(TextField).first, 'A');
+    await tester.tap(find.text('I have asked my parent or guardian'));
+    await tester.pump();
+    expect(find.text('Enter at least 2 characters.'), findsOneWidget);
+    expect(_enabled(tester), isFalse);
+
+    await tester.enterText(find.byType(TextField).first, '  Ada Parent  ');
+    await tester.pump();
+    expect(find.text('Enter at least 2 characters.'), findsNothing);
+    expect(_enabled(tester), isTrue);
+
+    // Unticking holds the button off again; the tick is put back.
+    await tester.tap(find.text('I have asked my parent or guardian'));
     await tester.pump();
     expect(_enabled(tester), isFalse);
 
@@ -116,6 +135,7 @@ void main() {
     expect(_repositoryOf(tester).parentRequests, <String>[
       'parent@example.com',
     ]);
+    expect(_repositoryOf(tester).parentNames, <String>['Ada Parent']);
   });
 
   testWidgets('a malformed parent address is refused before any request', (
@@ -125,7 +145,8 @@ void main() {
 
     await tester.tap(find.text('I am 13 to 17'));
     await tester.pump();
-    await tester.enterText(find.byType(TextField), 'parent');
+    await tester.enterText(find.byType(TextField).first, 'Ada Parent');
+    await tester.enterText(find.byType(TextField).last, 'parent');
     await tester.tap(find.text('I have asked my parent or guardian'));
     await tester.pump();
     await tester.tap(find.text('Send Consent Request'));
@@ -148,7 +169,8 @@ void main() {
 
     await tester.tap(find.text('I am 13 to 17'));
     await tester.pump();
-    await tester.enterText(find.byType(TextField), 'me@example.com');
+    await tester.enterText(find.byType(TextField).first, 'Ada Parent');
+    await tester.enterText(find.byType(TextField).last, 'me@example.com');
     await tester.tap(find.text('I have asked my parent or guardian'));
     await tester.pump();
     await tester.tap(find.text('Send Consent Request'));
@@ -164,6 +186,41 @@ void main() {
     );
     expect(find.byType(AgeConsentScreen), findsOneWidget);
     expect(_repositoryOf(tester).parentRequests, isEmpty);
+  });
+
+  testWidgets('under 13 is refused: a plain refusal with Sign Out, and nothing '
+      'is stored', (tester) async {
+    await _bootToAge(tester);
+
+    expect(find.text('I am under 13'), findsOneWidget);
+    final keysBefore = (await SharedPreferences.getInstance()).getKeys();
+    await tester.tap(find.text('I am under 13'));
+    await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    expect(_enabled(tester), isTrue);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Apparule Is for 13 and Over'), findsOneWidget);
+    expect(
+      find.text(
+        'We can’t create an account for you yet, and nothing you entered was '
+        'saved. You are welcome to come back once you are 13.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Sign Out'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
+    final repository = _repositoryOf(tester);
+    expect(repository.under13Refusals, 1);
+    expect(repository.parentRequests, isEmpty);
+    expect(await repository.parentConsent(), isNull);
+    // Nothing is kept on the device.
+    expect((await SharedPreferences.getInstance()).getKeys(), keysBefore);
+
+    await tester.tap(find.text('Sign Out'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SignInScreen), findsOneWidget);
   });
 
   testWidgets('switching back to 18 or older hides the parent fields', (

@@ -18,17 +18,27 @@ abstract class AgeConsentRepository {
   /// 18 or older: records the answer and ends the step.
   Future<void> confirmAdult();
 
-  /// 13 to 17: emails the parent or guardian at [parentEmail] a link to
-  /// approve the account and ends the step.
-  Future<void> requestParentConsent(String parentEmail);
+  /// Under 13: the engine refuses (`under_13`) and stores nothing; this
+  /// always throws.
+  Future<void> declareUnder13();
+
+  /// 13 to 17: emails the parent or guardian [parentName] at [parentEmail] a
+  /// link to approve the account and ends the step.
+  Future<void> requestParentConsent(
+    String parentEmail, {
+    required String parentName,
+  });
 
   /// The signed-in account's parent approval; null for an account that needs
   /// none (18 or older, or not answered yet).
   Future<ParentConsentStatus?> parentConsent();
 
-  /// Emails a new approval link to [parentEmail]; it replaces every earlier
-  /// link.
-  Future<ParentConsentStatus?> sendParentConsent(String parentEmail);
+  /// Emails a new approval link to [parentEmail] ([parentName]); it replaces
+  /// every earlier link.
+  Future<ParentConsentStatus?> sendParentConsent(
+    String parentEmail, {
+    required String parentName,
+  });
 }
 
 /// Overridden per entrypoint (di.dart).
