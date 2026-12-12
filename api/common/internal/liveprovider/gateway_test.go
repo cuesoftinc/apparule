@@ -151,7 +151,7 @@ func TestWebhookReportsTheEncoderAndRefusesAForgery(t *testing.T) {
 	g, out, _ := newGateway(t, be)
 	ask(t, g, Request{StreamID: streamID, Action: "create"})
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	srv := httptest.NewServer(WebhookHandler(g, "whsec", func() time.Time { return now }))
+	srv := httptest.NewServer(WebhookHandler(g, Secrets{Stream: "whsec"}, func() time.Time { return now }))
 	defer srv.Close()
 	post := func(sig, body string) int {
 		req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader(body))
@@ -350,7 +350,7 @@ func TestWithNoWebhookSecretTheRouteRefusesEverything(t *testing.T) {
 	body := `{"data":{"event_type":"live_input.connected","input_id":"fake-1"}}`
 	for name, h := range map[string]http.Handler{
 		"off":             WebhookOff(),
-		"an empty secret": WebhookHandler(g, "", func() time.Time { return now }),
+		"an empty secret": WebhookHandler(g, Secrets{}, func() time.Time { return now }),
 	} {
 		srv := httptest.NewServer(h)
 		for _, sig := range []string{sign("", now, body), sign("whsec", now, body), ""} {
@@ -409,7 +409,7 @@ func readAll(t *testing.T, v Video) string {
 func TestWebhookAcceptsCloudflareNotificationsSecret(t *testing.T) {
 	g, out, _ := newGateway(t, NewFake())
 	ask(t, g, Request{StreamID: streamID, Action: "create"})
-	srv := httptest.NewServer(WebhookHandler(g, "whsec", nil))
+	srv := httptest.NewServer(WebhookHandler(g, Secrets{Stream: "hmac-key", Notification: "whsec"}, nil))
 	defer srv.Close()
 	body := `{"data":{"event_type":"live_input.connected","input_id":"fake-1"}}`
 	post := func(secret string) int {
@@ -429,6 +429,9 @@ func TestWebhookAcceptsCloudflareNotificationsSecret(t *testing.T) {
 	}
 	if code := post(""); code != 401 {
 		t.Fatalf("no credential: %d", code)
+	}
+	if code := post("hmac-key"); code != 401 {
+		t.Fatalf("the Stream HMAC key in cf-webhook-auth: %d", code)
 	}
 	if got := out.states(); len(got) != 1 {
 		t.Fatalf("a refused delivery reached the lane: %v", got)
@@ -581,5 +584,44 @@ func TestCloudflareInputsRequireSignedPlaybackOnlyWhenSigningIsSetUp(t *testing.
 	}
 	if len(got) != 2 || got[0] != false || got[1] != true {
 		t.Fatalf("requireSignedURLs by setting: %v", got)
+	}
+}
+
+// The body Cloudflare Notifications post for stream_live_notifications, with the fields around data.
+const notificationBody = `{"name":"Stream Live Notifications","text":"Live input connected","data":{"notification_name":"Stream Live Notifications","input_id":"%s","event_type":"%s","updated_at":"2026-12-12T10:00:00.855717910Z"},"ts":1765533600,"account_id":"3b397fbe3032553a92ce46c52e963b80"}`
+
+func TestNotificationsPayloadDrivesTheEncoderStateAndIgnoresOtherInputs(t *testing.T) {
+	g, out, _ := newGateway(t, NewFake())
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	srv := httptest.NewServer(WebhookHandler(g, Secrets{Stream: "hmac-key", Notification: "whsec"}, nil))
+	defer srv.Close()
+	post := func(input, event string) int {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader(fmt.Sprintf(notificationBody, input, event)))
+		req.Header.Set("cf-webhook-auth", "whsec")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	for _, step := range []struct{ input, event, want string }{
+		{"fake-1", "live_input.connected", "ingest_connected"},
+		{"fake-1", "live_input.disconnected", "ingest_lost"},
+		{"fake-1", "live_input.errored", "ingest_lost"},
+	} {
+		if code := post(step.input, step.event); code != 204 {
+			t.Fatalf("%s: %d", step.event, code)
+		}
+		if got := out.states(); got[len(got)-1] != step.want {
+			t.Fatalf("%s: states %v", step.event, got)
+		}
+	}
+	before := len(out.states())
+	if code := post("another-deployments-input", "live_input.connected"); code != 204 {
+		t.Fatalf("an input this deployment never opened: %d", code)
+	}
+	if got := len(out.states()); got != before {
+		t.Fatalf("an unknown input reached the lane: %d new states", got-before)
 	}
 }
