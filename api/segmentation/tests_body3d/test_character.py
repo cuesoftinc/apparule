@@ -62,8 +62,9 @@ def test_refining_the_head_keeps_the_mesh_closed_and_adds_faces():
 def test_the_character_head_is_fitted_to_the_photo_landmarks_and_the_neck_stays_the_bodys(character):
     ch = load(character)
     preset = PRESETS[character.lower()]
-    base = refine_head(build_geometry(preset, 172.0))
-    sculpted = sculpt(build_geometry(preset, 172.0), ch)
+    height = 178.0 if character == "M1" else 172.0
+    base = refine_head(build_geometry(preset, height))
+    sculpted = sculpt(build_geometry(preset, height), ch)
     moved = np.linalg.norm(sculpted.vertices - base.vertices, axis=1)
     assert moved.max() > 0.01  # the face is not the stock face
     assert moved.max() < 0.08

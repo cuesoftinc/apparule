@@ -12,7 +12,7 @@ import numpy as np
 from .body import BodyGeometry
 
 AXIS_Z = -0.45  # axis position behind the eye line, in head units (eyes to crown)
-V_RANGE = (-1.3, 1.02)  # head-frame y (eyes = 0, crown = 1) mapped to v in [0, 1]
+V_RANGE = (-1.75, 1.02)  # head-frame y (eyes = 0, crown = 1) mapped to v in [0, 1]
 ASPECT = 2  # width : height of the atlas
 
 
@@ -27,6 +27,8 @@ def corner_uv(vertices: np.ndarray, faces: np.ndarray, origin: np.ndarray, unit:
     shift = np.round(uc[:, :1] - uc)  # bring every corner within half a turn of the first
     uc = uc + shift
     out = np.stack([uc, v[f]], axis=-1)
+    if out[..., 1].min() < 0.0:
+        raise ValueError("the head's texture does not reach this low: widen V_RANGE")  # a wrapped v would paint the crown's colours on the neck
     return out
 
 

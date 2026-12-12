@@ -24,8 +24,9 @@ from .refine import refine_head
 
 CHARACTERS_DIR = Path(__file__).parent / "characters"
 IDS = ("F1", "M1")
-LID_DROP_UP = 0.0007  # metres: the upper lids come down and the lower lids up, so the eyes are a little less wide open
-LID_RISE_LOW = 0.0004
+LID_DROP_UP = -0.0009  # metres: the upper lids come down and the lower lids up, so the eyes are a little less wide open
+LID_RISE_LOW = -0.0006
+IRIS_CLEAR = 0.0066  # metres: the waterline sits just under the iris's edge
 EYE_SETBACK = 0.0012  # metres: the eyeballs sit this much deeper than the eyelids' average, so the lids cover the top of the iris like a relaxed eye
 
 
@@ -123,6 +124,7 @@ def sculpt(geom: BodyGeometry, ch: Character) -> BodyGeometry:
         shift = np.median(disp[skin_ids[close]], axis=0) if close.any() else np.zeros(3)
         field[sel] = shift + np.array([0.0, 0.0, -EYE_SETBACK])
     refined.full_vertices_native = refined.full_vertices_native + field * 10.0
+    clear_iris(refined)
     refined.character = ch.id
     return refined
 
@@ -133,6 +135,7 @@ def refine_features(geom: BodyGeometry) -> None:
     skin = np.zeros(len(v), dtype=bool)
     skin[np.unique(geom.faces[geom.part == 0])] = True
     eye_ids = np.unique(geom.faces[geom.part == 1])
+    under_eye = np.zeros(len(v))
     for side in (1.0, -1.0):
         pts = v[eye_ids]
         pts = pts[pts[:, 0] * side > 0]
@@ -142,6 +145,12 @@ def refine_features(geom: BodyGeometry) -> None:
         low = near & (v[:, 1] < c[1] - 0.0015)
         v[up, 1] -= LID_DROP_UP
         v[low, 1] += LID_RISE_LOW
+        d_eye = np.linalg.norm((v - c) * np.array([1.0, 1.0, 0.6]), axis=1)
+        under_eye = np.maximum(under_eye, skin * np.exp(-((d_eye / 0.022) ** 4)) * (v[:, 1] < c[1] + 0.002))
+    avg0 = _mesh_average(geom)
+    for _ in range(10):  # the finer face mesh would otherwise carry the landmark fit's noise into the skin under the eyes
+        v += (0.5 * under_eye)[:, None] * (avg0 @ v - v)
+        v += (-0.53 * under_eye)[:, None] * (avg0 @ v - v)
     origin, _ = head_frame(geom)
     ear = skin & (np.abs(v[:, 0]) > 0.066) & (np.abs(v[:, 1] - (origin[1] - 0.02)) < 0.045) & (v[:, 2] < origin[2] + 0.02)
     avg = _mesh_average(geom)
@@ -149,6 +158,27 @@ def refine_features(geom: BodyGeometry) -> None:
     for _ in range(8):
         v += (0.5 * w)[:, None] * (avg @ v - v)
         v += (-0.53 * w)[:, None] * (avg @ v - v)
+
+
+def clear_iris(geom: BodyGeometry) -> None:
+    """No lid in front of the iris: skin that has ended up over the lower part of an eyeball is moved down to just under the iris edge (the waterline)."""
+    v = geom.vertices
+    skin = np.zeros(len(v), dtype=bool)
+    skin[np.unique(geom.faces[geom.part == 0])] = True
+    ids = np.arange(EYE_RANGE[0], EYE_RANGE[1] + 1)
+    eye_all = geom.full_vertices_native[ids] / 10.0
+    for side in (1.0, -1.0):
+        eye = eye_all[eye_all[:, 0] * side > 0]
+        cx, cy = eye[:, 0].mean(), eye[:, 1].mean()
+        front = eye[:, 2].max()
+        dx, dy = v[:, 0] - cx, v[:, 1] - cy
+        d = np.hypot(dx, dy)
+        lobe = skin & (dy < 0.0004) & (d < IRIS_CLEAR) & (v[:, 2] > front - 0.0035) & (np.abs(dx) < 0.02)
+        if lobe.any():
+            scale = IRIS_CLEAR / np.maximum(d[lobe], 1e-5)
+            v[lobe, 0] = cx + dx[lobe] * scale
+            v[lobe, 1] = cy + dy[lobe] * scale
+            v[lobe, 1] = np.minimum(v[lobe, 1], cy - 0.0004)
 
 
 def _mesh_average(geom: BodyGeometry):
@@ -162,7 +192,7 @@ def _mesh_average(geom: BodyGeometry):
     return sp.diags(1.0 / np.maximum(np.asarray(adj.sum(axis=1)).ravel(), 1)) @ adj
 
 
-def smooth_neck_surface(geom: BodyGeometry, chin: float, rounds: int = 14) -> None:
+def smooth_neck_surface(geom: BodyGeometry, chin: float, rounds: int = 30) -> None:
     """Relax the neck surface (Taubin: shrink then inflate) so the refined mesh leaves no ribs or strings down the neck where the new triangles meet the old."""
     y = geom.vertices[:, 1]
     w = _smooth((y - (chin - 0.2)) / 0.04) * (1.0 - _smooth((y - (chin - 0.012)) / 0.02))
@@ -271,5 +301,5 @@ def match_skin(albedo: np.ndarray, ch: Character) -> np.ndarray:
         eyes |= seg[label]
     skin_mean = out[~inside & (lin.sum(axis=2) > 0.02)].mean(axis=0)
     soft = ndimage.gaussian_filter(eyes.astype(np.float32), 1.5)[..., None]
-    out = out * (1.0 - soft) + skin_mean * 0.55 * soft
+    out = out * (1.0 - soft) + skin_mean * 0.85 * soft
     return (linear_to_srgb(out) * 255.0 + 0.5).astype(np.uint8)

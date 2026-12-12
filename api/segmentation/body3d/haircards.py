@@ -112,7 +112,10 @@ def build_cards(geom: BodyGeometry, ch: Character, seed: int = 11) -> HairCards 
     from .headuv import corner_uv
 
     uv = corner_uv(geom.vertices, geom.faces[face_ids], origin, unit).mean(axis=1)
-    cov_img = spec["coverage"]
+    cov_img = spec["coverage"].copy()
+    edge = max(1, cov_img.shape[1] * 40 // 1024)  # no photo sees the back of the head: the atlas seam strip takes the coverage beside it
+    cov_img[:, :edge] = cov_img[:, edge : edge + 1]
+    cov_img[:, -edge:] = cov_img[:, -edge - 1 : -edge]
     ch_h, ch_w = cov_img.shape
     cu = np.clip(np.mod(uv[:, 0], 1.0) * (ch_w - 1), 0, ch_w - 1).astype(int)
     cv = np.clip((1.0 - uv[:, 1]) * (ch_h - 1), 0, ch_h - 1).astype(int)

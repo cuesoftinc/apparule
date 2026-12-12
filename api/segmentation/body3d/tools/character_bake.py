@@ -307,7 +307,7 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     view_names = [c[0] for c in cams]
     # photos fade out down the neck so the head's texture meets the body's own skin without a step
     chin_y = origin[1] + float(fit["chin_y_local"]) * unit
-    ramp = np.clip((maps.position[..., 1] - (chin_y - 0.075)) / 0.065, 0, 1)
+    ramp = np.clip((maps.position[..., 1] - (chin_y - 0.035)) / 0.04, 0, 1)
     ramp = torch.tensor((ramp * ramp * (3 - 2 * ramp))[None], dtype=torch.float32, device=DEVICE)
     weights = [w * ramp for w in weights]
     # photo colour per view -> blended albedo (linear)

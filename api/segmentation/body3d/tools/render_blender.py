@@ -158,6 +158,8 @@ def main() -> None:
 
     # hair
     card_hair = bpy.data.objects.get("hair")
+    if os.environ.get("HIDE_HAIR") and card_hair is not None:
+        card_hair.hide_render = True
     if args.hair and card_hair is not None and not args.keep_card_hair:
         bpy.data.objects.remove(card_hair, do_unlink=True)
     if args.hair:
@@ -230,6 +232,7 @@ def main() -> None:
                     "neck": 0.0,
                     "neck_three_quarter": math.radians(-40),
                     "neck_side": math.radians(-90),
+                    "neck_back": math.pi,
                 }[view],
             )
             target = Vector((0, 0, eye_mid.z - (0.0 if view == "face_eyes" else 0.05 if view.startswith("face") else 0.15)))

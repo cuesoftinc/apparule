@@ -168,7 +168,7 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     mouth = np.clip(ndimage.gaussian_filter(mouth, 1.5), 0, 1)
     color = color * (1 - mouth[..., None]) + srgb_to_linear(np.array([0.50, 0.17, 0.17], dtype=np.float32))[None, None, :] * mouth[..., None]
     cavity_eye = ndimage.gaussian_filter((seg["eye_cavity.L"] | seg["eye_cavity.R"]).astype(np.float32), 1.5)
-    color = color * (1 - cavity_eye[..., None]) + srgb_to_linear(np.array([0.45, 0.2, 0.18], dtype=np.float32)) * cavity_eye[..., None]
+    color = color * (1 - 0.3 * cavity_eye[..., None])  # the eye socket is the skin round it, a little darker
     # Short hair shows through as a darker scalp.
     scalp = hair_mod.scalp_weight(hair_mod.head_frame(geom), pos, soft=0.018) * hair_mod.scalp_show(params.hair)
     color = color * (1 - scalp[..., None]) + (0.55 * hair_linear + 0.01) * scalp[..., None]

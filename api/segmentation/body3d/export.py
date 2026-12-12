@@ -161,6 +161,9 @@ def build_glb(
         "KHR_materials_clearcoat": {"clearcoatFactor": 0.04, "clearcoatRoughnessFactor": 0.35},
         "KHR_materials_sheen": {"sheenColorFactor": [float(x) for x in sheen], "sheenRoughnessFactor": 0.55},
     }
+    if character is not None:  # sheen and coat read as a pale line along the jaw in the viewers; the sculpted skin has neither, as in the Blender render
+        for name in ("KHR_materials_sheen", "KHR_materials_clearcoat"):
+            del skin_material_extensions[name]
     skin_material = gltf.add_material(
         {
             "name": "skin",

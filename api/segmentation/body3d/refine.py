@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 
 from .body import BodyGeometry
@@ -27,9 +29,19 @@ def head_face_mask(geom: BodyGeometry, labels: tuple[str, ...] = HEAD_LABELS) ->
 def refine_head(geom: BodyGeometry, levels: int = 2) -> BodyGeometry:
     """One level over the whole head region, a second over the face only (front of the head, brow to chin), where the nose, lips and lids need the triangles."""
     out = _refine_once(geom, None)
-    for _ in range(levels - 1):
-        out = _refine_once(out, face_region(out))
+    for level in range(levels - 1):
+        out = _refine_once(out, _canonical_face_region() if level == 0 else face_region(out))
+    out.head_face = out.head_face | head_face_mask(out, ("eye_cavity.L", "eye_cavity.R"))  # eye-socket faces left outside the head chart join it
     return out
+
+
+@lru_cache(maxsize=1)
+def _canonical_face_region() -> np.ndarray:
+    """The second level's faces, chosen once on one fixed body, so every body (any height or build) is refined to the same topology and one fitted face fits them all."""
+    from .body import build_geometry
+    from .params import PRESETS
+
+    return face_region(_refine_once(build_geometry(PRESETS["f1"], 172.0), None))
 
 
 def face_region(geom: BodyGeometry) -> np.ndarray:
