@@ -1,0 +1,199 @@
+/* The Body Capture screen of the landing: laid out on the phone's own 393 px
+   screen width; every length is that many units of the screen's width. */
+.landing .cs-box {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+.landing .cs {
+  --u: calc(100cqw / 393);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ln-ground);
+  color: var(--ln-text);
+  font-family: var(--font-ln-body);
+  font-size: calc(var(--u) * 13);
+  line-height: 1.2;
+}
+.landing .cs > * {
+  position: absolute;
+  margin: 0;
+}
+.landing .cs-status {
+  inset-inline: calc(var(--u) * 34);
+  top: calc(var(--u) * 20);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-ln-display);
+  font-weight: 600;
+  font-size: calc(var(--u) * 17);
+}
+.landing .cs-status svg {
+  width: calc(var(--u) * 68);
+  height: auto;
+}
+.landing .cs-bar {
+  inset-inline: calc(var(--u) * 20);
+  top: calc(var(--u) * 74);
+  height: calc(var(--u) * 28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.landing .cs-bar b {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  font-family: var(--font-ln-display);
+  font-weight: 600;
+  font-size: calc(var(--u) * 16);
+}
+.landing .cs-help {
+  color: var(--ln-accent);
+  font-size: calc(var(--u) * 15);
+  font-weight: 500;
+}
+.landing .cs-progress {
+  inset-inline: calc(var(--u) * 20);
+  top: calc(var(--u) * 118);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 6);
+}
+.landing .cs-progress i {
+  display: block;
+  height: calc(var(--u) * 3);
+  border-radius: 2px;
+  background: var(--ln-line);
+}
+.landing .cs-progress i:first-child {
+  background: var(--ln-accent);
+}
+.landing .cs-step {
+  inset-inline: calc(var(--u) * 20);
+  top: calc(var(--u) * 132);
+  color: var(--ln-text-2);
+  font-size: calc(var(--u) * 13.5);
+}
+.landing .cs-card {
+  inset-inline: calc(var(--u) * 20);
+  top: calc(var(--u) * 161);
+  height: calc(var(--u) * 452);
+  overflow: hidden;
+  border-radius: calc(var(--u) * 22);
+}
+.landing .cs-photo,
+.landing .cs-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.landing .cs-chip {
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: 88%;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 5);
+  height: calc(var(--u) * 24);
+  padding-inline: calc(var(--u) * 12);
+  border-radius: 999px;
+  font-style: normal;
+  font-weight: 500;
+  font-size: calc(var(--u) * 11.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.landing .cs-chip-top {
+  top: calc(var(--u) * 11);
+  background: var(--ln-surface);
+  color: var(--ln-text);
+}
+.landing .cs-chip-ready {
+  bottom: calc(var(--u) * 11);
+  background: var(--ln-fits-tint);
+  color: var(--ln-fits);
+}
+.landing .cs-tips {
+  inset-inline: calc(var(--u) * 20);
+  top: calc(var(--u) * 628);
+  padding: calc(var(--u) * 10) 0 0;
+  border-top: 1px solid var(--ln-line);
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 8) calc(var(--u) * 12);
+  font-size: calc(var(--u) * 13.5);
+}
+.landing .cs-tips li {
+  display: flex;
+  gap: calc(var(--u) * 8);
+  min-width: 0;
+}
+.landing .cs-tips b {
+  color: var(--ln-accent);
+  font-weight: 500;
+}
+.landing .cs-foot {
+  inset-inline: calc(var(--u) * 20);
+  top: calc(var(--u) * 726);
+  height: calc(var(--u) * 80);
+}
+.landing .cs-height {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+}
+.landing .cs-height > span {
+  font-weight: 600;
+  font-size: calc(var(--u) * 13);
+}
+.landing .cs-height p {
+  margin: calc(var(--u) * 10) 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 14);
+  font-size: calc(var(--u) * 14);
+}
+.landing .cs-height u {
+  text-decoration: none;
+  min-width: calc(var(--u) * 28);
+  padding-bottom: calc(var(--u) * 6);
+  border-bottom: 1px solid var(--ln-line);
+}
+.landing .cs-height small {
+  color: var(--ln-text-2);
+  font-size: calc(var(--u) * 14);
+  margin-inline-end: calc(var(--u) * 8);
+}
+.landing .cs-shutter {
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  top: calc(var(--u) * 14);
+  width: calc(var(--u) * 70);
+  height: calc(var(--u) * 70);
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: calc(var(--u) * 3) solid #fff;
+  background: #fff;
+  box-shadow:
+    0 0 0 calc(var(--u) * 3) var(--ln-ground) inset,
+    0 1px 6px rgb(30 36 51 / 0.14);
+}
+.landing .cs-timer {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(var(--u) * 22);
+  padding: calc(var(--u) * 6) calc(var(--u) * 12);
+  border: 1px solid var(--ln-line);
+  border-radius: 999px;
+  font-size: calc(var(--u) * 12.5);
+}

@@ -6,6 +6,7 @@ import { tNow } from "@/i18n/marker";
 import { CLIP_THEMES, CLIPS, clipFile, type Clip } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
 import { ty } from "./landing-type";
+import { CaptureScreen } from "./device/CaptureScreen";
 import { DeviceFrame, FRAME, SCREEN } from "./device/DeviceFrame";
 import { PICTURE_CROP } from "./device/Recording";
 import { SplitWords } from "./motion/SplitWords";
@@ -24,6 +25,8 @@ import "./motion/how-walk.css";
 // Motion shows the step cards instead (HowSteps).
 const STEP_AT = 80;
 const STEP_LEN = 100;
+/** Scroll position, in svh from the pin, where the first phone turns from the front photo to the side photo. */
+const SIDE_AT = STEP_AT + 56;
 const SHOTS: readonly Clip[] = [
   CLIPS.capture,
   CLIPS.measurements,
@@ -129,6 +132,17 @@ export function HowWalk() {
         const shotOut = last ? 0 : seg(u, b - 16, b - 4);
         const shot = shots.current[i];
         if (shot) {
+          if (i === 0) {
+            const pose = u >= SIDE_AT ? "side" : "front";
+            if (shot.dataset.pose !== pose) {
+              shot.dataset.pose = pose;
+              shot
+                .querySelectorAll<HTMLElement>("[data-cap]")
+                .forEach((screen) => {
+                  screen.inert = screen.dataset.cap !== pose;
+                });
+            }
+          }
           shot.style.opacity = (shotIn * (1 - shotOut)).toFixed(3);
           shot.style.transform = `scale(${(1 + 0.06 * (1 - shotIn) - 0.03 * shotOut).toFixed(3)})`;
         }
@@ -228,46 +242,57 @@ export function HowWalk() {
                     shots.current[i] = node;
                   }}
                 >
-                  {CLIP_THEMES.map((theme) => (
-                    <div
-                      key={theme}
-                      data-ln-theme={theme}
-                      className="absolute inset-0"
-                    >
-                      {clip.stage === "picture" && clip.picture ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- a static picture of the screen
-                        <img
-                          src={
-                            near
-                              ? `/landing/phone-${clip.picture}-${theme}.w822.webp`
-                              : undefined
-                          }
-                          width={FRAME.width}
-                          height={FRAME.height}
-                          alt={clip.alt}
-                          decoding="async"
-                          draggable={false}
-                          style={{
-                            ...PICTURE_CROP,
-                            width: `${(FRAME.width / SCREEN.width) * 100}%`,
-                          }}
-                        />
-                      ) : clip.id ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- A1's last frame
-                        <img
-                          src={
-                            near ? clipFile(clip.id, theme, "last") : undefined
-                          }
-                          width={704}
-                          height={1530}
-                          alt={clip.alt}
-                          decoding="async"
-                          draggable={false}
-                          className="absolute inset-0 block size-full object-cover"
-                        />
-                      ) : null}
-                    </div>
-                  ))}
+                  {clip.id === "capture" ? (
+                    <>
+                      <CaptureScreen pose="front" load={near} />
+                      <CaptureScreen pose="side" load={near} />
+                    </>
+                  ) : (
+                    <>
+                      {CLIP_THEMES.map((theme) => (
+                        <div
+                          key={theme}
+                          data-ln-theme={theme}
+                          className="absolute inset-0"
+                        >
+                          {clip.stage === "picture" && clip.picture ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- a static picture of the screen
+                            <img
+                              src={
+                                near
+                                  ? `/landing/phone-${clip.picture}-${theme}.w822.webp`
+                                  : undefined
+                              }
+                              width={FRAME.width}
+                              height={FRAME.height}
+                              alt={clip.alt}
+                              decoding="async"
+                              draggable={false}
+                              style={{
+                                ...PICTURE_CROP,
+                                width: `${(FRAME.width / SCREEN.width) * 100}%`,
+                              }}
+                            />
+                          ) : clip.id ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- A1's last frame
+                            <img
+                              src={
+                                near
+                                  ? clipFile(clip.id, theme, "last")
+                                  : undefined
+                              }
+                              width={704}
+                              height={1530}
+                              alt={clip.alt}
+                              decoding="async"
+                              draggable={false}
+                              className="absolute inset-0 block size-full object-cover"
+                            />
+                          ) : null}
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </div>
               ))}
             </div>
