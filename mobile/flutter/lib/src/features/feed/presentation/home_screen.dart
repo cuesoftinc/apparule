@@ -588,9 +588,6 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       liked: reel.liked,
       reposted: reel.reposted,
       likeCount: formatCount(reel.likes),
-      likedLine: reel.likes > 0
-          ? l10n.uiBLikeCount(formatCount(reel.likes))
-          : null,
       commentCount: formatCount(reel.comments),
       repostCount: formatCount(reel.reposts),
       shareCount: formatCount(reel.shares),

@@ -228,7 +228,7 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get onAccent => textOnAccent;
   Color get link => accentPressed;
   Color get accentText => accentPressed;
-  Color get like => accentDefault;
+  Color get like => stateDanger;
   Color get success => stateFits;
   Color get successText => stateFits;
   Color get warn => stateTight;
