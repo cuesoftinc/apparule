@@ -26,10 +26,13 @@ function setup(
 }
 
 describe("TryOnPhoto", () => {
-  it("draws the picture in the 4:5 box with the generated-picture note and no download or share", () => {
+  it("draws the picture in the 2:3 box with the generated-picture note and no download or share", () => {
     setup({ kind: "ready", picture: PICTURE });
     const img = screen.getByTestId("try-on-photo-picture");
     expect(img).toHaveAttribute("src", PICTURE.imageUrl);
+    const box = screen.getByTestId("try-on-photo-box");
+    expect(box.className).toContain("aspect-[2/3]");
+    expect(box.className).toContain("max-w-[360px]");
     expect(screen.getByText("Realistic preview")).toBeInTheDocument();
     expect(screen.getByText(/Judge the fit in 3D/)).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
