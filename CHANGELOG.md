@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Measurements PDF uses the Apparule email branding and your chosen unit.
+- Measurements PDF no longer shows confidence or technical details.
+
 ## [1.2.5] - 2026-12-12
 
 ### Fixed

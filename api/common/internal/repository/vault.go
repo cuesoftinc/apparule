@@ -360,3 +360,15 @@ func nilIfEmpty(raw json.RawMessage) []byte {
 	}
 	return raw
 }
+
+// CustomerName is a customer's display name; empty when it has none.
+func CustomerName(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	var name *string
+	if err := tx.QueryRow(ctx, `SELECT display_name FROM customer WHERE id = $1`, customerID).Scan(&name); err != nil {
+		return "", translate(err)
+	}
+	if name == nil {
+		return "", nil
+	}
+	return *name, nil
+}

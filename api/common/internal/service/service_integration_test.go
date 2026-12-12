@@ -500,7 +500,7 @@ func TestCaptureFlow(t *testing.T) {
 	if _, err := e.s.AppendCorrections(ctx, kiki, started.ID, []service.ManualInput{{Name: "waist", ValueCM: 76}}); err != nil {
 		t.Fatal(err)
 	}
-	exp, err := e.s.ExportSession(ctx, kiki, started.ID, "pdf")
+	exp, err := e.s.ExportSession(ctx, kiki, started.ID, "pdf", "cm")
 	if err != nil || !strings.HasPrefix(exp.URL, "https://signed.test/apparule/test/exports/") {
 		t.Fatalf("export: %v %+v", err, exp)
 	}

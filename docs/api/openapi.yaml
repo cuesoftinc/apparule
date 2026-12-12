@@ -381,7 +381,7 @@ paths:
   /api/v1/sessions/{id}/measurements:
     patch: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Append manual corrections (append-only, source=manual_correction)", responses: { "200": { description: Session } } }
   /api/v1/sessions/{id}/exports:
-    post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export, requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] } } } } } }, responses: { "201": { description: Signed URL (TTL) }, "429": { description: "rate_limited: 20 exports a day per account (Retry-After)" } } }
+    post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export (the PDF is in the Apparule email branding and writes every value in the unit picked, in by default), requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] }, unit: { enum: [in, cm], default: in } } } } } }, responses: { "201": { description: Signed URL (TTL) }, "429": { description: "rate_limited: 20 exports a day per account (Retry-After)" } } }
 
   /api/v1/feed:
     get:
