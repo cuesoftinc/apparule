@@ -11,6 +11,7 @@ import { Input } from "./Input";
 import { Select } from "./Select";
 import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
+import { phoneExample } from "@/lib/phone-example";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow, N_ } from "@/i18n/marker";
 
@@ -209,7 +210,7 @@ export function AddressFieldset({
               id={fieldId("phone")}
               value={value.phone ?? ""}
               onChange={(e) => set({ phone: e.target.value })}
-              placeholder="+234 801 234 5678"
+              placeholder={phoneExample(value.country)}
               error={errors.phone}
             />
           </FormRow>

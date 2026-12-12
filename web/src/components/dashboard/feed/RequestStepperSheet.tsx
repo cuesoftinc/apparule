@@ -31,6 +31,7 @@ import {
   minorToInput,
 } from "@/lib/format";
 import { choiceLine } from "@/lib/order-choice";
+import { browserRegion } from "@/lib/region";
 import { regionName } from "@/models/entities/reference";
 import { lookName } from "@/components/dashboard/try-on/look-name";
 import {
@@ -101,6 +102,8 @@ export function RequestStepperSheet({
   const unit = useUnits().system === "metric" ? "cm" : "in";
   const { account } = useAuth();
   const location = account?.profile_location;
+  // The country starts on the account's own, else the browser's region; never a fixed one.
+  const region = browserRegion();
   const stepper = useRequestStepper(
     post,
     {
@@ -111,7 +114,9 @@ export function RequestStepperSheet({
             state: location.state,
             country: location.country,
           }
-        : {}),
+        : region
+          ? { country: region }
+          : {}),
     },
     choice,
   );

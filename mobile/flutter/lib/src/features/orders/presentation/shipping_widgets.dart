@@ -20,6 +20,7 @@ import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/presentation/country_field.dart';
+import 'package:apparule/src/features/profile/presentation/own_country.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -752,7 +753,7 @@ Future<ShippingAddress?> showAddressSheet(
   );
 }
 
-class _AddressForm extends StatefulWidget {
+class _AddressForm extends ConsumerStatefulWidget {
   const _AddressForm({
     required this.contactLabel,
     required this.footer,
@@ -771,10 +772,10 @@ class _AddressForm extends StatefulWidget {
   final Future<ShippingAddress> Function(ShippingAddress address) onSave;
 
   @override
-  State<_AddressForm> createState() => _AddressFormState();
+  ConsumerState<_AddressForm> createState() => _AddressFormState();
 }
 
-class _AddressFormState extends State<_AddressForm> {
+class _AddressFormState extends ConsumerState<_AddressForm> {
   late final Map<String, TextEditingController> _c =
       <String, TextEditingController>{
         for (final (key, value) in <(String, String)>[
@@ -793,6 +794,18 @@ class _AddressFormState extends State<_AddressForm> {
       };
   Map<String, String> _errors = const <String, String>{};
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A new address starts on the account's own country, else the device's.
+    if (widget.initial == null) {
+      ref.listenManual<String?>(ownCountryProvider, (_, own) {
+        final country = _c['country']!;
+        if (own != null && country.text.isEmpty) country.text = own;
+      }, fireImmediately: true);
+    }
+  }
 
   @override
   void dispose() {

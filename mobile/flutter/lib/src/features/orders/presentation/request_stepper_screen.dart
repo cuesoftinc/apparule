@@ -44,6 +44,7 @@ import 'package:apparule/src/features/orders/presentation/measure_handoff.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_layout.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_pad.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/own_country.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -121,6 +122,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   final TextEditingController _postal = TextEditingController();
   final TextEditingController _phone = TextEditingController();
   bool _deliveryPrefilled = false;
+  bool _ownCountryApplied = false;
 
   /// The draft kept on the phone: one key per attempt, written a moment
   /// after each change and read back when the stepper opens again.
@@ -198,7 +200,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   }
 
   void _prefillDelivery(DeliveryAddress? delivery) {
-    if (_deliveryPrefilled || delivery == null) return;
+    if (_deliveryPrefilled) return;
+    if (delivery == null) {
+      _prefillOwnCountry();
+      return;
+    }
     _deliveryPrefilled = true;
     _applying = true;
     _recipient.text = delivery.recipientName;
@@ -208,6 +214,17 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     _country.text = delivery.country;
     _postal.text = delivery.postalCode;
     _phone.text = delivery.phone;
+    _applying = false;
+  }
+
+  /// With no earlier delivery the country starts on the account's own, else
+  /// the device's region, once it is read; a country already typed stays.
+  void _prefillOwnCountry() {
+    final own = ref.watch(ownCountryProvider);
+    if (own == null || _country.text.isNotEmpty || _ownCountryApplied) return;
+    _ownCountryApplied = true;
+    _applying = true;
+    _country.text = own;
     _applying = false;
   }
 

@@ -9,15 +9,22 @@ import { orderAt } from "../orders/pane-test-utils";
 
 const useStepperMock = vi.fn();
 const push = vi.fn();
+let profileLocation: { city: string; state: string; country: string } | null = {
+  city: "Lagos",
+  state: "Lagos",
+  country: "NG",
+};
+const region = vi.fn<() => string | null>(() => null);
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     status: "signed_in",
     account: {
       display_name: "Kiki Adeyemi",
-      profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
+      profile_location: profileLocation,
     },
   }),
 }));
+vi.mock("@/lib/region", () => ({ browserRegion: () => region() }));
 vi.mock("@/controllers/use-request-stepper", () => ({
   useRequestStepper: (...a: unknown[]) => useStepperMock(...a),
 }));
@@ -86,6 +93,27 @@ describe("RequestStepperSheet", () => {
   beforeEach(() => {
     useStepperMock.mockReset();
     push.mockReset();
+    profileLocation = { city: "Lagos", state: "Lagos", country: "NG" };
+    region.mockReset();
+    region.mockReturnValue(null);
+  });
+
+  it("starts the country on the account's own, else the browser's region, else none", () => {
+    const initial = () => useStepperMock.mock.calls.at(-1)?.[1];
+    show();
+    expect(initial()).toMatchObject({ country: "NG" });
+
+    profileLocation = null;
+    region.mockReturnValue("GH");
+    show();
+    expect(initial()).toEqual({
+      recipient_name: "Kiki Adeyemi",
+      country: "GH",
+    });
+
+    region.mockReturnValue(null);
+    show();
+    expect(initial()).toEqual({ recipient_name: "Kiki Adeyemi" });
   });
 
   it("step 1 lists the snapshots as radio rows with a freshness badge", async () => {
