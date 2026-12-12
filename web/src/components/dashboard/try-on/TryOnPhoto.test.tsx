@@ -85,10 +85,18 @@ describe("TryOnPhoto", () => {
   });
 
   it("hands off to the vault with no photo and no body", () => {
-    setup({ kind: "no_person" });
+    setup({ kind: "no_person", next: "capture_photo" });
     expect(
       screen.getByRole("link", { name: "Take Measurements" }),
     ).toHaveAttribute("href", "/dashboard/vault?capture=1");
+  });
+
+  it("sends a shopper with saved measurements to choose the body look", () => {
+    setup({ kind: "no_person", next: "choose_look" });
+    expect(screen.queryByText("Add Your Measurements")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Choose Body Look" }),
+    ).toHaveAttribute("href", "/dashboard/vault");
   });
 
   it("Delete This Picture asks to confirm before it deletes", async () => {

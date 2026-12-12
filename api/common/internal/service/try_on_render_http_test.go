@@ -103,12 +103,12 @@ func TestARenderChoosesTheShoppersPersonAndAnswersFromItsCache(t *testing.T) {
 		t.Fatalf("signed out: %d", r.Status)
 	}
 	// No measurements at all, then tape values with no height: the app hands off to Measure.
-	if r := e.render(t, v, nil); r.Status != 409 || r.errCode(t) != "no_person" {
+	if r := e.render(t, v, nil); r.Status != 409 || r.errCode(t) != "no_person" || !strings.Contains(string(r.Raw), "capture_photo") {
 		t.Fatalf("nobody: %d %s", r.Status, r.Raw)
 	}
 	ready(e.env, t, v)
 	e.tape(t, v, 74)
-	if r := e.render(t, v, nil); r.Status != 409 || r.errCode(t) != "no_person" {
+	if r := e.render(t, v, nil); r.Status != 409 || r.errCode(t) != "no_person" || !strings.Contains(string(r.Raw), "capture_photo") {
 		t.Fatalf("tape only: %d %s", r.Status, r.Raw)
 	}
 
@@ -573,7 +573,7 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	if r := portrait("GET"); r.Status != 200 || strings.TrimSpace(string(r.Raw)) != "null" {
 		t.Fatalf("before any: %d %s", r.Status, r.Raw)
 	}
-	if r := portrait("POST"); r.Status != 409 || r.errCode(t) != "no_person" {
+	if r := portrait("POST"); r.Status != 409 || r.errCode(t) != "no_person" || !strings.Contains(string(r.Raw), "capture_photo") {
 		t.Fatalf("nobody: %d %s", r.Status, r.Raw)
 	}
 	// A body with measurements but no photo is not enough: portraits never use the body.
@@ -764,11 +764,11 @@ func TestABodyRenderNeedsTheLookTheShopperChoseAndNeverDrawsADefaultPerson(t *te
 	front := "apparule/test/captures/look-front.jpg"
 	e.vaultSession(t, v, front)
 	e.exec(t, `UPDATE customer SET body_skin_tone = NULL, body_hair = NULL, body_hair_colour = NULL WHERE id = $1`, v.SelfCustomerID)
-	noPersonNext := func(what string) {
+	noPersonNext := func(what, next string) {
 		t.Helper()
 		r := e.render(t, v, nil)
 		details, _ := r.json(t)["error"].(map[string]any)["details"].(map[string]any)
-		if r.Status != 409 || r.errCode(t) != "no_person" || details["next"] != "capture_photo" {
+		if r.Status != 409 || r.errCode(t) != "no_person" || details["next"] != next {
 			t.Fatalf("%s: %d %s", what, r.Status, r.Raw)
 		}
 		if n := e.scalar(t, `SELECT count(*) FROM try_on_render`); n != 0 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
@@ -776,15 +776,15 @@ func TestABodyRenderNeedsTheLookTheShopperChoseAndNeverDrawsADefaultPerson(t *te
 		}
 	}
 	// A photo that was not agreed to, and a look that was not chosen: nobody to draw.
-	noPersonNext("not consented, no look")
+	noPersonNext("not consented, no look", "choose_look")
 	// Consent given but no photo in the session and no look: still nobody.
 	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
 	e.vaultSession(t, v, "")
 	e.exec(t, `UPDATE customer SET body_skin_tone = NULL WHERE id = $1`, v.SelfCustomerID)
-	noPersonNext("consented, no photo, no look")
+	noPersonNext("consented, no photo, no look", "choose_look")
 	// A hair style alone is not a chosen look: the skin tone is the choice.
 	e.exec(t, `UPDATE customer SET body_hair = 'afro' WHERE id = $1`, v.SelfCustomerID)
-	noPersonNext("a hair style but no skin tone")
+	noPersonNext("a hair style but no skin tone", "choose_look")
 
 	// With the look chosen the body path works, and the event carries the look beside the measures.
 	e.chooseLook(t, v, "ebony", "afro")

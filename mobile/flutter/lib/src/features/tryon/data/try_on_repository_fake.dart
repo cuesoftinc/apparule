@@ -38,6 +38,9 @@ class TryOnRepositoryFake implements TryOnRepository {
   /// [NoPersonError].
   bool noPerson = false;
 
+  /// What [NoPersonError] says is missing.
+  String noPersonNext = NoPersonError.capturePhoto;
+
   /// The shopper's photo consent; [render] throws [ConsentRequiredError]
   /// while [photoConsentRequired] holds and nothing has been allowed.
   bool? consent;
@@ -122,7 +125,7 @@ class TryOnRepositoryFake implements TryOnRepository {
   }) async {
     rendered.add((postId: postId, fabricId: fabricId, colourId: colourId));
     if (renderUnavailable) throw const RenderUnavailableError();
-    if (noPerson) throw const NoPersonError();
+    if (noPerson) throw NoPersonError(next: noPersonNext);
     if (photoConsentRequired && consent == null) {
       throw const ConsentRequiredError();
     }

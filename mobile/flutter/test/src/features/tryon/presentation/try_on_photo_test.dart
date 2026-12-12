@@ -323,6 +323,20 @@ void main() {
       expect(find.text('Fits You'), findsWidgets);
     });
 
+    testWidgets('no_person choose_look names the body look to choose', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        TryOnRepositoryFake()
+          ..noPerson = true
+          ..noPersonNext = NoPersonError.chooseLook,
+      );
+      expect(find.text('Choose Your Body Look'), findsOneWidget);
+      expect(find.text('Choose Body Look'), findsOneWidget);
+      expect(find.text('Take Measurements'), findsNothing);
+    });
+
     testWidgets('no_person with no body hands off to Measure', (tester) async {
       final calls = <String>[];
       await _pump(
@@ -331,8 +345,11 @@ void main() {
         body: const BodyRepositoryFake(body: null),
         onTakeMeasurements: () => calls.add('measure'),
       );
-      expect(find.text('No 3D body yet'), findsOneWidget);
-      await tester.tap(find.text('Take Measurements'));
+      expect(
+        find.text('Add your photo or measurements to see this look on you.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Take Measurements').first);
       expect(calls, <String>['measure']);
     });
 

@@ -21,10 +21,13 @@ class RateLimitedError extends StateError {
 
 /// Any other API refusal: the status and the stable `error.code`.
 class ApiFailure extends StateError {
-  ApiFailure(super.message, {required this.status, this.code});
+  ApiFailure(super.message, {required this.status, this.code, this.details});
 
   final int status;
   final String? code;
+
+  /// The API's `error.details`, when it sends them (`next` on a `no_person`).
+  final Map<String, Object?>? details;
 }
 
 /// True when [error] is a 403 from the API.
@@ -87,7 +90,12 @@ Future<T> mapApiErrors<T>(Future<T> Function() call) async {
         },
         reason: details is Map ? details['reason'] as String? : null,
       ),
-      _ => ApiFailure(message, status: status, code: code),
+      _ => ApiFailure(
+        message,
+        status: status,
+        code: code,
+        details: details is Map ? details.cast<String, Object?>() : null,
+      ),
     };
   }
 }

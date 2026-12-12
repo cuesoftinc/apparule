@@ -1,10 +1,16 @@
 // The fit: ask for the shopper's body wearing the garment, and while the
-// answer is 202 ask again every 3 s for up to 90 s (R11).
+// answer is 202 ask again, backing off from 3 s to 12 s, for as long as the
+// fit job may run (api/tryon/worker/remote.py FIT_WINDOW, 600 s) plus a margin.
 import { ApiError } from "@/lib/api";
 import type { FitAnswer } from "@/models";
 
 export const FIT_POLL_MS = 3_000;
-export const FIT_TIMEOUT_MS = 90_000;
+export const FIT_TIMEOUT_MS = 660_000;
+
+/** Every 10 asks the pause grows by one interval, up to four. */
+export function fitPauseMs(ask: number, intervalMs = FIT_POLL_MS): number {
+  return intervalMs * (1 + Math.min(Math.floor(ask / 10), 3));
+}
 
 export type FitOutcome =
   | { kind: "ready"; glbUrl: string }
@@ -36,7 +42,7 @@ export async function runFit(
   }: FitOptions = {},
 ): Promise<FitOutcome> {
   const deadline = now() + timeoutMs;
-  for (;;) {
+  for (let ask = 1; ; ask++) {
     if (signal?.aborted) return { kind: "cancelled" };
     let answer: FitAnswer;
     try {
@@ -56,7 +62,8 @@ export async function runFit(
     if (answer.status === "ready" && answer.glb_url) {
       return { kind: "ready", glbUrl: answer.glb_url };
     }
-    if (now() + intervalMs > deadline) return { kind: "timeout" };
-    await wait(intervalMs);
+    const pause = fitPauseMs(ask, intervalMs);
+    if (now() + pause > deadline) return { kind: "timeout" };
+    await wait(pause);
   }
 }

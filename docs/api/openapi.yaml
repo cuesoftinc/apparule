@@ -2032,7 +2032,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { description: "account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "not_found (bad id, hidden or blocked post) | garment_not_ready (no ready 3D garment, or no picture to dress the person in)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "409": { description: "no_person (nobody to draw: no usable photo and no chosen body look with measures; details.next capture_photo)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "no_person (nobody to draw: no usable photo and no chosen body look with measures; details.next choose_look when measurements exist, capture_photo when not)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: "validation_failed (details.field fabric_id or colour_id: not one of the look's options; or the body is not JSON)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited (Retry-After): 20 pictures in 24 hours per account (portraits count) or 5 an hour per post (limits are configurable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "capability_unavailable (details.capability try_on_render)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

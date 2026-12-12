@@ -65,6 +65,18 @@ function noticeFor(
 ): Notice | null {
   switch (state.kind) {
     case "no_person":
+      if (state.next === "choose_look") {
+        return {
+          title: N_("Choose Your Body Look"),
+          body: N_(
+            "Your measurements are saved. Choose your body look so this look can be shown on you.",
+          ),
+          action: {
+            label: N_("Choose Body Look"),
+            href: "/dashboard/vault",
+          },
+        };
+      }
       return {
         title: N_("Add Your Measurements"),
         body: N_(

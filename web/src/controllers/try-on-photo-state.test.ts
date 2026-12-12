@@ -31,9 +31,9 @@ describe("stateForOutcome", () => {
   });
 
   it("hands off to the vault, falls back to 3D when the part is off", () => {
-    expect(stateForOutcome({ kind: "no_person" }, null, false)).toEqual({
-      kind: "no_person",
-    });
+    expect(
+      stateForOutcome({ kind: "no_person", next: "choose_look" }, null, false),
+    ).toEqual({ kind: "no_person", next: "choose_look" });
     expect(stateForOutcome({ kind: "capability_off" }, null, false)).toEqual({
       kind: "off",
     });

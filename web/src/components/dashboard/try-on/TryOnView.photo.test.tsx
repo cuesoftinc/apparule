@@ -170,6 +170,16 @@ describe("TryOnView, Photo and 3D (R59)", () => {
     expect(await screen.findByTestId("stage-stub")).toBeInTheDocument();
   });
 
+  it("names the body look when the measurements are saved and the look is not", async () => {
+    repo.render.mockRejectedValue(
+      new ApiError("no_person", "x", 409, { next: "choose_look" }),
+    );
+    render(<TryOnView postId="p1" />);
+    expect(
+      await screen.findByRole("link", { name: "Choose Body Look" }),
+    ).toHaveAttribute("href", "/dashboard/vault");
+  });
+
   it("asks consent, Allow then makes the picture", async () => {
     repo.render
       .mockRejectedValueOnce(new ApiError("consent_required", "x", 409))

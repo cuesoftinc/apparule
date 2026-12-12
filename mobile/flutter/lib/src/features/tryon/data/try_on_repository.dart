@@ -11,10 +11,16 @@ class NoMeasurementsError implements Exception {
   String toString() => 'no_measurements';
 }
 
-/// The shopper has neither a photo nor measurements, so no picture of them
-/// can be made.
+/// There is nobody to draw yet: [next] says what is missing, `capture_photo`
+/// (no photo and no measurements) or `choose_look` (measurements saved, no
+/// body look chosen).
 class NoPersonError implements Exception {
-  const NoPersonError();
+  const NoPersonError({this.next = capturePhoto});
+
+  static const String capturePhoto = 'capture_photo';
+  static const String chooseLook = 'choose_look';
+
+  final String next;
 
   @override
   String toString() => 'no_person';

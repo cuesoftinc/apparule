@@ -62,7 +62,15 @@ enum TryOnPhotoPhase {
   /// The server asked the app to slow down.
   rateLimited,
 
-  /// Not offered: switched off, no person to show, or the shopper's photo
+  /// Measurements are saved but no body look is chosen: the Photo tab sends
+  /// the shopper to choose it.
+  needsLook,
+
+  /// No photo and no measurements: the Photo tab sends the shopper to add
+  /// them.
+  needsPerson,
+
+  /// Not offered: switched off, or the shopper's photo
   /// was declined and the server has no body picture to give instead. Try On
   /// is the 3D view alone.
   off,
@@ -78,7 +86,7 @@ enum TryOnPhotoPhase {
 class TryOnPolling {
   const TryOnPolling({
     this.every = const Duration(seconds: 3),
-    this.timeout = const Duration(seconds: 90),
+    this.timeout = const Duration(seconds: 660),
     this.renderTimeout = const Duration(seconds: 120),
     this.renderDebounce = const Duration(milliseconds: 600),
   });
@@ -438,9 +446,13 @@ class TryOnViewModel extends _$TryOnViewModel {
           } else {
             state = state.copyWith(photo: TryOnPhotoPhase.consentNeeded);
           }
-        } else if (error is NoPersonError ||
-            error is RenderUnavailableError ||
-            isNotFound(error)) {
+        } else if (error is NoPersonError) {
+          state = state.copyWith(
+            photo: error.next == NoPersonError.chooseLook
+                ? TryOnPhotoPhase.needsLook
+                : TryOnPhotoPhase.needsPerson,
+          );
+        } else if (error is RenderUnavailableError || isNotFound(error)) {
           _photoOff();
         } else if (!silent) {
           state = state.copyWith(
@@ -477,12 +489,10 @@ class TryOnViewModel extends _$TryOnViewModel {
   Future<void> _fit() async {
     final polling = ref.read(tryOnPollingProvider);
     final repository = ref.read(tryOnRepositoryProvider);
-    // Asks again every [TryOnPolling.every] until [TryOnPolling.timeout] has
-    // been spent waiting.
-    final asks = polling.every.inMicroseconds == 0
-        ? 1
-        : (polling.timeout.inMicroseconds / polling.every.inMicroseconds)
-              .ceil();
+    // The fit runs on a job that can take minutes: ask again with a gentle
+    // backoff (every, then up to 4x every) until [TryOnPolling.timeout] has
+    // been spent waiting; the API's 202 means keep waiting.
+    var waited = Duration.zero;
     for (var ask = 1; ; ask++) {
       final TryOnFit fit;
       try {
@@ -508,14 +518,16 @@ class TryOnViewModel extends _$TryOnViewModel {
         state = state.copyWith(phase: TryOnPhase.ready, glbUrl: fit.glbUrl);
         return;
       }
-      if (ask >= asks) {
+      final pause = polling.every * (1 + (ask ~/ 10).clamp(0, 3));
+      if (polling.every == Duration.zero || waited + pause > polling.timeout) {
         state = state.copyWith(
           phase: TryOnPhase.failed,
           failure: TryOnFailure.timeout,
         );
         return;
       }
-      await Future<void>.delayed(polling.every);
+      waited += pause;
+      await Future<void>.delayed(pause);
       if (_disposed) return;
     }
   }

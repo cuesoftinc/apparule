@@ -135,12 +135,21 @@ void main() {
     await _until(c, (s) => s.phase == TryOnPhase.ready);
   });
 
-  test('no_person with no body is the Measure hand-off', () async {
+  test('no_person with no body asks for a photo or measurements', () async {
     final repo = TryOnRepositoryFake()..noPerson = true;
     final c = _container(repo, body: const BodyRepositoryFake(body: null));
     await _until(c, (s) => s.phase == TryOnPhase.noMeasurements);
-    await _until(c, (s) => s.photo == TryOnPhotoPhase.off);
-    expect(_state(c).photoOn, isFalse);
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.needsPerson);
+    expect(_state(c).photoOn, isTrue);
+  });
+
+  test('no_person choose_look asks for the body look', () async {
+    final repo = TryOnRepositoryFake()
+      ..noPerson = true
+      ..noPersonNext = NoPersonError.chooseLook;
+    final c = _container(repo);
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.needsLook);
+    expect(_state(c).photoOn, isTrue);
   });
 
   test('a shopper with no body still gets the picture', () async {
