@@ -323,7 +323,7 @@ export function PostDetailView({
   const { account } = useAuth();
   const { showToast } = useToasts();
   const wide = useMediaQuery("(min-width: 744px)");
-  const viewerCurrency = useViewerCurrency();
+  const viewerCurrency = useViewerCurrency(!signedOut);
   const rates = useFxRates();
   const me: CommentAuthorSeed | null = account
     ? {

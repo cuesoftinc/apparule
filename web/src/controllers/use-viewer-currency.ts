@@ -8,6 +8,6 @@ import { useCountries } from "@/controllers/use-countries";
 import { browserRegion } from "@/lib/region";
 import { currencyOfCountry } from "@/models/entities/reference";
 
-export function useViewerCurrency(): string | null {
-  return currencyOfCountry(useCountries(), browserRegion());
+export function useViewerCurrency(enabled = true): string | null {
+  return currencyOfCountry(useCountries(enabled), browserRegion());
 }
