@@ -2,11 +2,12 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -57,11 +58,14 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
     );
     final active = _going ? going : interested;
     final event = ref.watch(eventDetailProvider(widget.id)).value;
-    String count(AsyncValue<List<Object?>> list, int? known) => known != null
-        ? formatCount(known)
-        : list.value == null
-        ? ''
-        : formatCount(list.value!.length);
+    String count(AsyncValue<PagedState<EventAttendee>> list, int? known) {
+      if (known != null) return formatCount(known);
+      final loaded = list.value;
+      return loaded == null || loaded.hasMore
+          ? ''
+          : formatCount(loaded.items.length);
+    }
+
     return LivePage(
       title: l10n.attendeesTitle,
       body: switch (active) {
@@ -84,12 +88,16 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
 
   Widget _list(
     BuildContext context,
-    List<EventAttendee> guests,
+    PagedState<EventAttendee> page,
     String goingCount,
     String interestedCount,
   ) {
     final l10n = context.l10n;
     final overlay = ref.watch(followGraphControllerProvider);
+    final guests = page.items;
+    final notifier = ref.read(
+      guestListProvider((id: widget.id, going: _going)).notifier,
+    );
     final shown = <EventAttendee>[
       for (final g in guests)
         if (_query.isEmpty ||
@@ -105,7 +113,7 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
       selected: <int>{if (_going) 0 else 1},
       onToggle: (i) => setState(() => _going = i == 0),
     );
-    if (guests.isEmpty) {
+    if (guests.isEmpty && !page.hasMore) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -154,11 +162,9 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
         ),
       ),
     );
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    return PagedChildrenView<EventAttendee>(
+      state: page,
+      notifier: notifier,
       children: <Widget>[
         if (LiveLayout.wide(context)) ...<Widget>[
           // The chips and the search share one bar across the page.

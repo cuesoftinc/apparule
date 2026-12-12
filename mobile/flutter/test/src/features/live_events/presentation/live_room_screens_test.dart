@@ -778,7 +778,7 @@ void main() {
           live: live,
           scale: scale,
           overrides: <Override>[
-            myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+            hostedEventsProvider.overrideWith((ref) async => <Event>[hosted]),
             ticketTiersProvider('e1').overrideWith(
               (ref) async => const <TicketTier>[
                 TicketTier(
@@ -825,7 +825,7 @@ void main() {
           const GoLiveScreen(),
           live: live,
           overrides: <Override>[
-            myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+            hostedEventsProvider.overrideWith((ref) async => <Event>[hosted]),
             ticketTiersProvider(
               'e1',
             ).overrideWith((ref) async => <TicketTier>[]),
@@ -857,7 +857,7 @@ void main() {
         live: live,
         scale: _RefusingScale(),
         overrides: <Override>[
-          myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+          hostedEventsProvider.overrideWith((ref) async => <Event>[hosted]),
           ticketTiersProvider('e1').overrideWith(
             (ref) async => const <TicketTier>[
               TicketTier(

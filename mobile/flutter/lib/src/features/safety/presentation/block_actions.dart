@@ -116,6 +116,8 @@ class BlockActions extends Notifier<void> {
       ..invalidate(designerSearchProvider)
       ..invalidate(fashionWeeksListProvider)
       ..invalidate(fashionWeekDetailProvider)
+      ..invalidate(weekEventsProvider)
+      ..invalidate(runwayWeeksProvider)
       ..invalidate(lookProvider)
       ..invalidate(blockedAccountsProvider);
   }

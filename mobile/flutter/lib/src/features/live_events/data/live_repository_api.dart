@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/live_events/data/live_json.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
@@ -24,23 +25,30 @@ class LiveRepositoryApi implements LiveRepository {
       <String, ({String url, DateTime at})>{};
 
   @override
-  Future<List<LiveStream>> liveNow() => mapApiErrors(() async {
-    final response = await _dio.get<Map<String, dynamic>>('/api/v1/live');
-    final data = response.data ?? const <String, dynamic>{};
-    for (final json in <Map<String, dynamic>>[
-      ...listOf(data['now']),
-      ...listOf(data['upcoming']),
-    ]) {
-      _hostIds[json['id'] as String] = AccountRef.fromJson(
-        mapOf(json['host']),
-      ).id;
-    }
-    return <LiveStream>[
-      for (final json in listOf(data['now'])) liveStreamFromJson(json),
-      for (final json in listOf(data['upcoming'])) liveStreamFromJson(json),
-      for (final json in listOf(data['replays'])) replayFromJson(json),
-    ];
-  });
+  Future<List<LiveStream>> liveNow() async => (await livePage()).items;
+
+  @override
+  Future<PagedPage<LiveStream>> livePage({String? cursor}) =>
+      mapApiErrors(() async {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '/api/v1/live',
+          queryParameters: <String, Object?>{'limit': 20, 'cursor': ?cursor},
+        );
+        final data = response.data ?? const <String, dynamic>{};
+        for (final json in <Map<String, dynamic>>[
+          ...listOf(data['now']),
+          ...listOf(data['upcoming']),
+        ]) {
+          _hostIds[json['id'] as String] = AccountRef.fromJson(
+            mapOf(json['host']),
+          ).id;
+        }
+        return PagedPage<LiveStream>(<LiveStream>[
+          for (final json in listOf(data['now'])) liveStreamFromJson(json),
+          for (final json in listOf(data['upcoming'])) liveStreamFromJson(json),
+          for (final json in listOf(data['replays'])) replayFromJson(json),
+        ], data['next_cursor'] as String?);
+      });
 
   @override
   Future<LiveStream> stream(String id) => mapApiErrors(() async {
@@ -217,6 +225,35 @@ class EventRepositoryApi implements EventRepository {
   );
 
   @override
+  Future<PagedPage<Event>> eventsPage({
+    String? fashionWeekId,
+    String? cursor,
+  }) => _page(
+    '/api/v1/events',
+    eventFromJson,
+    query: <String, Object?>{'fashion_week': ?fashionWeekId},
+    cursor: cursor,
+  );
+
+  Future<PagedPage<T>> _page<T>(
+    String path,
+    T Function(Map<String, dynamic> json) from, {
+    Map<String, Object?> query = const <String, Object?>{},
+    String? cursor,
+  }) => mapApiErrors(() async {
+    final page = await fetchPage(
+      _dio,
+      path,
+      query: query,
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<T>(<T>[
+      for (final json in page.items) from(json),
+    ], page.nextCursor);
+  });
+
+  @override
   Future<Event> event(String id) => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>('/api/v1/events/$id');
     return eventFromJson(response.data!);
@@ -322,6 +359,20 @@ class EventRepositoryApi implements EventRepository {
         eventFromJson(json),
     ].where((e) => e.isHost).toList(),
   );
+
+  @override
+  Future<PagedPage<Event>> myEventsPage({String? cursor}) async {
+    final page = await _page<Event>(
+      '/api/v1/events',
+      eventFromJson,
+      query: const <String, Object?>{'mine': 1},
+      cursor: cursor,
+    );
+    return PagedPage<Event>(
+      page.items.where((e) => e.isHost).toList(),
+      page.nextCursor,
+    );
+  }
 
   @override
   Future<Event> update(
@@ -469,12 +520,8 @@ class EventRepositoryApi implements EventRepository {
   });
 
   @override
-  Future<List<MyTicket>> myTickets() => mapApiErrors(
-    () async => <MyTicket>[
-      for (final json in await fetchAll(_dio, '/api/v1/me/tickets'))
-        myTicketFromJson(json),
-    ],
-  );
+  Future<PagedPage<MyTicket>> myTicketsPage({String? cursor}) =>
+      _page<MyTicket>('/api/v1/me/tickets', myTicketFromJson, cursor: cursor);
 
   @override
   Future<EventInvite> inviteDesigner(
@@ -493,14 +540,13 @@ class EventRepositoryApi implements EventRepository {
   });
 
   @override
-  Future<List<EventInvite>> eventInvites(String eventId) => mapApiErrors(
-    () async => <EventInvite>[
-      for (final json in await fetchAll(
-        _dio,
-        '/api/v1/events/$eventId/invites',
-      ))
-        eventInviteFromJson(json),
-    ],
+  Future<PagedPage<EventInvite>> eventInvitesPage(
+    String eventId, {
+    String? cursor,
+  }) => _page<EventInvite>(
+    '/api/v1/events/$eventId/invites',
+    eventInviteFromJson,
+    cursor: cursor,
   );
 
   @override
@@ -508,15 +554,14 @@ class EventRepositoryApi implements EventRepository {
       mapApiErrors(() => _dio.delete<void>('/api/v1/event-invites/$inviteId'));
 
   @override
-  Future<List<EventInvite>> myInvites({InviteState? state}) => mapApiErrors(
-    () async => <EventInvite>[
-      for (final json in await fetchAll(
-        _dio,
-        '/api/v1/me/event-invites',
-        query: <String, Object?>{'state': ?state?.name},
-      ))
-        eventInviteFromJson(json),
-    ],
+  Future<PagedPage<EventInvite>> myInvitesPage({
+    InviteState? state,
+    String? cursor,
+  }) => _page<EventInvite>(
+    '/api/v1/me/event-invites',
+    eventInviteFromJson,
+    query: <String, Object?>{'state': ?state?.name},
+    cursor: cursor,
   );
 
   Future<EventInvite> _respond(String inviteId, String answer) =>
@@ -552,17 +597,16 @@ class EventRepositoryApi implements EventRepository {
   );
 
   @override
-  Future<List<EventAttendee>> guests(String id, {required bool going}) =>
-      mapApiErrors(
-        () async => <EventAttendee>[
-          for (final json in await fetchAll(
-            _dio,
-            '/api/v1/events/$id/attendees',
-            query: <String, Object?>{'state': going ? 'going' : 'interested'},
-          ))
-            eventAttendeeFromJson(json),
-        ],
-      );
+  Future<PagedPage<EventAttendee>> guestsPage(
+    String id, {
+    required bool going,
+    String? cursor,
+  }) => _page<EventAttendee>(
+    '/api/v1/events/$id/attendees',
+    eventAttendeeFromJson,
+    query: <String, Object?>{'state': going ? 'going' : 'interested'},
+    cursor: cursor,
+  );
 
   @override
   Future<String> calendar(String id) => mapApiErrors(() async {
@@ -580,6 +624,14 @@ class EventRepositoryApi implements EventRepository {
         fashionWeekFromJson(json),
     ],
   );
+
+  @override
+  Future<PagedPage<FashionWeek>> fashionWeeksPage({String? cursor}) =>
+      _page<FashionWeek>(
+        '/api/v1/fashion-weeks',
+        fashionWeekFromJson,
+        cursor: cursor,
+      );
 
   @override
   Future<FashionWeek> fashionWeek(String id) => mapApiErrors(() async {

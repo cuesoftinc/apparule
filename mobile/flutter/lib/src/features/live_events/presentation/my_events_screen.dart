@@ -1,6 +1,8 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
@@ -72,10 +74,11 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
     );
   }
 
-  Widget _list(BuildContext context, List<Event> all) {
+  Widget _list(BuildContext context, PagedState<Event> page) {
     final l10n = context.l10n;
+    final notifier = ref.read(myEventsProvider.notifier);
     final shown = <Event>[
-      for (final e in all)
+      for (final e in page.items)
         if (_inTab(e, _tab)) e,
     ];
     // Past reads newest first; the others soonest first.
@@ -89,6 +92,17 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
       selected: <int>{_tab},
       onToggle: (i) => setState(() => _tab = i),
     );
+    if (shown.isEmpty && page.hasMore) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          chips,
+          Expanded(
+            child: PagedFillMore<Event>(state: page, notifier: notifier),
+          ),
+        ],
+      );
+    }
     if (shown.isEmpty) {
       final (title, body) = switch (_tab) {
         0 => (l10n.organiserDraftsEmptyTitle, l10n.organiserDraftsEmptyBody),
@@ -115,11 +129,9 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
         ],
       );
     }
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    return PagedChildrenView<Event>(
+      state: page,
+      notifier: notifier,
       children: <Widget>[
         chips,
         const SizedBox(height: AppSpaceTokens.s12),

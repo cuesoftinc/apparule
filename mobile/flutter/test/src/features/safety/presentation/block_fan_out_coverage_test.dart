@@ -24,9 +24,8 @@ const Map<String, String> _ownOnly = <String, String>{
   '_storyStillProvider': "the viewer's own story a reply answers",
   '_ownPostsProvider': "the viewer's own looks a sketch can attach",
   'reelLookOptionsProvider': "the viewer's own looks a Reel can tag",
-  'myEventsProvider': "the viewer's own events",
+  'hostedEventsProvider': 'the events the viewer hosts',
   'ticketTiersProvider': "one event's ticket prices",
-  'myTicketsProvider': "the viewer's own tickets",
   'parentConsentNoticeListProvider': "the viewer's own parent approval notices",
 };
 

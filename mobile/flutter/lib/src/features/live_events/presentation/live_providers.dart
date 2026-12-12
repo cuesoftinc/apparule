@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -18,30 +20,51 @@ List<LiveStream> shownStreams(List<LiveStream> all, {required bool live}) =>
           if (s.state != LiveState.live && s.state != LiveState.upcoming) s,
       ];
 
-/// What the Runways page lists: every stream and the fashion weeks.
-class RunwaysData {
-  const RunwaysData({required this.streams, required this.weeks});
-
-  final List<LiveStream> streams;
-  final List<FashionWeek> weeks;
-
+/// The streams of one state in this list.
+extension LiveStreamsOf on Iterable<LiveStream> {
   List<LiveStream> of(LiveState state) => <LiveStream>[
-    for (final s in streams)
+    for (final s in this)
       if (s.state == state) s,
   ];
-
-  bool get isEmpty => streams.isEmpty;
 }
 
-final FutureProvider<RunwaysData> runwaysProvider =
-    FutureProvider.autoDispose<RunwaysData>((ref) async {
-      final liveOn = ref.watch(capabilityShownProvider(Capability.live));
-      final live = ref.watch(liveRepositoryProvider);
-      final events = ref.watch(eventRepositoryProvider);
-      final streams = shownStreams(await live.liveNow(), live: liveOn);
-      final weeks = await events.fashionWeeks();
-      return RunwaysData(streams: streams, weeks: weeks);
-    });
+/// What the Runways page lists: pages of streams (live, upcoming, then the
+/// replays page by page).
+class RunwaysNotifier extends PagedNotifier<LiveStream> {
+  @override
+  Future<PagedState<LiveStream>> build() {
+    ref.watch(capabilityShownProvider(Capability.live));
+    return super.build();
+  }
+
+  @override
+  Future<PagedPage<LiveStream>> fetchPage(String? cursor) async {
+    final live = ref.read(capabilityShownProvider(Capability.live));
+    final page = await ref
+        .read(liveRepositoryProvider)
+        .livePage(cursor: cursor);
+    return PagedPage<LiveStream>(
+      shownStreams(page.items, live: live),
+      page.nextCursor,
+    );
+  }
+
+  @override
+  Object keyOf(LiveStream item) => item.id;
+}
+
+final AsyncNotifierProvider<RunwaysNotifier, PagedState<LiveStream>>
+runwaysProvider =
+    AsyncNotifierProvider.autoDispose<RunwaysNotifier, PagedState<LiveStream>>(
+      RunwaysNotifier.new,
+    );
+
+/// The fashion weeks the Runways page shows under its streams.
+final FutureProvider<List<FashionWeek>> runwayWeeksProvider =
+    FutureProvider.autoDispose<List<FashionWeek>>(
+      (ref) async =>
+          (await ref.watch(eventRepositoryProvider).fashionWeeksPage()).items,
+    );
 
 /// One fashion week with its events and the streams that belong to them.
 class FashionWeekDetail {
@@ -86,9 +109,42 @@ final fashionWeekDetailProvider = FutureProvider.autoDispose
       );
     });
 
-final FutureProvider<List<Event>> eventsListProvider =
-    FutureProvider.autoDispose<List<Event>>(
-      (ref) => ref.watch(eventRepositoryProvider).events(),
+/// The events list: pages of events, soonest first.
+class EventsListNotifier extends PagedNotifier<Event> {
+  @override
+  Future<PagedPage<Event>> fetchPage(String? cursor) =>
+      ref.read(eventRepositoryProvider).eventsPage(cursor: cursor);
+
+  @override
+  Object keyOf(Event item) => item.id;
+}
+
+final AsyncNotifierProvider<EventsListNotifier, PagedState<Event>>
+eventsListProvider =
+    AsyncNotifierProvider.autoDispose<EventsListNotifier, PagedState<Event>>(
+      EventsListNotifier.new,
+    );
+
+/// The events of one fashion week, in pages.
+class WeekEventsNotifier extends PagedNotifier<Event> {
+  WeekEventsNotifier(this.weekId);
+
+  final String weekId;
+
+  @override
+  Future<PagedPage<Event>> fetchPage(String? cursor) => ref
+      .read(eventRepositoryProvider)
+      .eventsPage(fashionWeekId: weekId, cursor: cursor);
+
+  @override
+  Object keyOf(Event item) => item.id;
+}
+
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final weekEventsProvider = AsyncNotifierProvider.autoDispose
+    .family<WeekEventsNotifier, PagedState<Event>, String>(
+      WeekEventsNotifier.new,
     );
 
 // A family provider has no writable declared type.
@@ -100,16 +156,47 @@ final eventDetailProvider = FutureProvider.autoDispose.family<Event, String>(
 /// The key of one guest list: an event and which side of it.
 typedef GuestListKey = ({String id, bool going});
 
+/// One side of an event's guest list, in pages.
+class GuestListNotifier extends PagedNotifier<EventAttendee> {
+  GuestListNotifier(this.key);
+
+  final GuestListKey key;
+
+  @override
+  Future<PagedPage<EventAttendee>> fetchPage(String? cursor) => ref
+      .read(eventRepositoryProvider)
+      .guestsPage(key.id, going: key.going, cursor: cursor);
+
+  @override
+  Object keyOf(EventAttendee item) => item.id;
+}
+
 // A family provider has no writable declared type.
 // ignore: specify_nonobvious_property_types
-final guestListProvider = FutureProvider.autoDispose
-    .family<List<EventAttendee>, GuestListKey>(
-      (ref, key) =>
-          ref.watch(eventRepositoryProvider).guests(key.id, going: key.going),
+final guestListProvider = AsyncNotifierProvider.autoDispose
+    .family<GuestListNotifier, PagedState<EventAttendee>, GuestListKey>(
+      GuestListNotifier.new,
     );
 
-/// The viewer's own events: drafts, published, cancelled and past.
-final FutureProvider<List<Event>> myEventsProvider =
+/// The viewer's own events: drafts, published, cancelled and past, in pages.
+class MyEventsNotifier extends PagedNotifier<Event> {
+  @override
+  Future<PagedPage<Event>> fetchPage(String? cursor) =>
+      ref.read(eventRepositoryProvider).myEventsPage(cursor: cursor);
+
+  @override
+  Object keyOf(Event item) => item.id;
+}
+
+final AsyncNotifierProvider<MyEventsNotifier, PagedState<Event>>
+myEventsProvider =
+    AsyncNotifierProvider.autoDispose<MyEventsNotifier, PagedState<Event>>(
+      MyEventsNotifier.new,
+    );
+
+/// Every event the viewer hosts, for the pickers that need the whole set (a
+/// show's ticketed event, a booking's event); not a timeline.
+final FutureProvider<List<Event>> hostedEventsProvider =
     FutureProvider.autoDispose<List<Event>>(
       (ref) => ref.watch(eventRepositoryProvider).myEvents(),
     );
@@ -128,21 +215,61 @@ final ticketSalesProvider = FutureProvider.autoDispose
       (ref, id) => ref.watch(eventRepositoryProvider).sales(id),
     );
 
-final FutureProvider<List<MyTicket>> myTicketsProvider =
-    FutureProvider.autoDispose<List<MyTicket>>(
-      (ref) => ref.watch(eventRepositoryProvider).myTickets(),
+/// The viewer's tickets, newest first, in pages.
+class MyTicketsNotifier extends PagedNotifier<MyTicket> {
+  @override
+  Future<PagedPage<MyTicket>> fetchPage(String? cursor) =>
+      ref.read(eventRepositoryProvider).myTicketsPage(cursor: cursor);
+
+  @override
+  Object keyOf(MyTicket item) => item.ticket.id;
+}
+
+final AsyncNotifierProvider<MyTicketsNotifier, PagedState<MyTicket>>
+myTicketsProvider =
+    AsyncNotifierProvider.autoDispose<MyTicketsNotifier, PagedState<MyTicket>>(
+      MyTicketsNotifier.new,
     );
+
+/// The invites a host sent for one event, in pages.
+class EventInvitesNotifier extends PagedNotifier<EventInvite> {
+  EventInvitesNotifier(this.eventId);
+
+  final String eventId;
+
+  @override
+  Future<PagedPage<EventInvite>> fetchPage(String? cursor) => ref
+      .read(eventRepositoryProvider)
+      .eventInvitesPage(eventId, cursor: cursor);
+
+  @override
+  Object keyOf(EventInvite item) => item.id;
+}
 
 // A family provider has no writable declared type.
 // ignore: specify_nonobvious_property_types
-final eventInvitesProvider = FutureProvider.autoDispose
-    .family<List<EventInvite>, String>(
-      (ref, id) => ref.watch(eventRepositoryProvider).eventInvites(id),
+final eventInvitesProvider = AsyncNotifierProvider.autoDispose
+    .family<EventInvitesNotifier, PagedState<EventInvite>, String>(
+      EventInvitesNotifier.new,
     );
 
-final FutureProvider<List<EventInvite>> myInvitesProvider =
-    FutureProvider.autoDispose<List<EventInvite>>(
-      (ref) => ref.watch(eventRepositoryProvider).myInvites(),
+/// The invites sent to the viewer, pending first, in pages.
+class MyInvitesNotifier extends PagedNotifier<EventInvite> {
+  @override
+  Future<PagedPage<EventInvite>> fetchPage(String? cursor) =>
+      ref.read(eventRepositoryProvider).myInvitesPage(cursor: cursor);
+
+  @override
+  Object keyOf(EventInvite item) => item.id;
+}
+
+final AsyncNotifierProvider<MyInvitesNotifier, PagedState<EventInvite>>
+myInvitesProvider =
+    AsyncNotifierProvider.autoDispose<
+      MyInvitesNotifier,
+      PagedState<EventInvite>
+    >(
+      MyInvitesNotifier.new,
     );
 
 /// What the signed-in account may host: events (designers, staff and

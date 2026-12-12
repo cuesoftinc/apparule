@@ -292,7 +292,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
 
   /// The host's own events a show can sell tickets through.
   List<Event> _hostedEvents() => <Event>[
-    for (final e in ref.watch(myEventsProvider).value ?? const <Event>[])
+    for (final e in ref.watch(hostedEventsProvider).value ?? const <Event>[])
       if (e.isHost && e.status == EventStatus.upcoming) e,
   ];
 

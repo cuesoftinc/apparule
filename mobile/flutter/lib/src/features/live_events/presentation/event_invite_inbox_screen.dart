@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -34,21 +35,22 @@ class EventInviteInboxScreen extends ConsumerWidget {
       title: l10n.inviteInboxTitle,
       body: Builder(
         builder: (context) => switch (invites) {
-          AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-            icon: AppIcons.calendar,
-            title: l10n.inviteInboxEmptyTitle,
-            body: l10n.inviteInboxEmptyBody,
-            actionLabel: l10n.inviteInboxEmptyAction,
-            onAction: () => unawaited(const EventsRoute().push<void>(context)),
-          ),
-          AsyncValue(:final value?) => ListView(
-            padding: appScrollPadding(
-              context,
-              const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+          AsyncValue(:final value?)
+              when value.items.isEmpty && !value.hasMore =>
+            LiveStateView.empty(
+              icon: AppIcons.calendar,
+              title: l10n.inviteInboxEmptyTitle,
+              body: l10n.inviteInboxEmptyBody,
+              actionLabel: l10n.inviteInboxEmptyAction,
+              onAction: () =>
+                  unawaited(const EventsRoute().push<void>(context)),
             ),
+          AsyncValue(:final value?) => PagedChildrenView<EventInvite>(
+            state: value,
+            notifier: ref.read(myInvitesProvider.notifier),
             children: <Widget>[
               ...eventRowsLayout(context, <Widget>[
-                for (final i in value) InviteCard(invite: i),
+                for (final i in value.items) InviteCard(invite: i),
               ], grid: eventGrid(context)),
             ],
           ),
