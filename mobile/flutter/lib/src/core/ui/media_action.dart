@@ -29,6 +29,10 @@ enum MediaActionLayout { inline, rail }
 
 const String _menuPath = 'M4 8H20M4 15H14';
 
+/// The hanger is drawn 3 high in its 24 box (ink centre 9.4 against the
+/// 12.4 of the Phosphor glyphs), so it is set 3 lower to share their centre.
+const double _hangerDrop = 3;
+
 const String _hangerPath =
     'M12 8V6.6C12.4549 6.6 12.8996 6.46511 13.2778 6.21238C13.656 5.95965 '
     '13.9508 5.60044 14.1249 5.18017C14.299 4.7599 14.3446 4.29745 14.2558 '
@@ -85,7 +89,7 @@ class MediaAction extends StatelessWidget {
         color: glyphColor,
       ),
       MediaActionKind.save => SvgPicture.string(
-        _glyph(_hangerPath, glyphColor, filled: active),
+        _glyph(_hangerPath, glyphColor, filled: active, drop: _hangerDrop),
         width: 24,
         height: 24,
       ),
@@ -183,13 +187,18 @@ class MediaAction extends StatelessWidget {
     );
   }
 
-  static String _glyph(String path, Color color, {bool filled = false}) {
+  static String _glyph(
+    String path,
+    Color color, {
+    bool filled = false,
+    double drop = 0,
+  }) {
     final hex =
         '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
         'fill="${filled ? hex : 'none'}" stroke="$hex" stroke-width="1.5" '
         'stroke-linecap="round" stroke-linejoin="round">'
-        ' <path d="$path"/></svg>';
+        ' <g transform="translate(0 $drop)"><path d="$path"/></g></svg>';
   }
 }
 
