@@ -288,6 +288,46 @@ describe("Reveal", () => {
     vi.useRealTimers();
   });
 
+  it("an element that rests near the top at the end of the page is fully shown there", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
+    const height = window.innerHeight * 2;
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(
+      height,
+    );
+    // scrolled to the end, the element's foot is 0.1 of a screen from the top
+    const bottom = window.innerHeight * 0.1;
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(
+      height - window.innerHeight,
+    );
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      () =>
+        ({
+          top: bottom - 100,
+          bottom,
+          left: 0,
+          right: 200,
+          width: 200,
+          height: 100,
+        }) as DOMRect,
+    );
+    const { container, unmount } = render(<Reveal>x</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    act(() => {
+      window.dispatchEvent(new Event("scrollend"));
+      vi.advanceTimersByTime(200);
+    });
+    expect(el.style.getPropertyValue("--ln-out")).toBe("1.000");
+    unmount();
+    vi.useRealTimers();
+  });
+
   it("Reduce Motion fades it in once seen, and the off switch leaves it static and watches nothing", () => {
     belowTheFold();
     setMedia({ reduced: true });

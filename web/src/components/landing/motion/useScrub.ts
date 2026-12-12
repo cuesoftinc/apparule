@@ -143,6 +143,12 @@ export function useScrub(
         pageHeight > 0
           ? Math.max(1, Math.min(vh * ENTER_SPAN, vh * ENTER_FROM - rest))
           : vh * ENTER_SPAN;
+      // at the foot of the page the leave ends where the scroll can reach, so an element resting there is never half faded
+      const restBottom = box.bottom + scrollY - (pageHeight - vh);
+      const leaveSpan = Math.max(
+        1,
+        Math.min(vh * LEAVE_SPAN, restBottom - vh * LEAVE_AT),
+      );
       return () => {
         if (leaveOnly) {
           // already on screen at the top of the page: it holds through the first 0.12 of a screen of scroll, then leaves by the time its foot reaches the top
@@ -161,7 +167,7 @@ export function useScrub(
         el.style.setProperty("--ln-in", ease(raw).toFixed(3));
         el.style.setProperty(
           "--ln-out",
-          ease((box.bottom - vh * LEAVE_AT) / (vh * LEAVE_SPAN)).toFixed(3),
+          ease((box.bottom - vh * LEAVE_AT) / leaveSpan).toFixed(3),
         );
         kids.forEach((kid, i) =>
           kid.style.setProperty(
