@@ -90,6 +90,36 @@ describe("RedisBus client options", () => {
     await bus.close();
   });
 
+  it("never sends INFO, which the Redis account may not run", async () => {
+    const seen: string[] = [];
+    const sockets = new Set<Socket>();
+    const server = createServer((socket) => {
+      sockets.add(socket);
+      socket.on("error", () => undefined);
+      socket.on("data", (chunk) => {
+        seen.push(chunk.toString());
+        const commands =
+          chunk.toString().match(/(^|\r\n)\*\d+\r\n/g)?.length ?? 0;
+        socket.write("+OK\r\n".repeat(commands));
+      });
+    });
+    const port = await new Promise<number>((resolve) =>
+      server.listen(0, "127.0.0.1", () =>
+        resolve((server.address() as { port: number }).port),
+      ),
+    );
+    const bus = new RedisBus(redisCfg(port), recorder().log, {
+      probe: () => Promise.resolve(),
+    });
+    await bus.start();
+    await until("both clients ready", () => bus.ready());
+    expect(clientsOf(bus).pub.options.enableReadyCheck).toBe(false);
+    expect(seen.join("")).not.toMatch(/\r\ninfo\r\n/i);
+    await bus.close();
+    for (const s of sockets) s.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
   it("does not connect until start() has seen the network answer", async () => {
     const redis = fakeRedis();
     const port = await redis.listen();
