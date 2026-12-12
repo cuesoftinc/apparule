@@ -66,6 +66,18 @@
 .landing .hw-shots > :first-child {
   opacity: 1;
 }
+/* The first phone: the front photo, then the side photo, one whole screen at
+   rest (the scroll sets data-pose); the turn is a short fade, not scroll-linked. */
+.landing .hw-shots [data-cap] {
+  transition: opacity 0.18s ease-out;
+}
+.landing .hw-shots [data-cap="side"],
+.landing .hw-shots [data-pose="side"] [data-cap="front"] {
+  opacity: 0;
+}
+.landing .hw-shots [data-pose="side"] [data-cap="side"] {
+  opacity: 1;
+}
 .landing .hw-obj {
   position: absolute;
   opacity: 0;
