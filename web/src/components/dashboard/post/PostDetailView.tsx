@@ -300,7 +300,7 @@ function layoutClasses(variant: PostDetailVariant, signedOut: boolean): string {
     return "grid min-h-0 grid-cols-1 lg:h-full lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
   }
   if (signedOut) {
-    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] min-[1024px]:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
+    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] min-[1024px]:max-[1263px]:px-8 min-[1024px]:grid-rows-[auto_auto_auto_1fr] min-[1264px]:max-w-[1100px] min-[1264px]:grid-cols-[660px_420px] min-[1264px]:pe-0 min-[1264px]:ps-5";
   }
   // One column to 1023 (the body takes the room left, the composer rests at
   // its foot); from 1024 the picture beside the thread, centred with equal
