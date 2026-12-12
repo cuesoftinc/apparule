@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-12
+
+### Fixed
+
+- Landing show and scene stages fill the screen on iPhone and iPad Safari.
+- Landing sections stop jumping while scrolling on iOS Safari.
+- Try On photos start sooner; the body model is ready in the image.
+- A slow 3D fit answers as processing instead of timing out.
+- Garment requests no handler can take are kept, not dropped.
+- Moderation loads its model offline.
+- The live provider no longer logs lost traces.
+
 ## [1.2.4] - 2026-12-12
 
 ### Fixed
