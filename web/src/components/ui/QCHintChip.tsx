@@ -57,7 +57,7 @@ export const QC_GUIDANCE: Record<QcFailCode, string> = {
  * guidance is per pose — arms hang relaxed on the side pose.
  */
 export const QC_GUIDANCE_SIDE: Partial<Record<QcFailCode, string>> = {
-  arms_position: "Let your arms hang relaxed at your sides",
+  arms_position: N_("Let your arms hang relaxed at your sides"),
 };
 
 /** The pose-aware guidance line (flows/vault.md: arms copy is per pose). */

@@ -19,29 +19,30 @@ export const DELETION_GRACE_DAYS = 30;
 export const DELETED = {
   profile: {
     title: N_("Profile and sign-in"),
-    short:
+    short: N_(
       "Your name, email, photo and bio, and your linked Apple or Google account.",
+    ),
     body: N_(
       "Your name, email, username, photo, bio and location, your designer name, bio and bank details, and the Google or Apple account you signed in with.",
     ),
   },
   photos: {
     title: N_("Photos and measurements"),
-    short: "Body photos, measurements and your 3D body model.",
+    short: N_("Body photos, measurements and your 3D body model."),
     body: N_(
       "Every capture’s photos, your measurements, including the copy on each order you placed, and your 3D body model.",
     ),
   },
   activity: {
     title: N_("Posts and activity"),
-    short: "Posts, stories, likes, saves, comments and who you follow.",
+    short: N_("Posts, stories, likes, saves, comments and who you follow."),
     body: N_(
       "Your looks and stories with their photos and videos, your live recordings, comments, likes, saves, reposts, follows and blocks, the reports you made, your notifications, your event replies and the events you hosted.",
     ),
   },
   messages: {
     title: N_("Messages you sent"),
-    short: "Their words and photos are erased from every chat.",
+    short: N_("Their words and photos are erased from every chat."),
     body: N_(
       "The words, photos and reactions of every message you sent are erased, and you leave every chat. The people you wrote to see that a message was deleted.",
     ),
@@ -51,38 +52,41 @@ export const DELETED = {
 export const KEPT = {
   records: {
     title: N_("Orders and payment records"),
-    short:
+    short: N_(
       "Orders, payments, payouts and sponsored post charges stay as records for as long as the law requires, without your address or measurements.",
+    ),
     body: N_(
       "Orders you placed or received, with their amounts, dates and the country they were sent to, their payments and payouts, and the charges, receipts and ledger lines of sponsored posts you paid for, are kept as transaction records for as long as tax and company law require. On an order you placed, the recipient’s name, phone and address, your measurements, your notes and the tracking number are erased.",
     ),
   },
   anonymous: {
     title: N_("Deleted user on those records"),
-    short: "On those records your account is an anonymous Deleted user.",
+    short: N_("On those records your account is an anonymous Deleted user."),
     body: N_(
       "If you have such records, your account stays on them as an anonymous record named Deleted user, which keeps nothing about you but the date the account was made.",
     ),
   },
   threads: {
     title: N_("Order messages"),
-    short: "An order’s messages stay until 30 days after it closes.",
+    short: N_("An order’s messages stay until 30 days after it closes."),
     body: N_(
       "Messages in an order’s thread stay with the order and are deleted 30 days after it closes.",
     ),
   },
   reports: {
     title: N_("Safety reports"),
-    short:
+    short: N_(
       "Reports others made about you stay as safety records, keeping your name, what they name and their evidence for no more than 30 days from the report.",
+    ),
     body: N_(
       "Reports other people made about you stay as safety records. For its review, a report keeps your name, what it names and the copies it holds as evidence for no more than 30 days from the report, and then it stays without your name or what you posted.",
     ),
   },
   copies: {
     title: N_("Short-lived copies"),
-    short:
+    short: N_(
       "Server logs last up to 30 days, and deleted files stay in a recovery copy for up to 7 more days.",
+    ),
     body: N_(
       "Server logs are kept for no more than 30 days, and deleted files stay in our storage provider’s recovery copy for up to 7 more days.",
     ),

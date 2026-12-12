@@ -43,12 +43,12 @@ import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 
 const EVENT_NOTE: Record<string, string> = {
-  quoted: "Quote sent",
-  paid: "Payment received",
-  in_progress: "Work started",
-  shipped: "Order shipped",
-  delivered: "Delivery confirmed",
-  disputed: "Dispute opened",
+  quoted: N_("Quote sent"),
+  paid: N_("Payment received"),
+  in_progress: N_("Work started"),
+  shipped: N_("Order shipped"),
+  delivered: N_("Delivery confirmed"),
+  disputed: N_("Dispute opened"),
   refunded: N_("Refund issued"),
   declined: N_("Request declined"),
   cancelled: N_("Request cancelled"),

@@ -38,9 +38,9 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 const REPLAY_LINE: Record<LiveSummary["replay"]["state"], string> = {
   none: N_("No recording for this live"),
-  processing: "Processing the video",
-  ready: "Ready to post",
-  published: "Posted to your Reels",
+  processing: N_("Processing the video"),
+  ready: N_("Ready to post"),
+  published: N_("Posted to your Reels"),
 };
 
 function SummarySkeleton() {

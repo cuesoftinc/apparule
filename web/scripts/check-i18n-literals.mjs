@@ -95,6 +95,9 @@ const skipped = (rel) =>
 // JSX attributes that never carry words for the reader.
 const NON_TEXT_ATTRS =
   /^(className|class|href|src|srcSet|id|key|type|name|role|htmlFor|rel|target|method|autoComplete|inputMode|tone|kind|variant|size|color|icon|as|style|d|fill|stroke|viewBox|xmlns|data-.*|aria-(?!label$|description$).*|value|pattern|accept|sizes|loading|decoding|fetchPriority|crossOrigin|referrerPolicy|controlsList|testId|context|align|side|mode|layout|shape|status|phase|state|position|placement|direction|orientation|format|locale|lang|dir|inputType|enterKeyHint|capture|media|profile|surface|density|tab|route|pane|scope|field|unit|currency|country|code|slot|ref|width|height|transform|points|cx|cy|r|x|y|x1|x2|y1|y2|rx|ry|offset|stopColor|gradientUnits|preserveAspectRatio|clipRule|fillRule|strokeLinecap|strokeLinejoin|strokeWidth|opacity|filter|mask|clipPath|marker.*|font.*|text.*|dominantBaseline|textAnchor)$/;
+// Properties that carry ids, routes, styles, analytics or logs, never words for the reader.
+const NON_UI_PROPS =
+  /^(id|key|slug|href|url|path|route|src|srcSet|className|class|type|name|kind|variant|tone|role|method|event|eventName|analytics|testId|selector|query|mime|accept|format|locale|lang|code|status|state|phase|scope|field|unit|currency|country|icon|as|style|color|font.*|value|values|alt_en|data-.*|aria-(?!label$|description$).*|model|provider|action_id|cacheKey|storageKey|queryKey|logMessage|reason|level|op|operation|source|target|rel|env|header|headers|cache|mode|filter|sort|order|direction|size|width|height|template|prompt|systemPrompt|instruction|instructions|log|error_code|errorCode|trace|span|metric|tag|tags|label_en|dataset|designer|company|tech|venue|look|designers)$/;
 const METADATA_NAMES = /^(metadata|viewport)$/;
 const BRAND = new Set([
   "Apparule",
@@ -219,6 +222,16 @@ for (const file of files(ROOT)) {
     }
     return false;
   };
+  // The app's own English chrome names, quoted in the public pages' N_ templates.
+  const inEnglishLabels = (node) => {
+    for (let p = node.parent; p; p = p.parent)
+      if (
+        ts.isVariableDeclaration(p) &&
+        /^(APP|WEB)_LABELS$/.test(p.name.getText())
+      )
+        return true;
+    return false;
+  };
   const visit = (node) => {
     if (ts.isJsxText(node) && speakable(node.text.replace(/\s+/g, " ").trim()))
       note(node, node.text);
@@ -255,6 +268,21 @@ for (const file of files(ROOT)) {
         for (const p of words2)
           note(p, `${p.name.getText()}: ${p.initializer.text}`);
     }
+    // Any other property holding a sentence or a Title Case phrase: a *_COPY
+    // object, an option list: { note: "This picture is generated." }.
+    if (
+      ts.isPropertyAssignment(node) &&
+      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+      !UI_PROPS.has(node.name.text) &&
+      !NON_UI_PROPS.test(node.name.text) &&
+      isString(node.initializer) &&
+      /^[A-Z][A-Za-z]*[\s,]+\S/.test(node.initializer.text) &&
+      strict(node.initializer.text) &&
+      node.initializer.text === node.initializer.text.trim() &&
+      !inMetadata(node) &&
+      !inEnglishLabels(node)
+    )
+      note(node, `${node.name.text}: ${node.initializer.text}`);
     if (
       (ts.isParameter(node) || ts.isBindingElement(node)) &&
       node.initializer &&
