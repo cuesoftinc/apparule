@@ -10,7 +10,11 @@ import clsx from "clsx";
 import Image from "next/image";
 import { Reply } from "@/components/icons";
 import { useState } from "react";
-import { formatDateTimeUtc, formatTimeUtc, isSameUtcDay } from "@/lib/format";
+import {
+  formatDateTimeLocal,
+  formatTimeLocal,
+  isSameLocalDay,
+} from "@/lib/format";
 import {
   PhotoGrid,
   QuoteChip,
@@ -200,16 +204,14 @@ export function ThreadBubble({
       {showTimestamp ? (
         <time
           dateTime={timestamp!}
-          // The label is UTC-derived — a pure function of the instant, so
-          // SSR and the client emit the identical string in any timezone.
-          // suppressHydrationWarning guards only the same-day check racing
-          // a UTC midnight between server render and hydration.
+          // The label is the viewer's local time, as the order Progress list
+          // shows it; the server's clock may differ at hydration.
           suppressHydrationWarning
           className="tnum mt-0.5 text-micro text-text-2"
         >
-          {isSameUtcDay(timestamp!, new Date())
-            ? formatTimeUtc(timestamp!)
-            : formatDateTimeUtc(timestamp!)}
+          {isSameLocalDay(timestamp!, new Date())
+            ? formatTimeLocal(timestamp!)
+            : formatDateTimeLocal(timestamp!)}
         </time>
       ) : null}
       {state === "starting" ? (

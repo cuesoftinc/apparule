@@ -159,14 +159,17 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// A-2: posts of designers without verified KYC don't take requests.
-		if designer.PayoutAccount.KYCState != "verified" || author.AccountID == p.AccountID {
-			return conflict("post_unavailable", "This outfit is no longer available")
+		if author.AccountID == p.AccountID {
+			return conflict("post_unavailable", "You can't request your own outfit")
+		}
+		if designer.PayoutAccount.KYCState != "verified" {
+			return conflict("post_unavailable", "This designer isn't taking requests yet")
 		}
 		// Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
 		if paused, err := repository.DesignerPausedAt(ctx, tx, designer.ID); err != nil {
 			return err
 		} else if paused != nil {
-			return conflict("post_unavailable", "This outfit is no longer available")
+			return conflict("post_unavailable", "This designer isn't taking requests right now")
 		}
 		session, err := repository.GetSession(ctx, tx, in.SessionID)
 		if err != nil || session.CustomerID != p.SelfCustomerID || session.Status != "complete" {
@@ -923,6 +926,7 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in T
 	var out *model.ThreadMessage
 	var keys []string        // each photo's object key, in order
 	var staged []stagedImage // the tmp uploads to move into the order's folder
+	var peer string          // the other party, pinged once the message is stored
 	copied := false
 	post := func(tx pgx.Tx) error {
 		o, err := repository.GetOrder(ctx, tx, id)
@@ -934,7 +938,7 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in T
 		if byDesigner {
 			other = o.CustomerAccountID
 		}
-		keys, staged = nil, nil
+		keys, staged, peer = nil, nil, other
 		if len(photos) > 0 {
 			// Blocks lock the thread to order-essential messages; here that
 			// means the thread stays open but no new attachments (§6.2).
@@ -1051,6 +1055,8 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in T
 		}
 		out.Attachments = append(out.Attachments, model.MessageAttachment{ID: photos[i], URL: url})
 	}
+	// The other party's open thread reads the new message at once (the order id is the thread's id).
+	s.ping(ctx, []string{peer}, id, out.ID)
 	return out, nil
 }
 

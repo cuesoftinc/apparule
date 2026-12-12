@@ -289,6 +289,43 @@ export function formatTimeUtc(iso: string): string {
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
+/** "13:58" in the viewer's own time zone (thread stamps read like the order Progress list). */
+export function formatTimeLocal(iso: string): string {
+  const d = new Date(iso);
+  if (!isEnglish()) {
+    return new Intl.DateTimeFormat(activeLocale(), {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(d);
+  }
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** "Mar 4, 13:58" in the viewer's own time zone (thread stamps older than today). */
+export function formatDateTimeLocal(iso: string): string {
+  const d = new Date(iso);
+  if (!isEnglish()) {
+    return `${new Intl.DateTimeFormat(activeLocale(), {
+      day: "numeric",
+      month: "short",
+    }).format(d)}, ${formatTimeLocal(iso)}`;
+  }
+  return `${UTC_MONTHS[d.getMonth()]} ${d.getDate()}, ${formatTimeLocal(iso)}`;
+}
+
+/** True when both instants fall on the same calendar day in the viewer's time zone. */
+export function isSameLocalDay(a: string | Date, b: string | Date): boolean {
+  const x = new Date(a);
+  const y = new Date(b);
+  return (
+    x.getFullYear() === y.getFullYear() &&
+    x.getMonth() === y.getMonth() &&
+    x.getDate() === y.getDate()
+  );
+}
+
 /** "22 May" — UTC calendar date (the ≥30d relative-label fallback). */
 export function formatDateUtc(iso: string): string {
   const d = new Date(iso);
