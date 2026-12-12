@@ -119,6 +119,19 @@ def run_fit(config: Config, blobs: Blobs, request_key: str) -> int:
 KINDS = {"drape": run_drape, "body": run_body, "fit": run_fit}
 
 
+def traced(kind: str, run):
+    """One `tryon.job` span around the run, finished and flushed before the task exits: a job has no request to ship it with. Without ddtrace the run is plain."""
+    try:
+        from ddtrace.trace import tracer
+    except ImportError:
+        return run()
+    try:
+        with tracer.trace("tryon.job", resource=kind):
+            return run()
+    finally:
+        tracer.flush()
+
+
 def main(argv: list[str], env: dict[str, str] | None = None) -> int:
     env = dict(os.environ if env is None else env)
     kind = argv[0] if argv else env.get("TRYON_JOB_KIND", "")
@@ -130,7 +143,7 @@ def main(argv: list[str], env: dict[str, str] | None = None) -> int:
     logs.configure(config.log_level, "apparule-api-tryon")
     blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
     try:
-        return KINDS[kind](config, blobs, key)
+        return traced(kind, lambda: KINDS[kind](config, blobs, key))
     except ObjectMissing:
         log.error("job request not found", extra={"kind": kind})
         return 3

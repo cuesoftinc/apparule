@@ -349,6 +349,40 @@ def test_the_entry_point_needs_a_kind_and_a_request(tmp_path, capsys):
     assert gpu_job.main(["drape"], job_env(tmp_path, f"{jobs_root(PREFIX)}/{JOB_ID}/request.json")) == 3
 
 
+def test_a_job_run_is_one_span_flushed_before_the_task_exits(tmp_path, monkeypatch):
+    events = []
+
+    class Span:
+        def __init__(self, name, resource):
+            self.name, self.resource = name, resource
+
+        def __enter__(self):
+            events.append(("open", self.name, self.resource))
+
+        def __exit__(self, *exc):
+            events.append(("close", self.name, self.resource))
+
+    class Tracer:
+        def trace(self, name, resource=None):
+            return Span(name, resource)
+
+        def flush(self):
+            events.append(("flush",))
+
+    import types
+
+    trace = types.ModuleType("ddtrace.trace")
+    trace.tracer = Tracer()
+    monkeypatch.setitem(sys.modules, "ddtrace", types.ModuleType("ddtrace"))
+    monkeypatch.setitem(sys.modules, "ddtrace.trace", trace)
+    monkeypatch.setattr(gpu_job, "warp_present", lambda: False)
+    blobs = LocalBlobs(tmp_path / "bucket")
+    key = f"{jobs_root(PREFIX)}/{JOB_ID}/request.json"
+    blobs.put(key, json.dumps({"job": {"job_id": JOB_ID}, "reading": READING}).encode(), "application/json")
+    assert gpu_job.main(["drape"], job_env(tmp_path, key)) == 0
+    assert events == [("open", "tryon.job", "drape"), ("close", "tryon.job", "drape"), ("flush",)]
+
+
 def test_a_drape_without_the_engine_answers_failed_and_a_second_run_changes_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(gpu_job, "warp_present", lambda: False)
     blobs = LocalBlobs(tmp_path / "bucket")
