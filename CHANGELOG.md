@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-12
+
+### Added
+
+- Profiles without a photo show a default silhouette avatar.
+- The tab bar collapses on scroll, like Instagram on iPhone.
+
+### Changed
+
+- Icons are rounder, at Instagram's size and stroke.
+- The app header wordmark is set in Space Grotesk Medium.
+- Profile shortcut pills align to the left.
+- Only bars float; pages end with their actions and comments dock.
+
+### Fixed
+
+- Blocked accounts leave your feed, Explore, Reels and comments at once.
+- Blocked accounts no longer show in followers, following or notifications.
+- Deleting your account signs you out of every session.
+- Requests and addresses start on your saved country.
+- Profile photos fill their circle; rings show only for real stories.
+- Live stream events from Cloudflare reach the live provider.
+- Store builds require the push notification settings.
+
 ## [1.2.5] - 2026-12-12
 
 ### Fixed
