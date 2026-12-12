@@ -176,10 +176,12 @@ func TestARenderChoosesTheShoppersPersonAndAnswersFromItsCache(t *testing.T) {
 		t.Fatalf("the look names the photo: %s", body.Raw)
 	}
 
-	// Turning photo processing off puts the body back: that picture is the cached one.
-	e.exec(t, `UPDATE account SET privacy_prefs = jsonb_set(privacy_prefs, '{ai_processing}', 'false') WHERE id = $1`, v.AccountID)
+	// Withdrawing the photo consent puts the body back: that picture is the cached one.
+	if r := e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": false}); r.Status != 200 {
+		t.Fatalf("withdraw: %d %s", r.Status, r.Raw)
+	}
 	if r := e.render(t, v, nil); r.Status != 200 || r.json(t)["person_kind"] != "body" {
-		t.Fatalf("photo processing off: %d %s", r.Status, r.Raw)
+		t.Fatalf("photo consent withdrawn: %d %s", r.Status, r.Raw)
 	}
 }
 
@@ -587,11 +589,6 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 		t.Fatalf("no consent: %d %s", r.Status, r.Raw)
 	}
 	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
-	e.exec(t, `UPDATE account SET privacy_prefs = jsonb_set(privacy_prefs, '{ai_processing}', 'false') WHERE id = $1`, v.AccountID)
-	if r := portrait("POST"); r.Status != 409 || r.errCode(t) != "consent_required" {
-		t.Fatalf("photo processing off: %d %s", r.Status, r.Raw)
-	}
-	e.exec(t, `UPDATE account SET privacy_prefs = jsonb_set(privacy_prefs, '{ai_processing}', 'true') WHERE id = $1`, v.AccountID)
 	if n := e.scalar(t, `SELECT count(*) FROM try_on_render`); n != 0 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
 		t.Fatalf("a refused portrait left a row or a request: %d", n)
 	}

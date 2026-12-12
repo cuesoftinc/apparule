@@ -22,8 +22,10 @@ type ConsentRequest struct {
 	ID          string
 	AccountID   string
 	ParentEmail string
-	CreatedAt   time.Time
-	ExpiresAt   time.Time
+	// ParentName is what the child gave for the parent; blank once forgotten with the address.
+	ParentName string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
 	// SentAt is set once the email was accepted; an unsent request decides nothing.
 	SentAt     *time.Time
 	RemindedAt *time.Time
@@ -36,12 +38,12 @@ type ConsentRequest struct {
 	State       string
 }
 
-const consentRequestColumns = `r.id, r.account_id, r.parent_email, r.created_at, r.expires_at, r.sent_at, r.reminded_at, r.decided_at, r.decision,
+const consentRequestColumns = `r.id, r.account_id, r.parent_email, coalesce(r.parent_name, ''), r.created_at, r.expires_at, r.sent_at, r.reminded_at, r.decided_at, r.decision,
 	a.username, a.display_name, coalesce(a.email, ''), coalesce(a.parent_consent_state, '')`
 
 func scanConsentRequest(row pgx.Row) (*ConsentRequest, error) {
 	var c ConsentRequest
-	err := row.Scan(&c.ID, &c.AccountID, &c.ParentEmail, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.RemindedAt, &c.DecidedAt, &c.Decision,
+	err := row.Scan(&c.ID, &c.AccountID, &c.ParentEmail, &c.ParentName, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.RemindedAt, &c.DecidedAt, &c.Decision,
 		&c.Username, &c.DisplayName, &c.AccountMail, &c.State)
 	if err != nil {
 		return nil, translate(err)
@@ -149,10 +151,10 @@ func ConsentRequestsSince(ctx context.Context, tx pgx.Tx, accountID string, sinc
 // InsertConsentRequest stores a new request, not yet sent. Every earlier
 // link keeps working until MarkConsentSent replaces it, so an email that
 // fails never kills a link the parent already holds.
-func InsertConsentRequest(ctx context.Context, tx pgx.Tx, accountID, parentEmail string, now, expires time.Time) (string, error) {
+func InsertConsentRequest(ctx context.Context, tx pgx.Tx, accountID, parentEmail, parentName string, now, expires time.Time) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO parent_consent_request (account_id, parent_email, created_at, expires_at)
-		VALUES ($1, $2, $3, $4) RETURNING id`, accountID, parentEmail, now, expires).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO parent_consent_request (account_id, parent_email, parent_name, created_at, expires_at)
+		VALUES ($1, $2, $3, $4, $5) RETURNING id`, accountID, parentEmail, parentName, now, expires).Scan(&id)
 	return id, err
 }
 
@@ -239,13 +241,13 @@ func UnmarkConsentReminded(ctx context.Context, tx pgx.Tx, id string) error {
 	return err
 }
 
-// ForgetConsentAddresses blanks the parent's address on every request that
+// ForgetConsentAddresses blanks the parent's address and name on every request that
 // was replaced or ran out before cutoff, the account's newest included. The
 // declined address stays (only that parent may be asked again), and so does
 // the one that approved (the record of who agreed).
 func ForgetConsentAddresses(ctx context.Context, tx pgx.Tx, cutoff time.Time) (int64, error) {
-	tag, err := tx.Exec(ctx, `UPDATE parent_consent_request SET parent_email = ''
-		WHERE decision IN ('replaced', 'expired') AND decided_at < $1 AND parent_email <> ''`, cutoff)
+	tag, err := tx.Exec(ctx, `UPDATE parent_consent_request SET parent_email = '', parent_name = NULL
+		WHERE decision IN ('replaced', 'expired') AND decided_at < $1 AND (parent_email <> '' OR parent_name IS NOT NULL)`, cutoff)
 	return tag.RowsAffected(), err
 }
 
