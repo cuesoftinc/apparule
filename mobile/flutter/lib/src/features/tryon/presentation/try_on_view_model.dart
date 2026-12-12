@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/data/api_errors.dart' show isRateLimited;
+import 'package:apparule/src/core/data/api_errors.dart'
+    show ApiFailure, isRateLimited;
 import 'package:apparule/src/core/data/not_found.dart' show isNotFound;
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
@@ -493,9 +494,11 @@ class TryOnViewModel extends _$TryOnViewModel {
         } else if (isNotFound(error)) {
           state = state.copyWith(phase: TryOnPhase.notReady);
         } else {
+          // The fitter is busy (503): the fit is late, not the look.
+          final busy = error is ApiFailure && error.status == 503;
           state = state.copyWith(
             phase: TryOnPhase.failed,
-            failure: TryOnFailure.load,
+            failure: busy ? TryOnFailure.timeout : TryOnFailure.load,
           );
         }
         return;
